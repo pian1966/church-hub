@@ -53,7 +53,8 @@ console.log('Retention');
 console.log('The whole list');
 {
   const r = Health.run({ today, people: [P('a')], services: [], assignments: [], careGroups: [], addressMismatches: 2 });
-  ok(r.map(x => x.id).join() === 'rosterGone,addresses,marriage,unreachable,noLeader,retention', 'always the same checks in the same order');
+  ok(r.map(x => x.id).join() === 'rosterGone,addresses,location,marriage,unreachable,noLeader,retention', 'always the same checks in the same order');
+  ok(r.find(x => x.id === 'location').count === 0 && Health.run({ today, people: [], location: 'missing' }).find(x => x.id === 'location').count === 1 && Health.run({ today, people: [], location: 'review' }).find(x => x.id === 'location').kind === 'review', 'the church’s location: nothing to look at unless it is missing or a hidden one is due for review');
   ok(r.find(x => x.id === 'addresses').count === 2 && r.every(x => ['weekly', 'fortnightly', 'monthly'].includes(x.cadence)), 'each has a count and how often to look');
   const q = Health.run({ today, people: [P('n1', { email: '', mobile: '' }), P('n2', { email: '', mobile: '' })] });
   const u = q.find(x => x.id === 'unreachable');

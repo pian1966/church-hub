@@ -14,7 +14,8 @@
     if (memo.value && memo.v === v) return memo.value;
     var adr = 0; try { adr = window.PeopleParts ? PeopleParts.addressMismatches().length : 0; } catch (e) { adr = 0; }
     var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'),
-      careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr });
+      careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr,
+      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '' });
     memo = { v: v, value: value }; return value;
   }
   /** The words of one check that has something to look at. */
@@ -23,6 +24,7 @@
     return {
       rosterGone: function () { return TN('{n} upcoming roster turn is held by someone who is no longer at the church', '{n} upcoming roster turns are held by people who are no longer at the church', n); },
       addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
+      location: function () { return T(c.kind === 'review' ? 'Is your church’s location still hidden for a good reason? Look at it again (Settings → General)' : 'Your church has not given where it is yet (Settings → General)'); },
       marriage: function () { return TN('{n} person has marriage records that don’t agree', '{n} people have marriage records that don’t agree', n); },
       unreachable: function () { return TN('{n} adult has no email address or mobile number', '{n} adults have no email address or mobile number', n); },
       noLeader: function () { return TN('{n} group has no leader', '{n} groups have no leader', n); },

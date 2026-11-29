@@ -237,7 +237,35 @@
         '<div class="set-c"><select id="st-country">' + Countries.grouped().map(function (g) {
           return '<optgroup label="' + esc(g.continent) + '">' + g.countries.map(function (x) { return '<option value="' + x.code + '"' + (x.code === Countries.church(st).code ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>';
         }).join('') + '</select></div></div></div>' +
-      '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>';
+      '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
+  }
+  var hiding = false;   // the "are you sure?" panel for keeping the location from other churches is open
+  /** General → Where your church is: the spot as latitude and longitude, checked with OpenStreetMap (js/church-place.js).
+   *  Every church gives one – many small rural churches have no street address – so other churches can pray knowing the place.
+   *  Keeping it from other churches is a deliberate choice for safety, with a reason and a review every 90 days; it is never the easy way out. */
+  function renderPlace(st) {
+    var P = ChurchPlace, loc = P.current(st), today = H.today(), co = Countries.church(st);
+    var cardHidden = window.Coffee && Coffee.isDiscreet(st.prayerCard || {}, co.code) && !!(st.prayerCard && st.prayerCard.discreet);
+    var say = loc ? T('Checked with OpenStreetMap: {place}.', { place: loc.place || co.name }) + ' <a href="' + esc(P.mapUrl(loc.lat, loc.lng)) + '" target="_blank" rel="noopener">' + T('See it on OpenStreetMap') + '</a>' : '';
+    var privacy = '';
+    if (loc) {
+      var why = loc.hidden ? '<small>' + esc(T('Other churches see only the wide region, not where you are. Kept since {date}: {reason}.', { date: loc.hiddenSince || '', reason: T(P.REASONS[loc.hiddenReason] || P.REASONS.safety) })) + '</small>' : '<small>' + T('Other churches praying for you can see roughly where you are (to about 1 km, never the exact numbers). Keep it hidden only if being found could put people at risk.') + '</small>';
+      privacy = '<div class="set-rows"><label class="set-row"><span class="set-l"><b>' + T('Keep our location from other churches') + '</b>' + why + '</span><span class="set-c sw"><input type="checkbox" role="switch" id="st-place-hide"' + (loc.hidden || hiding ? ' checked' : '') + ' aria-label="' + esc(T('Keep our location from other churches')) + '"></span></label></div>';
+      if (hiding && !loc.hidden) {
+        privacy += '<div class="note warn" id="st-place-ask"><b>' + T('Before you hide where you are') + '</b><p>' + T('Churches pray best when they know your place – the area, the distance, what life is like there. Please keep your location hidden only where being found could put people in danger.') + '</p><p>' + T('You will be asked again every 90 days whether it is still needed. Why does your church need this?') + '</p><div class="btns">' +
+          Object.keys(P.REASONS).map(function (k) { return '<button class="btn" data-act="settings:placehide" data-reason="' + k + '">' + T(P.REASONS[k]) + '</button>'; }).join('') +
+          '<button class="btn ghost" data-act="settings:placehidecancel">' + T('Cancel – keep sharing') + '</button></div></div>';
+      }
+      if (loc.hidden && P.reviewDue(st, today)) privacy += '<div class="note warn"><b>' + T('Is this still needed?') + '</b><p>' + T('It is 90 days since this was last looked at. Does your church still need to keep its location from other churches?') + '</p><div class="btns"><button class="btn" data-act="settings:placekeep">' + T('Yes, keep it hidden') + '</button><button class="btn primary" data-act="settings:placeshare">' + T('Share it again') + '</button></div></div>';
+      if (cardHidden && !loc.hidden) privacy += '<p class="hint">' + T('Your whole prayer card is kept hidden, so your location is not shown to other churches either.') + '</p>';
+    }
+    return '<section class="panel" id="set-place"><h2>' + T('Where your church is') + '</h2>' +
+      '<p class="hint" style="margin-top:0">' + T('Many churches – especially small rural ones – have no street address. Give the spot where your church meets as two numbers (latitude and longitude). Church & Trellis checks it with OpenStreetMap, so that other churches can pray for you knowing your place and your area.') + '</p>' +
+      '<div class="set-rows"><div class="set-row"><label class="set-l req" for="st-gps"><b>' + T('Latitude and longitude') + '</b><small>' + T('e.g. -29.4833, 30.2333') + '</small></label>' +
+        '<div class="set-c"><input id="st-gps" value="' + esc(loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
+      '<p class="hint" id="st-gps-say" role="status">' + say + '</p>' +
+      '<p class="hint">' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. In Google Maps, press and hold on the church (or the gate, or the tree where you meet) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does. A church with no building can use the place where people gather.')) + ' ' + T('How do I find these numbers?') + '</p>' +
+      '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>' + privacy + '</section>';
   }
   /** Apps: each part of Church & Trellis with a switch. Switching off hides it for everyone; nothing is deleted. */
   function renderApps(st) {
@@ -658,6 +686,13 @@
         var m = Wording.MUSIC[wm.value]; if (!m) return;
         Object.keys(m).forEach(function (k) { var a = document.querySelector('.wd-1[data-k="' + k + '"]'), b = document.querySelector('.wd-2[data-k="' + k + '"]'); if (a) a.value = m[k][0]; if (b) b.value = m[k][1]; });
       });
+      var plHide = document.getElementById('st-place-hide');
+      if (plHide) plHide.addEventListener('change', function () {   // off is one tap; on asks for a reason first (a deliberate choice, not a default)
+        var cur = ChurchPlace.current(S.settings());
+        if (!cur) return;
+        if (cur.hidden && !plHide.checked) { S.setSettings({ location: ChurchPlace.unhide(S.settings()) }, 'Location: shared with other churches again'); hiding = false; H.render(); H.toast(T('Saved')); }
+        else { hiding = plHide.checked; H.render(); }
+      });
       var aiOn = document.getElementById('st-ai'), aiModel = document.getElementById('st-ai-model');
       var saveAi = function () {
         var m = String(aiModel.value || '').trim(); if (!/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(m)) { aiModel.value = (S.settings().ai || {}).model || AskAI.MODEL; return; }
@@ -815,6 +850,40 @@
         if (say.length) S.setSettings({ churchName: n, country: c }, say.join('; '));
         H.render(); H.toast(T('Saved'));
       },
+      saveplace: function () {
+        var st = S.settings(), box = document.getElementById('st-gps'), sayEl = document.getElementById('st-gps-say'), co = Countries.church(st);
+        var oops = function (m) { sayEl.textContent = m; sayEl.classList.add('bad'); H.toast(m, true); };
+        sayEl.classList.remove('bad');
+        var gt = (box.value || '').replace(/\s+/g, ' ').trim(), gp = Countries.parseGps(gt);
+        if (gp.error === 'empty') { oops(T('Please give the latitude and longitude of your church.')); return; }
+        if (gp.error) {
+          oops(T(gp.error === 'minutes' ? 'Please use decimal numbers, like -29.4833, 30.2333 – not degrees and minutes. In Google Maps, press and hold the spot and tap the numbers to copy them.' :
+            gp.error === 'range' ? 'Latitude (the first number) can only be between -90 and 90, and longitude (the second) between -180 and 180.' :
+            gp.error === 'swapped' ? 'The two numbers look the wrong way round: latitude (north or south) comes first, then longitude (east or west).' :
+            'Please type the latitude and longitude as two numbers, like -29.4833, 30.2333.')); return;
+        }
+        var chk = Countries.gpsCheck(gp.lat, gp.lng, co.code);
+        if (chk && chk.kind === 'flip') { oops(T('That spot isn’t in {country}. Did you mean {fix}? South of the equator and west of Greenwich the number has a minus sign.', { country: co.name, fix: Countries.gpsText(chk.lat, chk.lng) })); return; }
+        sayEl.textContent = T('Checking with OpenStreetMap…');
+        ChurchPlace.check(gp.lat, gp.lng, co.code, function (u) { return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function (res) {
+          if (!res.ok) {
+            oops(res.kind === 'offline' ? T('Church & Trellis could not reach OpenStreetMap just now, so the spot could not be checked. Please try again when you have a signal.') :
+              res.kind === 'country' ? T('OpenStreetMap places that spot in {found}, but your church’s country above is {country}. Check the numbers and their minus signs, or change the country and save it first.', { found: res.found, country: co.name }) :
+              res.kind === 'sea' ? T('OpenStreetMap does not place that spot on land. Please check the numbers and their minus signs (south and west are negative).') :
+              T('OpenStreetMap gave an answer that could not be used. Please try again.'));
+            return;
+          }
+          S.setSettings({ location: ChurchPlace.save(S.settings(), { lat: gp.lat, lng: gp.lng, place: res.place }, H.today()) }, 'Church location set (' + res.place + ')');
+          H.render(); H.toast(T('Saved'));
+        });
+      },
+      placehide: function (b) {
+        var l = ChurchPlace.hide(S.settings(), b && b.dataset && b.dataset.reason, H.today()); if (!l) return;
+        S.setSettings({ location: l }, 'Location: kept from other churches (' + l.hiddenReason + ')'); hiding = false; H.render(); H.toast(T('Saved'));
+      },
+      placehidecancel: function () { hiding = false; H.render(); },
+      placekeep: function () { S.setSettings({ location: ChurchPlace.reviewed(S.settings(), H.today()) }, 'Location: still kept from other churches'); H.render(); H.toast(T('Saved')); },
+      placeshare: function () { S.setSettings({ location: ChurchPlace.unhide(S.settings()) }, 'Location: shared with other churches again'); H.render(); H.toast(T('Saved')); },
       savewords: function () {
         var set = document.getElementById('wd-set').value, base = Wording.words({ wording: { set: set } }), custom = {}, renamed = [];
         document.querySelectorAll('.wd-1').forEach(function (i) {

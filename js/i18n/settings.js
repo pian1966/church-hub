@@ -427,4 +427,12 @@ I18n.rows([
     ["OpenStreetMap gave an answer that could not be used. Please try again.", "OpenStreetMap het ’n antwoord gegee wat nie gebruik kon word nie. Probeer asseblief weer.", "I-OpenStreetMap inikeze impendulo engasebenziseki. Sicela uzame futhi.", "I-OpenStreetMap inike impendulo engenako ukusetyenziswa. Nceda uzame kwakhona."],
     ["Believers here could be in danger if the church is found", "Gelowiges hier kan in gevaar wees as die kerk gevind word", "Amakholwa lapha angase abe sengozini uma ibandla litholakala", "Amakholwa apha anokuba sengozini ukuba ibandla lifunyenwe"],
     ["Another serious safety reason", "’n Ander ernstige veiligheidsrede", "Esinye isizathu esinzima sokuphepha", "Esinye isizathu esibalulekileyo sokhuseleko"],
+    ["Is this where your church is?", "Is dit waar jou kerk is?", "Ingabe yilapho ibandla lakho likhona?", "Ingaba yiyo apho ibandla lakho likhoyo?"],
+    ["Look at the map. The pin should be on your church – or on the gate or the tree where you meet. If it is not, change the numbers.", "Kyk na die kaart. Die speld moet op jou kerk wees – of op die hek of die boom waar julle vergader. As dit nie so is nie, verander die getalle.", "Bheka imephu. Impini kufanele ibe esontweni lakho – noma esangweni noma emthini nihlangana kuwo. Uma kungenjalo, shintsha izinombolo.", "Jonga imaphu. Ipini kufuneka ibe ebandleni lakho – okanye kwisango okanye emthini nidibana kuwo. Ukuba akunjalo, tshintsha amanani."],
+    ["Map of where your church is", "Kaart van waar jou kerk is", "Imephu yapho ibandla lakho likhona", "Imaphu yapho ibandla lakho likhoyo"],
+    ["Map: OpenStreetMap", "Kaart: OpenStreetMap", "Imephu: OpenStreetMap", "Imaphu: OpenStreetMap"],
+    ["Open it larger", "Maak groter oop", "Vula inkulu", "Vula ikhulu"],
+    ["Yes, that’s our church – save it", "Ja, dis ons kerk – stoor dit", "Yebo, yibhuku lethu ibandla – yigcine", "Ewe, yeyethu ibandla – yigcine"],
+    ["No, change the numbers", "Nee, verander die getalle", "Cha, shintsha izinombolo", "Hayi, tshintsha amanani"],
+    ["Look at the map and confirm it", "Kyk na die kaart en bevestig dit", "Bheka imephu uqinisekise", "Jonga imaphu uqinisekise"],
 ]);

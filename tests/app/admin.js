@@ -94,8 +94,8 @@ module.exports = async function (ctx) {
   // Late spouse suggestions: clear Elsa's, and Church & Trellis should suggest Johan again (same household and surname)
   await s.page.click('[data-act="people:edit"]'); await s.page.selectOption('#pf-late', ''); await s.page.click('[data-act="people:save"]'); await s.settle();
   await s.page.evaluate(() => { const e = Store.get('people', 'p24'); delete e.lateSpouseSet; });
-  await s.go('people'); check((await s.page.textContent('a[href="#/people/late"]')).includes('1'), 'People shows how many late spouse suggestions there are');
-  await s.go('people/late'); tt = await s.text();
+  await s.go('people'); await s.settle(); check((await s.page.textContent('a[href="#/people/late"]')).includes('1'), 'People shows how many late spouse suggestions there are');
+  await s.go('people/late'); await s.settle(); tt = await s.text();
   check(tt.includes('Elsa van der Merwe') && tt.includes('Johan van der Merwe') && tt.includes('same household') && tt.includes('same surname'), 'Late spouses suggests Elsa was married to Johan, with the clues');
   await s.page.click('[data-act="people:lateyes"][data-a="p24"][data-b="p23"]'); await s.settle(); docs = await s.docsNow();
   check(docs['details/p24'].lateSpouseId === 'p23' && !(await s.text()).includes('Probably married'), '“Yes, they were married” records it and the suggestion goes');

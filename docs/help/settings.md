@@ -21,7 +21,7 @@ Also asked: Latitude and longitude of the church. Rural church with no address. 
 
 Every church gives the spot where it meets, so that other churches praying for yours know your place and your area – even a small rural church with no street address.
 Open **Settings → General**, find **Where your church is**, paste the latitude and longitude (the little “i” shows how to copy them from Google Maps or Apple Maps) and tap **Check and save**.
-Church & Trellis checks with OpenStreetMap that the spot is on land and in your church's country. If there is no signal it cannot check, so nothing is saved – try again when you are online.
+Church & Trellis checks with OpenStreetMap that the spot is on land and in your church's country. If it passes, a map opens in the app with a pin on the spot: look at it, and tap **Yes, that's our church – save it**, or **No, change the numbers**. Nothing is saved until you confirm. If there is no signal it cannot check, so nothing is saved – try again when you are online.
 Other churches see only roughly where you are (to about 1 km), never the exact numbers, as a **See where on the map** link on your prayer card.
 
 ## Can our church keep its location from other churches?

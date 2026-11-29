@@ -865,7 +865,7 @@
         var chk = Countries.gpsCheck(gp.lat, gp.lng, co.code);
         if (chk && chk.kind === 'flip') { oops(T('That spot isn’t in {country}. Did you mean {fix}? South of the equator and west of Greenwich the number has a minus sign.', { country: co.name, fix: Countries.gpsText(chk.lat, chk.lng) })); return; }
         sayEl.textContent = T('Checking with OpenStreetMap…');
-        ChurchPlace.check(gp.lat, gp.lng, co.code, function (u) { return fetch(u, { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function (res) {
+        ChurchPlace.check(gp.lat, gp.lng, co.code, function (u) { return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function (res) {
           if (!res.ok) {
             oops(res.kind === 'offline' ? T('Church & Trellis could not reach OpenStreetMap just now, so the spot could not be checked. Please try again when you have a signal.') :
               res.kind === 'country' ? T('OpenStreetMap places that spot in {found}, but your church’s country above is {country}. Check the numbers and their minus signs, or change the country and save it first.', { found: res.found, country: co.name }) :

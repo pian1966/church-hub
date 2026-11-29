@@ -278,6 +278,13 @@ and the brief to paste into a Fable session are in `docs/architecture/COHESION-P
 - ⬜ **Implementer (Opus):** move the app onto the design system one page at a time, tests green after each pull request.
 - ⬜ Rebuild only the parts the review finds genuinely tangled (perhaps `js/store.js` or `js/app.js`).
 
+## Offline help ⬜ – later
+**Noted 29 Nov 2026.** Help that works with no internet: downloaded once, then kept up to date with small updates, so people never download a large amount of data at one time. Fits the data-saving promise and the offline work in the first section.
+- ⬜ A built-in starter copy of the help ships inside the app, so help works from day one; stored on the phone and opened instantly offline.
+- ⬜ Each help article has a version number. The app checks a small "what's changed" list now and then and downloads only the articles that changed, never the whole set again. Check at most about once a week, preferably on Wi-Fi (a setting to allow mobile data).
+- ⬜ Plain text with a few compressed images. No videos bundled; link to them and mark them "needs internet". A linked page that needs internet shows the friendly "You're offline" message with Retry, not a raw browser error.
+- ⬜ Decide where the help text lives (`docs/help/` as the source, built into small files for the app), how often to check by default, and whether help can be searched offline.
+
 ## Working method
 One phase per fresh chat in the Claude Project "Church & Trellis", with the repository attached (Jules and Antigravity work here too – see AGENTS.md).
 Update this file at the end of each session: finished work moves to `docs/CHANGELOG.md`.

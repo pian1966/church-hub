@@ -569,7 +569,7 @@ church, not a person: a latitude and longitude of where the church meets (not an
 checked, and – if the church chooses – that it is kept from other churches, since when and for which of two safety reasons. Third party: when the church saves
 the spot, its numbers (and the device's internet address and browser) go to OpenStreetMap's public Nominatim service to find the area; nothing about anyone else
 is sent, and nothing is sent if the church never saves one. Access: stored with the other church settings (readable by everyone signed in to the church,
-changed by Administrators, and by Pastors who may change settings); changes are written to the audit log. Other churches are only ever shown the spot rounded
+changed by Administrators, and by Pastors who may change settings); changes are written to the audit log. The map shown in the app for the church to confirm the pin (`embedUrl`) is also an OpenStreetMap view: the device loads map tiles from OpenStreetMap, which sees the device's internet address and the spot, and nothing else about the church. Other churches are only ever shown the spot rounded
 to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
 hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
 card, sharing with other churches starts only once Church & Trellis's office exists.

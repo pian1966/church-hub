@@ -37,6 +37,12 @@ var ChurchPlace = (function () {
   function mapUrl(lat, lng) {
     return 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=13/' + lat + '/' + lng;
   }
+  /** The OpenStreetMap view shown inside the app for the church to confirm by eye: a small window round the spot, with a pin on it. */
+  function embedUrl(lat, lng) {
+    var d = 0.01, r = function (n) { return Math.round(n * 1e6) / 1e6; };
+    return 'https://www.openstreetmap.org/export/embed.html?bbox=' + r(lng - d) + ',' + r(lat - d) + ',' + r(lng + d) + ',' + r(lat + d) +
+      '&layer=mapnik&marker=' + lat + ',' + lng;
+  }
   /** "Mpophomeni, KwaZulu-Natal, South Africa" from an OpenStreetMap answer – the area only, never a street or house. */
   function placeText(reply) {
     var a = (reply && reply.address) || {}, out = [];
@@ -106,7 +112,7 @@ var ChurchPlace = (function () {
     if (!l || l.hidden || discreet) return null;
     return { lat: round2(l.lat), lng: round2(l.lng) };
   }
-  return { REVIEW_DAYS: REVIEW_DAYS, REASONS: REASONS, current: current, missing: missing, reverseUrl: reverseUrl, mapUrl: mapUrl, placeText: placeText,
+  return { REVIEW_DAYS: REVIEW_DAYS, REASONS: REASONS, current: current, missing: missing, reverseUrl: reverseUrl, mapUrl: mapUrl, embedUrl: embedUrl, placeText: placeText,
     judge: judge, check: check, save: save, hide: hide, unhide: unhide, reviewDue: reviewDue, reviewed: reviewed, shared: shared };
 })();
 if (typeof module !== 'undefined') module.exports = ChurchPlace;

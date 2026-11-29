@@ -239,7 +239,8 @@
         }).join('') + '</select></div></div></div>' +
       '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
   }
-  var hiding = false;   // the "are you sure?" panel for keeping the location from other churches is open
+  var hiding = false;
+  var pendingPlace = null;   // a spot OpenStreetMap accepted, waiting for the church to look at it on the map and confirm   // the "are you sure?" panel for keeping the location from other churches is open
   /** General → Where your church is: the spot as latitude and longitude, checked with OpenStreetMap (js/church-place.js).
    *  Every church gives one – many small rural churches have no street address – so other churches can pray knowing the place.
    *  Keeping it from other churches is a deliberate choice for safety, with a reason and a review every 90 days; it is never the easy way out. */
@@ -265,7 +266,16 @@
         '<div class="set-c"><input id="st-gps" value="' + esc(loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
       '<p class="hint" id="st-gps-say" role="status">' + say + '</p>' +
       '<p class="hint">' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. In Google Maps, press and hold on the church (or the gate, or the tree where you meet) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does. A church with no building can use the place where people gather.')) + ' ' + T('How do I find these numbers?') + '</p>' +
-      '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>' + privacy + '</section>';
+      (pendingPlace ? confirmPanel(pendingPlace) : '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>') + privacy + '</section>';
+  }
+  /** The window for the church to confirm the pin by eye (OpenStreetMap, shown in the app). Nothing is saved until it is confirmed. */
+  function confirmPanel(p) {
+    return '<div class="note" id="st-place-confirm"><b>' + T('Is this where your church is?') + '</b>' +
+      '<p class="hint">' + T('Look at the map. The pin should be on your church – or on the gate or the tree where you meet. If it is not, change the numbers.') + '</p>' +
+      '<iframe id="st-place-map" title="' + esc(T('Map of where your church is')) + '" src="' + esc(ChurchPlace.embedUrl(p.lat, p.lng)) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:260px;border:1px solid var(--line-2);border-radius:12px"></iframe>' +
+      '<p class="hint">' + T('Map: OpenStreetMap') + ' · <a href="' + esc(ChurchPlace.mapUrl(p.lat, p.lng)) + '" target="_blank" rel="noopener">' + T('Open it larger') + '</a></p>' +
+      '<div class="btns"><button class="btn primary" data-act="settings:placeconfirm">' + T('Yes, that’s our church – save it') + '</button>' +
+      '<button class="btn" data-act="settings:placeundo">' + T('No, change the numbers') + '</button></div></div>';
   }
   /** Apps: each part of Church & Trellis with a switch. Switching off hides it for everyone; nothing is deleted. */
   function renderApps(st) {
@@ -873,14 +883,21 @@
               T('OpenStreetMap gave an answer that could not be used. Please try again.'));
             return;
           }
-          S.setSettings({ location: ChurchPlace.save(S.settings(), { lat: gp.lat, lng: gp.lng, place: res.place }, H.today()) }, 'Church location set (' + res.place + ')');
-          H.render(); H.toast(T('Saved'));
+          pendingPlace = { lat: gp.lat, lng: gp.lng, place: res.place };   // not saved yet: the church confirms the pin on the map first
+          H.render(); H.toast(T('Look at the map and confirm it'));
         });
       },
       placehide: function (b) {
         var l = ChurchPlace.hide(S.settings(), b && b.dataset && b.dataset.reason, H.today()); if (!l) return;
         S.setSettings({ location: l }, 'Location: kept from other churches (' + l.hiddenReason + ')'); hiding = false; H.render(); H.toast(T('Saved'));
       },
+      placeconfirm: function () {
+        if (!pendingPlace) return;
+        var p = pendingPlace; pendingPlace = null;
+        S.setSettings({ location: ChurchPlace.save(S.settings(), p, H.today()) }, 'Church location set (' + p.place + ')');
+        H.render(); H.toast(T('Saved'));
+      },
+      placeundo: function () { pendingPlace = null; H.render(); },
       placehidecancel: function () { hiding = false; H.render(); },
       placekeep: function () { S.setSettings({ location: ChurchPlace.reviewed(S.settings(), H.today()) }, 'Location: still kept from other churches'); H.render(); H.toast(T('Saved')); },
       placeshare: function () { S.setSettings({ location: ChurchPlace.unhide(S.settings()) }, 'Location: shared with other churches again'); H.render(); H.toast(T('Saved')); },

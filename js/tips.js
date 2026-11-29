@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.123';
+  var NEWS_FOR = '0.124';
   var NEWS = [
+    { date: '2026-11-29', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters now mark people who may be overcommitted – rostered for two jobs on one Sunday, or sooner than they asked. Their name turns red, and flashes while suggestions are shown.') },
     { date: '2026-11-29', who: ['admin'], app: 'settings', btn: ['Settings'], text: TX('Settings → General now asks where your church is, as latitude and longitude, and checks it with OpenStreetMap – so other churches can pray for you knowing your place, even if you have no street address. A church that could be in danger if found can keep its location from other churches, but must say why, and is asked again every 90 days.') },
     { date: '2026-11-28', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('Birthdays and anniversaries are now celebrated for everyone who agreed to the Church directory – the switch to turn them off on Me is gone. To be left out, change your Church directory choice under Me → Consent.') },
     { date: '2026-11-28', who: ['everyone'], app: 'groups', btn: ['Groups'], text: TX('Groups now shows My Care Groups with your care group underneath, like My Midweek Groups, and church groups have their own switch in Settings → Apps.') },

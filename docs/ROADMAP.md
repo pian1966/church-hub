@@ -219,7 +219,7 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
   **041** the Android app for any church.
 - ⬜ **The office** (060 office project, 062 register a church, 063 office robot, 064 the owner's office page, 067 payments in the robot):
   the short customer list – each church's name, country and the Google account that set it up, nothing about its people.
-- ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
+- ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
 - ⬜ **050** – guides, brochure, a short terms page and this phase brought up to date once the helper works.
 - ⬜ Countries we don't serve: no setup from countries where a church member list could put people in danger (for example
   China, North Korea, Iran, Eritrea, Afghanistan). Explain kindly why, rather than a bare refusal. Church & Trellis is not

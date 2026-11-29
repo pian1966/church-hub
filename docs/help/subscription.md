@@ -57,7 +57,7 @@ Every church that uses Church & Trellis belongs to a circle of churches that pra
 everyone at your church another church to pray for – the same one for everyone that week, so you can pray for it together on
 Sunday, in a prayer meeting or in a Care Group. Under **Subscription**, tap **Make our prayer card** (or **Change our prayer card**):
 a photo, your town or area, and two prayer points. Look at it once a month – Home reminds the Administrator, and keeping it as
-it is takes one tap. A card is the only thing about your church that is shared; never anything about your people. Pray for
+it is takes one tap. A card is the only thing about your church that is shared; never anything about your people. If your church has given where it is (**Settings → General → Where your church is**), the card also has a **See where on the map** link, to about 1 km; a church that keeps its location, or its whole card, hidden never shows one. Pray for
 things, not people by name, and leave out phone numbers, email addresses and links (Church & Trellis flags them before it saves).
 A photo with people in it shows only once you tick that everyone who can be recognised has agreed.
 

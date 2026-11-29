@@ -563,6 +563,17 @@ for things rather than people by name. Churches in countries where Christians fa
 country or photo). Kept in `settings.prayerCard` (readable by everyone signed in to the church, as all settings are);
 changes are written to the audit log. Shared with other churches only once Church & Trellis's office exists.
 
+### Where the church is (Settings → General, `settings.location`, `js/church-place.js`)
+Purpose: so churches that pray for each other know each other's place and area, including small rural churches with no street address. It is about the
+church, not a person: a latitude and longitude of where the church meets (not anyone's home), the area OpenStreetMap names for it (no street), the day it was
+checked, and – if the church chooses – that it is kept from other churches, since when and for which of two safety reasons. Third party: when the church saves
+the spot, its numbers (and the device's internet address and browser) go to OpenStreetMap's public Nominatim service to find the area; nothing about anyone else
+is sent, and nothing is sent if the church never saves one. Access: stored with the other church settings (readable by everyone signed in to the church,
+changed by Administrators, and by Pastors who may change settings); changes are written to the audit log. Other churches are only ever shown the spot rounded
+to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
+hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
+card, sharing with other churches starts only once Church & Trellis's office exists.
+
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets

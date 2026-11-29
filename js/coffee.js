@@ -264,7 +264,7 @@ var Coffee = (function () {
   }
   /**
    * How other churches see a church's prayer card – the only thing about a church that is ever shared with others.
-   * church: { id, name, town, country (code), continent }. A discreet card has no name, no town, no photo, no country –
+   * church: { id, name, town, country (code), continent, where }. A discreet card has no name, no town, no photo, no country, no spot on the map –
    * only a wide region. Nothing about the church's people is ever on it.
    */
   function publicCard(card, church) {
@@ -275,6 +275,7 @@ var Coffee = (function () {
       title: discreet ? '' : String(church.name || '').trim(),
       place: discreet ? '' : [String(card.place || church.town || '').trim(), String(church.countryName || '').trim()].filter(Boolean).join(', '),
       region: region(church.country, church.continent),
+      where: discreet || !church.where ? null : church.where,   // { lat, lng } to about 1 km, only if the church agreed to share it (js/church-place.js)
       photo: discreet || !card.photoOk ? '' : String(card.photo || ''),
       points: points(card.points),
       needsHelp: !!card.needsHelp

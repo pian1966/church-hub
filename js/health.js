@@ -6,9 +6,11 @@
  * for people (an Administrator is looking at it, and may open anyone anyway).
  *
  * run(data) → [{ id, cadence: 'weekly' | 'fortnightly' | 'monthly', count, first, href }], in the order they are shown.
- *   data = { today: 'YYYY-MM-DD', people, services, assignments, careGroups, retentionMonths, addressMismatches (a number) }
+ *   data = { today: 'YYYY-MM-DD', people, services, assignments, careGroups, retentionMonths, addressMismatches (a number), location }
  *
  *   rosterGone   (weekly)      turns in the next 3 weeks held by someone who has left, has died or is no longer on the records
+ *   location     (weekly)      the church has not given where it is (Settings → General), or has kept it from other churches for 90 days
+ *                              without saying it is still needed (`d.location`: 'missing' | 'review' | '', worked out by js/church-place.js)
  *   addresses    (weekly)      married couples and partners whose home addresses differ (counted by js/households.js)
  *   marriage     (fortnightly) records that don't add up: Widowed but a living spouse is linked; a wedding anniversary but not married;
  *                              a spouse link that goes one way only
@@ -78,6 +80,7 @@ var Health = (function () {
     };
     put('rosterGone', 'weekly', rosterGone(d), '#/rosters');
     put('addresses', 'weekly', +d.addressMismatches || 0, '#/people/families/spouse-addresses');
+    put('location', 'weekly', d.location === 'missing' || d.location === 'review' ? 1 : 0, '#/settings/general'); out[out.length - 1].kind = d.location || '';
     put('marriage', 'fortnightly', marriage(d), '#/people');
     put('unreachable', 'fortnightly', unreachable(d), '#/people');
     put('noLeader', 'fortnightly', noLeader(d), '#/groups');

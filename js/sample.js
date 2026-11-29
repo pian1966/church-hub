@@ -176,7 +176,7 @@ function makeSampleData() {
   return {
     version: 1,
     settings: {
-      churchName: 'Christ Church Howick', demo: true, dataVersion: 5,
+      churchName: 'Christ Church Howick', demo: true, location: { lat: -29.47, lng: 30.23, place: 'KwaZulu-Natal, South Africa', checked: '2026-11-29' }, dataVersion: 5,
       modules: { people: true, rosters: true, leave: true, privacy: true, import: true, settings: true, board: true, market: true, events: true },
       informationOfficer: { name: '[Information Officer]', email: '[email]', phone: '[phone]', registered: false, deputy: '' },
       retentionMonths: 24,
@@ -224,10 +224,10 @@ function makeSampleData() {
 /* Made-up churches for the demo's prayer circle and "pay for another church" (js/mod-support.js). No real churches.
  * Once Church & Trellis opens to other churches, the real list comes from Church & Trellis's office (TARGET.md section 10). */
 var SampleChurches = [
-  { id: 'demo-ch-1', name: 'Hope Chapel', town: 'Mangochi', country: 'MW', countryName: 'Malawi', continent: 'Africa', card: { place: 'Mangochi', points: ['Clean water for the village borehole, which broke in October', 'Our three new Sunday-school teachers'], needsHelp: true } },
-  { id: 'demo-ch-2', name: 'St Andrew’s', town: 'Ballarat', country: 'AU', countryName: 'Australia', continent: 'Oceania', card: { points: ['Young families moving into the new estate near the church', 'Wisdom as we look for a youth worker'] } },
+  { id: 'demo-ch-1', where: { lat: -14.48, lng: 35.26 }, name: 'Hope Chapel', town: 'Mangochi', country: 'MW', countryName: 'Malawi', continent: 'Africa', card: { place: 'Mangochi', points: ['Clean water for the village borehole, which broke in October', 'Our three new Sunday-school teachers'], needsHelp: true } },
+  { id: 'demo-ch-2', where: { lat: -37.56, lng: 143.85 }, name: 'St Andrew’s', town: 'Ballarat', country: 'AU', countryName: 'Australia', continent: 'Oceania', card: { points: ['Young families moving into the new estate near the church', 'Wisdom as we look for a youth worker'] } },
   { id: 'demo-ch-3', name: 'Grace Fellowship', town: 'Kano', country: 'NG', countryName: 'Nigeria', continent: 'Africa', card: { points: ['Safety as we gather on Sundays', 'Courage and joy for believers who are new to the faith'], needsHelp: true } },
-  { id: 'demo-ch-4', name: 'Riverside Community Church', town: 'Dayton', country: 'US', countryName: 'United States', continent: 'Americas', card: { points: ['Our food pantry, which now serves 200 families a week'] } },
-  { id: 'demo-ch-5', name: 'Bethel Church', town: 'Mafeteng', country: 'LS', countryName: 'Lesotho', continent: 'Africa', card: { points: ['Rain for the farmers in our district', 'Our pastor, who walks to three villages each month'], needsHelp: true } },
+  { id: 'demo-ch-4', where: { lat: 39.76, lng: -84.19 }, name: 'Riverside Community Church', town: 'Dayton', country: 'US', countryName: 'United States', continent: 'Americas', card: { points: ['Our food pantry, which now serves 200 families a week'] } },
+  { id: 'demo-ch-5', where: { lat: -29.82, lng: 27.26 }, name: 'Bethel Church', town: 'Mafeteng', country: 'LS', countryName: 'Lesotho', continent: 'Africa', card: { points: ['Rain for the farmers in our district', 'Our pastor, who walks to three villages each month'], needsHelp: true } },
   { id: 'demo-ch-6', name: 'House church', town: '', country: 'CN', countryName: 'China', continent: 'Asia', card: { discreet: true, points: ['Wisdom for the leaders', 'That we would keep meeting and keep growing'] } }
 ];

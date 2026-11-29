@@ -351,7 +351,7 @@ var SetupKit = (function () {
       why: 'Church & Trellis speaks your church’s language – Rector or Pastor, Parishioner or Member.',
       body: function (c) {
         return ol([
-          open(c.app('settings/general'), 'Name and country') + ' – check the church’s name and country.',
+          open(c.app('settings/general'), 'Name, country and where the church is') + ' – check the church’s name and country, then give the spot where it meets as latitude and longitude (Church & Trellis checks it with OpenStreetMap, so even a church with no street address can be found by the churches that pray for it).',
           open(c.app('settings/colours'), 'Appearance') + ' – choose the church’s colour and page pictures (each person can then choose their own under ' + ui('Me → Appearance') + ').',
           open(c.app('settings/terminology'), 'Church words') + ' – choose your kind of church, then change any word.'
         ]);
@@ -493,6 +493,11 @@ var SetupKit = (function () {
     { id: 'share', group: 'extras', title: 'Tell the church', mods: [], since: '0.1',
       what: 'Share the church’s address; people can add it to their phone’s home screen like an app.',
       how: function (c) { return (c.site ? '<p>' + copy(c.site) + '</p>' : '') + '<div class="qr" data-qr="' + esc(c.site || '') + '"></div>'; } },
+    { id: 'location', group: 'extras', title: 'Where your church is (every church gives it)', mods: [], since: '0.122',
+      what: 'Every church gives the spot where it meets as two numbers (latitude and longitude), checked with OpenStreetMap, so that other churches can pray for it knowing its place – even a small rural church with no street address. A church that could be in danger if found may keep its location from other churches, but says why, and is asked again every 90 days.',
+      how: function (c) { return ol([open(c.app('settings/general'), 'Open Settings → General') + ' and find ' + ui('Where your church is') + '.',
+        'Copy the latitude and longitude from Google Maps or Apple Maps (the little “i” shows how) and tap ' + ui('Check and save') + '.',
+        'Only if being found could put people in danger: switch on ' + ui('Keep our location from other churches') + ' and say why.']); } },
     { id: 'coffee', group: 'extras', title: 'A coffee a month (or a prayer)', mods: ['support'], since: '0.98',
       what: 'Church & Trellis costs one cup of coffee a month for your whole church, at a suggested local price – paid through PayFast by card, Instant EFT or SnapScan – or nothing, if your church promises to pray each month for another church. A hard month? A church that gives monthly can take a payment holiday whenever it needs one, no questions asked.',
       how: function (c) { return ol([open(c.app('support'), 'Open Support Church & Trellis') + ' and choose what suits your church.']); } },

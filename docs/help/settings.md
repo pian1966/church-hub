@@ -15,6 +15,24 @@ For: Administrators
 **Settings → Church**: church name and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
 The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Appearance**.
 
+## Why does Church & Trellis ask where our church is, and how do I give it?
+For: Administrators
+Also asked: Latitude and longitude of the church. Rural church with no address. GPS coordinates. OpenStreetMap. Church location.
+
+Every church gives the spot where it meets, so that other churches praying for yours know your place and your area – even a small rural church with no street address.
+Open **Settings → General**, find **Where your church is**, paste the latitude and longitude (the little “i” shows how to copy them from Google Maps or Apple Maps) and tap **Check and save**.
+Church & Trellis checks with OpenStreetMap that the spot is on land and in your church's country. If there is no signal it cannot check, so nothing is saved – try again when you are online.
+Other churches see only roughly where you are (to about 1 km), never the exact numbers, as a **See where on the map** link on your prayer card.
+
+## Can our church keep its location from other churches?
+For: Administrators
+Also asked: Hide our location. Keep our location from other churches. Dangerous country. Persecution. Is this still needed?
+
+Yes, but it is meant for churches that could be in danger if they are found – it is not a way of skipping the question. Your church still gives its latitude and longitude (only Administrators and your own church see it).
+Under **Settings → General → Where your church is**, switch on **Keep our location from other churches** and say why. Other churches then see only a wide region.
+Every 90 days Church & Trellis asks whether it is still needed (**Yes, keep it hidden** or **Share it again**), and the Church health tests on the Administrator's Home remind you.
+To share again, switch it off – no questions asked. A church whose whole prayer card is kept hidden (**Keep us hidden**) is never shown on a map either.
+
 ## Can I change or turn off the pictures at the top of each page?
 For: Everyone
 Also asked: Plain pages. Page pictures. Remove the header pictures. Line art. My own colour. Themes. Appearance.

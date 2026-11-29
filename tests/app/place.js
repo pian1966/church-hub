@@ -29,9 +29,19 @@ module.exports = async function (ctx) {
   await fillSpot('29.4833, 30.2333'); await s.page.click('[data-act="settings:saveplace"]'); await s.settle();
   check((await s.page.textContent('#st-gps-say')).includes('Did you mean -29.4833, 30.2333') && !(await saved()), 'a missing minus sign is caught before OpenStreetMap is asked');
   await fillSpot('-29.4833, 30.2333'); answer.v = { address: { country_code: 'za', country: 'South Africa', state: 'KwaZulu-Natal', village: 'Mpophomeni' } };
-  await s.page.click('[data-act="settings:saveplace"]'); await s.page.waitForSelector('#st-place-hide', { timeout: 20000 }); await s.settle();
+  await s.page.click('[data-act="settings:saveplace"]'); await s.page.waitForSelector('#st-place-map', { timeout: 20000 }); await s.settle();
   let l = await saved();
-  check(l && l.lat === -29.4833 && l.lng === 30.2333 && l.place === 'Mpophomeni, KwaZulu-Natal, South Africa' && !l.hidden && /lat=-29.4833&lon=30.2333/.test(asked[asked.length - 1]), 'a good spot is saved with the area OpenStreetMap names, and shared by default');
+  check(!l && /lat=-29.4833&lon=30.2333/.test(asked[asked.length - 1]), 'a good spot is not saved yet – the church is first asked to confirm it');
+  const frame = await s.page.getAttribute('#st-place-map', 'src');
+  check(frame && frame.includes('marker=-29.4833,30.2333') && frame.includes('openstreetmap.org/export/embed.html'), 'the OpenStreetMap window in the app shows the pin on the spot the church typed');
+  check((await s.page.textContent('#st-place-confirm')).includes('Is this where your church is?'), 'the church is asked to look at the pin and confirm it');
+  await s.page.click('[data-act="settings:placeundo"]'); await s.settle();
+  check(!(await s.page.$('#st-place-map')) && !(await saved()), 'changing the numbers instead keeps nothing');
+  await s.page.fill('#st-gps', '-29.4833, 30.2333'); await s.settle();
+  await s.page.click('[data-act="settings:saveplace"]'); await s.page.waitForSelector('#st-place-map', { timeout: 20000 }); await s.settle();
+  await s.page.click('[data-act="settings:placeconfirm"]'); await s.settle();
+  l = await saved();
+  check(l && l.lat === -29.4833 && l.lng === 30.2333 && l.place === 'Mpophomeni, KwaZulu-Natal, South Africa' && !l.hidden, 'once confirmed, the spot is saved with the area OpenStreetMap names, and shared by default');
   check((await s.page.textContent('#set-place')).includes('Checked with OpenStreetMap: Mpophomeni'), 'the screen says what OpenStreetMap found, with a link to see it');
 
   await s.page.click('#st-place-hide'); await s.settle();

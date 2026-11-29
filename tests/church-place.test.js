@@ -15,6 +15,7 @@ ok(P.judge(null, 'ZA').kind === 'unreadable' && P.judge('x', 'ZA').kind === 'unr
 ok(P.judge({ address: { country_code: 'za', country: 'South Africa', county: 'uMgungundlovu', state: 'KwaZulu-Natal' } }, 'ZA').place === 'uMgungundlovu, KwaZulu-Natal, South Africa', 'a rural spot with no village falls back to the district and province');
 
 ok(P.reverseUrl(-29.4833, 30.2333) === 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&accept-language=en&lat=-29.4833&lon=30.2333', 'one reverse question to OpenStreetMap, area level only');
+ok(P.embedUrl(-29.4833, 30.2333) === 'https://www.openstreetmap.org/export/embed.html?bbox=30.2233,-29.4933,30.2433,-29.4733&layer=mapnik&marker=-29.4833,30.2333', 'the map shown in the app: a small window round the spot with a pin on it');
 ok(P.mapUrl(-29.4833, 30.2333).indexOf('mlat=-29.4833&mlon=30.2333') > 0, 'a link that opens the spot on OpenStreetMap');
 
 const st = { location: { lat: -29.4833, lng: 30.2333, place: 'x', checked: '2026-11-01' } };

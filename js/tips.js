@@ -17,7 +17,7 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.122';
+  var NEWS_FOR = '0.123';
   var NEWS = [
     { date: '2026-11-29', who: ['admin'], app: 'settings', btn: ['Settings'], text: TX('Settings → General now asks where your church is, as latitude and longitude, and checks it with OpenStreetMap – so other churches can pray for you knowing your place, even if you have no street address. A church that could be in danger if found can keep its location from other churches, but must say why, and is asked again every 90 days.') },
     { date: '2026-11-28', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('Birthdays and anniversaries are now celebrated for everyone who agreed to the Church directory – the switch to turn them off on Me is gone. To be left out, change your Church directory choice under Me → Consent.') },

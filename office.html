@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Church & Trellis – the owner's dashboard</title>
+<meta name="theme-color" content="#16212E">
+<link rel="icon" href="assets/icons/favicon-48.png" sizes="48x48">
+<style>
+/* The owner's page: outside the app, English only. Same colours as the website: evening blue, and the orange of the cross. */
+:root { --ink:#16212E; --ink-2:#4A5563; --ink-3:#6B7480; --paper:#fff; --bg:#F7F6F2; --line:#E1E2DC; --orange:#E8590C; --orange-ink:#B8430A;
+  --leaf:#1F6B3A; --sun:#7A5300; --sun-soft:#FFF3D1; --bad:#B42318; --r:16px; --shadow:0 1px 2px rgba(22,33,46,.05),0 8px 28px -8px rgba(22,33,46,.12); }
+* { box-sizing:border-box; }
+body { margin:0; font:1.0625rem/1.55 'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif; color:var(--ink); background:var(--bg); }
+.wrap { max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
+h1,h2,h3 { font-family:'Bricolage Grotesque',system-ui,sans-serif; letter-spacing:-.02em; margin:0; line-height:1.15; }
+h1 { font-size:clamp(1.9rem,5vw,2.8rem); font-weight:800; }
+h2 { font-size:1.45rem; font-weight:800; margin:40px 0 12px; }
+h3 { font-size:1.05rem; font-weight:600; margin:0 0 6px; }
+.lead { font-size:1.2rem; line-height:1.5; margin:10px 0 0; }
+.muted { color:var(--ink-3); font-size:.9rem; }
+.banner { background:var(--sun-soft); border-left:4px solid var(--sun); border-radius:10px; padding:12px 16px; margin:18px 0; font-size:.95rem; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-top:16px; }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:var(--r); padding:18px; box-shadow:var(--shadow); min-width:0; }
+.k-label { display:block; color:var(--ink-3); font-size:.9rem; }
+.k-val { display:block; font:800 clamp(1.7rem,5vw,2.2rem)/1.2 'Bricolage Grotesque',system-ui,sans-serif; font-variant-numeric:tabular-nums; margin:2px 0; }
+.k-sub { display:block; color:var(--ink-3); font-size:.9rem; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:14px; }
+.legend { display:flex; flex-wrap:wrap; gap:14px; font-size:.88rem; color:var(--ink-3); margin-bottom:6px; }
+.sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+.chart { position:relative; min-height:220px; }
+.tip { position:absolute; top:6px; left:0; background:var(--paper); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:8px; padding:6px 10px; font-size:.88rem; pointer-events:none; white-space:nowrap; z-index:2; }
+.chart svg text { fill:var(--ink-3); font-size:12px; }
+.bar { display:grid; grid-template-columns:minmax(90px,40%) 1fr auto; gap:10px; align-items:center; padding:4px 0; font-size:.92rem; }
+.track { position:relative; height:10px; border-radius:5px; background:var(--line); }
+.fill { position:absolute; left:0; top:0; bottom:0; border-radius:5px; background:var(--orange); }
+.fill.used { background:var(--ink); }
+.fill.soft { opacity:.35; }
+.val { font-variant-numeric:tabular-nums; text-align:right; min-width:2.5em; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.92rem; font-variant-numeric:tabular-nums; }
+th { text-align:left; font-weight:600; color:var(--ink-3); padding:6px 12px 6px 0; border-bottom:1px solid var(--line); white-space:nowrap; }
+td { padding:6px 12px 6px 0; border-bottom:1px solid var(--line); white-space:nowrap; }
+.st-live { color:var(--leaf); } .st-stalled { color:var(--bad); } .st-setting_up { color:var(--sun); }
+details { margin-top:40px; color:var(--ink-2); font-size:.92rem; } summary { cursor:pointer; color:var(--ink); }
+dt { color:var(--ink); margin-top:8px; } dd { margin:0; }
+:focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Church &amp; Trellis: the owner's dashboard</h1>
+  <p class="lead" id="takeaway"></p>
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="kpis" id="headline"></div>
+
+  <h2>Growth since launch</h2>
+  <div class="grid">
+    <div class="card"><h3>Churches</h3><div class="legend" id="lg-churches"></div><div class="chart" id="g-churches"></div></div>
+    <div class="card"><h3>People on the app</h3><div class="legend" id="lg-members"></div><div class="chart" id="g-members"></div></div>
+    <div class="card"><h3>Expected monthly income (rand)</h3><div class="legend" id="lg-income"></div><div class="chart" id="g-income"></div></div>
+  </div>
+
+  <h2>Who the churches are</h2>
+  <div class="grid">
+    <div class="card"><h3>How live churches pay</h3><div id="b-plans"></div></div>
+    <div class="card"><h3>Live churches by country</h3><div id="b-countries"></div></div>
+    <div class="card"><h3>App versions in use</h3><div id="b-versions"></div></div>
+  </div>
+
+  <h2>Which parts of the app churches use</h2>
+  <div class="card">
+    <div class="legend"><span><span class="sw" style="background:var(--orange);opacity:.35"></span>Switched on</span><span><span class="sw" style="background:var(--ink)"></span>Used in the last 7 days</span></div>
+    <div id="b-modules"></div>
+  </div>
+
+  <h2>Needs attention</h2>
+  <div class="card scroll"><table><thead><tr><th>Church</th><th>City</th><th>Country</th><th>Why</th></tr></thead><tbody id="t-attention"></tbody></table></div>
+
+  <h2>All churches</h2>
+  <div class="card scroll"><table><thead><tr><th>Church</th><th>City</th><th>Country</th><th>Status</th><th>Plan</th><th>On the app</th><th>On records</th><th>Days since last sign-in</th><th>Version</th></tr></thead><tbody id="t-churches"></tbody></table></div>
+
+  <details>
+    <summary>What each figure means</summary>
+    <dl>
+      <dt>Live</dt><dd>The church finished setup and its first Administrator has signed in. Churches still setting up, or whose setup has stalled, are counted separately.</dd>
+      <dt>People on the app</dt><dd>People who have signed in to their church's Church &amp; Trellis, compared with everyone on that church's records. These are proposed definitions: the office decides exactly what it reports.</dd>
+      <dt>Expected monthly income</dt><dd>What paying churches are due each month at their suggested coffee price, in rand. Annual payers count as one-twelfth of ten cups. Payment holidays and churches that pray instead add nothing.</dd>
+      <dt>Needs attention</dt><dd>A live church with no sign-in for over 30 days, a payment holiday of 3 months or more, or a prayer card that is out of date; or a church whose setup has stalled. Each church shows its first reason only.</dd>
+      <dt>Parts of the app</dt><dd>"Switched on" is a church's Settings → Apps choice; "used in the last 7 days" means someone opened it. Both are shown as a share of live churches.</dd>
+    </dl>
+    <p class="muted">Only counts for a church as a whole are ever shown here – nothing about individual people. See docs/CREATOR-DASHBOARD.md.</p>
+  </details>
+</main>
+<script src="office/office-rules.js"></script>
+<script src="office/sample.js"></script>
+<script src="office/office-page.js"></script>
+</body>
+</html>

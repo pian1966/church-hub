@@ -21,3 +21,7 @@ in Settings → Apps, and each part is its own `js/mod-*.js` registered with `Hu
 - **Tests:** `node tests/<name>.test.js` for each rules file in `tests/` (rosters, imports, households, groups, messages, the setup tool, languages and more) · `node tests/app.test.js` (the whole app in a browser, Playwright) · `tests/rules.test.mjs` (security rules, Firestore emulator). All run on GitHub for every pull request, and on main after each merge.
 
 No real church data belongs in this repository – it is public.
+
+## Licence
+
+Church & Trellis is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE). In plain words: churches and other charitable organisations may use it and run their own copy, and anyone may use it for noncommercial purposes. Selling it, or running it as a paid service for others, needs written permission from the owner (hello@churchandtrellis.com). The licence covers the code only: the Church & Trellis name and logo are not licensed. The licence text in [LICENSE](LICENSE) is the only authority; this paragraph is a summary.

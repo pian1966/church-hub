@@ -604,3 +604,11 @@ downloading is written to the audit log (dates only).
   console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
   The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
 - **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.
+
+
+## Bible reading (`js/mod-reading.js`)
+- **What:** a reading plan (M'Cheyne's to begin with) that says where to read each day, with a tick for each reading and a picture of how the year is going. No Bible text is shown or kept, so no Bible licence is needed.
+- **Personal information:** a person's start date and which readings they have ticked. It shows something of a person's devotional life, so it is treated as private: only that person ever sees it.
+- **Where it is kept:** on the person's own device only (`Store.pref`, one key per person), nothing is sent to the database or to anyone else, and it is not in any export a leader can open. *Stop this plan* forgets it. When it is later kept with the person's other devices (`docs/architecture/handover/reading-sync-opus.md`), only that person may read or write it – never Administrators, Pastors or group leaders.
+- **Consent:** each person starts a plan themselves; nothing is recorded until they do. The church switches the part on under Settings → Apps.
+- **Access:** everyone who signs in. No audit logging: nobody else can see it.

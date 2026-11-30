@@ -154,6 +154,12 @@ var Access = (function () {
         'events.add': { kinds: STAFF_ROLES.slice(), job: 'organisers' }
       },
       settings: ['organisers.events'] },
+    { id: 'reading', name: TX('Bible reading'), desc: TX('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going'), optIn: true,
+      perms: {
+        // Everyone who signs in, attendees too: a person's ticks are kept on their own device and only they see them
+        'reading.view': { kinds: EVERYONE }
+      },
+      settings: [] },
     { id: 'prayer', name: TX('Pray for the nations'), desc: TX('A country to pray for each day, from Operation World'), optIn: true,
       perms: {
         // Everyone who signs in, attendees too: it only shows Operation World's own page, and nothing about anyone is kept

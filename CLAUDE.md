@@ -118,6 +118,10 @@ A session should say which tier it is running at, and stop and ask if the task's
 - Brochures: when a release adds a feature (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
   would notice – keep each panel within its A4 third – then set its `reviewed-for` to the new version (`node tests/versions.test.js` checks it).
   Never claim anything the app doesn't do, and no prices.
+  **Panel fit is checked by the browser test** (`tests/app/admin.js`, Browser B on GitHub: "the brochure for other churches opens, fits"),
+  which fails when any panel's text is taller than its A4 third. Before pushing a brochure change, run the Browser B parts locally
+  (`CHROME=/path/to/chrome PARTS=people,admin,elvanto-leave,community,leave-more,ask node tests/app.test.js`) or keep each added sentence short
+  (the "Sundays that run smoothly" panel of the other-churches brochure is already full: 0.124.0's roster sentence broke it).
 - Presentation: keep it up to date. When a change alters anything the slides or their speaker notes say (or adds a feature
   worth showing), change `docs/presentation/build.js` and rebuild the .pptx in the same pull request (README there; new
   screenshots with `capture.py` when screens changed); when the middle number goes up, rebuild it anyway so its last slide

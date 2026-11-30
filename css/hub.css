@@ -333,7 +333,8 @@ html[data-mode=dark] .svc-chip, html[data-mode=dark] .ro-chip.svc.on, html[data-
 @keyframes over-flash { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .chip.over.flash .nm { animation: none; } }
 html[data-mode=dark] .chip.over .nm { color: #FF9C8A; text-decoration-color: #FF9C8A; }
-.over-note, .over-key { color: #B42318; font-weight: 700; }
+.over-note { color: #B42318; font-weight: 700; }
+.over-key { color: #B42318; font-weight: 800; text-decoration: underline wavy #B42318; text-underline-offset: 3px; }   /* the legend shows the same look as a flagged name */
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }

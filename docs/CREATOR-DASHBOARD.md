@@ -4,10 +4,11 @@ One page for the owner, `office.html` (outside the app, English only), showing h
 uses it: churches live and paying, people on the app, expected income, growth, countries, app versions, which parts of the app are used,
 and churches that need a look. The sums are in `office/office-rules.js` (tested by `tests/office.test.js`); the screen is `office/office-page.js`.
 
-**Today it shows made-up sample data** (`office/sample.js`, churches called "Sample church 01…"), so the layout can be judged before any
-outside church has joined. The repository is public: real figures never go in it. Real figures will come from the office project
-(roadmap tasks 060–067) behind a Google sign-in for the owner's email only – the data is protected by the office's rules, not by hiding
-the page. Swap the body of `OfficeData.load` in `office/office-page.js` when that exists; nothing else changes.
+**Signed out (or with `js/office-config.js` empty) it shows made-up sample data** (`office/sample.js`, churches called "Sample church 01…").
+The repository is public: real figures never go in it. Since 0.125.5 the owner signs in with Google; only an address in the office's
+`owners` list sees the real figures (`OfficeData.load` reads `counts`, `monthly` and `modules`), and the data is protected by the office's
+rules, not by hiding the page. A church row's ⋯ menu has "Give a free year", which only records `grants/{projectId}`; the page also
+downloads the churches table as a spreadsheet (CSV).
 
 **Counts for a church as a whole only – never anything about a person.** This keeps the promise that no church's data is shared.
 
@@ -37,4 +38,4 @@ The office project (`office/firestore.rules`, set up by the owner with `docs/OFF
 ## Open points
 - "Live" and "on the app" are proposed definitions; decide them when the office is built.
 - The needs-attention rules (30 days quiet, 3+ months on a payment holiday, an old prayer card, stalled setup) are suggestions.
-- Sign-in for the owner, and the real reads, belong to task 064 (needs 060 and 063).
+- Sign-in for the owner and the real reads are built (0.125.5). A free year is only recorded; the licence itself is issued by the robot (061, 063 rest).

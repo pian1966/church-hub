@@ -12,6 +12,7 @@
 :root { --ink:#16212E; --ink-2:#4A5563; --ink-3:#6B7480; --paper:#fff; --bg:#F7F6F2; --line:#E1E2DC; --orange:#E8590C; --orange-ink:#B8430A;
   --leaf:#1F6B3A; --sun:#7A5300; --sun-soft:#FFF3D1; --bad:#B42318; --r:16px; --shadow:0 1px 2px rgba(22,33,46,.05),0 8px 28px -8px rgba(22,33,46,.12); }
 * { box-sizing:border-box; }
+[hidden] { display:none !important; }
 body { margin:0; font:1.0625rem/1.55 'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif; color:var(--ink); background:var(--bg); }
 .wrap { max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
 h1,h2,h3 { font-family:'Bricolage Grotesque',system-ui,sans-serif; letter-spacing:-.02em; margin:0; line-height:1.15; }
@@ -45,11 +46,35 @@ td { padding:6px 12px 6px 0; border-bottom:1px solid var(--line); white-space:no
 .st-live { color:var(--leaf); } .st-stalled { color:var(--bad); } .st-setting_up { color:var(--sun); }
 details { margin-top:40px; color:var(--ink-2); font-size:.92rem; } summary { cursor:pointer; color:var(--ink); }
 dt { color:var(--ink); margin-top:8px; } dd { margin:0; }
+.bar-top { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.btn { font:inherit; font-weight:600; border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:999px; padding:8px 18px; cursor:pointer; }
+.btn.primary { background:var(--orange); border-color:var(--orange); color:#fff; }
+.btn:disabled { opacity:.55; cursor:default; }
+.linkbtn { font:inherit; background:none; border:0; padding:0; color:var(--orange-ink); text-decoration:underline; cursor:pointer; }
+.gate { max-width:560px; margin:48px auto; text-align:center; }
+.gate .btn { margin-top:14px; }
+.tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.row-menu { position:relative; display:inline-block; }
+.row-menu summary { list-style:none; cursor:pointer; padding:2px 10px; border-radius:8px; border:1px solid var(--line); margin:0; color:var(--ink); }
+.row-menu summary::-webkit-details-marker { display:none; }
+.row-menu .pop { position:absolute; right:0; top:100%; z-index:3; background:var(--paper); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:10px; padding:6px; min-width:180px; }
+.row-menu .pop button { display:block; width:100%; text-align:left; font:inherit; background:none; border:0; padding:8px 10px; border-radius:6px; cursor:pointer; }
+.row-menu .pop button:hover { background:var(--bg); }
+details.row-menu { margin-top:0; font-size:inherit; }
+.grant { margin-top:14px; border-left:4px solid var(--orange); }
+.grant label { display:block; font-weight:600; margin:10px 0 4px; }
+.grant textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+.grant .actions { display:flex; gap:10px; margin-top:10px; }
+.note { color:var(--leaf); font-weight:600; }
+.err { color:var(--bad); font-weight:600; }
 :focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
 </style>
 </head>
 <body>
 <main class="wrap">
+  <div class="bar-top" id="who" hidden><span class="muted" id="who-text"></span><button class="btn" id="signout" type="button">Sign out</button></div>
+  <div class="card gate" id="gate" hidden></div>
+  <div id="dash">
   <h1>Church &amp; Trellis: the owner's dashboard</h1>
   <p class="lead" id="takeaway"></p>
   <div class="banner" id="banner" hidden></div>
@@ -80,7 +105,9 @@ dt { color:var(--ink); margin-top:8px; } dd { margin:0; }
   <div class="card scroll"><table><thead><tr><th>Church</th><th>City</th><th>Country</th><th>Why</th></tr></thead><tbody id="t-attention"></tbody></table></div>
 
   <h2>All churches</h2>
-  <div class="card scroll"><table><thead><tr><th>Church</th><th>City</th><th>Country</th><th>Status</th><th>Plan</th><th>On the app</th><th>On records</th><th>Days since last sign-in</th><th>Version</th></tr></thead><tbody id="t-churches"></tbody></table></div>
+  <div class="tools"><span class="muted" id="tools-note"></span><button class="btn primary" id="download" type="button">Download as a spreadsheet</button></div>
+  <div class="card grant" id="grant" hidden></div>
+  <div class="card scroll"><table><thead><tr><th>Church</th><th>City</th><th>Country</th><th>Status</th><th>Plan</th><th>On the app</th><th>On records</th><th>Days since last sign-in</th><th>Version</th><th id="th-actions" hidden><span class="muted">More</span></th></tr></thead><tbody id="t-churches"></tbody></table></div>
 
   <details>
     <summary>What each figure means</summary>
@@ -93,7 +120,9 @@ dt { color:var(--ink); margin-top:8px; } dd { margin:0; }
     </dl>
     <p class="muted">Only counts for a church as a whole are ever shown here – nothing about individual people. See docs/CREATOR-DASHBOARD.md.</p>
   </details>
+  </div>
 </main>
+<script src="js/office-config.js"></script>
 <script src="office/office-rules.js"></script>
 <script src="office/sample.js"></script>
 <script src="office/office-page.js"></script>

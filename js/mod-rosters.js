@@ -440,6 +440,8 @@
     var extra = state.preview ? state.preview.assignments : [];
     var all = S.list('assignments').concat(extra), away = awayList();
     var ed = engineData(), problems = R.check(ed, ids), st = S.settings();
+    // who may be overcommitted, counting the suggestions too (so an auto-fill shows who it would overload); staff are never flagged
+    var over = R.overcommitted(Object.assign({}, ed, { assignments: ed.assignments.concat(extra) }));
     // The title keeps only its actions: Fill the gaps (the main one), Print (everyone may print the roster) and the coordinators' tools
     // under More, each with a line saying what it does. Moving between Sundays sits with the other view controls, under the tabs.
     var mi = function (act, icon, title, hint) { return '<button data-act="rosters:' + act + '">' + H.icon(icon, 18) + '<span class="mi"><b>' + title + '</b><small>' + hint + '</small></span></button>'; };
@@ -455,9 +457,12 @@
       '<label class="ro-date" title="' + esc(T('Go to a date')) + '"><input type="date" id="ro-date" value="' + esc(svcs.length ? svcs[0].date : H.today()) + '" aria-label="' + esc(T('Go to a date')) + '"></label>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:move" data-d="' + Math.max(1, svcs.length) + '" aria-label="' + esc(T('Later services')) + '" title="' + esc(T('Later services')) + '">' + H.icon(H.ICON.back, 18) + '</button></div>';
     if (state.preview) {
-      var n = state.preview.assignments.length;
+      var n = state.preview.assignments.length, flagged = {};
+      state.preview.assignments.forEach(function (a) { if (over[a.personId]) flagged[a.personId] = true; });
+      var nFlag = Object.keys(flagged).length;
       html += '<div class="note info"><b>' + TN('{n} suggestion', '{n} suggestions', n) + '</b> ' + T('shown with a dashed border. Families and friends are kept together, people who are away are skipped, and turns are shared fairly.') +
-        (state.preview.emergency ? ' ' + T('Emergency-only volunteers are included in these suggestions.') : '') + ' ' +
+        (state.preview.emergency ? ' ' + T('Emergency-only volunteers are included in these suggestions.') : '') +
+        (nFlag ? ' <b class="over-note">' + TN('{n} person may be overcommitted – their name flashes', '{n} people may be overcommitted – their names flash', nFlag) + '</b>.' : '') + ' ' +
         T('Hover or tap a suggestion to see why.') + (state.preview.gaps.length ? ' <b>' + TN('{n} slot still can’t be filled', '{n} slots still can’t be filled', state.preview.gaps.length) + '</b> – ' + T('see below.') : '') +
         '<div class="btns" style="margin-top:10px"><button class="btn primary small" data-act="rosters:keep">' + T('Keep these and ask people') + '</button><button class="btn small" data-act="rosters:discard">' + T('Discard') + '</button></div></div>';
     }
@@ -477,7 +482,7 @@
         '<button type="button" data-act="rosters:step" data-d="1" aria-label="' + esc(T('More services')) + '"' + (shown >= 16 && !months() ? ' disabled' : '') + '>+</button></span>' +
         chip('fit', fit ? '✓ ' + T('Fits your screen') : T('Fit my screen'), fit) + chip('month', T('1 month'), state.view === 'month') + chip('quarter', T('1 quarter'), state.view === 'quarter') + '</div>';
     }
-    html += '</div><div class="legend ro-legend"><span><i style="background:var(--ok-soft)"></i>' + T('Accepted') + '</span><span><i style="background:var(--warn-soft)"></i>' + T('Waiting for a reply') + '</span><span><i style="background:#E6EEF7;border:1px dashed #7FA3CF"></i>' + T('Suggestion') + '</span><span><i style="border:1px dashed #D9A39A;background:#fff"></i>' + T('Gap') + '</span><span><i style="background:#F2EEEA"></i>' + T('Said no') + '</span></div>';
+    html += '</div><div class="legend ro-legend"><span><i style="background:var(--ok-soft)"></i>' + T('Accepted') + '</span><span><i style="background:var(--warn-soft)"></i>' + T('Waiting for a reply') + '</span><span><i style="background:#E6EEF7;border:1px dashed #7FA3CF"></i>' + T('Suggestion') + '</span><span><i style="border:1px dashed #D9A39A;background:#fff"></i>' + T('Gap') + '</span><span><i style="background:#F2EEEA"></i>' + T('Said no') + '</span><span><i style="background:var(--surface);border:1px solid #B42318"></i><span class="over-key">' + T('May be overcommitted') + '</span></span></div>';
     if (!narrow()) html += '<label class="ro-slide"><span class="sr">' + T('Slide across to see more services') + '</span><input type="range" id="ro-slide" min="0" max="100" value="0" data-plain aria-label="' + esc(T('Slide across to see more services')) + '"></label>';
     var posW = narrow() ? 110 : 180, colW = narrow() ? 140 : 180;   // the Position column and each service (a phone shows 2–3 and swipes sideways for the rest)
     var anyCx = svcs.some(function (s) { return R.isCancelled(s); });
@@ -514,7 +519,8 @@
           var who = person(a.personId), isAway = R.awayReason({ away: away }, a.personId, s.date);
           var cls = (a.source === 'auto' || a.source === 'emergency') && extra.indexOf(a) >= 0 ? 'auto' : isAway && a.status !== 'declined' ? 'away' : a.status;
           var tg = R.groupsOf(ed, a.personId, 'together').length ? H.icon(H.ICON.link, 14) : '';
-          return '<button class="chip ' + cls + '" data-act="rosters:slot" data-id="' + esc(a.id) + '" title="' + esc(a.reason || (isAway ? isAway : T({ accepted: 'Accepted', pending: 'Waiting for a reply', declined: 'Said no' }[a.status] || a.status)) + (swapOf(a.id) && a.status === 'declined' ? ' · ' + swapLine(swapOf(a.id)) : '')) + '">' + esc(H.name(who)) + '<span class="tg">' + tg + '</span></button>';
+          var flag = over[a.personId] || [];   // may be overcommitted: the name is marked, and flashes while suggestions are shown
+          return '<button class="chip ' + cls + (flag.length ? ' over' + (state.preview ? ' flash' : '') : '') + '" data-act="rosters:slot" data-id="' + esc(a.id) + '" title="' + esc((a.reason || (isAway ? isAway : T({ accepted: 'Accepted', pending: 'Waiting for a reply', declined: 'Said no' }[a.status] || a.status)) + (swapOf(a.id) && a.status === 'declined' ? ' · ' + swapLine(swapOf(a.id)) : '')) + (flag.length ? ' · ⚠ ' + flag.join(' · ') : '')) + '">' + '<span class="nm">' + esc(H.name(who)) + '</span><span class="tg">' + tg + '</span></button>';
         }).join('');
         if (!runsAt(p, s) && !here.length) return '<td class="na"><span class="muted small">' + esc(noCommunionFor(p, s) && R.runsAt(p, s, ed.specialSlots) ? T('No communion') : T('Not at {time}', { time: slotName(Serving.slotOf(s)) })) + '</span></td>';
         for (var i = live; i < R.neededFor(p, s) && runsAt(p, s); i++) cells += '<button class="chip gap" data-act="rosters:assign" data-s="' + s.id + '" data-p="' + p.id + '">+ ' + T('Add someone') + '</button>';

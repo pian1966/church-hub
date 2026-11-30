@@ -477,5 +477,10 @@ I18n.rows([
     ["Delete position", "Skrap posisie", "Susa isikhundla", "Cima isikhundla"],
     ["{position} deleted", "{position} geskrap", "I-{position} isusiwe", "I-{position} icinyiwe"],
     ["New position", "Nuwe posisie", "Isikhundla esisha", "Isikhundla esitsha"],
-    ["optional", "opsioneel", "ngokuzithandela", "ukhetho"]
+    ["optional", "opsioneel", "ngokuzithandela", "ukhetho"],
+    ["May be overcommitted", "Kan oorlaai wees", "Kungenzeka ukuthi unemisebenzi eminingi kakhulu", "Kusenokwenzeka ukuba unemisebenzi emininzi kakhulu"],
+    ["Rostered for two jobs at the same service", "Op die rooster vir twee take by dieselfde diens", "Ubhalelwe imisebenzi emibili enkonzweni efanayo", "Ubhalwe kwimisebenzi emibini kwinkonzo efanayo"],
+    ["Only {n} days after their last turn at {position} – they asked for one every {m} days", "Net {n} dae ná hul vorige beurt by {position} – hulle het een elke {m} dae gevra", "Kuphela ezinsukwini ezi-{n} emva kokuphindwa kwabo e-{position} – bacele okukodwa njalo ngezinsuku ezi-{m}", "Kuphela kwiintsuku ezi-{n} emva komsebenzi wabo wangaphambili e-{position} – bacele enye yonke iintsuku ezi-{m}"],
+    ["{n} person may be overcommitted – their name flashes", "{n} persoon kan oorlaai wees – hul naam flikker", "{n} umuntu kungenzeka ukuthi unemisebenzi eminingi kakhulu – igama lakhe liyakhanya", "{n} umntu usenokuba unemisebenzi emininzi kakhulu – igama lakhe liyakhanya"],
+    ["{n} people may be overcommitted – their names flash", "{n} mense kan oorlaai wees – hul name flikker", "{n} abantu kungenzeka ukuthi banemisebenzi eminingi kakhulu – amagama abo ayakhanya", "{n} abantu basenokuba nemisebenzi emininzi kakhulu – amagama abo ayakhanya"]
 ]);

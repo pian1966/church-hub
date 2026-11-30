@@ -326,6 +326,14 @@ html[data-mode=dark] .svc-chip, html[data-mode=dark] .ro-chip.svc.on, html[data-
 .chip.gap { background: var(--surface); border: 1px dashed #D9A39A; color: var(--bad); font-weight: 600; }
 .chip.away { background: var(--away); color: var(--muted); border: 1px dashed #9C948C; }
 .chip .tg { margin-left: auto; opacity: .8; }
+/* May be overcommitted (roster.js overcommitted): the name is red and underlined. While suggestions are shown it pulses three
+   times (about 4 seconds, then rests); reduced motion keeps the red and underline only. */
+.chip.over .nm { color: #B42318; font-weight: 800; text-decoration: underline wavy #B42318; text-underline-offset: 3px; }
+.chip.over.flash .nm { animation: over-flash 1.2s ease-in-out 3; }
+@keyframes over-flash { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .chip.over.flash .nm { animation: none; } }
+html[data-mode=dark] .chip.over .nm { color: #FF9C8A; text-decoration-color: #FF9C8A; }
+.over-note, .over-key { color: #B42318; font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }

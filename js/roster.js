@@ -207,6 +207,50 @@ var RosterCore = (function () {
     }
   }
 
+  /** Staff roles (access.js STAFF_ROLES): their names are never flagged as overcommitted. */
+  var STAFF_APP_ROLES = ['admin', 'pastor', 'rosters', 'kids'];
+
+  /**
+   * People who may be overcommitted, counted over every assignment given (suggestions included), so an auto-fill
+   * shows who it would overload before anyone is asked. Two things count: rostered for two jobs at the same service,
+   * or at the same job again sooner than the frequency they asked for (weekly 7 days, fortnightly 14, monthly 28,
+   * quarterly 84). Staff are never flagged. Returns { personId: [plain-English reasons] }; everyone else is left out.
+   */
+  function overcommitted(data) {
+    var people = byId(data.people), svc = byId(data.services), pos = byId(data.positions), skillOf = {}, out = {};
+    (data.skills || []).forEach(function (k) { skillOf[k.personId + '|' + k.positionId] = k; });
+    function add(pid, why) { out[pid] = out[pid] || []; if (out[pid].indexOf(why) < 0) out[pid].push(why); }
+    function isStaff(pid) { var p = people[pid]; return !!p && STAFF_APP_ROLES.indexOf(p.appRole) >= 0; }
+    var live = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && a.personId && svc[a.serviceId] && !isStaff(a.personId); });
+    // two jobs at one service
+    var jobsAt = {};
+    live.forEach(function (a) {
+      var key = a.personId + '|' + a.serviceId;
+      jobsAt[key] = jobsAt[key] || { pid: a.personId, jobs: [] };
+      if (jobsAt[key].jobs.indexOf(a.positionId) < 0) jobsAt[key].jobs.push(a.positionId);
+    });
+    Object.keys(jobsAt).forEach(function (key) { if (jobsAt[key].jobs.length > 1) add(jobsAt[key].pid, T('Rostered for two jobs at the same service')); });
+    // the same job again sooner than they asked for
+    var turnsAt = {};
+    live.forEach(function (a) {
+      var k = skillOf[a.personId + '|' + a.positionId];
+      if (!k || k.frequency === 'break') return;
+      var key = a.personId + '|' + a.positionId;
+      (turnsAt[key] = turnsAt[key] || []).push({ pid: a.personId, pos: a.positionId, date: svc[a.serviceId].date, freq: k.frequency });
+    });
+    Object.keys(turnsAt).forEach(function (key) {
+      var list = turnsAt[key].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+      for (var i = 1; i < list.length; i++) {
+        var gap = FREQ_DAYS[list[i].freq] || 14, days = daysBetween(list[i - 1].date, list[i].date);
+        if (days < gap) {
+          add(list[i].pid, T('Only {n} days after their last turn at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }));
+          break;
+        }
+      }
+    });
+    return out;
+  }
+
   /** Checks an existing roster for problems people should know about. */
   function check(data, serviceIds) {
     var out = [], people = byId(data.people), pos = byId(data.positions);
@@ -413,7 +457,7 @@ var RosterCore = (function () {
     return out;
   }
 
-  return { isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+  return { isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();
 if (typeof module !== 'undefined') module.exports = RosterCore;

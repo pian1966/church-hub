@@ -292,5 +292,31 @@ console.log('A different number needed at one service (neededBy)');
   ok(g.gaps.length === 1 && g.gaps[0].serviceId === 'm' && g.gaps[0].missing === 1, 'with one volunteer only the 10am has a gap (1 missing); the 5pm is full');
 }
 
+console.log('Who may be overcommitted (staff never flagged)');
+{
+  const P = [{ id: 'a', firstName: 'A', lastName: 'X', active: true }, { id: 'b', firstName: 'B', lastName: 'X', active: true, appRole: 'pastor' }, { id: 'c', firstName: 'C', lastName: 'X', active: true }, { id: 'd', firstName: 'D', lastName: 'X', active: true }];
+  const pos = [{ id: 'door', teamId: 't', name: 'Door', needed: 1 }, { id: 'tea', teamId: 't', name: 'Tea', needed: 1 }];
+  const sk = [{ personId: 'a', positionId: 'door', frequency: 'monthly' }, { personId: 'b', positionId: 'door', frequency: 'monthly' }, { personId: 'c', positionId: 'door', frequency: 'weekly' }, { personId: 'c', positionId: 'tea', frequency: 'weekly' }, { personId: 'd', positionId: 'door', frequency: 'weekly' }];
+  const sv = [{ id: 's1', date: '2026-11-01', time: '09:30' }, { id: 's2', date: '2026-11-08', time: '09:30' }, { id: 's3', date: '2026-11-15', time: '09:30' }];
+  const as = [
+    { serviceId: 's1', positionId: 'door', personId: 'a', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'a', status: 'pending' },     // monthly asked, a week later: flagged
+    { serviceId: 's1', positionId: 'door', personId: 'b', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'b', status: 'pending' },     // a pastor: never flagged
+    { serviceId: 's2', positionId: 'door', personId: 'c', status: 'pending' },
+    { serviceId: 's2', positionId: 'tea', personId: 'c', status: 'pending' },      // two jobs at one service: flagged
+    { serviceId: 's1', positionId: 'tea', personId: 'c', status: 'declined' },     // said no: ignored
+    { serviceId: 's1', positionId: 'door', personId: 'd', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'd', status: 'pending' },
+    { serviceId: 's3', positionId: 'door', personId: 'd', status: 'pending' }      // weekly asked and weekly served: fine
+  ];
+  const out = R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: as });
+  ok(out.a && out.a.length === 1 && /1 days|7 days|days after/.test(out.a[0]), 'monthly person served a week apart is flagged');
+  ok(!out.b, 'staff (pastor) are never flagged');
+  ok(out.c && out.c.some(r => /two jobs/.test(r)), 'two jobs at the same service are flagged; a declined turn is ignored');
+  ok(!out.d, 'weekly person serving every week is not flagged');
+  ok(Object.keys(R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: [] })).length === 0, 'no assignments, nobody flagged');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

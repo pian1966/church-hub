@@ -1,6 +1,6 @@
 # Plan: Petty cash – a simple tin system for staff
 
-Status: planned (27 Nov 2026), nothing built yet. Asked for by the Rector on 27 Nov 2026. A module `petty`
+Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"), nothing built yet. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).
@@ -30,13 +30,18 @@ Staff spend small amounts of church money. Petty cash gives one place to see wha
   go into the history.
 
 ## Two kinds of spend (decided: both)
-- **"I took cash from the tin"**: cash leaves the tin when the spend is approved; the person adds the slip and the real amount, and any
-  change back is recorded so the balance stays right.
+- **"I took cash from the tin"**: cash leaves the tin **when it is taken**, not when the spend is approved. The person records the amount
+  taken straight away, with no slip yet: the entry is **Cash out – slip to follow**. Once they have the slip they add the photo, the real
+  amount and any change back, and only then can it be sent for approval. (This is the one time an entry exists without a slip; it can
+  never be approved without one, except a lost slip below.)
 - **"I paid and need reimbursing"**: paid with their own money; once approved the Keeper pays them back from the tin and marks it
   **Reimbursed**. The balance drops when the reimbursement is paid; the Keeper sees what is still owed.
 
 ## Slip photo (decided: compulsory)
-- Every spend needs a photo of the slip, whatever the amount and kind. It cannot be sent for approval without it.
+- Every spend needs a photo of the slip, whatever the amount and kind. It cannot be sent for approval without it ("Cash out – slip
+  to follow" is recorded first but waits for the photo before it can be sent).
+- Photos are kept with the app's existing file storage (`saveFile`, files in parts in the database – no paid Firebase Storage),
+  shrunk on the phone to about 300 KB or less.
 - Works offline: kept on the phone, sent when there is signal. Shrunk before upload to save data.
 - The Keeper may send a spend back ("please retake the photo").
 - **Lost slip (exception):** only an **Administrator** may approve a spend whose slip is lost, and must write a reason. It is marked
@@ -45,9 +50,22 @@ Staff spend small amounts of church money. Petty cash gives one place to see wha
 
 ## Money rules
 - Amounts in the church's own currency, set once in Settings.
+- Amounts are kept in whole cents, so rounding never drifts.
 - A spend cannot take a tin below zero unless the Keeper agrees.
 - Nothing is silently deleted: a mistake is **voided** with a reason (Undo and Version history apply).
-- A balance is always **worked out from the entries**, never typed in.
+- A balance is always **worked out from the entries**, never typed in. Each tin card shows two figures: **Cash in the tin** (what
+  should physically be there: drops as soon as cash is taken or a reimbursement is paid) and **Waiting for approval** (spends not yet
+  approved).
+- **Adjustments** (shortage or surplus): when the cash counted differs from what the app expects, the difference is recorded as an
+  adjustment entry with a reason ("short R40 – cannot account for it"), approved by an **Administrator** (not the Keeper). Without this
+  a shortage would carry forward forever.
+- **A closed month is locked.** Its entries cannot be changed or voided, and nothing can be recorded with a date inside it. A mistake
+  found later is corrected in the current month (a void or adjustment with a reason that names the earlier entry).
+- **Closing a month needs two people.** The Keeper counts the cash and closes the month; a second person – the Treasurer, an
+  Administrator or a Council member, not the Keeper – confirms the count and the month's top-ups. The month shows "Waiting for
+  confirmation" until then.
+- **The Keeper's own spends** are approved by someone else: another Keeper or an Administrator (unless own-spend approval is switched on
+  for that tin and the amount is within the level).
 - Categories (starter list, the Keeper edits): Stationery and printing · Refreshments · Cleaning and maintenance · Travel and fuel ·
   Children's ministry · Hospitality and gifts · Other.
 
@@ -56,11 +74,37 @@ Staff spend small amounts of church money. Petty cash gives one place to see wha
   anything over the level; a low-balance nudge to the Keeper.
 - **Finance** (`docs/FINANCE-PLAN.md`): petty cash totals (all tins) as a line in budget vs actual.
 - **Church health**: spends waiting over a week; reimbursements owed over a week; cash taken with no slip added yet; a month not yet
-  closed on any tin; slips marked lost; own-spend approvals where that switch is on.
+  closed on any tin; a closed month not yet confirmed by a second person; slips marked lost; adjustments (shortages and surpluses);
+  own-spend approvals where that switch is on; **possible split spends** (several spends by the same person on the same tin within two
+  days that together go over the second-approver level).
 - Financial year starts in May (a setting); summaries can show the year to date. Usage dashboard counts it like any part.
 - **Setup tool**: a step "Switch on petty cash, choose the Keeper, create the first tin, set its float, choose whether people may
   approve their own spends".
-- Offline and data-saving: spends and photos are saved on the phone and sent later.
+- Offline and data-saving: spends and photos are saved on the phone and sent later. The database sends queued changes by itself, but
+  photos need the app's own "waiting to send" list on the phone; the person must see clearly if a spend or photo is still waiting or
+  could not be sent (for example, the rules refused it), so nothing quietly disappears.
+
+## Build in three stages
+So the secretary can start using it sooner, each stage is its own pull request:
+1. **Core**: tins, both kinds of spend (with "Cash out – slip to follow"), the slip photo, approvals (Keeper, second approver, lost
+   slip), top-ups, the two figures on each tin card.
+2. **Month end**: closing a month, the cash count, the second person's confirmation, adjustments, the month summary, print and download.
+3. **Extras**: transfers between tins, the per-tin own-spend switch (stage 1 has the church-wide switch only), Church health lines,
+   the Finance line, the low-balance nudge.
+
+## Records and privacy
+- Keep petty cash records as long as the church keeps its financial records – usually **at least five years** in South Africa;
+  the Treasurer or auditor confirms. A setting, so other churches set their own.
+- Slip photos can show names or card details: staff are told not to photograph card numbers, and photos are readable only by those
+  who may read the entry (POPIA section "Petty cash").
+- A shared tin's members see the tin's figures and their own spends; the Keeper, Treasurer and Council see every entry.
+
+## Changes after review (1 Dec 2026)
+Opus reviewed the plan before building and these were agreed: "I took cash" leaves the tin when taken ("Cash out – slip to follow");
+two figures on each tin card; adjustments for shortages and surpluses (Administrator approves); a closed month is locked; closing a
+month needs a second person to confirm the count and top-ups; the Keeper's own spends are approved by someone else; a Church health
+line for possible split spends; slip photos in the existing file storage, about 300 KB; a visible "waiting to send" list for offline
+photos; amounts in cents; building in three stages; records kept at least five years (Treasurer confirms).
 
 ## Out of scope
 Bank reconciliation, the church's main accounts, payroll, anything with real bank details.

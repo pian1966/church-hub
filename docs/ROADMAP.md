@@ -224,7 +224,7 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
     publish `office/firestore.rules` (step 6), add yourself to `owners` (7), the robot's key as GitHub secret `OFFICE_KEY` (8), restrict the web key (9), run the robot once (10).
   - ⬜ Architect (Fable): read `office/firestore.rules` before the first real church registers (MODELS.md).
   - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
-    signed in as the account that registered the church; other Administrators of that church cannot yet (decide whether they should).
+    signed in as the account that registered the church; only that account sends (decided 30 Nov 2026: other Administrators of the church do not; revisit if the registering person leaves).
   - ⬜ 063, rest: check registrations against the public card (needs 011) and issue trial and grant licences (needs 061); then run every 15 minutes.
 - ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
   Built ahead of the office (0.123.0): the owner's dashboard, `office.html` – on made-up sample data; still to do for 064: the owner's Google sign-in and reading the real counts from the office project, plus "Give a free year" and the spreadsheet download (`docs/CREATOR-DASHBOARD.md`).

@@ -1,6 +1,6 @@
 # Petty cash – new words (MODELS.md rule 2)
 
-## Stage 1 (Opus, 0.125.6)
+## Stage 1 (Opus, 0.126.1)
 Already in `js/i18n/settings.js` (English, Afrikaans, isiZulu, isiXhosa) and `js/lang/st.js` (Sesotho); not yet in the other 21
 `js/lang/<code>.js` files (they are translated in one go before a release, `docs/RELEASE.md`):
 - Petty cash

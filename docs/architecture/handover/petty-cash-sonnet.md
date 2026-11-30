@@ -5,7 +5,7 @@ layer, the rules and `js/petty.js` (balance, "who must approve") must exist firs
 approval logic – if a screen needs a change there, stop and hand it up (`MODELS.md` rule 1). Use `Petty.*` for every balance and approval
 decision; never re-work them in a screen.
 
-## What Opus built for stage 1 (0.125.6)
+## What Opus built for stage 1 (0.126.1)
 - `js/petty.js` – use it for everything: `Petty.figures(tin, entries)` (cash in the tin, waiting, owed, low, slips to add), `Petty.money` /
   `Petty.cents` (amounts are whole cents), `Petty.mayApprove(entry, who, tin, settings)` ('keeper' | 'second' | ''), and the changes
   `newSpend`, `cashOut`, `submit`, `approve`, `sendBack`, `lostSlip`, `reimburse`, `voidEntry`, `newTopUp` – each returns the new entry or

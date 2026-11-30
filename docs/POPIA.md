@@ -479,7 +479,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   offline, in the demo, or while an Administrator is viewing as someone else. The Usage page fetches the records only when it is opened.
 - **Not used for anything else:** nothing is sent to anyone automatically because of these numbers, and nothing goes to a third party.
 
-## Petty cash (stage 1: rules and data, 0.125.6; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
+## Petty cash (stage 1: rules and data, 0.126.1; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
 - **What is kept:** tins (`pettyTins`: a name, who may use it, the float and the cash in it) and entries (`pettyEntries`: each spend
   or top-up – amount, what it was for, category, date, who spent it, who approved it, who sent it back or voided it and why, a lost
   slip's reason); and each spend's **slip photo** (`pettySlips`, a small picture apart from the entry). No bank details, card numbers
@@ -628,3 +628,11 @@ downloading is written to the audit log (dates only).
   console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
   The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
 - **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.
+
+
+## Bible reading (`js/mod-reading.js`)
+- **What:** a reading plan (M'Cheyne's to begin with) that says where to read each day, with a tick for each reading and a picture of how the year is going. No Bible text is shown or kept, so no Bible licence is needed.
+- **Personal information:** a person's start date and which readings they have ticked. It shows something of a person's devotional life, so it is treated as private: only that person ever sees it.
+- **Where it is kept:** on the person's own device only (`Store.pref`, one key per person), nothing is sent to the database or to anyone else, and it is not in any export a leader can open. *Stop this plan* forgets it. When it is later kept with the person's other devices (`docs/architecture/handover/reading-sync-opus.md`), only that person may read or write it – never Administrators, Pastors or group leaders.
+- **Consent:** each person starts a plan themselves; nothing is recorded until they do. The church switches the part on under Settings → Apps.
+- **Access:** everyone who signs in. No audit logging: nobody else can see it.

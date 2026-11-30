@@ -1,7 +1,7 @@
 # Plan: Petty cash – a simple tin system for staff
 
 Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stage 1's rules and data are built
-(0.125.6: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`); its screens are next (Sonnet).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
+(0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`); its screens are next (Sonnet).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).

@@ -217,10 +217,17 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
 - ⬜ **040** the app now lives at **app.churchandtrellis.com** (26 Nov 2026); still to do: a new Android build (its address changed), the presentation's QR codes and the website's own address once the root domain opens the public page; `docs/NEW-ADDRESS.md`
 - ⬜ Send Church & Trellis's sign-in emails from **noreply@churchandtrellis.com** instead of noreply@church-hub-7ec02.firebaseapp.com (decided 26 Nov 2026, for later): in Firebase, Authentication → Templates → set a custom sender domain (and the DNS records Firebase gives, added in Cloudflare); also add a DMARC record for churchandtrellis.com. Claude to write the owner's guide when it is time.
   **041** the Android app for any church.
-- ⬜ **The office** (060 office project, 062 register a church, 063 office robot, 064 the owner's office page, 067 payments in the robot):
+- ⬜ **The office** (062 register a church, 063 office robot – licences, 067 payments in the robot; 064 the owner's office page is built, 0.125.5):
   the short customer list – each church's name, country and the Google account that set it up, nothing about its people.
+  Built (0.125.3): the office's rules and their tests (060) and the robot's dashboard counts (063, first part). Still to do:
+  - ⬜ Owner: finish `docs/OFFICE-SETUP.md` – the project, database, Google sign-in and `js/office-config.js` are done (0.125.4); still to do:
+    publish `office/firestore.rules` (step 6), add yourself to `owners` (7), the robot's key as GitHub secret `OFFICE_KEY` (8), restrict the web key (9), run the robot once (10).
+  - ⬜ Architect (Fable): read `office/firestore.rules` before the first real church registers (MODELS.md).
+  - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
+    signed in as the account that registered the church; only that account sends (decided 30 Nov 2026: other Administrators of the church do not; revisit if the registering person leaves).
+  - ⬜ 063, rest: check registrations against the public card (needs 011) and issue trial and grant licences (needs 061); then run every 15 minutes.
 - ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
-  Built ahead of the office (0.123.0): the owner's dashboard, `office.html` – on made-up sample data; still to do for 064: the owner's Google sign-in and reading the real counts from the office project, plus "Give a free year" and the spreadsheet download (`docs/CREATOR-DASHBOARD.md`).
+  Owner, after merging 0.125.5: open `app.churchandtrellis.com/office.html`, sign in with the Church & Trellis Google account and check the page (it is nearly empty until churches report, task 062). "Give a free year" only records the grant; licences come with 061 and 063 (rest).
 - ⬜ **050** – guides, brochure, a short terms page and this phase brought up to date once the helper works.
 - ⬜ Countries we don't serve: no setup from countries where a church member list could put people in danger (for example
   China, North Korea, Iran, Eritrea, Afghanistan). Explain kindly why, rather than a bare refusal. Church & Trellis is not

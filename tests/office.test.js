@@ -52,5 +52,25 @@ console.log('The sample data');
   ok(!Sample.churches.some(c => Object.keys(c).some(k => /name$|email|phone|person/i.test(k) && k !== 'church')), 'rows hold counts only – nothing about a person');
 }
 
+console.log('Spreadsheet, free year, owner check, months');
+{
+  const out = Office.csv([C({ church: 'A "Big", Church', city: 'Dur\nban', days_since_active: null }), C({ church: '=cmd()' })]).split('\r\n');
+  ok(out[0] === 'Church,City,Country,Status,Plan,On the app,On records,Days since last sign-in,Version', 'the header row has the table columns, nothing more');
+  ok(out[1].startsWith('"A ""Big"", Church","Dur\nban",South Africa'), 'commas, quotes and new lines are escaped');
+  ok(out[1].includes(',,0.121.0') || out[1].endsWith(',0.121.0'), 'a missing number is an empty cell');
+  ok(out[2].startsWith("'=cmd()"), 'a name that looks like a formula is made harmless');
+  ok(Office.csv([]) === out[0] + '\r\n', 'no churches gives only the header');
+  ok(Office.csv([C({ owner: 'x@y.z' })]).indexOf('x@y.z') < 0, 'fields outside the table are never written');
+  ok(Office.oneYearFrom('2026-11-30') === '2027-11-30' && Office.oneYearFrom('2028-02-29') === '2029-02-28' && Office.oneYearFrom('nope') === null, 'one year from today, 29 Feb handled');
+  ok(Office.isOwner(true) === true && Office.isOwner(false) === false && Office.isOwner(undefined) === false && Office.isOwner('yes') === false, 'only an existing owners entry counts');
+  const m = Office.monthlyRows([{ id: '2026-11', data: { paying: 1 } }, { id: '2026-02', data: { paying: 0 } }, { id: '2025-12', data: {} }]);
+  ok(m.map(x => x.month).join() === '2025-12,2026-02,2026-11' && m[2].paying === 1, 'months sorted by key, the key is the label');
+  ok(Office.moduleName('midweek-groups') === 'Midweek groups' && Office.moduleName('Care Groups') === 'Care Groups' && Office.moduleName(null) === '', 'a part id becomes words; sample names are left alone');
+  const g = Office.grantFor('  Church is new  ', 'o@x.y', '2026-11-30');
+  ok(g && g.until === '2027-11-30' && g.why === 'Church is new' && g.by === 'o@x.y' && Object.keys(g).length === 3, 'a grant is { until, why, by }');
+  ok(Office.grantFor('   ', 'o@x.y', '2026-11-30') === null && Office.grantFor('x', '', '2026-11-30') === null, 'a reason is required');
+  ok(Office.grantFor('x'.repeat(400), 'o@x.y', '2026-11-30').why.length === 300, 'a reason is cut at 300 characters');
+}
+
 console.log(fails ? '\n' + fails + ' failed' : '\nAll passed');
 process.exit(fails ? 1 : 0);

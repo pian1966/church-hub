@@ -23,6 +23,17 @@ month, churches_live, paying, members_on_app, income_zar
 ## Parts of the app (one row per part)
 module, churches_enabled (Settings → Apps), churches_used_7d
 
+## Where the real figures come from (0.125.3)
+The office project (`office/firestore.rules`, set up by the owner with `docs/OFFICE-SETUP.md`) keeps them:
+- each church's app sends its own counts to `reports/{projectId}` – the fields above except `church`, `country` and `age_months`, plus
+  `modules_enabled` and `modules_used_7d` (lists of part ids) and `sentAt`; the rules refuse any other field. The sender is task 062.
+- the office robot (`robot/office.js`, once a day, `.github/workflows/office-robot.yml`) writes `counts/{projectId}` (one row above,
+  with the name and country from the church's office entry and `age_months` from when it registered; `days_since_active` grows when a
+  church stops reporting), `monthly/{yyyy-mm}` (this month, by the dashboard's own sums; earlier months stay) and `modules/{id}`.
+  A church that registered over 30 days ago and never reported is `stalled`.
+- only the owner's address (in the office's `owners/` list) can read them. Task 064 reads these three into `OfficeData.load`;
+  `module` is the part's id there (for example `rosters`), so 064 gives each its name.
+
 ## Open points
 - "Live" and "on the app" are proposed definitions; decide them when the office is built.
 - The needs-attention rules (30 days quiet, 3+ months on a payment holiday, an old prayer card, stalled setup) are suggestions.

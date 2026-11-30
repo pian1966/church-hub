@@ -1,0 +1,17 @@
+/*
+ * Church & Trellis – connection to the OFFICE project (the small central record of churches; docs/OFFICE-SETUP.md).
+ * This is not a church's own project: it holds only each church's name, country, the Google account that set it up and
+ * counts for the church as a whole – never anything about a church's people (docs/architecture/TARGET.md 10.1).
+ *
+ * While projectId is empty, nothing talks to the office. After the owner creates the office project, paste the values from
+ * Firebase console → Project settings → Your apps → "SDK setup and configuration" → Config (OFFICE-SETUP.md, step 5).
+ *
+ * These values are not passwords: every visitor's browser receives them anyway. What keeps the office safe is Google sign-in
+ * plus the rules in office/firestore.rules. Never put the robot's service-account key here – that is a GitHub secret (OFFICE_KEY).
+ */
+window.CHURCH_TRELLIS_OFFICE = window.CHURCH_TRELLIS_OFFICE || {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  appId: ''
+};

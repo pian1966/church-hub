@@ -1,0 +1,130 @@
+rules_version = '2';
+
+// Church & Trellis - the OFFICE project's rules (task 060; docs/architecture/TARGET.md 10.1-10.2, docs/OFFICE-SETUP.md).
+// The office is a small, separate Firebase project owned by Church & Trellis. It is the only central record, and it never
+// holds anything about a church's people: each church's name, country, the Google account that set it up, a contact
+// address, and counts for the church as a whole (docs/CREATOR-DASHBOARD.md).
+//
+//   churches/{projectId}  name, country, ownerEmail, contactEmail, createdAt, reg (+ verified, set by the robot)
+//   reports/{projectId}   the church's own counts, sent by its app (the church's ownerEmail only; whole-church numbers only)
+//   counts/{projectId}    one dashboard row per church, written by the office robot (robot/office.js)
+//   monthly/{yyyy-mm}     one row per month, written by the robot
+//   modules/{moduleId}    one row per part of the app, written by the robot
+//   licences/{projectId}  { token } - anyone may get one by id; nobody may list them; only the robot writes
+//   payments/{id}         robot only (it signs in with a service account, which does not go through these rules)
+//   grants/{projectId}    { until, why, by } - the owner only: a free year, a waiver
+//   owners/{email}        who counts as Church & Trellis's owner. Added by hand in the Firebase console, so no owner's
+//                         address is ever written in this public repository.
+//
+// Anything not matched below is refused. Keep this file to plain keyboard characters: the Firebase console rejects curly
+// quotes and long dashes. Tests: tests/office-rules.test.mjs (run on GitHub by .github/workflows/tests.yml).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with Google, with an email address Google has checked.
+    function google() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function me() { return request.auth.token.email; }
+    function isOwner() {
+      return google() && exists(/databases/$(database)/documents/owners/$(me()));
+    }
+    function okText(v, max) { return v is string && v.size() >= 1 && v.size() <= max; }
+    function okEmail(v) { return v is string && v.size() <= 254 && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'); }
+    function okCount(v, max) { return v is int && v >= 0 && v <= max; }
+    function okAmount(v) { return (v is int || v is float) && v >= 0 && v <= 100000; }
+    function okDay(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    // A church's entry: the editable fields (name, country, contact address) are checked on create and on update.
+    function okChurchFields(d) {
+      return okText(d.name, 120) && okText(d.country, 60) && okEmail(d.contactEmail);
+    }
+
+    // What a church may report: counts for the church as a whole, and nothing about a person.
+    function okReport(d) {
+      return d.keys().hasAll(['setup_status', 'plan', 'sentAt'])
+        && d.keys().hasOnly(['city', 'setup_status', 'plan', 'billing', 'monthly_zar', 'members_total', 'members_on_app',
+             'days_since_active', 'version', 'prayer_card_current', 'holiday_months', 'modules_enabled', 'modules_used_7d', 'sentAt'])
+        && d.sentAt == request.time
+        && d.setup_status in ['live', 'setting_up', 'stalled']
+        && d.plan in ['paying', 'payment_holiday', 'praying', 'trial', 'none']
+        && (!('city' in d) || okText(d.city, 80))
+        && (!('billing' in d) || d.billing == null || d.billing in ['monthly', 'annual'])
+        && (!('monthly_zar' in d) || okAmount(d.monthly_zar))
+        && (!('members_total' in d) || okCount(d.members_total, 1000000))
+        && (!('members_on_app' in d) || okCount(d.members_on_app, 1000000))
+        && (!('days_since_active' in d) || d.days_since_active == null || okCount(d.days_since_active, 100000))
+        && (!('version' in d) || (d.version is string && d.version.matches('^[0-9]{1,3}[.][0-9]{1,4}[.][0-9]{1,4}$')))
+        && (!('prayer_card_current' in d) || d.prayer_card_current in ['yes', 'no'])
+        && (!('holiday_months' in d) || okCount(d.holiday_months, 1200))
+        && (!('modules_enabled' in d) || (d.modules_enabled is list && d.modules_enabled.size() <= 60))
+        && (!('modules_used_7d' in d) || (d.modules_used_7d is list && d.modules_used_7d.size() <= 60));
+    }
+
+    match /owners/{address} {
+      // Only to let the owner's page check "am I the owner?". Written by hand in the console, never by an app.
+      allow get: if google() && address == me();
+      allow list, write: if false;
+    }
+
+    match /churches/{id} {
+      // Your own church only (or "not there yet"); the owner reads every church. Nobody else may list them.
+      allow get: if isOwner() || (google() && (resource == null || resource.data.ownerEmail == me()));
+      allow list: if isOwner();
+      // Once, by a Google account registering a church as itself. "verified" is the robot's to set.
+      allow create: if google()
+        && id.matches('^[a-z][a-z0-9-]{4,29}$')
+        && request.resource.data.keys().hasOnly(['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+        && request.resource.data.keys().hasAll(['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+        && request.resource.data.ownerEmail == me()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
+        && okChurchFields(request.resource.data);
+      // Later, the same account may change only the name, country and contact address.
+      allow update: if google()
+        && resource.data.ownerEmail == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'country', 'contactEmail'])
+        && okChurchFields(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /reports/{id} {
+      // The church's app sends its counts, signed in as the account that registered the church.
+      allow create, update: if google()
+        && exists(/databases/$(database)/documents/churches/$(id))
+        && get(/databases/$(database)/documents/churches/$(id)).data.ownerEmail == me()
+        && okReport(request.resource.data);
+      allow read: if isOwner();
+      allow delete: if false;
+    }
+
+    // What the owner's page shows. Only the robot writes these.
+    match /counts/{id} { allow read: if isOwner(); allow write: if false; }
+    match /monthly/{month} { allow read: if isOwner(); allow write: if false; }
+    match /modules/{module} { allow read: if isOwner(); allow write: if false; }
+
+    match /licences/{id} {
+      // Anyone may fetch one church's licence by its id; nobody may list them. Only the robot writes.
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /payments/{id} {
+      allow read, write: if false;
+    }
+
+    match /grants/{id} {
+      // The owner gives a church a free year (or a waiver), with a reason; the robot turns it into a licence.
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['until', 'why', 'by'])
+        && request.resource.data.keys().hasAll(['until', 'why', 'by'])
+        && okDay(request.resource.data.until)
+        && okText(request.resource.data.why, 300)
+        && request.resource.data.by == me();
+    }
+  }
+}

@@ -71,6 +71,8 @@ jobs:
         run: node tests/elvanto-import.test.js
       - name: Elvanto updates (leave → Unavailable Volunteers) and the robot
         run: node tests/elvanto-sync.test.js && node tests/robot.test.js
+      - name: The office robot (the owner's dashboard counts)
+        run: node tests/office-robot.test.js
       - name: Households and guardians
         run: node tests/households.test.js
       - name: Page pictures (soft watercolour headings)
@@ -118,6 +120,8 @@ jobs:
         run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
       - name: Database security rules (firestore.rules)
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
+      - name: The office's security rules (office/firestore.rules)
+        run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"
 
   browser:
     needs: changes

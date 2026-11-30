@@ -1,0 +1,39 @@
+# Church & Trellis's OFFICE robot (robot/office.js; docs/OFFICE-SETUP.md). Once a day, and whenever started by hand, it turns the
+# counts each church's app sends to the office into the rows the owner's dashboard (office.html) reads – counts for a church as
+# a whole, never anything about a person. It never touches a church's own project.
+#
+# Repository secret (Settings → Secrets and variables → Actions): OFFICE_KEY – the office robot's service-account key (JSON),
+# OFFICE-SETUP.md step 8. Until it is added, each run says so and stops without failing.
+# This repository is public, so the robot's log shows counts only: no church names, project ids, email addresses or dates.
+# (Checking registrations and issuing licences – tasks 061/063 – will make this run every 15 minutes.)
+name: Office robot
+
+on:
+  schedule:
+    - cron: '23 0 * * *'       # 02:23 in Johannesburg
+  workflow_dispatch:
+
+concurrency:
+  group: office-robot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Update the owner's dashboard counts
+        env:
+          OFFICE_KEY: ${{ secrets.OFFICE_KEY }}
+        run: |
+          if [ -z "$OFFICE_KEY" ]; then echo "The office isn't set up yet (no OFFICE_KEY secret) – see docs/OFFICE-SETUP.md. Nothing to do."; exit 0; fi
+          node robot/office.js

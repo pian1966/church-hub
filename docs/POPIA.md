@@ -589,3 +589,18 @@ downloading is written to the audit log (dates only).
 - **Third party:** the widget is loaded from `widget.operationworld.org`, so Operation World's website can see the internet address and browser of the device that opens it. Church & Trellis sends them nothing about the person (no name, email or church data).
 - **Consent:** nothing loads until the person taps *Show today's prayer* (the page says plainly who shows it); the choice is kept only on their own device, and *Stop showing* undoes it. It never loads while offline.
 - **Access:** off until an Administrator switches it on under Settings → Apps; then everyone who signs in may open it. No audit logging is needed: nothing about anyone is stored.
+
+## The Church & Trellis office (the record of churches; `office/firestore.rules`, `robot/office.js`, `docs/OFFICE-SETUP.md`)
+- **What:** Church & Trellis's own small Firebase project keeps, for each church that registers: its name, country, the Google
+  address that set it up and a contact address (`churches/`), and **counts for the church as a whole** – how many people are on
+  its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
+  `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people.
+- **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).
+  The church is told in one sentence when it registers (`docs/architecture/TARGET.md` 10.1).
+- **Who is responsible:** Church & Trellis's owner, for the two email addresses per church (RISKS.md R13). The owner's Google account
+  must use two-step sign-in (OFFICE-SETUP.md step 1).
+- **Access:** a church may add only its own entry, as the Google account that registers it, and later change only its name, country
+  and contact address; it may read only its own entry. Only the addresses in the office's `owners/` list (added by hand in the Firebase
+  console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
+  The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
+- **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.

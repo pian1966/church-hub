@@ -17,6 +17,11 @@ module.exports = async function (ctx) {
   check(text.includes('How often it is used') && text.includes('Which version people have'), 'the records are fetched and the cards fill in');
   check(text.includes('Church Partners not on the app yet') && text.includes('Invite them'), '… and lists the Church Partners not on yet, with a way to invite them');
   check(!!(await s.page.$('.u-nums')), 'each chart has its numbers as a table');
+  await s.page.click('[data-act="usage:who"][data-v="names"]');   // Who is on the app: the names, with the sign-in address
+  await s.page.waitForSelector('.u-names', { timeout: 4000 }).catch(() => {});
+  check((await s.page.$$eval('.u-names', els => els.map(e => e.textContent).join(' '))).includes('Linda') && (await s.page.$$eval('.u-names', els => els.map(e => e.textContent).join(' '))).includes('linda.pillay@example.com'), 'See the names: people on the app by name, with their sign-in address');
+  await s.page.click('[data-act="usage:who"][data-v="numbers"]');
+  check(!!(await s.page.$('.u-nums')), '… and back to the numbers');
   if (await s.page.$('#u-notq')) {   // searching the Church Partners not on the app yet: partial typing, the whole list is searched
     const listed = await s.page.$$eval('#u-notlist li .grow', els => els.map(e => e.textContent)), part = listed[0].split(' ').pop().slice(0, 3).toLowerCase();
     await s.page.fill('#u-notq', part); await s.page.waitForFunction(() => document.querySelectorAll('#u-notlist li').length > 0, null, { timeout: 4000 }).catch(() => {});

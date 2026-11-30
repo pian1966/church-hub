@@ -75,5 +75,10 @@ I18n.rows([
     ['From how many days in the last 4 weeks each person opened the app, and how many parts they use. Only Administrators and Pastors see this.', 'Volgens op hoeveel dae in die laaste 4 weke elke persoon die toep oopgemaak het, en hoeveel dele hulle gebruik. Net Administrateurs en Pastore sien dit.', 'Kusukela ezinsukwini ezingakanani emasontweni ama-4 edlule umuntu ngamunye avule ngazo i-app, nokuthi basebenzisa izingxenye ezingaki. Abaphathi nabafundisi kuphela abakubonayo lokhu.', 'Ngokweentsuku ezingakanani kwiiveki ezi-4 ezidlulileyo umntu ngamnye ayivule ngazo i-app, nangeenxalenye ezingaphi azisebenzisayo. Abalawuli nabefundisi kuphela abakubonayo oku.'],
     ['Might need a nudge', 'Dalk ’n bietjie aanmoediging nodig', 'Kungase badinge ukukhunjuzwa', 'Banokufuna ukukhunjuzwa'],
     ['Were using it, but haven’t opened it for 3 weeks or more.', 'Het dit gebruik, maar het dit vir 3 weke of langer nie oopgemaak nie.', 'Bebesisebenzisa, kodwa abayivulanga amasonto angu-3 noma ngaphezulu.', 'Babeyisebenzisa, kodwa abayivulanga iiveki ezi-3 okanye ngaphezulu.'],
-    ['See everyone', 'Sien almal', 'Buka wonke umuntu', 'Jonga wonke umntu']
+    ['See everyone', 'Sien almal', 'Buka wonke umuntu', 'Jonga wonke umntu'],
+    ["See the names", "Sien die name", "Bona amagama", "Bona amagama"],
+    ["Each person on the app, with the email or cell number they sign in with.", "Elke persoon op die toep, met die e-pos of selfoonnommer waarmee hulle aanmeld.", "Wonke umuntu osebenzisa i-app, nge-imeyili noma inombolo yeselula ayisebenzisa ukungena.", "Wonke umntu osebenzisa i-app, nge-imeyile okanye inombolo yeselula asebenzisa ukungena."],
+    ["No Church Partners are on the app yet.", "Geen Kerkvennote is nog op die toep nie.", "Akukho malungu ebandla asebenzisa i-app okwamanje.", "Akukho malungu ecawe asebenzisa i-app okwangoku."],
+    ["Nobody is on the app yet.", "Niemand is nog op die toep nie.", "Akekho osebenzisa i-app okwamanje.", "Akukho namnye osebenzisa i-app okwangoku."],
+    ["No sign-in address yet", "Nog geen aanmeldadres nie", "Akukho kheli lokungena okwamanje", "Akukho kheli lokungena okwangoku"]
 ]);

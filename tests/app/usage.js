@@ -17,9 +17,10 @@ module.exports = async function (ctx) {
   check(text.includes('How often it is used') && text.includes('Which version people have'), 'the records are fetched and the cards fill in');
   check(text.includes('Church Partners not on the app yet') && text.includes('Invite them'), '… and lists the Church Partners not on yet, with a way to invite them');
   check(!(await s.page.$('details.u-nums table')), 'the cards have no "See the numbers" tables');
-  await s.page.click('[data-act="usage:who"][data-v="names"]');   // Who is on the app: the names, with the sign-in address
+  await s.page.click('[data-act="usage:who"][data-v="names"]');   // Who is on the app: the names only
   await s.page.waitForSelector('.u-names', { timeout: 4000 }).catch(() => {});
-  check((await s.page.$$eval('.u-names', els => els.map(e => e.textContent).join(' '))).includes('Linda') && (await s.page.$$eval('.u-names', els => els.map(e => e.textContent).join(' '))).includes('linda.pillay@example.com'), 'See the names: people on the app by name, with their sign-in address');
+  const names = await s.page.$$eval('.u-names', els => els.map(e => e.textContent).join(' '));
+  check(names.includes('Linda') && !names.includes('linda.pillay@example.com'), 'See the names: people on the app by name, with no contact details');
   await s.page.click('[data-act="usage:who"][data-v="numbers"]');
   check(!!(await s.page.$('.u-adopt')), '… and back to the numbers');
   if (await s.page.$('#u-notq')) {   // searching the Church Partners not on the app yet: partial typing, the whole list is searched

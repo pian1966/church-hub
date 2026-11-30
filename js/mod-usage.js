@@ -73,18 +73,18 @@
   function dayLabel(iso) { return String(parseInt(iso.slice(8), 10)); }
 
   /* ---------- the cards ---------- */
-  /** Who is on the app: the names of everyone on the app, with the email or cell number each signs in with. */
+  /** Who is on the app: the names of everyone on the app (names only – contact details are on each person's page). */
   function namesBody(a) {
     var by = peopleById(), list = a.onList.filter(function (x) { return by[x.id]; });
     if (!list.length) return none(T('Nobody is on the app yet.'));
     function block(title, items, empty) {
       var ids = items.map(function (x) { return x.id; }).sort(nameSort(by));
       return '<h3 class="u-sub">' + esc(title) + '</h3>' + (ids.length ? '<ul class="u-people u-names">' + ids.map(function (id) {
-        var p = by[id], addr = [p.email, p.mobile].filter(Boolean).map(function (v) { return esc(v); }).join(' · ');
-        return '<li><a href="#/people/p/' + esc(id) + '">' + H.avatar(p, 32) + '<span class="grow">' + esc(H.name(p)) + '<small class="muted">' + (addr || esc(T('No sign-in address yet'))) + '</small></span></a></li>';
+        var p = by[id];
+        return '<li><a href="#/people/p/' + esc(id) + '">' + H.avatar(p, 32) + '<span class="grow">' + esc(H.name(p)) + '</span></a></li>';
       }).join('') + '</ul>' : none(empty));
     }
-    return '<p class="hint">' + esc(T('Each person on the app, with the email or cell number they sign in with.')) + '</p>' +
+    return '<p class="hint">' + esc(T('Each person on the app. Open a name to see their contact details.')) + '</p>' +
       block(T('Church Partners'), list.filter(function (x) { return x.partner; }), T('No Church Partners are on the app yet.')) +
       (list.some(function (x) { return !x.partner; }) ? block(T('Everyone else'), list.filter(function (x) { return !x.partner; }), '') : '');
   }
@@ -236,6 +236,6 @@
     },
     // Each person's own app notes which parts they open (js/usage-record.js) – everyone, not only those who may see this page
     signedIn: function (u) { if (window.UsageRecord) UsageRecord.start(u); },
-    actions: { who: function (el) { whoView = el.dataset.v; if (whoView === 'names' && S.audit) S.audit('Looked at the names and sign-in addresses on Usage', 'people'); H.render(); }, refresh: function () { memo = { v: null, out: null }; if (S.isLive()) fetch(true); else H.render(); } }
+    actions: { who: function (el) { whoView = el.dataset.v; if (whoView === 'names' && S.audit) S.audit('Looked at the names on Usage', 'people'); H.render(); }, refresh: function () { memo = { v: null, out: null }; if (S.isLive()) fetch(true); else H.render(); } }
   });
 })();

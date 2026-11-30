@@ -14,6 +14,11 @@
  *   countries(churches)          → live churches by country, most first
  *   versions(churches)           → live churches by app version, newest first
  *   modules(modules, churches)   → each part of the app: % of live churches that switched it on / used it in the last 7 days
+ *   csv(churches)                → the churches table as a spreadsheet file (CSV), the table's own columns only
+ *   oneYearFrom(date)            → 'YYYY-MM-DD' one year after the given day (29 Feb becomes 28 Feb)
+ *   isOwner(snapshotExists)      → yes/no: the owner check (the office has an owners/{email} entry for the signed-in address)
+ *   monthlyRows(docs)            → [{ id: 'yyyy-mm', ...row }] sorted by month, with row.month = the yyyy-mm key
+ *   grantFor(why, email, today)  → { until, why, by } for grants/{projectId}, or null when the reason is empty
  */
 var Office = (function () {
   'use strict';
@@ -88,7 +93,48 @@ var Office = (function () {
       .sort(function (a, b) { return b.enabled_pct - a.enabled_pct || byName(a.module, b.module); });
   }
 
-  var Office = { summary: summary, attention: attention, plans: plans, countries: countries, versions: versions, modules: modules, QUIET_DAYS: QUIET_DAYS, LONG_HOLIDAY: LONG_HOLIDAY };
+  var CSV_COLUMNS = [['Church', 'church'], ['City', 'city'], ['Country', 'country'], ['Status', 'setup_status'], ['Plan', 'plan'],
+    ['On the app', 'members_on_app'], ['On records', 'members_total'], ['Days since last sign-in', 'days_since_active'], ['Version', 'version']];
+  function csvCell(v) {
+    var t = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(t) && isNaN(Number(t))) t = "'" + t;   // so a spreadsheet never runs a church name as a formula
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function csv(churches) {
+    var lines = [CSV_COLUMNS.map(function (c) { return csvCell(c[0]); }).join(',')];
+    (churches || []).forEach(function (r) { lines.push(CSV_COLUMNS.map(function (c) { return csvCell(r[c[1]]); }).join(',')); });
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function oneYearFrom(date) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date));
+    if (!m) return null;
+    var y = Number(m[1]) + 1, mo = Number(m[2]), d = Number(m[3]);
+    if (mo === 2 && d === 29) d = 28;
+    return y + '-' + two(mo) + '-' + two(d);
+  }
+
+  function isOwner(snapshotExists) { return snapshotExists === true; }
+
+  function monthlyRows(docs) {
+    return (docs || []).map(function (d) { var r = {}; Object.keys(d.data || {}).forEach(function (k) { r[k] = d.data[k]; }); r.month = d.id; return r; })
+      .sort(function (a, b) { return byName(a.month, b.month); });
+  }
+
+  function grantFor(why, email, today) {
+    var w = String(why == null ? '' : why).trim();
+    if (!w || !email) return null;
+    return { until: oneYearFrom(today), why: w.slice(0, 300), by: String(email) };
+  }
+
+  /** A part's id from the robot ('care', 'midweek-groups') as words for the screen ('Care', 'Midweek groups'). Sample names already read well. */
+  function moduleName(id) {
+    var t = String(id == null ? '' : id).replace(/[_-]+/g, ' ').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  }
+
+  var Office = { moduleName: moduleName, csv: csv, oneYearFrom: oneYearFrom, isOwner: isOwner, monthlyRows: monthlyRows, grantFor: grantFor, summary: summary, attention: attention, plans: plans, countries: countries, versions: versions, modules: modules, QUIET_DAYS: QUIET_DAYS, LONG_HOLIDAY: LONG_HOLIDAY };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Office; }
   return Office;
 })();

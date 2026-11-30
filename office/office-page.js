@@ -1,17 +1,34 @@
 /* Church & Trellis – the owner's dashboard screen (office.html). The sums are in office/office-rules.js.
  *
- * Today it shows MADE-UP sample data (office/sample.js). When the office robot exists (roadmap tasks 060–067) the owner signs in
- * with Google (an owner email only), and OfficeData.load() reads the churches' counts from the office project instead –
- * the rest of this file stays as it is. It never reads a church's own project, and never shows anything about a person.
+ * Without office settings (js/office-config.js empty) it shows MADE-UP sample data (office/sample.js). With them, the owner signs in
+ * with Google; only an address listed in the office's owners collection sees anything real. OfficeData.load() then reads the
+ * counts the office robot wrote (counts, monthly, modules). The office is a named Firebase app ('office'), so this page can never
+ * touch a church's own project, and it never shows anything about a person. A free year is only RECORDED in grants/{projectId};
+ * licences are issued by the robot later.
  * Everything from data goes on the page as text (textContent), never as HTML. */
 (function () {
   'use strict';
   var O = Office;
 
-  /** Where the figures come from. Replace the body with the office project's reads (task 064); keep the shape. */
+  var SDK_VERSION = '13.1.0';   // the same as js/store.js
+  var cfg = window.CHURCH_TRELLIS_OFFICE || {};
+  var live = !!(cfg.projectId && cfg.apiKey);
+  var fb = null, db = null, auth = null, me = null;
+
+  /** Where the figures come from. Sample (made up) until the owner is signed in and checked; then the office's own counts. */
   var OfficeData = {
     sample: true,
-    load: function () { return Promise.resolve({ churches: OfficeSample.churches, monthly: OfficeSample.monthly, modules: OfficeSample.modules }); }
+    load: function () {
+      if (OfficeData.sample) return Promise.resolve({ churches: OfficeSample.churches, monthly: OfficeSample.monthly, modules: OfficeSample.modules });
+      var all = function (name) { return db.collection(name).get().then(function (q) { var out = []; q.forEach(function (d) { out.push({ id: d.id, data: d.data() }); }); return out; }); };
+      return Promise.all([all('counts'), all('monthly'), all('modules')]).then(function (r) {
+        return {
+          churches: r[0].map(function (d) { var c = {}; Object.keys(d.data).forEach(function (k) { c[k] = d.data[k]; }); c.id = d.id; return c; }),
+          monthly: O.monthlyRows(r[1]),
+          modules: r[2].map(function (d) { return d.data; })
+        };
+      });
+    }
   };
 
   var COLORS = ['#E8590C', '#16212E'];
@@ -92,7 +109,50 @@
   function table(id, rows, cols, empty) {
     var tb = $(id); clear(tb);
     if (!rows.length) { var tr = el('tr'), td = el('td', null, empty); td.colSpan = cols.length; tr.appendChild(td); tb.appendChild(tr); return; }
-    rows.forEach(function (r) { var tr = el('tr'); cols.forEach(function (c) { var v = c(r); tr.appendChild(el('td', v && v.cls, v && v.text != null ? v.text : (v == null ? '–' : v))); }); tb.appendChild(tr); });
+    rows.forEach(function (r) { var tr = el('tr'); cols.forEach(function (c) { var v = c(r); if (v && v.node) { var nd = el('td'); nd.appendChild(v.node); tr.appendChild(nd); } else tr.appendChild(el('td', v && v.cls, v && v.text != null ? v.text : (v == null ? '–' : v))); }); tb.appendChild(tr); });
+  }
+
+  var shown = [];
+
+  /** The ⋯ menu on a church row: one rare action, kept out of the way. */
+  function rowMenu(c) {
+    var d = el('details', 'row-menu'), sm = el('summary', null, '⋯'); sm.setAttribute('aria-label', 'More for ' + c.church);
+    var pop = el('div', 'pop'), b = el('button', null, 'Give a free year…'); b.type = 'button';
+    b.addEventListener('click', function () { d.open = false; grantBox(c); });
+    pop.appendChild(b); d.appendChild(sm); d.appendChild(pop); return d;
+  }
+
+  function today() { var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
+
+  /** Give a free year: a reason is required; this RECORDS the grant only (grants/{projectId}). */
+  function grantBox(c) {
+    var box = $('grant'); clear(box); box.hidden = false;
+    var until = O.oneYearFrom(today());
+    box.appendChild(el('h3', null, 'Give ' + c.church + ' a free year'));
+    box.appendChild(el('p', 'muted', 'This records a free year until ' + until + ', with your reason. It does not create a licence: licences are issued by the office robot, which is not built yet. Nothing changes for the church today.'));
+    var lab = el('label', null, 'Why? (required)'); lab.setAttribute('for', 'grant-why');
+    var ta = el('textarea'); ta.id = 'grant-why'; ta.rows = 3; ta.maxLength = 300;
+    var msg = el('p', 'muted'); msg.setAttribute('role', 'status');
+    var act = el('div', 'actions'), save = el('button', 'btn primary', 'Record the free year'), cancel = el('button', 'btn', 'Cancel');
+    save.type = 'button'; cancel.type = 'button';
+    cancel.addEventListener('click', function () { box.hidden = true; });
+    save.addEventListener('click', function () {
+      var g = O.grantFor(ta.value, me && me.email, today());
+      if (!g) { msg.className = 'err'; msg.textContent = 'Please write a reason first.'; ta.focus(); return; }
+      save.disabled = true; msg.className = 'muted'; msg.textContent = 'Saving…';
+      db.collection('grants').doc(c.id).set(g).then(function () {
+        msg.className = 'note'; msg.textContent = 'Recorded: a free year until ' + g.until + ' for ' + c.church + '. A licence will be issued by the robot once it is built.'; cancel.textContent = 'Close';
+      }, function () { save.disabled = false; msg.className = 'err'; msg.textContent = 'This could not be saved. Check that you are signed in as the owner, then try again.'; });
+    });
+    act.appendChild(save); act.appendChild(cancel);
+    [lab, ta, msg, act].forEach(function (n) { box.appendChild(n); });
+    ta.focus(); box.scrollIntoView({ block: 'nearest' });
+  }
+
+  function download() {
+    var blob = new Blob(['\ufeff' + O.csv(shown)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'church-and-trellis-churches-' + today() + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   function draw(d) {
@@ -109,19 +169,101 @@
     bars('b-plans', O.plans(ch), { l: function (r) { return r.label; }, v: function (r) { return r.churches; }, t: function (r) { return String(r.churches); } });
     bars('b-countries', O.countries(ch), { l: function (r) { return r.country; }, v: function (r) { return r.churches; }, t: function (r) { return String(r.churches); } });
     bars('b-versions', O.versions(ch), { l: function (r) { return r.version; }, v: function (r) { return r.churches; }, t: function (r) { return String(r.churches); } });
-    bars('b-modules', O.modules(d.modules, ch), { l: function (r) { return r.module; }, v: function (r) { return r.enabled_pct; }, v2: function (r) { return r.used_pct; }, max: 100, t: function (r) { return r.used_pct + '% / ' + r.enabled_pct + '%'; } });
+    bars('b-modules', O.modules(d.modules, ch), { l: function (r) { return O.moduleName(r.module); }, v: function (r) { return r.enabled_pct; }, v2: function (r) { return r.used_pct; }, max: 100, t: function (r) { return r.used_pct + '% / ' + r.enabled_pct + '%'; } });
     table('t-attention', O.attention(ch), [function (r) { return r.church; }, function (r) { return r.city; }, function (r) { return r.country; }, function (r) { return r.reason; }], 'Nothing needs attention right now.');
     table('t-churches', ch.slice().sort(function (a, b) { return b.members_on_app - a.members_on_app || (a.church < b.church ? -1 : 1); }), [
       function (r) { return r.church; }, function (r) { return r.city; }, function (r) { return r.country; },
       function (r) { return { text: STATUS[r.setup_status] || r.setup_status, cls: 'st-' + r.setup_status }; }, function (r) { return PLAN[r.plan] || r.plan; },
-      function (r) { return r.members_on_app; }, function (r) { return r.members_total; }, function (r) { return r.days_since_active; }, function (r) { return r.version; }], 'No churches yet.');
+      function (r) { return r.members_on_app; }, function (r) { return r.members_total; }, function (r) { return r.days_since_active; }, function (r) { return r.version; }]
+      .concat(OfficeData.sample ? [] : [function (r) { return { node: rowMenu(r) }; }]), 'No churches yet.');
+    $('th-actions').hidden = OfficeData.sample;
+    shown = ch;
   }
 
-  OfficeData.load().then(function (d) {
+  /* ---------- the screens around it: sign-in, the owner check, sample or real ---------- */
+  function gate(title, text, buttons) {
+    var g = $('gate'); clear(g); g.hidden = false; $('dash').hidden = true;
+    g.appendChild(el('h2', null, title)); if (text) g.appendChild(el('p', null, text));
+    (buttons || []).forEach(function (b) { g.appendChild(b); g.appendChild(document.createTextNode(' ')); });
+  }
+  function button(label, cls, fn) { var b = el('button', cls || 'btn', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  function sampleLink(label) { var b = el('button', 'linkbtn', label || 'Show sample figures'); b.type = 'button'; b.addEventListener('click', showSample); var p = el('p'); p.appendChild(b); return p; }
+
+  function showDashboard(d) {
+    $('gate').hidden = true; $('dash').hidden = false; $('download').hidden = false;
+    var b = $('banner'); clear(b); b.hidden = !OfficeData.sample;
+    $('tools-note').textContent = OfficeData.sample ? '' : 'The spreadsheet holds the churches table below and nothing more.';
     if (OfficeData.sample) {
-      var b = $('banner'); b.hidden = false; clear(b);
       b.appendChild(el('b', null, 'This is sample data. ')); b.appendChild(document.createTextNode("No outside church has joined yet, so every church, city and number here is made up to show what this page will look like. When the Church & Trellis office starts reporting each church's counts, the real figures replace it. This page only ever holds counts for a church as a whole; nothing about individual people."));
     }
     draw(d);
-  });
+  }
+
+  function showSample() {
+    OfficeData.sample = true; $('grant').hidden = true;
+    OfficeData.load().then(function (d) {
+      showDashboard(d);
+      if (live && !me) { var b = $('banner'); b.appendChild(document.createTextNode(' ')); var l = el('button', 'linkbtn', 'Sign in as the owner'); l.type = 'button'; l.addEventListener('click', showSignIn); b.appendChild(l); }
+    });
+  }
+
+  function showSignIn() {
+    $('who').hidden = true;
+    var msg = el('p', 'err'); msg.setAttribute('role', 'alert');
+    var go = button('Sign in with Google', 'btn primary', function () {
+      msg.textContent = '';
+      auth.signInWithPopup(new fb.auth.GoogleAuthProvider()).catch(function (e) { if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') msg.textContent = 'Sign-in did not work. Please try again.'; });
+    });
+    gate("Church & Trellis's office", 'Sign in with the Church & Trellis Google account to see the real figures.', [go]);
+    $('gate').appendChild(msg); $('gate').appendChild(sampleLink());
+  }
+
+  function notOwner() {
+    gate("This page is for Church & Trellis's owner", null, [button('Sign out', 'btn', function () { auth.signOut(); })]);
+  }
+
+  function showReal() {
+    OfficeData.sample = false;
+    OfficeData.load().then(function (d) {
+      $('who').hidden = false; $('who-text').textContent = 'Signed in as ' + me.email;
+      if (!d.churches.length) {
+        gate('No church has reported counts yet', 'The office is ready and the robot has run, but no church has sent its counts. This page fills in as churches do.', [button('Sign out', 'btn', function () { auth.signOut(); })]);
+        $('gate').appendChild(sampleLink()); return;
+      }
+      showDashboard(d);
+    }, function () {
+      gate('The figures could not be loaded', 'Please check your connection and reload the page.', [button('Sign out', 'btn', function () { auth.signOut(); })]);
+    });
+  }
+
+  function onUser(u) {
+    me = u || null; $('who').hidden = true;
+    if (!u) { OfficeData.sample = true; showSignIn(); return; }
+    // The owner check comes first: nothing real is fetched until it passes.
+    db.collection('owners').doc(u.email).get().then(function (snap) {
+      if (O.isOwner(snap.exists)) showReal(); else notOwner();
+    }, function () { notOwner(); });
+  }
+
+  function start() {
+    $('download').addEventListener('click', download);
+    $('signout').addEventListener('click', function () { if (auth) auth.signOut(); });
+    if (!live) { showSample(); return; }
+    // Hide the sample until we know who is here
+    $('dash').hidden = true;
+    var n = 0, names = ['app', 'auth', 'firestore'];
+    function done() {
+      fb = window.firebase;
+      var app; try { app = fb.app('office'); } catch (e) { app = fb.initializeApp(cfg, 'office'); }
+      auth = app.auth(); db = app.firestore();
+      auth.onAuthStateChanged(onUser);
+    }
+    function fail() { showSample(); }
+    names.reduce(function (p, m) {
+      return p.then(function () { return new Promise(function (ok, no) {
+        var sc = document.createElement('script'); sc.src = 'https://www.gstatic.com/firebasejs/' + SDK_VERSION + '/firebase-' + m + '-compat.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
+      }); });
+    }, Promise.resolve()).then(done, fail);
+  }
+  start();
 })();

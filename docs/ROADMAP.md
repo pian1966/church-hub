@@ -220,8 +220,8 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
 - ⬜ **The office** (062 register a church, 063 office robot – licences, 064 the owner's office page, 067 payments in the robot):
   the short customer list – each church's name, country and the Google account that set it up, nothing about its people.
   Built (0.125.3): the office's rules and their tests (060) and the robot's dashboard counts (063, first part). Still to do:
-  - ⬜ Owner: follow `docs/OFFICE-SETUP.md` (create the office project, Google sign-in, publish `office/firestore.rules`, add yourself
-    to `owners`, the robot's key as GitHub secret `OFFICE_KEY`), then give Claude the four public values for `js/office-config.js`.
+  - ⬜ Owner: finish `docs/OFFICE-SETUP.md` – the project, database, Google sign-in and `js/office-config.js` are done (0.125.4); still to do:
+    publish `office/firestore.rules` (step 6), add yourself to `owners` (7), the robot's key as GitHub secret `OFFICE_KEY` (8), restrict the web key (9), run the robot once (10).
   - ⬜ Architect (Fable): read `office/firestore.rules` before the first real church registers (MODELS.md).
   - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
     signed in as the account that registered the church; other Administrators of that church cannot yet (decide whether they should).

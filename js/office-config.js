@@ -10,8 +10,8 @@
  * plus the rules in office/firestore.rules. Never put the robot's service-account key here – that is a GitHub secret (OFFICE_KEY).
  */
 window.CHURCH_TRELLIS_OFFICE = window.CHURCH_TRELLIS_OFFICE || {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: ''
+  apiKey: 'AIzaSyCv4q8vIxHPBc2yYnLrgsX_jGT7mS4RbMY',
+  authDomain: 'church-trellis-office.firebaseapp.com',
+  projectId: 'church-trellis-office',
+  appId: '1:635429851622:web:0ea9818657e63b49e04627'
 };

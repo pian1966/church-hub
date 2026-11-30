@@ -33,14 +33,16 @@ var Usage = (function () {
 
   /** The church's adults, split three ways, for Church Partners and for everyone else. */
   function adoption(people, records) {
-    var by = index(records), out = { partners: blank(), others: blank(), all: blank() };
+    var by = index(records), out = { partners: blank(), others: blank(), all: blank() }, onList = [];
     function blank() { return { total: 0, on: 0, invited: 0, none: 0, pct: 0 }; }
     (people || []).forEach(function (p) {
       if (!eligible(p)) return;
       var s = state(p, by);
       [partner(p) ? out.partners : out.others, out.all].forEach(function (g) { g.total++; g[s]++; });
+      if (s === 'on') onList.push({ id: p.id, partner: partner(p) });
     });
     Object.keys(out).forEach(function (k) { var g = out[k]; g.pct = g.total ? Math.round(100 * g.on / g.total) : 0; });
+    out.onList = onList;   // everyone on the app: { id, partner }, for the names list on Usage
     return out;
   }
   /** The people not on the app yet (ids), Church Partners first, those already invited last. For Administrators and Pastors only. */

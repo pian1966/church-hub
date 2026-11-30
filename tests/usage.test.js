@@ -17,6 +17,7 @@ console.log('Who counts, and who is on the app');
   ok(a.others.total === 2 && a.others.on === 1 && a.others.invited === 1, 'everyone else: on (e), invited (f)');
   ok(a.all.total === 6, 'children, people who left or died and merged duplicates are not counted');
   ok(Usage.adoption([], []).all.pct === 0, 'no people, no divide by zero');
+  ok(a.onList.map(x => x.id).sort().join() === 'a,d,e' && a.onList.find(x => x.id === 'a').partner === true && a.onList.find(x => x.id === 'e').partner === false, 'the names list: everyone on the app, with whether they are a Church Partner');
   const n = Usage.notOn(people, records);
   ok(n.map(x => x.id).join() === 'c,b,f', 'not on yet: Church Partners first, not invited before invited');
 }

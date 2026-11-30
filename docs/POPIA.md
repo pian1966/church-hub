@@ -470,8 +470,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Who sees it:** Administrators and Pastors only, on the Usage page and – as a level from **Not on the app yet** to **Power user** –
   on a person's page. That level is worked out on their own device from the counts; it is not stored. Roster coordinators, Children's
   ministry and members cannot read anyone's record (the database rules); each person's own app may read and add to their own record only.
-  The page shows names only in **On right now**, **How much people use it** and **Church Partners not on the app yet**; the counts for
-  each part never say who.
+  The page shows names only in **On right now**, **How much people use it**, **Church Partners not on the app yet** and **See the names**
+  (everyone on the app, by name, with no email or cell number – open the person's page for those); the counts for each part never say who.
+  Looking at **See the names** is written to the audit log.
 - **How long:** each record holds 35 days of counts; older days are dropped every time it is written. The record is deleted with the
   person (delete on request, or Privacy → Retention after they leave).
 - **Gentle on data:** at most one small write every 4 minutes while the app is open and on screen, and none while it is put away,

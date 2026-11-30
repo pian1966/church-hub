@@ -77,8 +77,7 @@ I18n.rows([
     ['Were using it, but haven’t opened it for 3 weeks or more.', 'Het dit gebruik, maar het dit vir 3 weke of langer nie oopgemaak nie.', 'Bebesisebenzisa, kodwa abayivulanga amasonto angu-3 noma ngaphezulu.', 'Babeyisebenzisa, kodwa abayivulanga iiveki ezi-3 okanye ngaphezulu.'],
     ['See everyone', 'Sien almal', 'Buka wonke umuntu', 'Jonga wonke umntu'],
     ["See the names", "Sien die name", "Bona amagama", "Bona amagama"],
-    ["Each person on the app, with the email or cell number they sign in with.", "Elke persoon op die toep, met die e-pos of selfoonnommer waarmee hulle aanmeld.", "Wonke umuntu osebenzisa i-app, nge-imeyili noma inombolo yeselula ayisebenzisa ukungena.", "Wonke umntu osebenzisa i-app, nge-imeyile okanye inombolo yeselula asebenzisa ukungena."],
+    ["Each person on the app. Open a name to see their contact details.", "Elke persoon op die toep. Maak ’n naam oop om hul kontakbesonderhede te sien.", "Wonke umuntu osebenzisa i-app. Vula igama ukuze ubone imininingwane yokuxhumana.", "Wonke umntu osebenzisa i-app. Vula igama ukuze ubone iinkcukacha zonxibelelwano."],
     ["No Church Partners are on the app yet.", "Geen Kerkvennote is nog op die toep nie.", "Akukho malungu ebandla asebenzisa i-app okwamanje.", "Akukho malungu ecawe asebenzisa i-app okwangoku."],
-    ["Nobody is on the app yet.", "Niemand is nog op die toep nie.", "Akekho osebenzisa i-app okwamanje.", "Akukho namnye osebenzisa i-app okwangoku."],
-    ["No sign-in address yet", "Nog geen aanmeldadres nie", "Akukho kheli lokungena okwamanje", "Akukho kheli lokungena okwangoku"]
+    ["Nobody is on the app yet.", "Niemand is nog op die toep nie.", "Akekho osebenzisa i-app okwamanje.", "Akukho namnye osebenzisa i-app okwangoku."]
 ]);

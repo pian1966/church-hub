@@ -39,10 +39,6 @@
   }
 
   /* ---------- small pieces ---------- */
-  function table(head, rows) {
-    return '<details class="u-nums"><summary>' + T('See the numbers') + '</summary><table><thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return (i ? '<td>' : '<th scope="row">') + esc(c) + (i ? '</td>' : '</th>'); }).join('') + '</tr>'; }).join('') + '</tbody></table></details>';
-  }
   function card(title, lead, body) {
     return '<section class="panel u-card"><h2>' + esc(title) + '</h2>' + (lead ? '<p class="hint u-lead">' + esc(lead) + '</p>' : '') + body + '</section>';
   }
@@ -103,8 +99,7 @@
     }
     if (!a.all.total) return card(T('Who is on the app'), '', none(T('No adults on the records yet.')));
     var numbers = '<h3 class="u-sub">' + T('Church Partners') + '</h3>' + (a.partners.total ? row(T('Church Partners'), a.partners) : none(T('No Church Partners on the records yet.'))) +
-      (a.others.total ? '<h3 class="u-sub">' + T('Everyone else') + '</h3>' + row(T('Everyone else'), a.others) : '') +
-      table([T('Group'), T('On the app'), T('Invited, not on yet'), T('Not invited yet')], [[T('Church Partners'), a.partners.on, a.partners.invited, a.partners.none], [T('Everyone else'), a.others.on, a.others.invited, a.others.none]]);
+      (a.others.total ? '<h3 class="u-sub">' + T('Everyone else') + '</h3>' + row(T('Everyone else'), a.others) : ''); 
     var toggle = '<nav class="seg" role="group" aria-label="' + esc(T('Show')) + '">' + [['numbers', T('See the numbers')], ['names', T('See the names')]].map(function (v) {
       return '<button type="button" data-act="usage:who" data-v="' + v[0] + '" aria-pressed="' + (whoView === v[0]) + '">' + esc(v[1]) + '</button>';
     }).join('') + '</nav>';
@@ -123,42 +118,37 @@
     return card(T('How often it is used'), T('People who opened Church & Trellis each day. Sundays are darker.'),
       '<div class="stats u-stats">' + stat(T('Today'), s.activeToday) + stat(T('This week'), s.active7) + stat(T('This month'), s.active30) + '</div><p class="hint">' + esc(T('In the last 7 and 30 days.')) + '</p>' +
       columns(days, T('People who opened the app each day, the last 14 days')) +
-      '<p class="hint">' + esc(T('{n}% of this month’s users came back this week.', { n: s.stickiness })) + '</p>' +
-      table([T('Day'), T('People')], s.daily.map(function (d) { return [H.fmt(d.date, true), d.n]; })));
+      '<p class="hint">' + esc(T('{n}% of this month’s users came back this week.', { n: s.stickiness })) + '</p>');
   }
   function growthCard(s) {
     var g = s.growth, start = g[0].total, end = g[g.length - 1].total;
     if (!end) return card(T('Growth'), '', none(T('Nobody has signed in yet.')));
     return card(T('Growth'), T('People who have started using the app, week by week (the last 12 weeks).'), line(g) +
-      '<p class="hint">' + esc(end - start > 0 ? TN('{n} person started in the last 12 weeks.', '{n} people started in the last 12 weeks.', end - start) : T('No one new in the last 12 weeks.')) + '</p>' +
-      table([T('Week ending'), T('On the app')], g.map(function (p) { return [H.fmt(p.date, true), p.total]; })));
+      '<p class="hint">' + esc(end - start > 0 ? TN('{n} person started in the last 12 weeks.', '{n} people started in the last 12 weeks.', end - start) : T('No one new in the last 12 weeks.')) + '</p>');
   }
   function partsCard(s) {
     var top = s.sections.slice(0, 10);
     if (!top.length) return card(T('Most used parts'), '', waiting());
     return card(T('Most used parts'), T('How often each part was opened in the last 30 days, and by how many different people. It never shows who.'),
-      bars(top.map(function (x) { return { label: partName(x.id), n: x.views, note: TN('{n} person', '{n} people', x.people) }; })) +
-      table([T('Part'), T('Times opened'), T('People')], s.sections.map(function (x) { return [partName(x.id), x.views, x.people]; })));
+      bars(top.map(function (x) { return { label: partName(x.id), n: x.views, note: TN('{n} person', '{n} people', x.people) }; })));
   }
   function daysCard(s) {
     var total = s.weekdays.reduce(function (a, b) { return a + b; }, 0);
     if (!total) return '';
     var dow = (I18n.dow && I18n.dow()) || H.DOW || [], cols = s.weekdays.map(function (n, i) { return { label: String(dow[i] || i).slice(0, 3), title: String(dow[i] || i), n: n, hi: i === 0 }; });
-    return card(T('Busiest days'), T('Sessions on each day of the week, the last 4 weeks.'), columns(cols, T('Sessions on each day of the week')) +
-      table([T('Day'), T('Sessions')], cols.map(function (c) { return [c.title, c.n]; })));
+    return card(T('Busiest days'), T('Sessions on each day of the week, the last 4 weeks.'), columns(cols, T('Sessions on each day of the week')));
   }
   function versionsCard(s) {
     if (!s.versions.length) return card(T('Which version people have'), '', waiting());
     var old = s.versions.filter(function (v) { return !v.latest; }).reduce(function (a, v) { return a + v.n; }, 0);
     return card(T('Which version people have'), T('The newest version is {v}.', { v: ChurchHubVersion.version }),
       bars(s.versions.slice(0, 8).map(function (v) { return { label: v.version, n: v.n, cls: v.latest ? '' : 'old', note: v.latest ? T('Up to date') : '' }; })) +
-      '<p class="hint">' + esc(old ? TN('{n} person is on an older version. Opening the app, or About → Check for updates, brings it up to date.', '{n} people are on an older version. Opening the app, or About → Check for updates, brings them up to date.', old) : T('Everyone is on the newest version.')) + '</p>' +
-      table([T('Version'), T('People')], s.versions.map(function (v) { return [v.version, v.n]; })));
+      '<p class="hint">' + esc(old ? TN('{n} person is on an older version. Opening the app, or About → Check for updates, brings it up to date.', '{n} people are on an older version. Opening the app, or About → Check for updates, brings them up to date.', old) : T('Everyone is on the newest version.')) + '</p>');
   }
   function platformCard(s) {
     if (!s.recorded) return '';
     var name = { android: T('Android app'), app: T('Added to the home screen'), browser: T('In a web browser') };
-    return card(T('How people open it'), '', bars(s.platforms.map(function (p) { return { label: name[p.id], n: p.n }; })) + table([T('How'), T('People')], s.platforms.map(function (p) { return [name[p.id], p.n]; })));
+    return card(T('How people open it'), '', bars(s.platforms.map(function (p) { return { label: name[p.id], n: p.n }; })));
   }
   var notQ = '';   // what is typed in the "not on the app yet" search box
   /** The rows of the "not on the app yet" list that match what was typed (all of them are searched; 12 are shown until then). */

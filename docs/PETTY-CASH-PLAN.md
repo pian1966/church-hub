@@ -128,4 +128,7 @@ Choices made while building (the plan's open points):
 - **Offline:** live Church & Trellis is view-only without signal (every part, by design – `blocked()` in `js/store.js`), so stage 1 does
   the same: spends are recorded online. "Record offline and send later" (plan, "Offline and data-saving") would be a change to how the
   whole app works offline; it needs a decision before it is built.
+- **Shared sign-ins:** Firestore allows 1000 rule steps for a whole write (the entry, its tin and its slip together), so the petty cash
+  rules look up the person once and act as the sign-in's main person only. Someone who shares an email address with their spouse
+  records and approves petty cash as the main person on that sign-in.
 - Not yet: transfers, adjustments, closing a month (stage 2–3); the rules refuse those entries until then.

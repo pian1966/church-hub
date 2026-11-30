@@ -173,9 +173,12 @@
     return staffer(c) && !!d.addedBy && isMe(c, d.addedBy) && !d.email && !(d.mailed || []).length && !!e && e.signup === true && e.status === 'live' && (d.guests || 0) <= (e.guests || 0);
   }
   /** Petty cash (firestore.rules "Petty cash"; the sums are js/petty.js, loaded in the page). */
+  // Petty cash acts as the signed-in person's main record only (firestore.rules passes me() along, to stay within 1000 steps)
+  function pme(c, pid) { return !!pid && pid === c.me; }
+  function pin(c, list) { return !!c.me && (list || []).indexOf(c.me) >= 0; }
   function pettyKeeper(c) {
     var st = docs['settings/church'] || {}, chosen = st.keepers || {};
-    return is(c, ANY) && ('petty' in chosen ? meIn(c, chosen.petty || []) : meIn(c, st.rosterExtra || []));
+    return is(c, ANY) && ('petty' in chosen ? pin(c, chosen.petty || []) : pin(c, st.rosterExtra || []));
   }
   function pettyBoss(c) { return is(c, ['admin']) || pettyKeeper(c); }
   function pettySeesAll(c) { return pettyBoss(c) || councilMember(c); }
@@ -212,24 +215,24 @@
   function pettyDone(d) { return !!d.keeperOk && (d.amount <= pettyLevel() || !!d.secondOk); }
   var hasSlip = function (id, after) { return !!after['pettySlips/' + id]; };
   function mayKeeperOk(c, id, d, t, after) {
-    return isMe(c, d.keeperOk) && (!d.secondOk || !isMe(c, d.secondOk))
-      && (d.slipLost ? is(c, ['admin']) && !isMe(c, d.by)
-        : hasSlip(id, after) && ((!isMe(c, d.by) && pettyBoss(c)) || (isMe(c, d.by) && pettySelfOk(t) && d.amount <= pettyLevel())));
+    return pme(c, d.keeperOk) && (!d.secondOk || !pme(c, d.secondOk))
+      && (d.slipLost ? is(c, ['admin']) && !pme(c, d.by)
+        : hasSlip(id, after) && ((!pme(c, d.by) && pettyBoss(c)) || (pme(c, d.by) && pettySelfOk(t) && d.amount <= pettyLevel())));
   }
-  function maySecondOk(c, d) { return isMe(c, d.secondOk) && !isMe(c, d.by) && !isMe(c, d.keeperOk || '') && d.amount > pettyLevel() && (is(c, ['admin']) || councilMember(c)); }
+  function maySecondOk(c, d) { return pme(c, d.secondOk) && !pme(c, d.by) && !pme(c, d.keeperOk || '') && d.amount > pettyLevel() && (is(c, ['admin']) || councilMember(c)); }
   var NOT_YET = ['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero'];
   function pettyNewSpend(c, id, d, after) {
     var t = docs['pettyTins/' + d.tin];
-    return d.type === 'spend' && is(c, ANY) && isMe(c, d.by) && meIn(c, t.users || []) && t.active === true && !d.keeperOk && !d.secondOk
+    return d.type === 'spend' && is(c, ANY) && pme(c, d.by) && pin(c, t.users || []) && t.active === true && !d.keeperOk && !d.secondOk
       && NOT_YET.every(function (k) { return d[k] === undefined; })
       && (d.status === 'draft' || (d.status === 'cash-out' && d.kind === 'cash' && d.taken > 0) || (d.status === 'waiting' && d.amount > 0 && hasSlip(id, after)));
   }
   function pettyNewTopUp(c, d) {
-    return d.type === 'topup' && pettyBoss(c) && isMe(c, d.by) && d.status === 'approved' && d.amount > 0 && d.keeperOk === d.by && !d.secondOk
+    return d.type === 'topup' && pettyBoss(c) && pme(c, d.by) && d.status === 'approved' && d.amount > 0 && d.keeperOk === d.by && !d.secondOk
       && ['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy'].every(function (k) { return d[k] === undefined; }) && !!docs['pettyTins/' + d.tin];
   }
   function pettyOwnerEdits(c, id, b, d, after) {
-    return is(c, ANY) && isMe(c, b.by) && ['draft', 'cash-out', 'sent-back'].indexOf(b.status) >= 0 && d.by === b.by && d.type === b.type && d.kind === b.kind
+    return is(c, ANY) && pme(c, b.by) && ['draft', 'cash-out', 'sent-back'].indexOf(b.status) >= 0 && d.by === b.by && d.type === b.type && d.kind === b.kind
       && !d.keeperOk && !d.secondOk && JSON.stringify(d.slipLost) === JSON.stringify(b.slipLost) && ['voidBy', 'voidReason', 'paidBy', 'belowZero'].every(function (k) { return d[k] === undefined; })
       && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0))
       && (d.status === b.status || d.status === 'waiting' || (b.status === 'draft' && d.status === 'cash-out'))
@@ -243,8 +246,8 @@
         || (!b.secondOk && !!d.secondOk && (d.keeperOk || '') === (b.keeperOk || '') && maySecondOk(c, d)));
   }
   function pettyLostSlip(c, b, d) {
-    return is(c, ['admin']) && !isMe(c, b.by) && b.type === 'spend' && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(b.status) >= 0 && !b.slipLost
-      && !!d.slipLost && isMe(c, d.slipLost.by) && isMe(c, d.keeperOk) && (d.secondOk || '') === (b.secondOk || '') && !isMe(c, d.secondOk || '')
+    return is(c, ['admin']) && !pme(c, b.by) && b.type === 'spend' && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(b.status) >= 0 && !b.slipLost
+      && !!d.slipLost && pme(c, d.slipLost.by) && pme(c, d.keeperOk) && (d.secondOk || '') === (b.secondOk || '') && !pme(c, d.secondOk || '')
       && d.amount > 0 && ['waiting', 'approved'].indexOf(d.status) >= 0 && (d.status === 'approved') === pettyDone(d)
       && onlyChanges(b, d, ['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt']) && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0));
   }
@@ -253,11 +256,11 @@
       && onlyChanges(b, d, ['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']);
   }
   function pettyReimburses(c, b, d) {
-    return pettyBoss(c) && b.type === 'spend' && b.kind === 'paid' && b.status === 'approved' && d.status === 'reimbursed' && isMe(c, d.paidBy)
+    return pettyBoss(c) && b.type === 'spend' && b.kind === 'paid' && b.status === 'approved' && d.status === 'reimbursed' && pme(c, d.paidBy)
       && onlyChanges(b, d, ['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']);
   }
   function pettyVoids(c, b, d) {
-    return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && isMe(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || !isMe(c, b.by))
+    return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && pme(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || !pme(c, b.by))
       && onlyChanges(b, d, ['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']);
   }
   var POLICY = {
@@ -285,7 +288,7 @@
         var l = (after && after['market/' + id]) || docs['market/' + id];
         return is(c, ANY) && !!l && isMe(c, l.personId) && l.status === 'waiting' && onlyKeys(a, ['data', 'updatedAt', 'createdAt']) && Array.isArray(a.data) && a.data.length <= 3;
       } },
-    pettyTins: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && meIn(c, d.users || [])); },
+    pettyTins: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pin(c, d.users || [])); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete' || !okTin(a)) return false;
         if (op === 'create') return pettyBoss(c) && a.cash === 0 && a.steps === 0 && (a.selfApprove === undefined || is(c, ['admin']) || rector(c));
@@ -295,20 +298,20 @@
         var e = after['pettyEntries/' + (a.lastEntry || '')];   // the running total moves only with its entry (firestore.rules pettyCashMove)
         return is(c, ANY) && onlyChanges(b, a, ['cash', 'steps', 'lastEntry', 'updatedAt']) && a.steps === b.steps + 1 && !!e && e.tin === id && e.step === a.steps;
       } },
-    pettyEntries: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && isMe(c, d.by)); },
+    pettyEntries: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pme(c, d.by)); },
       write: function (c, op, id, b, a, after) {
-        if (op === 'delete') return is(c, ANY) && isMe(c, b.by) && b.status === 'draft';
+        if (op === 'delete') return is(c, ANY) && pme(c, b.by) && b.status === 'draft';
         if (!okEntry(a) || (op === 'update' && a.tin !== b.tin)) return false;
         var ok = op === 'create' ? pettyNewSpend(c, id, a, after) || pettyNewTopUp(c, a)
           : pettyOwnerEdits(c, id, b, a, after) || pettyApproves(c, id, b, a, after) || pettyLostSlip(c, b, a) || pettySendsBack(c, b, a)
             || pettyReimburses(c, b, a) || pettyVoids(c, b, a);
         return ok && pettyCash(c, id, op === 'create' ? null : b, a, after);
       } },
-    pettySlips: { read: function (c, id) { var e = docs['pettyEntries/' + id]; return pettySeesAll(c) || (is(c, ANY) && !!e && isMe(c, e.by)); },
+    pettySlips: { read: function (c, id) { var e = docs['pettyEntries/' + id]; return pettySeesAll(c) || (is(c, ANY) && !!e && pme(c, e.by)); },
       write: function (c, op, id, b, a, after) {
         var was = docs['pettyEntries/' + id], now = after['pettyEntries/' + id];
-        if (op === 'delete') return is(c, ANY) && !!was && isMe(c, was.by) && was.status === 'draft';
-        return is(c, ANY) && !!now && isMe(c, now.by) && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(now.status) >= 0
+        if (op === 'delete') return is(c, ANY) && !!was && pme(c, was.by) && was.status === 'draft';
+        return is(c, ANY) && !!now && pme(c, now.by) && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(now.status) >= 0
           && (!was || ['draft', 'cash-out', 'sent-back'].indexOf(was.status) >= 0)
           && onlyKeys(a, ['data', 'at']) && typeof a.data === 'string' && a.data.length > 0 && a.data.length <= 400000;
       } },

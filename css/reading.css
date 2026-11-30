@@ -1,0 +1,53 @@
+/* Church & Trellis – Bible reading (js/mod-reading.js): a day's readings with a tick each, the progress ring and the year grid. */
+.rd-start { text-align: center; max-width: 480px; margin: 0 auto; padding: 26px 20px; }
+.rd-start h2 { margin: 12px 0 6px; }
+.rd-start p { color: var(--muted); }
+.rd-start .btn { margin-top: 14px; }
+.rd-book { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: #2E7D4F; background: radial-gradient(circle at 30% 25%, #fff, #DDEFE3 72%); box-shadow: 0 8px 24px -12px rgba(46,125,79,.6); }
+.rd-wait { text-align: center; padding: 26px 20px; }
+.rd-today, .rd-home { padding: 8px 16px 14px; }
+.rd-group h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+.rd-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 13px 14px; margin: 6px 0; border-radius: 16px;
+  border: 1px solid var(--line, rgba(0,0,0,.1)); background: var(--surface); font: inherit; color: inherit; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04); transition: background .2s ease, transform .15s ease, box-shadow .2s ease; }
+.rd-row:active { transform: scale(.985); }
+.rd-ref { font-size: 17px; font-weight: 600; }
+.rd-tick { flex: 0 0 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(46,125,79,.45); display: flex; align-items: center; justify-content: center;
+  color: transparent; transition: background .2s ease, color .2s ease, border-color .2s ease, transform .25s cubic-bezier(.3,1.6,.5,1); }
+.rd-tick svg { stroke-width: 3; }
+.rd-row.on { background: #EAF5EE; border-color: rgba(46,125,79,.35); }
+.rd-row.on .rd-tick { background: #2E7D4F; border-color: #2E7D4F; color: #fff; transform: scale(1.08); }
+.rd-row.on .rd-ref { color: #2c5e40; }
+.rd-foot { text-align: right; margin-top: 8px; }
+.rd-well { display: flex; align-items: center; gap: 8px; color: #2c5e40; font-weight: 600; margin: 10px 4px 2px; }
+.rd-home-h { display: flex; justify-content: space-between; align-items: center; }
+.rd-home-h h2 { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 17px; }
+.rd-home.done { padding-bottom: 10px; }
+.rd-catch { margin: 12px 4px; color: var(--muted); }
+.rd-prog { padding: 18px; }
+.rd-sum { display: flex; align-items: center; gap: 18px; }
+.rd-sum b { display: block; font-size: 19px; }
+.rd-sum span { display: block; color: var(--muted); font-size: 14px; }
+.rd-ring { width: 104px; height: 104px; flex: 0 0 104px; }
+.rd-ring circle { fill: none; stroke-width: 10; }
+.rd-ring .bg { stroke: #E4EEE8; }
+.rd-ring .fg { stroke: #2E7D4F; stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+.rd-ring text { font-size: 24px; font-weight: 700; fill: currentColor; }
+.rd-verdict { margin: 14px 0 12px; font-weight: 600; }
+.rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17px, 1fr)); gap: 4px; }
+.rd-cell { display: inline-block; aspect-ratio: 1; min-width: 12px; border-radius: 5px; border: 0; padding: 0; background: #E9EEEA; cursor: pointer; }
+.rd-grid .rd-cell.sel { outline: 2px solid #2F6FB0; outline-offset: 1px; }
+.rd-cell.done { background: #2E7D4F; }
+.rd-cell.part, .rd-cell.part-missed { background: linear-gradient(135deg, #2E7D4F 50%, #E9EEEA 50%); }
+.rd-cell.missed { background: #F3D9B8; }
+.rd-cell.today { background: #fff; box-shadow: inset 0 0 0 2px #D9480F; }
+.rd-cell.ahead { background: #EEF1EF; }
+.rd-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+.rd-key .rd-cell { width: 14px; min-width: 14px; height: 14px; cursor: default; vertical-align: -2px; margin-right: 2px; }
+.rd-open { padding: 6px 16px 14px; }
+.rd-chips { display: flex; gap: 8px; margin-bottom: 10px; }
+@media (prefers-color-scheme: dark) {
+  .rd-row.on { background: #1d3326; } .rd-row.on .rd-ref, .rd-well { color: #8fd0a9; }
+  .rd-ring .bg { stroke: #2b3a31; } .rd-cell { background: #2b3a31; } .rd-cell.ahead { background: #26322b; } .rd-cell.missed { background: #6b5434; } .rd-cell.today { background: #1c1c1c; }
+}

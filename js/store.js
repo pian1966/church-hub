@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -1108,6 +1108,14 @@ var Store = (function () {
           want['eventSignups:in'] = c('eventSignups').where('people', 'array-contains', me);
         }
       }
+      // Petty cash (js/petty.js; firestore.rules "Petty cash"): once switched on – Keepers, Administrators and Council members every
+      // tin and entry; everyone else the tins they use and their own entries. Slip photos are fetched only when opened.
+      if (me && (st.modules || {}).petty === true) {
+        var pk = (st.keepers || {}).petty, pettyAll = !previewRole && (is('admin') || (Array.isArray(pk) ? pk.indexOf(me) >= 0 : (st.rosterExtra || []).indexOf(me) >= 0)
+          || myBodies().some(function (id) { var b = get('leaderBodies', id); return b && /council/i.test(b.name || ''); }));
+        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); }
+        else { want['pettyTins:mine'] = c('pettyTins').where('users', 'array-contains', me); want['pettyEntries:mine'] = c('pettyEntries').where('by', '==', me); }
+      }
       var gone = false;
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
       if (gone && ready) { rebuild(); remoteChanged(); }
@@ -1330,7 +1338,7 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events (extras())
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -1695,6 +1703,44 @@ var Store = (function () {
     function photoSet(pid, data) { return data ? write('photos/' + pid, { data: data, updatedAt: now() }) : del('photos/' + pid); }
     /** A library item's cover picture (covers/{id}), and the library's policy (libraryPolicy/policy): fetched only when shown. */
     function coverGet(id) { return doc('covers/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    /**
+     * Petty cash: save an entry, moving the tin's running total with it (js/petty.js tinMove) and adding the slip's photo, all in
+     * one transaction – it reads the tin as the database holds it now, so two people spending from one tin at once can't
+     * overwrite each other's total (the rules refuse a total that doesn't add up). isNew: the entry isn't in the database yet.
+     */
+    function pettySave(id, entry, isNew, slip, allowBelow) {
+      lastWrite = Date.now(); stats.writes++;
+      var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin);
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef)]).then(function (got) {
+          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw new Error('This tin no longer exists.');
+          var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
+          var move = Petty.tinMove(tin, prev, next, id, allowBelow);
+          next.step = move ? move.steps : (prev ? prev.step || 0 : 0);
+          if (move && move.cash < 0) next.belowZero = true;
+          if (slip) tx.set(doc('pettySlips/' + id), { data: slip, at: now() });
+          tx.set(eRef, next);
+          if (move) tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() });
+          return next;
+        });
+      });
+    }
+    /** A tin: a new one starts empty (its float goes in as a top-up); changing one never touches its running total. */
+    function pettyTinSave(tin, isNew) {
+      lastWrite = Date.now(); stats.writes++;
+      var d = clean(tin), ref = doc('pettyTins/' + tin.id);
+      if (isNew) { d.cash = 0; d.steps = 0; d.lastEntry = ''; return ref.set(d); }
+      var f = {}; ['name', 'kind', 'users', 'float', 'low', 'colour', 'active', 'by', 'updatedAt'].forEach(function (k) { if (d[k] !== undefined) f[k] = d[k]; });
+      f.selfApprove = typeof d.selfApprove === 'boolean' ? d.selfApprove : fb.firestore.FieldValue.delete();
+      return ref.update(f);
+    }
+    function pettySlipGet(id) { return doc('pettySlips/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function pettyDraftDelete(id, hadSlip) {
+      lastWrite = Date.now(); var b = fs.batch();
+      if (hadSlip) b.delete(doc('pettySlips/' + id));
+      b.delete(doc('pettyEntries/' + id));
+      return b.commit();
+    }
     function picsGet(id) { return doc('marketPhotos/' + id).get().then(function (s) { return s.exists ? (s.data().data || []) : []; }, function () { return []; }); }
     function picsSet(id, list) { return list && list.length ? write('marketPhotos/' + id, { data: list, updatedAt: now() }) : del('marketPhotos/' + id); }
     function coverSet(id, data) { return data ? write('covers/' + id, { data: data, updatedAt: now() }) : del('covers/' + id); }
@@ -1804,7 +1850,7 @@ var Store = (function () {
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
       stats: function () { return JSON.parse(JSON.stringify(stats)); },
       aiAsk: aiAsk,
-      put: put, remove: remove, purge: purge, saved: saved, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      put: put, remove: remove, purge: purge, saved: saved, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -1959,6 +2005,61 @@ var Store = (function () {
       })());
       put('books', b, auditText);
       return done;
+    },
+    /**
+     * Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md). The screens make every change with Petty (Petty.submit, Petty.approve…)
+     * and save it here. Saving moves the tin's running total in the same write. opts: { slip: the slip's photo (a small JPEG as a
+     * data: address, about 300 KB at most), allowBelow: a Keeper lets the tin go below zero }. Resolves with the entry as saved;
+     * rejects (with a message to show) when the rules or the tin's cash refuse it. Works only online (as every change does).
+     */
+    pettySave: function (entry, opts) {
+      opts = opts || {};
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id);
+      if (!e.id) e.id = uid('pc');
+      e.updatedAt = now(); if (isNew) e.createdAt = e.createdAt || now();
+      if (opts.slip) e.slipAt = now();
+      if (opts.slip && opts.slip.length > 400000) return Promise.reject(new Error('The photo is too big. Please take it again.'));
+      var done = function (saved) {
+        var o = copy(saved); o.id = e.id;
+        db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== e.id; }).concat([o]);
+        if (!LIVE && opts.slip) demoFiles['petty:' + e.id] = opts.slip;
+        save(); changed(); return o;
+      };
+      // Live: the tin's new total comes back from the database by itself (its listener)
+      if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
+      try {   // the demo: the same sums on this browser's copy
+        var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This tin no longer exists.');
+        var move = Petty.tinMove(tin, isNew ? null : get('pettyEntries', e.id), e, e.id, !!opts.allowBelow);
+        e.step = move ? move.steps : (isNew ? 0 : (get('pettyEntries', e.id).step || 0));
+        if (move) { if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
+        return Promise.resolve(done(e));
+      } catch (x) { return Promise.reject(x); }
+    },
+    /** Create or change a tin (Keepers and Administrators). Its running total is never changed here. */
+    pettyTinSave: function (tin, auditText) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var t = copy(tin), old = t.id ? get('pettyTins', t.id) : null;
+      if (!t.id) t.id = uid('pt');
+      t.updatedAt = now(); if (!old) { t.createdAt = now(); t.cash = 0; t.steps = 0; t.lastEntry = ''; } else { t.cash = old.cash || 0; t.steps = old.steps || 0; t.lastEntry = old.lastEntry || ''; }
+      t.by = user ? user.id : '';
+      db.pettyTins = all('pettyTins').filter(function (x) { return x.id !== t.id; }).concat([t]);
+      audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the tin "' + t.name + '"'), 'pettyTins/' + t.id);
+      save(); changed();
+      return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this tin'); throw x; }) : Promise.resolve(t);
+    },
+    /** A spend's slip photo (a data: address), fetched only when it is opened; '' when there is none or it may not be seen. */
+    pettySlip: function (id) {
+      if (LIVE) return Live.pettySlipGet(id);
+      return Promise.resolve(demoFiles['petty:' + id] || '');
+    },
+    /** Throw away one's own draft (and its photo). Anything sent for approval is never deleted – it is voided instead. */
+    pettyDeleteDraft: function (id) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var e = get('pettyEntries', id); if (!e || e.status !== 'draft') return Promise.reject(new Error('Only a draft can be thrown away.'));
+      db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== id; }); delete demoFiles['petty:' + id];
+      save(); changed();
+      return LIVE ? Live.pettyDraftDelete(id, !!e.slipAt) : Promise.resolve();
     },
     /** A Marketplace listing's photos (small JPEGs as data: addresses), fetched only when it is opened. [] when there are none. */
     listingPhotos: function (id) {

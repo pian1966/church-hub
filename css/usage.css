@@ -47,3 +47,9 @@
 .u-meter { display: inline-flex; gap: 3px; } .u-meter i { width: 8px; height: 8px; border-radius: 50%; background: var(--u-off, #D9D3CC); } .u-meter i.f { background: var(--u-on, #0F766E); }
 .u-lv.l5 .u-lbl { font-weight: 700; color: var(--u-on, #0F766E); } .u-lv.l0 .u-lbl, .u-lv.lx .u-lbl { color: var(--muted); }
 .badge-line .u-lv { margin-left: 6px; }
+/* Who is on the app → See the names: one person per row, the name above their email and cell number */
+.u-names { flex-direction: column; flex-wrap: nowrap; }
+.u-names a { display: flex; width: 100%; box-sizing: border-box; border-radius: 16px; padding: 8px 14px 8px 8px; }
+.u-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.u-who b { font-weight: 600; }
+.u-who small { overflow-wrap: anywhere; line-height: 1.35; }

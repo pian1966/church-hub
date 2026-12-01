@@ -1634,9 +1634,11 @@ await t('a change time (_at) must be the server’s own time; saving without one
   await can(db.member.doc('people/p14').update({ mobile: '0820000000' }));                                      // a member's own change, with its stamp
   await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000001', _at: new Date(0) }));
 });
-await t('only an Administrator’s app may add a change time and nothing else (older records); never anyone else', async () => {
+await t('an Administrator’s app may add a change time and nothing else (older records); someone the record isn’t for may not', async () => {
   await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('messages/m-at'), { kind: 'staff', fromId: 'p02', fromName: 'Thandi', to: ['p14'], body: 'Hi', readBy: [], deliveredBy: [] }));
-  await cannot(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow() }));
+  await cannot(RAW.update.call(db.attendee.doc('messages/m-at'), { _at: stampNow() }));            // not sent to them
+  await can(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow() }));                 // its recipient (as when marking it read): only the server's time
+  await cannot(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
   await can(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow() }));
   await cannot(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
 });

@@ -170,10 +170,10 @@ var Access = (function () {
         'prayer.view': { kinds: EVERYONE }
       },
       settings: [] },
-    // Petty cash (docs/PETTY-CASH-PLAN.md): stage 1 (the rules and data) is built, the screens are not yet – a placeholder until
-    // js/mod-petty.js is. Who uses a tin is chosen per tin (its users), so petty.use only opens the page; the Treasurer and
-    // Council see everything read-only through their Council membership (firestore.rules councilMember), not a kind of person.
-    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash tins for small spends, with slip photos, approvals and top-ups'), optIn: true, soon: true,
+    // Petty cash (docs/PETTY-CASH-PLAN.md, js/mod-petty.js). Who uses a tin is chosen per tin (its users), so petty.use only opens
+    // the page; the Treasurer and Council see everything read-only through their Council membership (firestore.rules
+    // councilMember), not a kind of person.
+    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash tins for small spends, with slip photos, approvals and top-ups'), optIn: true,
       perms: {
         'petty.use': { kinds: STAFF_ROLES.slice(), job: 'pettyKeepers' },
         'petty.keep': { kinds: [], job: 'pettyKeepers' },

@@ -1,7 +1,7 @@
 # Plan: Petty cash – a simple tin system for staff
 
-Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stage 1's rules and data are built
-(0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`); its screens are next (Sonnet).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
+Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stage 1 is built:
+rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`) and screens (0.128.0: `js/mod-petty.js`).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).
@@ -132,3 +132,17 @@ Choices made while building (the plan's open points):
   rules look up the person once and act as the sign-in's main person only. Someone who shares an email address with their spouse
   records and approves petty cash as the main person on that sign-in.
 - Not yet: transfers, adjustments, closing a month (stage 2–3); the rules refuse those entries until then.
+
+## Built so far (stage 1, screens – 1 Dec 2026, Sonnet)
+`js/mod-petty.js` (routes `#/petty`, `#/petty/waiting`, `#/petty/spends`), `css/petty.css`, `js/i18n/petty.js`, `docs/help/petty-cash.md`, `tests/app/petty.js`.
+Choices made while building:
+- **Where things are:** the page's **More** menu holds *Top up a tin…* and *Tins…* (Keepers and Administrators) and *Petty cash settings…* (Administrators and
+  the Rector), rather than a separate Settings page; the app's menu entry opens for anyone with `petty.use` and for Council members (read only).
+- **Drafts:** a spend is saved by itself as a draft once anything is filled in (`Store.pettySave`, one write at a time). The kind (I took cash / I
+  paid) can't change once saved (the rules forbid it), so changing it throws that draft away and starts a fresh one, carrying the photo.
+- **Photos:** shrunk on the phone to at most 1,400 pixels and under about 390,000 characters; the photo goes up with the entry (`opts.slip`).
+- **Below zero:** if a spend or payment would take a tin below zero the message says so, and a Keeper or Administrator gets *Let it go below zero*.
+- **Spends need a connection for now:** the form says so kindly when offline and its buttons stay off (the offline waiting list for petty cash is Opus's next part).
+- **Who may spend:** only people listed as a tin's users (the rules require it), so a Keeper who also spends must be added to the tin.
+- **Not yet:** the month summary, closing a month and the cash count (stage 2); transfers between tins, the per-tin own-spend switch, Church health lines, the
+  Finance line and the low-balance nudge (stage 3). No Undo bar: petty cash isn't versioned (an entry can't be changed once sent; mistakes are voided with a reason).

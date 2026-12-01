@@ -40,7 +40,7 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
   when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;
   ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait); ⬜ petty cash spends
-  offline once petty cash is merged (PR 407) and has screens
+  offline (petty cash now has its screens, 0.128.0: a spend must wait as a whole and be saved with `Store.pettySave`, a transaction – Opus)
 **Later (if wanted)**
 - ⬜ Leave: other countries' public holidays (Leave still uses South Africa's); Elvanto calendar events for staff leave (Leave Manager's optional extra, needs an Elvanto API key)
 - ⬜ Leave Manager features still not in Church & Trellis (rechecked 5 Nov 2026; the wallchart, calendar, year planner, reports,
@@ -183,7 +183,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   `petty-cash-sonnet.md`): several tins (shared or personal), a Keeper (the church secretary to start), spends with a compulsory slip
   photo (an Administrator may approve a lost slip with a reason), over R500 needs a second approver, the Administrator decides
   whether people may approve their own spends, both "I took cash" and "I paid and need reimbursing", month close, summaries for the
-  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1's rules and data built (0.126.1)** – next: Sonnet's screens for stage 1 (`petty-cash-sonnet.md`), then stage 2 (month end) ("Cash out – slip to follow", adjustments, locked
+  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1 built: rules and data (0.126.1) and screens (0.128.0)** – next: petty cash spends on the offline waiting list (Opus), then stage 2 (month end) ("Cash out – slip to follow", adjustments, locked
   months confirmed by a second person) – build in three stages: core, month end, extras
 - ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is

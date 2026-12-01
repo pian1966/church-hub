@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.127';
+  var NEWS_FOR = '0.128';
   var NEWS = [
+    { date: '2026-12-01', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('New: Petty cash. Once your Administrator switches it on, staff record small spends from a cash tin with a photo of the slip; the Keeper approves them, tops the tin up and pays people back.') },
     { date: '2026-12-01', who: ['everyone'], text: TX('No signal? You can now carry on: away dates, roster replies, messages, leave requests, event sign-ups and your own details are kept on your device and sent when you’re back online. On a shared or public computer, tick the box when you sign in so nothing is kept on it.') },
     { date: '2026-12-01', who: ['everyone'], app: 'reading', btn: ['Bible reading'], text: TX('New: Bible reading. Once your Administrator switches it on, start M’Cheyne’s plan: it shows where to read each day in your own Bible, you tick each reading, and you can see how the year is going.') },
     { date: '2026-11-30', who: ['admin', 'pastor'], app: 'usage', btn: ['Usage'], text: TX("Usage now lets you choose between the numbers and the names of everyone on the app. Only Administrators and Pastors see this.") },
@@ -160,6 +161,7 @@
 
   var TIPS = [
     // Everyone
+    { id: 'petty-cash', btn: ['Petty cash'], who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', href: '#/petty', text: TX('Took cash for a spend? Record it at once as “I have the cash – slip to follow”, then add the photo of the slip when you have it.') },
     { id: 'help-ask', btn: ['Help'], who: ['everyone'], app: 'help', href: '#/help', text: TX('Not sure how to do something? Open Help, type or say your question, and get an answer written for you.') },
     { id: 'events-cal', btn: ['Add to my calendar'], who: ['everyone'], app: 'events', href: '#/events', text: TX('Signed up for an event? Open it and tap Add to my calendar – your phone reminds you too.') },
     { id: 'study-past', btn: ['Past studies'], who: ['everyone'], app: 'life', href: '#/life', text: TX('Missed a Midweek Group? Its page keeps Past studies, with the notes for each week.') },

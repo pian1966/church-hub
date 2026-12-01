@@ -304,15 +304,23 @@ function datesIn(text, year) {
  * Keeps only names and dates (never the reason); marks entries made for leave (note "Church Hub …" / "Leave Manager …"),
  * which are already in Church & Trellis. Past entries are left out.
  */
+/** A name cell's text: its first line only, and without Elvanto's menu words if they came glued on (1 Dec 2026: "Sue Hillman ActivityNotesFamilyAccount"). */
+function nameOf(c) {
+  const first = String(c || '').split(/\n/).map(clean).filter(Boolean)[0] || '';
+  return first.replace(/\s*Activity\s*Notes\s*Family\s*Account$/i, '').trim();
+}
 function readRows(rows, today) {
   const year = +String(today).slice(0, 4), entries = [], seen = {};
   let unread = 0;
   (rows || []).forEach(cells => {
-    cells = (cells || []).map(clean);
+    const raw = cells || [];
+    cells = raw.map(clean);
+    const firsts = raw.map(nameOf);   // a name cell also holds Elvanto's hidden menu (Activity, Notes, Family Account): only its first line is the name
     const all = cells.join(' | ');
     const ds = datesIn(all, year);
     if (!ds.length) { if (cells.some(c => /[A-Za-z]/.test(c)) && cells.length > 1) unread++; return; }
-    const name = cells.find(c => /[A-Za-z]{2}/.test(c) && !datesIn(c, year).length && !/^(edit|delete|remove|all day|repeat\w*)$/i.test(c));
+    const at = cells.findIndex(c => /[A-Za-z]{2}/.test(c) && !datesIn(c, year).length && !/^(edit|delete|remove|all day|repeat\w*)$/i.test(c));
+    const name = at < 0 ? '' : firsts[at];
     if (!name) { unread++; return; }
     const from = ds[0], to = ds[1] && ds[1] >= ds[0] ? ds[1] : ds[0];
     if (to < today) return;

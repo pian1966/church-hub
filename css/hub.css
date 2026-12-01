@@ -1832,3 +1832,8 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .nk-q { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line-2); color: var(--muted); font-size: 13px; font-weight: 700; }
 .nk-t { flex: 1; min-width: 0; }
 .nk-add { margin-left: auto; flex: none; align-self: stretch; font-weight: 600; min-height: 0; padding: 0 10px; }
+/* A quiet loading state: the turning cross and a line (audit log, Library) */
+.quiet-load { display: grid; justify-items: center; gap: 4px; padding: 48px 16px; text-align: center; color: var(--muted, #6B625A); }
+.quiet-load p { margin: 6px 0 0; font-weight: 600; color: var(--ink, #1C1814); }
+.quiet-load p.muted { font-weight: 400; color: var(--muted, #6B625A); margin-top: 0; }
+.btn.is-busy { opacity: .7; cursor: progress; }

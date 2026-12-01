@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.128';
   var NEWS = [
+    { date: '2026-12-01', who: ['admin', 'pastor'], text: TX("Church & Trellis now downloads less: the audit log and the library's books are only fetched when you open them, and About → Speed check shows how many records your device has downloaded today.") },
     { date: '2026-12-01', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('New: Petty cash. Once your Administrator switches it on, staff record small spends from a cash tin with a photo of the slip; the Keeper approves them, tops the tin up and pays people back.') },
     { date: '2026-12-01', who: ['everyone'], text: TX('No signal? You can now carry on: away dates, roster replies, messages, leave requests, event sign-ups and your own details are kept on your device and sent when you’re back online. On a shared or public computer, tick the box when you sign in so nothing is kept on it.') },
     { date: '2026-12-01', who: ['everyone'], app: 'reading', btn: ['Bible reading'], text: TX('New: Bible reading. Once your Administrator switches it on, start M’Cheyne’s plan: it shows where to read each day in your own Bible, you tick each reading, and you can see how the year is going.') },

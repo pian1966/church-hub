@@ -410,7 +410,7 @@ unread, pages } (robot writes only those fields; Administrators read/delete). Im
 matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname, First", several/no match → choose) and adds
 `blockouts` with `source: 'elvanto'`; entries made for leave (note "Church & Trellis …"/"Leave Manager …") count as already there.
 
-## Offline (view only)
+## Offline (view only, except everyday changes that wait – 0.127.0)
 - **Files** (`sw.js`): every file Church & Trellis uses (its own, the Firebase library, the font) is fetched fresh when online and a
   copy kept; offline – or after 7 seconds on a weak signal – the copy is used. One copy per file (without `?v=`). Each file's `?v=` is a fingerprint of its contents (`tools/stamp-files.js`; language files' in `js/file-versions.js`), so a release downloads only the files that changed. `keepFiles()`
   in `js/app.js` tells it what the page loaded, and every help page (`docs/help/*.md`, about 55 KB once), so the first visit is already kept and Help answers offline (matching pages as they are; the AI needs the internet). Not intercepted: the database, sign-in, and
@@ -420,7 +420,16 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   (`wipe()`: terminate, `clearPersistence`, open again) at sign-out, when the access list says they have no access, and when
   another email address's copy is still there (`church_hub_offline_owner`).
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
-- **View-only**: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every save as it does
+- **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
+  `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
+  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per sign-in, `church_hub_waiting:<email>`)
+  with the record as last seen (`known`) instead of handing it to Firestore; `rebuild()` lays the list over `raw` (`overlaid`) so the
+  screens show it. Back online (`online` event, or loading with a list), `sendWaiting()` fetches each record fresh and merges box by
+  box (`Offline.merge`); a box both changed differently is a clash, settled in the app's "Someone else changed this too" window
+  (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
+  clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
+  the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
+- **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
 - The demo works offline as it always did (saved in the browser).

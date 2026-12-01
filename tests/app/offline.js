@@ -1,5 +1,5 @@
 /* Church & Trellis – browser test, part: without the internet. Live mode keeps a copy on the device, is view-only offline and
- * wipes the copy at sign-out; sw.js keeps Church & Trellis's files so it opens offline.
+ * wipes the copy at sign-out; changes that may wait are kept and sent when back online (docs/OFFLINE-SAVING-PLAN.md); sw.js keeps Church & Trellis's files so it opens offline.
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
 module.exports = async function (ctx) {
@@ -16,20 +16,57 @@ module.exports = async function (ctx) {
   await s.page.context().setOffline(true);
   await shows(() => !!document.querySelector('.offline-bar'));
   t = await s.page.textContent('.offline-bar').catch(() => '');
-  check(t.includes('view-only'), 'offline: says Church & Trellis is view-only');
+    check((await s.text()).length > 50, 'offline: their page is still shown');
+  check(t.includes('kept on this device'), 'offline: says changes are kept and sent later');
   check((await s.text()).length > 50, 'offline: their page is still shown');
   const before = Object.keys(await s.docsNow()).length;
+  // Stage 1 (docs/OFFLINE-SAVING-PLAN.md): an away date may wait on the device
   await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2030-01-01', to: '2030-01-02', note: 'offline' }));
-  await shows(() => (document.querySelector('#toast') || {}).textContent.includes('offline'));
+  check(await shows(() => Store.list('blockouts').some(b => b.note === 'offline')), 'offline: an away date shows at once');
   docs = await s.docsNow();
-  check(Object.keys(docs).length === before && !(await s.page.evaluate(() => Store.list('blockouts').some(b => b.note === 'offline'))), 'offline: nothing is changed');
-  check((await s.page.textContent('#toast')).includes('offline'), 'offline: trying to change something says why');
+  check(Object.keys(docs).length === before, 'offline: nothing reaches the database yet');
+  check(await shows(() => /1 change waiting to send/.test((document.querySelector('.offline-bar') || {}).textContent || '')), 'offline: the bar says 1 change is waiting to send');
+  check(await s.page.evaluate(() => (JSON.parse(localStorage.getItem('church_hub_waiting:tim.jacobs@example.com') || '[]')).length === 1), 'offline: kept on the device (it survives closing the app)');
+  // Something that can't wait yet: refused, and says why
+  await s.page.evaluate(() => Store.put('families', { name: 'Offline household' }));
+  check(await shows(() => ((document.querySelector('#toast') || {}).textContent || '').includes('only be changed once you’re back online')), 'offline: something that can’t wait says so');
+  check(!(await s.page.evaluate(() => Store.list('families').some(f => f.name === 'Offline household'))), 'offline: and isn’t changed');
+  // Tim changes his own details offline; meanwhile someone else changes his mobile and his last name
+  await s.page.evaluate(() => Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0001', preferredName: 'Timmy' })));
+  await s.page.evaluate(() => { const d = window.__fake.docs['people/p14']; d.mobile = '084 000 0002'; d.lastName = 'Jacobs-Smith'; });
+  // Signing out now would lose them: the warning says so
+  await s.page.click('.side [data-act="hub:signout"]');
+  check(await shows(() => /\d of your changes haven’t been sent yet/.test((document.querySelector('#modal') || {}).textContent || '')), 'signing out with changes waiting: a warning first');
+  await s.page.click('#modal [data-act="hub:close"]');
   await s.page.context().setOffline(false);
-  check(await shows(() => !document.querySelector('.offline-bar') && (document.querySelector('#toast') || {}).textContent.includes('Back online')), 'back online: the notice goes and says so');
+  check(await shows(() => ((document.querySelector('#toast') || {}).textContent || '').includes('sending your changes')), 'back online: says it is sending the changes');
+  check(await shows(() => /Someone else changed this too/.test((document.querySelector('#modal') || {}).textContent || '')), 'the same box changed by both: the person is asked');
+  t = await s.page.textContent('#modal');
+  check(t.includes('083 000 0001') && t.includes('084 000 0002') && !t.includes('Jacobs-Smith'), 'shows both versions of only the clashing box');
+  await s.page.click('#modal [data-act="hub:clashdone"]');   // "Yours" is chosen by default
+  check(await shows(() => !document.querySelector('.offline-bar')), 'all sent: the bar goes');
+  docs = await s.docsNow();
+  check(Object.values(docs).some(d => d && d.note === 'offline'), 'back online: the away date reached the database');
+  const p14 = docs['people/p14'] || {};
+  check(p14.mobile === '083 000 0001' && p14.preferredName === 'Timmy' && p14.lastName === 'Jacobs-Smith', 'box by box: his choice, his other change and the other person’s change all kept');
+  check(await s.page.evaluate(() => !localStorage.getItem('church_hub_waiting:tim.jacobs@example.com')), 'nothing left waiting on the device');
   await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2030-01-01', to: '2030-01-02', note: 'online' })); await s.settle();
-  docs = await s.docsNow(); check(Object.values(docs).some(d => d && d.note === 'online'), 'back online: changes are saved again');
+  docs = await s.docsNow(); check(Object.values(docs).some(d => d && d.note === 'online'), 'back online: changes are saved straight away again');
+  // A shared or public computer: no copy kept, so it stays view-only offline
+  await s.page.evaluate(() => Store.setSharedComputer(true)); await s.settle();
+  check(await s.page.evaluate(() => Store.sharedComputer()), 'a shared or public computer: chosen');
+  await s.page.context().setOffline(true);
+  await shows(() => !!document.querySelector('.offline-bar'));
+  check((await s.page.textContent('.offline-bar')).includes('view-only'), 'a shared computer offline: view-only, as before');
+  await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2031-01-01', to: '2031-01-02', note: 'shared' }));
+  check(!(await s.page.evaluate(() => Store.list('blockouts').some(b => b.note === 'shared'))), 'a shared computer offline: nothing is kept to send later');
+  await s.page.context().setOffline(false);
+  await shows(() => !document.querySelector('.offline-bar'));
   await s.page.click('.side [data-act="hub:signout"]'); await s.page.click('[data-act="hub:signoutyes"]'); await s.settle();
   check(await s.page.evaluate(() => window.__fake.wiped >= 1 && !localStorage.getItem('church_hub_offline_owner')), 'signing out wipes the copy on this device');
+  check(await s.page.evaluate(() => { const b = document.getElementById('si-shared'); return !!b && b.checked; }), 'the sign-in screen remembers "shared or public computer" on this device');
+  await s.page.evaluate(() => { const b = document.getElementById('si-shared'); b.checked = false; b.dispatchEvent(new Event('change')); });
+  check(await s.page.evaluate(() => !Store.sharedComputer()), 'and it can be unticked');
   await finish(s);
 
   console.log('Offline: the parts that need the internet step aside (Linda – administrator):');

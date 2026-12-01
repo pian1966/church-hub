@@ -573,7 +573,7 @@ var Hub = (function () {
       '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
       '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon(ICON.menu) + '</button></span></header>' +
       (s.demo ? '<div class="demo">' + T('Demo with made-up people. Changes stay in this browser.') + ' <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></div>' : '') +
-      (Store.offline() ? '<div class="offline-bar" role="status">' + icon(ICON.eye, 18) + '<span>' + T('You’re offline – Church & Trellis is view-only until you’re back online.') + '</span></div>' : '') +
+      '<div id="offline-slot">' + offlineBar() + '</div>' +
       (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
         '<button class="btn small" data-act="hub:viewas" data-r="admin">' + esc(backLabel()) + '</button></div>' : '') +
       '<main id="main" tabindex="-1"><div class="page-body">' + body + '</div>' + improveLink(mod) + '</main></div>' +
@@ -802,10 +802,13 @@ var Hub = (function () {
       (phoneApp() && Store.live.pendingEmail() ? '<p style="margin:10px 0 0"><button class="link" data-act="hub:havelink">' + T('I already have a sign-in link') + '</button></p>' : '') +
       '<p class="muted" style="text-align:center;margin:18px 0 6px">' + T('No email? Sign in with your cellphone number and PIN.') + '</p>' +
       '<button class="btn" style="width:100%" data-act="hub:pinstart">' + T('Sign in with my number') + '</button>' +
+      '<label class="check shared-pc"><input type="checkbox" id="si-shared"' + (Store.sharedComputer() ? ' checked' : '') + '> <span>' + T('This is a shared or public computer – don’t keep a copy on it') +
+        '<small class="muted">' + T('Tick this on a computer other people use too, such as the church office, a library or an internet café. Nothing is kept on it after you sign out, and it can’t save changes offline.') + '</small></span></label>' +
       '<p style="margin:10px 0 0;text-align:center"><button class="link" data-act="hub:havecode">' + T('I have a sign-in code') + '</button></p>' +
       '<p class="fine">' + esc(((Store.settings() || {}).privacyNotice || T('The church keeps your information secure and stores it in South Africa')).split('.')[0]) + '. ' + T('Want to look around first?') + ' <a href="?demo">' + T('Try the demo with made-up people') + '</a>.</p>';
     root.innerHTML = liveCard(html);
     var f = root.querySelector('input'); if (f) f.focus();
+    var sh = document.getElementById('si-shared'); if (sh) sh.addEventListener('change', function () { Store.setSharedComputer(sh.checked); });
     langWire();
   }
   /** A sign-in code, typed or from its link (?j=…): check it, then ask "is this you?" */
@@ -1121,6 +1124,7 @@ var Hub = (function () {
     });
   }
   function closeModal() {
+    if (clashPending) { var keepTheirs = clashPending; clashPending = null; keepTheirs({}); }   // closed without choosing: theirs stays
     var m = document.getElementById('modal'), ov = m.firstChild;
     if (ov && !autoFlush(m)) return;   // saving as you go: the last change couldn't be saved – the note says why
     // A copy of the window fades away by itself (the real one is gone at once, so a new window can open straight away)
@@ -1184,12 +1188,29 @@ var Hub = (function () {
   var hubActions = {
     signin: function (el) { var p = Store.get('people', el.dataset.id); user = p; Store.setUser(p); try { sessionStorage.setItem('hub_user', p.id); } catch (e) {} Store.audit('Signed in (demo)', 'people/' + p.id); runUpgrades(); go('home'); render(); },
     signinany: function () { hubActions.signin({ dataset: { id: document.getElementById('si-any').value } }); },
+    clashdone: function () {
+      var choices = {}; document.querySelectorAll('#modal input[type=radio]:checked').forEach(function (r) { choices[r.dataset.k] = r.value; });
+      var a = clashPending; clashPending = null; closeModal(); if (a) a(choices);
+    },
+    /** The changes that couldn't be sent, and why: copy what you need, then throw them away. */
+    unsent: function () {
+      var bad = Store.waiting().filter(function (x) { return x.error; });
+      modal(dialogHead(T('Changes that couldn’t be sent')) + '<div class="dlg-body">' + (bad.length ? bad.map(function (x) {
+        return '<div class="row"><div><b>' + esc(T(x.what)) + '</b> <span class="muted">' + esc(x.at || '') + '</span><br><span class="muted">' +
+          (x.error === 'not-allowed' ? T('You no longer have permission to make this change.') : T('It couldn’t be saved.')) + '</span></div>' +
+          '<button class="btn small" data-act="hub:dropunsent" data-p="' + esc(x.path) + '">' + T('Throw away') + '</button></div>';
+      }).join('') : '<p>' + T('All your changes have been sent.') + '</p>') + '</div>', T('Changes that couldn’t be sent'));
+    },
+    dropunsent: function (el) { Store.dropWaiting(el.dataset.p); hubActions.unsent(); barRefresh(); },
     /** Signing out asks first (not in the demo, where it means "switch person"). */
     signout: function () {
       if (!Store.isLive()) return hubActions.signoutyes();
+      var unsent = Store.waiting().length;
       var pinNo = Store.live.isCodeSession();
       modal(dialogHead(T('Sign out of Church & Trellis?')) + '<div class="dlg-body"><p style="margin:0">' + (/^c\d/.test(pinNo) ? T('You’ll sign in again with your church number ({number}) and PIN.', { number: churchNumber(pinNo) }) :
-        pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p></div>' +
+        pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
+        (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
+          '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') + '</div>' +
         '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div>', T('Sign out'));
     },
     /** Someone sharing the sign-in: choose who is using Church & Trellis now. */
@@ -1480,9 +1501,54 @@ var Hub = (function () {
       '<p>' + T('No worries – this will be here as soon as your connection is back.') + '</p>' +
       (extra || '') + (act ? '<button type="button" class="btn" data-act="' + act + '">' + T('Try again') + '</button>' : '') + '</div>';
   }
+  /* ---------- saving offline (js/offline.js; docs/OFFLINE-SAVING-PLAN.md) ---------- */
+  /** The bar under the title: offline, what can still be changed, and the changes waiting to send (or that couldn't be). */
+  function offlineBar() {
+    if (!Store.isLive()) return '';
+    var w = Store.waiting(), wait = w.filter(function (x) { return !x.error; }), bad = w.length - wait.length, off = Store.offline();
+    if (!off && !w.length) return '';
+    var txt = off ? (Store.savesOffline() ? T('You’re offline – your changes are kept on this device and sent when you’re back online. Some things can only be changed online.')
+      : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : '';
+    var old = wait.length && Offline.oldestDays(wait, new Date().toISOString()) > 7;
+    return '<div class="offline-bar" role="status">' + icon(ICON.eye, 18) + '<span>' + txt +
+      (wait.length ? ' <b>' + esc(TN('{n} change waiting to send', '{n} changes waiting to send', wait.length)) + '</b>' : '') +
+      (old ? ' ' + T('Some have waited more than a week – please connect to the internet to send them.') : '') +
+      (bad ? ' <button class="link" data-act="hub:unsent">' + esc(T('{n} couldn’t be sent', { n: bad })) + '</button>' : '') + '</span></div>';
+  }
+  function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = offlineBar(); }
+  var waitingWas = 0;
+  function waitingChanged(n) {
+    if (waitingWas && !n && !Store.offline()) toast(T('All your changes have been sent.'));
+    waitingWas = n; barRefresh();
+  }
+  /** Names for the boxes people see in a clash (else the box's own name, in words). */
+  var BOX = { firstName: 'First name', lastName: 'Last name', preferredName: 'Preferred name', mobile: 'Cellphone', email: 'Email', address: 'Address',
+    status: 'Status', note: 'Note', reason: 'Reason', start: 'Start', from: 'From', to: 'To', date: 'Date', title: 'Title', body: 'Message' };
+  function boxName(k) { return BOX[k] ? T(BOX[k]) : String(k).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }
+  function boxValue(v) {
+    if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return '<i>' + T('(empty)') + '</i>';
+    return esc((typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : JSON.stringify(v)) : String(v)).slice(0, 300));
+  }
+  var clashPending = null;
+  /** Two people changed the same box: show both, side by side, and keep what the person chooses. */
+  function clashAsk(c, answer) {
+    clashPending = answer;
+    var rows = c.clashes.map(function (x, i) {
+      if (x.key === '*') return '<fieldset class="clash"><legend>' + T('You deleted this; someone else changed it meanwhile.') + '</legend>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="mine" data-k="*"> ' + T('Delete it') + '</label>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="theirs" data-k="*" checked> ' + T('Keep theirs') + '</label></fieldset>';
+      return '<fieldset class="clash"><legend>' + esc(boxName(x.key)) + '</legend>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="mine" data-k="' + esc(x.key) + '" checked> ' + T('Yours') + ': ' + boxValue(x.mine) + '</label>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="theirs" data-k="' + esc(x.key) + '"> ' + T('Theirs') + ': ' + boxValue(x.theirs) + '</label></fieldset>';
+    }).join('');
+    modal('<header class="dlg-h"><div><h2>' + T('Someone else changed this too') + '</h2><p>' + esc(T(c.what)) + (c.at ? ' · ' + esc(c.at) : '') + '</p></div></header>' +
+      '<div class="dlg-body"><p style="margin-top:0">' + T('While you were offline, someone else changed the same thing. Choose what to keep for each.') + '</p>' + rows + '</div>' +
+      '<div class="dlg-foot"><button class="btn primary" data-act="hub:clashdone">' + T('Keep my choices') + '</button></div>', T('Someone else changed this too'));
+  }
   function onlineChanged() {
     if (!Store.isLive() || !user) return;
-    if (!Store.offline()) toast(T('Back online – you can make changes again.'));
+    if (!Store.offline()) toast(Store.waiting().some(function (x) { return !x.error; }) ? T('Back online – sending your changes…') : T('Back online – you can make changes again.'));
+    barRefresh();
     var a = document.activeElement;
     if (!document.querySelector('#modal .overlay') && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render();
     else { var bar = document.querySelector('.offline-bar'); if (bar && !Store.offline()) bar.remove(); }
@@ -1539,7 +1605,8 @@ var Hub = (function () {
     });
     window.addEventListener('hashchange', function () { if (!user) return; closeModal(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); window.scrollTo(0, 0); });
     Store.onChange(function () { if (user) user = Store.get('people', user.id) || user; });
-    Store.onError(function (msg) { toast(msg === Store.OFFLINE_MSG ? T('You’re offline – Church & Trellis is view-only until you’re back online.') : msg, true); });
+    Store.onError(function (msg) { toast(msg === Store.OFFLINE_MSG ? (Store.savesOffline() ? T('You’re offline – this can only be changed once you’re back online.') : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : msg, true); });
+    if (Store.isLive()) { Store.onWaiting(waitingChanged); Store.onClash(clashAsk); }
     workOffline();
     if (Store.isLive()) {
       // Someone else changed something: refresh the screen, unless this person is typing or has a dialog open.

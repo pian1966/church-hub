@@ -37,8 +37,11 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
   (e.g. offer those names as staff job titles, or remove it)
 - ⬜ Later: choose keepers, librarians and the church secretary on the Access and roles page itself (today: each where the job is done)
 
+- 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
+  when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;
+  ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait); ⬜ petty cash spends
+  offline once petty cash is merged (PR 407) and has screens
 **Later (if wanted)**
-- ⬜ Changes made offline, saved when back online (today offline is view-only); and a "shared computer – don't keep a copy" choice at sign-in
 - ⬜ Leave: other countries' public holidays (Leave still uses South Africa's); Elvanto calendar events for staff leave (Leave Manager's optional extra, needs an Elvanto API key)
 - ⬜ Leave Manager features still not in Church & Trellis (rechecked 5 Nov 2026; the wallchart, calendar, year planner, reports,
   payroll, Dashboard, cover rules, stand-in, Change and the email prompts were added in 0.16–0.19, dark mode in 0.37.0): emails sent

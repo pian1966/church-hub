@@ -103,11 +103,22 @@ tells you when a newer app is available – tap **Download the new app**. Church
 
 ## Can I use Church & Trellis without the internet?
 For: Everyone
-Also asked: It says I'm offline. Why can't I change anything?
+Also asked: It says I'm offline. Can I still make changes? What does "changes waiting to send" mean? What is a shared or public computer?
 
-Yes, to look at things. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and
-so on without a signal. While you're offline it is **view-only**: you can't make changes until you're back online. When
-the connection returns it says **Back online – you can make changes again.**
+Yes. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and so on without a signal.
+You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** turn, **messages**, **leave requests**,
+**event sign-ups** and **your own details**. They are kept on your device and sent when you're back online; the bar at the top says
+how many **changes are waiting to send**, and **All your changes have been sent.** once they have. Other changes still need a
+connection: Church & Trellis says so if you try.
+
+If someone else changed the same thing while you were offline (say, your cellphone number), you'll see **Someone else changed this
+too** with both versions, and choose which to keep. Anything else either of you changed is kept. If a change can't be sent (for
+example, your access changed), the bar says how many **couldn't be sent**: tap it to see them and throw them away.
+
+Don't sign out while changes are waiting – they would be lost (Church & Trellis warns you first).
+
+On a computer other people use too (the church office, a library, an internet café), tick **This is a shared or public computer –
+don't keep a copy on it** when you sign in. Nothing is kept on it after you sign out, and it stays view-only without a signal.
 
 Parts that need the internet (such as **Usage**, **Import**, **Subscription** and **Check for updates**) are hidden while you're
 offline and come back when you are. **Help** keeps working: it shows the help pages saved on your device (the AI's written

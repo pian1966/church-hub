@@ -76,8 +76,21 @@
       return '<div class="item" style="flex-wrap:wrap">' + tick(x) + '<span class="grow" style="min-width:180px"><b>' + esc(x.name) + '</b><small>' + esc(when(x)) + ' · ' + T(x.status === 'several' ? 'several people with this name' : 'no one with this exact name') + '</small></span>' +
         '<select class="un-pick" data-k="' + esc(x.key) + '" aria-label="' + esc(T('Who is {name}?', { name: x.name })) + '"><option value="">' + T('Choose…') + '</option>' + x.choices.map(function (id) { return '<option value="' + id + '"' + (un.pick[x.key] === id ? ' selected' : '') + '>' + esc(name(id)) + '</option>'; }).join('') + '</select></div>';
     }).join('') + '</div></section>';
-    if (groups.have.length || groups.leave.length) h += '<details class="panel"><summary><b>' + T('Already in Church & Trellis ({n})', { n: groups.have.length + groups.leave.length }) + '</b></summary><p class="small muted">' +
-      groups.have.map(function (x) { return esc(name(x.personId) + ', ' + when(x)); }).concat(groups.leave.map(function (x) { return esc(x.name + ', ' + when(x) + ' (' + T('leave') + ')'); })).join('<br>') + '</p></details>';
+    if (groups.have.length || groups.leave.length) {
+      // one row per person, name first, their away dates as small tags beside it – A to Z, so a name is quick to find
+      var who = {}, order = [];
+      groups.have.concat(groups.leave).forEach(function (x) {
+        var nm = (x.status === 'have' && x.personId ? name(x.personId) : x.name) || x.name, k = nm.toLowerCase();
+        if (!who[k]) { who[k] = { name: nm, dates: [] }; order.push(k); }
+        who[k].dates.push({ from: x.from, text: when(x) + (x.status === 'leave' ? ' (' + T('leave') + ')' : '') });
+      });
+      order.sort(function (a, b) { return who[a].name.localeCompare(who[b].name); });
+      h += '<details class="panel"><summary><b>' + T('Already in Church & Trellis ({n})', { n: groups.have.length + groups.leave.length }) + '</b></summary><div class="list" style="margin-top:10px">' + order.map(function (k) {
+        var w = who[k]; w.dates.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+        return '<div class="item" style="flex-wrap:wrap;gap:6px 10px"><b class="grow" style="min-width:150px">' + esc(w.name) + '</b><span style="display:flex;flex-wrap:wrap;gap:6px">' +
+          w.dates.map(function (d) { return '<span class="tag ok" style="white-space:nowrap">' + esc(d.text) + '</span>'; }).join('') + '</span></div>';
+      }).join('') + '</div></details>';
+    }
     if (!rows.length) h += '<p class="empty">' + T('No one is unavailable in Elvanto from today on.') + '</p>';
     return h;
   }

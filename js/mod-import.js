@@ -57,9 +57,9 @@
   var un = { pick: {}, skip: {} };   // choices for names that need one; entries left out
   function unKey(x, i) { return i + '|' + x.from; }
   function renderUnavailable() {
-    var h = '<div class="page-head"><div><h1>' + T('Unavailable dates from Elvanto') + '</h1><p class="lead">' + T('Who is unavailable in Elvanto, read by the robot every night. Check them and add them to Church & Trellis as away dates, so rosters here know too. Nothing is changed in Elvanto.') + '</p></div></div>' + tabs('unavailable');
+    var h = '<div class="page-head"><div><h1>' + T('Unavailable dates from Elvanto') + '</h1><p class="lead">' + T('Who is unavailable in Elvanto, read by the robot every day. Check them and add them to Church & Trellis as away dates, so rosters here know too. Nothing is changed in Elvanto.') + '</p></div></div>' + tabs('unavailable');
     var f = S.get('elvantoFound', 'unavailable'), el = (S.settings() || {}).elvanto || {};
-    if (!f) return h + '<p class="empty">' + (el.read ? T('The robot hasn’t read Elvanto yet – it does so every night at about 3am.') : T('Switch this on under {link} (“Read Elvanto’s unavailable dates every night”). The robot needs to be set up first – see the guide in docs/ELVANTO-ROBOT.md.', { link: '<a href="#/leave/elvanto">' + T('Leave → Elvanto') + '</a>' })) + '</p>';
+    if (!f) return h + '<p class="empty">' + (el.read ? T('The robot hasn’t read Elvanto yet – it does so every day at about 10:37.') : T('Switch this on under {link} (“Read Elvanto’s unavailable dates every day”). The robot needs to be set up first – see the guide in docs/ELVANTO-ROBOT.md.', { link: '<a href="#/leave/elvanto">' + T('Leave → Elvanto') + '</a>' })) + '</p>';
     var rows = E.matchFound(f.entries || [], S.list('people'), S.list('blockouts'));
     var name = function (id) { var p = S.get('people', id); return p ? H.name(p) : ''; };
     var when = function (x) { return H.fmt(x.from, true) + (x.to && x.to !== x.from ? ' – ' + H.fmt(x.to, true) : ''); };

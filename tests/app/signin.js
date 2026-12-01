@@ -222,5 +222,21 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', shown); await s.page.fill('#si-pin', '730518'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('.app', { timeout: 8000 }).catch(() => {});
   check(!!(await s.page.$('.app')), 'the church number and PIN sign them in');
+
+  /* ---------- The day's free data allowance is used up (roadmap 031) ---------- */
+  console.log('Data allowance used up:');
+  s = await session('tim.jacobs@example.com', seedDocs());
+  await s.page.selectOption('.side-lang .lang-sel', 'af'); await s.settle();
+  // The database answers "resource-exhausted" to every save
+  await s.page.evaluate(() => {
+    const D = window.firebase.firestore().doc('x').constructor.prototype, no = () => { const e = new Error('Quota exceeded'); e.code = 'resource-exhausted'; return Promise.reject(e); };
+    D.set = no; D.update = no;
+    Store.put('dsr', { id: 'q1', personId: 'p14', kind: 'Access', received: '2026-12-01', status: 'Open', notes: '' });
+  });
+  await s.page.waitForFunction(() => /datatoelaag/.test(document.getElementById('toast').textContent), null, { timeout: 5000 }).catch(() => {});
+  const quotaToast = await s.page.textContent('#toast');
+  check(/datatoelaag/.test(quotaToast) && /Niks gaan verlore nie/.test(quotaToast) && !/\{time\}/.test(quotaToast), 'the used-up data allowance is explained calmly, in Afrikaans');
+  check(!(await s.page.getAttribute('#toast', 'class')).includes('bad'), 'and it is not shown as a red error');
+  s.errs.length = 0;   // the refused save is logged on purpose
   await finish(s);
 };

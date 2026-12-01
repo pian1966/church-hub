@@ -14,6 +14,13 @@ ok(!R.datesIn('Decline 3 things', 2026).length && !R.datesIn('31/02/2026').lengt
   ok(!JSON.stringify(rr).includes('Hospital'), 'the reason is never kept');
   ok(!rr.entries.some(e => e.name === 'Ben Example') && rr.entries[1].fromLeave === true && rr.unread === 1, 'past entries left out; entries made for leave marked; rows not understood counted');
 }
+{
+  // 1 Dec 2026: Elvanto's name cell also holds a hidden menu, which came out as "Sue Hillman ActivityNotesFamilyAccount"
+  const rr = R.readRows([['Sue Example\nActivityNotesFamilyAccount', 'Tuesday, 15 September, 2026 -\nThursday, 31 December, 2026', '', 'Tuesday, 15 September, 2026 11:23 AM'],
+    ['Ben Example ActivityNotesFamilyAccount', '3 Nov 2026', '5 Nov 2026']], '2026-10-29');
+  ok(rr.entries.length === 2 && rr.entries[0].name === 'Sue Example' && rr.entries[0].to === '2026-12-31' && rr.entries[1].name === 'Ben Example',
+    'a name cell’s hidden menu (Activity, Notes, Family Account) is not part of the name');
+}
 
 console.log('Converting values');
 const sample = { a: 'x', n: 3, f: 1.5, b: true, z: null, m: { k: 'v' }, l: ['p', 1] };

@@ -40,10 +40,14 @@ const AUTH_URL = process.env.AUTH_URL || 'https://identitytoolkit.googleapis.com
 const FS_URL = process.env.FS_URL || 'https://firestore.googleapis.com/v1';
 let TOKEN = '', CFG = null;
 
+/** The database answered "quota exceeded" (HTTP 429): the church's free daily allowance (50,000 records read on the Spark plan)
+ *  is used up. Said plainly in the robot's log (roadmap 031); it starts again at midnight in California (about 10:00 in South Africa). */
+const QUOTA = 'Church & Trellis has used today’s free data allowance, so the robot couldn’t read it. Nothing is lost: it starts again at about 10:00 South African time (midnight in California), and the robot will try again then.';
 /** The API key only works from the church's website (setup step 8), so say where we come from. */
 async function call(url, opts) {
   const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ 'Content-Type': 'application/json', Referer: SITE }, TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}, (opts || {}).headers || {}) }));
   const text = await res.text(); let j = {}; try { j = text ? JSON.parse(text) : {}; } catch (e) {}
+  if (res.status === 429 || /RESOURCE_EXHAUSTED/.test(((j.error || {}).status) || ((j[0] || {}).error || {}).status || '')) { const err = new Error(QUOTA); err.status = 429; err.quota = true; throw err; }
   if (!res.ok) { const err = new Error('HTTP ' + res.status + ' ' + (((j.error || {}).message) || ((j[0] || {}).error || {}).message || '').slice(0, 120)); err.status = res.status; throw err; }
   return j;
 }
@@ -428,5 +432,10 @@ async function report(job, res) {
 }
 function out(line) { fs.appendFileSync(process.env.GITHUB_OUTPUT || '/dev/null', line + '\n'); }
 
-if (require.main === module) main().catch(e => { console.log('Robot error:', String(e.message || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); process.exit(1); });
+if (require.main === module) main().catch(e => {
+  // The free allowance used up: said plainly. The 15-minute check just waits for the next run (no failure email every 15 minutes);
+  // the daily read of Elvanto's dates still shows as failed, so it is noticed.
+  if (e && e.quota) { console.log(QUOTA); if (MODE === 'check') { out('jobs=0'); return; } process.exit(1); }
+  console.log('Robot error:', String(e.message || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); process.exit(1);
+});
 module.exports = { fromValue, toValue, noteFor, datesIn, readRows };

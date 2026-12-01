@@ -31,3 +31,30 @@ saves and for which church sizes. Program files are already done: 0.79.1 downloa
 **Acceptance (for the build):** a second start after more than 30 minutes receives only changed documents (measured
 as in 030); deleted and no-longer-allowed records leave the phone; offline and sign-out wiping work as before; all
 tests pass, including the rules tests.
+
+## Proposed design (Opus, 1 Dec 2026 – for the Architect's review and the owner's yes before building)
+
+Context: `docs/architecture/handover/reads-quota-opus.md`. The quota is used up mostly by devices coming back after more than
+30 minutes away, when every live list is charged again in full; 030's measurement is now built into About → Speed check
+("Re-downloads after a long break", per list, per day).
+
+1. **A server time on every write.** `write()`, `patch()`, batches and transactions in `js/store.js` add `_at: serverTimestamp()`
+   to every document of a covered collection (the robots too). The rules allow `_at` (and only as `request.time`) on every
+   collection the app writes – a field-list change in `firestore.rules`, mirrored in `tests/fake-firebase.js` and tested in
+   `tests/rules.test.mjs`. A one-time upgrade (an Administrator's app, in pages of 200 – about 1,231 × a few lists of writes, under
+   the 20,000 a day) gives existing records an `_at`.
+2. **Last checked, per list, per sign-in, on the device.** Kept next to the offline copy (`localStorage`, keyed by sign-in email
+   and the list's query key from `plan()`), wiped by `wipe()` with the copy, never on a shared or public computer.
+3. **Opening:** each big list (people, details, consents, families, directory, names, pickNames, contacts, skills, assignments,
+   messages, guardians …) first shows the device copy (`get({ source: 'cache' })`), then listens to
+   `query.where('_at', '>', lastChecked − 2 minutes)` only. Small lists (single documents, settings, a few dozen records) stay as they are.
+4. **Deletions:** deleting a covered record writes `gone/{collection}~{id}` = `{ c, id, _at }` in the same batch (no names, nothing the
+   role couldn't see – only an id). Each device asks `gone where _at > lastChecked` once per opening and removes those from its copy.
+   Gone records older than 90 days are tidied (like history). Readable by anyone signed in (it reveals only that an id was deleted).
+5. **Access changes and safety nets:** a role change, "View as", a change of the access-list entry, an empty or unreadable
+   "last checked", a first sign-in on the device, or a list whose count looks wrong after an update → a full load of that list once
+   (as today). Once a week a full load anyway, to catch anything missed.
+6. **Expected effect** (Administrator, 1,231 people): first sign-in on a device still several thousand; every reopen after that only
+   the records changed since (usually tens) – the 3.4 million a day becomes a few thousand.
+
+Owner's decision needed (rules and data shape change): yes/no to `_at` on every record and the `gone` records.

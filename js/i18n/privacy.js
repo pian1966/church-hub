@@ -8,6 +8,7 @@ I18n.rows([
     ['Retention', 'Bewaring', 'Ukugcinwa', 'Ukugcinwa'],
     ['Breaches', 'Oortredings', 'Ukwephulwa', 'Ukwaphulwa'],
     ['Audit log', 'Ouditlog', 'Irekhodi lokuhlola', 'Irekhodi yophicotho'],
+    ['Load more', 'Laai meer', 'Layisha okunye', 'Layisha ezinye'],
     ['{role} named', '{role} benoem', '{role} uqokiwe', '{role} unyulwe'],
     ['Name the person responsible (usually the senior pastor or church administrator).', 'Noem die verantwoordelike persoon (gewoonlik die senior pastoor of kerkadministrateur).', 'Qamba umuntu onomthwalo (ngokuvamile umfundisi omkhulu noma umphathi webandla).', 'Biza igama lomntu onoxanduva (ngokwesiqhelo ngumfundisi omkhulu okanye umlawuli wecawe).'],
     ['Registered with the {regulator}', 'Geregistreer by die {regulator}', 'Ubhalisiwe ku-{regulator}', 'Ubhalisiwe kwi-{regulator}'],

@@ -716,10 +716,12 @@
     return apply([{ path: this.path, data: Object.assign(was, add) }]);
   };
   DocRef.prototype.onSnapshot = function (cb, errCb) { return listen({ doc: this.path, cb: cb, err: errCb }); };
-  function Query(coll, filters, order, lim) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; }
-  Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim); };
-  Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim); };
-  Query.prototype.limit = function (n) { return new Query(this.coll, this.filters, this.order, n); };
+  function Query(coll, filters, order, lim, after) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; this.after = after; }
+  Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim, this.after); };
+  Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim, this.after); };
+  Query.prototype.limit = function (n) { return new Query(this.coll, this.filters, this.order, n, this.after); };
+  /** The next page: everything after this document (one from an earlier answer), in the query's order. */
+  Query.prototype.startAfter = function (d) { return new Query(this.coll, this.filters, this.order, this.lim, d && d.id); };
   Query.prototype.doc = function (id) { return new DocRef(this.coll + '/' + id); };
   Query.prototype.get = function () { try { return Promise.resolve(run(this)); } catch (e) { return Promise.reject(e); } };
   Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
@@ -732,6 +734,7 @@
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });
     if (bad.length) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters) + ' (e.g. ' + bad[0] + ')');
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });
+    if (q.after) { var at = out.map(lastId).indexOf(q.after); out = at >= 0 ? out.slice(at + 1) : out; }
     if (q.lim) out = out.slice(0, q.lim);
     return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false } };
   }

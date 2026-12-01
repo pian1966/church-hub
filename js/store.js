@@ -29,10 +29,14 @@ var Store = (function () {
   /** No internet (live mode): Church & Trellis shows the copy kept on this device and is view-only – nothing can be changed,
    *  so nobody's change waits on a phone and later overwrites someone else's. The demo keeps working as normal. */
   var OFFLINE_MSG = 'You’re offline – Church & Trellis is view-only until you’re back online.', toldOffline = 0;
+  /** The church's free daily allowance of the database is used up (roadmap 031). {time}: when it starts again, in this device's
+   *  own time (Store.quotaReset()). The screens show it in the person's language (js/app.js). Wording to be confirmed by the owner. */
+  var QUOTA_MSG = 'Church & Trellis has used today’s free data allowance. It starts again at about {time}. Nothing is lost.';
   function offline() { return LIVE && typeof navigator !== 'undefined' && navigator.onLine === false; }
   /** Saving isn't possible now (viewing as another role, or offline): says why, at most every few seconds for offline. */
   function blocked(c, obj) {
     if (previewing()) return true;
+    if (LIVE && Live.quotaView()) { tell(QUOTA_MSG.replace('{time}', Live.quotaReset())); return true; }   // opened from this device's copy: the day's allowance is used up
     if (!offline()) return false;
     if (c && LIVE && Live.waits(c, obj)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
     if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); }
@@ -387,8 +391,75 @@ var Store = (function () {
     var extraSubs = {};   // the Archive and a librarian's loans: asked for once the settings are known (extras())
     var local = {};   // path → what we last wrote (null = deleted), until the server confirms it
 
+    /* ---------- the free daily allowance (Spark plan: 50,000 records read a day; roadmap 031 and 032) ----------
+     * Firebase charges one read for every record it sends: a whole list the first time, then only what changed – unless this
+     * device was away (asleep, offline, closed) for more than about 30 minutes, when every list is charged again in full.
+     * reads: an estimate of what this device has been charged, for About → Speed check (records downloaded this session, per
+     * list, and on this device since the allowance last started again). The allowance starts again at midnight in California. */
+    var GAP_MS = 30 * 60000, LIVE_KEY = 'church_hub_last_live:', DAY_KEY = 'church_hub_reads_day';
+    var reads = { total: 0, by: {}, wakes: 0, today: 0, since: 0 }, sizes = {}, wasLive = 0, beat = 0, beatTimer = null;
+    function pacificDay(t) {
+      try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)); }
+      catch (x) { return new Date(t - 8 * 3600e3).toISOString().slice(0, 10); }
+    }
+    /** When the allowance starts again, in this device's own time ("10:00" in South Africa). */
+    function quotaReset(t) {
+      t = t || Date.now(); var day = pacificDay(t), lo = t, hi = t + 26 * 3600e3;
+      while (hi - lo > 60000) { var mid = Math.floor((lo + hi) / 2); if (pacificDay(mid) === day) lo = mid; else hi = mid; }
+      var d = new Date(hi); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
+    function listName(key) { return key.indexOf('share:') === 0 ? 'careShare' : keyColl[key] || key.split(':')[0]; }
+    function took(key, n) {
+      if (!n) return;
+      var c = listName(key); reads.total += n; reads.by[c] = (reads.by[c] || 0) + n;
+      var d = pacificDay(Date.now()), rec = { day: d, n: 0 };
+      try { rec = JSON.parse(localStorage.getItem(DAY_KEY) || 'null') || rec; } catch (x) {}
+      if (rec.day !== d) rec = { day: d, n: 0 };
+      rec.n += n; reads.today = rec.n;
+      try { localStorage.setItem(DAY_KEY, JSON.stringify(rec)); } catch (x) {}
+    }
+    /** What one answer from the database cost: a list's first answer is charged in full unless this device was here (listening)
+     *  less than 30 minutes ago; after that, only the records that changed. A list with nothing in it still costs one read. */
+    function size(snap) { return snap && snap.docs ? Math.max(1, snap.docs.length) : 1; }
+    function counted(key, snap, first) {
+      sizes[key] = snap && snap.docs ? snap.docs.length : snap && snap.exists ? 1 : 0;
+      if (first) return took(key, Date.now() - wasLive < GAP_MS ? 0 : size(snap));
+      if (snap && snap.metadata && snap.metadata.fromCache) return;
+      took(key, snap && typeof snap.docChanges === 'function' ? snap.docChanges().length : size(snap));
+    }
+    /** A heartbeat while signed in. A gap of more than 30 minutes means this device was asleep or offline that long, so Firebase
+     *  sent (and charged) every list again when it woke: counted as a "re-download after a long break". */
+    function heartbeat() {
+      if (!session || offlineNow()) return;
+      var t = Date.now();
+      if (beat && ready && t - beat > GAP_MS) { reads.wakes++; Object.keys(sizes).forEach(function (k) { took(k, Math.max(1, sizes[k])); }); }
+      beat = t;
+      if (!sharedComputer()) try { localStorage.setItem(LIVE_KEY + session.email, String(t)); } catch (x) {}
+    }
+    function beatStart() {
+      if (beatTimer) return;
+      beatTimer = setInterval(heartbeat, 60000);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (!document.hidden) heartbeat(); });
+      if (typeof window !== 'undefined') window.addEventListener('online', heartbeat);
+    }
+    /** When this device last had Church & Trellis open and listening (this sign-in), to tell a cheap reopen from a full one. */
+    function lastLive() {
+      if (!session || sharedComputer()) return 0;
+      try { return +localStorage.getItem(LIVE_KEY + session.email) || 0; } catch (x) { return 0; }
+    }
+    /** The database refused because the day's free allowance is used up (Firestore: resource-exhausted; over REST: 429). */
+    function overQuota(e) { return !!e && (e.code === 'resource-exhausted' || e.status === 429 || /quota|resource.exhausted/i.test(e.message || '')); }
+    var quotaHit = 0;
+    function quotaTell() {
+      if (Date.now() - quotaHit < 60000) return;
+      quotaHit = Date.now();
+      var msg = QUOTA_MSG.replace('{time}', quotaReset());
+      errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } });
+    }
+
     function err(e, what) {
       console.error(what, e);
+      if (overQuota(e)) return quotaTell();
       var msg = e && e.code === 'permission-denied' ? 'You don’t have permission to ' + what + '.' :
         e && e.code === 'unavailable' ? 'No connection – ' + what + ' will be tried again when you’re back online.' : 'Couldn’t ' + what + '. Please try again.';
       errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } });
@@ -718,7 +789,8 @@ var Store = (function () {
       onState({ stage: 'loading', email: email, step: 'checking' });
       if (!u.emailVerified) return onState({ stage: 'noAccess', email: email, reason: 'unverified' });
       // Offline: straight from the copy on this device (otherwise Firestore first waits to be sure there's no connection)
-      var role = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get(); };
+      // The day's free allowance used up: the copy on this device still opens Church & Trellis (roadmap 031)
+      var role = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get().catch(function (e) { if (overQuota(e)) { quotaTell(); return doc('roles/' + email).get({ source: 'cache' }); } throw e; }); };
       ownCopy(email).then(function () { stats.marks.copyChecked = Math.round(performance.now()); return role(); }).then(function (snap) {
         stats.marks.accessKnown = Math.round(performance.now());
         if (g !== authGen) return;   // signed out or switched account while this was being looked up
@@ -748,6 +820,7 @@ var Store = (function () {
         subscribe();
       }).catch(function (e) {
         if (g !== authGen) return;
+        if (overQuota(e)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
         onState(e && e.code === 'permission-denied' ? { stage: 'noAccess', email: email } : { stage: 'error', message: offlineNow() ?
           'You’re offline, and this device has no copy of Church & Trellis yet. Connect to the internet once, then it will open offline too.' :
           'Church & Trellis couldn’t load. Check your internet connection and refresh the page.' });
@@ -869,7 +942,7 @@ var Store = (function () {
       if (u.isAnonymous) { codeQuiet = true; return auth.signOut().then(function () { onState({ stage: 'signedOut' }); }); }   // a code left half-used
       var email = String(u.email).toLowerCase(), g = authGen;
       onState({ stage: 'loading', email: '', step: 'checking' });
-      var get = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get(); };
+      var get = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get().catch(function (e) { if (overQuota(e)) { quotaTell(); return doc('roles/' + email).get({ source: 'cache' }); } throw e; }); };
       ownCopy(email).then(get).then(function (snap) {
         if (g !== authGen) return;
         if (!snap.exists) {   // switched off by the church (or never finished): they need a new code
@@ -883,6 +956,7 @@ var Store = (function () {
       }).catch(function (e) {
         if (g !== authGen) return;
         if (e && e.code === 'permission-denied') { codeQuiet = true; return auth.signOut().then(function () { onState({ stage: 'signedOut', message: 'unlinked' }); }); }
+        if (overQuota(e)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
         onState({ stage: 'error', message: offlineNow() ? 'You’re offline, and this device has no copy of Church & Trellis yet. Connect to the internet once, then it will open offline too.' :
           'Church & Trellis couldn’t load. Check your internet connection and refresh the page.' });
       });
@@ -995,11 +1069,10 @@ var Store = (function () {
       // The Archive follows from them and from the settings, so it is asked for once those are known – see extras().
       if (is('admin', 'pastor')) add('leaderBodies', coll('leaderBodies'));
       else { add('leaderBodiesOpen', coll('leaderBodies').where('open', '==', true)); add('leaderBodiesMine', coll('leaderBodies').where('memberIds', 'array-contains', me)); }
-      // Library (js/library.js): everyone sees the books; Administrators every loan, everyone else their own
+      // Library (js/library.js): everyone sees the books – asked for only when the Library opens (need('books'), with the
+      // librarians' "not a duplicate" list); Administrators every loan, everyone else their own
       // (a librarian who isn't an Administrator: every loan, once the settings say who the librarians are – see extras())
-      add('books', coll('books'));
       if (is('admin')) add('loans', coll('loans')); else add('loansMe', own('loans'));
-      if (is('admin')) add('libraryDuplicateIgnores', coll('libraryDuplicateIgnores'));
       // Offers to serve: roster coordinators and Administrators answer them all; everyone else sees their own
       // ("View as" by the Rector: everyone's offers only if they may answer them themselves – the rules check their own sign-in)
       var realRoster = !previewRole || session.role === 'admin' || (session.can || []).indexOf('rosters') >= 0;
@@ -1041,7 +1114,7 @@ var Store = (function () {
       if (is('admin', 'pastor')) add('officeNotes', coll('officeNotes'));
       if (may('import')) { add('elvantoSync', coll('elvantoSync')); add('robotStatus', coll('robotStatus')); add('elvantoFound', coll('elvantoFound')); }
       else add('elvantoSync', own('elvantoSync'));
-      if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log (1000 entries) is only for Privacy: asked for a few seconds later, see lateAudit()
+      if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log: only when Privacy → Audit log opens, a page at a time (auditPage())
       if (may('settings')) add('emailPrompts', coll('emailPrompts'));
       if (may('leave')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
       else if (standingIn()) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
@@ -1050,12 +1123,15 @@ var Store = (function () {
     }
 
     var lastSettings = null;   // the church's settings as last loaded (for "View as" an attendee)
+    var quotaLoad = false;     // this load was refused (in part) because the day's free allowance is used up
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
-      db = blank(); raw = {}; ready = false; local = {};
+      db = blank(); raw = {}; ready = false; local = {}; quotaLoad = false; sizes = {};
       var sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
+      // Here (listening) less than 30 minutes ago: Firebase sends only what changed since, so it isn't charged in full
+      wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       sources.forEach(function (s) {
         var first = true; keyColl[s.key] = s.coll;
@@ -1063,7 +1139,7 @@ var Store = (function () {
           var m = {};
           if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); });
           else if (snap.exists) m[snap.id] = snap.data();
-          raw[s.key] = m; stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
+          raw[s.key] = m; stats.snaps++; stats.sizes[s.key] = Object.keys(m).length; counted(s.key, snap, first);
           if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
           if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key.indexOf('leaderBodies') === 0) extras();
           if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
@@ -1078,13 +1154,24 @@ var Store = (function () {
         }, function (e) {
           // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
           if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
-          raw[s.key] = raw[s.key] || {};
-          if (first) {
-            first = false;
-            var loaded = total - pending;
-            if (--pending === 0) whenLoaded();
-            else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
-          }
+          var gotIt = function () {
+            raw[s.key] = raw[s.key] || {};
+            if (first) {
+              first = false;
+              var loaded = total - pending;
+              if (--pending === 0) whenLoaded();
+              else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
+            }
+          };
+          if (!overQuota(e)) return gotIt();
+          // The day's free allowance is used up: what this device already has is shown (it may still save – writes have their own allowance)
+          quotaLoad = true; quotaTell();
+          if (!first || raw[s.key]) return gotIt();
+          s.ref.get({ source: 'cache' }).then(function (snap) {
+            var m = {};
+            if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); }); else if (snap.exists) m[snap.id] = snap.data();
+            raw[s.key] = m;
+          }, function () {}).then(gotIt);
         }));
       });
     }
@@ -1108,8 +1195,9 @@ var Store = (function () {
         shareKeys[g] = k;
         var changed = function () { if (ready) rebuildSoon(true); };
         if (!ids) {
+          var firstS = true;
           shareSubs[g] = fs.collection('careGroups/' + g + '/share').onSnapshot(function (snap) {
-            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw['share:' + g] = m; changed();
+            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw['share:' + g] = m; counted('share:' + g, snap, firstS); firstS = false; changed();
           }, function (e) { console.error('Could not load care group ' + g, e); });
           return;
         }
@@ -1117,7 +1205,7 @@ var Store = (function () {
         var offs = ids.map(function (pid) {
           return doc('careGroups/' + g + '/share/' + pid).onSnapshot(function (snap) {
             var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = snap.data(); else delete m[pid];
-            raw['share:' + g] = m; changed();
+            raw['share:' + g] = m; took('share:' + g, 1); changed();
           }, function (e) { console.error('Could not load a card in care group ' + g, e); });
         });
         shareSubs[g] = function () { offs.forEach(function (o) { try { o(); } catch (e) {} }); };
@@ -1130,8 +1218,9 @@ var Store = (function () {
       var want = (is('rosters') || is('kids')) && !previewCare && ((st && st.seeCare) || []).indexOf(role()) >= 0;
       if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
       if (!want || careAllSub) return;
+      var firstC = true;
       careAllSub = fs.collection('careGroups').onSnapshot(function (snap) {
-        var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.careGroupsAll = m;
+        var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
         if (ready) rebuildSoon(true);
       }, function (e) { console.warn('Could not load every care group (re-publish the database rules?)', e && e.code); careAllSub = null; });
     }
@@ -1172,10 +1261,7 @@ var Store = (function () {
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))
         want['pickNames:lead'] = c('pickNames');
       if (is('pastor') && !previewRole && me && st.seniorPastorId === me) want['brochure:rector'] = fs.doc('brochures/church');   // the Rector reads the brochure wording
-      if (!is('admin') && !previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) {
-        want['loans:all'] = c('loans');
-        want['libraryDuplicateIgnores:all'] = c('libraryDuplicateIgnores');
-      }
+      if (!is('admin') && !previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) want['loans:all'] = c('loans');   // their "not a duplicate" list: with the books (lazyRefs)
       // Community board and Marketplace (js/community.js): Church Partners and staff, never attendees, once switched on –
       // what is live or sorted/sold, their own, and everything for keepers (firestore.rules seesItem, keepsPart)
       var partnerHere = role() !== 'attendee' && (role() !== 'member' || (!!mine && (!window.Msg || Msg.partnerLevel(mine))));
@@ -1218,10 +1304,12 @@ var Store = (function () {
       if (gone && ready) { rebuild(); remoteChanged(); }
       Object.keys(want).forEach(function (k) {
         if (extraSubs[k]) return;
+        var firstX = true;
         extraSubs[k] = want[k].onSnapshot(function (snap) {
           var m = {}; if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); }); else if (snap.exists) m[snap.id] = snap.data(); raw[k] = m;   // a collection, or one document
+          counted(k, snap, firstX); firstX = false;
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
-        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); delete extraSubs[k]; });
+        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) quotaTell(); delete extraSubs[k]; });
       });
     }
     function stopExtras() { Object.keys(extraSubs).forEach(function (k) { try { extraSubs[k](); } catch (e) {} }); extraSubs = {}; }
@@ -1291,22 +1379,80 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
     }
-    /** The audit log is only shown under Privacy, so it is fetched after the first screen is up and the phone has had a moment to settle. */
-    function lateAudit() {
-      if (previewRole || !may('privacy')) return;
-      setTimeout(function () {
-        if (!ready || !session || previewRole || raw.audit) return;
-        unsubs.push(fs.collection('audit').orderBy('ts', 'desc').limit(1000).onSnapshot(function (snap) {
-          var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.audit = m; stats.sizes.audit = snap.docs.length;
-          if (ready) rebuildSoon(false);
-        }, function (e) { console.warn('Audit log not loaded', e && e.code); }));
-      }, 6000);
+    /* ---------- the audit log: only under Privacy → Audit log, a page at a time (it was 1,000 records on every sign-in) ----------
+     * auditPage(false): the newest AUDIT_PAGE entries; auditPage(true): the next page ("Load more"). Asked once, not listened to:
+     * entries written on this device are added as they are written (auditEntry); others' appear when the page is opened again. */
+    var AUDIT_PAGE = 150, auditLast = null, auditMore = false, auditAsking = null;
+    function auditPage(more) {
+      if (!session || previewRole || !may('privacy')) return Promise.resolve({ more: false });
+      if (auditAsking) return auditAsking;
+      if (more && !auditLast) more = false;
+      var q = fs.collection('audit').orderBy('ts', 'desc');
+      if (more) q = q.startAfter(auditLast);
+      return (auditAsking = q.limit(AUDIT_PAGE).get().then(function (snap) {
+        auditAsking = null;
+        var m = more ? Object.assign({}, raw.audit || {}) : {};
+        snap.docs.forEach(function (d) { m[d.id] = d.data(); });
+        raw.audit = m; took('audit', size(snap));
+        if (snap.docs.length) auditLast = snap.docs[snap.docs.length - 1];
+        auditMore = snap.docs.length >= AUDIT_PAGE;
+        if (ready) { rebuild(); remoteChanged(); }
+        return { more: auditMore };
+      }, function (e) { auditAsking = null; if (overQuota(e)) quotaTell(); throw e; }));
     }
+    /** Every audit entry about one record (e.g. 'people/p12'), for a person's "everything held about them" download. */
+    function auditFor(target) {
+      if (!session || previewRole || !may('privacy')) return Promise.resolve([]);
+      return fs.collection('audit').where('target', '==', target).get().then(function (snap) {
+        took('audit', size(snap));
+        return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; delete o.ts; return o; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+      });
+    }
+
+    /* ---------- lists asked for only when a page needs them (need(c)), then kept up to date for the rest of the visit ----------
+     * The books (701 at Christ Church Howick) are only shown in the Library, so they aren't part of every sign-in. */
+    var lazySubs = {}, lazyWait = {};
+    function lazyRefs(c) {
+      var st = (raw.settings && raw.settings.church) || {}, me = session.personId, out = {};
+      if (c === 'books') {
+        out.books = fs.collection('books');
+        // The librarians' "these aren't duplicates" list: Administrators, and librarians (firestore.rules)
+        if (is('admin')) out.libraryDuplicateIgnores = fs.collection('libraryDuplicateIgnores');
+        else if (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
+      }
+      return out;
+    }
+    function need(c) {
+      if (!session || !fs) return Promise.resolve();
+      if (lazyWait[c]) return lazyWait[c];
+      var refs = lazyRefs(c), keys = Object.keys(refs);
+      if (!keys.length) return Promise.resolve();
+      var p = lazyWait[c] = new Promise(function (done) {
+        var waiting = keys.length, once = {};
+        var arrived = function (k) { if (once[k]) return; once[k] = 1; if (--waiting === 0) { p.ready = true; if (ready) { rebuild(); remoteChanged(); } done(); } };
+        keys.forEach(function (k) {
+          keyColl[k] = k.split(':')[0];
+          lazySubs[k] = refs[k].onSnapshot(function (snap) {
+            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw[k] = m;
+            counted(k, snap, !once[k]);
+            if (once[k]) { if (ready) rebuildSoon(!snap.metadata.hasPendingWrites); } else arrived(k);
+          }, function (e) {
+            console.warn('Could not load ' + k, e && e.code); if (overQuota(e)) quotaTell();
+            raw[k] = raw[k] || {}; delete lazySubs[k]; arrived(k);
+          });
+        });
+      });
+      return p;
+    }
+    /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
+    function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
+    var LAZY_LISTS = { books: 1 };
+    function stopLazy() { Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {}; }
     function whenLoaded() {
       outLoad();
       rebuild();
@@ -1318,10 +1464,15 @@ var Store = (function () {
         else Live.clearLegacyBrochure();
       }
       var meP = get('people', session.personId);
+      // Refused for the day's allowance, with no copy on this device: say so – never "set up your church" or "no access"
+      if (quotaLoad && (!db.settings || !meP)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
       if (!db.settings && role() === 'admin') return onState({ stage: 'setup', email: session.email, needChurch: true });
       if (!db.settings) return onState({ stage: 'noAccess', email: session.email, reason: 'notReady' });
       if (!meP) return onState(role() === 'admin' ? { stage: 'setup', email: session.email } : { stage: 'noAccess', email: session.email, reason: 'noPerson' });
       ready = true; stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
+      // Opened from this device's copy because the allowance is used up: some lists may be missing, so nothing is tidied or
+      // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
+      if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
@@ -1350,7 +1501,6 @@ var Store = (function () {
         syncLifeLeaders();
       }, 1700);
       if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); } }, 2000);
-      lateAudit();
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
@@ -1767,7 +1917,7 @@ var Store = (function () {
     }
     function historyFor(c, rid) {
       return fs.collection('history').where('c', '==', c).where('rid', '==', rid).get()
-        .then(function (snap) { return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
+        .then(function (snap) { took('history', size(snap)); return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
     }
     function historyTidy(cut) {
       return fs.collection('history').where('at', '<', cut).limit(300).get().then(function (snap) {
@@ -1784,7 +1934,7 @@ var Store = (function () {
      *  useSave: the person's own record, read and written in one step (two devices of the same person don't lose each other's
      *  counts). build(stored or null) gives the record to write. Quiet: a refusal or no signal is not shown to anyone. */
     function useAll() {
-      return fs.collection('appUse').get().then(function (snap) { return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
+      return fs.collection('appUse').get().then(function (snap) { took('appUse', size(snap)); return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
     }
     function useSave(pid, build) {
       if (!session || !pid || previewRole) return Promise.resolve(false);
@@ -1799,10 +1949,10 @@ var Store = (function () {
     function idAll() { return fs.collection('idNumbers').get().then(function (s) { var o = {}; s.docs.forEach(function (d) { o[d.id] = (d.data() || {}).value || ''; }); return o; }); }
     function idSet(pid, v) { return v ? write('idNumbers/' + pid, { value: v, updatedAt: now() }) : del('idNumbers/' + pid); }
     /** A person's photo (a small JPEG as a data: address), fetched only when it is shown. '' when there is none or it may not be seen. */
-    function photoGet(pid) { return doc('photos/' + pid).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function photoGet(pid) { return doc('photos/' + pid).get().then(function (s) { took('photos', 1); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     function photoSet(pid, data) { return data ? write('photos/' + pid, { data: data, updatedAt: now() }) : del('photos/' + pid); }
     /** A library item's cover picture (covers/{id}), and the library's policy (libraryPolicy/policy): fetched only when shown. */
-    function coverGet(id) { return doc('covers/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function coverGet(id) { return doc('covers/' + id).get().then(function (s) { took('covers', 1); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     /**
      * Petty cash: save an entry, moving the tin's running total with it (js/petty.js tinMove) and adding the slip's photo, all in
      * one transaction – it reads the tin as the database holds it now, so two people spending from one tin at once can't
@@ -1851,6 +2001,7 @@ var Store = (function () {
     function reqSet(p) { return p ? write('partnerInfo/requirements', p) : del('partnerInfo/requirements'); }
     function auditEntry(entry) {
       var e = clean(entry); e.byEmail = session ? session.email : ''; e.ts = fb.firestore.FieldValue.serverTimestamp();
+      if (raw.audit) { raw.audit = Object.assign({}, raw.audit); raw.audit[entry.id] = clean(entry); }   // an audit page is open: show it there too
       fs.collection('audit').doc(entry.id).set(e).catch(function (x) { console.error('audit', x); });
     }
     function saveLeave() {
@@ -1948,7 +2099,10 @@ var Store = (function () {
     }
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
-      stats: function () { return JSON.parse(JSON.stringify(stats)); },
+      stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); return o; },
+      quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
+      auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
+      need: need, needed: needed,
       aiAsk: aiAsk,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
@@ -1990,6 +2144,23 @@ var Store = (function () {
     /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be
      *  made (they wait on the device and are sent when back online – js/offline.js); everything else is view-only until then. */
     offline: offline, OFFLINE_MSG: OFFLINE_MSG,
+    /** The day's free data allowance is used up (roadmap 031): the message (with {time}) and when it starts again, in this
+     *  device's own time ("10:00"). quotaView(): opened from this device's copy meanwhile, so it is view-only. */
+    QUOTA_MSG: QUOTA_MSG, quotaReset: function () { return LIVE ? Live.quotaReset() : '10:00'; }, quotaView: function () { return LIVE && Live.quotaView(); },
+    /** Privacy → Audit log: fetch the newest page of entries (more: the next page, "Load more"). Resolves { more } – are there
+     *  older ones? Live, only when the page asks (it used to be 1,000 records on every sign-in); the demo has them all. */
+    auditLoad: function (more) { return LIVE ? Live.auditPage(!!more) : Promise.resolve({ more: false }); },
+    auditLoaded: function () { return !LIVE || Live.auditLoaded(); },
+    auditMore: function () { return LIVE && Live.auditMore(); },
+    /** Every audit entry about one record (e.g. 'people/p12'), newest first – for a person's "everything held about them". */
+    auditFor: function (target) {
+      if (!LIVE) return Promise.resolve(all('audit').filter(function (a) { return a.target === target; }));
+      return offline() ? Promise.resolve(all('audit').filter(function (a) { return a.target === target; })) : Live.auditFor(target).catch(function () { return all('audit').filter(function (a) { return a.target === target; }); });
+    },
+    /** A list that is only fetched when a page needs it (live: 'books' – the Library). need() asks for it (once a visit; resolves when
+     *  it has arrived), needed() says whether it has. The demo has everything already. */
+    need: function (c) { return LIVE ? Live.need(c) : Promise.resolve(); },
+    needed: function (c) { return !LIVE || Live.needed(c); },
     /** Can changes wait on this device while offline? (Not on a shared or public computer, not in the demo.) */
     savesOffline: function () { return LIVE && !Live.sharedComputer(); },
     /** The changes waiting to send: [{ path, what, at, error ('not-allowed' | 'failed'), clash }] (the person's own, on this device). */

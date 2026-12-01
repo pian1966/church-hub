@@ -100,6 +100,17 @@
     rows.push(['Browser too busy to respond', sec(sp.busyMs) + ' in all since opening' + (sp.busyLongest ? ' · longest ' + sec(sp.busyLongest) : '')]);
     if (st.start) rows.push(['Updates from the database', st.snaps + ' · redone ' + st.rebuilds + ' times, ' + sec(st.rebuildMs) + ' in all, slowest ' + sec(st.slowestRebuild)]);
     if (st.start) rows.push(['Saved from this device', String(st.writes)]);
+    // What the database has sent (and charged against the church's free 50,000 a day): an estimate, worked out on this device
+    var rd = st.reads;
+    if (rd) {
+      var n = function (x) { return Number(x || 0).toLocaleString('en-ZA'); }, byList = rd.by || {};
+      rows.push(['Records downloaded (estimate)', n(rd.total) + ' since this page opened · ' + n(rd.today) + ' on this device since the free allowance started again (it starts again at about ' + rd.reset + ')']);
+      var per = Object.keys(byList).sort(function (a, b) { return byList[b] - byList[a]; }).map(function (k) { return k + ' ' + n(byList[k]); }).join(' · ');
+      if (per) rows.push(['Downloaded per list', per]);
+      rows.push(['Re-downloads after a long break', rd.wakes ? rd.wakes + ' – each time this device was asleep or offline for more than 30 minutes, every list was sent again' : 'none since this page opened']);
+      var held = rd.lists || {}, heldBig = Object.keys(held).sort(function (a, b) { return held[b] - held[a]; }).slice(0, 10).map(function (k) { return k + ' ' + n(held[k]); }).join(' · ');
+      if (heldBig) rows.push(['Lists kept up to date now', heldBig]);
+    }
     var mk = st.marks || {}, tl = [['app code ready', sp.appJs], ['Firebase loaded', mk.sdk], ['signed in', mk.signedIn], ['offline copy open', mk.copyOpen], ['copy checked', mk.copyChecked], ['access known', mk.accessKnown], ['records loaded', mk.ready]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sec(x[1]); }).join(' → ');
     if (tl) rows.push(['Timeline (seconds after opening)', tl]);
     if ((sp.longs || []).length) rows.push(['Longest busy spells', sp.longs.map(function (x) { return 'at ' + sec(x.at) + ' for ' + sec(x.ms); }).join(' · ')]);

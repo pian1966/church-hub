@@ -1610,6 +1610,64 @@ await t('petty cash: the running total never changes on its own; slips stay as s
   const tin = await peek('pettyTins/t1'), entries = []; await env.withSecurityRulesDisabled(async c => { (await c.firestore().collection('pettyEntries').get()).forEach(x => entries.push(x.data())); });
   if (tin.cash !== Petty.cashIn(entries, 't1')) throw new Error('the running total should equal the sum of the entries');
 });
+await t('petty cash: closing a month – only a Keeper, with the count; a difference comes with its adjustment', async () => {
+  await env.withSecurityRulesDisabled(async c => { await c.firestore().doc('pettyTins/t3').set({ name: 'Hall tin', kind: 'shared', users: ['p05', 'p30'], float: 50000, active: true, cash: 0, steps: 0, lastEntry: '' }); });
+  await can(pc(sec, 'm1', { tin: 't3', type: 'topup', amount: 50000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', date: '2026-10-20' }));
+  await can(pc(db.rosters, 'm2', spend('p05', 'cash', { tin: 't3', status: 'cash-out', taken: 6000, amount: 6000, date: '2026-10-22' })));
+  // The way Store.pettyClose does it: the month's record, the tin's closedTo and (when the count differs) the adjustment - one write
+  const close = (d, month, counted, o = {}) => {
+    const b = d.batch(), expected = o.expected ?? 44000, diff = counted - expected;
+    const rec = { tin: 't3', month, expected, counted, difference: diff, closedBy: o.by || 'p30', closedAt: 'now', note: o.note ?? '' };
+    if (o.adjust) {
+      rec.adjust = o.adjust;
+      b.set(d.doc('pettyEntries/' + o.adjust), { tin: 't3', type: 'adjust', kind: diff < 0 ? 'short' : 'over', amount: Math.abs(diff), what: '', category: '', date: o.adjDate || '2026-11-03',
+        by: o.by || 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: o.note ?? '', month, step: 0 });
+    }
+    if (!o.noMonth) b.set(d.doc('pettyMonths/t3_' + month), rec);
+    if (!o.noTin) b.update(d.doc('pettyTins/t3'), { closedTo: month });
+    return b.commit();
+  };
+  await cannot(close(db.rosters, '2026-10', 44000, { by: 'p05' }));                                                  // staff don't close
+  await cannot(close(db.admin, '2026-10', 44000, { by: 'p01' }));                                                    // nor an Administrator who isn't a Keeper
+  await cannot(close(sec, '2026-10', 44000, { noMonth: true }));                                                     // closedTo moves only with the month's record
+  await cannot(close(sec, '2026-10', 44000, { noTin: true }));                                                       // and the record only with closedTo
+  await cannot(close(sec, '2026-10', 40000, { expected: 40000 }));                                                   // expected is the tin's real total
+  const why = 'Short R40 - cannot account for it';
+  await cannot(close(sec, '2026-10', 40000, { note: why }));                                                         // a difference needs its adjustment
+  await cannot(close(sec, '2026-10', 40000, { adjust: 'a1', note: '' }));                                            // and a reason
+  await cannot(close(sec, '2026-10', 40000, { adjust: 'a1', note: why, adjDate: '2026-10-31' }));                    // dated after the month, not in it
+  await can(close(sec, '2026-10', 40000, { adjust: 'a1', note: why }));
+  const tin = await peek('pettyTins/t3');
+  if (tin.closedTo !== '2026-10' || tin.cash !== 44000) throw new Error('closed, and the cash moves only when the adjustment is approved');
+  await cannot(close(sec, '2026-10', 44000));                                                                        // only once
+  await cannot(sec.doc('pettyTins/t3').update({ closedTo: '2026-09' }));                                             // never back
+  await cannot(pc(sec, 'a2', { tin: 't3', type: 'adjust', kind: 'over', amount: 1000, by: 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: 'Found R10', month: '2026-11', date: '2026-11-04' }));   // not on its own
+  // The adjustment: an Administrator who didn't record it approves it (not the Keeper, not the Council); then the tin holds what was counted
+  const a1 = await was('a1');
+  await cannot(pc(sec, 'a1', { ...a1, keeperOk: 'p30', status: 'approved' }));
+  await cannot(pc(db.member, 'a1', { ...a1, keeperOk: 'p14', status: 'approved' }));
+  await cannot(pc(sec, 'a1', { ...a1, status: 'sent-back', backNote: 'Count again' }));
+  await can(pc(db.admin, 'a1', { ...a1, keeperOk: 'p01', status: 'approved' }));
+  if ((await peek('pettyTins/t3')).cash !== 40000) throw new Error('the approved shortage should leave R400 in the tin');
+});
+await t('petty cash: a closed month is locked; a second person confirms it, never the Keeper who closed it', async () => {
+  await cannot(pc(db.rosters, 'm3', spend('p05', 'paid', { tin: 't3', date: '2026-10-30' })));                        // nothing dated in it
+  await cannot(pc(sec, 'm4', { tin: 't3', type: 'topup', amount: 1000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', date: '2026-09-30' }));   // or before it
+  await can(pc(db.rosters, 'm3', spend('p05', 'paid', { tin: 't3', date: '2026-11-02' })));
+  const m2 = await was('m2');
+  await cannot(pc(db.rosters, 'm2', { ...m2, status: 'waiting', amount: 5000, slipAt: 'x' }, { slip: true }));         // its entries don't change
+  await cannot(pc(sec, 'm2', { ...m2, status: 'voided', voidBy: 'p30', voidReason: 'Twice' }));                       // nor are voided
+  const mo = db => db.doc('pettyMonths/t3_2026-10');
+  await can(read(db.member, 'pettyMonths/t3_2026-10')); await can(read(sec, 'pettyMonths/t3_2026-10')); await can(read(db.admin, 'pettyMonths/t3_2026-10'));
+  await cannot(read(db.rosters, 'pettyMonths/t3_2026-10')); await cannot(read(db.attendee, 'pettyMonths/t3_2026-10'));
+  await cannot(mo(sec).update({ confirmedBy: { by: 'p30', at: 'now' } }));                                            // the Keeper who closed it
+  await cannot(mo(db.rosters).update({ confirmedBy: { by: 'p05', at: 'now' } }));                                     // staff
+  await cannot(mo(db.member).update({ confirmedBy: { by: 'p01', at: 'now' } }));                                      // as someone else
+  await cannot(mo(db.member).update({ confirmedBy: { by: 'p14', at: 'now' }, counted: 44000 }));                      // nothing else changes
+  await can(mo(db.member).update({ confirmedBy: { by: 'p14', at: 'now' } }));                                         // Tim, on the Council (the Treasurer would)
+  await cannot(mo(db.admin).update({ confirmedBy: { by: 'p01', at: 'later' } }));                                     // only once
+  await cannot(mo(sec).delete());
+});
 await t('petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers', async () => {
   await cannot(settingsPastor.doc('settings/church').update({ pettyLevel: 100000 }));
   await cannot(settingsPastor.doc('settings/church').update({ keepers: { petty: ['p03'] } }));

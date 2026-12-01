@@ -155,6 +155,16 @@ I18n.rows([
     ["This needs a connection. Please try again when you’re back online.", "Dit het ’n verbinding nodig. Probeer asseblief weer wanneer jy aanlyn is.", "Lokhu kudinga ukuxhumeka. Sicela uzame futhi uma usubuyile ku-inthanethi.", "Oku kufuna uqhagamshelo. Nceda uzame kwakhona xa ubuyele kwi-intanethi."],
     ["Kept on your phone – it will be sent when you’re back online.", "Op jou foon gehou – dit word gestuur wanneer jy weer aanlyn is.", "Kugcinwe efonini yakho – kuzothunyelwa uma usubuyile ku-inthanethi.", "Kugcinwe efowunini yakho – kuya kuthunyelwa xa ubuyele kwi-intanethi."],
     ["Draft kept on your phone", "Konsep op jou foon gehou", "Okungaqediwe kugcinwe efonini yakho", "Okungagqitywanga kugcinwe efowunini yakho"],
+    ["Its month is closed: put it right in this month instead.", "Sy maand is afgesluit: stel dit eerder in hierdie maand reg.", "Inyanga yakho ivaliwe: kulungise kule nyanga esikhundleni salokho.", "Inyanga yayo ivaliwe: yilungise kule nyanga endaweni yoko."],
+    ["Only a Keeper can close a month.", "Net ’n Bewaarder kan ’n maand afsluit.", "UMgcini kuphela ongavala inyanga.", "UMgcini kuphela onokuvala inyanga."],
+    ["This month is already closed.", "Hierdie maand is reeds afgesluit.", "Le nyanga isivaliwe kakade.", "Le nyanga sele ivaliwe."],
+    ["A month can be closed once it has ended.", "’n Maand kan afgesluit word sodra dit verby is.", "Inyanga ingavalwa uma isiphelile.", "Inyanga inokuvalwa xa iphelile."],
+    ["Finish the spends still open in this month first.", "Handel eers die uitgawes af wat nog in hierdie maand oop is.", "Qedela kuqala izindleko ezisavulekile kule nyanga.", "Gqiba kuqala iindleko ezisavulekileyo kule nyanga."],
+    ["Write the cash you counted, like 850.", "Skryf die kontant wat jy getel het, soos 850.", "Bhala imali oyibalile, njengo-850.", "Bhala imali oyibalileyo, njengo-850."],
+    ["Say why the cash counted is different.", "Sê waarom die getelde kontant anders is.", "Chaza ukuthi kungani imali ebaliwe yehlukile.", "Chaza ukuba kutheni imali ebaliweyo yahlukile."],
+    ["An Administrator or a Council member confirms the count.", "’n Administrateur of ’n Raadslid bevestig die telling.", "UMlawuli noma ilungu leKhansela liqinisekisa ukubala.", "UMlawuli okanye ilungu leBhunga liqinisekisa ukubala."],
+    ["Someone other than the Keeper who closed the month must confirm it.", "Iemand anders as die Bewaarder wat die maand afgesluit het, moet dit bevestig.", "Omunye umuntu ongeyena uMgcini owavala inyanga kumele ayiqinisekise.", "Omnye umntu ongenguye uMgcini owavala inyanga makayiqinisekise."],
+    ["This month is already confirmed.", "Hierdie maand is reeds bevestig.", "Le nyanga isiqinisekisiwe kakade.", "Le nyanga sele iqinisekisiwe."],
     ["This tin no longer exists.", "Hierdie blik bestaan nie meer nie.", "Leli thini alisekho.", "Eli thini alisekho."],
     ["Only a draft can be thrown away.", "Net ’n konsep kan weggegooi word.", "Okungaqediwe kuphela okungalahlwa.", "Okungagqitywanga kuphela okunokulahlwa."]
 ]);

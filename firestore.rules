@@ -1085,8 +1085,12 @@ service cloud.firestore {
     // Approvals: keeperOk (a Keeper or Administrator, not the spender; or the spender when own-spend approval is on for the tin
     // and it is within the level; a lost slip: only an Administrator) and, over the level (settings pettyLevel, R500 =
     // 50000 cents), secondOk (an Administrator or Council member, neither the spender nor whoever gave keeperOk).
-    // Nothing is deleted except a person's own draft; a mistake is voided with a reason. Stage 1 of the plan: transfers,
-    // adjustments and closing a month come later (their entries are refused until then).
+    // Nothing is deleted except a person's own draft; a mistake is voided with a reason.
+    // Month end (stage 2): a Keeper closes a month after counting the cash (pettyMonths/{tin}_{YYYY-MM}) and the tin's closedTo
+    // moves on to it in the same write; from then on nothing dated in or before that month may be recorded, changed or voided.
+    // A count that differs comes with an adjustment entry (type 'adjust', short or over, with the reason), which only an
+    // Administrator who didn't record it approves - then it moves the cash. A second person (an Administrator or Council member,
+    // not whoever closed it) confirms the month. Transfers between tins come later (stage 3; refused until then).
     // Firestore allows 1000 steps for a whole write (the entry, its tin and its slip together), so the person's id is looked up
     // once and passed on as m, and each change is told apart by its new status first. A sign-in shared by several people acts
     // here as its main person only.
@@ -1101,7 +1105,8 @@ service cloud.firestore {
     function pettyLevel() { return churchSettings().get('pettyLevel', 50000); }
     function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
     function okTin(d) {
-      return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'by', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+        && d.get('closedTo', '') is string
         && d.name is string && d.name.size() > 0 && d.name.size() <= 60
         && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
         && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('selfApprove', false) is bool && d.active is bool
@@ -1118,20 +1123,27 @@ service cloud.firestore {
     function pettyTinEdit(m) {
       let d = request.resource.data;
       let b = resource.data;
-      return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '')
+      return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '') && d.get('closedTo', '') == b.get('closedTo', '')
           && (d.get('selfApprove', null) == b.get('selfApprove', null) || admin() || rector()))
         || (rector() && onlyChanges(['selfApprove', 'updatedAt']));
+    }
+    // Closing a month: closedTo moves on (never back) only with that month's record, made in the same write, by a Keeper
+    function pettyCloses(id, m) {
+      let mo = request.resource.data.get('closedTo', '');
+      return onlyChanges(['closedTo', 'updatedAt']) && mo is string && mo > resource.data.get('closedTo', '') && pettyKeeperOf(m)
+        && existsAfter(pettyRef('pettyMonths', id + '_' + mo)) && !exists(pettyRef('pettyMonths', id + '_' + mo));
     }
     match /pettyTins/{id} {
       allow read: if anyone() && (me() in resource.data.users || pettySeesAllOf(me()));
       allow create: if anyone() && pettyBossOf(me()) && okTin(request.resource.data) && request.resource.data.cash == 0 && request.resource.data.steps == 0
-        && (!('selfApprove' in request.resource.data) || admin() || rector());
-      allow update: if anyone() && (pettyCashMove(id) || (okTin(request.resource.data) && pettyTinEdit(me())));
+        && !('closedTo' in request.resource.data) && (!('selfApprove' in request.resource.data) || admin() || rector());
+      allow update: if anyone() && (pettyCashMove(id) || pettyCloses(id, me()) || (okTin(request.resource.data) && pettyTinEdit(me())));
     }
     // What an entry does to the cash in the tin, in cents (js/petty.js effect).
     function pettyEffect(d) {
       return d.status in ['draft', 'voided'] ? 0
         : d.type == 'topup' ? d.amount
+        : d.type == 'adjust' ? (d.status != 'approved' ? 0 : d.kind == 'over' ? d.amount : 0 - d.amount)
         : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
         : d.status == 'reimbursed' ? 0 - d.amount : 0;
     }
@@ -1148,8 +1160,8 @@ service cloud.firestore {
     }
     function okEntry(d) {
       return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
-          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'decidedAt', 'createdAt', 'updatedAt'])
-        && d.tin is string && d.type in ['spend', 'topup'] && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
+          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt'])
+        && d.tin is string && d.type in ['spend', 'topup', 'adjust'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over']) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
         && d.amount is int && d.amount >= 0 && d.get('taken', 0) is int
         && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
         && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
@@ -1169,12 +1181,22 @@ service cloud.firestore {
       return d.by == m && d.status == 'approved' && d.amount > 0 && d.get('keeperOk', '') == m && d.get('secondOk', '') == ''
         && !d.keys().hasAny(['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy']) && pettyBossOf(m);
     }
+    // An adjustment: made only together with the month's record that counted a different amount (pettyCloseOk), by its Keeper
+    function newPettyAdjust(id, d, m) {
+      let mo = pettyRef('pettyMonths', d.tin + '_' + d.get('month', ''));
+      return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+        && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+        && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
+    }
+    // Nothing dated in (or before) a closed month: closedTo is 'YYYY-MM', so every date of that month is at most closedTo + '-31'
+    function pettyOpen(tin, date) { return date > tin.get('closedTo', '') + '-31'; }
     function pettyCreate(id, d, m) {
-      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : newPettyTopUp(d, m)) && pettyCash(id, null, d, m);
+      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m) : newPettyTopUp(d, m))
+        && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date) && pettyCash(id, null, d, m);
     }
     // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
     function pettyOwnerEdits(id, b, d, m) {
-      return b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
+      return b.type == 'spend' && b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
         && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
         && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
         && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
@@ -1210,8 +1232,8 @@ service cloud.firestore {
         && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0)) && admin();
     }
     // Back to the person with a note (approvals so far cleared)
-    function pettySendsBack(d, m) {
-      return d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
+    function pettySendsBack(b, d, m) {
+      return b.type == 'spend' && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
         && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
         && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
     }
@@ -1226,12 +1248,20 @@ service cloud.firestore {
         && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type == 'topup' || b.by != m)
         && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
     }
-    // Which change this is, told apart by the new status first (cheap), then only that change is checked
+    // An adjustment: approved by an Administrator who didn't record it (never the Keeper alone); then it moves the cash
+    function pettyAdjustOk(b, d, m) {
+      return b.status == 'waiting' && d.status == 'approved' && d.get('keeperOk', '') == m && b.by != m && admin()
+        && onlyChanges(['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
+    }
+    // Which change this is, told apart by the new status first (cheap), then only that change is checked. Nothing dated in a
+    // closed month changes (a draft may be moved out of one, to today).
     function pettyUpdate(id, b, d, m) {
-      return d.tin == b.tin && okEntry(d)
+      let t = get(pettyRef('pettyTins', b.tin)).data;
+      return d.tin == b.tin && d.type == b.type && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
         && (d.status == 'voided' ? pettyVoids(b, d, m)
+          : b.type == 'adjust' ? pettyAdjustOk(b, d, m)
           : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
-          : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(d, m)
+          : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(b, d, m)
           : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
           : b.status == 'waiting' ? pettyApproves(id, b, d, m)
           : pettyOwnerEdits(id, b, d, m))
@@ -1252,6 +1282,34 @@ service cloud.firestore {
         && (!exists(pettyEntryRef(id)) || get(pettyEntryRef(id)).data.status in ['draft', 'cash-out', 'sent-back']);
     }
     function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
+    // A month closed (stage 2): the Keeper's count, read by those who see every entry; confirmed once by a second person.
+    function okMonth(id, d) {
+      return d.keys().hasOnly(['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+        && d.tin is string && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$') && id == d.tin + '_' + d.month
+        && d.expected is int && d.counted is int && d.counted >= 0 && d.difference == d.counted - d.expected
+        && d.get('note', '') is string && d.get('note', '').size() <= 300;
+    }
+    // expected is the tin's running total as it is (the total doesn't move in this write); a difference comes with its adjustment
+    function pettyCloseOk(d, m) {
+      let t0 = get(pettyRef('pettyTins', d.tin)).data;
+      return d.closedBy == m && pettyKeeperOf(m) && !('confirmedBy' in d) && d.expected == t0.cash
+        && getAfter(pettyRef('pettyTins', d.tin)).data.get('closedTo', '') == d.month && d.month > t0.get('closedTo', '')
+        && (d.difference == 0 ? !('adjust' in d) : d.get('note', '').size() > 0 && pettyAdjustFor(d));
+    }
+    function pettyAdjustFor(d) {
+      let a = getAfter(pettyRef('pettyEntries', d.adjust)).data;
+      return a.type == 'adjust' && a.tin == d.tin && a.month == d.month && a.status == 'waiting' && a.amount == math.abs(d.difference)
+        && a.kind == (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
+    }
+    function pettyConfirms(b, d, m) {
+      return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
+        && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || councilMember());
+    }
+    match /pettyMonths/{id} {
+      allow read: if anyone() && pettySeesAllOf(me());
+      allow create: if anyone() && okMonth(id, request.resource.data) && pettyCloseOk(request.resource.data, me());
+      allow update: if anyone() && okMonth(id, request.resource.data) && pettyConfirms(resource.data, request.resource.data, me());
+    }
     match /pettySlips/{id} {
       allow read: if anyone() && pettySlipReader(id, me());
       allow create, update: if anyone() && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is string

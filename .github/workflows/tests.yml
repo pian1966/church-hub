@@ -151,7 +151,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: test-tools-playwright-1.64
       - name: Install the test browser
-        run: npm i --no-save playwright@1.64 && npx playwright install --with-deps chromium
+        # Ubuntu's download servers sometimes time out: try up to three times before giving up
+        run: npm i --no-save playwright@1.64 && for n in 1 2 3; do npx playwright install --with-deps chromium && break; [ $n = 3 ] && exit 1; sleep 30; done
       - name: App in a browser, every role (demo and live)
         env: { PARTS: '${{ matrix.parts }}' }
         run: node tests/app.test.js

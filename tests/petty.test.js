@@ -139,5 +139,48 @@ ok(h.splits === 1 && Petty.splitSpends(hs, st)[0].join() === 's1,s2', 'two R300 
 ok(h.mismatched === 1, 'a tin whose running total doesn’t match');
 ok(Petty.splitSpends([E('a', { amount: 60000 }), E('b', { amount: 10000 })], st).length === 0, 'a spend already over R500 had a second approver: not a split');
 
+console.log('Month end (stage 2)');
+ok(Petty.monthBefore('2026-01') === '2025-12' && Petty.monthAfter('2026-12') === '2027-01' && Petty.monthOf('2026-11-28') === '2026-11', 'months before and after');
+const closedTin = Object.assign({}, tin, { closedTo: '2026-10' });
+ok(!Petty.isOpen(closedTin, '2026-10-31') && !Petty.isOpen(closedTin, '2026-09-02') && Petty.isOpen(closedTin, '2026-11-01') && Petty.isOpen(tin, '2020-01-01'),
+  'a closed month (and everything before it) is locked; the next month is open');
+const M = (id, x) => Object.assign({ id, tin: 't1', type: 'spend', kind: 'cash', by: 'sam', date: '2026-11-10', amount: 0, taken: 0, status: 'approved', keeperOk: 'kee', secondOk: '' }, x);
+const nov = [M('t', { type: 'topup', amount: 100000, date: '2026-10-30', kind: undefined }), M('a', { amount: 12000, taken: 12000 }), M('b', { type: 'topup', amount: 50000, kind: undefined, date: '2026-11-15' }),
+  M('c', { amount: 3000, taken: 3000, status: 'voided' }), M('d', { amount: 2000, taken: 2000, date: '2026-12-02' })];
+const sum = Petty.monthSummary(tin, nov, '2026-11');
+ok(sum.opening === 100000 && sum.topups === 50000 && sum.spent === 12000 && sum.closing === 138000 && sum.entries.length === 2, 'the month summary: opening, top-ups, spent, closing (a voided spend doesn’t count; December’s is next month’s)');
+ok(Petty.closable({ id: 't1' }, nov, '2026-12-03').join() === '2026-10,2026-11' && Petty.closable(Object.assign({}, tin, { closedTo: '2026-10' }), nov, '2026-12-03').join() === '2026-11',
+  'the months that may be closed: from the first open one to last month (never this month)');
+const openOnes = nov.concat([M('w', { status: 'waiting', amount: 500, date: '2026-11-20' }), M('p', { kind: 'paid', status: 'approved', amount: 900, date: '2026-11-21' }), M('o', { status: 'cash-out', taken: 700, amount: 700, date: '2026-12-01' })]);
+ok(Petty.unfinished(openOnes, 't1', '2026-11').map(e => e.id).join() === 'w,p', 'before closing: a spend waiting and an "I paid" not yet paid back in November must be finished (December’s cash out may wait)');
+throws(() => Petty.closeMonth(Object.assign({}, tin, { cash: 136000 }), openOnes, '2026-11', 136000, keeper, '', '2026-12-03 09:00'), 'so the month can’t close yet');
+const t136 = Object.assign({}, tin, { cash: 136000 });
+throws(() => Petty.closeMonth(t136, nov, '2026-11', 136000, admin, '', '2026-12-03 09:00'), 'only a Keeper closes a month');
+throws(() => Petty.closeMonth(t136, nov, '2026-12', 136000, keeper, '', '2026-12-03 09:00'), 'not before the month has ended');
+throws(() => Petty.closeMonth(Object.assign({}, t136, { closedTo: '2026-11' }), nov, '2026-11', 136000, keeper, '', '2026-12-03 09:00'), 'not a month already closed');
+let cl = Petty.closeMonth(t136, nov, '2026-11', 136000, keeper, '', '2026-12-03 09:00');
+ok(cl.adjust === null && cl.month.expected === 136000 && cl.month.difference === 0 && cl.month.closedBy === 'kee', 'the count matches: closed, nothing to adjust');
+throws(() => Petty.closeMonth(t136, nov, '2026-11', 132000, keeper, ' ', '2026-12-03 09:00'), 'a different count needs a reason');
+cl = Petty.closeMonth(t136, nov, '2026-11', 132000, keeper, 'Short R40 – cannot account for it', '2026-12-03 09:00');
+ok(cl.month.difference === -4000 && cl.adjust.kind === 'short' && cl.adjust.amount === 4000 && cl.adjust.status === 'waiting' && cl.adjust.date === '2026-12-03' && Petty.effect(cl.adjust) === 0,
+  'R40 short: an adjustment waits, dated today (in the open month), and doesn’t move the cash yet');
+const adjT = Object.assign({}, t136, { closedTo: '2026-11' }), adj = Object.assign({ id: 'adj' }, cl.adjust);
+ok(Petty.mayApprove(adj, keeper, adjT, st) === '' && Petty.mayApprove(adj, Object.assign({}, admin, { id: 'kee' }), adjT, st) === '' && Petty.mayApprove(adj, council, adjT, st) === '',
+  'the Keeper doesn’t approve an adjustment – nor an Administrator who recorded it, nor the Council');
+const adjOk = Petty.approve(adj, admin, adjT, st, '2026-12-04');
+ok(adjOk.status === 'approved' && adjOk.keeperOk === 'adm' && Petty.effect(adjOk) === -4000 && Petty.tinMove(adjT, adj, adjOk, 'adj').cash === 132000, 'an Administrator approves it: the tin now holds what was counted');
+ok(Petty.effect(Object.assign({}, adjOk, { kind: 'over' })) === 4000, 'a surplus adds cash');
+throws(() => Petty.sendBack(adj, admin, 'why?'), 'an adjustment isn’t sent back (void it with a reason instead)');
+throws(() => Petty.voidEntry(M('old', { date: '2026-11-10' }), keeper, 'Twice', '2026-12-04', adjT), 'nothing in a closed month can be voided');
+ok(Petty.mayApprove(M('late', { status: 'waiting', date: '2026-11-29', slipAt: 'x' }), keeper, adjT, st) === '', 'nor approved');
+const mo = Object.assign({ id: 't1_2026-11' }, cl.month);
+throws(() => Petty.confirmMonth(mo, Object.assign({}, admin, { id: 'kee' }), '2026-12-04'), 'the Keeper who closed it can’t confirm it (even as an Administrator)');
+throws(() => Petty.confirmMonth(mo, sam, '2026-12-04'), 'a staff member can’t confirm it');
+const conf = Petty.confirmMonth(mo, council, '2026-12-04');
+ok(conf.confirmedBy.by === 'cou', 'a Council member (the Treasurer) confirms it');
+throws(() => Petty.confirmMonth(conf, admin, '2026-12-05'), 'only once');
+const hm = Petty.health([Object.assign({}, tin, { cash: 0 })], [adj, M('z', { date: '2026-10-01', amount: 0 })], st, '2026-12-10', [mo]);
+ok(hm.adjustWaiting === 1 && hm.notClosed === 1 && hm.notConfirmed === 1, 'Church health: an adjustment waiting, a tin with last month not closed, a month not yet confirmed');
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll petty cash tests passed');
 process.exit(fails ? 1 : 0);

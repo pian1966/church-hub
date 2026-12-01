@@ -161,3 +161,19 @@ Choices made while building:
   changed this spend while you were offline."). Any other refusal (for example the tin went too low meanwhile) shows its reason too.
 - **The tin card** shows the tin's running total (`tin.cash`) plus what the person's waiting spends do to it (`Petty.pendingFor`).
   This also fixed a stage 1 mistake: a person on a shared tin (who sees only their own entries) was shown the sum of their own entries.
+
+## Built so far (stage 2, data and rules – 1 Dec 2026, Opus, 0.129.1; screens still to build)
+Choices made while building:
+- **Months:** `pettyMonths/{tin}_{YYYY-MM}` keeps the count: expected (the tin's running total when counted – the rules check it is the
+  database's own figure), counted, the difference, who closed it and why it differs, and later who confirmed it. Closing moves the tin's
+  `closedTo` on to that month in the same write; it never moves back.
+- **What a count is compared with:** the tin's cash *at the moment of counting* (which may include a few days of the next month), not the
+  sum of the month's entries – the cash in the tin is what can be counted. The month summary (by dates) is shown alongside.
+- **Only past months**, and only once nothing in them is still moving (cash taken without a slip, waiting, sent back, "I paid" not yet paid
+  back) – checked by the app (`Petty.unfinished`); the rules can't count a collection, so they lock whatever is there.
+- **Locked:** nothing dated in or before a closed month can be recorded, changed or voided – a draft may still be moved to today or thrown
+  away. A mistake found later is put right in the current month.
+- **Adjustments** are made only together with the month's count that found the difference (dated today, so in the open month), by its
+  Keeper; an Administrator who didn't record it approves it, and only then does it move the cash. To reject one, an Administrator or
+  another Keeper voids it with a reason (the difference then shows again at the next count).
+- **Confirming:** once, by an Administrator or Council member who didn't close it; nothing else in the record can change. No reopening.

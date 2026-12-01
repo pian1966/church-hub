@@ -191,7 +191,8 @@
   }
   var cents = function (v) { return Number.isInteger(v) && v >= 0 && v <= 100000000; };
   function okTin(d) {
-    return onlyKeys(d, ['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'by', 'createdAt', 'updatedAt'])
+    return onlyKeys(d, ['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+      && (d.closedTo === undefined || typeof d.closedTo === 'string')
       && typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 60 && ['shared', 'personal'].indexOf(d.kind) >= 0
       && Array.isArray(d.users) && d.users.length <= 50 && (d.kind === 'shared' || d.users.length === 1) && Number.isInteger(d.float) && d.float >= 0
       && (d.low === undefined || (Number.isInteger(d.low) && d.low >= 0)) && (d.selfApprove === undefined || typeof d.selfApprove === 'boolean')
@@ -200,9 +201,9 @@
   function okEntry(d) {
     var s = function (v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); };
     return onlyKeys(d, ['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
-        'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'decidedAt', 'createdAt', 'updatedAt'])
-      && typeof d.tin === 'string' && ['spend', 'topup'].indexOf(d.type) >= 0 && Petty.STATUSES.indexOf(d.status) >= 0
-      && (d.type === 'topup' || ['cash', 'paid'].indexOf(d.kind) >= 0) && cents(d.amount) && (d.taken === undefined || cents(d.taken))
+        'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt'])
+      && typeof d.tin === 'string' && Petty.TYPES.indexOf(d.type) >= 0 && Petty.STATUSES.indexOf(d.status) >= 0
+      && (d.type === 'topup' || (d.type === 'adjust' ? ['short', 'over'] : ['cash', 'paid']).indexOf(d.kind) >= 0) && cents(d.amount) && (d.taken === undefined || cents(d.taken))
       && (d.kind !== 'cash' || d.status === 'draft' || d.amount <= (d.taken || 0))
       && s(d.what, 200) && s(d.category, 40) && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && typeof d.by === 'string' && Number.isInteger(d.step)
       && s(d.keeperOk, 1000) && s(d.secondOk, 1000) && s(d.slipAt, 40) && s(d.note, 300) && s(d.backNote, 300) && s(d.voidReason, 300)
@@ -232,8 +233,33 @@
     return d.type === 'topup' && pettyBoss(c) && pme(c, d.by) && d.status === 'approved' && d.amount > 0 && d.keeperOk === d.by && !d.secondOk
       && ['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy'].every(function (k) { return d[k] === undefined; }) && !!docs['pettyTins/' + d.tin];
   }
+  // Month end (stage 2): nothing dated in or before a tin's closedTo month; adjustments come with the month's record
+  function pettyOpen(t, date) { return !!t && date > (t.closedTo || '') + '-31'; }
+  function pettyNewAdjust(c, id, d, after) {
+    var mid = d.tin + '_' + (d.month || ''), m = after['pettyMonths/' + mid];
+    return d.type === 'adjust' && pettyKeeper(c) && pme(c, d.by) && d.status === 'waiting' && d.amount > 0 && !d.keeperOk && !d.secondOk
+      && NOT_YET.every(function (k) { return d[k] === undefined; }) && typeof d.note === 'string' && d.note.length > 0 && d.note.length <= 300
+      && !docs['pettyMonths/' + mid] && !!m && m.adjust === id;
+  }
+  function pettyAdjustOk(c, b, d) {
+    return b.type === 'adjust' && b.status === 'waiting' && d.status === 'approved' && pme(c, d.keeperOk) && !pme(c, b.by) && is(c, ['admin'])
+      && onlyChanges(b, d, ['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
+  }
+  function okMonth(id, d) {
+    return onlyKeys(d, ['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+      && typeof d.tin === 'string' && /^\d{4}-\d{2}$/.test(d.month || '') && id === d.tin + '_' + d.month && Number.isInteger(d.expected)
+      && Number.isInteger(d.counted) && d.counted >= 0 && d.difference === d.counted - d.expected && (d.note === undefined || (typeof d.note === 'string' && d.note.length <= 300));
+  }
+  function pettyCloseOk(c, d, after) {
+    var t0 = docs['pettyTins/' + d.tin], t1 = after['pettyTins/' + d.tin];
+    if (!t0 || !t1 || !pme(c, d.closedBy) || !pettyKeeper(c) || d.confirmedBy !== undefined || d.expected !== t0.cash || t1.closedTo !== d.month || !(d.month > (t0.closedTo || ''))) return false;
+    if (!d.difference) return d.adjust === undefined;
+    var a = after['pettyEntries/' + (d.adjust || '')];
+    return !!(d.note || '').length && !!a && a.type === 'adjust' && a.tin === d.tin && a.month === d.month && a.status === 'waiting'
+      && a.amount === Math.abs(d.difference) && a.kind === (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
+  }
   function pettyOwnerEdits(c, id, b, d, after) {
-    return is(c, ANY) && pme(c, b.by) && ['draft', 'cash-out', 'sent-back'].indexOf(b.status) >= 0 && d.by === b.by && d.type === b.type && d.kind === b.kind
+    return b.type === 'spend' && is(c, ANY) && pme(c, b.by) && ['draft', 'cash-out', 'sent-back'].indexOf(b.status) >= 0 && d.by === b.by && d.type === b.type && d.kind === b.kind
       && !d.keeperOk && !d.secondOk && JSON.stringify(d.slipLost) === JSON.stringify(b.slipLost) && ['voidBy', 'voidReason', 'paidBy', 'belowZero'].every(function (k) { return d[k] === undefined; })
       && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0))
       && (d.status === b.status || d.status === 'waiting' || (b.status === 'draft' && d.status === 'cash-out'))
@@ -253,7 +279,7 @@
       && onlyChanges(b, d, ['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt']) && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0));
   }
   function pettySendsBack(c, b, d) {
-    return pettySeesAll(c) && b.status === 'waiting' && d.status === 'sent-back' && !d.keeperOk && !d.secondOk && !!d.backNote
+    return b.type === 'spend' && pettySeesAll(c) && b.status === 'waiting' && d.status === 'sent-back' && !d.keeperOk && !d.secondOk && !!d.backNote
       && onlyChanges(b, d, ['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']);
   }
   function pettyReimburses(c, b, d) {
@@ -303,8 +329,10 @@
     pettyTins: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pin(c, d.users || [])); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete' || !okTin(a)) return false;
-        if (op === 'create') return pettyBoss(c) && a.cash === 0 && a.steps === 0 && (a.selfApprove === undefined || is(c, ['admin']) || rector(c));
-        if (pettyBoss(c) && a.cash === b.cash && a.steps === b.steps && (a.lastEntry || '') === (b.lastEntry || '')
+        if (op === 'create') return pettyBoss(c) && a.cash === 0 && a.steps === 0 && a.closedTo === undefined && (a.selfApprove === undefined || is(c, ['admin']) || rector(c));
+        var mo = a.closedTo || '';   // closing a month: closedTo moves on only with that month's new record (firestore.rules pettyCloses)
+        if (onlyChanges(b, a, ['closedTo', 'updatedAt']) && mo > (b.closedTo || '') && pettyKeeper(c) && !!after['pettyMonths/' + id + '_' + mo] && !docs['pettyMonths/' + id + '_' + mo]) return true;
+        if (pettyBoss(c) && a.cash === b.cash && a.steps === b.steps && (a.lastEntry || '') === (b.lastEntry || '') && (a.closedTo || '') === (b.closedTo || '')
           && (JSON.stringify(a.selfApprove) === JSON.stringify(b.selfApprove) || is(c, ['admin']) || rector(c))) return true;
         if (rector(c) && onlyChanges(b, a, ['selfApprove', 'updatedAt'])) return true;
         var e = after['pettyEntries/' + (a.lastEntry || '')];   // the running total moves only with its entry (firestore.rules pettyCashMove)
@@ -313,11 +341,20 @@
     pettyEntries: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pme(c, d.by)); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return is(c, ANY) && pme(c, b.by) && b.status === 'draft';
-        if (!okEntry(a) || (op === 'update' && a.tin !== b.tin)) return false;
-        var ok = op === 'create' ? pettyNewSpend(c, id, a, after) || pettyNewTopUp(c, a)
+        if (!okEntry(a) || (op === 'update' && (a.tin !== b.tin || a.type !== b.type))) return false;
+        var t = docs['pettyTins/' + a.tin];   // nothing dated in a closed month (a draft may be moved out of one)
+        if (!pettyOpen(t, a.date) || (op === 'update' && b.status !== 'draft' && !pettyOpen(t, b.date))) return false;
+        var ok = op === 'create' ? pettyNewSpend(c, id, a, after) || pettyNewTopUp(c, a) || pettyNewAdjust(c, id, a, after)
           : pettyOwnerEdits(c, id, b, a, after) || pettyApproves(c, id, b, a, after) || pettyLostSlip(c, b, a) || pettySendsBack(c, b, a)
-            || pettyReimburses(c, b, a) || pettyVoids(c, b, a);
+            || pettyReimburses(c, b, a) || pettyVoids(c, b, a) || pettyAdjustOk(c, b, a);
         return ok && pettyCash(c, id, op === 'create' ? null : b, a, after);
+      } },
+    pettyMonths: { read: function (c) { return pettySeesAll(c); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete' || !okMonth(id, a)) return false;
+        if (op === 'create') return pettyCloseOk(c, a, after);
+        return b.confirmedBy === undefined && onlyChanges(b, a, ['confirmedBy', 'updatedAt']) && !!a.confirmedBy && onlyKeys(a.confirmedBy, ['by', 'at'])
+          && pme(c, a.confirmedBy.by) && !pme(c, b.closedBy) && (is(c, ['admin']) || councilMember(c));
       } },
     pettySlips: { read: function (c, id) { var e = docs['pettyEntries/' + id]; return pettySeesAll(c) || (is(c, ANY) && !!e && pme(c, e.by)); },
       write: function (c, op, id, b, a, after) {

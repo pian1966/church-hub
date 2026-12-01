@@ -60,3 +60,24 @@ decision; never re-work them in a screen.
 > may approve their own spends); the presentation if a slide changes; the public website (generic wording, no mention of other systems);
 > Church health lines from the plan; the Finance line later; `docs/CHANGELOG.md` and `docs/ROADMAP.md`; version middle number up and
 > `node tools/stamp-files.js`. Run the full browser test before pushing. Use made-up demo figures only (`js/sample.js`).
+
+## Stage 2: month end – what Opus built (0.129.1) and the screens to build
+The data and rules are done and tested; there are no screens yet. Use only these (never re-implement a sum or a rule on screen):
+- `Petty.closable(tin, entries, today)` – the months a tin may close (oldest first; never this month). `Petty.unfinished(entries, tinId, month)` –
+  what must be finished first (cash taken without a slip, waiting, sent back, "I paid" not paid back). `Petty.monthSummary(tin, entries, month)` –
+  opening, top-ups, spent, adjusted, closing, and the month's entries (for the summary, print and download).
+- **Close a month** (Keepers only): `Store.pettyClose(tinId, tin => Petty.closeMonth(tin, Store.list('pettyEntries'), month, countedCents, who, note, Store.now()))`.
+  The count is compared with the tin's running total as the database has it at that moment; a difference needs a reason and makes an
+  adjustment (`type: 'adjust'`, `kind: 'short'|'over'`) that waits for an Administrator. Resolves to `{ month, adjust }`.
+- **Approve an adjustment** (an Administrator who didn't record it): `Store.pettySave(Petty.approve(e, who, tin, settings, now))` – `Petty.mayApprove`
+  already says who may. To reject one, void it with a reason (`Petty.voidEntry`); adjustments are not sent back.
+- **Confirm a month** (an Administrator or Council member, never whoever closed it): `Store.pettyConfirm(Petty.confirmMonth(month, who, now))`.
+- Months are `Store.list('pettyMonths')` (id `tin_YYYY-MM`), loaded for Keepers, Administrators and the Council only. `tin.closedTo` is the last
+  closed month; `Petty.isOpen(tin, date)` – nothing dated in or before it can be recorded, changed or voided (Store refuses it with
+  "Its month is closed: put it right in this month instead.").
+- Church health counts are in `Petty.health(tins, entries, settings, today, months)`: `adjustWaiting`, `adjustments`, `notClosed`, `notConfirmed`.
+- The messages these throw are already translated (`js/i18n/petty.js`); add only the new screen words.
+Screens to build: a **Month end** tab or More-menu item for Keepers (choose a tin and month from `closable`, show `unfinished` with links to
+finish them, the summary, a box for the cash counted, a reason when it differs); the adjustment on Waiting for approval for Administrators;
+**Confirm** on a closed month for Administrators and the Council; a month summary page with **Print** and **Download** (CSV); the spend form
+should date a stale draft today. Then Help, What's new, brochure/setup notes and the browser test, as for stage 1.

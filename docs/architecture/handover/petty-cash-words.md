@@ -48,3 +48,9 @@ And from `js/store.js`: "The photo is too big. Please take it again.", "This tin
 - Draft kept on your phone
 - Petty cash now works without a signal: … (NEWS, `js/i18n/tips.js`)
 Removed: "Spends need a connection for now. Fill this in when you are back online."
+
+## Added with stage 2 data and rules (0.129.1, Opus) – messages js/petty.js and Store throw (all translated)
+Its month is closed: put it right in this month instead. · Only a Keeper can close a month. · This month is already closed. ·
+A month can be closed once it has ended. · Finish the spends still open in this month first. · Write the cash you counted, like 850. ·
+Say why the cash counted is different. · An Administrator or a Council member confirms the count. ·
+Someone other than the Keeper who closed the month must confirm it. · This month is already confirmed.

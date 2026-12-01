@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -1468,7 +1468,7 @@ var Store = (function () {
       if (me && (st.modules || {}).petty === true) {
         var pk = (st.keepers || {}).petty, pettyAll = !previewRole && (is('admin') || (Array.isArray(pk) ? pk.indexOf(me) >= 0 : (st.rosterExtra || []).indexOf(me) >= 0)
           || myBodies().some(function (id) { var b = get('leaderBodies', id); return b && /council/i.test(b.name || ''); }));
-        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); }
+        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); want['pettyMonths:all'] = c('pettyMonths'); }
         else { want['pettyTins:mine'] = c('pettyTins').where('users', 'array-contains', me); want['pettyEntries:mine'] = c('pettyEntries').where('by', '==', me); }
       }
       var gone = false;
@@ -1762,7 +1762,7 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -2168,6 +2168,23 @@ var Store = (function () {
       b.delete(doc('pettyEntries/' + id));
       return b.commit();
     }
+    /** Close a month (Petty.closeMonth): in one transaction with the tin as the database has it now – its running total is what
+     *  the count is compared with – the month's record, the tin's closedTo and, when the count differs, the adjustment. */
+    function pettyClose(tinId, make) {
+      lastWrite = Date.now(); stats.writes++;
+      var tRef = doc('pettyTins/' + tinId);
+      return fs.runTransaction(function (tx) {
+        return tx.get(tRef).then(function (snap) {
+          if (!snap.exists) throw pettyFail('This tin no longer exists.');
+          var tin = Object.assign({ id: tinId }, snap.data()), r = make(tin), adjId = r.adjust ? uid('pa') : '';
+          if (adjId) { r.month.adjust = adjId; tx.set(doc('pettyEntries/' + adjId), Object.assign({}, r.adjust, { createdAt: now(), updatedAt: now() })); }
+          tx.set(doc('pettyMonths/' + tinId + '_' + r.month.month), Object.assign({}, r.month, { createdAt: now(), updatedAt: now() }));
+          tx.update(tRef, { closedTo: r.month.month, updatedAt: now() });
+          return { month: r.month, adjust: r.adjust ? Object.assign({ id: adjId }, r.adjust) : null };
+        });
+      });
+    }
+    function pettyConfirm(id, confirmedBy) { lastWrite = Date.now(); stats.writes++; return doc('pettyMonths/' + id).update({ confirmedBy: confirmedBy, updatedAt: now() }); }
     function pettyFail(msg) { var e = new Error(msg); e.petty = true; return e; }
     /* A petty cash spend made offline (Offline.mayWait 'pettyEntries'): it waits on this device as a whole – the entry and its
      * slip photo – and is saved with pettySave when back online, so the tin's total is worked out from the database as it is
@@ -2320,7 +2337,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -2518,7 +2535,11 @@ var Store = (function () {
       // Offline, a spender's own spend (a draft, cash taken, sent with its slip) waits on the phone; anything else needs a connection
       var was = entry.id ? get('pettyEntries', entry.id) : null;
       if (was && ['draft', 'cash-out', 'sent-back'].indexOf(was.status) < 0 ? blocked() : blocked('pettyEntries', entry)) return Promise.reject(new Error('view only'));
-      var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id);
+      var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id), tinNow = get('pettyTins', e.tin);
+      // a closed month is locked (the rules refuse it too): say so here rather than send it to be refused
+      if (tinNow && (!Petty.isOpen(tinNow, e.date) || (was && was.status !== 'draft' && !Petty.isOpen(tinNow, was.date)))) {
+        var shut = new Error('Its month is closed: put it right in this month instead.'); shut.petty = true; return Promise.reject(shut);
+      }
       if (!e.id) e.id = uid('pc');
       e.updatedAt = now(); if (isNew) e.createdAt = e.createdAt || now();
       if (opts.slip) e.slipAt = now();
@@ -2551,6 +2572,34 @@ var Store = (function () {
       audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the tin "' + t.name + '"'), 'pettyTins/' + t.id);
       save(); changed();
       return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this tin'); throw x; }) : Promise.resolve(t);
+    },
+    /**
+     * Close a month on a tin after counting the cash (a Keeper; stage 2). make(tin) is Petty.closeMonth for the tin as the database
+     * has it now; resolves to { month, adjust }. Needs a connection.
+     */
+    pettyClose: function (tinId, make) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var done = function (r) {
+        db.pettyMonths = all('pettyMonths').filter(function (x) { return x.id !== r.month.tin + '_' + r.month.month; }).concat([Object.assign({ id: r.month.tin + '_' + r.month.month }, r.month)]);
+        if (r.adjust) db.pettyEntries = all('pettyEntries').concat([r.adjust]);
+        db.pettyTins = all('pettyTins').map(function (t) { return t.id === tinId ? Object.assign({}, t, { closedTo: r.month.month }) : t; });
+        audit('Petty cash: closed ' + r.month.month + ' on a tin' + (r.month.difference ? ' (the count differed)' : ''), 'pettyTins/' + tinId);
+        save(); changed(); return r;
+      };
+      if (LIVE) return Live.pettyClose(tinId, make).then(done, function (x) { if (!x || !x.petty) err(x, 'close this month'); throw x; });
+      try {
+        var tin = get('pettyTins', tinId); if (!tin) throw new Error('This tin no longer exists.');
+        var r = make(tin); if (r.adjust) { r.adjust = Object.assign({ id: uid('pa') }, r.adjust); r.month.adjust = r.adjust.id; }
+        return Promise.resolve(done(r));
+      } catch (x) { return Promise.reject(x); }
+    },
+    /** The second person confirms a closed month (Petty.confirmMonth gives the record as it becomes). */
+    pettyConfirm: function (m) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      db.pettyMonths = all('pettyMonths').map(function (x) { return x.id === m.id ? copy(m) : x; });
+      audit('Petty cash: confirmed the count for ' + m.month, 'pettyMonths/' + m.id);
+      save(); changed();
+      return LIVE ? Live.pettyConfirm(m.id, m.confirmedBy).catch(function (x) { err(x, 'confirm this month'); throw x; }) : Promise.resolve();
     },
     /** What this person's spends waiting on the phone will do to a tin's cash (0 when nothing waits). */
     pettyPending: function (tinId) { return LIVE ? Live.pettyPending(tinId) : 0; },

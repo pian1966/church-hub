@@ -214,8 +214,10 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
   the free 50,000, so the robot and the app fail late each day. Done (0.127.1): the audit log and the books are fetched only when
   opened; Speed check counts what each device downloads; plain-English quota message in the data layer and the robot; the robot's
   daily Elvanto read moved to 10:37. Next: **031** the screens and words (Sonnet, `docs/architecture/handover/reads-quota-sonnet.md`);
-  then **032 download only what changed** – design written (task 032, "Proposed design"), waiting for the owner's yes because it
-  changes the rules and the shape of every record; and the consent summary on each person (`reads-quota-opus.md`, decision A).
+  **032 download only what changed** built (0.128.2) – the owner re-publishes the database rules, then Administrators' apps add a
+  change time to older records (a few thousand a day); check About → Speed check ("Lists that download only what changed") and the
+  Firebase Usage tab. The consent summary (decision A) was dropped: members change their own consents, which a summary kept by
+  Administrators would miss; 032 makes the consents cheap to reopen instead.
 - ⬜ **001 – Church & Trellis's own Google account** (a person: the owner). A new Google account just for Church & Trellis,
   not the personal Gmail; the presentation and other Church & Trellis items move to it too. Everything below waits for it.
 - ⬜ **002** – a trial page proving the automatic steps work from a browser (needs 001).

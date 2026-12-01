@@ -23,7 +23,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(docs[key].memberIds.includes('p14') && docs[key].leaderIds.includes('p14'), 'someone is added and made its group leader');
   check(JSON.stringify((docs['lifeLeaders/all'] || {}).ids) === '["p14"]', 'the leaders of Midweek Groups are kept in a list, for the database rules');
-  check(!!docs['pickNames/p14'] && !docs['pickNames/p16'] && Object.keys(docs['pickNames/p14']).sort().join() === 'firstName,lastName,preferredName',
+  check(!!docs['pickNames/p14'] && !docs['pickNames/p16'] && Object.keys(docs['pickNames/p14']).filter(k => k !== '_at').sort().join() === 'firstName,lastName,preferredName',
     '…and every adult’s name is filled in for them (names only; no children)');
   // a youth group: children can be added; what was typed stays, so several people are added from the same list
   await s.go('life'); await s.page.fill('.cg-q[data-for="lg-' + gid + '"]', 'jacobs'); await s.page.waitForTimeout(400);

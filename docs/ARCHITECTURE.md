@@ -435,6 +435,24 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - The demo works offline as it always did (saved in the browser).
 - Tests: `tests/app/offline.js` (the other parts block the service worker).
 
+
+## Download only what changed (roadmap 032 – 0.128.2)
+- **Why:** the free Spark plan allows 50,000 records read a day. Firestore resumes a live list cheaply only within about 30 minutes;
+  after that every list is sent (and charged) in full again. Measured on each device under About → Speed check.
+- **The change time:** every record of the big lists (`GONE_LISTS` in `js/store.js`: people, details, directory, names, pickNames,
+  contacts, families, consents, skills, assignments, guardians, officeNotes, teams, positions, services, groups, messages, blockouts,
+  away) carries `_at`, the server's time of its last change (`stamped()`; `firestore.rules okAt()` accepts only `request.time`).
+  The screens never see it (`plain()`, `fromSnap()`). Deleting such a record also writes `gone/{list}~{id}` = `{ c, id, _at }` in
+  the same batch (`delDoc()`; the rules accept it only once the record no longer exists). Administrators' apps give older records
+  their `_at` (`stampOld`, at most 2,500 a day) and clear `gone/` after 90 days (`goneTidy`).
+- **Opening:** a whole list (`plan()` marks it `whole`) that this device loaded before – same sign-in, person, role and Pastor
+  ticks, within 3 days, not "View as", not a shared computer, online – comes from Firestore's own copy on the device
+  (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 1 minute)`; `gone/` since then is read once.
+  What this device knows per list (newest `_at`, how many records, deleted ids) is kept in `localStorage`
+  (`church_hub_sync:<email>:<person>:<role>:<ticks>`), wiped with the offline copy. Anything odd → the whole list as before
+  (`startFull`): too few or too many records, records without `_at`, an error, every 3 days.
+- **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.
+  Tests: `tests/app/changes.js`, `tests/rules.test.mjs` ("Download only what changed"), `tests/fake-firebase.js` (`GONE_LISTS`).
 ## Phone apps and prompts
 `phoneApp()` in `js/app.js` = the Android app or a home-screen app (`navigator.standalone` / display-mode standalone): starts
 on Me and signs in by pasting the email link. `prompts()` adds to Home and My details: *Add a photo of yourself* (phone apps,

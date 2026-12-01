@@ -110,6 +110,7 @@
       rows.push(['Re-downloads after a long break', rd.wakes ? rd.wakes + ' – each time this device was asleep or offline for more than 30 minutes, every list was sent again' : 'none since this page opened']);
       var held = rd.lists || {}, heldBig = Object.keys(held).sort(function (a, b) { return held[b] - held[a]; }).slice(0, 10).map(function (k) { return k + ' ' + n(held[k]); }).join(' · ');
       if (heldBig) rows.push(['Lists kept up to date now', heldBig]);
+      rows.push(['Lists that download only what changed', (rd.changedOnly || []).length ? rd.changedOnly.join(' · ') : (rd.stamps ? 'none yet – each list does after one full load (Administrators’ apps first add a change time to older records, a few thousand a day)' : 'not yet – the database rules need publishing again (roadmap 032)')]);
     }
     var mk = st.marks || {}, tl = [['app code ready', sp.appJs], ['Firebase loaded', mk.sdk], ['signed in', mk.signedIn], ['offline copy open', mk.copyOpen], ['copy checked', mk.copyChecked], ['access known', mk.accessKnown], ['records loaded', mk.ready]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sec(x[1]); }).join(' → ');
     if (tl) rows.push(['Timeline (seconds after opening)', tl]);

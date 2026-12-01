@@ -56,8 +56,16 @@
 .pc-err { margin: 6px 0 0; padding: 0; font-weight: 600; color: #B3261E; }
 .pc-err:empty { display: none; }
 .pc-err[role="status"] { padding: 8px 12px; border-radius: 10px; background: #FDE7E4; }
-.pc-users { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; max-height: 190px; overflow: auto; }
-.pc-check { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.pc-users { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 10px; margin: 0 0 12px; display: block; }
+.pc-users legend { padding: 0 6px; font-weight: 700; }
+.pc-users > small { display: block; margin: 0 0 8px; opacity: .75; }
+.pc-check { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 4px 0; text-align: left; font-weight: 500; }
+.pc-check input[type=checkbox] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.pc-users .pc-filter { width: 100%; min-height: 38px; margin: 0 0 6px; padding: 7px 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; background: var(--surface); }
+.pc-people { max-height: 210px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); column-gap: 14px; }
+.pc-person { padding: 5px 4px; border-radius: 8px; cursor: pointer; }
+.pc-person:hover { background: var(--surface-2); }
+.pc-person:has(input:checked) span { font-weight: 700; }
 .pc-cols { display: flex; gap: 10px; flex-wrap: wrap; }
 .pc-col { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; background: var(--c); cursor: pointer; }
 .pc-col.on { border-color: var(--ink); }

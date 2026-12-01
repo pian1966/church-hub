@@ -347,13 +347,23 @@
     return S.find('people', function (p) { return p.active !== false && !p.binnedAt && !p.mergedInto && STAFF.indexOf(p.appRole || 'member') >= 0; })
       .sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
   }
+  if (typeof document !== 'undefined') document.addEventListener('input', function (ev) {
+    var f = ev.target; if (!f.classList || !f.classList.contains('pc-filter')) return;
+    var q = f.value.trim(); f.parentNode.querySelectorAll('.pc-person').forEach(function (l) { l.hidden = !!q && !H.matches(l.textContent, q) && !l.querySelector('input').checked; });
+  });
+  /** A short list of people to tick, the ones already chosen first, with a box to narrow it when it is long. */
+  function peopleChecks(cls, chosen) {
+    var ps = staff().slice().sort(function (a, b) { return (chosen.indexOf(b.id) >= 0) - (chosen.indexOf(a.id) >= 0); });
+    return (ps.length > 8 ? '<input type="search" class="pc-filter" data-for="' + cls + '" placeholder="' + esc(T('Type part of a name to narrow the list')) + '" aria-label="' + esc(T('Type part of a name to narrow the list')) + '" autocomplete="off">' : '') +
+      '<div class="pc-people">' + ps.map(function (p) {
+        return '<label class="pc-check pc-person"><input type="checkbox" class="' + cls + '" value="' + esc(p.id) + '"' + (chosen.indexOf(p.id) >= 0 ? ' checked' : '') + '>' + H.avatar(p, 26) + '<span>' + esc(H.name(p)) + '</span></label>'; }).join('') + '</div>';
+  }
   function tinForm(id) {
     var t = id ? S.get('pettyTins', id) : null, kind = t ? t.kind : 'shared', col = t && t.colour || COLOURS[0], users = t ? t.users || [] : [];
     H.modal(H.dialogHead(t ? T('Change this tin') : T('Make a tin')) + '<div class="dlg-body pc-form">' + offlineNote() +
       '<label class="field req">' + T('Name') + '<input id="pt-name" maxlength="60" value="' + esc(t ? t.name : '') + '" placeholder="' + esc(T('The office tin')) + '"></label>' +
       '<label class="field">' + T('Kept by') + '<select id="pt-kind" data-plain><option value="shared"' + (kind === 'shared' ? ' selected' : '') + '>' + T('Several people (shared)') + '</option><option value="personal"' + (kind === 'personal' ? ' selected' : '') + '>' + T('One person (personal)') + '</option></select></label>' +
-      '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + '</legend>' + staff().map(function (p) {
-        return '<label class="pc-check"><input type="checkbox" class="pt-user" value="' + esc(p.id) + '"' + (users.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(H.name(p)) + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + '</legend>' + peopleChecks('pt-user', users) + '</fieldset>' +
       '<label class="field">' + T('The usual amount in the tin') + '<input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></label>' +
       '<label class="field">' + T('Say it is running low under') + '<input id="pt-low" inputmode="decimal" value="' + (t && t.low ? esc(String(t.low / 100)) : '') + '" placeholder="0.00"></label>' +
       '<div class="field"><span>' + T('Colour') + '</span><div class="pc-cols" id="pt-cols" data-c="' + esc(col) + '">' + COLOURS.map(function (c) {
@@ -376,10 +386,9 @@
 
   /* ---------- settings (Administrators and the Rector) ---------- */
   function settingsDialog() {
-    var st = S.settings() || {}, ks = P.keepers(st), ps = staff();
+    var st = S.settings() || {}, ks = P.keepers(st);
     H.modal(H.dialogHead(T('Petty cash settings')) + '<div class="dlg-body pc-form">' + offlineNote() +
-      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the tins up and pays people back.') + '</small>' + ps.map(function (p) {
-        return '<label class="pc-check"><input type="checkbox" class="ps-keeper" value="' + esc(p.id) + '"' + (ks.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(H.name(p)) + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the tins up and pays people back.') + '</small>' + peopleChecks('ps-keeper', ks) + '</fieldset>' +
       '<label class="field">' + T('A second approver is needed over') + '<input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
       '<label class="pc-check"><input type="checkbox" id="ps-self"' + (st.pettySelfApprove === true ? ' checked' : '') + '> ' + T('People may approve their own spends') + '</label>' +
       '<small>' + T('Off: someone else always approves. On: a Keeper’s own spend up to the amount above can be approved by themselves. Over it, someone else always must.') + '</small>' +

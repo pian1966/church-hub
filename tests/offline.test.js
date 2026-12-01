@@ -8,6 +8,12 @@ ok(Offline.mayWait('assignments', { personId: 'x' }, 'me') && Offline.mayWait('m
   && Offline.mayWait('blockouts', {}, 'me') && Offline.mayWait('eventSignups', {}, 'me'), 'roster replies, messages, leave requests, away dates, event sign-ups');
 ok(Offline.mayWait('people', { id: 'me' }, 'me') && !Offline.mayWait('people', { id: 'someone' }, 'me'), 'your own details, not someone else’s (that is stage 2)');
 ok(Offline.mayWait('people', { id: 'spouse' }, ['me', 'spouse']), 'or someone sharing your sign-in');
+ok(Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'draft' }, 'me') && Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'cash-out' }, 'me')
+  && Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'waiting' }, 'me'), 'petty cash: your own spend – a draft, cash taken, sent with its slip');
+ok(!Offline.mayWait('pettyEntries', { type: 'spend', by: 'someone', status: 'waiting' }, 'me') && !Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'approved' }, 'me')
+  && !Offline.mayWait('pettyEntries', { type: 'topup', by: 'me', status: 'approved' }, 'me') && !Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'voided' }, 'me')
+  && !Offline.mayWait('pettyTins', {}, 'me') && !Offline.mayWait('pettySlips', {}, 'me'),
+  'but not someone else’s spend, an approval, a top-up, a void or a tin: those need a connection');
 ok(!Offline.mayWait('families', {}, 'me') && !Offline.mayWait('services', {}, 'me') && !Offline.mayWait('settings', {}, 'me') && !Offline.mayWait('archive', {}, 'me'),
   'not households, services, settings or the Archive yet');
 ok(Offline.what('assignments/a1') === 'A roster turn' && Offline.what('people/p1') === 'Your details', 'each says what it is about');

@@ -118,6 +118,11 @@ ok(f.cash === 200000 - 27550 - 15000 && f.matches, 'cash in the tin: top-up less
 ok(f.waiting.count === 1 && f.waiting.total === 27550, 'waiting for approval: one, R275.50');
 ok(f.owed.count === 1 && f.owed.total === 12000 && f.slipToAdd === 1 && !f.low, 'owed R120 to someone who paid; one slip to add; not low');
 ok(Petty.figures(Object.assign({}, tin, { cash: 5 }), es).matches === false, 'a running total that doesn’t match its entries is noticed');
+ok(Petty.figures(Object.assign({}, tin, { cash: 90000 }), es.slice(1, 2)).cash === 90000, 'someone who sees only their own spends on a shared tin is shown the tin’s real total, not the sum of theirs');
+const draftW = Object.assign({}, noSlip, { status: 'draft', taken: 0 }), outW = Object.assign({}, draftW, { status: 'cash-out', taken: 5000, amount: 5000 });
+ok(Petty.pendingFor([{ before: null, mine: outW }, { before: draftW, mine: Object.assign({}, outW, { taken: 2000, amount: 2000 }) }, { before: null, mine: Object.assign({}, outW, { tin: 'other' }) }], outW.tin) === -7000,
+  'cash taken while offline already counts on the phone (only this tin’s)');
+ok(Petty.figures(Object.assign({}, tin, { cash: 90000 }), [], -7000).cash === 83000, 'and the tin card shows it');
 
 console.log('Church health');
 const E = (id, x) => Object.assign({ id, tin: 't1', type: 'spend', kind: 'paid', by: 'sam', date: '2026-12-01', amount: 10000, status: 'approved', keeperOk: 'kee' }, x);

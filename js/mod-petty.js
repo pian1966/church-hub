@@ -4,7 +4,7 @@
  * "who may approve" decisions are all in js/petty.js (Petty) and enforced by firestore.rules – this file only shows them.
  * Off until an Administrator switches it on (Settings → Apps). Routes: #/petty (the tins), #/petty/waiting (approvers),
  * #/petty/spends (the list of spends). Words: js/i18n/petty.js. The look: css/petty.css. POPIA: docs/POPIA.md "Petty cash".
- * Stage 2 (month end) and stage 3 (transfers, per-tin own-spend switch) are not built yet; spends need a connection for now. */
+ * Stage 2 (month end) and stage 3 (transfers, per-tin own-spend switch) are not built yet; offline, a person's own spend waits on their phone (Store.pettySave). */
 (function () {
   'use strict';
   var H = Hub, S = Store, P = Petty, T = I18n.t, TN = I18n.tn, esc = H.esc;
@@ -59,7 +59,7 @@
   }
   function list(es) { return '<ul class="pc-list">' + es.map(row).join('') + '</ul>'; }
   function card(t) {
-    var f = P.figures(t, entries()), u = me(), mineTin = u && (t.users || []).indexOf(u.id) >= 0, c = COLOURS.indexOf(t.colour) >= 0 ? t.colour : COLOURS[0];
+    var f = P.figures(t, entries(), S.pettyPending(t.id)), u = me(), mineTin = u && (t.users || []).indexOf(u.id) >= 0, c = COLOURS.indexOf(t.colour) >= 0 ? t.colour : COLOURS[0];
     return '<li class="pc-tin' + (f.low ? ' low' : '') + '" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
       '<p class="pc-big"><span>' + esc(money(f.cash)) + '</span> <small>' + T('Cash in the tin') + '</small></p>' +
       (f.low ? '<p class="pc-low">' + T('Running low') + '</p>' : '') +
@@ -98,7 +98,7 @@
     }
     if (mineList.length) html += '<section class="pc-need"><h2>' + T('Waiting for you') + '</h2>' + list(mineList) + '</section>';
     if (approver) {
-      var owed = ts.reduce(function (n, t) { return n + P.owed(entries(), t.id).total; }, 0), total = ts.reduce(function (n, t) { return n + P.cashIn(entries(), t.id); }, 0);
+      var owed = ts.reduce(function (n, t) { return n + P.owed(entries(), t.id).total; }, 0), total = ts.reduce(function (n, t) { return n + P.figures(t, entries(), S.pettyPending(t.id)).cash; }, 0);
       html += '<p class="pc-sum"><span>' + T('All tins together: {amount}', { amount: money(total) }) + '</span>' + (owed ? '<span>' + T('To pay back: {amount}', { amount: money(owed) }) + '</span>' : '') + '</p>';
     }
     return html + '<ul class="pc-tins">' + ts.map(card).join('') + '</ul>';
@@ -121,11 +121,17 @@
   function change(make, done, opts) {
     var x; try { x = make(); } catch (er) { showErr(er); return; }
     var run = function (below) {
-      S.pettySave(x, Object.assign({}, opts || {}, below ? { allowBelow: true } : {})).then(function () { H.closeModal(); H.render(); H.toast(T(done)); }, function (er) { showErr(er, function () { run(true); }); });
+      S.pettySave(x, Object.assign({}, opts || {}, below ? { allowBelow: true } : {})).then(function () { H.closeModal(); H.render(); H.toast(T(S.offline() ? 'Kept on your phone – it will be sent when you’re back online.' : done)); }, function (er) { showErr(er, function () { run(true); }); });
     };
     run(false);
   }
-  function offlineNote() { return S.offline() ? '<p class="pc-err" role="status">' + T('Spends need a connection for now. Fill this in when you are back online.') + '</p>' : ''; }
+  /** No signal: a spend of one's own is kept on the phone and sent later (Store.pettySave); everything else needs a connection. */
+  function noSignal() { return S.offline() && !S.savesOffline(); }
+  function offlineNote(spend) {
+    if (!S.offline()) return '';
+    return '<p class="pc-err pc-off" role="status">' + (spend && S.savesOffline() ? T('You’re offline: this spend is kept on your phone and sent when you’re back online.')
+      : spend ? T('Spends need a connection on a shared or public computer.') : T('This needs a connection. Please try again when you’re back online.')) + '</p>';
+  }
 
   /* ---------- the slip photo (made small on the phone before it is sent) ---------- */
   function shrink(file) {
@@ -163,7 +169,7 @@
     var tinList = us.some(function (t) { return t.id === e.tin; }) ? us : us.concat([tinOf(e.tin)]);
     var title = e.status === 'cash-out' ? T('Add the slip') : e.status === 'sent-back' ? T('Sent back to you') : T('Record a spend');
     H.modal(H.dialogHead(title, e.status === 'cash-out' ? T('You took {amount} from the tin. Add the slip and what it really cost.', { amount: money(e.taken) }) : T('Saved by itself as you go – no Save button.')) +
-      '<div class="dlg-body pc-form">' + offlineNote() +
+      '<div class="dlg-body pc-form">' + offlineNote(true) +
       (e.status === 'sent-back' && e.backNote ? '<p class="pc-back"><b>' + T('Please fix:') + '</b> ' + esc(e.backNote) + '</p>' : '') +
       (tinList.length > 1 ? '<label class="field req">' + T('Which tin?') + '<select id="pc-tin" class="pc-f"' + (isNew ? '' : ' disabled') + '>' + tinList.map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (t.id === e.tin ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="pc-tin" value="' + esc(e.tin) + '">') +
@@ -211,8 +217,8 @@
     if (!formOpen()) return;
     var e = readForm(), send = document.getElementById('pc-send'), co = document.getElementById('pc-cashout'), over = document.getElementById('pc-over');
     var kindOk = !!form.kind || e.status !== 'draft';
-    if (send) send.disabled = S.offline() || !(kindOk && e.amount > 0 && e.what && hasSlip());
-    if (co) { co.hidden = !(e.status === 'draft' && form.kind === 'cash'); co.disabled = S.offline() || !(e.amount > 0); }
+    if (send) send.disabled = noSignal() || !(kindOk && e.amount > 0 && e.what && hasSlip());
+    if (co) { co.hidden = !(e.status === 'draft' && form.kind === 'cash'); co.disabled = noSignal() || !(e.amount > 0); }
     if (over) over.hidden = !(e.amount > P.level(S.settings()));
   }
   function pickKind(k, quiet) {
@@ -229,7 +235,7 @@
     refresh(); if (!quiet) autosave();
   }
   function autosave() {
-    if (!formOpen() || !form.kind && form.e.status === 'draft' || S.offline()) return;
+    if (!formOpen() || !form.kind && form.e.status === 'draft' || noSignal()) return;
     readForm();
     if (!form.e.what && !form.e.amount && !hasSlip() && !form.saved) return;
     form.chain = form.chain.then(function () {
@@ -237,7 +243,7 @@
       var slip = form.pendingSlip; form.pendingSlip = '';
       return S.pettySave(form.e, slip ? { slip: slip } : {}).then(function (saved) {
         form.e = saved; form.saved = true;
-        var el = document.getElementById('pc-saved'); if (el) el.textContent = T('Draft saved');
+        var el = document.getElementById('pc-saved'); if (el) el.textContent = T(S.offline() ? 'Draft kept on your phone' : 'Draft saved');
         var th = document.getElementById('pc-throw'); if (th) th.hidden = false;
         var err = document.getElementById('pc-err'); if (err) err.textContent = '';
       }, function (x) { if (slip && !form.pendingSlip) form.pendingSlip = slip; showErr(x); });
@@ -347,13 +353,23 @@
     return S.find('people', function (p) { return p.active !== false && !p.binnedAt && !p.mergedInto && STAFF.indexOf(p.appRole || 'member') >= 0; })
       .sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
   }
+  if (typeof document !== 'undefined') document.addEventListener('input', function (ev) {
+    var f = ev.target; if (!f.classList || !f.classList.contains('pc-filter')) return;
+    var q = f.value.trim(); f.parentNode.querySelectorAll('.pc-person').forEach(function (l) { l.hidden = !!q && !H.matches(l.textContent, q) && !l.querySelector('input').checked; });
+  });
+  /** A short list of people to tick, the ones already chosen first, with a box to narrow it when it is long. */
+  function peopleChecks(cls, chosen) {
+    var ps = staff().slice().sort(function (a, b) { return (chosen.indexOf(b.id) >= 0) - (chosen.indexOf(a.id) >= 0); });
+    return (ps.length > 8 ? '<input type="search" class="pc-filter" data-for="' + cls + '" placeholder="' + esc(T('Type part of a name to narrow the list')) + '" aria-label="' + esc(T('Type part of a name to narrow the list')) + '" autocomplete="off">' : '') +
+      '<div class="pc-people">' + ps.map(function (p) {
+        return '<label class="pc-check pc-person"><input type="checkbox" class="' + cls + '" value="' + esc(p.id) + '"' + (chosen.indexOf(p.id) >= 0 ? ' checked' : '') + '>' + H.avatar(p, 26) + '<span>' + esc(H.name(p)) + '</span></label>'; }).join('') + '</div>';
+  }
   function tinForm(id) {
     var t = id ? S.get('pettyTins', id) : null, kind = t ? t.kind : 'shared', col = t && t.colour || COLOURS[0], users = t ? t.users || [] : [];
     H.modal(H.dialogHead(t ? T('Change this tin') : T('Make a tin')) + '<div class="dlg-body pc-form">' + offlineNote() +
       '<label class="field req">' + T('Name') + '<input id="pt-name" maxlength="60" value="' + esc(t ? t.name : '') + '" placeholder="' + esc(T('The office tin')) + '"></label>' +
       '<label class="field">' + T('Kept by') + '<select id="pt-kind" data-plain><option value="shared"' + (kind === 'shared' ? ' selected' : '') + '>' + T('Several people (shared)') + '</option><option value="personal"' + (kind === 'personal' ? ' selected' : '') + '>' + T('One person (personal)') + '</option></select></label>' +
-      '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + '</legend>' + staff().map(function (p) {
-        return '<label class="pc-check"><input type="checkbox" class="pt-user" value="' + esc(p.id) + '"' + (users.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(H.name(p)) + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + '</legend>' + peopleChecks('pt-user', users) + '</fieldset>' +
       '<label class="field">' + T('The usual amount in the tin') + '<input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></label>' +
       '<label class="field">' + T('Say it is running low under') + '<input id="pt-low" inputmode="decimal" value="' + (t && t.low ? esc(String(t.low / 100)) : '') + '" placeholder="0.00"></label>' +
       '<div class="field"><span>' + T('Colour') + '</span><div class="pc-cols" id="pt-cols" data-c="' + esc(col) + '">' + COLOURS.map(function (c) {
@@ -376,10 +392,9 @@
 
   /* ---------- settings (Administrators and the Rector) ---------- */
   function settingsDialog() {
-    var st = S.settings() || {}, ks = P.keepers(st), ps = staff();
+    var st = S.settings() || {}, ks = P.keepers(st);
     H.modal(H.dialogHead(T('Petty cash settings')) + '<div class="dlg-body pc-form">' + offlineNote() +
-      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the tins up and pays people back.') + '</small>' + ps.map(function (p) {
-        return '<label class="pc-check"><input type="checkbox" class="ps-keeper" value="' + esc(p.id) + '"' + (ks.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(H.name(p)) + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the tins up and pays people back.') + '</small>' + peopleChecks('ps-keeper', ks) + '</fieldset>' +
       '<label class="field">' + T('A second approver is needed over') + '<input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
       '<label class="pc-check"><input type="checkbox" id="ps-self"' + (st.pettySelfApprove === true ? ' checked' : '') + '> ' + T('People may approve their own spends') + '</label>' +
       '<small>' + T('Off: someone else always approves. On: a Keeper’s own spend up to the amount above can be approved by themselves. Over it, someone else always must.') + '</small>' +

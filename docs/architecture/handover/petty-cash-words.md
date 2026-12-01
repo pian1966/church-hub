@@ -37,3 +37,14 @@ They are plain English in `js/petty.js` (a pure file). The screens show them wit
 - There is only {amount} in this tin.  (today `js/petty.js` writes the amount into the sentence; change it to pass `{amount}` when the screen translates it)
 
 And from `js/store.js`: "The photo is too big. Please take it again.", "This tin no longer exists.", "Only a draft can be thrown away."
+
+## Added with offline spends (0.129.0, Opus)
+- A petty cash spend (`js/i18n/common.js` – what a waiting change is about)
+- Someone else changed this spend while you were offline.
+- You’re offline: this spend is kept on your phone and sent when you’re back online.
+- Spends need a connection on a shared or public computer.
+- This needs a connection. Please try again when you’re back online.
+- Kept on your phone – it will be sent when you’re back online.
+- Draft kept on your phone
+- Petty cash now works without a signal: … (NEWS, `js/i18n/tips.js`)
+Removed: "Spends need a connection for now. Fill this in when you are back online."

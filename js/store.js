@@ -673,6 +673,7 @@ var Store = (function () {
         .then(function () { sending = false; outTell(); if (ready) rebuildSoon(true); });
     }
     function sendOne(x) {
+      if (x.petty) return pettySend(x);
       var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
         : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
@@ -2131,13 +2132,16 @@ var Store = (function () {
      * one transaction – it reads the tin as the database holds it now, so two people spending from one tin at once can't
      * overwrite each other's total (the rules refuse a total that doesn't add up). isNew: the entry isn't in the database yet.
      */
-    function pettySave(id, entry, isNew, slip, allowBelow) {
+    // expect (a spend sent from the waiting list): the status it had when the person changed it offline ('' for a new one) –
+    // if someone has changed it since (voided it, marked its slip lost), nothing is saved and the person is told.
+    function pettySave(id, entry, isNew, slip, allowBelow, expect) {
       lastWrite = Date.now(); stats.writes++;
       var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin);
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef)]).then(function (got) {
-          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw new Error('This tin no longer exists.');
+          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This tin no longer exists.');
           var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
+          if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
           var move = Petty.tinMove(tin, prev, next, id, allowBelow);
           next.step = move ? move.steps : (prev ? prev.step || 0 : 0);
           if (move && move.cash < 0) next.belowZero = true;
@@ -2157,12 +2161,48 @@ var Store = (function () {
       f.selfApprove = typeof d.selfApprove === 'boolean' ? d.selfApprove : fb.firestore.FieldValue.delete();
       return ref.update(f);
     }
-    function pettySlipGet(id) { return doc('pettySlips/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function pettySlipGet(id) { var w = pettyWaiting(id); if (w && w.slip) return Promise.resolve(w.slip); return doc('pettySlips/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     function pettyDraftDelete(id, hadSlip) {
       lastWrite = Date.now(); var b = fs.batch();
       if (hadSlip) b.delete(doc('pettySlips/' + id));
       b.delete(doc('pettyEntries/' + id));
       return b.commit();
+    }
+    function pettyFail(msg) { var e = new Error(msg); e.petty = true; return e; }
+    /* A petty cash spend made offline (Offline.mayWait 'pettyEntries'): it waits on this device as a whole – the entry and its
+     * slip photo – and is saved with pettySave when back online, so the tin's total is worked out from the database as it is
+     * then (one transaction). Waiting items: { path, petty: true, before, mine, slip, at } (mine null: a draft thrown away). */
+    function pettyWaiting(id) { var p = 'pettyEntries/' + id; return outbox.filter(function (x) { return x.path === p; })[0] || null; }
+    /** What the person's waiting spends do to a tin's cash (Petty.pendingFor), so the tin card shows it at once. */
+    function pettyPending(tinId) { return Petty.pendingFor(outbox.filter(function (x) { return x.petty; }), tinId); }
+    function pettyQueue(id, entry, slip) {
+      var path = 'pettyEntries/' + id, was = pettyWaiting(id), mine = clean(entry);
+      var before = was ? was.before : known(path), tin = get('pettyTins', mine.tin);
+      if (!tin) return Promise.reject(pettyFail('This tin no longer exists.'));
+      try {   // the same sum the database will do, on what this phone knows (the tin's total and what is already waiting)
+        Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
+      } catch (x) { return Promise.reject(x); }
+      var item = { path: path, petty: true, before: before === undefined ? null : before, mine: mine, slip: slip || (was && was.slip) || '', at: was ? was.at : now(), tries: 0 };
+      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([item]);
+      local[path] = mine; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve(mine);
+    }
+    function pettyQueueDelete(id, hadSlip) {
+      var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : known(path);
+      outbox = outbox.filter(function (x) { return x.path !== path; });
+      if (before) outbox.push({ path: path, petty: true, before: before, mine: null, slip: '', hadSlip: !!hadSlip || !!before.slipAt, at: now(), tries: 0 });
+      local[path] = null; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve();
+    }
+    function pettySend(x) {
+      var id = x.path.split('/')[1], done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      var go = x.mine === null ? pettyDraftDelete(id, x.hadSlip) : pettySave(id, x.mine, !x.before, x.slip, false, x.before ? x.before.status : '');   // made offline: new (reading a record that isn't there yet is refused)
+      return go.then(done, function (e) {
+        if (e && e.petty) { delete local[x.path]; x.error = 'failed'; x.reason = e.message; x.clash = false; outSave(); return null; }
+        return refused(x, e);
+      });
     }
     function picsGet(id) { return doc('marketPhotos/' + id).get().then(function (s) { return s.exists ? (s.data().data || []) : []; }, function () { return []; }); }
     function picsSet(id, list) { return list && list.length ? write('marketPhotos/' + id, { data: list, updatedAt: now() }) : del('marketPhotos/' + id); }
@@ -2280,7 +2320,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -2338,7 +2378,7 @@ var Store = (function () {
     /** Can changes wait on this device while offline? (Not on a shared or public computer, not in the demo.) */
     savesOffline: function () { return LIVE && !Live.sharedComputer(); },
     /** The changes waiting to send: [{ path, what, at, error ('not-allowed' | 'failed'), clash }] (the person's own, on this device). */
-    waiting: function () { return LIVE ? Live.outbox().map(function (x) { return { path: x.path, what: Offline.what(x.path), at: x.at, error: x.error || '', clash: !!x.clash }; }) : []; },
+    waiting: function () { return LIVE ? Live.outbox().map(function (x) { return { path: x.path, what: Offline.what(x.path), at: x.at, error: x.error || '', reason: x.reason || '', clash: !!x.clash }; }) : []; },
     onWaiting: function (fn) { if (LIVE) Live.onOut(fn); },
     /** Two people changed the same box: fn({ what, at, clashes: [{ key, mine, theirs }] }, answer) – answer({ key: 'mine' | 'theirs' }). */
     onClash: function (fn) { if (LIVE) Live.onClash(fn); },
@@ -2475,7 +2515,9 @@ var Store = (function () {
      */
     pettySave: function (entry, opts) {
       opts = opts || {};
-      if (blocked()) return Promise.reject(new Error('view only'));
+      // Offline, a spender's own spend (a draft, cash taken, sent with its slip) waits on the phone; anything else needs a connection
+      var was = entry.id ? get('pettyEntries', entry.id) : null;
+      if (was && ['draft', 'cash-out', 'sent-back'].indexOf(was.status) < 0 ? blocked() : blocked('pettyEntries', entry)) return Promise.reject(new Error('view only'));
       var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id);
       if (!e.id) e.id = uid('pc');
       e.updatedAt = now(); if (isNew) e.createdAt = e.createdAt || now();
@@ -2487,6 +2529,7 @@ var Store = (function () {
         if (!LIVE && opts.slip) demoFiles['petty:' + e.id] = opts.slip;
         save(); changed(); return o;
       };
+      if (LIVE && offline()) return Live.pettyQueue(e.id, e, opts.slip || '').then(done);
       // Live: the tin's new total comes back from the database by itself (its listener)
       if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
       try {   // the demo: the same sums on this browser's copy
@@ -2509,6 +2552,8 @@ var Store = (function () {
       save(); changed();
       return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this tin'); throw x; }) : Promise.resolve(t);
     },
+    /** What this person's spends waiting on the phone will do to a tin's cash (0 when nothing waits). */
+    pettyPending: function (tinId) { return LIVE ? Live.pettyPending(tinId) : 0; },
     /** A spend's slip photo (a data: address), fetched only when it is opened; '' when there is none or it may not be seen. */
     pettySlip: function (id) {
       if (LIVE) return Live.pettySlipGet(id);
@@ -2516,10 +2561,12 @@ var Store = (function () {
     },
     /** Throw away one's own draft (and its photo). Anything sent for approval is never deleted – it is voided instead. */
     pettyDeleteDraft: function (id) {
-      if (blocked()) return Promise.reject(new Error('view only'));
-      var e = get('pettyEntries', id); if (!e || e.status !== 'draft') return Promise.reject(new Error('Only a draft can be thrown away.'));
+      var e = get('pettyEntries', id);
+      if (blocked('pettyEntries', e)) return Promise.reject(new Error('view only'));
+      if (!e || e.status !== 'draft') return Promise.reject(new Error('Only a draft can be thrown away.'));
       db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== id; }); delete demoFiles['petty:' + id];
       save(); changed();
+      if (LIVE && offline()) return Live.pettyQueueDelete(id, !!e.slipAt);
       return LIVE ? Live.pettyDraftDelete(id, !!e.slipAt) : Promise.resolve();
     },
     /** A Marketplace listing's photos (small JPEGs as data: addresses), fetched only when it is opened. [] when there are none. */

@@ -95,3 +95,13 @@ Also asked: Is petty cash private?
 
 Staff see only the tins they may spend from and their own spends. The Keepers, Administrators and Council members see every tin and
 spend. Members and attendees see nothing. Slip photos can be seen only by people who may see that spend.
+
+## Can I record a spend without the internet?
+For: Administrators, Pastors, Roster coordinators, Children's ministry
+Also asked: Offline. No signal. My spend is waiting to send.
+
+Yes, on your own phone or computer. Fill it in as usual, photo and all, and tap **Send for approval** (or **I have the cash – slip to
+follow**): it says **Kept on your phone – it will be sent when you're back online.** The tin card already counts cash you took. Back
+online, it is sent by itself and the Keeper sees it. If it can't be sent – for example, the tin no longer has enough cash, or someone
+changed that spend meanwhile – the bar at the top says how many **couldn't be sent**; tap it to see why. Approving, paying back,
+top-ups and tins still need a connection. On a shared or public computer spends always need a connection.

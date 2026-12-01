@@ -358,13 +358,25 @@ async function biggerPages(page) {
   if (picked) await page.waitForTimeout(2500);
   return picked;
 }
-/** Marks the "next page" control (a link or a button; the next number if there is no "next") and says whether it found one. */
+/** Marks the "next page" control and says whether there is one. Elvanto's list says "1-20 of 52" with two arrow buttons (no words):
+ *  the last button beside that count is "next" (none left once the count reaches the total). Other lists: a link or button that says
+ *  next / › / », or the next page number. */
 async function markNext(page, nextNumber) {
   return page.evaluate((nn) => {
     document.querySelectorAll('[data-robot-next]').forEach(e => e.removeAttribute('data-robot-next'));
     const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
     const off = (e) => { for (let x = e, i = 0; x && i < 3; x = x.parentElement, i++) if (/(^|\s)disabled(\s|$)/.test(x.className || '') || x.getAttribute('aria-disabled') === 'true' || x.disabled) return true; return false; };
     const text = (e) => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim();
+    const count = [...document.querySelectorAll('span, div, p, label, small')].filter(e => vis(e) && !e.children.length && /^\d+\s*[-–]\s*\d+\s+of\s+\d+$/i.test((e.innerText || '').trim()))[0];
+    if (count) {
+      const m = /(\d+)\s*[-–]\s*(\d+)\s+of\s+(\d+)/i.exec(count.innerText);
+      if (+m[2] >= +m[3]) return false;   // the last row is on this page
+      for (let box = count.parentElement, i = 0; box && i < 3; box = box.parentElement, i++) {
+        const btns = [...box.querySelectorAll('a, button')].filter(vis).filter(e => !/^(switch|export|add)/i.test(text(e)) && !/^\d+$/.test(text(e)));
+        if (btns.length >= 2) { const last = btns[btns.length - 1]; if (off(last)) return false; last.setAttribute('data-robot-next', '1'); return true; }
+      }
+    }
+    document.querySelectorAll('[data-robot-next]').forEach(e => e.removeAttribute('data-robot-next'));
     const inPager = (e) => !!e.closest('[class*=pagin], [id*=pagin], nav, .dataTables_paginate');
     const all = [...document.querySelectorAll('a, button, li > span')].filter(e => vis(e) && !off(e));
     const next = all.find(e => e.getAttribute('rel') === 'next') || all.find(e => /^(next|next page|›|»|>|next ›|next »|next →)$/i.test(text(e)) || /^next/i.test(e.getAttribute('aria-label') || ''))
@@ -376,6 +388,10 @@ async function markNext(page, nextNumber) {
 async function readUnavailable(page, base) {
   if (!page) return { rows: JSON.parse(process.env.FAKE_ROWS || '[]'), pages: 1 };
   await openList(page, base);
+  return readPages(page);
+}
+/** Every page of the list that is open: more rows per page if offered, then "next" until the last page. */
+async function readPages(page) {
   const bigger = await biggerPages(page);
   const rows = []; let pages = 0, last = '';
   try { for (; pages < 40; pages++) {
@@ -386,7 +402,11 @@ async function readUnavailable(page, base) {
     if (!(await markNext(page, pages + 2))) break;
     const before = page.url();
     await Promise.all([page.waitForLoadState('domcontentloaded').catch(() => {}), page.click('[data-robot-next]').catch(() => {})]);
-    await page.waitForTimeout(1500);
+    for (let w = 0; w < 8; w++) {   // the list is loaded without a new address: wait until its rows change
+      await page.waitForTimeout(800);
+      const now = await page.$$eval('tr', trs => trs.slice(0, 6).map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText)).filter(c => c.length)).catch(() => []);
+      if (JSON.stringify(now.slice(0, 3)) !== last) break;
+    }
     if (page.url() !== before) await page.waitForLoadState('domcontentloaded').catch(() => {});
   } } catch (e) { log('Couldn’t turn to the next page:', String(e.message || e).slice(0, 80).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); }   // what was read so far is kept
   if (pages <= 1 && rows.length >= 10) {   // 10 or more rows on one page: more may be hidden – say what the page offers (structure only)
@@ -493,4 +513,4 @@ if (require.main === module) main().catch(e => {
   if (e && e.quota) { console.log(QUOTA); if (MODE === 'check') { out('jobs=0'); return; } process.exit(1); }
   console.log('Robot error:', String(e.message || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); process.exit(1);
 });
-module.exports = { fromValue, toValue, noteFor, datesIn, readRows };
+module.exports = { fromValue, toValue, noteFor, datesIn, readRows, readPages };

@@ -119,7 +119,34 @@ var Offline = (function () {
     return ats.length ? Math.floor((Date.parse(String(today).slice(0, 10)) - Date.parse(ats[0].slice(0, 10))) / 86400000) : 0;
   }
 
+  /**
+   * About → Speed check: how many reads Firebase charged for one answer to a list this device is listening to (an estimate).
+   *   a:    { cache: the answer came from this device's own copy (metadata.fromCache), docs: records in it,
+   *           changes: for each changed record, whether it is this device's own unsent change (docChanges → doc.metadata.hasPendingWrites),
+   *                    or null for a single document, pending: that document is this device's own unsent change }
+   *   st:   this list's memory ({} for a new listener).  full: Firebase sends the whole list when it starts listening (this
+   *         device was away more than 30 minutes).  now: the time in ms.
+   * Firebase charges a whole list once when a listener starts after a long break, however it reaches the screen. With an offline
+   * copy the screen first gets the copy (free) and then the database's answer, which lists every record that differs from the copy
+   * – after records were re-stamped, every record. Counting both made lists look twice their size (1 Dec 2026: pickNames 2,034 of
+   * 1,017). So: the whole list once, at its first answer; the database's catching-up answer within 2 minutes after a copy is part
+   * of that; later, only records changed by the database (this device's own unsent changes and answers from the copy are free).
+   */
+  function cost(a, st, full, now) {
+    a = a || {};
+    if (!st.seen) {
+      st.seen = true;
+      if (!full) return 0;   // back within 30 minutes: Firebase resumes and sends only what changed (counted when it arrives)
+      if (a.cache) st.owe = now;
+      return Math.max(1, a.docs || 0);   // an empty list still costs one read
+    }
+    if (a.cache) return 0;
+    var n = a.changes ? a.changes.filter(function (mine) { return !mine; }).length : (a.pending ? 0 : 1);
+    if (st.owe) { var catching = now - st.owe < 120000; st.owe = 0; if (catching) return 0; }
+    return n;
+  }
+
   return { WAIT: WAIT, WHAT: WHAT, SKIP: SKIP, mayWait: mayWait, collectionOf: collectionOf, what: what,
-    same: same, changes: changes, merge: merge, resolve: resolve, add: add, oldestDays: oldestDays };
+    same: same, changes: changes, merge: merge, resolve: resolve, add: add, oldestDays: oldestDays, cost: cost };
 })();
 if (typeof module !== 'undefined') module.exports = Offline;

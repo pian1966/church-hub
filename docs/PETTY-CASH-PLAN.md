@@ -1,6 +1,7 @@
 # Plan: Petty cash – a simple tin system for staff
 
-Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"), nothing built yet. Asked for by the Rector on 27 Nov 2026. A module `petty`
+Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stage 1's rules and data are built
+(0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`); its screens are next (Sonnet).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).
@@ -108,3 +109,26 @@ photos; amounts in cents; building in three stages; records kept at least five y
 
 ## Out of scope
 Bank reconciliation, the church's main accounts, payroll, anything with real bank details.
+
+## Built so far (stage 1, data and rules – 1 Dec 2026, Opus)
+Choices made while building (the plan's open points):
+- **The running total:** each tin keeps `cash` (cents), `steps` and `lastEntry`. An entry that moves the cash must change the tin in the same
+  write, one step on and pointing at itself, by exactly what the entry does (`Petty.effect`); the rules allow no other change to it. No
+  server function (which would need Firebase's paid plan). `Store.pettySave` does it in a transaction, so two people spending from one tin
+  at once can't spoil the total; Church health also compares it with the sum of the entries.
+- **Approvals** are two fields: `keeperOk` (the first: a Keeper or Administrator who didn't spend it; the spender only where own-spend
+  approval is on and within the level; a lost slip only an Administrator) and `secondOk` (over the level: an Administrator or Council
+  member, neither the spender nor whoever gave `keeperOk`). Either may come first; the entry says approved exactly when complete.
+- **Who sees what:** Keepers, Administrators and Council members everything (the Treasurer is on the Council); the people who use a tin see
+  the tin and their own entries only – not each other's on a shared tin. Members and attendees nothing.
+- **Version history:** not used for petty cash. An entry can't be changed once it is sent, and it carries its own record (who recorded,
+  approved, sent back, voided, and why); tin changes and petty cash settings go to the audit log.
+- **Settings:** `pettyLevel` (cents, default 50000), `pettySelfApprove` (default off), `keepers.petty` – only Administrators and the Rector
+  change these; `pettyKeepYears` (default 5).
+- **Offline:** live Church & Trellis is view-only without signal (every part, by design – `blocked()` in `js/store.js`), so stage 1 does
+  the same: spends are recorded online. "Record offline and send later" (plan, "Offline and data-saving") would be a change to how the
+  whole app works offline; it needs a decision before it is built.
+- **Shared sign-ins:** Firestore allows 1000 rule steps for a whole write (the entry, its tin and its slip together), so the petty cash
+  rules look up the person once and act as the sign-in's main person only. Someone who shares an email address with their spouse
+  records and approves petty cash as the main person on that sign-in.
+- Not yet: transfers, adjustments, closing a month (stage 2–3); the rules refuse those entries until then.

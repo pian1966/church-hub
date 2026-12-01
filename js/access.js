@@ -115,7 +115,11 @@ var Access = (function () {
       defaults: function (st, people) {
         return people.filter(function (p) { return p.appRole === 'admin' || p.appRole === 'pastor'; }).map(function (p) { return p.id; })
           .concat(st.rosterExtra || []);
-      } }
+      } },
+    // Petty cash Keepers approve spends, top up tins and pay people back (docs/PETTY-CASH-PLAN.md). Decided 27 Nov 2026: the
+    // church secretary (settings.rosterExtra) to begin with; an Administrator changes or adds Keepers (settings.keepers.petty).
+    pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
+      defaults: function (st) { return (st.rosterExtra || []).slice(); } }
   };
   /** The people (ids) with a job in a part: chosen in Settings, or the defaults. people: active people only, as the caller sees them. */
   function jobHolders(job, part, settings, people) {
@@ -166,6 +170,16 @@ var Access = (function () {
         'prayer.view': { kinds: EVERYONE }
       },
       settings: [] },
+    // Petty cash (docs/PETTY-CASH-PLAN.md): stage 1 (the rules and data) is built, the screens are not yet – a placeholder until
+    // js/mod-petty.js is. Who uses a tin is chosen per tin (its users), so petty.use only opens the page; the Treasurer and
+    // Council see everything read-only through their Council membership (firestore.rules councilMember), not a kind of person.
+    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash tins for small spends, with slip photos, approvals and top-ups'), optIn: true, soon: true,
+      perms: {
+        'petty.use': { kinds: STAFF_ROLES.slice(), job: 'pettyKeepers' },
+        'petty.keep': { kinds: [], job: 'pettyKeepers' },
+        'petty.admin': { kinds: ['admin'] }   // lost slips, the second-approver level, own-spend approval, the Keepers (and the Rector)
+      },
+      settings: ['keepers.petty', 'pettyLevel', 'pettySelfApprove', 'pettyKeepYears'] },
     { id: 'support', name: TX('Subscription'), desc: TX('A coffee a month keeps Church & Trellis going'),
       perms: {
         // As before: Administrators, and Pastors with the "settings" tick

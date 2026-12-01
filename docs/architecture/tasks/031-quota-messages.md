@@ -4,6 +4,10 @@
 
 **Goal:** people are told what happened and what to do, instead of "Couldn't save this".
 
+**Status (1 Dec 2026, 0.127.1):** the data part is built by Opus – `resource-exhausted` / 429 recognised in `js/store.js`
+(`overQuota`, `QUOTA_MSG`, `quotaReset`, `quotaView`: opens from the device's copy, view-only) and in the robot's log. The screens and
+the translations are Sonnet's: `docs/architecture/handover/reads-quota-sonnet.md`. The email-link quota (step 2) is still to do.
+
 **Needs:** 011 merged (same file). Use the exact error codes recorded in `SPIKE-RESULTS.md` (question d).
 
 **Files:** `js/store.js` (`err()` ~191, `sendLink` ~348), `js/app.js` (sign-in screen), `js/i18n/common.js` + all

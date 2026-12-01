@@ -42,6 +42,7 @@ const srv = http.createServer((req, res) => {
       return b.email === 'robot@example.com' && b.password === 'secret' && u.searchParams.get('key') === 'test-key' ? send(200, { idToken: 'TOKEN' }) : send(400, { error: { message: 'INVALID_PASSWORD' } });
     }
     if (req.headers.authorization !== 'Bearer TOKEN') return send(403, { error: { message: 'PERMISSION_DENIED' } });
+    if (overQuota) return send(429, { error: { code: 429, message: 'Quota exceeded.', status: 'RESOURCE_EXHAUSTED' } });   // the free daily allowance used up
     const m = u.pathname.match(/\/documents\/?(.*)$/), p = m ? decodeURIComponent(m[1]) : '';
     if (u.pathname.endsWith(':runQuery')) {
       const rows = Object.keys(DB).filter(k => k.startsWith('elvantoSync/') && DB[k].data.status === 'Waiting').map(k => ({ document: docJSON(k) }));
@@ -60,6 +61,7 @@ const srv = http.createServer((req, res) => {
   });
 });
 
+let overQuota = false;
 function runRobot(mode, extraEnv) {
   const outFile = path.join(os.tmpdir(), 'robot-out-' + Date.now());
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'robot.js')], {
@@ -107,6 +109,13 @@ srv.listen(0, '127.0.0.1', async () => {
     changeDuringRun = () => { DB['elvantoSync/LA'].data.end = '2026-11-06'; DB['elvantoSync/LA'].updateTime = stamp(); };
     r = await runRobot('run');
     ok(DB['elvantoSync/LA'].data.status === 'Waiting' && DB['elvantoSync/LA'].data.end === '2026-11-06', 'its result isn’t written over the change – the entry stays waiting for the next run');
+    console.log('The free daily allowance used up (roadmap 031)');
+    reset(true); overQuota = true;
+    r = await runRobot('check');
+    ok(!r.err && /jobs=0/.test(r.out) && /free data allowance/.test(r.stdout) && /about 10:00/.test(r.stdout) && !/HTTP 429/.test(r.stdout), 'the 15-minute check says so in plain words and waits for the next run (no failure)');
+    r = await runRobot('read');
+    ok(!!r.err && /free data allowance/.test(r.stdout), 'the daily read of Elvanto’s dates says so plainly, and still shows as failed so it is noticed');
+    overQuota = false;
   } finally {
     fs.unlinkSync(cfgPath);
     srv.close();

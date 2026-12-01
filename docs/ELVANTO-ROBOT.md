@@ -67,7 +67,7 @@ robot finds Leave Manager's entry by its note ("Leave Manager ‹request ID›")
 ## Step 7 – Bring Elvanto's unavailable dates into Church & Trellis (until switch-over)
 1. In Church & Trellis, **Leave → Elvanto**: tick **Read Elvanto's unavailable dates every night** and **Save**.
 2. To try it now: GitHub → **Actions** → **Elvanto robot** → **Run workflow** → mode **read** → **Run workflow**. A green tick
-   after a few minutes means it read the list. (From then on it runs by itself at about 3am.)
+   after a few minutes means it read the list. (From then on it runs by itself every day at about 10:37, just after the free daily database allowance starts again.)
 3. In Church & Trellis, **Import → Unavailable dates from Elvanto**: each entry is matched to a person by name.
    - **Ready to add** – untick any you don't want.
    - **Choose who it is** – the name matches several people, or no one exactly: choose the person, or untick it.

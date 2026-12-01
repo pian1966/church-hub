@@ -210,11 +210,17 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 the setup tool for doing it by hand (`site/setup.html`); the domain **churchandtrellis.com** (registered through Cloudflare, 19 Nov 2026).
 
 **Next, in this order**
+- 🟡 **Urgent – the free database allowance (brought forward, 1 Dec 2026).** Church & Trellis used 3.4 million reads a day against
+  the free 50,000, so the robot and the app fail late each day. Done (0.127.1): the audit log and the books are fetched only when
+  opened; Speed check counts what each device downloads; plain-English quota message in the data layer and the robot; the robot's
+  daily Elvanto read moved to 10:37. Next: **031** the screens and words (Sonnet, `docs/architecture/handover/reads-quota-sonnet.md`);
+  then **032 download only what changed** – design written (task 032, "Proposed design"), waiting for the owner's yes because it
+  changes the rules and the shape of every record; and the consent summary on each person (`reads-quota-opus.md`, decision A).
 - ⬜ **001 – Church & Trellis's own Google account** (a person: the owner). A new Google account just for Church & Trellis,
   not the personal Gmail; the presentation and other Church & Trellis items move to it too. Everything below waits for it.
 - ⬜ **002** – a trial page proving the automatic steps work from a browser (needs 001).
 - ⬜ **The data-layer chain, one after another** (each from the merged one before; Senior): 013 per-church device keys →
-  012 rules versions → 011 the public card → 031 plain-English quota messages → 061 licence check → 032 download only what changed.
+  012 rules versions → 011 the public card → 061 licence check (031 and 032 were brought forward – see the first item).
   030 (measure reads per start) can run any time.
 - ⬜ **014** landing screen; **020/021** the setup helper (engine, then screen with Google sign-in); **022** "Update the database
   rules" button; **023** AI setup.

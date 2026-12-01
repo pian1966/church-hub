@@ -70,10 +70,18 @@
       (list.length ? '<div class="list">' + list.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(H.fmt(b.date, true) + ' · ' + b.what) + '</b><small>' + esc(T('People affected: {n}', { n: b.affected || '?' }) + ' · ' + T('Regulator told: {when}', { when: b.regulator || T('not yet') }) + ' · ' + T('People told: {when}', { when: b.told || T('not yet') })) + '</small></span></div>'; }).join('') + '</div>' : '<p class="empty">' + T('No incidents recorded.') + '</p>');
   }
 
-  function renderAudit() {
-    var list = S.list('audit').slice(0, 300);
+  /* The audit log is fetched only when this page opens, a page at a time (Store.auditLoad; it used to be 1,000 records on every
+   * sign-in). The demo has every entry: shown AUDIT_STEP at a time. Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md). */
+  var AUDIT_STEP = 150, auditShown = AUDIT_STEP, auditAsked = false, onAudit = false;
+  function renderAudit(fresh) {
+    var live = S.isLive(), loading = live && !S.auditLoaded();
+    // Each time the page is opened: the newest entries (what is already shown stays while they come)
+    if (live && (loading || fresh) && !auditAsked) { auditAsked = true; S.auditLoad(false).then(function () { auditAsked = false; if (/^#\/privacy\/audit/.test(location.hash)) H.render(); }, function () { auditAsked = false; }); }
+    var all = S.list('audit'), list = live ? all : all.slice(0, auditShown), more = live ? S.auditMore() : all.length > auditShown;
     return head() + tabs('audit') + '<p class="muted">' + T('Who did what, and when – including every view of pastoral and children’s medical notes.') + '</p>' +
-      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      (loading ? '<p class="muted" data-audit-loading>' + T('Loading…') + '</p>' :
+      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      (more ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="privacy:auditmore">' + T('Load more') + '</button></div>' : ''));
   }
 
   /** Delete someone's personal information, keeping only anonymous numbers (e.g. how many served). */
@@ -110,9 +118,14 @@
     },
     render: function (p) {
       if (!H.can('privacy.manage')) return '<p class="empty">' + T('Only Administrators can open Privacy.') + '</p>';
-      return p[0] === 'requests' ? renderRequests() : p[0] === 'retention' ? renderRetention() : p[0] === 'breaches' ? renderBreaches() : p[0] === 'audit' ? renderAudit() : renderOverview();
+      var opened = p[0] === 'audit' && !onAudit; onAudit = p[0] === 'audit';
+      return p[0] === 'requests' ? renderRequests() : p[0] === 'retention' ? renderRetention() : p[0] === 'breaches' ? renderBreaches() : p[0] === 'audit' ? renderAudit(opened) : renderOverview();
     },
     actions: {
+      auditmore: function (el) {
+        if (!S.isLive()) { auditShown += AUDIT_STEP; H.render(); return; }
+        el.disabled = true; S.auditLoad(true).then(function () { H.render(); }, function () { el.disabled = false; H.toast(T('That didn’t work. Check your internet connection and try again.'), true); });
+      },
       io: function () {
         var io = S.settings().informationOfficer;
         H.modal(H.dialogHead(law().officer, T('The person responsible for {law} at the church.', { law: law().short })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="io-n" value="' + esc(io.name) + '"></label><div class="two"><label class="field req">' + T('Email') + '<input id="io-e" type="email" value="' + esc(io.email) + '"></label><label class="field">' + T('Phone') + '<input id="io-p" value="' + esc(io.phone) + '"></label></div>' +

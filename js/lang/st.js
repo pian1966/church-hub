@@ -3692,6 +3692,7 @@ I18n.add('st', {
     "Retention": "Ho boloka",
     "Breaches": "Ditshenyo",
     "Audit log": "Rekoto ya tlhahlobo",
+    "Load more": "Laela tse ding",
     "{role} named": "{role} o kgethilwe",
     "Name the person responsible (usually the senior pastor or church administrator).": "Bolela motho ya nang le boikarabelo (hangata moruti e moholo kapa motsamaisi wa kereke).",
     "Registered with the {regulator}": "O ngodisitswe ho {regulator}",

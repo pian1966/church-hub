@@ -31,9 +31,10 @@ var Store = (function () {
   var OFFLINE_MSG = 'You’re offline – Church & Trellis is view-only until you’re back online.', toldOffline = 0;
   function offline() { return LIVE && typeof navigator !== 'undefined' && navigator.onLine === false; }
   /** Saving isn't possible now (viewing as another role, or offline): says why, at most every few seconds for offline. */
-  function blocked() {
+  function blocked(c, obj) {
     if (previewing()) return true;
     if (!offline()) return false;
+    if (c && LIVE && Live.waits(c, obj)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
     if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); }
     return true;
   }
@@ -115,7 +116,7 @@ var Store = (function () {
   }
   function find(c, fn) { return list(c).filter(fn); }
   function put(c, obj, auditText) {
-    if (blocked()) return obj;
+    if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
     if (!obj.id) obj.id = uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
@@ -131,7 +132,7 @@ var Store = (function () {
     return obj;
   }
   function remove(c, id, auditText) {
-    if (blocked()) return;
+    if (blocked(real(c), get(c, id))) return;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
     var was = prev && keepsHistory(c) ? lastSaved(c, id, prev) : null;
@@ -340,7 +341,7 @@ var Store = (function () {
   function leave() { return db.leave; }
   /** Save leave. Tells onLeaveChange listeners which requests changed (e.g. to update Elvanto), unless opts.quiet (imports). */
   function saveLeave(auditText, opts) {
-    if (blocked()) return;
+    if (blocked('leaveRequests')) return;
     var changes = [];
     ((db.leave && db.leave.requests) || []).forEach(function (r) {
       if (r.synthetic) return;
@@ -394,7 +395,7 @@ var Store = (function () {
     }
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
-    function write(path, data) { lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
@@ -431,7 +432,7 @@ var Store = (function () {
     function migrateBrochure(value) {
       return doc('brochures/church').set(clean(value)).then(clearLegacyBrochure, function (e) { err(e, 'move the brochure wording to its private settings'); });
     }
-    function del(path) { lastWrite = Date.now(); local[path] = null; return doc(path).delete().catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); local[path] = null; return doc(path).delete().catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
@@ -513,10 +514,12 @@ var Store = (function () {
      *  It is wiped when they sign out, and before someone else signs in on the same device (docs/POPIA.md, Data on devices). */
     function openDb() {
       fs = fb.firestore();
+      if (sharedComputer()) return;   // a shared or public computer: nothing kept on it
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
       try { localStorage.removeItem(OWNER_KEY); } catch (x) {}
+      if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
       var old = fs;
       // Another Church & Trellis tab still open keeps the copy in use: it is wiped at the next sign-in instead (OWNER_KEY)
@@ -529,6 +532,99 @@ var Store = (function () {
       return (was && was !== email ? wipe() : Promise.resolve()).then(function () { try { localStorage.setItem(OWNER_KEY, email); } catch (x) {} });
     }
     function offlineNow() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+
+    /* ---------- changes made offline, waiting to send (js/offline.js; docs/OFFLINE-SAVING-PLAN.md) ---------- */
+    // A change that may wait (Offline.mayWait) isn't handed to the database while offline: it goes on this device's list, with the
+    // record as last seen from the database (before) and as the person left it (mine). The screens show it at once (overlaid()).
+    // Back online, each is merged box by box with the record as it is now (Offline.merge); a box both changed differently is a
+    // clash, which the person settles (onClash). Kept per sign-in in this browser's storage; wiped at sign-out and never kept on
+    // a shared or public computer (no copy at all there, so it stays view-only offline).
+    var OUT_KEY = 'church_hub_waiting:', SHARED_KEY = 'church_hub_shared_computer';
+    var outbox = [], keyColl = {}, sending = false, clashFn = null, outListeners = [];
+    function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
+    function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
+    function myIds() { return session ? [session.personId].concat(session.household.map(function (h) { return h.personId; })) : []; }
+    function waits(c, obj) { return outboxOn() && Offline.mayWait(c, obj, myIds()); }
+    function outLoad() {
+      outbox = [];
+      if (session && !sharedComputer()) try { outbox = JSON.parse(localStorage.getItem(OUT_KEY + session.email) || '[]') || []; } catch (x) { outbox = []; }
+      outTell();
+    }
+    function outSave() {
+      if (!session) return;
+      try { if (outbox.length) localStorage.setItem(OUT_KEY + session.email, JSON.stringify(outbox)); else localStorage.removeItem(OUT_KEY + session.email); }
+      catch (x) { err({}, 'keep this change on the device (it is full)'); }
+      outTell();
+    }
+    function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
+    function outClear(email) {
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
+      outbox = []; outTell();
+    }
+    function queue(path, data) {
+      var mine = data === null ? null : clean(data);
+      outbox = Offline.add(outbox, path, known(path), mine, now());
+      local[path] = mine; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve();
+    }
+    /** The raw records with the waiting changes laid on top, so the screens show them (rebuild() uses this while offline). */
+    function overlaid(r) {
+      var out = Object.assign({}, r), touched = {};
+      outbox.forEach(function (x) {
+        var bits = x.path.split('/'); if (bits.length !== 2) return;
+        var c = bits[0], id = bits[1];
+        var keys = Object.keys(out).filter(function (k) { return (keyColl[k] || k.split(':')[0]) === c; });
+        var hit = keys.filter(function (k) { return out[k] && out[k][id] !== undefined; });
+        (hit.length ? hit : (keys.length ? keys.slice(0, 1) : [c])).forEach(function (k) {
+          if (!touched[k]) { out[k] = Object.assign({}, out[k] || {}); touched[k] = 1; }
+          if (x.mine === null) delete out[k][id]; else out[k][id] = x.mine;
+        });
+      });
+      return out;
+    }
+    /** Back online: send what waited, oldest first. A clash waits for the person; a refusal stays on the list with its reason. */
+    function sendWaiting() {
+      if (sending || !session || !fs || offlineNow() || sharedComputer()) return Promise.resolve();
+      var todo = function () { return outbox.filter(function (x) { return !x.error && !(x.clash && !clashFn); })[0]; };
+      if (!todo()) return Promise.resolve();
+      sending = true;
+      var step = function () { var x = todo(); return x ? sendOne(x).then(step) : null; };
+      return Promise.resolve().then(step).catch(function (e) { console.warn('Changes still waiting to send', e && e.code); })
+        .then(function () { sending = false; outTell(); if (ready) rebuildSoon(true); });
+    }
+    function sendOne(x) {
+      var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
+        : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? snap.data() : null; });
+      return fresh.then(function (nowDoc) {
+        var m = Offline.merge(x.before, x.mine, nowDoc);
+        if (!m.clashes.length) return sendDoc(x, m.doc);
+        if (!clashFn) { x.clash = true; outSave(); return null; }   // asked when the screens are ready
+        return new Promise(function (res) {
+          clashFn({ path: x.path, what: Offline.what(x.path), at: x.at, clashes: m.clashes }, function (choices) { res(sendDoc(x, Offline.resolve(m, choices))); });
+        });
+      }, function (e) { return refused(x, e); });
+    }
+    function sendDoc(x, d) {
+      var done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      if (d === undefined) { done(); return Promise.resolve(); }
+      lastWrite = Date.now(); stats.writes++;
+      local[x.path] = d === null ? null : d;
+      return (d === null ? doc(x.path).delete() : doc(x.path).set(d)).then(done, function (e) { return refused(x, e); });
+    }
+    function refused(x, e) {
+      if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
+      delete local[x.path];
+      x.error = e && e.code === 'permission-denied' ? 'not-allowed' : 'failed'; x.clash = false; outSave();
+      return null;
+    }
+    if (typeof window !== 'undefined') window.addEventListener('online', function () { setTimeout(sendWaiting, 1500); });
+    /** A shared or public computer: keep no copy of the church's records on it (and so no saving offline). Chosen at sign-in. */
+    function setShared(on) {
+      try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
+      if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
+      return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
+    }
 
     /* ---------- sign-in ---------- */
     function boot(stateFn) {
@@ -610,6 +706,7 @@ var Store = (function () {
       var flushed = fs ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]) : Promise.resolve();
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
+      outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
       return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
     }
 
@@ -961,7 +1058,7 @@ var Store = (function () {
       stats.start = Date.now(); stats.loaded = 0;
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       sources.forEach(function (s) {
-        var first = true;
+        var first = true; keyColl[s.key] = s.coll;
         unsubs.push(s.ref.onSnapshot(function (snap) {
           var m = {};
           if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); });
@@ -1211,7 +1308,9 @@ var Store = (function () {
       }, 6000);
     }
     function whenLoaded() {
+      outLoad();
       rebuild();
+      if (outbox.length && !offlineNow()) setTimeout(sendWaiting, 1000);
       var legacySettings = (raw.settings || {}).church;
       if (role() === 'admin' && legacySettings && Object.prototype.hasOwnProperty.call(legacySettings, 'brochures')) {
         var savedBrochure = (raw.brochure || {}).church;
@@ -1291,7 +1390,8 @@ var Store = (function () {
     }
     function rebuild() {
       var t0 = Date.now();
-      rebuildAll();
+      if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
+      else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
     }
     function rebuildAll() {
@@ -1850,7 +1950,9 @@ var Store = (function () {
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
       stats: function () { return JSON.parse(JSON.stringify(stats)); },
       aiAsk: aiAsk,
-      put: put, remove: remove, purge: purge, saved: saved, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -1885,8 +1987,22 @@ var Store = (function () {
     onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy,
     usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
     usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
-    /** No internet (live mode only): Church & Trellis is view-only, showing the copy kept on this device. */
+    /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be
+     *  made (they wait on the device and are sent when back online – js/offline.js); everything else is view-only until then. */
     offline: offline, OFFLINE_MSG: OFFLINE_MSG,
+    /** Can changes wait on this device while offline? (Not on a shared or public computer, not in the demo.) */
+    savesOffline: function () { return LIVE && !Live.sharedComputer(); },
+    /** The changes waiting to send: [{ path, what, at, error ('not-allowed' | 'failed'), clash }] (the person's own, on this device). */
+    waiting: function () { return LIVE ? Live.outbox().map(function (x) { return { path: x.path, what: Offline.what(x.path), at: x.at, error: x.error || '', clash: !!x.clash }; }) : []; },
+    onWaiting: function (fn) { if (LIVE) Live.onOut(fn); },
+    /** Two people changed the same box: fn({ what, at, clashes: [{ key, mine, theirs }] }, answer) – answer({ key: 'mine' | 'theirs' }). */
+    onClash: function (fn) { if (LIVE) Live.onClash(fn); },
+    /** Throw away a waiting change that couldn't be sent. */
+    dropWaiting: function (path) { if (LIVE) Live.outDrop(path); },
+    sendWaiting: function () { return LIVE ? Live.sendWaiting() : Promise.resolve(); },
+    /** "This is a shared or public computer – don't keep a copy on it" (remembered on this device only). */
+    sharedComputer: function () { return LIVE && Live.sharedComputer(); },
+    setSharedComputer: function (on) { return LIVE ? Live.setShared(!!on) : Promise.resolve(); },
     /** The languages the signed-in person checks translations for (their access-list entry; none while viewing as someone else). */
     reviewLangs: function () {
       if (previewRole) return [];

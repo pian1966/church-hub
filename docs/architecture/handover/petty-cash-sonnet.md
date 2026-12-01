@@ -15,7 +15,9 @@ decision; never re-work them in a screen.
   person may see). Keepers: `Access.jobHolders('pettyKeepers', 'petty', settings, people)`; permissions `petty.use`, `petty.keep`, `petty.admin`.
 - When the screens are built, remove `soon: true` from the `petty` part in `js/access.js` (then it appears in Settings → Apps) and change the
   line in `tests/access.test.js` that expects it to be a placeholder.
-- **Offline:** the app is view-only without signal, so the form can't save offline; say so kindly (the plan's offline queue is not decided).
+- **Offline:** decided (`docs/OFFLINE-SAVING-PLAN.md`): spends should wait on the device and be sent when back online. Opus adds petty cash to
+  the waiting list (it needs `Store.pettySave` replayed as a transaction, not the box-by-box merge); until then the form says kindly that a
+  spend needs a connection.
 
 ## Paste this to Sonnet
 > You are working on Church & Trellis (read `CLAUDE.md`, `docs/PETTY-CASH-PLAN.md`, `docs/architecture/handover/petty-cash-sonnet.md`).

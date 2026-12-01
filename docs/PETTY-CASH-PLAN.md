@@ -125,9 +125,9 @@ Choices made while building (the plan's open points):
   approved, sent back, voided, and why); tin changes and petty cash settings go to the audit log.
 - **Settings:** `pettyLevel` (cents, default 50000), `pettySelfApprove` (default off), `keepers.petty` – only Administrators and the Rector
   change these; `pettyKeepYears` (default 5).
-- **Offline:** live Church & Trellis is view-only without signal (every part, by design – `blocked()` in `js/store.js`), so stage 1 does
-  the same: spends are recorded online. "Record offline and send later" (plan, "Offline and data-saving") would be a change to how the
-  whole app works offline; it needs a decision before it is built.
+- **Offline:** decided 1 Dec 2026 for the whole app (`docs/OFFLINE-SAVING-PLAN.md`, 0.127.0): everyday changes wait on the device and
+  are sent box by box when back online. Petty cash spends join once their screens exist: a spend waits as a whole and is saved with
+  `Store.pettySave` (a transaction) when back online, so the tin's total is worked out from the database as it is then.
 - **Shared sign-ins:** Firestore allows 1000 rule steps for a whole write (the entry, its tin and its slip together), so the petty cash
   rules look up the person once and act as the sign-in's main person only. Someone who shares an email address with their spouse
   records and approves petty cash as the main person on that sign-in.

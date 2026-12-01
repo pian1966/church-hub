@@ -559,7 +559,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an
   Administrator takes their access away (the next time the device is online), and before anyone else signs in on that device;
-  offline Church & Trellis is **view-only**, so nothing is changed from an old copy. Phones' own screen lock and encryption protect it
+  offline, only everyday changes may wait on the device (from 0.127.0, `docs/OFFLINE-SAVING-PLAN.md`: away dates, roster replies,
+  messages, leave requests, event sign-ups, a person's own details); they are kept in the browser's storage for that sign-in only,
+  sent box by box when back online (a box someone else changed meanwhile is never overwritten without the person choosing), checked
+  by the same database rules, and wiped at sign-out. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
   further. Remind people to sign out on shared computers (a copy left by another Church & Trellis tab still open is wiped at the next
   sign-in). Viewing sensitive information offline is still audit-logged: the entry is sent when the device is next online
   (it is lost if they sign out before that).

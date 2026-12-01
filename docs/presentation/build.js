@@ -172,7 +172,7 @@ async function icon(Comp, color, px = 256) {
   // ========== 5. Who it's for ==========
   s = content('Our story', 'Who it’s for: every church', true);
   {
-    const stats = [['Any size', 'From forty people in a village hall to suburban and city churches with multiple services and teams of volunteers'], ['20+', 'languages – and each person chooses their own'], ['Offline', 'still opens with no signal, and updates use very little data']];
+    const stats = [['Any size', 'From forty people in a village hall to suburban and city churches with multiple services and teams of volunteers'], ['20+', 'languages – and each person chooses their own'], ['Offline', 'keeps working with no signal, and updates use very little data']];
     for (let i = 0; i < 3; i++) {
       const x = 0.6 + i * 4.1;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 3.85, h: 3.0, rectRadius: 0.16, fill: { color: HEX.white }, line: { color: HEX.line, width: 0.75 } });
@@ -310,7 +310,7 @@ async function icon(Comp, color, px = 256) {
   s = content('Trust', 'Safe, private and yours');
   shot(s, 'd-privacy.jpg', 6.0, 1.55, 6.7, 6.7 * 900 / 1440, 'Privacy tools');
   {
-    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuWifiOff, 'Works offline', 'Still opens with no signal; easy on data']];
+    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuWifiOff, 'Works offline', 'Changes wait and send later; easy on data']];
     for (let i = 0; i < rows.length; i++) {
       const y = 1.6 + i * 1.2;
       await badge(s, rows[i][0], 0.6, y, 0.75);

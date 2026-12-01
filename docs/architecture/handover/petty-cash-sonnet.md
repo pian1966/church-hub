@@ -1,5 +1,7 @@
 # Petty cash – the part for Sonnet
 
+**Stage 1's screens are built (0.128.0, `js/mod-petty.js`; choices in `docs/PETTY-CASH-PLAN.md` "Built so far (stage 1, screens)").** Still to do from the list below: the month summary, closing a month, the cash count, adjustments, print/CSV (stage 2); transfers, per-tin own-spend switch, Church health lines (stage 3).
+
 **Model: Middle (Sonnet).** Screens and styling, following `docs/PETTY-CASH-PLAN.md`. **Wait for Opus** (`petty-cash-opus.md`), stage by stage (the plan's "Build in three stages": do the screens for the stage Opus has finished): the data
 layer, the rules and `js/petty.js` (balance, "who must approve") must exist first. Do not touch `firestore.rules`, `js/store.js` or the
 approval logic – if a screen needs a change there, stop and hand it up (`MODELS.md` rule 1). Use `Petty.*` for every balance and approval

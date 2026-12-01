@@ -9,6 +9,7 @@ Already in `js/i18n/settings.js` (English, Afrikaans, isiZulu, isiXhosa) and `js
 - Petty cash keeper
 
 ## For Sonnet's screens: the messages `js/petty.js` throws
+**Done in 0.128.0:** every line below, and all the words of the screens, are in `js/i18n/petty.js` (English, Afrikaans, isiZulu, isiXhosa) and `js/lang/st.js` (Sesotho).
 They are plain English in `js/petty.js` (a pure file). The screens show them with `T(e.message)`, so each needs a line in
 `js/i18n/petty.js` and `js/lang/st.js` when the screens are built:
 - A top-up needs an amount.

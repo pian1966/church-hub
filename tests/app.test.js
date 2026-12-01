@@ -47,7 +47,7 @@ function seedDocs(opts) {
   out['settings/church'].rosterTeam = d.people.filter(p => (p.appRole === 'admin' || p.appRole === 'rosters') && p.active !== false).map(p => p.id).sort();
   const notes = {}; d.notes.forEach(n => { (notes[n.personId] = notes[n.personId] || []).push(strip(n)); });
   Object.keys(notes).forEach(pid => put('notes/' + pid, { entries: notes[pid].map(n => { delete n.personId; return n; }) }));
-  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
+  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups', 'pettyTins', 'pettyEntries'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
   // a turn for Tim (member) to accept
   const future = d.services.filter(s => s.date > new Date().toISOString().slice(0, 10)).sort((a, b) => a.date < b.date ? -1 : 1)[1];
   put('assignments/kTim', { serviceId: future.id, positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' });
@@ -170,7 +170,7 @@ function serve() {
   const TESTS = __dirname;
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place'])) await require('./app/' + part + '.js')(ctx);
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty'])) await require('./app/' + part + '.js')(ctx);
 
   await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nLive mode: all checks passed');

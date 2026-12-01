@@ -70,13 +70,13 @@ ok(['admin', 'pastor', 'rosters', 'kids', 'partner'].every(k => A.allows('market
 ok(!A.allows('board.view', who('attendee')), 'Community board: not attendees until the church decides');
 ok(A.allows('support.manage', who('admin')) && A.allows('support.manage', who('pastor', 'p', { ticks: ['settings'] })) && !A.allows('support.manage', who('pastor', 'p', { ticks: ['leave'] })) && !A.allows('support.manage', who('partner')),
   'Subscription: Administrators, and Pastors with the “settings” tick (as before)');
-ok(A.PARTS.filter(p => p.soon).map(p => p.id).join() === 'petty', 'the only placeholder is Petty cash (stage 1: rules and data; screens to follow)');
+ok(A.PARTS.filter(p => p.soon).length === 0, 'no placeholders left: Petty cash has its screens (js/mod-petty.js)');
 ok(A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'] }, people).join() === 's' && A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'], keepers: { petty: ['m'] } }, people).join() === 'm'
   && A.jobHolders('pettyKeepers', 'board', { rosterExtra: ['s'] }, people).length === 0, 'petty cash Keepers: the church secretary until the church chooses (not the board’s keepers)');
 ok(A.allows('petty.keep', who('partner', 's')) && !A.allows('petty.keep', who('admin', 'a')) && A.allows('petty.use', who('rosters', 'x')) && !A.allows('petty.use', who('partner', 'm')),
   'petty cash: the Keeper keeps; staff use it; other Church Partners don’t');
-ok(!A.apps().some(a => a[0] === 'petty'), 'not offered in Settings → Apps until its screens are built');
-ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 5, 'Settings → Apps offers the Community board, the Marketplace and Events (off until switched on)');
+ok(A.apps().some(a => a[0] === 'petty') && A.PARTS.find(p => p.id === 'petty').optIn, 'Petty cash is offered in Settings → Apps (off until switched on)');
+ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 6, 'Settings → Apps offers the Community board, the Marketplace and Events (off until switched on)');
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('events.view', who(k))) && !A.allows('events.organise', who('partner', 'x')) && !A.allows('events.organise', who('attendee', 's')),
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'

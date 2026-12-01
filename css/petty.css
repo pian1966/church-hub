@@ -1,0 +1,82 @@
+/* Church & Trellis – Petty cash (js/mod-petty.js): the tin cards, the spend list and the forms.
+ * A soft watercolour wash behind the page title (its own – not like Me, Import, Settings or Languages), a colour for each tin,
+ * and an error colour that stands out from any theme. No pictures are downloaded: the wash is drawn with gradients. */
+
+.pc-head { position: relative; padding: 18px 18px 14px; margin-bottom: 14px; border-radius: 18px; overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 8% 0%, rgba(47,125,107,.22) 0, transparent 55%),
+    radial-gradient(90% 120% at 92% 10%, rgba(176,122,42,.20) 0, transparent 58%),
+    radial-gradient(80% 100% at 50% 120%, rgba(59,111,176,.16) 0, transparent 60%),
+    var(--surface); }
+
+.pc-tins { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.pc-tin { --c: #2F7D6B; display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 16%, var(--surface)) 0, var(--surface) 70%); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--c) 60%, #000); }
+.pc-tin.low { border-color: #D9822B; background: linear-gradient(165deg, rgba(217,130,43,.20) 0, var(--surface) 70%); }
+.pc-tin-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pc-tin-h b { font-size: 1.05rem; color: var(--c); }
+.pc-kind { font-size: .75rem; opacity: .75; }
+.pc-big { margin: 4px 0 0; line-height: 1.1; }
+.pc-big span { font-size: 2rem; font-weight: 700; letter-spacing: -.5px; }
+.pc-big small { display: block; font-size: .8rem; opacity: .75; margin-top: 2px; }
+.pc-low { margin: 0; font-weight: 600; color: #B85F0E; }
+.pc-small { margin: 0; font-size: .85rem; opacity: .85; }
+.pc-tin-f { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; }
+.pc-sum { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 12px; font-weight: 600; }
+.pc-need { margin-bottom: 18px; }
+.pc-need h2 { font-size: 1rem; margin: 0 0 8px; }
+.pc-empty { text-align: center; padding: 32px 12px; }
+
+.pc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pc-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; text-align: left; font: inherit; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.pc-row:hover, .pc-row:focus-visible { border-color: var(--accent); }
+.pc-d { font-size: .8rem; opacity: .7; min-width: 5.5em; }
+.pc-w b { display: block; }
+.pc-w small { opacity: .7; }
+.pc-a { font-weight: 700; white-space: nowrap; }
+.pc-a.in { color: #2E7D4F; }
+.pc-tag { font-size: .72rem; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.07); white-space: nowrap; }
+.pc-tag.st-waiting { background: rgba(176,122,42,.20); }
+.pc-tag.st-cash-out, .pc-tag.st-sent-back { background: rgba(217,130,43,.25); }
+.pc-tag.st-approved, .pc-tag.st-reimbursed { background: rgba(46,125,79,.20); }
+.pc-tag.st-voided { background: rgba(0,0,0,.12); text-decoration: line-through; }
+@media (max-width: 520px) { .pc-row { grid-template-columns: 1fr auto; } .pc-d { grid-column: 1 / -1; } .pc-tag { grid-column: 2; } }
+
+/* the form */
+.pc-form .field { margin-bottom: 12px; }
+.pc-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.pc-kindbtn { padding: 16px 10px; font: inherit; font-weight: 600; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: inherit; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+.pc-kindbtn:active, .pc-kindbtn.on { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.12); }
+.pc-kindbtn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.pc-slip { display: flex; align-items: center; justify-content: center; min-height: 54px; border: 2px dashed var(--line-strong); border-radius: 14px; cursor: pointer; font-weight: 600; }
+.pc-slip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pc-slip:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+#pc-slipimg, .pc-slipview img { display: block; max-width: 100%; max-height: 240px; margin: 8px auto 0; border-radius: 10px; border: 1px solid var(--line); }
+.pc-over { padding: 8px 12px; border-radius: 10px; background: rgba(176,122,42,.18); font-size: .9rem; }
+.pc-back { padding: 8px 12px; border-radius: 10px; background: rgba(217,130,43,.20); }
+.pc-saved { margin: 0; font-size: .85rem; opacity: .7; min-height: 1.2em; }
+/* errors: a colour that stands out from the person's theme */
+.pc-err { margin: 6px 0 0; padding: 0; font-weight: 600; color: #B3261E; }
+.pc-err:empty { display: none; }
+.pc-err[role="status"] { padding: 8px 12px; border-radius: 10px; background: #FDE7E4; }
+.pc-users { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; max-height: 190px; overflow: auto; }
+.pc-check { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.pc-cols { display: flex; gap: 10px; flex-wrap: wrap; }
+.pc-col { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; background: var(--c); cursor: pointer; }
+.pc-col.on { border-color: var(--ink); }
+
+/* one entry */
+.pc-viewamt { font-size: 1.6rem; font-weight: 700; margin: 0 0 6px; }
+.pc-need-line { margin: 0 0 8px; font-weight: 600; color: #B07A2A; }
+.pc-dl { margin: 0; display: grid; gap: 6px; }
+.pc-dl > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; }
+.pc-dl dt { opacity: .7; font-size: .9rem; }
+.pc-dl dd { margin: 0; }
+
+html[data-mode=dark] .pc-err[role="status"] { background: #4A1F1B; color: #FFB4AB; }
+html[data-mode=dark] .pc-err { color: #FFB4AB; }
+html[data-mode=dark] .pc-low { color: #F0A458; }
+html[data-mode=dark] .pc-need-line { color: #E3B15C; }
+html[data-mode=dark] .pc-a.in { color: #7FD1A0; }

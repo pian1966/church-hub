@@ -24,7 +24,7 @@ var Help = (function () {
   var TX = function (x) { return x; };   // marks a text that is translated where it is shown (tests/i18n.test.js looks for these)
   /** The help pages (docs/help/<file>.md) and the short name each is shown under. */
   var PAGES = [['getting-started', TX('Finding your way around')], ['me', TX('Me')], ['rosters', TX('Rosters')], ['leave', TX('Leave')], ['care-groups', TX('Care Groups')],
-    ['midweek-groups', TX('Midweek Groups')], ['leadership', TX('Leadership')], ['archive', TX('Archives')], ['library', TX('Library')], ['messages', TX('Messages')],
+    ['midweek-groups', TX('Midweek Groups')], ['leadership', TX('Leadership')], ['archive', TX('Archives')], ['library', TX('Library')], ['petty-cash', TX('Petty cash')], ['messages', TX('Messages')],
     ['people', TX('People')], ['events', TX('Events')], ['bible-reading', TX('Bible reading')], ['community-board', TX('Community board')], ['marketplace', TX('Marketplace')],
     ['subscription', TX('Subscription')], ['privacy', TX('Privacy')], ['settings', TX('Settings')], ['translations', TX('Translations')], ['usage', TX('Usage')], ['undo', TX('Undo and Version history')]];
 

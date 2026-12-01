@@ -1,0 +1,122 @@
+/* Church & Trellis – browser test, part: Petty cash screens (js/mod-petty.js; the sums are tested in tests/petty.test.js and the
+ * security rules in tests/rules.test.mjs). Sipho is the Keeper, Linda an Administrator, Thandi a Pastor who spends from the office
+ * tin, Tim a member who sees nothing. One part of tests/app.test.js: node tests/app.test.js */
+'use strict';
+module.exports = async function (ctx) {
+  const { check, finish, seedDocs, session, PNG } = ctx;
+  console.log('Petty cash:');
+  const seed = seedDocs();
+  seed['settings/church'].modules.petty = true;
+  ['pe2', 'pe3', 'pe5'].forEach(id => { seed['pettySlips/' + id] = { data: 'data:image/png;base64,' + PNG.buffer.toString('base64'), at: '2026-11-20 10:00' }; });   // each spend with a slip has its photo
+  const tin1 = d => d['pettyTins/pt1'];
+
+  // Sipho, the Keeper: sees every tin, what is waiting, and approves
+  let s = await session('sipho.dlamini@example.com', seed);
+  await s.go('petty'); let t = await s.text();
+  check(/Petty cash/.test(t) && /The office tin/.test(t) && /Grace’s tin/.test(t), 'the Keeper sees every tin');
+  check(/R1,124\.50/.test(t) && /Cash in the tin/.test(t), 'each tin shows the cash that should be in it, worked out from its entries');
+  check(/Waiting for approval: R1,170/.test(t) && /To pay back/.test(t) === false, 'and what is waiting for approval');
+  check(/Slip still to come|slip still to come/.test(t) || /1 slip/.test(t), 'a slip still to come is counted for the Keeper');
+  check(await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.isVisible('.pc-tin [data-act="petty:spend"][data-tin="pt2"]'), 'the Keeper can top up; Record a spend is only on a tin they may use');
+  await s.go('petty/waiting'); t = await s.text();
+  check(/Printing the Christmas service booklets/.test(t) && /New projector lamp/.test(t), 'Waiting for approval lists the two spends');
+  await s.page.click('[data-id="pe3"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
+  check(/R320/.test(await s.page.textContent('.pc-viewamt')) && /Thandi Mokoena/.test(await s.page.textContent('.pc-dl')), 'a spend shows its amount and who spent it');
+  await s.page.click('[data-act="petty:approve"]'); await s.settle();
+  let docs = await s.docsNow();
+  check(docs['pettyEntries/pe3'].status === 'approved' && docs['pettyEntries/pe3'].keeperOk === 'p05', 'the Keeper approves a spend within the level');
+  await s.page.click('[data-id="pe5"]'); await s.page.waitForSelector('.pc-view');
+  check(!await s.page.isVisible('[data-act="petty:approve"]') && /second approver/i.test(await s.page.textContent('.pc-view')), 'over the level, the Keeper’s own approval is not enough: it waits for a second approver');
+  await s.page.click('[data-act="hub:close"]');
+  // Pay back: the approved "I paid" spend leaves the tin only when the Keeper pays it back
+  await s.go('petty/spends'); await s.page.click('[data-id="pe3"]'); await s.page.waitForSelector('[data-act="petty:payback"]');
+  await s.page.click('[data-act="petty:payback"]'); await s.settle();
+  docs = await s.docsNow();
+  check(docs['pettyEntries/pe3'].status === 'reimbursed' && tin1(docs).cash === 112450 - 32000 && docs['pettyEntries/pe3'].paidBy === 'p05', 'Mark as paid back: the cash leaves the tin then, and the tin’s total moves with it');
+  // Top up
+  await s.go('petty'); await s.page.click('.pc-tin [data-act="petty:topup"][data-tin="pt1"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.fill('#pc-amt', '200'); await s.page.fill('#pc-note', 'From the Sunday plate'); await s.page.click('[data-act="petty:topupsave"]'); await s.settle();
+  docs = await s.docsNow(); const top = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].type === 'topup' && docs[k].note === 'From the Sunday plate');
+  check(!!top && docs[top].amount === 20000 && tin1(docs).cash === 112450 - 32000 + 20000, 'a top-up puts cash in the tin');
+  // A new tin
+  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
+  await s.page.click('.dlg-foot [data-act="petty:tinform"]'); await s.page.waitForSelector('#pt-name');
+  await s.page.click('[data-act="petty:tinsave"]');
+  check(/Give the tin a name/.test(await s.page.textContent('#pc-err')), 'a tin needs a name');
+  await s.page.fill('#pt-name', 'Youth tin'); await s.page.click('[data-act="petty:tinsave"]');
+  check(/who may spend/i.test(await s.page.textContent('#pc-err')), 'and someone who may spend from it');
+  await s.page.check('.pt-user[value="p04"]'); await s.page.fill('#pt-float', '500'); await s.page.click('[data-act="petty:tinsave"]'); await s.settle();
+  docs = await s.docsNow(); const yt = Object.keys(docs).find(k => k.startsWith('pettyTins/') && docs[k].name === 'Youth tin');
+  check(!!yt && docs[yt].float === 50000 && docs[yt].cash === 0 && docs[yt].users.join() === 'p04' && docs[yt].active === true, 'a new tin starts empty, with its float noted');
+  await finish(s);
+
+  // Thandi, a Pastor on the office tin: records a spend (cash taken, slip to follow – then the slip)
+  s = await session('thandi.mokoena@example.com', seed);
+  await s.go('petty'); t = await s.text();
+  check(/The office tin/.test(t) && !/Grace’s tin/.test(t) && await s.page.isVisible('.page-head [data-act="petty:spend"]'), 'a person sees only the tins they use, and Record a spend');
+  check(!await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.$('summary:has-text("More")'), 'and cannot top a tin up');
+  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  check(await s.page.isDisabled('#pc-send'), 'Send for approval stays off until it is filled in');
+  await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '120'); await s.page.fill('#pc-what', 'Flowers for the Sunday service');
+  await s.page.selectOption('#pc-cat', 'Refreshments').catch(() => {}); await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
+  let dk; for (let i = 0; i < 40 && !dk; i++) { docs = await s.docsNow(); dk = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].what === 'Flowers for the Sunday service'); if (!dk) await s.page.waitForTimeout(250); }
+  if (!dk) console.log('petty draft missing: online=' + await s.page.evaluate(() => navigator.onLine) + ' err=' + await s.page.evaluate(() => (document.getElementById('pc-err') || {}).textContent) + ' saved=' + await s.page.evaluate(() => (document.getElementById('pc-saved') || {}).textContent) + ' doc=' + JSON.stringify(Object.keys(docs).filter(k => k.startsWith('pettyEntries/pc')).map(k => docs[k])) + ' form=' + await s.page.evaluate(() => JSON.stringify({a: (document.getElementById('pc-amt') || {}).value, w: (document.getElementById('pc-what') || {}).value})));
+  check(!!dk, 'it saves by itself as a draft (no Save button)'); if (!dk) return;
+  check(docs[dk].status === 'draft' && docs[dk].by === 'p02' && docs[dk].kind === 'cash', 'and it is a draft of cash taken, by the person');
+  check(await s.page.isDisabled('#pc-send') && await s.page.isVisible('#pc-cashout'), 'no photo yet: it can’t be sent, but the cash can be recorded as taken');
+  await s.page.click('#pc-cashout'); await s.settle();
+  docs = await s.docsNow();
+  check(docs[dk].status === 'cash-out' && docs[dk].taken === 12000 && tin1(docs).cash === 112450 - 12000, 'cash out: the cash leaves the tin when it is taken');
+  await s.go('petty'); t = await s.text();
+  check(/Waiting for you/.test(t) && /Flowers for the Sunday service/.test(t) && /Slip to add/.test(t), 'it is on their list as a slip to add');
+  await s.page.click('.pc-need [data-id="' + dk.split('/')[1] + '"]'); await s.page.waitForSelector('#pc-file');
+  check(/You took R120 from the tin/.test(await s.page.textContent('.dlg-h')), 'adding the slip says how much was taken');
+  await s.page.fill('#pc-amt', '95'); await s.page.dispatchEvent('#pc-amt', 'change');
+  await s.page.setInputFiles('#pc-file', PNG); await s.page.waitForFunction(() => !document.getElementById('pc-send').disabled, null, { timeout: 8000 });
+  await s.page.click('#pc-send'); await s.settle();
+  docs = await s.docsNow();
+  check(docs[dk].status === 'waiting' && docs[dk].amount === 9500 && !!docs[dk].slipAt && !!docs['pettySlips/' + dk.split('/')[1]] && tin1(docs).cash === 112450 - 9500, 'with the slip and the real cost it is sent for approval, and the change goes back into the tin');
+  // A spend over the level says a second approver will be asked
+  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.click('[data-act="petty:kind"][data-k="paid"]'); await s.page.fill('#pc-amt', '600'); await s.page.dispatchEvent('#pc-amt', 'input');
+  check(await s.page.isVisible('#pc-over') && /second approver/.test(await s.page.textContent('#pc-over')), 'over the level, the form says a second approver will be asked');
+  await s.page.fill('#pc-what', 'Sound desk repair'); await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
+  await s.page.click('[data-act="petty:kind"][data-k="cash"]');
+  await s.page.waitForFunction(() => Object.values(window.__fake.docs).some(d => d && d.what === 'Sound desk repair' && d.kind === 'cash'), null, { timeout: 8000 }).catch(() => {}); await s.settle();
+  docs = await s.docsNow(); const drafts = Object.keys(docs).filter(k => k.startsWith('pettyEntries/') && docs[k].what === 'Sound desk repair');
+  check(drafts.length === 1 && docs[drafts[0]].kind === 'cash', 'changing the kind starts a fresh draft; the old one is thrown away');
+  await s.page.click('[data-act="petty:throw"]'); await s.settle();
+  docs = await s.docsNow();
+  check(!Object.keys(docs).some(k => k.startsWith('pettyEntries/') && docs[k].what === 'Sound desk repair'), 'Throw this draft away removes it');
+  // They may not approve their own spend
+  await s.go('petty/spends'); await s.page.click('[data-id="' + dk.split('/')[1] + '"]'); await s.page.waitForSelector('.pc-view');
+  check(!await s.page.isVisible('[data-act="petty:approve"]'), 'nobody approves their own spend (the switch is off)');
+  await finish(s);
+
+  // Linda, an Administrator: second approver over the level; the settings
+  s = await session('linda.pillay@example.com', seed);
+  await s.go('petty/waiting'); await s.page.click('[data-id="pe5"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
+  await s.page.click('[data-act="petty:approve"]'); await s.settle();
+  docs = await s.docsNow();
+  check(docs['pettyEntries/pe5'].status === 'approved' && docs['pettyEntries/pe5'].secondOk === 'p01' && docs['pettyEntries/pe5'].keeperOk === 'p05', 'an Administrator is the second approver over the level');
+  await s.go('petty/waiting'); await s.page.click('[data-id="pe3"]').catch(() => {});
+  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:settings"]'); await s.page.waitForSelector('#ps-level');
+  await s.page.fill('#ps-level', '400'); await s.page.check('#ps-self'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle();
+  docs = await s.docsNow();
+  check(docs['settings/church'].pettyLevel === 40000 && docs['settings/church'].pettySelfApprove === true && docs['settings/church'].keepers.petty.join() === 'p05', 'an Administrator sets the second-approver level, the own-spend switch and the Keepers');
+  await finish(s);
+
+  // Tim, a member: nothing of this
+  s = await session('tim.jacobs@example.com', seed);
+  await s.go('petty'); t = await s.text();
+  check(!/Cash in the tin/.test(t) && !/Record a spend/.test(t), 'a member sees no petty cash');
+  await finish(s);
+
+  // A phone: no sideways scrolling, tins readable
+  s = await session('sipho.dlamini@example.com', seed, { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
+  await s.go('petty');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'at phone width the tins fit the screen');
+  await s.go('petty/spends');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the list of spends');
+  await finish(s);
+};

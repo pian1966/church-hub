@@ -176,7 +176,7 @@ function makeSampleData() {
   return {
     version: 1,
     settings: {
-      churchName: 'Christ Church Howick', demo: true, location: { lat: -29.47, lng: 30.23, place: 'KwaZulu-Natal, South Africa', checked: '2026-11-29' }, dataVersion: 5,
+      churchName: 'Christ Church Howick', demo: true, keepers: { petty: ['p05'] }, location: { lat: -29.47, lng: 30.23, place: 'KwaZulu-Natal, South Africa', checked: '2026-11-29' }, dataVersion: 5,
       modules: { people: true, rosters: true, leave: true, privacy: true, import: true, settings: true, board: true, market: true, events: true },
       informationOfficer: { name: '[Information Officer]', email: '[email]', phone: '[phone]', registered: false, deputy: '' },
       retentionMonths: 24,
@@ -198,6 +198,20 @@ function makeSampleData() {
       { id: 'ev1', title: 'Men’s breakfast', about: 'Bacon, eggs and a short talk. Bring a friend!', date: off(5), time: '07:30', end: '09:00', place: 'Church hall', address: '', who: 'all', signup: true, closes: '', guests: 2, email: true, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-7) + ' 09:00', updatedAt: off(-7) + ' 09:00' },
       { id: 'ev2', title: 'Church Partners’ evening', about: 'Hearing the vision for next year, with supper.', date: off(10), time: '18:30', end: '20:30', place: 'Church hall', address: '', who: 'partners', signup: true, closes: off(8), guests: 0, email: true, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-3) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
       { id: 'ev3', title: 'Carols by candlelight', about: '', date: off(20), time: '19:00', end: '', place: 'Howick Falls park', address: 'Falls Drive, Howick', who: 'all', signup: false, closes: '', guests: 0, email: false, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-1) + ' 09:00', updatedAt: off(-1) + ' 09:00' }
+    ],
+    // Petty cash (js/petty.js; off until switched on in Settings → Apps): two tins with made-up spends. The office tin holds
+    // 150,000 − 17,550 (tea, approved) − 20,000 (cash taken, slip to follow) cents; the Keeper is Sipho (p05).
+    pettyTins: [
+      { id: 'pt1', name: 'The office tin', kind: 'shared', users: ['p01', 'p02', 'p04', 'p05'], float: 150000, low: 30000, colour: '#2F7D6B', active: true, cash: 112450, steps: 3, lastEntry: 'pe4', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
+      { id: 'pt2', name: 'Grace’s tin', kind: 'personal', users: ['p04'], float: 50000, low: 10000, colour: '#8E3FB5', active: true, cash: 50000, steps: 1, lastEntry: 'pe6', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-20) + ' 09:00' }
+    ],
+    pettyEntries: [
+      { id: 'pe1', tin: 'pt1', type: 'topup', amount: 150000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: 'Float for the new year', step: 1, createdAt: off(-20) + ' 09:00' },
+      { id: 'pe2', tin: 'pt1', type: 'spend', kind: 'cash', taken: 18000, amount: 17550, what: 'Tea, milk and biscuits', category: 'Refreshments', date: off(-9), by: 'p02', status: 'approved', keeperOk: 'p05', secondOk: '', slipAt: off(-9) + ' 11:00', note: '', step: 2, createdAt: off(-9) + ' 10:00' },
+      { id: 'pe3', tin: 'pt1', type: 'spend', kind: 'paid', taken: 0, amount: 32000, what: 'Printing the Christmas service booklets', category: 'Stationery and printing', date: off(-2), by: 'p02', status: 'waiting', keeperOk: '', secondOk: '', slipAt: off(-2) + ' 15:00', note: '', step: 0, createdAt: off(-2) + ' 15:00' },
+      { id: 'pe4', tin: 'pt1', type: 'spend', kind: 'cash', taken: 20000, amount: 20000, what: 'Craft supplies for the children', category: 'Children’s ministry', date: off(-3), by: 'p04', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 3, createdAt: off(-3) + ' 09:00' },
+      { id: 'pe5', tin: 'pt1', type: 'spend', kind: 'paid', taken: 0, amount: 85000, what: 'New projector lamp', category: 'Cleaning and maintenance', date: off(-4), by: 'p02', status: 'waiting', keeperOk: 'p05', secondOk: '', slipAt: off(-4) + ' 12:00', note: 'Over the level: needs a second approver', step: 0, createdAt: off(-4) + ' 12:00' },
+      { id: 'pe6', tin: 'pt2', type: 'topup', amount: 50000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: '', step: 1, createdAt: off(-20) + ' 09:00' }
     ],
     eventSignups: [{ id: 'ev1_p14', eventId: 'ev1', by: 'p14', people: ['p14', 'p15'], names: ['Tim Jacobs', 'Clare Jacobs'], guests: 1, email: '', lang: 'en', mailed: [], createdAt: off(-2) + ' 10:00', updatedAt: off(-2) + ' 10:00' }]
   };

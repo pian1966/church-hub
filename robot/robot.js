@@ -331,19 +331,86 @@ function readRows(rows, today) {
   });
   return { entries, unread };
 }
+/** Where Elvanto's list offers more rows: only structure (never names), for the public log when the robot can't find them. */
+async function pagerInfo(page) {
+  return page.evaluate(() => {
+    const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+    const safe = (t) => (/^[\d\s‹›«»<>….]+$|^(next|prev\w*|first|last|show|entries|all)$/i.test(t) ? t : (t ? '(text)' : ''));
+    const box = [...document.querySelectorAll('[class*=pagin], [id*=pagin], nav[aria-label], .dataTables_length, [class*=per-page], [class*=perpage]')].filter(vis).slice(0, 6);
+    const parts = box.map(b => String(b.tagName).toLowerCase() + '.' + String(b.className || '').slice(0, 50) + ' [' + [...b.querySelectorAll('a, button, li, span, select, option')].slice(0, 16)
+      .map(e => e.tagName.toLowerCase() + ':' + safe((e.innerText || e.getAttribute('aria-label') || e.title || '').trim().slice(0, 12)) + (/disabled/.test(e.className + ' ' + (e.parentElement ? e.parentElement.className : '')) ? '(off)' : '')).join(' ') + ']');
+    const sel = [...document.querySelectorAll('select')].filter(vis).map(e => 'select name=' + (e.name || '') + ' id=' + (e.id || '') + ' options=' + [...e.options].slice(0, 8).map(o => safe(o.text.trim().slice(0, 8))).join(','));
+    return { parts, sel };
+  });
+}
+/** Show more rows per page, if the list has a "per page" / "show N entries" box. Returns true if it changed. */
+async function biggerPages(page) {
+  const picked = await page.evaluate(() => {
+    const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+    for (const sel of [...document.querySelectorAll('select')].filter(vis)) {
+      if (!/length|per.?page|page.?size|limit|show/i.test((sel.name || '') + ' ' + (sel.id || '') + ' ' + (sel.className || ''))) continue;
+      const opts = [...sel.options].map(o => ({ v: o.value, n: parseInt(o.value, 10), all: /^(all|-1)$/i.test(o.value.trim()) || /^all$/i.test(o.text.trim()) }));
+      const best = opts.find(o => o.all) || opts.filter(o => o.n > 0).sort((a, b) => b.n - a.n)[0];
+      if (best && sel.value !== best.v) { sel.value = best.v; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+    }
+    return false;
+  }).catch(() => false);
+  if (picked) await page.waitForTimeout(2500);
+  return picked;
+}
+/** Marks the "next page" control and says whether there is one. Elvanto's list says "1-20 of 52" with two arrow buttons (no words):
+ *  the last button beside that count is "next" (none left once the count reaches the total). Other lists: a link or button that says
+ *  next / › / », or the next page number. */
+async function markNext(page, nextNumber) {
+  return page.evaluate((nn) => {
+    document.querySelectorAll('[data-robot-next]').forEach(e => e.removeAttribute('data-robot-next'));
+    const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+    const off = (e) => { for (let x = e, i = 0; x && i < 3; x = x.parentElement, i++) if (/(^|\s)disabled(\s|$)/.test(x.className || '') || x.getAttribute('aria-disabled') === 'true' || x.disabled) return true; return false; };
+    const text = (e) => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim();
+    const count = [...document.querySelectorAll('span, div, p, label, small')].filter(e => vis(e) && !e.children.length && /^\d+\s*[-–]\s*\d+\s+of\s+\d+$/i.test((e.innerText || '').trim()))[0];
+    if (count) {
+      const m = /(\d+)\s*[-–]\s*(\d+)\s+of\s+(\d+)/i.exec(count.innerText);
+      if (+m[2] >= +m[3]) return false;   // the last row is on this page
+      for (let box = count.parentElement, i = 0; box && i < 3; box = box.parentElement, i++) {
+        const btns = [...box.querySelectorAll('a, button')].filter(vis).filter(e => !/^(switch|export|add)/i.test(text(e)) && !/^\d+$/.test(text(e)));
+        if (btns.length >= 2) { const last = btns[btns.length - 1]; if (off(last)) return false; last.setAttribute('data-robot-next', '1'); return true; }
+      }
+    }
+    document.querySelectorAll('[data-robot-next]').forEach(e => e.removeAttribute('data-robot-next'));
+    const inPager = (e) => !!e.closest('[class*=pagin], [id*=pagin], nav, .dataTables_paginate');
+    const all = [...document.querySelectorAll('a, button, li > span')].filter(e => vis(e) && !off(e));
+    const next = all.find(e => e.getAttribute('rel') === 'next') || all.find(e => /^(next|next page|›|»|>|next ›|next »|next →)$/i.test(text(e)) || /^next/i.test(e.getAttribute('aria-label') || ''))
+      || all.find(e => inPager(e) && text(e) === String(nn));
+    if (!next) return false;
+    next.setAttribute('data-robot-next', '1'); return true;
+  }, nextNumber).catch(() => false);
+}
 async function readUnavailable(page, base) {
   if (!page) return { rows: JSON.parse(process.env.FAKE_ROWS || '[]'), pages: 1 };
   await openList(page, base);
-  const rows = []; const visited = new Set(); let pages = 0;
-  for (; pages < 40; pages++) {
-    visited.add(page.url());
-    rows.push(...await page.$$eval('tr', trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText)).filter(c => c.length)));
-    const next = await page.evaluate(() => {
-      const a = [...document.querySelectorAll('a[rel=next], .pagination a, a[aria-label*="Next" i], a')].find(x => /^(next|›|»|next ›|next »)$/i.test((x.innerText || x.getAttribute('aria-label') || '').trim()) && !x.closest('.disabled'));
-      return a && a.href && !/^javascript/i.test(a.href) ? a.href : '';
-    });
-    if (!next || visited.has(next)) break;
-    await page.goto(next, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(1200);
+  return readPages(page);
+}
+/** Every page of the list that is open: more rows per page if offered, then "next" until the last page. */
+async function readPages(page) {
+  const bigger = await biggerPages(page);
+  const rows = []; let pages = 0, last = '';
+  try { for (; pages < 40; pages++) {
+    const here = await page.$$eval('tr', trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText)).filter(c => c.length));
+    const sig = JSON.stringify(here.slice(0, 3));
+    if (pages && sig === last) { pages--; break; }   // the page didn't change: that was the last one
+    last = sig; rows.push(...here);
+    if (!(await markNext(page, pages + 2))) break;
+    const before = page.url();
+    await Promise.all([page.waitForLoadState('domcontentloaded').catch(() => {}), page.click('[data-robot-next]').catch(() => {})]);
+    for (let w = 0; w < 8; w++) {   // the list is loaded without a new address: wait until its rows change
+      await page.waitForTimeout(800);
+      const now = await page.$$eval('tr', trs => trs.slice(0, 6).map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText)).filter(c => c.length)).catch(() => []);
+      if (JSON.stringify(now.slice(0, 3)) !== last) break;
+    }
+    if (page.url() !== before) await page.waitForLoadState('domcontentloaded').catch(() => {});
+  } } catch (e) { log('Couldn’t turn to the next page:', String(e.message || e).slice(0, 80).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); }   // what was read so far is kept
+  if (pages <= 1 && rows.length >= 10) {   // 10 or more rows on one page: more may be hidden – say what the page offers (structure only)
+    try { const info = await pagerInfo(page); log('Only one page found. Rows per page changed:', bigger, '· pager:', JSON.stringify(info.parts), '· selects:', JSON.stringify(info.sel)); } catch (e) {}
   }
   return { rows, pages: pages + 1 };
 }
@@ -446,4 +513,4 @@ if (require.main === module) main().catch(e => {
   if (e && e.quota) { console.log(QUOTA); if (MODE === 'check') { out('jobs=0'); return; } process.exit(1); }
   console.log('Robot error:', String(e.message || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>')); process.exit(1);
 });
-module.exports = { fromValue, toValue, noteFor, datesIn, readRows };
+module.exports = { fromValue, toValue, noteFor, datesIn, readRows, readPages };

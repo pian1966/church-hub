@@ -60,7 +60,9 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '120'); await s.page.fill('#pc-what', 'Flowers for the Sunday service');
   await s.page.selectOption('#pc-cat', 'Refreshments').catch(() => {}); await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
   let dk; for (let i = 0; i < 40 && !dk; i++) { docs = await s.docsNow(); dk = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].what === 'Flowers for the Sunday service'); if (!dk) await s.page.waitForTimeout(250); }
-  check(!!dk && docs[dk].status === 'draft' && docs[dk].by === 'p02' && docs[dk].kind === 'cash', 'it saves by itself as a draft (no Save button)');
+  if (!dk) console.log('petty draft missing: online=' + await s.page.evaluate(() => navigator.onLine) + ' err=' + await s.page.evaluate(() => (document.getElementById('pc-err') || {}).textContent) + ' saved=' + await s.page.evaluate(() => (document.getElementById('pc-saved') || {}).textContent) + ' entries=' + JSON.stringify(Object.keys(docs).filter(k => k.startsWith('pettyEntries/'))));
+  check(!!dk, 'it saves by itself as a draft (no Save button)'); if (!dk) return;
+  check(docs[dk].status === 'draft' && docs[dk].by === 'p02' && docs[dk].kind === 'cash', 'and it is a draft of cash taken, by the person');
   check(await s.page.isDisabled('#pc-send') && await s.page.isVisible('#pc-cashout'), 'no photo yet: it can’t be sent, but the cash can be recorded as taken');
   await s.page.click('#pc-cashout'); await s.settle();
   docs = await s.docsNow();

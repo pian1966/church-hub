@@ -2,8 +2,9 @@
  * security rules in tests/rules.test.mjs). Sipho is the Keeper, Linda an Administrator, Thandi a Pastor who spends from the office
  * tin, Tim a member who sees nothing. One part of tests/app.test.js: node tests/app.test.js */
 'use strict';
+const Petty = require('../../js/petty.js');
 module.exports = async function (ctx) {
-  const { check, finish, seedDocs, session, PNG } = ctx;
+  const { check, finish, seedDocs, session, PNG } = ctx; let r;
   console.log('Petty cash:');
   const seed = seedDocs();
   seed['settings/church'].modules.petty = true;
@@ -48,6 +49,18 @@ module.exports = async function (ctx) {
   await s.page.check('.pt-user[value="p04"]'); await s.page.fill('#pt-float', '500'); await s.page.click('[data-act="petty:tinsave"]'); await s.settle();
   docs = await s.docsNow(); const yt = Object.keys(docs).find(k => k.startsWith('pettyTins/') && docs[k].name === 'Youth tin');
   check(!!yt && docs[yt].float === 50000 && docs[yt].cash === 0 && docs[yt].users.join() === 'p04' && docs[yt].active === true, 'a new tin starts empty, with its float noted');
+  // Month end (stage 2: the data and the rules – the screens come next). Sipho counts Grace’s tin for last month: R20 short
+  const LAST = Petty.monthBefore(new Date().toISOString().slice(0, 7));
+  r = await s.page.evaluate(m => Store.pettyClose('pt2', t => Petty.closeMonth(t, Store.list('pettyEntries'), m, 48000, { id: 'p05', keeper: true }, 'Short R20 – cannot account for it', Store.now()))
+    .then(() => 'ok', e => 'ERR ' + e.message), LAST);
+  await s.settle(); docs = await s.docsNow();
+  const mrec = docs['pettyMonths/pt2_' + LAST] || {}, adjK = 'pettyEntries/' + mrec.adjust;
+  check(r === 'ok' && mrec.expected === 50000 && mrec.counted === 48000 && mrec.difference === -2000 && mrec.closedBy === 'p05' && docs['pettyTins/pt2'].closedTo === LAST,
+    'closing a month: the Keeper’s count is kept, and the tin is closed up to that month: ' + r);
+  check(!!docs[adjK] && docs[adjK].status === 'waiting' && docs[adjK].kind === 'short' && docs[adjK].amount === 2000 && docs['pettyTins/pt2'].cash === 50000,
+    'R20 short: an adjustment waits for an Administrator, and the cash hasn’t moved yet');
+  r = await s.page.evaluate(() => { const t = Store.get('pettyTins', 'pt2'); return Store.pettySave(Petty.newTopUp('pt2', 'p05', 1000, '', t.closedTo + '-15')).then(() => 'saved', e => 'refused'); });
+  check(r === 'refused' && !Object.values(await s.docsNow()).some(d => d && d.type === 'topup' && d.tin === 'pt2' && d.amount === 1000), 'nothing can be dated in a closed month');
   await finish(s);
 
   // Thandi, a Pastor on the office tin: records a spend (cash taken, slip to follow – then the slip)
@@ -137,6 +150,10 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // Linda, an Administrator: second approver over the level; the settings
+  // Sipho closed last month on Grace’s tin with R20 short (as above): the month, its adjustment and the tin as they are then
+  seed['pettyMonths/pt2_' + LAST] = { tin: 'pt2', month: LAST, expected: 50000, counted: 48000, difference: -2000, closedBy: 'p05', closedAt: '2026-12-01 09:00', note: 'Short R20', adjust: 'pa1' };
+  seed['pettyEntries/pa1'] = { tin: 'pt2', type: 'adjust', kind: 'short', amount: 2000, what: '', category: '', date: Petty.monthAfter(LAST) + '-01', by: 'p05', status: 'waiting', keeperOk: '', secondOk: '', note: 'Short R20', month: LAST, step: 0 };
+  seed['pettyTins/pt2'] = Object.assign({}, seed['pettyTins/pt2'], { closedTo: LAST });
   s = await session('linda.pillay@example.com', seed);
   await s.go('petty/waiting'); await s.page.click('[data-id="pe5"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
   await s.page.click('[data-act="petty:approve"]'); await s.settle();
@@ -147,6 +164,16 @@ module.exports = async function (ctx) {
   await s.page.fill('#ps-level', '400'); await s.page.check('#ps-self'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['settings/church'].pettyLevel === 40000 && docs['settings/church'].pettySelfApprove === true && docs['settings/church'].keepers.petty.join() === 'p05', 'an Administrator sets the second-approver level, the own-spend switch and the Keepers');
+  // Month end: she approves the shortage (she didn’t record it) and confirms the count (she didn’t close the month)
+  r = await s.page.evaluate(m => {
+    const e = Store.get('pettyEntries', 'pa1'), t = Store.get('pettyTins', 'pt2');
+    return Store.pettySave(Petty.approve(e, { id: 'p01', admin: true }, t, Store.settings(), Store.now()))
+      .then(() => Store.pettyConfirm(Petty.confirmMonth(Store.get('pettyMonths', 'pt2_' + m), { id: 'p01', admin: true }, Store.now()))).then(() => 'ok', x => 'ERR ' + x.message);
+  }, LAST);
+  await s.settle(); docs = await s.docsNow();
+  check(r === 'ok' && docs['pettyEntries/pa1'].status === 'approved' && docs['pettyEntries/pa1'].keeperOk === 'p01' && docs['pettyTins/pt2'].cash === 48000,
+    'an Administrator approves the shortage: the tin now holds what was counted: ' + r);
+  check((docs['pettyMonths/pt2_' + LAST].confirmedBy || {}).by === 'p01', 'and confirms the month');
   await finish(s);
 
   // Tim, a member: nothing of this

@@ -321,7 +321,7 @@
   function asked(k, id) {
     var e = S.get('pettyEntries', id); if (!e) return; var note = val('pc-reason'), w = who(), s = S.settings();
     var make = k === 'back' ? function () { return P.sendBack(e, w, note, S.now()); } : k === 'lost' ? function () { return P.lostSlip(e, w, note, s, S.now()); } :
-      function () { return P.voidEntry(e, w, note, S.now()); };
+      function () { return P.voidEntry(e, w, note, S.now(), tinOf(e.tin)); };
     change(make, k === 'back' ? 'Sent back' : k === 'lost' ? 'Marked as lost' : 'Voided');
   }
 

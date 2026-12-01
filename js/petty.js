@@ -9,7 +9,8 @@
  *
  * A tin  (pettyTins/{id}):    name, kind 'shared'|'personal', users [person ids], float, low, selfApprove (true|false|absent =
  *                             the church's setting), colour, active, and the running total: cash, steps, lastEntry.
- * An entry (pettyEntries/{id}): tin, type 'spend'|'topup', kind 'cash'|'paid' (spends), taken (cash taken from the tin, 'cash'
+ * An entry (pettyEntries/{id}): tin, type 'spend'|'topup'|'adjust', kind 'cash'|'paid' (spends) or 'short'|'over' (an adjustment
+ *                             after a cash count: less or more cash than expected), taken (cash taken from the tin, 'cash'
  *                             spends), amount (what it really cost; a top-up's amount), what, category, date 'YYYY-MM-DD',
  *                             by (who spent it, or who put the top-up in), status, keeperOk / secondOk (who approved: a person
  *                             id or ''), slipAt (when the slip photo was added), slipLost { by, reason, at }, note, backNote
@@ -19,6 +20,13 @@
  * Statuses: draft (being filled in) → cash-out ("I took cash", slip to follow: the cash has left the tin) → waiting (sent for
  * approval; needs the slip photo) → approved → reimbursed ("I paid": the Keeper paid them back). sent-back: the Keeper asked
  * for something (back to the person). voided: a mistake, with a reason – it no longer counts. Top-ups are approved at once.
+ * An adjustment waits for an Administrator (not whoever recorded it) and moves the cash only once approved.
+ *
+ * A month (pettyMonths/{tin}_{YYYY-MM}), stage 2: tin, month, expected (the tin's running total when the cash was counted), counted,
+ * difference (counted − expected), closedBy, closedAt, note (why it differs), adjust (the adjustment's entry id, when it differs),
+ * confirmedBy { by, at } (the second person: an Administrator or Council member – the Treasurer is on the Council – never whoever
+ * closed it). Closing a month sets tin.closedTo = 'YYYY-MM': from then on nothing dated in or before that month can be recorded,
+ * changed or voided (a mistake found later is put right in the current month).
  */
 var Petty = (function () {
   'use strict';
@@ -26,6 +34,7 @@ var Petty = (function () {
   var LEVEL = 50000;                 // R500: over this a second approver is needed (settings.pettyLevel)
   var KEEP_YEARS = 5;                // how long petty cash records are kept (settings.pettyKeepYears; the Treasurer confirms)
   var STATUSES = ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided'];
+  var TYPES = ['spend', 'topup', 'adjust'];
   var CATEGORIES = ['Stationery and printing', 'Refreshments', 'Cleaning and maintenance', 'Travel and fuel', 'Children’s ministry', 'Hospitality and gifts', 'Other'];
 
   function st(settings) { return settings || {}; }
@@ -64,10 +73,12 @@ var Petty = (function () {
    *  - a top-up: + its amount; a voided or draft entry: 0
    *  - "I took cash": − what was taken while the slip is still to follow, then − what it really cost (the change went back)
    *  - "I paid and need reimbursing": 0 until the Keeper pays them back, then − the amount
+   *  - an adjustment: 0 until an Administrator approves it, then − a shortage or + a surplus
    */
   function effect(e) {
     if (!e || e.status === 'draft' || e.status === 'voided') return 0;
     if (e.type === 'topup') return e.amount || 0;
+    if (e.type === 'adjust') return e.status !== 'approved' ? 0 : e.kind === 'over' ? (e.amount || 0) : -(e.amount || 0);
     if (e.kind === 'cash') return -((e.status === 'cash-out' ? e.taken : e.amount) || 0);
     return e.status === 'reimbursed' ? -(e.amount || 0) : 0;
   }
@@ -109,7 +120,7 @@ var Petty = (function () {
   function isMe(who, pid) { return !!pid && !!who && (who.id === pid || (who.ids || []).indexOf(pid) >= 0); }
   function overLevel(e, settings) { return (e.amount || 0) > level(settings); }
   /** Is this spend fully approved? A Keeper's approval (keeperOk), and over the level a second one (secondOk). */
-  function complete(e, settings) { return !!e.keeperOk && (!overLevel(e, settings) || !!e.secondOk); }
+  function complete(e, settings) { return !!e.keeperOk && (e.type === 'adjust' || !overLevel(e, settings) || !!e.secondOk); }
   /** What a waiting spend still needs: { keeper: true while no first approval, second: true while over the level without one }. */
   function needs(e, settings) {
     return { keeper: !e.keeperOk, second: overLevel(e, settings) && !e.secondOk, lost: !e.slipAt && !e.slipLost };
@@ -121,7 +132,8 @@ var Petty = (function () {
    *  - second (over the level only): an Administrator or a Council member, not the spender, not whoever gave the first.
    */
   function mayApprove(e, who, tin, settings) {
-    if (!e || e.type !== 'spend' || e.status !== 'waiting' || !who) return '';
+    if (e && e.type === 'adjust') return e.status === 'waiting' && !e.keeperOk && who && who.admin && !isMe(who, e.by) && isOpen(tin, e.date) ? 'keeper' : '';
+    if (!e || e.type !== 'spend' || e.status !== 'waiting' || !who || !isOpen(tin, e.date)) return '';
     var spender = isMe(who, e.by);
     if (!e.keeperOk && !isMe(who, e.secondOk)) {
       if (e.slipLost) { if (who.admin && !spender) return 'keeper'; }
@@ -168,7 +180,7 @@ var Petty = (function () {
   }
   /** Back to the person, with a note ("please retake the photo"); approvals so far are cleared. */
   function sendBack(e, who, note, now) {
-    if (e.status !== 'waiting') fail('Only a spend waiting for approval can be sent back.');
+    if (e.status !== 'waiting' || e.type !== 'spend') fail('Only a spend waiting for approval can be sent back.');
     if (!who || !(who.keeper || who.admin || who.council)) fail('Only the Keeper or an approver can send this back.');
     if (!String(note || '').trim()) fail('Say what is needed.');
     var x = copy(e); x.status = 'sent-back'; x.keeperOk = ''; x.secondOk = ''; x.backNote = String(note).trim().slice(0, 300); x.decidedAt = now || ''; return x;
@@ -176,6 +188,7 @@ var Petty = (function () {
   /** The slip is lost: an Administrator (not the spender) approves it with a reason – this is their (first) approval. */
   function lostSlip(e, who, reason, settings, now) {
     if (!who || !who.admin) fail('Only an Administrator can approve a spend whose slip is lost.');
+    if (e.type !== 'spend') fail('This one can’t be marked as slip lost.');
     if (isMe(who, e.by)) fail('Someone else must approve your own spend.');
     if (['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(e.status) < 0 || e.slipLost) fail('This one can’t be marked as slip lost.');
     if (isMe(who, e.secondOk)) fail('You have already approved this one.');
@@ -193,8 +206,9 @@ var Petty = (function () {
     var x = copy(e); x.status = 'reimbursed'; x.paidBy = who.id; x.decidedAt = now || ''; return x;
   }
   /** A mistake: the Keeper or an Administrator voids it, with a reason (never their own spend). It no longer counts. */
-  function voidEntry(e, who, reason, now) {
+  function voidEntry(e, who, reason, now, tin) {
     if (!who || !(who.keeper || who.admin)) fail('Only the Keeper or an Administrator can void an entry.');
+    if (!isOpen(tin, e.date)) fail('Its month is closed: put it right in this month instead.');
     if (e.status === 'voided') fail('This is already voided.');
     if (isMe(who, e.by) && e.type === 'spend') fail('Someone else must void your own spend.');
     if (!String(reason || '').trim()) fail('Write why it is being voided.');
@@ -209,6 +223,79 @@ var Petty = (function () {
     var cash = (tin.cash || 0) + delta;
     if (cash < 0 && !allowBelow) fail('There is only ' + money(tin.cash || 0) + ' in this tin.');
     return { cash: cash, steps: (tin.steps || 0) + 1, lastEntry: entryId };
+  }
+
+  /* ---------- month end (stage 2) ---------- */
+  /** 'YYYY-MM' of a date ('2026-11-28' → '2026-11'). */
+  function monthOf(date) { return String(date || '').slice(0, 7); }
+  /** The month before ('2026-01' → '2025-12'). */
+  function monthBefore(m) {
+    var y = +m.slice(0, 4), n = +m.slice(5, 7) - 1; if (n < 1) { n = 12; y--; }
+    return y + '-' + (n < 10 ? '0' : '') + n;
+  }
+  function monthId(tinId, month) { return tinId + '_' + month; }
+  /** May something dated `date` still be recorded or changed on this tin? Not once its month is closed (the rules say the same:
+   *  a date after closedTo + '-31'). */
+  function isOpen(tin, date) { return !tin || !tin.closedTo || String(date || '') > tin.closedTo + '-31'; }
+  /** The months a tin may close next: its first open month (the month after closedTo, or the month of its first entry) up to the
+   *  month before `today` – a month is closed once it has ended. Oldest first. */
+  function closable(tin, entries, today) {
+    var last = monthBefore(monthOf(today)), first = tin && tin.closedTo ? monthAfter(tin.closedTo) : '';
+    if (!first) { var ds = ofTin(entries, tin && tin.id).map(function (e) { return e.date; }).filter(Boolean).sort(); first = ds.length ? monthOf(ds[0]) : last; }
+    var out = []; for (var m = first; m <= last && out.length < 24; m = monthAfter(m)) out.push(m);
+    return out;
+  }
+  function monthAfter(m) { var y = +m.slice(0, 4), n = +m.slice(5, 7) + 1; if (n > 12) { n = 1; y++; } return y + '-' + (n < 10 ? '0' : '') + n; }
+  /** What still has to be finished before a month can be closed: entries dated in it (or before) that are still moving –
+   *  cash taken without its slip, waiting for approval, sent back, approved "I paid" not yet paid back, adjustments waiting. */
+  function unfinished(entries, tinId, month) {
+    return ofTin(entries, tinId).filter(function (e) {
+      if (monthOf(e.date) > month) return false;
+      return ['cash-out', 'waiting', 'sent-back'].indexOf(e.status) >= 0 || (e.type === 'spend' && e.kind === 'paid' && e.status === 'approved');
+    });
+  }
+  /**
+   * A month's figures, from its entries (by their dates): opening (everything before the month), topups, spent (spends that moved the
+   * cash), adjusted (approved adjustments, + or −), closing, and the entries themselves (not drafts or voided ones), oldest first.
+   */
+  function monthSummary(tin, entries, month) {
+    var es = ofTin(entries, tin && tin.id).filter(function (e) { return e.status !== 'draft' && e.status !== 'voided'; }), o = { month: month, opening: 0, topups: 0, spent: 0, adjusted: 0, entries: [] };
+    es.forEach(function (e) {
+      var m = monthOf(e.date), x = effect(e);
+      if (m < month) o.opening += x;
+      else if (m === month) {
+        o.entries.push(e);
+        if (e.type === 'topup') o.topups += x; else if (e.type === 'adjust') o.adjusted += x; else o.spent -= x;
+      }
+    });
+    o.entries.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    o.closing = o.opening + o.topups - o.spent + o.adjusted;
+    return o;
+  }
+  /**
+   * The Keeper closes a month after counting the cash: { month: the pettyMonths record, adjust: a new adjustment entry or null }.
+   * expected: the tin's running total as the cash is counted (Store puts the database's own figure in); counted: what is really
+   * there. A difference needs a reason, and becomes an adjustment waiting for an Administrator, dated today (in the open month).
+   */
+  function closeMonth(tin, entries, month, counted, who, note, now) {
+    if (!who || !who.keeper) fail('Only a Keeper can close a month.');
+    if (!tin || tin.closedTo && month <= tin.closedTo) fail('This month is already closed.');
+    if (monthOf(today(now)) <= month) fail('A month can be closed once it has ended.');
+    if (unfinished(entries, tin.id, month).length) fail('Finish the spends still open in this month first.');
+    if (!(counted >= 0) || Math.round(counted) !== counted) fail('Write the cash you counted, like 850.');
+    var expected = tin.cash || 0, diff = counted - expected, why = String(note || '').trim().slice(0, 300);
+    if (diff && !why) fail('Say why the cash counted is different.');
+    var m = { tin: tin.id, month: month, expected: expected, counted: counted, difference: diff, closedBy: who.id, closedAt: now || '', note: why };
+    var adj = diff ? { tin: tin.id, type: 'adjust', kind: diff < 0 ? 'short' : 'over', amount: Math.abs(diff), what: '', category: '', date: today(now),
+      by: who.id, status: 'waiting', keeperOk: '', secondOk: '', note: why, month: month, step: 0 } : null;
+    return { month: m, adjust: adj };
+  }
+  /** The second person confirms the count and the month's top-ups: an Administrator or Council member, not whoever closed it. */
+  function confirmMonth(m, who, now) {
+    if (!who || !(who.admin || who.council)) fail('An Administrator or a Council member confirms the count.');
+    if (isMe(who, m.closedBy)) fail('Someone other than the Keeper who closed the month must confirm it.');
+    if (m.confirmedBy) fail('This month is already confirmed.');
+    var x = copy(m); x.confirmedBy = { by: who.id, at: now || '' }; return x;
   }
 
   /* ---------- Church health (counts only, never names) ---------- */
@@ -229,10 +316,11 @@ var Petty = (function () {
     return out;
   }
   /**
-   * What Church health shows for petty cash: { waitingLong, owedLong, slipToAdd, slipLost, ownApprovals, splits, mismatched }.
+   * What Church health shows for petty cash: { waitingLong, owedLong, slipToAdd, slipLost, ownApprovals, splits, mismatched,
+   * adjustWaiting, adjustments, notClosed, notConfirmed } (months: the pettyMonths records).
    * today: 'YYYY-MM-DD'. A week = 7 days since the entry's date.
    */
-  function health(tins, entries, settings, today) {
+  function health(tins, entries, settings, today, months) {
     var es = entries || [], old = function (e) { return daysBetween(e.date, today) > 7; };
     return {
       waitingLong: es.filter(function (e) { return e.status === 'waiting' && old(e); }).length,
@@ -241,16 +329,23 @@ var Petty = (function () {
       slipLost: es.filter(function (e) { return !!e.slipLost && e.status !== 'voided'; }).length,
       ownApprovals: es.filter(function (e) { return e.type === 'spend' && !!e.keeperOk && e.keeperOk === e.by && e.status !== 'voided'; }).length,
       splits: splitSpends(es, settings).length,
-      mismatched: (tins || []).filter(function (t) { return typeof t.cash === 'number' && t.cash !== cashIn(es, t.id); }).length
+      mismatched: (tins || []).filter(function (t) { return typeof t.cash === 'number' && t.cash !== cashIn(es, t.id); }).length,
+      adjustWaiting: es.filter(function (e) { return e.type === 'adjust' && e.status === 'waiting'; }).length,
+      adjustments: es.filter(function (e) { return e.type === 'adjust' && e.status === 'approved'; }).length,
+      // a tin in use whose last month has ended without being closed; months closed but not yet confirmed by a second person
+      notClosed: (tins || []).filter(function (t) { return t.active !== false && ofTin(es, t.id).length && (!t.closedTo || t.closedTo < monthBefore(monthOf(today))); }).length,
+      notConfirmed: (months || []).filter(function (m) { return !m.confirmedBy; }).length
     };
   }
 
-  return { LEVEL: LEVEL, KEEP_YEARS: KEEP_YEARS, STATUSES: STATUSES, CATEGORIES: CATEGORIES,
+  return { LEVEL: LEVEL, KEEP_YEARS: KEEP_YEARS, STATUSES: STATUSES, TYPES: TYPES, CATEGORIES: CATEGORIES,
     level: level, keepYears: keepYears, selfOk: selfOk, keepers: keepers, money: money, cents: cents,
     effect: effect, cashIn: cashIn, waiting: waiting, owed: owed, figures: figures, pendingFor: pendingFor,
     complete: complete, needs: needs, mayApprove: mayApprove,
     newSpend: newSpend, newTopUp: newTopUp, cashOut: cashOut, submit: submit, approve: approve, sendBack: sendBack, lostSlip: lostSlip,
     reimburse: reimburse, voidEntry: voidEntry, tinMove: tinMove,
+    monthOf: monthOf, monthBefore: monthBefore, monthAfter: monthAfter, monthId: monthId, isOpen: isOpen, closable: closable, unfinished: unfinished,
+    monthSummary: monthSummary, closeMonth: closeMonth, confirmMonth: confirmMonth,
     splitSpends: splitSpends, health: health };
 })();
 if (typeof module !== 'undefined') module.exports = Petty;

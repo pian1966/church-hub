@@ -1,5 +1,10 @@
 # 032 – Download only what changed (church information)
 
+**Status (1 Dec 2026, 0.128.2): built by Opus** after the owner's yes – see `docs/ARCHITECTURE.md` "Download only what changed".
+Differences from the proposed design below: `_at` is accepted but not required by the rules (so the website and the rules can go live
+in either order; the app stamps only once it can read `gone/`); a full load every 3 days rather than weekly; deletions seen live are
+noticed as a record leaving "changed since". Still worth an Architect (Fable) read of the rules diff (`MODELS.md`).
+
 **Model:** Architect (Fable) designs it; Senior (Opus) builds it. It changes how every list loads in `js/store.js` and
 probably needs a new kind of record for deletions and a rule for it – the "shape of the documents everyone loads"
 that `RISKS.md` (R5) and rule list say to escalate. Don't start building before the design is written.

@@ -65,7 +65,7 @@ module.exports = async function (ctx) {
   check(/pastoral reminders/.test(JSON.stringify(await s.docsNow())), '…and seeing it is written in the audit log');
   await s.page.waitForTimeout(1700); await s.settle();
   const dir15 = (await s.docsNow())['directory/p15'] || {};
-  check(dir15.birthDay === md && !/\d{4}/.test(JSON.stringify(dir15)), 'a Pastor signing in fills in the directory birthdays – the day only, never the year');
+  check(dir15.birthDay === md && !/\d{4}/.test(JSON.stringify(Object.assign({}, dir15, { _at: undefined }))), 'a Pastor signing in fills in the directory birthdays – the day only, never the year');
   await s.go('people/p/p17'); await s.page.waitForSelector('main h1');
   check(!/Birthday today/.test(await s.page.textContent('.page-head')), 'nobody who has died gets a 🎂');
   await finish(s);

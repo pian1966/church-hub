@@ -435,6 +435,7 @@ var Store = (function () {
       if (beat && ready && t - beat > GAP_MS) { reads.wakes++; Object.keys(sizes).forEach(function (k) { took(k, Math.max(1, sizes[k])); }); }
       beat = t;
       if (!sharedComputer()) try { localStorage.setItem(LIVE_KEY + session.email, String(t)); } catch (x) {}
+      if (ready && typeof syncSave === 'function') syncSave();
     }
     function beatStart() {
       if (beatTimer) return;
@@ -466,7 +467,7 @@ var Store = (function () {
     }
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
-    function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
@@ -503,7 +504,7 @@ var Store = (function () {
     function migrateBrochure(value) {
       return doc('brochures/church').set(clean(value)).then(clearLegacyBrochure, function (e) { err(e, 'move the brochure wording to its private settings'); });
     }
-    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); local[path] = null; return doc(path).delete().catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); local[path] = null; return delDoc(path).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
@@ -666,7 +667,7 @@ var Store = (function () {
     }
     function sendOne(x) {
       var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
-        : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? snap.data() : null; });
+        : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
         var m = Offline.merge(x.before, x.mine, nowDoc);
         if (!m.clashes.length) return sendDoc(x, m.doc);
@@ -681,7 +682,7 @@ var Store = (function () {
       if (d === undefined) { done(); return Promise.resolve(); }
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? doc(x.path).delete() : doc(x.path).set(d)).then(done, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
     }
     function refused(x, e) {
       if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
@@ -1026,8 +1027,9 @@ var Store = (function () {
     function plan() {
       var me = session.personId, r = role(), staff = is('admin', 'pastor', 'rosters', 'kids'), p = [];
       var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', awayAsksMe: 'awayAsks', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
-      var add = function (key, ref) { p.push({ key: key, ref: ref, coll: COLL[key] || key }); };
-      var coll = function (c) { return fs.collection(c); }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
+      // whole: a whole list (no condition), which may be opened from the device's copy and what changed (032)
+      var add = function (key, ref) { var c = COLL[key] || key; p.push({ key: key, ref: ref, coll: c, whole: wholeRefs.indexOf(ref) >= 0 && !!GONE_LISTS[c] }); };
+      var coll = function (c) { var r = fs.collection(c); wholeRefs.push(r); return r; }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
       add('settings', doc('settings/church'));
       if (is('admin') && !previewRole) add('brochure', doc('brochures/church'));
       add('leaveConfig', doc('leave/config'));
@@ -1124,56 +1126,219 @@ var Store = (function () {
 
     var lastSettings = null;   // the church's settings as last loaded (for "View as" an attendee)
     var quotaLoad = false;     // this load was refused (in part) because the day's free allowance is used up
+    /* ---------- "download only what changed" (roadmap 032; docs/architecture/tasks/032-only-what-changed.md) ----------
+     * The lists in GONE_LISTS carry _at on every record: the server's time of its last change (firestore.rules okAt). A list that
+     * this device has loaded before (same sign-in, person and access) is opened from the device's own copy, and the database is
+     * asked only for records with _at after the newest one this device has seen (minus a minute), plus the gone/ records of what
+     * was deleted meanwhile. Firebase charges only for those, however long the device was away. A full load as before: the first
+     * time, every 3 days, after any change of access, while viewing as another role, on a shared or public computer, offline, and
+     * whenever the copy looks wrong (fewer or more records than last time, or records without _at, which the Administrator's app
+     * then stamps – a few thousand a day). Everything here is only about when a list is downloaded, never about who may see it. */
+    var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
+      assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
+    var SYNC_KEY = 'church_hub_sync:', STAMP_KEY = 'church_hub_stamps', FULL_EVERY = 3 * 864e5, EARLIER = 60000;
+    var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
+    try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
+    function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
+    /** Does a save to this path carry _at (and leave a gone/ record when deleted)? Only once the database's rules know them. */
+    function stamps(path) { var b = String(path).split('/'); return stampOn && b.length === 2 && !!GONE_LISTS[b[0]]; }
+    function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
+    /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
+    function delDoc(path) {
+      if (!stamps(path)) return doc(path).delete();
+      var b = path.split('/'), w = fs.batch();
+      w.delete(doc(path)); w.set(doc('gone/' + b[0] + '~' + b[1]), { c: b[0], id: b[1], _at: serverTime() });
+      return w.commit();
+    }
+    function atMs(v) { return !v ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? Math.round(v.seconds * 1000) : 0; }
+    /** A record as the screens see it: without _at (noted per list, for the next "what changed" question). */
+    function plain(key, id, d) {
+      if (!d || d._at === undefined) { if (d && GONE_LISTS[listName(key)]) { noAt[key] = (noAt[key] || 0) + 1; if ((noAtIds[key] = noAtIds[key] || []).length < 3000) noAtIds[key].push(id); } return d; }
+      var t = atMs(d._at); (atOf[key] = atOf[key] || {})[id] = t; if (t > (atMax[key] || 0)) atMax[key] = t;
+      var o = {}; Object.keys(d).forEach(function (k) { if (k !== '_at') o[k] = d[k]; }); return o;
+    }
+    /** All the records of an answer (a list, or one document), without _at. */
+    function fromSnap(key, snap) {
+      var m = {}; noAt[key] = 0; noAtIds[key] = [];
+      if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = plain(key, d.id, d.data()); });
+      else if (snap.exists) m[snap.id] = plain(key, snap.id, snap.data());
+      return m;
+    }
+    function syncKey() { return SYNC_KEY + session.email + ':' + session.personId + ':' + session.role + ':' + (session.can || []).slice().sort().join(','); }
+    function syncLoad() {
+      syncRecs = {};
+      if (!session || sharedComputer()) return;
+      try { syncRecs = JSON.parse(localStorage.getItem(syncKey()) || '{}') || {}; } catch (x) { syncRecs = {}; }
+    }
+    function syncSave() {
+      if (!session || !syncReal || sharedComputer() || !stampOn) return;   // never what was loaded while viewing as another role
+      try {
+        Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });   // another person or access: not reused
+        localStorage.setItem(syncKey(), JSON.stringify(syncRecs));
+      } catch (x) { /* full: the next opening is a full load */ }
+    }
+    /** What a full answer tells us: the newest change, how many records – unless some have no _at yet. */
+    function noteFull(key, snap) {
+      if (previewRole || !stampOn || noAt[key] || !GONE_LISTS[listName(key)]) { delete syncRecs[key]; return; }
+      syncRecs[key] = { at: atMax[key] || 0, n: Object.keys(raw[key] || {}).length, full: (syncRecs[key] && syncRecs[key].full) || Date.now(), dead: {} };
+    }
+    /** Can this list be opened from the copy on this device and what changed? */
+    function deltaOk(s) {
+      var r = syncRecs[s.key];
+      return !!s.whole && stampOn && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0 && Date.now() - r.full < FULL_EVERY;
+    }
+    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`. */
+    function goneSince(since) {
+      if (offlineNow()) return Promise.resolve(null);
+      var q = fs.collection('gone');
+      q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
+      return q.get().then(function (snap) {
+        stampOn = true; try { localStorage.setItem(STAMP_KEY, '1'); } catch (x) {}
+        took('gone', size(snap));
+        var m = {}; snap.docs.forEach(function (d) { var g = d.data() || {}; m[g.c + '~' + g.id] = atMs(g._at); }); return m;
+      }, function (e) {
+        if (e && e.code === 'permission-denied') { stampOn = false; try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before
+        if (overQuota(e)) quotaTell();
+        return null;
+      });
+    }
+
+    /** Administrators: records saved before _at existed get one (once; at most STAMP_A_DAY a day, so the change itself – which every
+     *  open device receives – stays well inside the day's free allowance). Until a list is done it simply keeps loading in full. */
+    var STAMPED_KEY = 'church_hub_stamped_day', STAMP_A_DAY = 2500, stamping = false;
+    function stampOld() {
+      if (stamping || !stampOn || previewRole || !session || !is('admin') || offlineNow() || quotaLoad || !ready) return Promise.resolve(0);
+      var day = pacificDay(Date.now()), done = { day: day, n: 0 };
+      try { done = JSON.parse(localStorage.getItem(STAMPED_KEY) || 'null') || done; } catch (x) {}
+      if (done.day !== day) done = { day: day, n: 0 };
+      var left = STAMP_A_DAY - done.n, todo = [], have = {};
+      if (left <= 0) return Promise.resolve(0);
+      Object.keys(noAtIds).forEach(function (key) {
+        var c = listName(key); if (!GONE_LISTS[c] || mode[key] !== 'full') return;
+        noAtIds[key].forEach(function (id) { var p = c + '/' + id; if (todo.length < left && !have[p] && raw[key] && raw[key][id]) { have[p] = 1; todo.push(p); } });
+      });
+      if (!todo.length) return Promise.resolve(0);
+      stamping = true;
+      var n = 0, step = function () {
+        var part = todo.splice(0, 200); if (!part.length || !session) return n;
+        var w = fs.batch(); part.forEach(function (p) { w.update(doc(p), { _at: serverTime() }); });
+        lastWrite = Date.now();
+        return w.commit().then(function () {
+          n += part.length; done.n += part.length; try { localStorage.setItem(STAMPED_KEY, JSON.stringify(done)); } catch (x) {}
+          return step();
+        });
+      };
+      return step().catch(function (e) { console.warn('Stamping older records', e && (e.code || e.message)); return n; }).then(function (x) { stamping = false; return x; });
+    }
+    /** Administrators, once a day: gone/ records older than 90 days are cleared (every device has looked since, or loads in full). */
+    function goneTidy() {
+      if (!stampOn || previewRole || !session || !is('admin') || offlineNow()) return Promise.resolve(0);
+      var k = 'church_hub_gone_tidy', day = now().slice(0, 10);
+      try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (x) {}
+      return fs.collection('gone').where('_at', '<', fb.firestore.Timestamp.fromMillis(Date.now() - 90 * 864e5)).limit(300).get().then(function (snap) {
+        took('gone', size(snap)); snap.docs.forEach(function (d) { doc('gone/' + d.id).delete().catch(function () {}); }); return snap.docs.length;
+      }, function () { return 0; });
+    }
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', function () { if (session && ready) syncSave(); });
+
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; local = {}; quotaLoad = false; sizes = {};
-      var sources = plan(); pending = sources.length;
+      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
+      var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
       // Here (listening) less than 30 minutes ago: Firebase sends only what changed since, so it isn't charged in full
       wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
-      sources.forEach(function (s) {
-        var first = true; keyColl[s.key] = s.coll;
-        unsubs.push(s.ref.onSnapshot(function (snap) {
-          var m = {};
-          if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); });
-          else if (snap.exists) m[snap.id] = snap.data();
-          raw[s.key] = m; stats.snaps++; stats.sizes[s.key] = Object.keys(m).length; counted(s.key, snap, first);
-          if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
-          if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key.indexOf('leaderBodies') === 0) extras();
-          if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
-          if (!snap.metadata.hasPendingWrites) forget(s.coll);
-          if (first) {
-            first = false;
-            var loaded = total - pending;
-            if (--pending === 0) whenLoaded();
-            else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
-          }
-          else if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
-        }, function (e) {
-          // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
-          if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
-          var gotIt = function () {
-            raw[s.key] = raw[s.key] || {};
-            if (first) {
-              first = false;
-              var loaded = total - pending;
-              if (--pending === 0) whenLoaded();
-              else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
-            }
-          };
-          if (!overQuota(e)) return gotIt();
-          // The day's free allowance is used up: what this device already has is shown (it may still save – writes have their own allowance)
-          quotaLoad = true; quotaTell();
-          if (!first || raw[s.key]) return gotIt();
-          s.ref.get({ source: 'cache' }).then(function (snap) {
-            var m = {};
-            if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); }); else if (snap.exists) m[snap.id] = snap.data();
-            raw[s.key] = m;
-          }, function () {}).then(gotIt);
-        }));
+      syncLoad(); syncReal = !previewRole;
+      var since = 0;
+      sources.forEach(function (s) { if (deltaOk(s)) { var t = syncRecs[s.key].at - EARLIER; since = since ? Math.min(since, t) : t; } });
+      goneSince(since).then(function (gone) {
+        if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
+        sources.forEach(function (s) {
+          keyColl[s.key] = s.coll;
+          if (gone && since && deltaOk(s)) startDelta(s, gone, gen, total); else startFull(s, gen, total);
+        });
       });
+    }
+    /** One list has given its first answer (or failed): count it towards "loading…", and open Church & Trellis after the last. */
+    function firstDone(total) {
+      var loaded = total - pending;
+      if (--pending === 0) whenLoaded();
+      else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
+    }
+    /** What happens after any answer about a list (both ways of loading). */
+    function arrived(s, m, snap, first, total) {
+      stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
+      if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
+      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key.indexOf('leaderBodies') === 0) extras();
+      if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
+      if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
+      if (first) firstDone(total);
+      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
+    }
+    /** The whole list, listened to (as before 032): the first time, every 3 days, and whenever the copy can't be trusted. */
+    function startFull(s, gen, total, counted1) {
+      var first = !counted1; mode[s.key] = 'full';
+      if (s.whole) delete syncRecs[s.key];   // a fresh full load: its own record (time of this load) from its first answer
+      unsubs.push(s.ref.onSnapshot(function (snap) {
+        if (gen !== subGen) return;
+        var m = fromSnap(s.key, snap);
+        raw[s.key] = m; counted(s.key, snap, first);
+        if (s.whole) noteFull(s.key, snap);
+        var was = first; first = false;
+        arrived(s, m, snap, was, total);
+      }, function (e) {
+        if (gen !== subGen) return;
+        // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
+        if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
+        var gotIt = function () {
+          raw[s.key] = raw[s.key] || {};
+          if (first) { first = false; firstDone(total); }
+        };
+        if (!overQuota(e)) return gotIt();
+        // The day's free allowance is used up: what this device already has is shown (it may still save – writes have their own allowance)
+        quotaLoad = true; quotaTell();
+        if (!first || raw[s.key]) return gotIt();
+        s.ref.get({ source: 'cache' }).then(function (snap) { raw[s.key] = fromSnap(s.key, snap); }, function () {}).then(gotIt);
+      }));
+    }
+    /** The copy on this device, then only the records changed since this device last looked (and what was deleted meanwhile). */
+    function startDelta(s, gone, gen, total) {
+      var rec = syncRecs[s.key], first = true; rec.dead = rec.dead || {};
+      s.ref.get({ source: 'cache' }).then(function (snap) {
+        if (gen !== subGen) return;
+        var m = fromSnap(s.key, snap), dead = rec.dead || {}, ats = atOf[s.key] || {};
+        Object.keys(m).forEach(function (id) {   // deleted meanwhile (gone/), or earlier on this device: unless saved again since
+          var g = Math.max(gone[s.coll + '~' + id] || 0, dead[id] || 0);
+          if (g && g >= (ats[id] || 0)) { delete m[id]; rec.dead[id] = g; }
+        });
+        var n = Object.keys(m).length;
+        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead
+        if (noAt[s.key] || n < rec.n * 0.9 - 2 || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
+        raw[s.key] = m; mode[s.key] = 'delta';
+        unsubs.push(s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)).onSnapshot(function (dsnap) {
+          if (gen !== subGen) return;
+          var all = Object.assign({}, raw[s.key] || {}), seen = {}, before = deltaIds[s.key] || {};
+          dsnap.docs.forEach(function (d) { seen[d.id] = 1; all[d.id] = plain(s.key, d.id, d.data()); });
+          // A record that drops out of "changed since" was deleted while we watched
+          Object.keys(before).forEach(function (id) { if (!seen[id]) { delete all[id]; rec.dead[id] = atMax[s.key] || rec.at; } });
+          deltaIds[s.key] = seen; raw[s.key] = all;
+          rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(all).length;
+          sizes[s.key] = rec.n;
+          if (first) took(s.key, size(dsnap)); else took(s.key, typeof dsnap.docChanges === 'function' ? dsnap.docChanges().length : size(dsnap));
+          var dk = Object.keys(rec.dead); if (dk.length > 2000) dk.sort(function (a, b) { return rec.dead[a] - rec.dead[b]; }).slice(0, dk.length - 2000).forEach(function (id) { delete rec.dead[id]; });
+          var was = first; first = false;
+          arrived(s, all, dsnap, was, total);
+        }, function (e) {
+          if (gen !== subGen) return;
+          console.warn('Only-what-changed didn’t work for ' + s.key + ', loading it all', e && e.code);
+          if (overQuota(e)) { quotaLoad = true; quotaTell(); if (first) { first = false; firstDone(total); } return; }
+          delete syncRecs[s.key];
+          startFull(s, gen, total, !first); first = false;   // already counted towards "loading…" if it had answered
+        }));
+      }, function () { if (gen === subGen) { delete syncRecs[s.key]; startFull(s, gen, total); } });
     }
     /** The cards of the people in my care group(s): careGroups/{id}/share, followed as my groups change. */
     var shareSubs = {};
@@ -1197,14 +1362,14 @@ var Store = (function () {
         if (!ids) {
           var firstS = true;
           shareSubs[g] = fs.collection('careGroups/' + g + '/share').onSnapshot(function (snap) {
-            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw['share:' + g] = m; counted('share:' + g, snap, firstS); firstS = false; changed();
+            var m = fromSnap('share:' + g, snap); raw['share:' + g] = m; counted('share:' + g, snap, firstS); firstS = false; changed();
           }, function (e) { console.error('Could not load care group ' + g, e); });
           return;
         }
         raw['share:' + g] = {};
         var offs = ids.map(function (pid) {
           return doc('careGroups/' + g + '/share/' + pid).onSnapshot(function (snap) {
-            var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = snap.data(); else delete m[pid];
+            var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = plain('share:' + g, pid, snap.data()); else delete m[pid];
             raw['share:' + g] = m; took('share:' + g, 1); changed();
           }, function (e) { console.error('Could not load a card in care group ' + g, e); });
         });
@@ -1220,7 +1385,7 @@ var Store = (function () {
       if (!want || careAllSub) return;
       var firstC = true;
       careAllSub = fs.collection('careGroups').onSnapshot(function (snap) {
-        var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
+        var m = fromSnap('careGroupsAll', snap); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
         if (ready) rebuildSoon(true);
       }, function (e) { console.warn('Could not load every care group (re-publish the database rules?)', e && e.code); careAllSub = null; });
     }
@@ -1306,7 +1471,7 @@ var Store = (function () {
         if (extraSubs[k]) return;
         var firstX = true;
         extraSubs[k] = want[k].onSnapshot(function (snap) {
-          var m = {}; if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); }); else if (snap.exists) m[snap.id] = snap.data(); raw[k] = m;   // a collection, or one document
+          var m = fromSnap(k, snap); raw[k] = m;   // a collection, or one document
           counted(k, snap, firstX); firstX = false;
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
         }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) quotaTell(); delete extraSubs[k]; });
@@ -1379,7 +1544,7 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { if (session && ready) syncSave(); subGen++; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
@@ -1438,7 +1603,7 @@ var Store = (function () {
         keys.forEach(function (k) {
           keyColl[k] = k.split(':')[0];
           lazySubs[k] = refs[k].onSnapshot(function (snap) {
-            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw[k] = m;
+            var m = fromSnap(k, snap); raw[k] = m;
             counted(k, snap, !once[k]);
             if (once[k]) { if (ready) rebuildSoon(!snap.metadata.hasPendingWrites); } else arrived(k);
           }, function (e) {
@@ -1473,6 +1638,8 @@ var Store = (function () {
       // Opened from this device's copy because the allowance is used up: some lists may be missing, so nothing is tidied or
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
+      syncSave();
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
@@ -1886,12 +2053,12 @@ var Store = (function () {
     /** I opened a message: add me to its readBy (arrayUnion, so two people opening it at once don't undo each other). */
     function markRead(id) {
       var path = 'messages/' + id; if (local[path]) local[path] = Object.assign({}, local[path], { readBy: (local[path].readBy || []).concat([session.personId]) });
-      return doc(path).update({ readBy: fb.firestore.FieldValue.arrayUnion(session.personId) }).catch(function (e) { console.error('markRead', e); });
+      return doc(path).update(stamped(path, { readBy: fb.firestore.FieldValue.arrayUnion(session.personId) })).catch(function (e) { console.error('markRead', e); });
     }
     /** A recipient's inbox received the message on this device. */
     function markDelivered(id) {
       var path = 'messages/' + id; if (local[path]) local[path] = Object.assign({}, local[path], { deliveredBy: (local[path].deliveredBy || []).concat([session.personId]) });
-      return doc(path).update({ deliveredBy: fb.firestore.FieldValue.arrayUnion(session.personId) }).catch(function (e) { console.error('markDelivered', e); });
+      return doc(path).update(stamped(path, { deliveredBy: fb.firestore.FieldValue.arrayUnion(session.personId) })).catch(function (e) { console.error('markDelivered', e); });
     }
     function unshare(gid, pid) { return del('careGroups/' + gid + '/share/' + pid); }
     /** Version history (history/{id}; firestore.rules okHist). saved(): a record as the database holds it (a person: their card and
@@ -2031,7 +2198,7 @@ var Store = (function () {
     /** First Administrator: create the church settings, leave rules, starter teams and their own person record. */
     function setup(info, sampleFactory) {
       var t = sampleFactory(), batch = fs.batch(), pid = session.personId || uid('pe');
-      var set = function (path, data) { batch.set(doc(path), clean(data)); };
+      var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };
       if (info.churchName) {
         var st = copy(t.settings); st.demo = false; st.churchName = info.churchName;
         st.informationOfficer = { name: '', email: '', phone: '', deputy: '', registered: false };   // no demo placeholders
@@ -2099,7 +2266,8 @@ var Store = (function () {
     }
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
-      stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); return o; },
+      stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
+      stampOld: stampOld,
       quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
@@ -2449,7 +2617,7 @@ var Store = (function () {
     onRemoteChange: function (fn) { remoteListeners.push(fn); }, onError: function (fn) { errorListeners.push(fn); },
     onLeaveChange: function (fn) { leaveHooks.push(fn); },
     setRobot: function (email, uid, oldEmail) { if (blocked()) return Promise.resolve(); return LIVE ? Live.setRobot(email, uid, oldEmail) : Promise.resolve(); },
-    live: { claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
+    live: { stampOld: function () { return Live.stampOld(); }, claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
       choose: Live.choose, household: Live.household, boot: Live.boot, google: Live.google, emailLink: Live.emailLink, finishEmailLink: Live.finishEmailLink, isEmailLink: Live.isEmailLink, pendingEmail: Live.pendingEmail, signOut: Live.signOut,
       setup: Live.setup, session: Live.session } };
 })();

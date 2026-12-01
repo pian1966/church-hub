@@ -8,6 +8,7 @@
   'use strict';
   var docs = {}, listeners = [], authCbs = [], currentUser = null;
   var F = window.__fake = { docs: docs, denied: [], sentLinks: [], credentials: [], linkSignIns: [], nextUser: null, pending: 0, kept: 0, wiped: 0, sources: [],
+    cache: null, clock: 0, freezeCache: function () { F.cache = JSON.parse(JSON.stringify(docs)); },
     seed: function (all) { Object.keys(all).forEach(function (k) { docs[k] = JSON.parse(JSON.stringify(all[k])); }); },
     setUser: function (u) { currentUser = u; } };
 
@@ -263,7 +264,18 @@
     return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && pme(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || !pme(c, b.by))
       && onlyChanges(b, d, ['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']);
   }
+  /* "Download only what changed" (roadmap 032; firestore.rules okAt, stampOnly, gone): these lists' records may carry _at, which
+   * must be the server's time; each list's own rule then sees the record without it. A deleted record leaves gone/{list}~{id}. */
+  var GONE_LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
+    'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+  function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
+    gone: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return is(c, ['admin']);
+        return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && GONE_LISTS.indexOf(a.c) >= 0
+          && typeof a.id === 'string' && id === a.c + '~' + a.id && !(after || {})[a.c + '/' + a.id];
+      } },
     events: { read: function (c, id, d) { return c.robot || seesEvent(c, d); },
       write: function (c, op, id, b, a) { return organises(c) && (op === 'delete' || okEvent(a)); } },
     eventSignups: { read: function (c, id, d) { return c.robot || (is(c, ANY) && !!d && (isMe(c, d.by) || meIn(c, d.people || []))) || organises(c) || staffer(c); },
@@ -684,6 +696,12 @@
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').write(ctx(), op, s[5], before, after, s[1], s[3]);
       var c = ctx();
+      if (s.length === 2 && GONE_LISTS.indexOf(s[0]) >= 0 && op !== 'delete') {
+        var at = after && after._at;
+        if (at !== undefined && !(at && at.__serverTs)) return false;   // okAt(): only the server's time
+        if (op === 'update' && at && JSON.stringify(withoutAt(after)) === JSON.stringify(withoutAt(before)) && is(c, ['admin'])) return true;   // stampOnly()
+        before = withoutAt(before); after = withoutAt(after);
+      }
       return s.length === 4 ? !!policy(s[0] + '/' + s[2]).write(c, op, s[3], before, after, s[1], afterDocs) :
         !!policy(s[0]).write(c, op, s[1], before, after, afterDocs);
     } catch (e) { return false; }
@@ -693,7 +711,7 @@
   function denied(what) { F.denied.push(what); var e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; }
 
   /* ---------- documents and queries ---------- */
-  function serverTs(o) { Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = { seconds: Date.now() / 1000 }; }); return o; }
+  function serverTs(o) { Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = { seconds: (Date.now() + (F.clock || 0)) / 1000 }; }); return o; }
   function DocSnap(path) { var d = docs[path]; this.id = lastId(path); this.exists = d !== undefined; this.metadata = { hasPendingWrites: false }; this.data = function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); }; }
   function DocRef(path) { this.path = path; this.id = lastId(path); }
   DocRef.prototype.get = function (opts) {
@@ -723,12 +741,15 @@
   /** The next page: everything after this document (one from an earlier answer), in the query's order. */
   Query.prototype.startAfter = function (d) { return new Query(this.coll, this.filters, this.order, this.lim, d && d.id); };
   Query.prototype.doc = function (id) { return new DocRef(this.coll + '/' + id); };
-  Query.prototype.get = function () { try { return Promise.resolve(run(this)); } catch (e) { return Promise.reject(e); } };
+  // { source: 'cache' }: the copy on the device – the database itself unless a test froze an older copy (F.freezeCache())
+  Query.prototype.get = function (opts) { try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); } };
   Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
   function matches(q, d) {
-    return q.filters.every(function (f) { var v = d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && v < f[2] : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : false; });
+    var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
+    return q.filters.every(function (f) { var v = d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : false; });
   }
-  function run(q) {
+  function run(q, from) {
+    var docs = from || F.docs;
     var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k]); });
     // Like Firestore, a query is refused if it could return anything the reader may not see.
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });
@@ -741,7 +762,14 @@
   function deliver(l) {
     try {
       if (l.doc) { if (!canRead(l.doc, docs[l.doc])) throw denied('listen ' + l.doc); l.cb(new DocSnap(l.doc)); }
-      else l.cb(run(l.query));
+      else {
+        // Like Firestore, an answer lists what changed since the last one (docChanges)
+        var snap = run(l.query), was = l.last || {}, now = {}, changes = [];
+        snap.docs.forEach(function (d) { var j = JSON.stringify(d.data()); now[d.id] = j; if (was[d.id] !== j) changes.push({ type: was[d.id] === undefined ? 'added' : 'modified', doc: d }); });
+        Object.keys(was).forEach(function (id) { if (!(id in now)) changes.push({ type: 'removed', doc: { id: id } }); });
+        l.last = now; snap.docChanges = function () { return changes; };
+        l.cb(snap);
+      }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
   function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, 0); return function () { l.off = true; }; }
@@ -784,7 +812,10 @@
     enablePersistence: function () { F.kept++; return Promise.resolve(); },
     terminate: function () { return Promise.resolve(); },
     clearPersistence: function () { F.wiped++; return Promise.resolve(); },
-    batch: function () { var ops = []; return { set: function (ref, data) { ops.push({ path: ref.path, data: data }); }, delete: function (ref) { ops.push({ path: ref.path, data: null }); }, commit: function () { return apply(ops); } }; } };
+    batch: function () { var ops = []; return { set: function (ref, data) { ops.push({ path: ref.path, data: data }); }, delete: function (ref) { ops.push({ path: ref.path, data: null }); },
+      // an update is laid on the record as it is when the batch is saved (as in Firestore), not when it was added
+      update: function (ref, fields) { ops.push({ path: ref.path, fields: fields }); },
+      commit: function () { return apply(ops.map(function (o) { return o.fields ? { path: o.path, data: Object.assign(JSON.parse(JSON.stringify(docs[o.path] || {})), o.fields) } : o; })); } }; } };
   function notifyAuth() { authCbs.forEach(function (cb) { setTimeout(function () { cb(currentUser); }, 0); }); }
   var auth = {
     get currentUser() { if (currentUser && !currentUser.getIdToken) currentUser.getIdToken = function () { return Promise.resolve(''); }; return currentUser; },
@@ -829,7 +860,7 @@
   F.anonCount = 0; F.accounts = {};
   function GoogleAuthProvider() {} GoogleAuthProvider.prototype.setCustomParameters = function () {};
   GoogleAuthProvider.credential = function (idToken) { return { providerId: 'google.com', idToken: idToken }; };
-  var firestoreFn = function () { return fs; }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
+  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
   var authFn = function () { return auth; }; authFn.GoogleAuthProvider = GoogleAuthProvider;
   authFn.EmailAuthProvider = { credential: function (email, password) { return { providerId: 'password', email: email, password: password }; } };
   window.firebase = { apps: [], initializeApp: function (c) { this.apps.push(c); return {}; }, auth: authFn, firestore: firestoreFn };

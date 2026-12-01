@@ -555,6 +555,10 @@ This document describes POPIA; churches elsewhere should check the same points a
   the church really has (e.g. a stack of connect cards). Each person gets their own consent record – the answer, today's date,
   how it was given (required) and who recorded it – and the old answer is kept, marked as replaced; children are left out
   (their parent or guardian answers). Every record is in the audit log, and it can be undone straight away.
+- **Download only what changed (from 0.128.2):** the big lists' records carry the server's time of their last change (`_at`), and a
+  deleted record leaves `gone/{list}~{id}` with only the list's name, the record's id and the time – nothing about the person, so
+  any signed-in person may read it; cleared after 90 days. Each device notes per list the newest change time it has seen, how many
+  records it had and which ids were deleted (no content), next to the offline copy and wiped with it. Who may see what is unchanged.
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an

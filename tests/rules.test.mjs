@@ -13,6 +13,32 @@ import 'firebase/compat/firestore';
 import { createRequire } from 'node:module';
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
+// "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
+// gone/{list}~{id} when it deletes one (js/store.js stamped(), delDoc()). The tests below save the same way, through these
+// wrappers; the originals (RAW) test what happens without them.
+const GONE_LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
+  'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+const covered = path => { const b = path.split('/'); return b.length === 2 && GONE_LISTS.includes(b[0]); };
+const stampNow = () => firebase.firestore.FieldValue.serverTimestamp();
+const DR = firebase.firestore.DocumentReference.prototype, WB = firebase.firestore.WriteBatch.prototype;
+const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, bupdate: WB.update, bdelete: WB.delete };
+const withAt = (ref, data) => covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data;
+DR.set = function (data, opts) { return RAW.set.call(this, withAt(this, data), opts); };
+DR.update = function (data, ...more) { return more.length ? RAW.update.call(this, data, ...more) : RAW.update.call(this, withAt(this, data)); };
+DR.delete = function () {
+  if (!covered(this.path)) return RAW.delete.call(this);
+  const [c, id] = this.path.split('/'), b = this.firestore.batch();
+  RAW.bdelete.call(b, this); RAW.bset.call(b, this.firestore.doc('gone/' + c + '~' + id), { c, id, _at: stampNow() });
+  return b.commit();
+};
+WB.set = function (ref, data, opts) { return RAW.bset.call(this, ref, withAt(ref, data), opts); };
+WB.update = function (ref, data, ...more) { return more.length ? RAW.bupdate.call(this, ref, data, ...more) : RAW.bupdate.call(this, ref, withAt(ref, data)); };
+WB.delete = function (ref) {
+  RAW.bdelete.call(this, ref);
+  if (covered(ref.path)) { const [c, id] = ref.path.split('/'); RAW.bset.call(this, ref.firestore.doc('gone/' + c + '~' + id), { c, id, _at: stampNow() }); }
+  return this;
+};
+
 const env = await initializeTestEnvironment({
   projectId: 'demo-church-hub',
   firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') }
@@ -1600,6 +1626,36 @@ await t('the parts not built yet (Subscription records) are closed to everyone',
     await cannot(db.admin.doc(c).set({ a: 1 })); await cannot(read(db.admin, c)); await cannot(read(db.member, c));
   }
 });
+console.log('Download only what changed (roadmap 032)');
+await t('a change time (_at) must be the server’s own time; saving without one still works (older apps)', async () => {
+  await can(db.admin.doc('families/f-at').set({ name: 'At family' }));                                         // stamped by the wrapper
+  await cannot(RAW.set.call(db.admin.doc('families/f-at'), { name: 'At family', _at: new Date(0) }));            // a time chosen by the phone
+  await can(RAW.set.call(db.admin.doc('families/f-at'), { name: 'At family, no stamp' }));
+  await can(db.member.doc('people/p14').update({ mobile: '0820000000' }));                                      // a member's own change, with its stamp
+  await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000001', _at: new Date(0) }));
+});
+await t('only an Administrator’s app may add a change time and nothing else (older records); never anyone else', async () => {
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('messages/m-at'), { kind: 'staff', fromId: 'p02', fromName: 'Thandi', to: ['p14'], body: 'Hi', readBy: [], deliveredBy: [] }));
+  await cannot(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow() }));
+  await can(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow() }));
+  await cannot(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
+});
+await t('gone/: a note that a record was deleted – only list and id, only once it no longer exists; anyone signed in reads it', async () => {
+  const g = (d, id, extra) => RAW.set.call(d.doc('gone/skills~' + id), Object.assign({ c: 'skills', id, _at: stampNow() }, extra || {}));
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('skills/sk-at'), { personId: 'p14', positionId: 'x' }));
+  await cannot(g(db.rosters, 'sk-at'));                                     // it still exists
+  await can(db.rosters.doc('skills/sk-at').delete());                       // deleted with its note in one write
+  await can(read(db.member, 'gone/skills~sk-at')); await can(list(db.attendee.collection('gone')));
+  await cannot(read(stranger, 'gone/skills~sk-at'));
+  await can(g(db.member, 'never-was'));
+  await cannot(g(db.member, 'never-was2', { name: 'Tim' }));                // nothing about the record
+  await cannot(RAW.set.call(db.member.doc('gone/skills~x'), { c: 'skills', id: 'y', _at: stampNow() }));   // id must match
+  await cannot(RAW.set.call(db.member.doc('gone/secrets~x'), { c: 'secrets', id: 'x', _at: stampNow() }));  // only the listed lists
+  await cannot(RAW.set.call(db.member.doc('gone/skills~z'), { c: 'skills', id: 'z', _at: new Date(0) }));
+  await cannot(db.member.doc('gone/skills~never-was').delete()); await can(db.admin.doc('gone/skills~never-was').delete());
+  await can(list(db.admin.collection('people').where('_at', '>', firebase.firestore.Timestamp.fromMillis(0))));   // "changed since" on a whole list
+});
+
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 
 await env.cleanup();

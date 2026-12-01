@@ -74,7 +74,14 @@ service cloud.firestore {
     function rector() { return isRole(['pastor']) && isMe(churchSettings().get('seniorPastorId', '')); }
     // A day and month (MM-DD) - never a year, so a birthday in the directory can't give away anyone's age.
     function dayOnly(v) { return v is string && v.matches('^[0-1][0-9]-[0-3][0-9]$'); }
-    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    // _at (below) may always change with the rest: it is the server's time of the change, never something the person chose
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().difference(['_at'].toSet()).hasOnly(keys); }
+    // "Download only what changed" (roadmap 032): each record of the lists in GONE_LISTS may carry _at, the time of its last
+    // change - always the server's own time (request.time), never the phone's. Phones then ask only for records changed since
+    // they last looked. A deleted record leaves a small gone/{list}~{id} (no content) so phones can drop it too.
+    function okAt() { return request.resource.data.get('_at', request.time) == request.time; }
+    // Administrators' apps add _at to records saved before it existed (once): nothing else may change
+    function stampOnly() { return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['_at']) && request.resource.data._at == request.time; }
     // What Pastors can do (Settings): an Administrator ticks abilities, which Church & Trellis copies onto each Pastor's
     // access-list entry as "can". The Senior Pastor (Rector), if one is chosen, gets their own ticks (seniorCan). may('leave') is true for Administrators, and for Pastors with that tick.
     // Abilities: settings, access, people, idnumbers, leave, rosters, privacy, import, words.
@@ -211,18 +218,20 @@ service cloud.firestore {
     // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis).
     match /people/{id} {
       allow read: if staff() || mine(id);
-      allow create: if isRole(['admin', 'pastor']);
-      allow update: if isRole(['admin', 'pastor'])
+      allow create: if isRole(['admin', 'pastor']) && okAt();
+      allow update: if (isRole(['admin', 'pastor'])
         || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'noCelebrate', 'updatedAt'])
             && request.resource.data.get('noCelebrate', false) is bool)
-        || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']));
+        || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
+      allow update: if stampOnly();
       allow delete: if may('people');
     }
     // Birthday, key dates, staff details. Children's ministry sees children's details only.
     match /details/{id} {
       allow read: if isRole(['admin', 'pastor']) || mine(id)
         || (isRole(['kids']) && resource.data.familyRole == 'child');
-      allow write: if isRole(['admin', 'pastor']);
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']);
     }
     // Children's medical notes and allergies (special personal information): Children's ministry only.
     match /medical/{id} {
@@ -238,7 +247,9 @@ service cloud.firestore {
     // Administrators, Pastors and Children's ministry manage them; an adult may see the links that name them.
     match /guardians/{id} {
       allow read: if isRole(['admin', 'pastor', 'kids']) || mine(resource.data.adultId);
-      allow write: if isRole(['admin', 'pastor', 'kids']);
+      allow create, update: if isRole(['admin', 'pastor', 'kids']) && okAt();
+      allow update: if stampOnly();
+      allow delete: if isRole(['admin', 'pastor', 'kids']);
     }
     // Not allowed to collect a child (e.g. a court order): restricted, views are logged by the app.
     match /noCollect/{id} {
@@ -251,7 +262,7 @@ service cloud.firestore {
     match /directory/{id} {
       allow read: if staff() || attendeeMay('directory');
       allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'mobile', 'email', 'shareAddress', 'shareSpouse', 'photo', 'care', 'birthDay', 'weddingDay'])
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'mobile', 'email', 'shareAddress', 'shareSpouse', 'photo', 'care', 'birthDay', 'weddingDay', '_at']) && okAt()
         && dayOnly(request.resource.data.get('birthDay', '01-01')) && dayOnly(request.resource.data.get('weddingDay', '01-01'));
       allow delete: if isRole(['admin', 'pastor']) || mine(id);
     }
@@ -259,7 +270,7 @@ service cloud.firestore {
     match /names/{id} {
       allow read: if staff() || attendeeMay('names') || attendeeMay('directory');
       allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName']);
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
       allow delete: if isRole(['admin', 'pastor']) || mine(id);
     }
     // pickNames: the name of every adult in the church (first, last and preferred name - nothing else), so a Midweek Group's
@@ -269,7 +280,7 @@ service cloud.firestore {
     match /pickNames/{id} {
       allow read: if isRole(['admin', 'pastor']) || leadsLife();
       allow create, update: if isRole(['admin', 'pastor'])
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName']);
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
       allow delete: if isRole(['admin', 'pastor']);
     }
     match /lifeLeaders/{doc} {
@@ -280,7 +291,7 @@ service cloud.firestore {
     match /contacts/{id} {
       allow read: if staff();
       allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['shareAddress', 'shareSpouse']);
+        && request.resource.data.keys().hasOnly(['shareAddress', 'shareSpouse', '_at']) && okAt();
       allow delete: if isRole(['admin', 'pastor']) || mine(id);
     }
     // Photos, one small picture per person. Adults: staff, the person, and members when the adult is in the directory.
@@ -297,7 +308,8 @@ service cloud.firestore {
     }
     // Church office notes (e.g. brought across from Elvanto): Administrators and Pastors. Pastoral notes stay Pastors only.
     match /officeNotes/{personId} {
-      allow read, write: if isRole(['admin', 'pastor']);
+      allow read, delete: if isRole(['admin', 'pastor']);
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
     }
     // ID numbers: Administrators only (and the person may see their own). Kept apart; every view is logged by the app.
     match /idNumbers/{personId} {
@@ -311,31 +323,34 @@ service cloud.firestore {
     }
     match /families/{id} {
       allow read: if staff();
-      allow write: if isRole(['admin', 'pastor']);
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']);
     }
     // Consent register. Members record their own choices; Children's ministry sees medical and photo consent.
     match /consents/{id} {
       allow read: if isRole(['admin', 'pastor']) || mine(resource.data.personId)
         || (isRole(['kids']) && resource.data.purpose.matches('Children.s medical notes|Photos'));
-      allow create: if isRole(['admin', 'pastor'])
-        || (mine(request.resource.data.personId) && request.resource.data.method == 'Changed in the app');
-      allow update: if isRole(['admin', 'pastor'])
-        || (mine(resource.data.personId) && onlyChanges(['withdrawnAt', 'updatedAt']));
+      allow create: if (isRole(['admin', 'pastor'])
+        || (mine(request.resource.data.personId) && request.resource.data.method == 'Changed in the app')) && okAt();
+      allow update: if (isRole(['admin', 'pastor'])
+        || (mine(resource.data.personId) && onlyChanges(['withdrawnAt', 'updatedAt']))) && okAt();
       allow delete: if may('people');
     }
 
     // ---------- rosters ----------
-    match /teams/{id} { allow read: if anyone(); allow write: if rosterer(); }
+    match /teams/{id} { allow read: if anyone(); allow create, update: if rosterer() && okAt(); allow delete: if rosterer(); }
     match /positions/{id} {
       allow read: if anyone();
-      allow write: if rosterer();
+      allow create, update: if rosterer() && okAt();
+      allow delete: if rosterer();
       // Any Pastor (the Rector and assistant ministers) may write a position's tooltip, and nothing else about it
-      allow update: if isRole(['pastor']) && onlyChanges(['tooltip']);
+      allow update: if isRole(['pastor']) && onlyChanges(['tooltip']) && okAt();
     }
-    match /services/{id} { allow read: if anyone(); allow write: if rosterer(); }
+    match /services/{id} { allow read: if anyone(); allow create, update: if rosterer() && okAt(); allow delete: if rosterer(); }
     match /skills/{id} {
       allow read: if staff() || mine(resource.data.personId);
-      allow write: if rosterer();
+      allow create, update: if rosterer() && okAt();
+      allow delete: if rosterer();
     }
     // Members can accept or decline their own turns, nothing else - and someone asked to take another's place
     // (serveSwaps, same id) may take that turn over: it becomes theirs, accepted.
@@ -352,11 +367,13 @@ service cloud.firestore {
     match /assignments/{id} {
       allow read: if staff() || mine(resource.data.personId)
         || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true);
-      allow create, delete: if rosterer();
-      allow update: if rosterer()
+      allow create: if rosterer() && okAt();
+      allow delete: if rosterer();
+      allow update: if (rosterer()
         || (mine(resource.data.personId) && onlyChanges(['status', 'updatedAt'])
             && request.resource.data.status in ['accepted', 'declined'])
-        || (anyone() && exists(swapPath(id)) && takesOver(id));
+        || (anyone() && exists(swapPath(id)) && takesOver(id))) && okAt();
+      allow update: if stampOnly();
     }
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
     // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
@@ -394,9 +411,9 @@ service cloud.firestore {
     // Serve together / keep apart. Members may set up groups they are part of.
     match /groups/{id} {
       allow read: if staff() || (anyone() && meIn(resource.data.memberIds));
-      allow create: if rosterer() || (anyone() && meIn(request.resource.data.memberIds));
-      allow update: if rosterer()
-        || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds));
+      allow create: if (rosterer() || (anyone() && meIn(request.resource.data.memberIds))) && okAt();
+      allow update: if (rosterer()
+        || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds))) && okAt();
       allow delete: if rosterer() || (anyone() && meIn(resource.data.memberIds));
     }
     // Administrator-managed groups contain membership IDs only, never contact details.
@@ -531,7 +548,7 @@ service cloud.firestore {
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
       allow create: if anyone() && isMe(request.resource.data.fromId)
-        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']) && okAt()
         && (request.resource.data.get('about', '') == '' || (request.resource.data.about == 'partnerApp' && request.resource.data.kind == 'office')
           || (request.resource.data.about in ['board', 'market'] && request.resource.data.kind == 'direct')
           || (request.resource.data.about == 'study' && request.resource.data.kind == 'life')
@@ -548,7 +565,8 @@ service cloud.firestore {
         && request.resource.data.get('deliveredBy', []) is list && request.resource.data.get('deliveredBy', []).hasOnly(myIds())
         && request.resource.data.readBy is list && request.resource.data.readBy.hasOnly(myIds())
         && maySendTo(request.resource.data);
-      allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy'])
+      allow update: if stampOnly();
+      allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list
         && request.resource.data.get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
         && request.resource.data.get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
@@ -619,15 +637,31 @@ service cloud.firestore {
     // Away dates people enter themselves.
     match /blockouts/{id} {
       allow read: if staff() || mine(resource.data.personId);
-      allow create, update: if rosterer() || mine(request.resource.data.personId);
+      allow create, update: if (rosterer() || mine(request.resource.data.personId)) && okAt();
+      allow update: if stampOnly();
       allow delete: if rosterer() || mine(resource.data.personId);
     }
     // Approved leave as plain dates (no leave type or reason), so rosters can skip people who are away.
     match /away/{id} {
       allow read: if anyone();
-      allow create, update: if may('leave')
-        || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to']));
+      allow create, update: if (may('leave')
+        || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
       allow delete: if may('leave') || mine(resource.data.personId);
+    }
+
+    // ---------- "download only what changed" (roadmap 032) ----------
+    // A deleted record of one of these lists leaves gone/{list}~{id}: only the list's name, the record's id and the server's
+    // time - nothing about the record. Anyone signed in may write one, but only for a record that no longer exists, and read
+    // them (an id says nothing). Administrators' apps clear them after 90 days.
+    match /gone/{gid} {
+      allow read: if anyone();
+      allow create, update: if anyone() && request.resource.data.keys().hasOnly(['c', 'id', '_at'])
+        && request.resource.data._at == request.time && request.resource.data.id is string
+        && request.resource.data.c in ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
+          'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away']
+        && gid == request.resource.data.c + '~' + request.resource.data.id
+        && !existsAfter(/databases/$(database)/documents/$(request.resource.data.c)/$(request.resource.data.id));
+      allow delete: if admin();
     }
 
     // ---------- leave (same rules as Leave Manager) ----------

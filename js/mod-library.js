@@ -215,7 +215,7 @@
     // Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md)
     if (S.need) S.need('books');
     if ((first === 'borrowed' || !first) && myLoans().length) return borrowedPage();
-    if (S.needed && !S.needed('books')) return pageHead() + sectionTabs('library') + '<p class="muted" data-lib-loading>' + T('Loading…') + '</p>';
+    if (S.needed && !S.needed('books')) return pageHead() + sectionTabs('library') + '<div class="quiet-load" role="status" data-lib-loading><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg><p>' + T('Fetching the books…') + '</p></div>';
     var u = me(), edit = librarian(), all = L.find(S.list('books'), ''), allLoans = edit ? loans() : [], books = all.filter(L.inLibrary), gone = edit ? all.filter(function (b) { return !L.inLibrary(b); }) : [], mine = u ? L.mine(loans(), u.id) : [], pending = edit ? allLoans.filter(L.isPending) : mine.filter(L.isPending), out = edit ? L.onLoan(allLoans).filter(function (l) { return !L.isPending(l); }) : [], items = books.concat(gone);
     var borrowers = edit ? borrowerNames(out) : [];
     if (!edit) {

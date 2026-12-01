@@ -79,8 +79,9 @@
     if (live && (loading || fresh) && !auditAsked) { auditAsked = true; S.auditLoad(false).then(function () { auditAsked = false; if (/^#\/privacy\/audit/.test(location.hash)) H.render(); }, function () { auditAsked = false; }); }
     var all = S.list('audit'), list = live ? all : all.slice(0, auditShown), more = live ? S.auditMore() : all.length > auditShown;
     return head() + tabs('audit') + '<p class="muted">' + T('Who did what, and when – including every view of pastoral and children’s medical notes.') + '</p>' +
-      (loading ? '<p class="muted" data-audit-loading>' + T('Loading…') + '</p>' :
+      (loading ? '<div class="quiet-load" role="status" data-audit-loading><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg><p>' + T('Getting the audit log…') + '</p><p class="muted small">' + T('This only takes a moment.') + '</p></div>' :
       '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="muted small" data-audit-count style="margin-top:10px">' + esc(TN('Showing {n} entry', 'Showing {n} entries', list.length)) + '</p>' +
       (more ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="privacy:auditmore">' + T('Load more') + '</button></div>' : ''));
   }
 
@@ -124,7 +125,7 @@
     actions: {
       auditmore: function (el) {
         if (!S.isLive()) { auditShown += AUDIT_STEP; H.render(); return; }
-        el.disabled = true; S.auditLoad(true).then(function () { H.render(); }, function () { el.disabled = false; H.toast(T('That didn’t work. Check your internet connection and try again.'), true); });
+        el.disabled = true; el.classList.add('is-busy'); el.textContent = T('Loading more…'); S.auditLoad(true).then(function () { H.render(); }, function () { el.disabled = false; el.classList.remove('is-busy'); el.textContent = T('Load more'); H.toast(T('That didn’t work. Check your internet connection and try again.'), true); });
       },
       io: function () {
         var io = S.settings().informationOfficer;

@@ -749,6 +749,7 @@ var Hub = (function () {
     // also when the sign-in link from the email opens Church & Trellis again without it
     if (/^#\/\w/.test(location.hash) && location.hash !== '#/home') Store.pref('afterSignIn', location.hash + '|' + Date.now());
     if (st.stage === 'loading') { updateSplash(st); return; }
+    else if (st.stage === 'error' && st.reason === 'quota') html = '<h1>' + T('Please come back a little later') + '</h1><p class="note">' + esc(T(Store.QUOTA_MSG, { time: Store.quotaReset() })) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
     else if (st.stage === 'error') html = '<h1>' + T('Something went wrong') + '</h1><p class="note bad">' + esc(st.message) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
     else if (st.stage === 'linkSent' && phoneApp()) html = '<h1>' + T('Check your email') + '</h1><p class="lead">' + T('We sent a sign-in link to {email}. It may take a minute, and could land in your spam folder.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p>' +
       '<ol class="steps"><li>' + T('Open the email on this phone.') + '</li><li>' + T('Press and hold the sign-in link, then choose Copy link.') + '</li><li>' + T('Come back here, paste it in the box and tap Sign in.') + '</li></ol>' +
@@ -1506,6 +1507,7 @@ var Hub = (function () {
   function offlineBar() {
     if (!Store.isLive()) return '';
     var w = Store.waiting(), wait = w.filter(function (x) { return !x.error; }), bad = w.length - wait.length, off = Store.offline();
+    if (Store.quotaView() && !off) return '<div class="offline-bar" role="status" data-quota-bar>' + icon(ICON.eye, 18) + '<span>' + esc(T('Today’s free data allowance is used up – you can look, but changes wait until about {time}.', { time: Store.quotaReset() })) + '</span></div>';
     if (!off && !w.length) return '';
     var txt = off ? (Store.savesOffline() ? T('You’re offline – your changes are kept on this device and sent when you’re back online. Some things can only be changed online.')
       : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : '';
@@ -1605,7 +1607,11 @@ var Hub = (function () {
     });
     window.addEventListener('hashchange', function () { if (!user) return; closeModal(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); window.scrollTo(0, 0); });
     Store.onChange(function () { if (user) user = Store.get('people', user.id) || user; });
-    Store.onError(function (msg) { toast(msg === Store.OFFLINE_MSG ? (Store.savesOffline() ? T('You’re offline – this can only be changed once you’re back online.') : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : msg, true); });
+    Store.onError(function (msg) {
+      // The day's free data allowance is used up: a calm notice in the person's language (it is nobody's fault), not a red error
+      if (msg === Store.QUOTA_MSG.replace('{time}', Store.quotaReset())) { toast(T(Store.QUOTA_MSG, { time: Store.quotaReset() })); barRefresh(); return; }
+      toast(msg === Store.OFFLINE_MSG ? (Store.savesOffline() ? T('You’re offline – this can only be changed once you’re back online.') : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : msg, true);
+    });
     if (Store.isLive()) { Store.onWaiting(waitingChanged); Store.onClash(clashAsk); }
     workOffline();
     if (Store.isLive()) {

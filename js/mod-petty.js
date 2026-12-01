@@ -4,7 +4,9 @@
  * "who may approve" decisions are all in js/petty.js (Petty) and enforced by firestore.rules – this file only shows them.
  * Off until an Administrator switches it on (Settings → Apps). Routes: #/petty (the tins), #/petty/waiting (approvers),
  * #/petty/spends (the list of spends). Words: js/i18n/petty.js. The look: css/petty.css. POPIA: docs/POPIA.md "Petty cash".
- * Stage 2 (month end) and stage 3 (transfers, per-tin own-spend switch) are not built yet; offline, a person's own spend waits on their phone (Store.pettySave). */
+ * Stage 2, month end: the Month end tab (#/petty/month: Keepers count the cash and close a month; the closed months), an adjustment from a count waits
+ * on Waiting for approval for an Administrator, a month is confirmed once by a second person, and the month summary (#/petty/summary/<tin>/<YYYY-MM>) is printed
+ * or downloaded. Stage 3 (transfers, per-tin own-spend switch) is not built yet; offline, a person's own spend waits on their phone (Store.pettySave). */
 (function () {
   'use strict';
   var H = Hub, S = Store, P = Petty, T = I18n.t, TN = I18n.tn, esc = H.esc;
@@ -40,6 +42,21 @@
   function usable() { var u = me(); return u ? tins().filter(function (t) { return (t.users || []).indexOf(u.id) >= 0; }) : []; }
   function personName(id) { var p = S.get('people', id); return p ? H.name(p) : T('Someone'); }
   function money(c) { return P.money(c); }
+  /** 'YYYY-MM' as "Nov 2026". */
+  function mname(m) { return m ? I18n.mon()[+String(m).slice(5, 7) - 1] + ' ' + String(m).slice(0, 4) : ''; }
+  function monthsAll() { return S.list('pettyMonths'); }
+  function monthOfTin(tinId, m) { return S.get('pettyMonths', P.monthId(tinId, m)); }
+  /** Could this person confirm that month now? (the rules in Petty.confirmMonth decide) */
+  function mayConfirm(m) { try { P.confirmMonth(m, who(), S.now()); return true; } catch (er) { return false; } }
+  function toConfirm() { return seesAll() ? monthsAll().filter(mayConfirm) : []; }
+  function hasEntries(t) { return entries().some(function (e) { return e.tin === t.id; }); }
+  /** The months of a tin that have ended and are not closed yet (nothing for a tin with no entries). */
+  function dueMonths(t) { return hasEntries(t) ? P.closable(t, entries(), H.today()) : []; }
+  function dueTins() { return keeper() ? tins().filter(function (t) { return dueMonths(t).length; }) : []; }
+  function title(e) {
+    return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? (e.kind === 'over' ? T('The cash count was over') : T('The cash count was short')) : (e.what || T('A spend'));
+  }
+  function signed(e) { return e.type === 'topup' ? '+' : e.type === 'adjust' ? (e.kind === 'over' ? '+' : '−') : ''; }
   function shown(e) { return e.status === 'cash-out' ? (e.taken || 0) : (e.amount || 0); }
   function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
   function newId() { return 'pc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -52,10 +69,10 @@
   /* ---------- small pieces of screen ---------- */
   function tag(status) { return '<span class="pc-tag st-' + status + '">' + esc(T(STATUS[status] || status)) + '</span>'; }
   function row(e) {
-    var isTop = e.type === 'topup', t = tinOf(e.tin);
+    var sg = signed(e), t = tinOf(e.tin);
     return '<li><button type="button" class="pc-row" data-act="petty:open" data-id="' + esc(e.id) + '"><span class="pc-d">' + esc(H.fmt(e.date, true)) + '</span>' +
-      '<span class="pc-w"><b>' + esc(isTop ? T('Top-up') : (e.what || T('A spend'))) + '</b><small>' + esc(t.name) + (seesAll() ? ' · ' + esc(personName(e.by)) : '') + '</small></span>' +
-      '<span class="pc-a' + (isTop ? ' in' : '') + '">' + (isTop ? '+' : '') + esc(money(shown(e))) + '</span>' + tag(e.status) + '</button></li>';
+      '<span class="pc-w"><b>' + esc(title(e)) + '</b><small>' + esc(t.name) + (seesAll() ? ' · ' + esc(personName(e.by)) : '') + '</small></span>' +
+      '<span class="pc-a' + (sg === '+' ? ' in' : '') + '">' + sg + esc(money(shown(e))) + '</span>' + tag(e.status) + '</button></li>';
   }
   function list(es) { return '<ul class="pc-list">' + es.map(row).join('') + '</ul>'; }
   function card(t) {
@@ -63,6 +80,7 @@
     return '<li class="pc-tin' + (f.low ? ' low' : '') + '" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
       '<p class="pc-big"><span>' + esc(money(f.cash)) + '</span> <small>' + T('Cash in the tin') + '</small></p>' +
       (f.low ? '<p class="pc-low">' + T('Running low') + '</p>' : '') +
+      (t.closedTo ? '<p class="pc-small pc-lock">' + T('Closed up to {month}', { month: mname(t.closedTo) }) + '</p>' : '') +
       (f.waiting.count ? '<p class="pc-small">' + T('Waiting for approval: {amount}', { amount: money(f.waiting.total) }) + '</p>' : '') +
       (seesAll() && f.owed.count ? '<p class="pc-small">' + T('To pay back: {amount}', { amount: money(f.owed.total) }) + '</p>' : '') +
       (f.slipToAdd && seesAll() ? '<p class="pc-small">' + TN('{n} slip still to come', '{n} slips still to come', f.slipToAdd) + '</p>' : '') +
@@ -73,7 +91,8 @@
   /* ---------- the page ---------- */
   function render(parts) {
     var tab = (parts && parts[0]) || '', approver = seesAll(), todo = actionable().length, w = who();
-    if (tab === 'waiting' && !approver) tab = '';
+    if ((tab === 'waiting' || tab === 'month' || tab === 'summary') && !approver) tab = '';
+    if (tab === 'summary') return summaryPage(parts[1], parts[2]);
     var ts = tins(), mineList = mineToFinish();
     var more = [];
     if (boss()) more.push('<button class="btn ghost" data-act="petty:topup">' + T('Top up a tin…') + '</button>', '<button class="btn ghost" data-act="petty:tins">' + T('Tins…') + '</button>');
@@ -82,7 +101,9 @@
       '<div class="btns">' + (more.length ? H.menu(T('More'), more) : '') + (usable().length ? '<button class="btn primary" data-act="petty:spend">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Record a spend') + '</button>' : '') + '</div></div>';
     html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Tins') + '</a>' +
       (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
-      '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a></nav>';
+      '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a>' +
+      (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') + '</nav>';
+    if (tab === 'month') return html + monthTab();
     if (tab === 'waiting') {
       var wt = entries().filter(function (e) { return e.status === 'waiting'; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       return html + (wt.length ? list(wt) : '<div class="empty pc-empty"><p>' + T('Nothing is waiting for approval.') + '</p></div>');
@@ -164,12 +185,15 @@
       if (!us.length) { H.toast(T('There is no tin for you yet. Ask the Keeper to set one up.')); return; }
       e = P.newSpend(tinId && us.some(function (t) { return t.id === tinId; }) ? tinId : us[0].id, me().id, 'paid'); e.id = newId();
     }
+    var stale = false;
+    if (e.status === 'draft' && !P.isOpen(tinOf(e.tin), e.date)) { e = Object.assign({}, e, { date: H.today() }); stale = true; }   // a draft dated in a month that has closed is dated today
     var isNew = e.status === 'draft', saved = !!S.get('pettyEntries', e.id);
     form = { e: e, kind: saved || e.status !== 'draft' ? e.kind : '', slipData: '', pendingSlip: '', saved: saved, chain: Promise.resolve() };
     var tinList = us.some(function (t) { return t.id === e.tin; }) ? us : us.concat([tinOf(e.tin)]);
     var title = e.status === 'cash-out' ? T('Add the slip') : e.status === 'sent-back' ? T('Sent back to you') : T('Record a spend');
     H.modal(H.dialogHead(title, e.status === 'cash-out' ? T('You took {amount} from the tin. Add the slip and what it really cost.', { amount: money(e.taken) }) : T('Saved by itself as you go – no Save button.')) +
       '<div class="dlg-body pc-form">' + offlineNote(true) +
+      (stale ? '<p class="pc-over">' + T('This draft was dated in a month that has since been closed, so it now has today’s date.') + '</p>' : '') +
       (e.status === 'sent-back' && e.backNote ? '<p class="pc-back"><b>' + T('Please fix:') + '</b> ' + esc(e.backNote) + '</p>' : '') +
       (tinList.length > 1 ? '<label class="field req">' + T('Which tin?') + '<select id="pc-tin" class="pc-f"' + (isNew ? '' : ' disabled') + '>' + tinList.map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (t.id === e.tin ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="pc-tin" value="' + esc(e.tin) + '">') +
@@ -220,6 +244,8 @@
     if (send) send.disabled = noSignal() || !(kindOk && e.amount > 0 && e.what && hasSlip());
     if (co) { co.hidden = !(e.status === 'draft' && form.kind === 'cash'); co.disabled = noSignal() || !(e.amount > 0); }
     if (over) over.hidden = !(e.amount > P.level(S.settings()));
+    var dEl = document.getElementById('pc-date'), tn = tinOf(e.tin);   // nothing can be dated in a closed month
+    if (dEl) dEl.min = tn.closedTo ? P.monthAfter(tn.closedTo) + '-01' : '';
   }
   function pickKind(k, quiet) {
     if (!form) return;
@@ -282,28 +308,32 @@
   }
   function line(label, v) { return v ? '<div><dt>' + esc(label) + '</dt><dd>' + v + '</dd></div>' : ''; }
   function viewDialog(e) {
-    var t = tinOf(e.tin), w = who(), may = e.type === 'spend' ? mayApproveNow(e) : '', needs = P.needs(e, S.settings()), spender = w.ids.indexOf(e.by) >= 0;
+    var t = tinOf(e.tin), w = who(), may = mayApproveNow(e), needs = P.needs(e, S.settings()), spender = w.ids.indexOf(e.by) >= 0, spend = e.type === 'spend', shut = !P.isOpen(t, e.date);
     var buttons = '', menu = [];
     if (may) buttons += '<button class="btn primary" data-act="petty:approve" data-id="' + esc(e.id) + '">' + T('Approve') + '</button>';
-    if (e.status === 'waiting' && (w.keeper || w.admin || w.council)) buttons += '<button class="btn" data-act="petty:ask" data-k="back" data-id="' + esc(e.id) + '">' + T('Send back…') + '</button>';
+    if (spend && e.status === 'waiting' && (w.keeper || w.admin || w.council)) buttons += '<button class="btn" data-act="petty:ask" data-k="back" data-id="' + esc(e.id) + '">' + T('Send back…') + '</button>';
     if (e.type === 'spend' && e.kind === 'paid' && e.status === 'approved' && boss()) buttons += '<button class="btn primary" data-act="petty:payback" data-id="' + esc(e.id) + '">' + T('Mark as paid back') + '</button>';
     if (admin() && !spender && e.type === 'spend' && !e.slipLost && ['cash-out', 'sent-back', 'waiting'].indexOf(e.status) >= 0)
       menu.push('<button class="btn ghost" data-act="petty:ask" data-k="lost" data-id="' + esc(e.id) + '">' + T('The slip is lost…') + '</button>');
     if (boss() && e.status !== 'voided' && e.status !== 'draft' && !(spender && e.type === 'spend')) menu.push('<button class="menu-danger" data-act="petty:ask" data-k="void" data-id="' + esc(e.id) + '">' + T('Void this…') + '</button>');
+    if (shut) { buttons = ''; menu = []; }   // nothing in a closed month can be changed: it is put right in the open month
     var steps = '';
-    if (e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper && !e.slipLost ? T('Waiting for the Keeper.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
-    H.modal(H.dialogHead(e.type === 'topup' ? T('Top-up') : (e.what || T('A spend')), t.name) +
-      '<div class="dlg-body pc-view"><p class="pc-viewamt">' + esc((e.type === 'topup' ? '+' : '') + money(shown(e))) + ' ' + tag(e.status) + '</p>' + steps +
+    if (e.type === 'adjust' && e.status === 'waiting') steps = '<p class="pc-need-line">' + (may ? T('An Administrator who didn’t count the cash approves this.') : T('Waiting for an Administrator who didn’t count the cash.')) + '</p>';
+    else if (e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper && !e.slipLost ? T('Waiting for the Keeper.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
+    H.modal(H.dialogHead(title(e), t.name) +
+      '<div class="dlg-body pc-view"><p class="pc-viewamt">' + esc(signed(e) + money(shown(e))) + ' ' + tag(e.status) + '</p>' + steps +
+      (shut ? '<p class="pc-shut">' + T('This is in {month}, which has been closed, so it can’t be changed. If something was wrong, put it right in this month instead.', { month: mname(P.monthOf(e.date)) }) + '</p>' : '') +
       '<dl class="pc-dl">' + line(T('Tin'), esc(t.name)) + line(T('Who'), esc(personName(e.by))) + line(T('Date'), esc(H.fmt(e.date, true))) +
+      (e.type === 'adjust' ? line(T('Month counted'), esc(mname(e.month))) : '') +
       (e.type === 'spend' ? line(T('What happened'), esc(e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing'))) : '') +
       (e.kind === 'cash' && e.taken && e.taken !== e.amount ? line(T('Cash taken'), esc(money(e.taken))) : '') +
-      line(T('Category'), esc(e.category ? T(e.category) : '')) + line(T('Note'), esc(e.note || '')) + line(T('Sent back because'), esc(e.backNote || '')) +
+      line(T('Category'), esc(e.category ? T(e.category) : '')) + line(e.type === 'adjust' ? T('Why it differs') : T('Note'), esc(e.note || '')) + line(T('Sent back because'), esc(e.backNote || '')) +
       line(T('First approved by'), e.keeperOk ? esc(personName(e.keeperOk)) : '') + line(T('Second approver'), e.secondOk ? esc(personName(e.secondOk)) : '') +
       line(T('Paid back by'), e.paidBy ? esc(personName(e.paidBy)) : '') +
       (e.slipLost ? line(T('The slip is lost'), esc(e.slipLost.reason || '')) : '') + (e.voidReason ? line(T('Voided because'), esc(e.voidReason)) : '') + '</dl>' +
       (e.type === 'spend' && e.slipAt ? '<div class="pc-slipview" id="pc-slipview"><p class="muted">' + T('Loading the slip…') + '</p></div>' : '') +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
-      '<div class="dlg-foot">' + (menu.length ? H.menu(T('More'), menu) : '') + buttons + '</div>', e.what || T('Top-up'), true);
+      '<div class="dlg-foot">' + (menu.length ? H.menu(T('More'), menu) : '') + buttons + '</div>', title(e), true);
     if (e.type === 'spend' && e.slipAt) S.pettySlip(e.id).then(function (d) {
       var box = document.getElementById('pc-slipview'); if (!box) return;
       box.innerHTML = d ? '<img src="' + esc(d) + '" alt="' + esc(T('The slip')) + '">' : '<p class="muted">' + T('The slip can’t be shown.') + '</p>';
@@ -323,6 +353,146 @@
     var make = k === 'back' ? function () { return P.sendBack(e, w, note, S.now()); } : k === 'lost' ? function () { return P.lostSlip(e, w, note, s, S.now()); } :
       function () { return P.voidEntry(e, w, note, S.now(), tinOf(e.tin)); };
     change(make, k === 'back' ? 'Sent back' : k === 'lost' ? 'Marked as lost' : 'Voided');
+  }
+
+  /* ---------- month end (stage 2): count the cash and close a month; confirm it; the month summary ---------- */
+  function monthTodo() { return toConfirm().length + dueTins().length; }
+  function diffText(d) { return d === 0 ? T('The count matches.') : d < 0 ? T('That is {amount} short.', { amount: money(-d) }) : T('That is {amount} over.', { amount: money(d) }); }
+  function monthTab() {
+    var ts = tins(), ms = monthsAll().slice().sort(function (a, b) { return a.month < b.month ? 1 : a.month > b.month ? -1 : a.tin < b.tin ? -1 : 1; });
+    if (!ts.length) return '<div class="empty pc-empty"><p>' + T('There are no tins yet. Make the first one, then top it up.') + '</p></div>';
+    var cards = ts.map(function (t) {
+      var due = dueMonths(t), last = due[due.length - 1], open = last ? P.unfinished(entries(), t.id, last).length : 0, c = COLOURS.indexOf(t.colour) >= 0 ? t.colour : COLOURS[0];
+      return '<li class="pc-tin" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
+        '<p class="pc-small pc-lock">' + (t.closedTo ? T('Closed up to {month}', { month: mname(t.closedTo) }) : T('Not closed yet')) + '</p>' +
+        '<p class="pc-small">' + (last ? (open ? TN('{n} spend to finish first', '{n} spends to finish first', open) : T('{month} is ready to count.', { month: mname(last) })) : T('Nothing to close yet.')) + '</p>' +
+        '<div class="pc-tin-f">' + (keeper() && last ? '<button class="btn small primary" data-act="petty:monthend" data-tin="' + esc(t.id) + '">' + T('Count the cash…') + '</button>' : '') + '</div></li>';
+    }).join('');
+    var rows = ms.filter(function (m) { return !!S.get('pettyTins', m.tin); }).map(function (m) {
+      var t = tinOf(m.tin), mine = mayConfirm(m);
+      return '<li><button type="button" class="pc-row" data-act="petty:summary" data-tin="' + esc(m.tin) + '" data-m="' + esc(m.month) + '"><span class="pc-d">' + esc(mname(m.month)) + '</span>' +
+        '<span class="pc-w"><b>' + esc(t.name) + '</b><small>' + T('Counted: {amount}', { amount: money(m.counted) }) + ' · ' + esc(m.difference ? diffText(m.difference).replace(/\.$/, '') : T('The count matches.').replace(/\.$/, '')) + '</small></span>' +
+        '<span class="pc-a">' + esc(money(m.counted)) + '</span><span class="pc-tag ' + (m.confirmedBy ? 'st-approved' : 'st-waiting') + '">' + (m.confirmedBy ? T('Confirmed') : mine ? T('Waiting for you to confirm') : T('Waiting to be confirmed')) + '</span></button></li>';
+    }).join('');
+    return '<ul class="pc-tins">' + cards + '</ul>' + (rows ? '<h2 class="pc-h2">' + T('Closed months') + '</h2><ul class="pc-list">' + rows + '</ul>' : '');
+  }
+
+  /** Count the cash and close a month (Keepers). The count is compared with the tin's total as the database has it at that moment. */
+  function monthEnd(tinId) {
+    var t = tinOf(tinId), due = keeper() ? dueMonths(t) : [];
+    if (!due.length) { H.toast(T('There is no month to close yet.')); return; }
+    var m = due[due.length - 1];
+    H.modal(H.dialogHead(T('Count the cash'), t.name + ' · ' + T('Count what is in the tin, write it down, then close the month.')) + '<div class="dlg-body pc-form">' + offlineNote() +
+      '<input type="hidden" id="pm-tin" value="' + esc(tinId) + '">' +
+      (due.length > 1 ? '<label class="field req">' + T('Which month?') + '<select id="pm-month" data-plain>' + due.map(function (x) { return '<option value="' + esc(x) + '"' + (x === m ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select></label>' +
+        '<small>' + T('Closing a later month closes the earlier ones with it.') + '</small>' : '<input type="hidden" id="pm-month" value="' + esc(m) + '"><p class="pc-month-is"><b>' + esc(mname(m)) + '</b></p>') +
+      '<div id="pm-fig"></div>' +
+      '<label class="field req">' + T('Cash counted') + '<input id="pm-count" class="pm-f" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
+      '<p class="pc-diff" id="pm-diff" role="status"></p>' +
+      '<label class="field req" id="pm-whyf" hidden>' + T('Why is it different?') + '<textarea id="pm-why" class="pm-f" rows="2" maxlength="300"></textarea></label>' +
+      '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" id="pm-go" data-act="petty:monthclose" disabled>' + T('Close the month') + '</button></div>', T('Count the cash'), true);
+    document.querySelectorAll('.pm-f').forEach(function (el) { el.addEventListener('input', monthRefresh); });
+    var sel = document.getElementById('pm-month'); if (sel) sel.addEventListener('change', monthRefresh);
+    monthRefresh();
+  }
+  function fig(label, v, cls) { return '<div class="' + (cls || '') + '"><dt>' + esc(label) + '</dt><dd>' + esc(v) + '</dd></div>'; }
+  function figures(sum) {
+    return '<dl class="pc-figs">' + fig(T('Opening'), money(sum.opening)) + fig(T('Top-ups'), (sum.topups ? '+' : '') + money(sum.topups)) + fig(T('Spent'), (sum.spent ? '−' : '') + money(sum.spent)) +
+      (sum.adjusted ? fig(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') + fig(T('Closing'), money(sum.closing), 'tot') + '</dl>';
+  }
+  function monthRefresh() {
+    var box = document.getElementById('pm-fig'); if (!box) return;
+    var t = tinOf(val('pm-tin')), m = val('pm-month'), es = entries(), sum = P.monthSummary(t, es, m), open = P.unfinished(es, t.id, m), expected = t.cash || 0, c = P.cents(val('pm-count')), diff = isNaN(c) ? NaN : c - expected;
+    box.innerHTML = figures(sum) + '<p class="pc-expect"><span>' + T('Cash the tin should hold now') + '</span> <b>' + esc(money(expected)) + '</b></p><small>' + T('This is the tin’s total as it stands, so it may include a few days of the next month.') + '</small>' +
+      (open.length ? '<div class="pc-unf"><p class="pc-need-line">' + T('Finish these first') + '</p>' + list(open) + '</div>' : '');
+    var d = document.getElementById('pm-diff'), why = document.getElementById('pm-whyf'), go = document.getElementById('pm-go');
+    if (d) { d.textContent = isNaN(diff) ? '' : diffText(diff); d.className = 'pc-diff' + (diff ? ' off' : ''); }
+    if (why) why.hidden = !diff || isNaN(diff);
+    if (go) go.disabled = S.offline() || open.length > 0 || isNaN(diff) || (diff !== 0 && !val('pm-why'));
+  }
+  function monthClose() {
+    var tinId = val('pm-tin'), m = val('pm-month'), c = P.cents(val('pm-count')), note = val('pm-why');
+    S.pettyClose(tinId, function (t) { return P.closeMonth(t, S.list('pettyEntries'), m, c, who(), note, S.now()); }).then(function (r) {
+      H.closeModal(); H.render(); H.toast(r.adjust ? T('Month closed. The difference waits for an Administrator to approve it.') : T('Month closed.'));
+    }, function (x) { showErr(x); });
+  }
+
+  /** Confirm a closed month (an Administrator or Council member who didn't close it). Once. */
+  function confirmAsk(tinId, m) {
+    var rec = monthOfTin(tinId, m); if (!rec || !mayConfirm(rec)) return;
+    H.modal(H.dialogHead(T('Confirm the count'), tinOf(tinId).name + ' · ' + mname(m)) + '<div class="dlg-body">' + offlineNote() +
+      '<p>' + T('You are confirming that {amount} was counted for {month}, and the top-ups in that month. This can only be done once and can’t be undone.', { amount: money(rec.counted), month: mname(m) }) + '</p>' +
+      '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:confirmdo" data-id="' + esc(rec.id) + '"' + (S.offline() ? ' disabled' : '') + '>' + T('Confirm') + '</button></div>', T('Confirm the count'));
+  }
+  function confirmDo(id) {
+    var rec = S.get('pettyMonths', id), x; if (!rec) return;
+    try { x = P.confirmMonth(rec, who(), S.now()); } catch (er) { showErr(er); return; }
+    S.pettyConfirm(x).then(function () { H.closeModal(); H.render(); H.toast(T('Confirmed')); }, function (er) { showErr(er); });
+  }
+
+  function typeText(e) {
+    return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? title(e) : e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing');
+  }
+  function adjustOf(tinId, m) { return entries().filter(function (e) { return e.tin === tinId && e.type === 'adjust' && e.month === m && e.status !== 'voided'; }); }
+  /** The month summary page: what happened, the count, who confirmed – with Print and Download. */
+  function summaryPage(tinId, m) {
+    var t = S.get('pettyTins', tinId);
+    if (!t || !/^\d{4}-\d{2}$/.test(m || '')) return '<div class="empty pc-empty"><p>' + T('This tin no longer exists.') + '</p><a class="btn" href="#/petty/month">' + T('Month end') + '</a></div>';
+    var sum = P.monthSummary(t, entries(), m), rec = monthOfTin(tinId, m), adj = adjustOf(tinId, m), conf = rec && mayConfirm(rec);
+    var print = '<button class="btn' + (conf ? '' : ' primary') + '" data-act="petty:print" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Print') + '</button>';
+    var down = '<button class="btn ghost" data-act="petty:csv" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Download as a spreadsheet') + '</button>';
+    var html = '<div class="page-head pc-head"><div><h1>' + esc(t.name) + ' · ' + esc(mname(m)) + '</h1><p class="lead">' + T('Month summary') + '</p></div><div class="btns">' +
+      H.menu(T('More'), conf ? [print, down] : [down]) + (conf ? '<button class="btn primary" data-act="petty:confirm" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Confirm the count…') + '</button>' : print) + '</div></div>';
+    html += '<p class="pc-back-link"><a href="#/petty/month">‹ ' + T('Month end') + '</a></p>';
+    if (rec) {
+      html += '<section class="pc-closed"><p class="pc-lockhead">' + T('This month is closed.') + '</p><dl class="pc-dl">' +
+        line(T('Counted by'), esc(personName(rec.closedBy)) + ' · ' + esc(H.fmt(String(rec.closedAt || '').slice(0, 10), true))) +
+        line(T('Cash counted'), esc(money(rec.counted))) + line(T('Cash the tin should have held'), esc(money(rec.expected))) +
+        line(T('Difference'), esc(rec.difference ? diffText(rec.difference).replace(/\.$/, '') : T('The count matches.').replace(/\.$/, ''))) + line(T('Why it differs'), esc(rec.note || '')) +
+        line(T('Confirmed by'), rec.confirmedBy ? esc(personName(rec.confirmedBy.by)) + ' · ' + esc(H.fmt(String(rec.confirmedBy.at || '').slice(0, 10), true)) : '<span class="pc-tag st-waiting">' + T('Waiting to be confirmed') + '</span>') + '</dl></section>';
+    } else html += '<p class="muted">' + T('This month has not been closed yet.') + '</p>';
+    html += figures(sum);
+    if (adj.length) html += '<h2 class="pc-h2">' + T('Adjustment from the count') + '</h2>' + list(adj);
+    html += '<h2 class="pc-h2">' + T('What happened in the month') + '</h2>' + (sum.entries.length ? list(sum.entries) : '<p class="muted">' + T('Nothing was recorded this month.') + '</p>');
+    return html;
+  }
+  /** On paper, in the roster's style (the browser's print window can also save a PDF). */
+  function printSummary(tinId, m) {
+    var t = S.get('pettyTins', tinId); if (!t) return;
+    var sum = P.monthSummary(t, entries(), m), rec = monthOfTin(tinId, m), st = S.settings() || {};
+    var fg = function (l, v) { return '<td><small>' + esc(l) + '</small><b>' + esc(v) + '</b></td>'; };
+    var rows = sum.entries.map(function (e) {
+      return '<tr><td>' + esc(H.fmt(e.date)) + '</td><td>' + esc(title(e)) + '<small>' + esc(typeText(e)) + '</small></td><td>' + esc(e.category ? T(e.category) : '') + '</td><td>' + esc(personName(e.by)) + '</td><td class="num">' + esc(signed(e) + money(shown(e))) + '</td><td>' + esc(T(STATUS[e.status] || e.status)) + '</td></tr>';
+    }).join('');
+    var html = '<section class="pc-sheet"><div class="pc-ph"><div><h1>' + esc(T('Petty cash')) + ' · ' + esc(t.name) + '</h1><p>' + esc(mname(m)) + '</p></div><div class="pc-church">' + esc(st.churchName || '') + '</div></div>' +
+      '<table class="pc-fig"><tr>' + fg(T('Opening'), money(sum.opening)) + fg(T('Top-ups'), (sum.topups ? '+' : '') + money(sum.topups)) + fg(T('Spent'), (sum.spent ? '−' : '') + money(sum.spent)) + (sum.adjusted ? fg(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') + fg(T('Closing'), money(sum.closing)) + '</tr></table>' +
+      (rec ? '<p class="pc-pc">' + esc(T('Counted by {name} on {date}', { name: personName(rec.closedBy), date: H.fmt(String(rec.closedAt || '').slice(0, 10), true) })) + ' · ' + esc(T('Cash counted') + ': ' + money(rec.counted) + ' (' + (rec.difference ? diffText(rec.difference).replace(/\.$/, '') : T('The count matches.').replace(/\.$/, '')) + ')') +
+        (rec.note ? ' · ' + esc(rec.note) : '') + '<br>' + esc(rec.confirmedBy ? T('Confirmed by {name} on {date}', { name: personName(rec.confirmedBy.by), date: H.fmt(String(rec.confirmedBy.at || '').slice(0, 10), true) }) : T('Waiting to be confirmed')) + '</p>' : '') +
+      (rows ? '<table class="pc-t"><thead><tr><th>' + esc(T('Date')) + '</th><th>' + esc(T('What happened')) + '</th><th>' + esc(T('Category')) + '</th><th>' + esc(T('Who')) + '</th><th class="num">' + esc(T('Amount')) + '</th><th>' + esc(T('Status')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>' + esc(T('Nothing was recorded this month.')) + '</p>') +
+      '<div class="pc-pf"><span>' + esc(T('Signed')) + ': ________________</span><span>' + esc(T('Printed {date}', { date: H.fmt(H.today(), true) })) + ' · Church &amp; Trellis</span></div></section>';
+    var box = document.getElementById('print-only') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print-only' }));
+    box.className = 'petty'; box.innerHTML = html; document.documentElement.classList.add('printing');
+    var done = function () { document.documentElement.classList.remove('printing'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    try { S.audit('Printed the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
+    setTimeout(function () { try { window.print(); } catch (e) { done(); H.toast(T('Printing works best from a computer.'), true); } }, 50);
+  }
+  function csvCell(v) {
+    var x = String(v === undefined || v === null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;   // a spreadsheet must not run what someone typed as a formula
+    return '"' + x.replace(/"/g, '""') + '"';
+  }
+  function downloadSummary(tinId, m) {
+    var t = S.get('pettyTins', tinId); if (!t) return;
+    var sum = P.monthSummary(t, entries(), m), n = function (c) { return (c / 100).toFixed(2); }, out = [];
+    out.push([T('Date'), T('Tin'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status')]);
+    sum.entries.forEach(function (e) { out.push([e.date, t.name, typeText(e), e.type === 'spend' ? e.what : '', e.category ? T(e.category) : '', personName(e.by), (signed(e) === '−' ? '-' : '') + n(shown(e)), T(STATUS[e.status] || e.status)]); });
+    out.push([]);
+    [[T('Opening'), sum.opening], [T('Top-ups'), sum.topups], [T('Spent'), -sum.spent], [T('Adjusted'), sum.adjusted], [T('Closing'), sum.closing]].forEach(function (r) { out.push(['', t.name, r[0], '', '', '', n(r[1]), '']); });
+    H.download('Petty cash ' + t.name.replace(/[^\w\- ]+/g, '') + ' ' + m + '.csv', '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv');
+    try { S.audit('Downloaded the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
   }
 
   /* ---------- top up ---------- */
@@ -418,6 +588,9 @@
     var back = slips.filter(function (e) { return e.status === 'sent-back'; }).length, slip = slips.filter(function (e) { return e.status === 'cash-out'; }).length;
     if (back) out.push({ text: TN('{n} spend was sent back to you', '{n} spends were sent back to you', back), href: '#/petty' });
     if (slip) out.push({ text: TN('{n} slip still to add', '{n} slips still to add', slip), href: '#/petty' });
+    var due = dueTins().length, conf = toConfirm().length;
+    if (due) out.push({ text: TN('{n} tin ready for its month-end count', '{n} tins ready for their month-end count', due), href: '#/petty/month' });
+    if (conf) out.push({ text: TN('{n} month to confirm', '{n} months to confirm', conf), href: '#/petty/month' });
     return out;
   }
 
@@ -450,6 +623,13 @@
         var box = document.getElementById('pt-cols'); if (!box) return; box.dataset.c = el.dataset.c;
         box.querySelectorAll('.pc-col').forEach(function (b) { b.classList.toggle('on', b === el); });
       },
+      monthend: function (el) { monthEnd(el.dataset.tin); },
+      monthclose: monthClose,
+      summary: function (el) { location.hash = '#/petty/summary/' + el.dataset.tin + '/' + el.dataset.m; },
+      print: function (el) { printSummary(el.dataset.tin, el.dataset.m); },
+      csv: function (el) { downloadSummary(el.dataset.tin, el.dataset.m); },
+      confirm: function (el) { confirmAsk(el.dataset.tin, el.dataset.m); },
+      confirmdo: function (el) { confirmDo(el.dataset.id); },
       settings: settingsDialog,
       settingssave: settingsSave
     }

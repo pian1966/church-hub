@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.129';
+  var NEWS_FOR = '0.130';
   var NEWS = [
+    { date: '2026-12-01', who: ['admin', 'pastor', 'archivist'], app: 'petty', btn: ['Petty cash'], text: TX("Petty cash now has a month end: the Keeper counts the cash and closes the month, an Administrator approves any difference, and a second person confirms it. Every closed month has a summary to print or download.") },
     { date: '2026-12-01', who: ['admin', 'pastor'], text: TX("Church & Trellis now downloads less: the audit log and the library's books are only fetched when you open them, and About → Speed check shows how many records your device has downloaded today.") },
     { date: '2026-12-01', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash now works without a signal: record your spend with its slip as usual, and it is sent by itself when you are back online.') },
     { date: '2026-12-01', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('New: Petty cash. Once your Administrator switches it on, staff record small spends from a cash tin with a photo of the slip; the Keeper approves them, tops the tin up and pays people back.') },

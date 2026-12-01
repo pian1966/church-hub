@@ -211,7 +211,11 @@
     if (archivePage) return ArchiveUI.page(sectionTabs('archives'));
     // Someone who has borrowed something lands on Items I have borrowed; the catalogue is the Library tab (library/all)
     var first = (parts || [])[0] || '';
+    // The books are fetched only when the Library opens (not with every sign-in): ask now, and show the page once they arrive.
+    // Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md)
+    if (S.need) S.need('books');
     if ((first === 'borrowed' || !first) && myLoans().length) return borrowedPage();
+    if (S.needed && !S.needed('books')) return pageHead() + sectionTabs('library') + '<p class="muted" data-lib-loading>' + T('Loading…') + '</p>';
     var u = me(), edit = librarian(), all = L.find(S.list('books'), ''), allLoans = edit ? loans() : [], books = all.filter(L.inLibrary), gone = edit ? all.filter(function (b) { return !L.inLibrary(b); }) : [], mine = u ? L.mine(loans(), u.id) : [], pending = edit ? allLoans.filter(L.isPending) : mine.filter(L.isPending), out = edit ? L.onLoan(allLoans).filter(function (l) { return !L.isPending(l); }) : [], items = books.concat(gone);
     var borrowers = edit ? borrowerNames(out) : [];
     if (!edit) {

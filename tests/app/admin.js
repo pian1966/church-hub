@@ -316,7 +316,20 @@ module.exports = async function (ctx) {
   if (docs['notes/p10'] || docs['directory/p10'] || docs['people/p10'].firstName !== 'Deleted' || docs['roles/jason.naidoo@example.com']) console.log('    debug:', JSON.stringify({ n: docs['notes/p10'], d: docs['directory/p10'], p: docs['people/p10'], r: docs['roles/jason.naidoo@example.com'] }));
   check(!docs['notes/p10'] && !docs['directory/p10'] && docs['people/p10'].firstName === 'Deleted' && !docs['roles/jason.naidoo@example.com'], 'deleting Jason removes his pastoral notes, directory entry and sign-in (Admin can’t read the notes)');
   check(Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].byEmail === 'linda.pillay@example.com' && /Deleted the personal information/.test(docs[k].action)), 'the deletion is in the audit log');
-  await s.go('privacy/audit'); check((await s.text()).includes('Signed in'), 'audit log shows sign-ins');
+  // Reads (roadmap 032): the audit log and the library's books aren't part of every sign-in; Speed check counts what was downloaded
+  check(await s.page.evaluate(() => { const r = Store.stats().reads || {}; return r.total > 0 && !('audit' in r.lists) && !(r.by || {}).books && !Store.needed('books'); }),
+    'the audit log is never kept listening, the library’s books aren’t part of signing in, and Speed check counts what was downloaded');
+  await s.page.evaluate(() => { for (let i = 0; i < 170; i++) window.__fake.docs['audit/old' + i] = { at: '2025-01-01 10:00', who: 'Test', action: 'Older entry ' + i, target: '', byEmail: 'x@example.com', ts: { seconds: 1700000000 - i * 60 } }; });
+  await s.go('home'); await s.go('privacy/audit'); await s.page.waitForSelector('[data-act="privacy:auditmore"]');
+  check((await s.text()).includes('Signed in'), 'audit log shows sign-ins');
+  const auditRows = () => s.page.$$eval('table.simple tbody tr', r => r.length);
+  const firstPage = await auditRows();
+  check(firstPage === 150 && !(await s.text()).includes('Older entry 169'), 'opening the audit log fetches the newest 150 entries (again each time it is opened)');
+  await s.page.click('[data-act="privacy:auditmore"]'); await s.page.waitForFunction(() => document.querySelectorAll('table.simple tbody tr').length > 150);
+  check((await auditRows()) > 150 && (await s.text()).includes('Older entry 169') && await s.page.evaluate(() => (Store.stats().reads.by.audit || 0) > 150), '“Load more” fetches the older ones');
+  await s.page.evaluate(() => { Object.keys(window.__fake.docs).filter(k => k.startsWith('audit/old')).forEach(k => { delete window.__fake.docs[k]; }); });
+  await s.page.evaluate(() => Store.need('books'));
+  check(await s.page.evaluate(() => Store.needed('books') && (Store.stats().reads.by.books || 0) > 0), 'the books are fetched when something asks for them (the Library)');
   await s.go('about'); await s.page.waitForSelector('#about-brochures');
   const bro = await s.page.$$eval('#about-brochures a', as => as.map(a => a.getAttribute('href')));
   check(bro.length === 3 && bro[0] === '#/about/brochure/members' && bro[1] === '#/about/brochure/churches' && bro[2] === '#/about/brochure/tech', 'About offers an Administrator all three brochures, opened inside Church & Trellis');

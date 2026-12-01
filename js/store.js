@@ -421,11 +421,18 @@ var Store = (function () {
     /** What one answer from the database cost: a list's first answer is charged in full unless this device was here (listening)
      *  less than 30 minutes ago; after that, only the records that changed. A list with nothing in it still costs one read. */
     function size(snap) { return snap && snap.docs ? Math.max(1, snap.docs.length) : 1; }
-    function counted(key, snap, first) {
+    var costs = {};   // each list's memory for Offline.cost (reset when its listener starts)
+    function answer(snap) {
+      var md = (snap && snap.metadata) || {};
+      return { cache: !!md.fromCache, docs: snap && snap.docs ? snap.docs.length : 1, pending: !!md.hasPendingWrites,
+        changes: snap && typeof snap.docChanges === 'function'
+          ? snap.docChanges().map(function (c) { return !!(c && c.doc && c.doc.metadata && c.doc.metadata.hasPendingWrites); }) : null };
+    }
+    function counted(key, snap, first, full) {
       sizes[key] = snap && snap.docs ? snap.docs.length : snap && snap.exists ? 1 : 0;
-      if (first) return took(key, Date.now() - wasLive < GAP_MS ? 0 : size(snap));
-      if (snap && snap.metadata && snap.metadata.fromCache) return;
-      took(key, snap && typeof snap.docChanges === 'function' ? snap.docChanges().length : size(snap));
+      if (first || !costs[key]) costs[key] = {};
+      var t = Date.now();
+      took(key, Offline.cost(answer(snap), costs[key], full === undefined ? t - wasLive >= GAP_MS : full, t));
     }
     /** A heartbeat while signed in. A gap of more than 30 minutes means this device was asleep or offline that long, so Firebase
      *  sent (and charged) every list again when it woke: counted as a "re-download after a long break". */
@@ -1326,8 +1333,7 @@ var Store = (function () {
           Object.keys(before).forEach(function (id) { if (!seen[id]) { delete all[id]; rec.dead[id] = atMax[s.key] || rec.at; } });
           deltaIds[s.key] = seen; raw[s.key] = all;
           rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(all).length;
-          sizes[s.key] = rec.n;
-          if (first) took(s.key, size(dsnap)); else took(s.key, typeof dsnap.docChanges === 'function' ? dsnap.docChanges().length : size(dsnap));
+          counted(s.key, dsnap, first, true); sizes[s.key] = rec.n;   // only what changed since: charged once, however it reaches the screen
           var dk = Object.keys(rec.dead); if (dk.length > 2000) dk.sort(function (a, b) { return rec.dead[a] - rec.dead[b]; }).slice(0, dk.length - 2000).forEach(function (id) { delete rec.dead[id]; });
           var was = first; first = false;
           arrived(s, all, dsnap, was, total);

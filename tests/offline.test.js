@@ -66,5 +66,27 @@ list = Offline.add(list, 'messages/m1', { body: 'Hi' }, null, '2026-12-02 10:05'
 ok(list.length === 1, 'written and thrown away offline: nothing left to send');
 ok(Offline.oldestDays(list, '2026-12-09') === 8 && Offline.oldestDays([], '2026-12-09') === 0, 'how long the oldest has waited (Home reminds after 7 days)');
 
+console.log('Speed check: reads charged per list (Offline.cost)');
+{
+  const ch = (n, mine = 0) => Array(n).fill(false).concat(Array(mine).fill(true));
+  // After a long break, with an offline copy: the copy first, then the database's answer listing every re-stamped record
+  let st = {}, t = 1e9, n = Offline.cost({ cache: true, docs: 1017, changes: ch(1017) }, st, true, t);
+  n += Offline.cost({ cache: false, docs: 1017, changes: ch(1017) }, st, true, t + 3000);
+  ok(n === 1017, 'a list shown from the copy and then caught up by the database counts once, not twice (1,017 not 2,034)');
+  ok(Offline.cost({ cache: false, docs: 1017, changes: ch(3) }, st, true, t + 600000) === 3, 'after that, only the records that changed');
+  ok(Offline.cost({ cache: false, docs: 1017, changes: ch(0, 2) }, st, true, t + 700000) === 0, 'this device’s own unsent changes are not reads');
+  ok(Offline.cost({ cache: true, docs: 1017, changes: ch(5) }, st, true, t + 800000) === 0, 'answers from the copy are free');
+  st = {}; n = Offline.cost({ cache: false, docs: 171, changes: ch(171) }, st, true, t);
+  n += Offline.cost({ cache: false, docs: 171, changes: ch(2) }, st, true, t + 1000);
+  ok(n === 173, 'no copy: the whole list from the database, then each change');
+  st = {}; ok(Offline.cost({ cache: true, docs: 500, changes: ch(500) }, st, false, t) === 0
+    && Offline.cost({ cache: false, docs: 500, changes: ch(4) }, st, false, t + 2000) === 4, 'back within 30 minutes: only what changed');
+  st = {}; Offline.cost({ cache: true, docs: 50, changes: ch(50) }, st, true, t);
+  ok(Offline.cost({ cache: false, docs: 50, changes: ch(1) }, st, true, t + 300000) === 1, 'a change long after an unchanged copy still counts');
+  ok(Offline.cost({ cache: false, docs: 0, changes: [] }, {}, true, t) === 1, 'an empty list still costs one read');
+  st = {}; ok(Offline.cost({ cache: false, docs: 1, changes: null }, st, true, t) === 1 && Offline.cost({ cache: false, docs: 1, changes: null, pending: true }, st, true, t + 1) === 0
+    && Offline.cost({ cache: false, docs: 1, changes: null }, st, true, t + 2) === 1, 'a single document: 1 per change from the database');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll offline saving tests passed');
 process.exit(fails ? 1 : 0);

@@ -233,6 +233,7 @@
     readForm();
     if (!form.e.what && !form.e.amount && !hasSlip() && !form.saved) return;
     form.chain = form.chain.then(function () {
+      if (formOpen()) readForm();   // an earlier save has just replaced form.e with what it saved: put what is on screen now back on it
       var slip = form.pendingSlip; form.pendingSlip = '';
       return S.pettySave(form.e, slip ? { slip: slip } : {}).then(function (saved) {
         form.e = saved; form.saved = true;

@@ -183,7 +183,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   `petty-cash-sonnet.md`): several tins (shared or personal), a Keeper (the church secretary to start), spends with a compulsory slip
   photo (an Administrator may approve a lost slip with a reason), over R500 needs a second approver, the Administrator decides
   whether people may approve their own spends, both "I took cash" and "I paid and need reimbursing", month close, summaries for the
-  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026 ("Cash out – slip to follow", adjustments, locked
+  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1's rules and data built (0.126.1)** – next: Sonnet's screens for stage 1 (`petty-cash-sonnet.md`), then stage 2 (month end) ("Cash out – slip to follow", adjustments, locked
   months confirmed by a second person) – build in three stages: core, month end, extras
 - ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is

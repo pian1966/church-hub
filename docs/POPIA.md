@@ -479,6 +479,30 @@ nobody connects a Google account, and what is in the meeting or the document sta
   offline, in the demo, or while an Administrator is viewing as someone else. The Usage page fetches the records only when it is opened.
 - **Not used for anything else:** nothing is sent to anyone automatically because of these numbers, and nothing goes to a third party.
 
+## Petty cash (stage 1: rules and data, 0.126.1; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
+- **What is kept:** tins (`pettyTins`: a name, who may use it, the float and the cash in it) and entries (`pettyEntries`: each spend
+  or top-up – amount, what it was for, category, date, who spent it, who approved it, who sent it back or voided it and why, a lost
+  slip's reason); and each spend's **slip photo** (`pettySlips`, a small picture apart from the entry). No bank details, card numbers
+  or account numbers are ever kept.
+- **Purpose and basis:** to account for the church's cash – what is in each tin, what went out, who took it and why. Keeping proper
+  financial records is a legal obligation (tax and the church's own accounts), and staff use petty cash as part of their work: no
+  consent is needed, but the privacy notice should mention it.
+- **Who sees it (enforced by the database rules):** the petty cash Keepers (the church secretary to begin with), Administrators and
+  Council members (the Treasurer is on the Council) see every tin, entry and slip – the Council read only, apart from the second
+  approval of spends over the level. Everyone else who uses a tin sees that tin and **their own** entries and slips only, not other
+  people's on a shared tin. Members and attendees see nothing.
+- **Slip photos** can show a name, a till's card slip or the last digits of a card. Staff are told (Help, and on the form) **never to
+  photograph a full card number**, and to cover anything private on the slip. A slip can be changed only until it is sent for
+  approval, so the photo approved is the one kept.
+- **How long:** as long as the church keeps its financial records – **at least five years** by default (`settings.pettyKeepYears`; the
+  Treasurer or auditor confirms). Entries are never deleted by anyone (a mistake is voided with a reason); only a person's own draft
+  can be thrown away.
+- **When someone asks to be deleted:** their petty cash entries stay, because the law requires the financial record (POPIA s14 and
+  s15: kept for as long as another law requires). Their name is not stored on the entries – only their person id – so once their
+  person record is removed the entries no longer say who they were to anyone who doesn't already know.
+- **Accountability:** each entry records who approved it (so the Council can see own-spend approvals and lost slips); changes to tins
+  and to the petty cash settings go to the audit log.
+
 ## Version history and Undo (0.119.0; `js/history.js`, `js/history-ui.js`, `js/store.js`)
 - **What is kept (`history/{id}`):** each time someone changes, adds or deletes a person, household, group, service, position, team,
   Leadership group, event, library book or Midweek study, an earlier version of that record: the record as it was and as it

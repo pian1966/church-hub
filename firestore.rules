@@ -178,7 +178,8 @@ service cloud.firestore {
         && request.resource.data.get('pastorCan', []) == resource.data.get('pastorCan', [])
         && request.resource.data.get('seniorCan', []) == resource.data.get('seniorCan', [])
         && request.resource.data.get('seniorPastorId', '') == resource.data.get('seniorPastorId', '')
-        && request.resource.data.get('brochures', null) == resource.data.get('brochures', null))
+        && request.resource.data.get('brochures', null) == resource.data.get('brochures', null)
+        && pettySettingsSame())
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['librarianIds', 'librarianReviewedAt'])
           && request.resource.data.get('librarianIds', []) is list
@@ -187,7 +188,17 @@ service cloud.firestore {
           && request.resource.data.get('librarianReviewedAt', '').size() <= 40)
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendeeCan'])
-          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply']));
+          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply']))
+        // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
+        || (rector() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
+          && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
+          && request.resource.data.get('pettySelfApprove', false) is bool
+          && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
+    }
+    function pettySettingsSame() {
+      return request.resource.data.get('pettyLevel', null) == resource.data.get('pettyLevel', null)
+        && request.resource.data.get('pettySelfApprove', null) == resource.data.get('pettySelfApprove', null)
+        && request.resource.data.get('keepers', {}).get('petty', null) == resource.data.get('keepers', {}).get('petty', null);
     }
     // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
     match /brochures/{id} {
@@ -1027,6 +1038,193 @@ service cloud.firestore {
           && mayAdd(request.resource.data));
       allow delete: if (anyone() && isMe(resource.data.by)) || organises() || (staff() && isMe(resource.data.get('addedBy', '')));
     }
+    // ---------- Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md; POPIA "Petty cash") ----------
+    // Tins of cash for staff spends. pettyTins/{id}: name, kind, users (who may use it), float, low, selfApprove, colour, active,
+    // and the running total: cash (cents), steps, lastEntry. pettyEntries/{id}: one spend or top-up (js/petty.js describes the
+    // fields). pettySlips/{entryId}: the photo of its slip (a small JPEG as a data: address), apart so lists don't download it.
+    // Keepers (js/access.js JOBS.pettyKeepers): settings keepers.petty once chosen, until then the church secretary
+    // (settings rosterExtra). Keepers, Administrators and Council members (the Treasurer is on the Council) see everything;
+    // the people who use a tin see the tin and their own entries; nobody else sees anything.
+    // The running total: an entry that moves the cash (js/petty.js effect) must change the tin in the same write - one step
+    // on, pointing at the entry, by exactly that much - and the tin's total can change in no other way. So the total always
+    // equals the sum of its entries, and a tin can't go below zero unless a Keeper allows it (belowZero).
+    // Approvals: keeperOk (a Keeper or Administrator, not the spender; or the spender when own-spend approval is on for the tin
+    // and it is within the level; a lost slip: only an Administrator) and, over the level (settings pettyLevel, R500 =
+    // 50000 cents), secondOk (an Administrator or Council member, neither the spender nor whoever gave keeperOk).
+    // Nothing is deleted except a person's own draft; a mistake is voided with a reason. Stage 1 of the plan: transfers,
+    // adjustments and closing a month come later (their entries are refused until then).
+    // Firestore allows 1000 steps for a whole write (the entry, its tin and its slip together), so the person's id is looked up
+    // once and passed on as m, and each change is told apart by its new status first. A sign-in shared by several people acts
+    // here as its main person only.
+    function pettyRef(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+    function pettyKeeperOf(m) {
+      let st = churchSettings();
+      let chosen = st.get('keepers', {});
+      return m != '' && ('petty' in chosen ? m in chosen.get('petty', []) : m in st.get('rosterExtra', []));
+    }
+    function pettyBossOf(m) { return admin() || pettyKeeperOf(m); }
+    function pettySeesAllOf(m) { return pettyBossOf(m) || councilMember(); }
+    function pettyLevel() { return churchSettings().get('pettyLevel', 50000); }
+    function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
+    function okTin(d) {
+      return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'by', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
+        && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('selfApprove', false) is bool && d.active is bool
+        && d.cash is int && d.steps is int;
+    }
+    // The cash moves only with the entry that moves it (the entry's own rule checks by how much).
+    function pettyCashMove(id) {
+      let d = request.resource.data;
+      let e = getAfter(pettyRef('pettyEntries', d.get('lastEntry', ''))).data;
+      return onlyChanges(['cash', 'steps', 'lastEntry', 'updatedAt']) && d.cash is int && d.steps == resource.data.steps + 1
+        && e.step == d.steps && e.tin == id;
+    }
+    // Keepers and Administrators change the tin itself (never its total); only Administrators and the Rector its own-spend switch
+    function pettyTinEdit(m) {
+      let d = request.resource.data;
+      let b = resource.data;
+      return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '')
+          && (d.get('selfApprove', null) == b.get('selfApprove', null) || admin() || rector()))
+        || (rector() && onlyChanges(['selfApprove', 'updatedAt']));
+    }
+    match /pettyTins/{id} {
+      allow read: if anyone() && (me() in resource.data.users || pettySeesAllOf(me()));
+      allow create: if anyone() && pettyBossOf(me()) && okTin(request.resource.data) && request.resource.data.cash == 0 && request.resource.data.steps == 0
+        && (!('selfApprove' in request.resource.data) || admin() || rector());
+      allow update: if anyone() && (pettyCashMove(id) || (okTin(request.resource.data) && pettyTinEdit(me())));
+    }
+    // What an entry does to the cash in the tin, in cents (js/petty.js effect).
+    function pettyEffect(d) {
+      return d.status in ['draft', 'voided'] ? 0
+        : d.type == 'topup' ? d.amount
+        : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
+        : d.status == 'reimbursed' ? 0 - d.amount : 0;
+    }
+    // b: the entry as it was (null for a new one), d: as it becomes, m: who is asking
+    function pettyCash(id, b, d, m) {
+      let delta = pettyEffect(d) - (b == null ? 0 : pettyEffect(b));
+      return delta == 0 ? d.step == (b == null ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
+    }
+    function pettyCashMoved(id, d, delta, m) {
+      let t0 = get(pettyRef('pettyTins', d.tin)).data;
+      let t1 = getAfter(pettyRef('pettyTins', d.tin)).data;
+      return t1.steps == t0.steps + 1 && d.step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta
+        && (t1.cash >= 0 || (d.get('belowZero', false) == true && pettyBossOf(m)));
+    }
+    function okEntry(d) {
+      return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
+          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'decidedAt', 'createdAt', 'updatedAt'])
+        && d.tin is string && d.type in ['spend', 'topup'] && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
+        && d.amount is int && d.amount >= 0 && d.get('taken', 0) is int
+        && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
+        && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
+    }
+    function pettyHasSlip(id) { return existsAfter(pettyRef('pettySlips', id)); }
+    function pettyDone(d) { return d.get('keeperOk', '') != '' && (d.amount <= pettyLevel() || d.get('secondOk', '') != ''); }
+    function pettyNoExtras(d) { return !d.keys().hasAny(['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero']); }
+    // A new spend, by the person who spent it, on a tin they use: a draft, cash out, or sent with its slip
+    function pettyTinUser(tin, m) { let t = get(pettyRef('pettyTins', tin)).data; return m in t.users && t.active == true; }
+    function newPettySpend(id, d, m) {
+      return d.by == m && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+        && (d.status == 'draft' || (d.status == 'cash-out' && d.kind == 'cash' && d.taken > 0) || (d.status == 'waiting' && d.amount > 0 && pettyHasSlip(id)))
+        && pettyTinUser(d.tin, m);
+    }
+    // A top-up, put in by a Keeper or an Administrator, approved at once
+    function newPettyTopUp(d, m) {
+      return d.by == m && d.status == 'approved' && d.amount > 0 && d.get('keeperOk', '') == m && d.get('secondOk', '') == ''
+        && !d.keys().hasAny(['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy']) && pettyBossOf(m);
+    }
+    function pettyCreate(id, d, m) {
+      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : newPettyTopUp(d, m)) && pettyCash(id, null, d, m);
+    }
+    // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
+    function pettyOwnerEdits(id, b, d, m) {
+      return b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
+        && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
+        && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
+        && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
+        && (d.status == b.status || d.status == 'waiting' || (b.status == 'draft' && d.status == 'cash-out'))
+        && (d.status != 'waiting' || (d.amount > 0 && pettyHasSlip(id)))
+        && (d.status != 'cash-out' || (d.kind == 'cash' && d.taken > 0));
+    }
+    // An approval: keeperOk or secondOk is given (by me); it becomes approved exactly when complete
+    function pettyApproves(id, b, d, m) {
+      return b.type == 'spend' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+        && onlyChanges(['keeperOk', 'secondOk', 'status', 'decidedAt', 'updatedAt'])
+        && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+          ? d.get('secondOk', '') == b.get('secondOk', '') && pettyKeeperOk(id, d, m)
+          : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+    }
+    function pettyKeeperOk(id, d, m) {
+      return d.get('secondOk', '') != m
+        && (('slipLost' in d) ? admin() && d.by != m
+          : pettyHasSlip(id) && (d.by != m ? pettyBossOf(m)
+            : pettySelfOk(get(pettyRef('pettyTins', d.tin)).data) && d.amount <= pettyLevel()));
+    }
+    function pettySecondOk(d, m) {
+      return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || councilMember());
+    }
+    // A lost slip: an Administrator (not the spender) gives the first approval with a reason
+    function pettyLostSlip(b, d, m) {
+      return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+        && d.slipLost.keys().hasOnly(['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
+        && d.slipLost.reason.size() > 0 && d.slipLost.reason.size() <= 300
+        && d.get('keeperOk', '') == m && d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m
+        && d.amount > 0 && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+        && onlyChanges(['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt'])
+        && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0)) && admin();
+    }
+    // Back to the person with a note (approvals so far cleared)
+    function pettySendsBack(d, m) {
+      return d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
+        && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
+        && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
+    }
+    // "I paid": the Keeper pays them back from the tin
+    function pettyReimburses(b, d, m) {
+      return b.type == 'spend' && b.kind == 'paid' && b.status == 'approved' && d.get('paidBy', '') == m
+        && onlyChanges(['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+    }
+    // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may)
+    function pettyVoids(b, d, m) {
+      return b.status != 'voided' && d.get('voidBy', '') == m && d.get('voidReason', '') is string
+        && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type == 'topup' || b.by != m)
+        && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+    }
+    // Which change this is, told apart by the new status first (cheap), then only that change is checked
+    function pettyUpdate(id, b, d, m) {
+      return d.tin == b.tin && okEntry(d)
+        && (d.status == 'voided' ? pettyVoids(b, d, m)
+          : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
+          : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(d, m)
+          : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
+          : b.status == 'waiting' ? pettyApproves(id, b, d, m)
+          : pettyOwnerEdits(id, b, d, m))
+        && pettyCash(id, b, d, m);
+    }
+    match /pettyEntries/{id} {
+      allow read: if anyone() && (resource.data.by == me() || pettySeesAllOf(me()));
+      allow create: if anyone() && pettyCreate(id, request.resource.data, me());
+      allow update: if anyone() && pettyUpdate(id, resource.data, request.resource.data, me());
+      allow delete: if anyone() && resource.data.by == me() && resource.data.status == 'draft';
+    }
+    // A slip's photo: seen by whoever sees its entry; added or changed by the spender only until it is sent for approval
+    function pettyEntryRef(id) { return pettyRef('pettyEntries', id); }
+    function pettySlipReader(id, m) { return get(pettyEntryRef(id)).data.by == m || pettySeesAllOf(m); }
+    function pettySlipWriter(id, m) {
+      let after = getAfter(pettyEntryRef(id)).data;
+      return after.by == m && after.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+        && (!exists(pettyEntryRef(id)) || get(pettyEntryRef(id)).data.status in ['draft', 'cash-out', 'sent-back']);
+    }
+    function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
+    match /pettySlips/{id} {
+      allow read: if anyone() && pettySlipReader(id, me());
+      allow create, update: if anyone() && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is string
+        && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 400000 && pettySlipWriter(id, me());
+      allow delete: if anyone() && pettySlipDraft(id, me());
+    }
+
     // Subscription (js/mod-support.js; tasks 061, 067): the church's record of what it has paid, written by the
     // Church & Trellis office only. Today the Subscription page keeps its choices in settings/church.
     match /subscription/{doc} { allow read, write: if false; }

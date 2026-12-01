@@ -1,0 +1,138 @@
+// Run: node tests/petty.test.js – Petty cash (js/petty.js): balances, who may approve, the changes, Church health. Made-up figures only.
+const Petty = require('../js/petty.js');
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
+const throws = (fn, msg) => { let t = false; try { fn(); } catch (e) { t = !!e.petty; } ok(t, msg); };
+
+const tin = { id: 't1', name: 'Office tin', kind: 'shared', users: ['sam', 'kim'], float: 200000, low: 50000, cash: 0, steps: 0, active: true };
+const st = {};
+const keeper = { id: 'kee', keeper: true }, admin = { id: 'adm', admin: true }, council = { id: 'cou', council: true };
+const sam = { id: 'sam' }, kim = { id: 'kim' };
+
+console.log('Money');
+ok(Petty.money(125050) === 'R1,250.50' && Petty.money(200000) === 'R2,000' && Petty.money(5) === 'R0.05' && Petty.money(-4000) === '−R40', 'cents shown as rand: R1,250.50, R2,000, R0.05, −R40');
+ok(Petty.cents('12.50') === 1250 && Petty.cents('R12,5') === 1250 && Petty.cents('1,250') === 125000 && Petty.cents('7') === 700, 'typed amounts become cents: 12.50, R12,5, 1,250, 7');
+ok(isNaN(Petty.cents('')) && isNaN(Petty.cents('abc')) && isNaN(Petty.cents('1.2.3')), 'nothing, words or nonsense is not an amount');
+
+console.log('Settings');
+ok(Petty.level({}) === 50000 && Petty.level({ pettyLevel: 100000 }) === 100000, 'second-approver level: R500 unless the church changes it');
+ok(Petty.selfOk({}, {}) === false && Petty.selfOk({}, { pettySelfApprove: true }) === true && Petty.selfOk({ selfApprove: false }, { pettySelfApprove: true }) === false
+  && Petty.selfOk({ selfApprove: true }, {}) === true, 'own-spend approval: off by default; the tin’s own choice wins over the church’s');
+ok(Petty.keepers({ rosterExtra: ['sec'] }).join() === 'sec' && Petty.keepers({ rosterExtra: ['sec'], keepers: { petty: ['a', 'b'] } }).join() === 'a,b'
+  && Petty.keepers({ rosterExtra: ['sec'], keepers: { petty: [] } }).length === 0, 'Keepers: the church secretary until chosen; once chosen, exactly those (even none)');
+ok(Petty.keepYears({}) === 5 && Petty.keepYears({ pettyKeepYears: 7 }) === 7, 'records kept 5 years unless the church says otherwise');
+
+console.log('What an entry does to the cash in the tin');
+const top = Petty.newTopUp('t1', 'kee', 200000, '', '2026-12-01T08:00');
+ok(Petty.effect(top) === 200000, 'a top-up puts cash in');
+let c = Petty.cashOut(Petty.newSpend('t1', 'sam', 'cash', '2026-12-01T09:00'), 30000);
+ok(c.status === 'cash-out' && Petty.effect(c) === -30000, '"I took cash": R300 leaves the tin at once, before any slip');
+c.slipAt = '2026-12-01 10:00'; c.amount = 27550;
+const cw = Petty.submit(c);
+ok(cw.status === 'waiting' && Petty.effect(cw) === -27550, 'slip added, it cost R275.50: R24.50 change went back, so the tin is down R275.50');
+const p = Object.assign(Petty.newSpend('t1', 'kim', 'paid', '2026-12-01T09:00'), { amount: 12000, slipAt: 'x' });
+const pw = Petty.submit(p);
+ok(Petty.effect(pw) === 0, '"I paid": nothing leaves the tin while it waits');
+const draft = Petty.newSpend('t1', 'sam', 'paid');
+ok(Petty.effect(draft) === 0 && Petty.effect(Object.assign({}, top, { status: 'voided' })) === 0, 'drafts and voided entries don’t count');
+
+console.log('Sending for approval');
+throws(() => Petty.submit(Object.assign(Petty.newSpend('t1', 'sam', 'paid'), { amount: 100 })), 'no slip photo: can’t be sent');
+throws(() => Petty.submit(Object.assign(Petty.newSpend('t1', 'sam', 'paid'), { slipAt: 'x' })), 'no amount: can’t be sent');
+throws(() => Petty.submit(Object.assign({}, c, { amount: 31000 })), 'cost more than was taken: record the rest as "I paid"');
+throws(() => Petty.cashOut(Petty.newSpend('t1', 'sam', 'paid'), 100), 'only "I took cash" is recorded as cash out');
+throws(() => Petty.submit(cw), 'a spend already sent can’t be sent again');
+const direct = Petty.submit(Object.assign(Petty.newSpend('t1', 'sam', 'cash'), { amount: 4000, slipAt: 'x' }));
+ok(direct.taken === 4000 && Petty.effect(direct) === -4000, '"I took cash" with the slip at once: taken = cost');
+
+console.log('Who may approve (R500 level, own-spend approval off)');
+ok(Petty.mayApprove(cw, keeper, tin, st) === 'keeper' && Petty.mayApprove(cw, admin, tin, st) === 'keeper', 'a Keeper or an Administrator gives the first approval');
+ok(Petty.mayApprove(cw, sam, tin, st) === '' && Petty.mayApprove(cw, council, tin, st) === '', 'not the spender (switch off), not a Council member on a small spend');
+const a1 = Petty.approve(cw, keeper, tin, st, 'now');
+ok(a1.status === 'approved' && a1.keeperOk === 'kee', 'up to R500 the Keeper’s approval is enough');
+const big = Object.assign({}, cw, { amount: 80000, taken: 80000 });
+const b1 = Petty.approve(big, keeper, tin, st);
+ok(b1.status === 'waiting' && b1.keeperOk === 'kee', 'over R500: the Keeper’s approval alone isn’t enough');
+ok(Petty.mayApprove(b1, keeper, tin, st) === '' && Petty.mayApprove(b1, { id: 'kee', keeper: true, council: true }, tin, st) === '', 'the Keeper can’t also give the second, even if on the Council');
+ok(Petty.mayApprove(b1, council, tin, st) === 'second' && Petty.mayApprove(b1, admin, tin, st) === 'second', 'a Council member or an Administrator gives the second');
+ok(Petty.approve(b1, council, tin, st).status === 'approved', 'with both it is approved');
+const b2 = Petty.approve(big, council, tin, st);
+ok(b2.secondOk === 'cou' && b2.status === 'waiting' && Petty.mayApprove(b2, keeper, tin, st) === 'keeper', 'the second may come first; the Keeper’s then completes it');
+ok(Petty.mayApprove(b2, council, tin, st) === '', 'the same person can’t give both');
+ok(Petty.mayApprove(Object.assign({}, big, { by: 'cou' }), council, tin, st) === '', 'nobody gives the second approval for their own spend');
+const keeperOwn = Object.assign({}, cw, { by: 'kee' });
+ok(Petty.mayApprove(keeperOwn, keeper, tin, st) === '' && Petty.mayApprove(keeperOwn, { id: 'k2', keeper: true }, tin, st) === 'keeper'
+  && Petty.mayApprove(keeperOwn, admin, tin, st) === 'keeper', 'the Keeper’s own spend: another Keeper or an Administrator');
+throws(() => Petty.approve(cw, sam, tin, st), 'approve() refuses someone who may not');
+
+console.log('Approving your own spend (the switch)');
+const own = Object.assign({}, tin, { selfApprove: true });
+ok(Petty.mayApprove(cw, sam, own, st) === 'keeper' && Petty.approve(cw, sam, own, st).status === 'approved', 'switched on for this tin: the spender approves up to R500');
+ok(Petty.mayApprove(Object.assign({}, big, { by: 'sam' }), sam, own, st) === '', 'never over R500');
+ok(Petty.mayApprove(cw, sam, tin, { pettySelfApprove: true }) === 'keeper' && Petty.mayApprove(cw, sam, Object.assign({}, tin, { selfApprove: false }), { pettySelfApprove: true }) === '',
+  'church-wide on, unless this tin says off');
+ok(Petty.mayApprove(cw, { id: 'x', ids: ['sam'] }, tin, st) === '', 'someone sharing the spender’s sign-in counts as the spender');
+
+console.log('Lost slip');
+const noSlip = Petty.cashOut(Petty.newSpend('t1', 'sam', 'cash'), 15000);
+throws(() => Petty.lostSlip(noSlip, keeper, 'Lost', st), 'the Keeper can’t approve a lost slip');
+throws(() => Petty.lostSlip(Object.assign({}, noSlip, { by: 'adm' }), admin, 'Lost', st), 'an Administrator can’t for their own spend');
+throws(() => Petty.lostSlip(noSlip, admin, '  ', st), 'a reason is required');
+const lost = Petty.lostSlip(noSlip, admin, 'Blew away at the fete', st, 'now');
+ok(lost.status === 'approved' && lost.keeperOk === 'adm' && lost.slipLost.reason === 'Blew away at the fete' && lost.amount === 15000, 'an Administrator approves it with a reason: marked Slip lost');
+const lostBig = Petty.lostSlip(Petty.cashOut(Petty.newSpend('t1', 'sam', 'cash'), 90000), admin, 'Lost', st);
+ok(lostBig.status === 'waiting' && Petty.mayApprove(lostBig, council, tin, st) === 'second' && Petty.mayApprove(lostBig, admin, tin, st) === '',
+  'over R500 a lost slip still needs a second approver (not the same Administrator)');
+ok(Petty.mayApprove(Object.assign({}, cw, { slipLost: { by: 'adm', reason: 'x' }, keeperOk: '' }), keeper, tin, st) === '', 'a Keeper never gives the first approval on a lost slip');
+
+console.log('Sent back, reimbursed, voided');
+const back = Petty.sendBack(cw, keeper, 'Please retake the photo', 'now');
+ok(back.status === 'sent-back' && back.backNote === 'Please retake the photo' && Petty.effect(back) === -27550, 'sent back with a note; the cash is still out');
+ok(Petty.submit(back).status === 'waiting', 'the person fixes it and sends it again');
+throws(() => Petty.sendBack(cw, sam, 'x'), 'only the Keeper or an approver sends back');
+const pa = Petty.approve(pw, keeper, tin, st);
+const paid = Petty.reimburse(pa, keeper);
+ok(paid.status === 'reimbursed' && Petty.effect(paid) === -12000, '"I paid", approved, then paid back: now it leaves the tin');
+throws(() => Petty.reimburse(a1, keeper), 'an "I took cash" spend is never paid back');
+throws(() => Petty.reimburse(pa, sam), 'only the Keeper pays back');
+const v = Petty.voidEntry(a1, keeper, 'Recorded twice', 'now');
+ok(v.status === 'voided' && v.voidReason === 'Recorded twice' && Petty.effect(v) === 0, 'voided with a reason: it no longer counts');
+throws(() => Petty.voidEntry(a1, sam, 'x'), 'staff can’t void');
+throws(() => Petty.voidEntry(keeperOwn, keeper, 'x'), 'a Keeper can’t void their own spend');
+ok(Petty.voidEntry(top, keeper, 'Wrong tin').status === 'voided', 'a Keeper may void their own top-up');
+
+console.log('The running total on the tin');
+let t = Object.assign({}, tin);
+const m1 = Petty.tinMove(t, null, top, 'e1'); t = Object.assign(t, m1);
+ok(t.cash === 200000 && t.steps === 1 && t.lastEntry === 'e1', 'a top-up: cash up, one step, linked to its entry');
+const m2 = Petty.tinMove(t, c && Object.assign({}, c, { status: 'cash-out', amount: 30000 }), cw, 'e2');
+ok(m2.cash === 200000 + 2450 && m2.steps === 2, 'cash out → sent: only the change back moves it');
+ok(Petty.tinMove(t, pw, pa, 'e3') === null, 'approving an "I paid" spend doesn’t move the cash');
+throws(() => Petty.tinMove(Object.assign({}, tin, { cash: 1000 }), null, c, 'e4'), 'can’t take the tin below zero');
+ok(Petty.tinMove(Object.assign({}, tin, { cash: 1000 }), null, c, 'e4', true).cash === -29000, 'unless the Keeper allows it');
+
+console.log('A tin card');
+const es = [Object.assign({ id: 'e1' }, top), Object.assign({ id: 'e2' }, cw), Object.assign({ id: 'e3' }, pa), Object.assign({ id: 'e5' }, noSlip)];
+const f = Petty.figures(Object.assign({}, tin, { cash: 200000 - 27550 - 15000 }), es);
+ok(f.cash === 200000 - 27550 - 15000 && f.matches, 'cash in the tin: top-up less the spend and the cash out');
+ok(f.waiting.count === 1 && f.waiting.total === 27550, 'waiting for approval: one, R275.50');
+ok(f.owed.count === 1 && f.owed.total === 12000 && f.slipToAdd === 1 && !f.low, 'owed R120 to someone who paid; one slip to add; not low');
+ok(Petty.figures(Object.assign({}, tin, { cash: 5 }), es).matches === false, 'a running total that doesn’t match its entries is noticed');
+
+console.log('Church health');
+const E = (id, x) => Object.assign({ id, tin: 't1', type: 'spend', kind: 'paid', by: 'sam', date: '2026-12-01', amount: 10000, status: 'approved', keeperOk: 'kee' }, x);
+const hs = [E('w', { status: 'waiting', keeperOk: '', date: '2026-11-20' }), E('w2', { status: 'waiting', keeperOk: '', date: '2026-12-08' }),
+  E('o', { date: '2026-11-01' }), E('l', { slipLost: { by: 'adm', reason: 'x' }, status: 'reimbursed' }), E('self', { keeperOk: 'sam', status: 'reimbursed' }),
+  E('s1', { by: 'kim', amount: 30000, date: '2026-12-02', status: 'reimbursed' }), E('s2', { by: 'kim', amount: 30000, date: '2026-12-03', status: 'reimbursed' }),
+  E('far', { by: 'lee', amount: 30000, date: '2026-12-01', status: 'reimbursed' }), E('far2', { by: 'lee', amount: 30000, date: '2026-12-09', status: 'reimbursed' }),
+  E('co', { kind: 'cash', status: 'cash-out', taken: 500 })];
+const h = Petty.health([Object.assign({}, tin, { cash: 0 })], hs, st, '2026-12-10');
+ok(h.waitingLong === 1, 'one spend waiting more than a week (not the newer one)');
+ok(h.owedLong === 1, 'one reimbursement owed more than a week');
+ok(h.slipToAdd === 1 && h.slipLost === 1 && h.ownApprovals === 1, 'a slip to add, a slip lost, an own-spend approval');
+ok(h.splits === 1 && Petty.splitSpends(hs, st)[0].join() === 's1,s2', 'two R300 spends by one person within two days: a possible split (not a week apart)');
+ok(h.mismatched === 1, 'a tin whose running total doesn’t match');
+ok(Petty.splitSpends([E('a', { amount: 60000 }), E('b', { amount: 10000 })], st).length === 0, 'a spend already over R500 had a second approver: not a split');
+
+console.log(fails ? '\n' + fails + ' FAILED' : '\nAll petty cash tests passed');
+process.exit(fails ? 1 : 0);

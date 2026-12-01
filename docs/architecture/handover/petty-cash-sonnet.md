@@ -5,6 +5,20 @@ layer, the rules and `js/petty.js` (balance, "who must approve") must exist firs
 approval logic – if a screen needs a change there, stop and hand it up (`MODELS.md` rule 1). Use `Petty.*` for every balance and approval
 decision; never re-work them in a screen.
 
+## What Opus built for stage 1 (0.126.1)
+- `js/petty.js` – use it for everything: `Petty.figures(tin, entries)` (cash in the tin, waiting, owed, low, slips to add), `Petty.money` /
+  `Petty.cents` (amounts are whole cents), `Petty.mayApprove(entry, who, tin, settings)` ('keeper' | 'second' | ''), and the changes
+  `newSpend`, `cashOut`, `submit`, `approve`, `sendBack`, `lostSlip`, `reimburse`, `voidEntry`, `newTopUp` – each returns the new entry or
+  throws an Error whose message is for the person (show it through `T()`; add its words). `who` = `{ id, ids, admin, keeper, council }`.
+- `Store.pettySave(entry, { slip, allowBelow })` saves it (and the slip photo, and the tin's running total) – a Promise; `Store.pettyTinSave(tin)`,
+  `Store.pettySlip(id)`, `Store.pettyDeleteDraft(id)`; `Store.list('pettyTins')`, `Store.list('pettyEntries')` (already only what this
+  person may see). Keepers: `Access.jobHolders('pettyKeepers', 'petty', settings, people)`; permissions `petty.use`, `petty.keep`, `petty.admin`.
+- When the screens are built, remove `soon: true` from the `petty` part in `js/access.js` (then it appears in Settings → Apps) and change the
+  line in `tests/access.test.js` that expects it to be a placeholder.
+- **Offline:** decided (`docs/OFFLINE-SAVING-PLAN.md`): spends should wait on the device and be sent when back online. Opus adds petty cash to
+  the waiting list (it needs `Store.pettySave` replayed as a transaction, not the box-by-box merge); until then the form says kindly that a
+  spend needs a connection.
+
 ## Paste this to Sonnet
 > You are working on Church & Trellis (read `CLAUDE.md`, `docs/PETTY-CASH-PLAN.md`, `docs/architecture/handover/petty-cash-sonnet.md`).
 > Say which tier you are running at. Work on the same branch as Opus's part, from the latest `main`. New module `js/mod-petty.js`

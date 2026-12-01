@@ -40,7 +40,7 @@ promise while letting people carry on working.
   A part that can't save offline still says so when someone tries.
 - **How long:** changes wait as long as needed. After 7 days Home gently reminds the person to connect.
 - **Petty cash** saves with a transaction (the tin's running total must add up). Offline, a spend waits as a whole and is saved with
-  `Store.pettySave` once back online – the total is worked out then, from the database as it is. (After PR 407 is merged.)
+  `Store.pettySave` once back online – the total is worked out then, from the database as it is. (PR 407 is merged; this comes with petty cash's screens.)
 
 ## Privacy (POPIA "Data on devices")
 The waiting changes are church records on the device, like the offline copy itself: the same rules apply (wiped at sign-out and

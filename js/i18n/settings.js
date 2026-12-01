@@ -435,4 +435,8 @@ I18n.rows([
     ["Yes, that’s our church – save it", "Ja, dis ons kerk – stoor dit", "Yebo, yibhuku lethu ibandla – yigcine", "Ewe, yeyethu ibandla – yigcine"],
     ["No, change the numbers", "Nee, verander die getalle", "Cha, shintsha izinombolo", "Hayi, tshintsha amanani"],
     ["Look at the map and confirm it", "Kyk na die kaart en bevestig dit", "Bheka imephu uqinisekise", "Jonga imaphu uqinisekise"],
+    ["Petty cash", "Kleinkas", "Imali encane yezindleko", "Imali encinci yeendleko"],
+    ["Cash tins for small spends, with slip photos, approvals and top-ups", "Kontantblikke vir klein uitgawes, met foto’s van strokies, goedkeurings en aanvullings", "Amathini emali ezindleko ezincane, anezithombe zamarisidi, ukugunyazwa nokwengeza imali", "Iitoti zemali zeendleko ezincinci, ezineefoto zeerisithi, ukuvunywa nokongezwa kwemali"],
+    ["Petty cash keepers", "Kleinkas-bewaarders", "Abagcini bemali encane", "Abagcini bemali encinci"],
+    ["Petty cash keeper", "Kleinkas-bewaarder", "Umgcini wemali encane", "Umgcini wemali encinci"],
 ]);

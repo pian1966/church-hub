@@ -1198,7 +1198,7 @@ var Hub = (function () {
       var bad = Store.waiting().filter(function (x) { return x.error; });
       modal(dialogHead(T('Changes that couldn’t be sent')) + '<div class="dlg-body">' + (bad.length ? bad.map(function (x) {
         return '<div class="row"><div><b>' + esc(T(x.what)) + '</b> <span class="muted">' + esc(x.at || '') + '</span><br><span class="muted">' +
-          (x.error === 'not-allowed' ? T('You no longer have permission to make this change.') : T('It couldn’t be saved.')) + '</span></div>' +
+          (x.reason ? T(x.reason) : x.error === 'not-allowed' ? T('You no longer have permission to make this change.') : T('It couldn’t be saved.')) + '</span></div>' +
           '<button class="btn small" data-act="hub:dropunsent" data-p="' + esc(x.path) + '">' + T('Throw away') + '</button></div>';
       }).join('') : '<p>' + T('All your changes have been sent.') + '</p>') + '</div>', T('Changes that couldn’t be sent'));
     },

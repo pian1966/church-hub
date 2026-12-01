@@ -84,12 +84,24 @@ var Petty = (function () {
     var w = ofTin(entries, tinId).filter(function (e) { return e.type === 'spend' && e.kind === 'paid' && e.status === 'approved'; });
     return { count: w.length, total: w.reduce(function (n, e) { return n + (e.amount || 0); }, 0) };
   }
-  /** Everything one tin card shows. */
-  function figures(tin, entries) {
-    var id = tin && tin.id, cash = cashIn(entries, id);
+  /**
+   * Everything one tin card shows. The cash is the tin's running total (tin.cash – the database keeps it exact, and people who
+   * use a shared tin see only their own entries, so adding up what they can see would be wrong), plus `pending`: what this
+   * person's spends still waiting on their phone to be sent will do to it (offline). The waiting and owed figures count the
+   * entries given (everything for Keepers and the Council; a person's own for everyone else). matches: the running total
+   * equals the sum of the entries (meaningful only to someone who sees them all).
+   */
+  function figures(tin, entries, pending) {
+    var id = tin && tin.id, sum = cashIn(entries, id), cash = (tin && typeof tin.cash === 'number' ? tin.cash : sum) + (pending || 0);
     return { cash: cash, waiting: waiting(entries, id), owed: owed(entries, id), low: !!tin && typeof tin.low === 'number' && cash < tin.low,
       slipToAdd: ofTin(entries, id).filter(function (e) { return e.status === 'cash-out'; }).length,
-      matches: !tin || typeof tin.cash !== 'number' || tin.cash === cash };
+      matches: !tin || typeof tin.cash !== 'number' || tin.cash === sum };
+  }
+  /** What waiting changes do to a tin's cash: [{ before, mine }] (the entry as the database has it, and as it waits) for tinId. */
+  function pendingFor(waits, tinId) {
+    return (waits || []).reduce(function (n, w) {
+      var t = (w.mine || w.before || {}).tin; return t === tinId ? n + effect(w.mine) - effect(w.before) : n;
+    }, 0);
   }
 
   /* ---------- who may approve ---------- */
@@ -235,7 +247,7 @@ var Petty = (function () {
 
   return { LEVEL: LEVEL, KEEP_YEARS: KEEP_YEARS, STATUSES: STATUSES, CATEGORIES: CATEGORIES,
     level: level, keepYears: keepYears, selfOk: selfOk, keepers: keepers, money: money, cents: cents,
-    effect: effect, cashIn: cashIn, waiting: waiting, owed: owed, figures: figures,
+    effect: effect, cashIn: cashIn, waiting: waiting, owed: owed, figures: figures, pendingFor: pendingFor,
     complete: complete, needs: needs, mayApprove: mayApprove,
     newSpend: newSpend, newTopUp: newTopUp, cashOut: cashOut, submit: submit, approve: approve, sendBack: sendBack, lostSlip: lostSlip,
     reimburse: reimburse, voidEntry: voidEntry, tinMove: tinMove,

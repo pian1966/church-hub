@@ -91,6 +91,49 @@ module.exports = async function (ctx) {
   // They may not approve their own spend
   await s.go('petty/spends'); await s.page.click('[data-id="' + dk.split('/')[1] + '"]'); await s.page.waitForSelector('.pc-view');
   check(!await s.page.isVisible('[data-act="petty:approve"]'), 'nobody approves their own spend (the switch is off)');
+  await s.page.click('[data-act="hub:close"]').catch(() => {});
+  // Offline: her own spend waits on the phone, photo and all, and is sent by itself when she is back online
+  const shows = (fn, arg) => s.page.waitForFunction(fn, arg, { timeout: 8000, polling: 50 }).then(() => true, () => false);
+  const bar = () => (document.querySelector('.offline-bar') || {}).textContent || '';
+  await s.go('petty');
+  await s.page.context().setOffline(true);
+  await shows(() => !!document.querySelector('.offline-bar'));
+  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  check(/kept on your phone/.test(await s.page.textContent('.pc-off').catch(() => '')), 'offline: the form says the spend is kept on the phone');
+  await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '40'); await s.page.fill('#pc-what', 'Milk for the office');
+  await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
+  check(!await s.page.isDisabled('#pc-cashout'), 'offline: the cash can still be recorded as taken');
+  await s.page.click('#pc-cashout');
+  check(await shows(() => /Kept on your phone/.test((document.querySelector('#toast') || {}).textContent || '')), 'cash taken offline: kept on the phone');
+  docs = await s.docsNow();
+  check(!Object.values(docs).some(d => d && d.what === 'Milk for the office'), 'offline: nothing reaches the database yet');
+  check(await shows(() => /R989\.50/.test(document.body.textContent)), 'the tin card already counts the cash she took');
+  check(await shows(b => new RegExp(b).test((document.querySelector('.offline-bar') || {}).textContent || ''), '1 change waiting to send'), 'the bar says 1 change is waiting to send');
+  // More than the tin holds (with what is already waiting): refused at once, not later
+  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '2000'); await s.page.fill('#pc-what', 'Too much');
+  await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
+  await s.page.click('#pc-cashout');
+  check(await shows(() => /There is only R989\.50/.test((document.getElementById('pc-err') || {}).textContent || '')), 'offline: more than the tin holds is refused at once, counting what is waiting');
+  await s.page.click('[data-act="petty:throw"]'); await s.settle();
+  check(await shows(() => /1 change waiting to send/.test((document.querySelector('.offline-bar') || {}).textContent || '')), 'a draft made and thrown away offline leaves nothing to send');
+  await s.page.context().setOffline(false);
+  check(await shows(() => !document.querySelector('.offline-bar')), 'back online: it is sent by itself');
+  docs = await s.docsNow(); const mk = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].what === 'Milk for the office');
+  check(!!mk && docs[mk].status === 'cash-out' && docs[mk].taken === 4000 && docs[mk].by === 'p02' && tin1(docs).cash === 112450 - 9500 - 4000,
+    'it reached the database, and the tin’s running total moved with it');
+  check(!Object.values(docs).some(d => d && d.what === 'Too much'), 'the thrown-away draft never did');
+  // Someone else changed it while she was offline: nothing is overwritten, and she is told why
+  await s.page.context().setOffline(true); await shows(() => !!document.querySelector('.offline-bar'));
+  await s.page.evaluate(id => { const x = Store.get('pettyEntries', id); return Store.pettySave(Object.assign({}, x, { amount: 3500 }), { slip: 'data:image/png;base64,AAAA' }).then(() => {}, () => {}); }, mk.split('/')[1]);
+  await s.page.evaluate(id => { const d = window.__fake.docs['pettyEntries/' + id]; d.status = 'voided'; d.voidBy = 'p05'; d.voidReason = 'Recorded twice'; }, mk.split('/')[1]);
+  await s.page.context().setOffline(false);
+  check(await shows(() => /couldn’t be sent/.test((document.querySelector('.offline-bar') || {}).textContent || '')), 'a spend changed by someone else meanwhile: not sent');
+  await s.page.click('[data-act="hub:unsent"]');
+  check(await shows(() => /Someone else changed this spend while you were offline/.test((document.querySelector('#modal') || {}).textContent || '')), 'and she is told why');
+  docs = await s.docsNow();
+  check(docs[mk].status === 'voided' && docs[mk].amount === 4000, 'the Keeper’s change stands');
+  await s.page.click('#modal [data-act="hub:dropunsent"]'); await s.page.click('#modal [data-act="hub:close"]').catch(() => {});
   await finish(s);
 
   // Linda, an Administrator: second approver over the level; the settings

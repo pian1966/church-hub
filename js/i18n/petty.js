@@ -28,7 +28,6 @@ I18n.rows([
     ["There is only {amount} in this tin.", "Daar is net {amount} in hierdie blik.", "Kunje-nje {amount} kuphela kule thini.", "Kukho nje {amount} kuphela kule thini."],
     ["That didn’t save – please try again.", "Dit het nie gestoor nie – probeer asseblief weer.", "Akuzange kulondolozeke – sicela uzame futhi.", "Akugcinwanga – nceda uzame kwakhona."],
     ["Let it go below zero", "Laat dit onder nul gaan", "Vumela ukuthi kwehle ngaphansi kwezero", "Vumela ukuba kwehle phantsi kwezero"],
-    ["Spends need a connection for now. Fill this in when you are back online.", "Uitgawes het vir eers ’n verbinding nodig. Vul dit in wanneer jy weer aanlyn is.", "Izindleko zidinga uxhumano okwamanje. Gcwalisa lokhu uma usubuyele online.", "Iindleko zifuna unxibelelwano okwangoku. Zalisa oku xa ubuyele kwi-intanethi."],
     ["Change the photo", "Verander die foto", "Shintsha isithombe", "Tshintsha umfanekiso"],
     ["Take a photo of the slip", "Neem ’n foto van die kwitansie", "Thatha isithombe sirisidi", "Thatha umfanekiso werisithi"],
     ["Add the slip", "Voeg die kwitansie by", "Engeza irisidi", "Yongeza irisithi"],
@@ -150,6 +149,12 @@ I18n.rows([
     ["Someone else must void your own spend.", "Iemand anders moet jou eie uitgawe ongeldig maak.", "Omunye umuntu kumele ahlakaze isindleko sakho.", "Omnye umntu kufuneka arhoxise indleko yakho."],
     ["Write why it is being voided.", "Skryf hoekom dit ongeldig gemaak word.", "Bhala ukuthi kungani kuhlakazwa.", "Bhala ukuba kutheni kurhoxiswa."],
     ["The photo is too big. Please take it again.", "Die foto is te groot. Neem dit asseblief weer.", "Isithombe sikhulu kakhulu. Sicela usithathe futhi.", "Umfanekiso mkhulu kakhulu. Nceda uwuthathe kwakhona."],
+    ["Someone else changed this spend while you were offline.", "Iemand anders het hierdie uitgawe verander terwyl jy vanlyn was.", "Omunye umuntu ushintshe lesi sindleko ngesikhathi ungekho ku-inthanethi.", "Omnye umntu uyitshintshile le ndleko ngoxa ubungekho kwi-intanethi."],
+    ["You’re offline: this spend is kept on your phone and sent when you’re back online.", "Jy is vanlyn: hierdie uitgawe word op jou foon gehou en gestuur wanneer jy weer aanlyn is.", "Awukho ku-inthanethi: lesi sindleko sigcinwa efonini yakho bese sithunyelwa uma usubuyile ku-inthanethi.", "Akukho kwi-intanethi: le ndleko igcinwa efowunini yakho ize ithunyelwe xa ubuyele kwi-intanethi."],
+    ["Spends need a connection on a shared or public computer.", "Uitgawes het ’n verbinding nodig op ’n gedeelde of openbare rekenaar.", "Izindleko zidinga ukuxhumeka kukhompyutha esetshenziswa ngabaningi noma yomphakathi.", "Iindleko zifuna uqhagamshelo kwikhompyutha ekwabelwana ngayo okanye yoluntu."],
+    ["This needs a connection. Please try again when you’re back online.", "Dit het ’n verbinding nodig. Probeer asseblief weer wanneer jy aanlyn is.", "Lokhu kudinga ukuxhumeka. Sicela uzame futhi uma usubuyile ku-inthanethi.", "Oku kufuna uqhagamshelo. Nceda uzame kwakhona xa ubuyele kwi-intanethi."],
+    ["Kept on your phone – it will be sent when you’re back online.", "Op jou foon gehou – dit word gestuur wanneer jy weer aanlyn is.", "Kugcinwe efonini yakho – kuzothunyelwa uma usubuyile ku-inthanethi.", "Kugcinwe efowunini yakho – kuya kuthunyelwa xa ubuyele kwi-intanethi."],
+    ["Draft kept on your phone", "Konsep op jou foon gehou", "Okungaqediwe kugcinwe efonini yakho", "Okungagqitywanga kugcinwe efowunini yakho"],
     ["This tin no longer exists.", "Hierdie blik bestaan nie meer nie.", "Leli thini alisekho.", "Eli thini alisekho."],
     ["Only a draft can be thrown away.", "Net ’n konsep kan weggegooi word.", "Okungaqediwe kuphela okungalahlwa.", "Okungagqitywanga kuphela okunokulahlwa."]
 ]);

@@ -142,7 +142,22 @@ Choices made while building:
   paid) can't change once saved (the rules forbid it), so changing it throws that draft away and starts a fresh one, carrying the photo.
 - **Photos:** shrunk on the phone to at most 1,400 pixels and under about 390,000 characters; the photo goes up with the entry (`opts.slip`).
 - **Below zero:** if a spend or payment would take a tin below zero the message says so, and a Keeper or Administrator gets *Let it go below zero*.
-- **Spends need a connection for now:** the form says so kindly when offline and its buttons stay off (the offline waiting list for petty cash is Opus's next part).
+- **Offline:** see "Built so far (offline spends)" below.
 - **Who may spend:** only people listed as a tin's users (the rules require it), so a Keeper who also spends must be added to the tin.
 - **Not yet:** the month summary, closing a month and the cash count (stage 2); transfers between tins, the per-tin own-spend switch, Church health lines, the
   Finance line and the low-balance nudge (stage 3). No Undo bar: petty cash isn't versioned (an entry can't be changed once sent; mistakes are voided with a reason).
+
+## Built so far (offline spends – 1 Dec 2026, Opus, 0.129.0)
+- **What may wait** (`Offline.WAIT.pettyEntries`, `js/offline.js`): only a person's own spend in their own hands – a draft, cash taken
+  ("slip to follow"), sent for approval with its slip, or fixed after being sent back. Approving, sending back, paying back, voiding,
+  top-ups, tins and settings need a connection (Church & Trellis says so). Never on a shared or public computer.
+- **How it waits** (`js/store.js`, `pettyQueue`): as a whole – the entry and its slip photo together – in the device's waiting list
+  (`{ path, petty: true, before, mine, slip }`). A draft made and thrown away offline leaves nothing to send. Back online it is saved
+  with `pettySave` (one transaction), so the tin's total is worked out from the database as it is then and the rules check it as usual.
+- **Before it waits:** the same sum is done on the phone with the tin's total less what is already waiting, so taking more than the
+  tin holds is refused at once rather than later.
+- **Someone else changed it meanwhile** (a Keeper voided it, an Administrator marked its slip lost): the transaction compares the
+  status with the one the person last saw and saves nothing; the spend stays under "couldn't be sent" with the reason ("Someone else
+  changed this spend while you were offline."). Any other refusal (for example the tin went too low meanwhile) shows its reason too.
+- **The tin card** shows the tin's running total (`tin.cash`) plus what the person's waiting spends do to it (`Petty.pendingFor`).
+  This also fixed a stage 1 mistake: a person on a shared tin (who sees only their own entries) was shown the sum of their own entries.

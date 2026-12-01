@@ -83,3 +83,5 @@ html[data-mode=dark] .pc-err { color: #FFB4AB; }
 html[data-mode=dark] .pc-low { color: #F0A458; }
 html[data-mode=dark] .pc-need-line { color: #E3B15C; }
 html[data-mode=dark] .pc-a.in { color: #7FD1A0; }
+
+.pc-off { color: inherit; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }   /* offline: a calm note, not an error */

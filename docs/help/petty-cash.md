@@ -3,7 +3,8 @@
 Petty cash keeps track of small amounts of church money kept in cash tins: what is in each tin, what went out, who took it and
 why. Staff record each spend with a photo of the slip; the Keeper (the church secretary to begin with) checks and approves it,
 tops the tin up and pays people back. The church switches it on in Settings → Apps (it's off until then). Members and attendees
-do not see it. Month-end closing, cash counts and moving cash between tins are not part of the app yet.
+do not see it. At the end of each month the Keeper counts the cash and closes the month, and a second person confirms it. Moving cash
+between tins is not part of the app yet.
 
 ## How do I record a spend?
 For: Administrators, Pastors, Roster coordinators, Children's ministry
@@ -88,6 +89,49 @@ Also asked: Petty cash settings. Own spends switch.
 Tap **More** → **Petty cash settings…** (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
 it is the church secretary), write the amount over which a second approver is needed, and choose whether people may approve their
 own spends.
+
+## How do I count the cash and close a month?
+For: Keepers
+Also asked: Month end. Close the month. Count the tin. Cash count.
+
+Once a month has ended, open **Petty cash** → **Month end** and tap **Count the cash…** on the tin. Count the money in the tin and
+write it in **Cash counted**. If the count matches what the tin should hold, tap **Close the month**. Spends still waiting, cash taken
+without its slip, spends sent back and "I paid" spends not yet paid back must be finished first – they are listed under **Finish
+these first**; tap one to open it. The count is compared with what the tin holds right now, so it may include a few days of the next
+month. The Month end tab needs a connection.
+
+## What if the cash I counted is different?
+For: Keepers, Administrators
+Also asked: Short. Over. Adjustment. The cash doesn't add up.
+
+Write what you really counted and say **Why is it different?** – the month can't be closed without a reason. The month closes, and the
+difference waits under **Waiting for approval** as **The cash count was short** (or **over**). An Administrator who did not do the
+count opens it and taps **Approve**; only then does the tin's cash change to match what was counted. If it was a mistake, the Keeper or
+an Administrator can use **More** → **Void this…** with a reason, and the difference shows again at the next count.
+
+## How do I confirm a month?
+For: Administrators, Council members
+Also asked: Confirm the count. Treasurer. Second person.
+
+Open **Petty cash** → **Month end** and tap the closed month marked **Waiting for you to confirm**. Read the summary and tap **Confirm
+the count…**, then **Confirm**. It can be done once, and not by the Keeper who closed the month. Once confirmed, nothing about that
+month can change.
+
+## Why can't I change something? It says its month is closed.
+For: Administrators, Pastors, Roster coordinators, Children's ministry, Keepers, Council members
+Also asked: Closed month. Locked. Month is closed. I made a mistake last month.
+
+Once a month is closed, nothing dated in that month can be recorded, changed, approved or voided – that keeps the count honest. If
+something was wrong, put it right in this month instead: for example, record a new spend or ask the Keeper for a top-up. A draft that
+was dated in a month that has since closed is dated today when you open it.
+
+## How do I print or download a month's summary?
+For: Keepers, Administrators, Council members
+Also asked: Month summary. Print the petty cash. Export to a spreadsheet.
+
+Open **Petty cash** → **Month end**, then tap a closed month. The summary shows the opening cash, top-ups, spending, the count and who
+confirmed it, with every entry in the month. Tap **Print** (or **More** → **Print**) for a page you can print or save as a PDF, or
+**More** → **Download as a spreadsheet** for a file you can open in a spreadsheet program.
 
 ## Who can see petty cash?
 For: Everyone

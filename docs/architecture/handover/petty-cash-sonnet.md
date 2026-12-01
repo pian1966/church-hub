@@ -81,3 +81,5 @@ Screens to build: a **Month end** tab or More-menu item for Keepers (choose a ti
 finish them, the summary, a box for the cash counted, a reason when it differs); the adjustment on Waiting for approval for Administrators;
 **Confirm** on a closed month for Administrators and the Council; a month summary page with **Print** and **Download** (CSV); the spend form
 should date a stale draft today. Then Help, What's new, brochure/setup notes and the browser test, as for stage 1.
+
+**Done in 0.130.0 (Sonnet):** the stage 2 screens above – see `docs/PETTY-CASH-PLAN.md`, "Built so far (stage 2, month end screens …)". The new words are in `js/i18n/petty.js` and `js/lang/st.js`.

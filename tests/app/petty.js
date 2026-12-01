@@ -8,6 +8,10 @@ module.exports = async function (ctx) {
   console.log('Petty cash:');
   const seed = seedDocs();
   seed['settings/church'].modules.petty = true;
+  const LAST = Petty.monthBefore(new Date().toISOString().slice(0, 7));   // last month: Grace’s tin is counted for it
+  seed['pettyEntries/pe6'].date = LAST + '-10';
+  // an old draft of Grace’s dated in that month (the month is closed below), to be dated today when she opens it
+  seed['pettyEntries/pd1'] = { tin: 'pt2', type: 'spend', kind: 'paid', taken: 0, amount: 0, what: 'Old draft', category: '', date: LAST + '-05', by: 'p04', status: 'draft', keeperOk: '', secondOk: '', note: '', step: 0 };
   ['pe2', 'pe3', 'pe5'].forEach(id => { seed['pettySlips/' + id] = { data: 'data:image/png;base64,' + PNG.buffer.toString('base64'), at: '2026-11-20 10:00' }; });   // each spend with a slip has its photo
   const tin1 = d => d['pettyTins/pt1'];
 
@@ -49,18 +53,48 @@ module.exports = async function (ctx) {
   await s.page.check('.pt-user[value="p04"]'); await s.page.fill('#pt-float', '500'); await s.page.click('[data-act="petty:tinsave"]'); await s.settle();
   docs = await s.docsNow(); const yt = Object.keys(docs).find(k => k.startsWith('pettyTins/') && docs[k].name === 'Youth tin');
   check(!!yt && docs[yt].float === 50000 && docs[yt].cash === 0 && docs[yt].users.join() === 'p04' && docs[yt].active === true, 'a new tin starts empty, with its float noted');
-  // Month end (stage 2: the data and the rules – the screens come next). Sipho counts Grace’s tin for last month: R20 short
-  const LAST = Petty.monthBefore(new Date().toISOString().slice(0, 7));
-  r = await s.page.evaluate(m => Store.pettyClose('pt2', t => Petty.closeMonth(t, Store.list('pettyEntries'), m, 48000, { id: 'p05', keeper: true }, 'Short R20 – cannot account for it', Store.now()))
-    .then(() => 'ok', e => 'ERR ' + e.message), LAST);
-  await s.settle(); docs = await s.docsNow();
+  // Month end (stage 2 screens): Sipho counts Grace’s tin for last month and is R20 short
+  await s.go('petty/month'); t = await s.text();
+  check(/Month end/.test(t) && /Grace’s tin/.test(t) && /Not closed yet/.test(t) && /ready to count/.test(t), 'the Month end tab shows each tin and the month that is ready to be counted');
+  await s.page.click('[data-act="petty:monthend"][data-tin="pt2"]'); await s.page.waitForSelector('#pm-count');
+  check(await s.page.isDisabled('#pm-go') && /Cash the tin should hold now/.test(await s.page.textContent('#pm-fig')) && /R500/.test(await s.page.textContent('#pm-fig')), 'counting the cash: the figures are shown and Close the month stays off until a count is written');
+  await s.page.fill('#pm-count', '480');
+  check(/R20 short/.test(await s.page.textContent('#pm-diff')) && await s.page.isVisible('#pm-why') && await s.page.isDisabled('#pm-go'), 'a different count says by how much and asks why, before the month can be closed');
+  await s.page.fill('#pm-why', 'Short R20 – cannot account for it');
+  check(!await s.page.isDisabled('#pm-go'), 'with the reason, the month can be closed');
+  await s.page.click('#pm-go'); await s.settle(); docs = await s.docsNow();
   const mrec = docs['pettyMonths/pt2_' + LAST] || {}, adjK = 'pettyEntries/' + mrec.adjust;
-  check(r === 'ok' && mrec.expected === 50000 && mrec.counted === 48000 && mrec.difference === -2000 && mrec.closedBy === 'p05' && docs['pettyTins/pt2'].closedTo === LAST,
-    'closing a month: the Keeper’s count is kept, and the tin is closed up to that month: ' + r);
+  check(mrec.expected === 50000 && mrec.counted === 48000 && mrec.difference === -2000 && mrec.closedBy === 'p05' && docs['pettyTins/pt2'].closedTo === LAST,
+    'closing a month: the Keeper’s count is kept, and the tin is closed up to that month');
   check(!!docs[adjK] && docs[adjK].status === 'waiting' && docs[adjK].kind === 'short' && docs[adjK].amount === 2000 && docs['pettyTins/pt2'].cash === 50000,
     'R20 short: an adjustment waits for an Administrator, and the cash hasn’t moved yet');
+  await s.go('petty/month'); t = await s.text();
+  check(/Closed up to/.test(t) && /Closed months/.test(t) && /Waiting to be confirmed/.test(t) && !/Waiting for you to confirm/.test(t) && !await s.page.isVisible('[data-act="petty:monthend"][data-tin="pt2"]'),
+    'the closed month is listed, waiting for someone else to confirm it (not the Keeper who closed it)');
+  await s.go('petty/waiting'); await s.page.click('[data-id="' + mrec.adjust + '"]'); await s.page.waitForSelector('.pc-view');
+  check(/cash count was short/i.test(await s.page.textContent('.dlg-h')) && /Waiting for an Administrator who didn’t count/.test(await s.page.textContent('.pc-view')) && !await s.page.isVisible('[data-act="petty:approve"]'),
+    'the Keeper who counted can’t approve the adjustment: it waits for an Administrator');
+  await s.page.click('[data-act="hub:close"]');
+  // Nothing in the closed month can be changed – and the page says so gently
+  await s.go('petty/spends'); await s.page.click('[data-id="pe6"]'); await s.page.waitForSelector('.pc-view');
+  check(/has been closed, so it can’t be changed/.test(await s.page.textContent('.pc-shut')) && !await s.page.isVisible('[data-act="petty:ask"]') && !await s.page.isVisible('.menu-danger') && /^\s*$/.test(await s.page.evaluate(() => document.querySelector('.pc-view ~ .dlg-foot').textContent)), 'an entry in a closed month explains why it can’t be changed, and offers nothing to change it');
+  await s.page.click('[data-act="hub:close"]');
   r = await s.page.evaluate(() => { const t = Store.get('pettyTins', 'pt2'); return Store.pettySave(Petty.newTopUp('pt2', 'p05', 1000, '', t.closedTo + '-15')).then(() => 'saved', e => 'refused'); });
   check(r === 'refused' && !Object.values(await s.docsNow()).some(d => d && d.type === 'topup' && d.tin === 'pt2' && d.amount === 1000), 'nothing can be dated in a closed month');
+  // The month summary: print and download
+  await s.go('petty/month'); await s.page.click('[data-act="petty:summary"][data-tin="pt2"]'); await s.page.waitForSelector('.pc-closed');
+  t = await s.text();
+  check(/Month summary/.test(t) && /Grace’s tin/.test(t) && /Cash counted/.test(t) && /R480/.test(t) && /R20 short/.test(t) && /Adjustment from the count/.test(t), 'the month summary shows the figures, the count and the adjustment');
+  check(await s.page.isVisible('.page-head .btn.primary[data-act="petty:print"]') && !await s.page.isVisible('[data-act="petty:confirm"]'), 'one main button: Print (the Keeper who closed it can’t confirm)');
+  await s.page.evaluate(() => { window.print = () => { window.__printed = (document.getElementById('print-only') || {}).innerHTML || ''; }; });
+  await s.page.click('[data-act="petty:print"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
+  const printed = await s.page.evaluate(() => window.__printed || '');
+  check(/pc-sheet/.test(printed) && /Grace’s tin/.test(printed) && /Closing/.test(printed) && /Counted by/.test(printed), 'Print puts the summary on paper, in the roster’s style');
+  await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); const b = document.getElementById('print-only'); if (b) b.innerHTML = ''; });
+  await s.page.evaluate(() => { Hub.download = (n, x, ty) => { window.__dl = { n, x, ty }; }; });
+  await s.page.click('.page-head summary'); await s.page.click('[data-act="petty:csv"]');
+  const dl = await s.page.evaluate(() => window.__dl || {});
+  check(/\.csv$/.test(dl.n || '') && /^\ufeff"Date"/.test(dl.x || '') && /Closing/.test(dl.x || '') && dl.ty === 'text/csv', 'Download gives a spreadsheet (CSV) of the month');
   await finish(s);
 
   // Thandi, a Pastor on the office tin: records a spend (cash taken, slip to follow – then the slip)
@@ -165,15 +199,30 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(docs['settings/church'].pettyLevel === 40000 && docs['settings/church'].pettySelfApprove === true && docs['settings/church'].keepers.petty.join() === 'p05', 'an Administrator sets the second-approver level, the own-spend switch and the Keepers');
   // Month end: she approves the shortage (she didn’t record it) and confirms the count (she didn’t close the month)
-  r = await s.page.evaluate(m => {
-    const e = Store.get('pettyEntries', 'pa1'), t = Store.get('pettyTins', 'pt2');
-    return Store.pettySave(Petty.approve(e, { id: 'p01', admin: true }, t, Store.settings(), Store.now()))
-      .then(() => Store.pettyConfirm(Petty.confirmMonth(Store.get('pettyMonths', 'pt2_' + m), { id: 'p01', admin: true }, Store.now()))).then(() => 'ok', x => 'ERR ' + x.message);
-  }, LAST);
-  await s.settle(); docs = await s.docsNow();
-  check(r === 'ok' && docs['pettyEntries/pa1'].status === 'approved' && docs['pettyEntries/pa1'].keeperOk === 'p01' && docs['pettyTins/pt2'].cash === 48000,
-    'an Administrator approves the shortage: the tin now holds what was counted: ' + r);
-  check((docs['pettyMonths/pt2_' + LAST].confirmedBy || {}).by === 'p01', 'and confirms the month');
+  await s.go('petty/waiting'); t = await s.text();
+  check(/The cash count was short/.test(t), 'Waiting for approval lists the adjustment from the count');
+  await s.page.click('[data-id="pa1"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
+  check(/An Administrator who didn’t count the cash approves this/.test(await s.page.textContent('.pc-view')) && /−R20/.test(await s.page.textContent('.pc-viewamt')), 'an Administrator who did not record it is asked to approve it');
+  await s.page.click('[data-act="petty:approve"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['pettyEntries/pa1'].status === 'approved' && docs['pettyEntries/pa1'].keeperOk === 'p01' && docs['pettyTins/pt2'].cash === 48000,
+    'an Administrator approves the shortage: only then does the cash move, and the tin now holds what was counted');
+  await s.go('petty/month'); t = await s.text();
+  check(/Waiting for you to confirm/.test(t) && await s.page.isVisible('.tabs .badge, .seg .badge'), 'the closed month waits for her to confirm it');
+  await s.page.click('[data-act="petty:summary"][data-tin="pt2"]'); await s.page.waitForSelector('[data-act="petty:confirm"]');
+  check(await s.page.isVisible('.page-head .btn.primary[data-act="petty:confirm"]') && !await s.page.isVisible('.page-head .btn.primary[data-act="petty:print"]'), 'on the summary the one main button is Confirm; Print moves to More');
+  await s.page.click('[data-act="petty:confirm"]'); await s.page.waitForSelector('[data-act="petty:confirmdo"]');
+  check(/only be done once/.test(await s.page.textContent('.dlg-body')), 'confirming says it can only be done once');
+  await s.page.click('[data-act="petty:confirmdo"]'); await s.settle(); docs = await s.docsNow();
+  check((docs['pettyMonths/pt2_' + LAST].confirmedBy || {}).by === 'p01', 'and she confirms the month');
+  await s.go('petty/summary/pt2/' + LAST); t = await s.text();
+  check(/Confirmed by/.test(t) && !await s.page.isVisible('[data-act="petty:confirm"]'), 'once confirmed there is nothing more to confirm');
+  await finish(s);
+
+  // Grace: a draft dated in the month that has since been closed is dated today
+  s = await session('grace.ndlovu@example.com', seed);
+  await s.go('petty'); await s.page.click('.pc-need [data-id="pd1"]'); await s.page.waitForSelector('#pc-date');
+  const today = await s.page.evaluate(() => Hub.today());
+  check(await s.page.inputValue('#pc-date') === today && /has since been closed/.test(await s.page.textContent('.pc-over')) && await s.page.getAttribute('#pc-date', 'min') === Petty.monthAfter(LAST) + '-01', 'a draft dated in a closed month is dated today, and the date can’t be set back into it');
   await finish(s);
 
   // Tim, a member: nothing of this
@@ -188,5 +237,15 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'at phone width the tins fit the screen');
   await s.go('petty/spends');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and so does the list of spends');
+  await s.go('petty/month');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and the Month end tab');
+  await s.go('petty/summary/pt2/' + LAST);
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1) && await s.page.isVisible('.pc-closed'), 'and the month summary');
+  await finish(s);
+  // counting the cash on a phone (before the month is closed)
+  const open = JSON.parse(JSON.stringify(seed)); delete open['pettyMonths/pt2_' + LAST]; delete open['pettyEntries/pa1']; open['pettyTins/pt2'].closedTo = '';
+  s = await session('sipho.dlamini@example.com', open, { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
+  await s.go('petty/month'); await s.page.click('[data-act="petty:monthend"][data-tin="pt2"]'); await s.page.waitForSelector('#pm-count'); await s.page.fill('#pm-count', '480');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && ['pm-go', 'pm-count', 'pm-why'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; })), 'counting the cash fits a phone');
   await finish(s);
 };

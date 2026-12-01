@@ -1,7 +1,7 @@
 # Plan: Petty cash – a simple tin system for staff
 
-Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stage 1 is built:
-rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`) and screens (0.128.0: `js/mod-petty.js`).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
+Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stages 1 and 2 are built:
+rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`), screens (0.128.0: `js/mod-petty.js`) and month end (data and rules 0.129.1, screens 0.130.0).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).
@@ -144,7 +144,7 @@ Choices made while building:
 - **Below zero:** if a spend or payment would take a tin below zero the message says so, and a Keeper or Administrator gets *Let it go below zero*.
 - **Offline:** see "Built so far (offline spends)" below.
 - **Who may spend:** only people listed as a tin's users (the rules require it), so a Keeper who also spends must be added to the tin.
-- **Not yet:** the month summary, closing a month and the cash count (stage 2); transfers between tins, the per-tin own-spend switch, Church health lines, the
+- **Not yet:** (the month summary, closing a month and the cash count came with stage 2, 0.130.0); transfers between tins, the per-tin own-spend switch, Church health lines, the
   Finance line and the low-balance nudge (stage 3). No Undo bar: petty cash isn't versioned (an entry can't be changed once sent; mistakes are voided with a reason).
 
 ## Built so far (offline spends – 1 Dec 2026, Opus, 0.129.0)
@@ -162,7 +162,7 @@ Choices made while building:
 - **The tin card** shows the tin's running total (`tin.cash`) plus what the person's waiting spends do to it (`Petty.pendingFor`).
   This also fixed a stage 1 mistake: a person on a shared tin (who sees only their own entries) was shown the sum of their own entries.
 
-## Built so far (stage 2, data and rules – 1 Dec 2026, Opus, 0.129.1; screens still to build)
+## Built so far (stage 2, data and rules – 1 Dec 2026, Opus, 0.129.1; the screens are in the next section)
 Choices made while building:
 - **Months:** `pettyMonths/{tin}_{YYYY-MM}` keeps the count: expected (the tin's running total when counted – the rules check it is the
   database's own figure), counted, the difference, who closed it and why it differs, and later who confirmed it. Closing moves the tin's
@@ -177,3 +177,25 @@ Choices made while building:
   Keeper; an Administrator who didn't record it approves it, and only then does it move the cash. To reject one, an Administrator or
   another Keeper voids it with a reason (the difference then shows again at the next count).
 - **Confirming:** once, by an Administrator or Council member who didn't close it; nothing else in the record can change. No reopening.
+
+## Built so far (stage 2, month end screens – 1 Dec 2026, Sonnet, 0.130.0)
+`js/mod-petty.js` (routes `#/petty/month` and `#/petty/summary/<tin>/<YYYY-MM>`), `css/petty.css`, `js/i18n/petty.js` and `js/lang/st.js`, `docs/help/petty-cash.md`,
+`tests/app/petty.js`, `tests/petty.test.js`. Nothing in `js/petty.js`, `firestore.rules`, `plan()` or the fake database changed. Choices made while building:
+- **Month end tab** (Keepers, Administrators and the Council; a badge counts what is waiting for the person): a card for each tin (closed up to which month, what is
+  ready to count, or how many spends must be finished first) and, below, the closed months, each marked Confirmed or Waiting to be confirmed. Only Keepers get
+  **Count the cash…** (on the tin's card, not in the page head: the page's one main button stays *Record a spend*).
+- **Counting the cash** (`Store.pettyClose`): choose the month (the latest that has ended is offered first; closing a later month closes the earlier ones with it – a note says so),
+  see the month's figures and what the tin should hold now, write the cash counted; the page says the count matches, or how much it is short or over and then asks why.
+  **Close the month** stays off until there is a count, a reason when it differs, nothing left unfinished (those spends are listed, each opens), and a connection.
+  A tin with no entries is never offered a month.
+- **The adjustment** shows on Waiting for approval as *The cash count was short/over*; only an Administrator who didn't record it can approve (the page says so to everyone else,
+  including the Keeper who counted). Only then does the tin's cash move. Rejecting is *Void this…* with a reason; an adjustment is never sent back.
+- **Confirm** (`Store.pettyConfirm`): on the month summary the one main button is *Confirm the count…* for an Administrator or Council member who didn't close the month; it asks once
+  and says it can't be undone. For everyone else the main button is *Print*. The rules decide who may (`Petty.confirmMonth`).
+- **Month summary:** the figures, who counted and who confirmed, the adjustment from the count (listed by its month: it is dated in the open month), and every entry of the month.
+  *Print* uses the roster's way (`#print-only`, A4 portrait, ruled table, a place to sign); *Download as a spreadsheet* is a CSV (a cell that starts like a formula is protected).
+  Both are audit-logged.
+- **Closed months:** a tin card says *Closed up to …*; an entry in a closed month shows a gentle note ("put it right in this month instead") and offers no buttons; the spend form's date
+  can't be set into a closed month, and a draft dated in one is dated today when opened.
+- **To-do list:** Keepers are told which tins are ready for their count, and approvers which months wait to be confirmed.
+- **Not yet:** Church health lines for month end on the Home card (the counts are in `Petty.health`), the Finance line, transfers between tins and the per-tin own-spend switch (stage 3).

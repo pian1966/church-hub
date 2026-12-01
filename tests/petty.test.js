@@ -182,5 +182,15 @@ throws(() => Petty.confirmMonth(conf, admin, '2026-12-05'), 'only once');
 const hm = Petty.health([Object.assign({}, tin, { cash: 0 })], [adj, M('z', { date: '2026-10-01', amount: 0 })], st, '2026-12-10', [mo]);
 ok(hm.adjustWaiting === 1 && hm.notClosed === 1 && hm.notConfirmed === 1, 'Church health: an adjustment waiting, a tin with last month not closed, a month not yet confirmed');
 
+// What the month-end screens rely on
+ok(Petty.isOpen(adjT, '2026-11-30') === false && Petty.isOpen(adjT, '2026-12-01') === true && Petty.monthAfter(adjT.closedTo) + '-01' === '2026-12-01', 'the date a spend may be given starts on the first of the month after the closed one (the form’s earliest date)');
+ok(Petty.isOpen(Object.assign({}, tin, { closedTo: '2026-12' }), '2027-01-01') && Petty.monthAfter('2026-12') === '2027-01', 'and across the new year');
+const closedSum = Petty.monthSummary(adjT, nov.concat([adjOk]), '2026-11'), nextSum = Petty.monthSummary(adjT, nov.concat([adjOk]), '2026-12');
+ok(closedSum.adjusted === 0 && closedSum.entries.every(e => e.type !== 'adjust'), 'the adjustment from a count is dated in the open month, so the closed month’s summary stays as it was (the screen lists the adjustment beside it, by its month)');
+ok(nextSum.adjusted === -4000 && nextSum.entries.some(e => e.type === 'adjust') && adjOk.month === '2026-11', 'and the next month’s summary carries it, once approved');
+ok(Petty.unfinished(nov.concat([M('dr', { status: 'draft', date: '2026-11-12' })]), 't1', '2026-11').length === 0, 'a draft doesn’t stop a month closing (the form dates it today when it is opened)');
+ok(Petty.closable(Object.assign({}, tin, { closedTo: '2026-11' }), nov, '2026-12-03').length === 0, 'with last month closed nothing more is offered until the month ends');
+ok(Petty.mayApprove(adj, Object.assign({}, admin, { admin: false, council: true, id: 'cou' }), adjT, st) === '', 'a Council member who isn’t an Administrator doesn’t approve an adjustment, but confirms the month');
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll petty cash tests passed');
 process.exit(fails ? 1 : 0);

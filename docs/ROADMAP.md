@@ -99,6 +99,67 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
   to the people serving and on Home. For the Scripture text itself, consider the YouVersion Platform API (check its terms and
   which translations it allows; otherwise show the reference with a link)
 
+### Rostering – making it the best (noted 2 Dec 2026) ⬜
+From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
+what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and
+part-day away dates, 4 Serve page and onboarding, 5 team leaders, 6 Who's serving today.
+
+**Team-based rostering, alongside the office (decided 2 Dec 2026).** Auto-fill is already fair (longest since last served first,
+frequency respected, a reason for each suggestion); this adds a second way of working, not a replacement.
+- ⬜ Each team (department) chooses who rosters it: the office, its team leader(s), or both
+- ⬜ A **Team leader** job, given per team, appointed by Administrators, Pastors **and Roster coordinators**. Team leaders roster
+  their own team's positions, run auto-fill for their team, handle its declines and swaps, and **may publish their own team's roster**
+- ⬜ Team leaders **may see other teams' rosters** (names, positions and dates only, as every volunteer may)
+- ⬜ Team leaders are **tagged on their profile** (as Council members are) and form a **group of their own** in the church, kept
+  up to date automatically from the appointments, so Messages can go to "all team leaders" like any other group
+- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a clashing pair of positions) is flagged
+  to the office and to both team leaders
+- ⬜ A planning rhythm with deadlines (e.g. teams finish by the 15th, the office checks on the 20th), with gentle reminders
+- Who sees what changes: rules and `js/access.js` to the Opus tier (docs/architecture/MODELS.md); screens to Sonnet
+
+**Signing up to serve**
+- ⬜ A **Serve** page: a card per position (what it involves, how often, which service, who leads it, training needed) using the
+  position tooltips
+- ⬜ Positions marked **open** (offer and you're on the team, e.g. welcomers, tea) or **needs approval** (children's ministry with
+  a safeguarding check, sound, worship leading)
+- ⬜ **Trainees**: rostered alongside an experienced person, not counted towards the number needed, until signed off; a short
+  onboarding checklist (training, safeguarding check from Phase 2's background checks)
+- ⬜ Teams short of people shown ("Sound needs 3 more to be healthy") and an invitation to Church Partners who aren't serving yet
+- ⬜ Volunteers set their own limits: no more than N times a month across all teams, and serve with (or apart from) household
+  members (the together/apart groups, set from Me)
+
+**Away dates**
+- ⬜ Repeating away dates (every 3rd Sunday, every December, not 8am in winter) and part-day away (one service, not the other)
+- ⬜ "Away for my household too" tick box
+- ⬜ An event sign-up (camp, retreat) counts as away for that day
+- ⬜ "Ask who's away" gets a reply-by date, one automatic reminder, and "18 of 24 have answered" for the coordinator
+
+**Building the roster**
+- ⬜ **Draft → Publish**: nobody is told until a month or term is published; then one message each with all their turns
+- ⬜ Pin people first (worship leaders, preachers), then auto-fill works around them
+- ⬜ Tapping an empty slot shows a coloured list: green ready, amber possible with a catch (serving elsewhere that day, served last
+  week), red blocked – with the reason
+- ⬜ Rotating teams (A team / B team, bands taking turns): roster a whole team at once
+- ⬜ "Ask the whole team – first to say yes gets it" for gaps
+- ⬜ Position clashes – already noted above; questions still to ask the owner
+
+**Reminders and confirmations**
+- ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at
+  the last, with preparation notes (call time, rehearsal, dress, order of service). The GitHub robot can send these (no Blaze plan)
+- ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
+- ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
+- ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
+- ⬜ Swapping Sundays ("you take my 8th, I'll take your 22nd") beside the existing "ask someone to take my place"
+
+**On the day and afterwards**
+- ⬜ **Who's serving today** for the service leader and staff: who's on, who said no, what's empty, one tap to ask emergency
+  volunteers (call/WhatsApp buttons for staff and the service leader only – volunteers still see names only)
+- ⬜ A thank-you after serving, and now and then "You've served 12 Sundays this year"
+- ⬜ Volunteer health in Church health tests: serving too often, not served in 6 months, teams resting on one person, trainees
+  never signed off, positions declined often (call time or description may need fixing)
+- ⬜ Late declines (within a day) noted quietly for coordinators and pastors only, as a possible sign of overload
+- Left out on purpose: reading volunteers' own calendars for clashes (intrusive, data-hungry); a "fifth Sunday only" frequency
+
 ## Phase 4 – Groups, attendance and check-in
 Groups and attendance, kids check-in on a tablet with medical alerts and leader ratios, headcounts, volunteer check-in.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:

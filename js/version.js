@@ -5,9 +5,9 @@
  * version: three numbers (major.minor.patch), date: YYYY-MM-DD, time: HH:MM in South African time (UTC+2). The date and time are written by
  * node tools/stamp-files.js (the time it runs) – don't type them by hand. About shows them as SAST for everyone. */
 var ChurchHubVersion = {
-  version: '0.134.9',
+  version: '0.134.10',
   date: '2026-12-02',
-  time: '21:14',
+  time: '21:50',
   developer: 'Stone Table Tech Solutions',
   repo: 'pian1966/church-hub'
 };

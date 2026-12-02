@@ -583,9 +583,9 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#lib-covers-selected')) && !(await s.page.$('[data-act="library:coversall"]')) && !(await s.page.$('[data-lib-select]')), 'regular members cannot run book cover searches or save covers');
   check(!(await s.page.$('[data-act="library:purge"]')), 'a regular member has no Purge controls');
   check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 5, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
-  await select(s, '#lib-filter-kind', 'Book'); await fill(s, '#lib-filter-title', 'Knowing God'); await fill(s, '#lib-filter-author', 'J. I. Packer'); await fill(s, '#lib-filter-cat', 'Theology'); await fill(s, '#lib-filter-subcat', 'Doctrine');
+  await select(s, '#lib-filter-kind', 'Book'); await select(s, '#lib-filter-title', 'Knowing God'); await select(s, '#lib-filter-author', 'J. I. Packer'); await select(s, '#lib-filter-cat', 'Theology'); await select(s, '#lib-filter-subcat', 'Doctrine of God');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"]') && await s.page.$$eval('.lib-book:not([hidden])', rows => rows.length) === 1, 'the catalogue filters on all four fields together');
-  await select(s, '#lib-filter-kind', ''); await fill(s, '#lib-filter-title', ''); await fill(s, '#lib-filter-author', ''); await fill(s, '#lib-filter-cat', ''); await fill(s, '#lib-filter-subcat', '');
+  await select(s, '#lib-filter-kind', ''); await select(s, '#lib-filter-title', ''); await select(s, '#lib-filter-author', ''); await select(s, '#lib-filter-cat', ''); await select(s, '#lib-filter-subcat', '');
   await click(s, '[data-act="library:sort"][data-k="author"]');
   check(await s.page.$$eval('#lib-books .lib-book', rows => {
     const authors = rows.map(row => row.dataset.author || '');

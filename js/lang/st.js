@@ -1555,6 +1555,8 @@ I18n.add('st', {
     "Showing {n} entry": "E bontsha ntho e {n}",
     "Showing {n} entries": "E bontsha dintho tse {n}",
     "Fetching the books…": "E fumana dibuka…",
+    "All": "Tsohle",
+    "Library: the Title, Author, Category and Subcategory search boxes are now drop-down lists that narrow as you type.": "Laeborari: mabokose a ho batla Sehlooho, Mongodi, Sehlopha le Sehlotshwana jwale ke manane a theohang a fokotsehang ha o ntse o thaepa.",
     "Library: each item now has a Category (what was called Subject) and a Subcategory, and you can search and sort by both.": "Laeborari: ntho e nngwe le e nngwe jwale e na le Sehlopha (se neng se bitswa Sehlooho) le Sehlotshwana, mme o ka batla le ho hlophisa ka bobedi.",
     "Birthdays and anniversaries still to come this week are now shaded on Home, so today’s stand out.": "Matsatsi a tswalo le dihopotso tse sa tlang bekeng ena jwale di kentswe mmala Lapeng, hore tsa kajeno di hlahelle.",
     "New PINs for signing in with a cellphone number now have 8 digits, to make them harder to guess. PINs chosen before still work.": "Di-PIN tse ntjha tsa ho kena ka nomoro ya selefouno jwale di na le dinomoro tse 8, hore ho be thata ho di hakanya. Di-PIN tse kgethilweng pele di ntse di sebetsa.",

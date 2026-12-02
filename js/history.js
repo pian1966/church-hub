@@ -106,7 +106,8 @@ var History = (function () {
   function moved(current, e) { return same(strip(current), strip(e.after)); }
 
   /** Putting a version back. Returns { action: 'put' | 'remove' | 'none', record, newer }.
-   *  - an edit or a removal: the record goes back to its `before`
+   *  - an edit: the fields that change changed go back to their `before` (the rest stays as it is now)
+   *  - a removal: the record comes back as its `before`
    *  - an addition: the record is taken out again
    *  `fields` (optional) puts back only those fields, leaving the rest as they are now – "just the phone number".
    *  `newer` is true when the record has been changed since that version (the screen says so, and asks). */
@@ -115,6 +116,12 @@ var History = (function () {
     if (e.kind === 'add') return current ? { action: 'remove', record: current, newer: newer } : { action: 'none', record: null, newer: false };
     if (!e.before) return { action: 'none', record: null, newer: newer };
     var rec;
+    // An edit puts back only what that change changed (its `fields`), never the rest of `before`: a version a member
+    // kept of their own change can't slip anything else in when an Administrator goes back to it.
+    if (!(fields && fields.length) && e.kind === 'edit' && current) {
+      fields = Array.isArray(e.fields) ? e.fields : [];
+      if (!fields.length) return { action: 'none', record: null, newer: newer };
+    }
     if (fields && fields.length && current) {
       rec = copy(current);
       fields.forEach(function (f) {

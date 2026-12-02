@@ -376,7 +376,7 @@
       S.pettyNote({ id: n.id, kind: 'direct', groupId: '', audience: to ? H.name(to) : tn ? tn.name : '', about: 'petty', aboutId: n.aboutId, petty: n.note,
         // the message itself holds only its title: Administrators and Pastors read every message, and Pastors don't see petty cash –
         // the words with the amount and names are made when the reader, who may see the entry, opens Messages (noteFor)
-        title: w.title.slice(0, 120), body: T('Open Petty cash to see it.'), fromId: u.id, fromName: H.name(S.get('people', u.id) || u), to: [n.to], deliveredBy: [u.id], readBy: [u.id] });
+        title: w.title.slice(0, 120), body: T('Open Petty cash to see it.'), fromId: u.id, fromName: Msg.nameOf(S.get('people', u.id) || u), to: [n.to], deliveredBy: [u.id], readBy: [u.id] });
     });
     keepNames();
   }

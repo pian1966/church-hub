@@ -22,7 +22,16 @@ const covered = path => { const b = path.split('/'); return b.length === 2 && GO
 const stampNow = () => firebase.firestore.FieldValue.serverTimestamp();
 const DR = firebase.firestore.DocumentReference.prototype, WB = firebase.firestore.WriteBatch.prototype;
 const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, bupdate: WB.update, bdelete: WB.delete };
-const withAt = (ref, data) => covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data;
+// A message carries its sender's own name (firestore.rules senderNamed), as the app writes it: the wrappers fill it in from
+// the made-up people below. A test that means to send under another name writes it as { fromName: KEEP('Linda') }.
+const NAMES = { p12: 'Child One', p16: 'Hope Visitor', p30: 'Ben Made-up', p31: 'Ann Made-up', p40: 'Test Person' };
+const KEEP = name => '\u0000' + name;
+const named = (ref, data) => {
+  if (!/^messages\//.test(ref.path) || !data || typeof data !== 'object' || typeof data.fromName !== 'string') return data;
+  const fromName = data.fromName.startsWith('\u0000') ? data.fromName.slice(1) : (NAMES[data.fromId] || 'A ' + data.fromId);
+  return Object.assign({}, data, { fromName });
+};
+const withAt = (ref, data) => { data = named(ref, data); return covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data; };
 DR.set = function (data, opts) { return RAW.set.call(this, withAt(this, data), opts); };
 DR.update = function (data, ...more) { return more.length ? RAW.update.call(this, data, ...more) : RAW.update.call(this, withAt(this, data)); };
 // Where each list's notes go (firestore.rules goneNote; rules review G1): by who may read the whole list
@@ -360,6 +369,7 @@ await t('taking someone’s place: ask only someone the roster team listed as fr
   await cannot(db.member.doc('serveSwaps/sw14').set(Object.assign({}, sw, { status: 'taken' })));
   await cannot(clare.doc('serveSwaps/sw14').set(Object.assign({}, sw, { fromId: 'p15', toId: 'p14' })));            // not their turn
   await cannot(clare.doc('assignments/sw14').update({ personId: 'p15', status: 'accepted', updatedAt: 'y' }));       // not asked yet
+  await cannot(db.member.doc('serveSwaps/sw14').set(Object.assign({}, sw, { toName: 'x'.repeat(200) })));           // names of a sensible size
   await can(db.member.doc('serveSwaps/sw14').set(sw));
   const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Door, 6 Dec', fromName: 'x', deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
   await can(db.member.doc('messages/cov1').set(m({ roster: 'cover', turns: ['sw14'], fromId: 'p14', to: ['p15'] })));  // asks the one they chose
@@ -563,6 +573,9 @@ await t('audit log: anyone adds entries about themselves; only Administrators re
   await can(db.member.doc('audit/m1').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: ts() }));
   await cannot(db.member.doc('audit/m2').set({ action: 'Signed in', byEmail: 'linda@example.com', ts: ts() }));
   await cannot(db.member.doc('audit/m3').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: new Date(2020, 0, 1) }));
+  await can(db.member.doc('audit/m4').set({ id: 'm4', at: '2026-11-30 10:00', who: 'Tim', action: 'Opened', target: 'people', byEmail: 'tim@example.com', ts: ts() }));
+  await cannot(db.member.doc('audit/m5').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: ts(), extra: 'x' }));          // only its own parts
+  await cannot(db.member.doc('audit/m6').set({ action: 'x'.repeat(4001), byEmail: 'tim@example.com', ts: ts() }));                // of a sensible size
   await only('audit/a1', ['admin']);
   await cannot(db.admin.doc('audit/a1').update({ action: 'changed' })); await cannot(db.admin.doc('audit/a1').delete());
 });
@@ -646,6 +659,10 @@ await t('messages: who may send to whom', async () => {
   await cannot(db.rosters.doc('messages/n4').set(m({ kind: 'staff', fromId: 'p05', to: ['p01'] })));            // staff and Church Partners: Administrators and Pastors only
   await can(db.member.doc('messages/n5').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', to: ['p14', 'p15'], readBy: ['p14'] })));   // Tim leads cg1
   await cannot(db.member.doc('messages/n6').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', to: ['p14', 'p02'] })));    // someone not in the group
+  // the sender's own name only (spaces and capitals aside); a note only to yourself may carry another (an event's name)
+  await can(db.member.doc('messages/n5b').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', fromName: KEEP(' a  P14 '), to: ['p14', 'p15'], readBy: ['p14'] })));
+  await cannot(db.member.doc('messages/n5c').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', fromName: KEEP('A p01'), to: ['p14', 'p15'], readBy: ['p14'] })));
+  await cannot(db.member.doc('messages/n5d').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', audience: 'x'.repeat(200), to: ['p14', 'p15'], readBy: ['p14'] })));
   await cannot(db.member.doc('messages/n7').set(m({ kind: 'care', groupId: 'cg3', fromId: 'p14', to: ['p15'] })));          // a group he doesn't lead
   await can(db.member.doc('messages/n7b').set(m({ kind: 'life', groupId: 'lg1', fromId: 'p14', to: ['p14', 'p15'], readBy: ['p14'] })));   // Tim leads life group lg1
   await cannot(db.member.doc('messages/n7c').set(m({ kind: 'life', groupId: 'lg1', fromId: 'p14', to: ['p02'] })));            // someone not in it
@@ -671,8 +688,11 @@ await t('messages: roster messages – asked to serve, reminders, and someone wh
   await can(db.rosters.doc('messages/rost9').set(m({ roster: 'off', turns: ['a1'], fromId: 'p05', to: ['p14'] })));          // no longer needed
   await cannot(db.member.doc('messages/rost10').set(m({ roster: 'off', turns: ['a1'], fromId: 'p14', to: ['p15'] })));
   await cannot(db.member.doc('messages/rost3').set(m({ roster: 'ask', turns: ['a1'], fromId: 'p14', to: ['p15'] })));        // a member can't ask people to serve
-  await can(db.member.doc('messages/rost4').set(m({ roster: 'declined', turns: ['a1'], fromId: 'p14', to: ['p01', 'p05'] })));   // can't make it: to the roster team
-  await cannot(db.member.doc('messages/rost5').set(m({ roster: 'declined', turns: ['a1'], fromId: 'p14', to: ['p15'] })));      // only to the roster team
+  await can(db.member.doc('messages/rost4').set(m({ roster: 'declined', turns: ['a14'], fromId: 'p14', to: ['p01', 'p05'] })));   // can't make it: to the roster team
+  await cannot(db.member.doc('messages/rost4b').set(m({ roster: 'declined', turns: ['a15'], fromId: 'p14', to: ['p01', 'p05'] })));  // about their own turn only
+  await cannot(db.member.doc('messages/rost4c').set(m({ roster: 'declined', turns: ['a14', 'a15'], fromId: 'p14', to: ['p01', 'p05'] })));
+  await cannot(db.member.doc('messages/rost4d').set(m({ roster: 'covered', turns: ['a14'], fromId: 'p14', to: ['p01', 'p05'] })));     // not a place they took
+  await cannot(db.member.doc('messages/rost5').set(m({ roster: 'declined', turns: ['a14'], fromId: 'p14', to: ['p15'] })));      // only to the roster team
   await cannot(db.member.doc('messages/rost6').set(m({ roster: 'declined', turns: [], fromId: 'p14', to: ['p05'] })));          // about a turn
   await cannot(db.rosters.doc('messages/rost7').set(m({ roster: 'ask', turns: 'a1', fromId: 'p05', to: ['p14'] })));
   await cannot(db.rosters.doc('messages/rost8').set(m({ kind: 'staff', roster: 'ask', turns: ['a1'], fromId: 'p05', to: ['p01'] })));   // roster fields only on roster messages
@@ -1452,6 +1472,10 @@ await t('version history (history): written by whoever made the change; Administ
   // Only for records you may change: a member their own person record; roster coordinators services, positions and teams
   await can(db.member.doc('history/h4').set(v('h4', { by: 'p14', rid: 'p14' })));
   await cannot(db.member.doc('history/h5').set(v('h5', { by: 'p14', rid: 'p15' })));
+  // a member's own version only names details they may change themselves, and only as an edit (never a made-up removal)
+  await cannot(db.member.doc('history/h4b').set(v('h4b', { by: 'p14', rid: 'p14', fields: ['category'] })));
+  await cannot(db.member.doc('history/h4c').set(v('h4c', { by: 'p14', rid: 'p14', fields: ['firstName', 'appRole'] })));
+  await cannot(db.member.doc('history/h4d').set(v('h4d', { by: 'p14', rid: 'p14', kind: 'remove', fields: [] })));
   await cannot(db.member.doc('history/h6').set(v('h6', { by: 'p14', c: 'services', rid: 's1' })));
   await can(db.rosters.doc('history/h7').set(v('h7', { by: 'p05', c: 'services', rid: 's1' })));
   await cannot(db.rosters.doc('history/h8').set(v('h8', { by: 'p05', c: 'families', rid: 'f1' })));

@@ -74,6 +74,15 @@
     return is(c, ANY) && (!attendee(c) || on.indexOf(x) >= 0);
   }
   function rector(c) { return is(c, ['pastor']) && isMe(c, (docs['settings/church'] || {}).seniorPastorId || ''); }
+  // messages: the sender's own name (spaces and capitals aside), or anything on a note only to yourself
+  function squash(x) { return String(x).toLowerCase().replace(/ /g, ''); }
+  function senderNamed(m) {
+    var str = function (v) { return typeof v === 'string' ? v : ''; }, okS = function (v) { return v === undefined || (typeof v === 'string' && v.length <= 120); };
+    if (!okS(m.fromName) || !okS(m.audience)) return false;
+    if (Array.isArray(m.to) && m.to.length === 1 && m.to[0] === m.fromId) return true;
+    var p = docs['people/' + m.fromId]; if (!p) return false;
+    return squash(str(m.fromName)) === squash((str(p.preferredName) || str(p.firstName)) + str(p.lastName));
+  }
   function minister(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'pastor'; }
   function mayDirect(c, a) {
     if (a.kind !== 'direct' || a.to.length !== 1 || isMe(c, a.to[0])) return false;
@@ -474,7 +483,7 @@
           && (STF.indexOf(d.c) >= 0 || ROS.indexOf(d.c) >= 0) && typeof d.rid === 'string' && d.rid.length > 0 && d.rid.length <= 100
           && /^20\d\d-[01]\d-[0-3]\d [0-2]\d:[0-5]\d$/.test(d.at) && ['edit', 'add', 'remove', 'restore'].indexOf(d.kind) >= 0
           && Array.isArray(d.fields) && d.fields.length <= 200 && String(d.byName || '').length <= 120 && clean(d.before) && clean(d.after) && isMe(c, d.by)
-          && (is(c, ['admin', 'pastor']) || (ROS.indexOf(d.c) >= 0 && rosterer(c)) || (d.c === 'people' && mine(c, d.rid)));
+          && (is(c, ['admin', 'pastor']) || (ROS.indexOf(d.c) >= 0 && rosterer(c)) || (d.c === 'people' && mine(c, d.rid) && d.kind === 'edit' && d.fields.every(function (f) { return ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate'].indexOf(f) >= 0; })));
         if (!ok) return false;
         return op === 'create' || (!!b && b.by === d.by && b.c === d.c && b.rid === d.rid);
       } },
@@ -540,7 +549,8 @@
         var turn = docs['assignments/' + id];
         if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
           && (!b || (b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
-          && !!turn && turn.personId === a.fromId && (turn.cover || []).indexOf(a.toId) >= 0) return true;
+          && !!turn && turn.personId === a.fromId && (turn.cover || []).indexOf(a.toId) >= 0
+          && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
         return !!b && mine(c, b.toId) && b.status === 'asked' && onlyChanges(b, a, ['status', 'updatedAt']) && ['taken', 'declined'].indexOf(a.status) >= 0;
       } },
     crews: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
@@ -633,6 +643,7 @@
         if (!is(c, ANY) || !isMe(c, a.fromId)) return false;
         if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
         if (a.showFrom !== undefined && !Number.isInteger(a.showFrom)) return false;
+        if (!senderNamed(a)) return false;
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
@@ -649,7 +660,10 @@
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') return rosterer(c);
           if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)); }
           var team = (docs['settings/church'] || {}).rosterTeam || [];
-          return (a.roster === 'declined' || a.roster === 'covered') && a.to.every(function (x) { return team.indexOf(x) >= 0; });
+          if ((a.roster !== 'declined' && a.roster !== 'covered') || !a.to.every(function (x) { return team.indexOf(x) >= 0; })) return false;
+          if (rosterer(c)) return true;   // "can't make it" about your own turn; "taking their place" from whoever said yes
+          var of = a.turns.length === 1 && docs[(a.roster === 'declined' ? 'assignments/' : 'serveSwaps/') + a.turns[0]];
+          return !!of && isMe(c, a.roster === 'declined' ? of.personId : of.toId);
         }
         if (a.kind === 'event') {   // an event reminder to oneself, or the organisers to everyone coming (firestore.rules eventNote)
           if (typeof a.aboutId !== 'string' || !a.aboutId) return false;
@@ -776,7 +790,11 @@
       } },
     dsr: 'privacy', breaches: 'privacy', emailPrompts: 'settings',
     audit: { read: function (c) { return may(c, 'privacy'); },
-      write: function (c, op, id, b, a) { return op === 'create' && is(c, ANY) && a.byEmail === c.email && a.ts && a.ts.__serverTs === true; } }
+      write: function (c, op, id, b, a) {
+        var sz = function (k, n) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= n); };
+        return op === 'create' && is(c, ANY) && a.byEmail === c.email && a.ts && a.ts.__serverTs === true
+          && onlyKeys(a, ['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts']) && sz('action', 4000) && sz('who', 200) && sz('target', 500) && sz('at', 40) && sz('id', 100);
+      } }
   };
   function policy(coll) {
     var p = POLICY[coll];

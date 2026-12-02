@@ -384,6 +384,8 @@ service cloud.firestore {
       allow create, update: if rosterer()
         || (mine(request.resource.data.fromId) && request.resource.data.status == 'asked'
             && request.resource.data.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+            && request.resource.data.get('fromName', '') is string && request.resource.data.get('fromName', '').size() <= 120
+            && request.resource.data.get('toName', '') is string && request.resource.data.get('toName', '').size() <= 120
             && (resource == null || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined']))
             && get(/databases/$(database)/documents/assignments/$(id)).data.personId == request.resource.data.fromId
             && request.resource.data.toId in get(/databases/$(database)/documents/assignments/$(id)).data.get('cover', []))
@@ -513,10 +515,14 @@ service cloud.firestore {
       let s = get(swapPath(m.turns[0])).data;
       return (isMe(s.fromId) && m.to[0] == s.toId) || (isMe(s.toId) && m.to[0] == s.fromId);
     }
+    // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
     function mayRosterNote(m) {
       return m.get('turns', []) is list && m.get('turns', []).size() > 0 && m.get('turns', []).size() <= 100
         && ((m.get('roster', '') in ['ask', 'remind', 'off', 'awayask', 'cancelled', 'back'] && rosterer())
-          || (m.get('roster', '') in ['declined', 'covered'] && m.to.hasOnly(churchSettings().get('rosterTeam', [])))
+          || (m.get('roster', '') in ['declined', 'covered'] && m.to.hasOnly(churchSettings().get('rosterTeam', []))
+              && (rosterer() || (m.turns.size() == 1 && (m.roster == 'declined'
+                ? isMe(get(/databases/$(database)/documents/assignments/$(m.turns[0])).data.get('personId', ''))
+                : isMe(get(/databases/$(database)/documents/serveSwaps/$(m.turns[0])).data.get('toId', ''))))))
           || (m.get('roster', '') == 'cover' && m.to.size() == 1 && swapNote(m)));
     }
     function mayWriteTo(m) {
@@ -550,6 +556,19 @@ service cloud.firestore {
         : (m.get('about', '') == 'petty' ? pettyNote(m, id)
         : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m)))));
     }
+    // A message carries its sender's own name (fromName), as their people record has it - spaces and capitals aside -
+    // so nobody can send under someone else's name. A note only to yourself (an event reminder) may carry the event's name.
+    function squash(s) { return s.lower().replace(' ', ''); }
+    function nameOfRec(p) {
+      return (p.get('preferredName', '') is string && p.get('preferredName', '') != '' ? p.preferredName
+        : (p.get('firstName', '') is string ? p.get('firstName', '') : '')) + (p.get('lastName', '') is string ? p.get('lastName', '') : '');
+    }
+    function senderNamed(m) {
+      return m.get('fromName', '') is string && m.get('fromName', '').size() <= 120
+        && m.get('audience', '') is string && m.get('audience', '').size() <= 120
+        && (m.to == [m.fromId]
+          || squash(m.get('fromName', '')) == squash(nameOfRec(get(/databases/$(database)/documents/people/$(m.fromId)).data)));
+    }
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
       allow create: if anyone() && isMe(request.resource.data.fromId)
@@ -570,7 +589,7 @@ service cloud.firestore {
           || (request.resource.data.kind != 'office' && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 3000))
         && request.resource.data.get('deliveredBy', []) is list && request.resource.data.get('deliveredBy', []).hasOnly(myIds())
         && request.resource.data.readBy is list && request.resource.data.readBy.hasOnly(myIds())
-        && maySendTo(request.resource.data, id);
+        && senderNamed(request.resource.data) && maySendTo(request.resource.data, id);
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list
@@ -1477,7 +1496,8 @@ service cloud.firestore {
     function histMayWrite(d) {
       return isRole(['admin', 'pastor'])
         || (d.c in histRosters() && rosterer())
-        || (d.c == 'people' && mine(d.rid));
+        || (d.c == 'people' && mine(d.rid) && d.kind == 'edit'
+            && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate']));
     }
     function okHist(id, d) {
       return d.keys().hasOnly(['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
@@ -1510,7 +1530,13 @@ service cloud.firestore {
       allow read: if may('privacy');
       allow create: if anyone()
         && request.resource.data.byEmail == request.auth.token.email.lower()
-        && request.resource.data.ts == request.time;
+        && request.resource.data.ts == request.time
+        && request.resource.data.keys().hasOnly(['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts'])
+        && request.resource.data.get('action', '') is string && request.resource.data.get('action', '').size() <= 4000
+        && request.resource.data.get('who', '') is string && request.resource.data.get('who', '').size() <= 200
+        && request.resource.data.get('target', '') is string && request.resource.data.get('target', '').size() <= 500
+        && request.resource.data.get('at', '') is string && request.resource.data.get('at', '').size() <= 40
+        && request.resource.data.get('id', '') is string && request.resource.data.get('id', '').size() <= 100;
       allow update, delete: if false;
     }
   }

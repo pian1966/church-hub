@@ -506,7 +506,7 @@ service cloud.firestore {
         && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && !isMe(m.to[0])
         && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
     }
-    function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && communityPerson()) || keepsPart(p)); }
+    function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
     // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
     // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
     // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
@@ -569,20 +569,24 @@ service cloud.firestore {
       let to = d.to;
       let mine = myIds();
       let from = d.get('fromName', '');
-      return isMe(d.fromId)
+      let reply = d.get('replyTo', '');
+      let title = d.get('title', '');
+      let aud = d.get('audience', '');
+      let got = d.get('deliveredBy', []);
+      return d.fromId != '' && d.fromId in mine
         && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
         && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
           || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
         && d.get('showFrom', 0) is int
         && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
-        && d.get('replyTo', '') is string && d.get('replyTo', '').size() <= 100
+        && reply is string && reply.size() <= 100
         && d.get('some', false) is bool
         && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
-        && d.get('title', '') is string && d.get('title', '').size() <= 120
+        && title is string && title.size() <= 120
         && from is string && from.size() <= 120
-        && d.get('audience', '') is string && d.get('audience', '').size() <= 120
+        && aud is string && aud.size() <= 120
         && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
-        && d.get('deliveredBy', []) is list && d.get('deliveredBy', []).hasOnly(mine)
+        && got is list && got.hasOnly(mine)
         && d.readBy is list && d.readBy.hasOnly(mine)
         && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
         && maySendTo(d, id);

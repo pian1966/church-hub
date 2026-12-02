@@ -108,6 +108,18 @@ month needs a second person to confirm the count and top-ups; the Keeper's own s
 line for possible split spends; slip photos in the existing file storage, about 300 KB; a visible "waiting to send" list for offline
 photos; amounts in cents; building in three stages; records kept at least five years (Treasurer confirms).
 
+## Reports (to do – asked 2 Dec 2026)
+Only the one-month summary per tin exists (0.130.0). Still to build, before the Petty cash project is called finished and before Church & Trellis goes to other churches:
+- **A Reports page** (Keepers, Administrators, Council members; read only) with the usual Print and Download (CSV), in the style of the month summary and the roster print.
+- **The period:** a financial year (it starts in May – a setting – so "this year", "last year"), a quarter, a month, or any two dates.
+- **Which tins:** one tin or all of them.
+- **Which transactions – the person chooses:** **Confirmed**, **Unconfirmed** or **Both**. An entry is *confirmed* when its month is closed and a second person has confirmed it (`pettyMonths.confirmedBy`);
+  it is *unconfirmed* when its month is closed but not confirmed, or not closed yet. The heading and the file name say which was chosen, and "Both" marks the unconfirmed amounts, so the year
+  can be matched with what the Treasurer signed off. (Open to decide when building: the default – suggested *Both*; and whether voided entries are listed, suggested no.)
+- **What it shows:** opening and closing cash for the period, top-ups, spending, adjustments and transfers, totals by category and by person, and every entry.
+- **How:** a new pure, tested rules file (for example `js/petty-report.js`) that only reads `pettyEntries`, `pettyMonths` and `pettyTins`, with the screen in `js/mod-petty.js`; **Sonnet**. No new data, so
+  no change to `firestore.rules`; if that turns out to be wrong, stop and hand it to Opus. Update Help, What's new, the brochure's `reviewed-for` and the setup tool as the usual rules say.
+
 ## Out of scope
 Bank reconciliation, the church's main accounts, payroll, anything with real bank details.
 

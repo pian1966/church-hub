@@ -377,4 +377,28 @@ module.exports = async function (ctx) {
   await s.go('petty/month'); await s.page.click('[data-act="petty:monthend"][data-tin="pt2"]'); await s.page.waitForSelector('#pm-count'); await s.page.fill('#pm-count', '480');
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && ['pm-go', 'pm-count', 'pm-why'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; })), 'counting the cash fits a phone');
   await finish(s);
+
+  // A Keeper who isn't on the staff (Tim, a member on the Council and the Keeper): he can't read who the Administrators are, so the
+  // Administrators' app keeps the second approvers in Settings (settings.pettyApprovers) and his approval over the level asks them
+  s = await session('linda.pillay@example.com', seed);
+  await s.go('home'); await s.page.waitForFunction(() => !!(window.__fake.docs['settings/church'] || {}).pettyApprovers, null, { timeout: 8000 }).catch(() => {});
+  docs = await s.docsNow();
+  const pa = docs['settings/church'].pettyApprovers || {};
+  check((pa.admins || []).indexOf('p01') >= 0 && !(pa.admins || []).includes('p05') && Array.isArray(pa.council), 'the Administrator’s app keeps the list of second approvers in Settings (ids only)');
+  await finish(s);
+  const volunteer = JSON.parse(JSON.stringify(seed));
+  volunteer['settings/church'].keepers = { petty: ['p14'] };
+  volunteer['settings/church'].pettyApprovers = { admins: ['p01'], council: ['p14'] };
+  volunteer['leaderBodies/cc1'] = { name: 'Church Council', memberIds: ['p14'], open: false };
+  volunteer['archivePreviewMembers/p14'] = { personId: 'p14', bodyId: 'cc1' };
+  Object.assign(volunteer['pettyEntries/pe5'], { keeperOk: '', secondOk: '' });
+  s = await session('tim.jacobs@example.com', volunteer);
+  check(!(await s.page.evaluate(() => Store.get('people', 'p01'))), 'Tim can’t see who the Administrators are');
+  await s.go('petty/waiting'); await s.page.click('[data-id="pe5"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
+  await s.page.click('[data-act="petty:approve"]'); await s.settle();
+  for (let i = 0; i < 20 && !(await s.docsNow())['messages/petty_pe5_second_p01']; i++) await s.page.waitForTimeout(150);
+  docs = await s.docsNow();
+  check(docs['pettyEntries/pe5'].keeperOk === 'p14' && !!docs['messages/petty_pe5_second_p01'] && !docs['messages/petty_pe5_second_p14'],
+    'a Keeper who isn’t on the staff approves a spend over the level: the Administrator is asked for the second approval (from the list in Settings)');
+  await finish(s);
 };

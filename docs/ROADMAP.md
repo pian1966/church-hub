@@ -183,8 +183,6 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - **keeping records five years and no longer:** nothing yet removes petty cash records (or the names kept with them, `pettyNames`)
     once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
   - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
-  - a **Keeper who isn't on the staff** can't see who the Administrators are, so a spend's "second approver" message reaches only
-    the Council members and Administrators that Keeper can see (staff Keepers – the usual case – see everyone)
   - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
 - ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is

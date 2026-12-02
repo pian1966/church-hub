@@ -12,7 +12,7 @@ price and how to move across. Speaker notes are on every slide.
 | `img/` | The screenshots (`d-…` computer, `m-…` phone), the clips (`fill.gif`, `ask.gif`, `accept.gif`) and the QR codes |
 
 ## The slides
-1. Church & Trellis – every church, however small, deserves great church software
+1. Church & Trellis – every church, however big or small, deserves great church software
 2. What is a church management system? 3. Why your church needs one
 4. Why we built Church & Trellis 5. Who it's for: every church
 6. Everything in one place 7. Built in parts – use only what you need 8. The essential parts

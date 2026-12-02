@@ -103,7 +103,7 @@ var CelebrateUI = (function () {
         var late = lateSpouseOf(p); if (!late) return;
         C.days(today, 7).forEach(function (d, i) {
           var k = C.hardDay(p, late, d); if (!k || seen.length >= 8) return;
-          seen.push('<li><span class="cel-when">' + esc(when({ inDays: i, date: d })) + '</span><span class="grow"><a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p)) + '</a> <small class="muted">' +
+          seen.push('<li' + (i > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when({ inDays: i, date: d })) + '</span><span class="grow"><a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p)) + '</a> <small class="muted">' +
             esc(k === 'death' ? T('The anniversary of {name}’s death', { name: nameOf(late) }) : T('Their wedding anniversary, since {name} died', { name: nameOf(late) })) + '</small></span></li>');
         });
       });

@@ -1555,6 +1555,7 @@ I18n.add('st', {
     "Showing {n} entry": "E bontsha ntho e {n}",
     "Showing {n} entries": "E bontsha dintho tse {n}",
     "Fetching the books…": "E fumana dibuka…",
+    "Birthdays and anniversaries still to come this week are now shaded on Home, so today’s stand out.": "Matsatsi a tswalo le dihopotso tse sa tlang bekeng ena jwale di kentswe mmala Lapeng, hore tsa kajeno di hlahelle.",
     "New PINs for signing in with a cellphone number now have 8 digits, to make them harder to guess. PINs chosen before still work.": "Di-PIN tse ntjha tsa ho kena ka nomoro ya selefouno jwale di na le dinomoro tse 8, hore ho be thata ho di hakanya. Di-PIN tse kgethilweng pele di ntse di sebetsa.",
     "Church & Trellis now downloads less: the audit log and the library's books are only fetched when you open them, and About → Speed check shows how many records your device has downloaded today.": "Church & Trellis jwale e jarolla tse fokolang: rekoto ya tlhahlobo le dibuka tsa laeborari di fumanwa feela ha o di bula, mme About → Speed check e bontsha hore sesebelisoa sa hao se jarolotse direkoto tse kae kajeno.",
     "Signing you in…": "Re a o kenya…",

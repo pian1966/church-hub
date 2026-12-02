@@ -297,6 +297,25 @@ and the brief to paste into a Fable session are in `docs/architecture/COHESION-P
 - ⬜ **Implementer (Opus):** move the app onto the design system one page at a time, tests green after each pull request.
 - ⬜ Rebuild only the parts the review finds genuinely tangled (perhaps `js/store.js` or `js/app.js`).
 
+## Gaps against other church management systems ⬜ – for future development
+**Noted 2 Dec 2026** from an AI comparison (Grok) with leading systems, leaving out attendance/check-in and giving. Its claims
+about those systems have not been checked. Listed from most to least significant for most churches. Items already planned
+elsewhere in this file are named by phase rather than repeated.
+
+1. **Service and worship planning** (extends Service outline, Phase 3): a run sheet with songs, timings, notes, media and
+   transitions; templates; live progress during the service; sharing with the worship and tech team; a song library (chord
+   charts, arrangements, lyrics, CCLI tracking and reporting – note the outside royalty cost); musicians' music-stand view.
+2. **Communications** (bulk email, SMS and push are in Phase 5): newsletters, advanced segmentation, integrations such as Mailchimp.
+3. **Events, calendar and bookings** (extends Events – the rest, Phase 5): ticketing and online payment for events; several
+   calendar views; fuller iCal / Google Calendar links; room and resource booking with clash detection and approval.
+4. **Groups** (find a group, meeting details, map and membership to-do are in Phase 4): richer tools for leaders; group chat (Phase 5).
+5. **People and follow-up** (smart lists, follow-ups, forms and background checks are in Phase 2): flexible custom fields;
+   newcomer and other pathways; a forms builder; engagement tracking; fuller multi-campus support.
+6. **Members' experience**: sermons and media; richer events; more of a "one app for everything" feel (see One app, one feel).
+7. **Reporting and integrations**: a custom report builder; a public API and more third-party integrations.
+8. **Maturity**: finish offline saving and translations; better edge-case handling and operational tools; support for churches
+   and a user community.
+
 ## Offline help ⬜ – later
 **Noted 29 Nov 2026.** Help that works with no internet: downloaded once, then kept up to date with small updates, so people never download a large amount of data at one time. Fits the data-saving promise and the offline work in the first section.
 - ⬜ A built-in starter copy of the help ships inside the app, so help works from day one; stored on the phone and opened instantly offline.

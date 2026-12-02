@@ -219,7 +219,8 @@ var Store = (function () {
   /** POPIA accountability: who did what to whose information, and when. */
   function audit(action, target) {
     if (previewRole) action = '(viewing as ' + previewRole + ') ' + action;
-    var entry = { id: uid('au'), at: now(), who: user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System', action: action, target: target || '' };
+    var entry = { id: uid('au'), at: now(), who: String(user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System').slice(0, 200),
+      action: String(action).slice(0, 4000), target: String(target || '').slice(0, 500) };   // the sizes the rules allow (firestore.rules, audit)
     db.audit.unshift(entry);
     if (db.audit.length > 5000) db.audit.length = 5000;
     if (LIVE) Live.audit(entry);

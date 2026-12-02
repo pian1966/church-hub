@@ -384,6 +384,8 @@ service cloud.firestore {
       allow create, update: if rosterer()
         || (mine(request.resource.data.fromId) && request.resource.data.status == 'asked'
             && request.resource.data.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+            && request.resource.data.get('fromName', '') is string && request.resource.data.get('fromName', '').size() <= 120
+            && request.resource.data.get('toName', '') is string && request.resource.data.get('toName', '').size() <= 120
             && (resource == null || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined']))
             && get(/databases/$(database)/documents/assignments/$(id)).data.personId == request.resource.data.fromId
             && request.resource.data.toId in get(/databases/$(database)/documents/assignments/$(id)).data.get('cover', []))
@@ -499,12 +501,12 @@ service cloud.firestore {
     // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
     // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
     function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
-    function aboutItem(m) {
-      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && m.get('about', '') in ['board', 'market']
-        && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && !isMe(m.to[0])
+    function aboutItem(m, mine) {
+      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
+        && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
         && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
     }
-    function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && communityPerson()) || keepsPart(p)); }
+    function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
     // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
     // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
     // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
@@ -513,10 +515,14 @@ service cloud.firestore {
       let s = get(swapPath(m.turns[0])).data;
       return (isMe(s.fromId) && m.to[0] == s.toId) || (isMe(s.toId) && m.to[0] == s.fromId);
     }
+    // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
     function mayRosterNote(m) {
       return m.get('turns', []) is list && m.get('turns', []).size() > 0 && m.get('turns', []).size() <= 100
         && ((m.get('roster', '') in ['ask', 'remind', 'off', 'awayask', 'cancelled', 'back'] && rosterer())
-          || (m.get('roster', '') in ['declined', 'covered'] && m.to.hasOnly(churchSettings().get('rosterTeam', [])))
+          || (m.get('roster', '') in ['declined', 'covered'] && m.to.hasOnly(churchSettings().get('rosterTeam', []))
+              && (rosterer() || (m.turns.size() == 1 && (m.roster == 'declined'
+                ? isMe(get(/databases/$(database)/documents/assignments/$(m.turns[0])).data.get('personId', ''))
+                : isMe(get(/databases/$(database)/documents/serveSwaps/$(m.turns[0])).data.get('toId', ''))))))
           || (m.get('roster', '') == 'cover' && m.to.size() == 1 && swapNote(m)));
     }
     function mayWriteTo(m) {
@@ -544,33 +550,50 @@ service cloud.firestore {
     }
     // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
     // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
-    function maySendTo(m, id) {
+    function maySendTo(m, id, about, mine) {
       return m.kind == 'roster' ? mayRosterNote(m)
         : (m.kind == 'event' ? eventNote(m)
-        : (m.get('about', '') == 'petty' ? pettyNote(m, id)
-        : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m)))));
+        : (about == 'petty' ? pettyNote(m, id)
+        : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m)))));
+    }
+    // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
+    // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
+    // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
+    function namedAs(n, p) {
+      let l = p.get('lastName', '');
+      return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
+    }
+    function okMessage(d, id) {
+      let kind = d.kind;
+      let about = d.get('about', '');
+      let to = d.to;
+      let mine = myIds();
+      let from = d.get('fromName', '');
+      let reply = d.get('replyTo', '');
+      let title = d.get('title', '');
+      let aud = d.get('audience', '');
+      let got = d.get('deliveredBy', []);
+      return d.fromId != '' && d.fromId in mine
+        && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+        && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
+          || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
+        && d.get('showFrom', 0) is int
+        && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
+        && reply is string && reply.size() <= 100
+        && d.get('some', false) is bool
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
+        && title is string && title.size() <= 120
+        && from is string && from.size() <= 120
+        && aud is string && aud.size() <= 120
+        && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
+        && got is list && got.hasOnly(mine)
+        && d.readBy is list && d.readBy.hasOnly(mine)
+        && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
+        && maySendTo(d, id, about, mine);
     }
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      allow create: if anyone() && isMe(request.resource.data.fromId)
-        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']) && okAt()
-        && (request.resource.data.get('about', '') == '' || (request.resource.data.about == 'partnerApp' && request.resource.data.kind == 'office')
-          || (request.resource.data.about == 'petty' && request.resource.data.kind == 'direct')
-          || (request.resource.data.about in ['board', 'market'] && request.resource.data.kind == 'direct')
-          || (request.resource.data.about == 'study' && request.resource.data.kind == 'life')
-          || (request.resource.data.about in ['remind', 'event'] && request.resource.data.kind == 'event'))
-        && request.resource.data.get('showFrom', 0) is int
-        && request.resource.data.kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
-        && request.resource.data.get('replyTo', '') is string && request.resource.data.get('replyTo', '').size() <= 100
-        && request.resource.data.get('some', false) is bool
-        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 4000
-        && request.resource.data.get('title', '') is string && request.resource.data.get('title', '').size() <= 120
-        && request.resource.data.to is list
-        && ((request.resource.data.kind == 'office' && request.resource.data.to.size() == 0)
-          || (request.resource.data.kind != 'office' && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 3000))
-        && request.resource.data.get('deliveredBy', []) is list && request.resource.data.get('deliveredBy', []).hasOnly(myIds())
-        && request.resource.data.readBy is list && request.resource.data.readBy.hasOnly(myIds())
-        && maySendTo(request.resource.data, id);
+      allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list
@@ -1477,7 +1500,8 @@ service cloud.firestore {
     function histMayWrite(d) {
       return isRole(['admin', 'pastor'])
         || (d.c in histRosters() && rosterer())
-        || (d.c == 'people' && mine(d.rid));
+        || (d.c == 'people' && mine(d.rid) && d.kind == 'edit'
+            && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate']));
     }
     function okHist(id, d) {
       return d.keys().hasOnly(['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
@@ -1510,7 +1534,13 @@ service cloud.firestore {
       allow read: if may('privacy');
       allow create: if anyone()
         && request.resource.data.byEmail == request.auth.token.email.lower()
-        && request.resource.data.ts == request.time;
+        && request.resource.data.ts == request.time
+        && request.resource.data.keys().hasOnly(['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts'])
+        && request.resource.data.get('action', '') is string && request.resource.data.get('action', '').size() <= 4000
+        && request.resource.data.get('who', '') is string && request.resource.data.get('who', '').size() <= 200
+        && request.resource.data.get('target', '') is string && request.resource.data.get('target', '').size() <= 500
+        && request.resource.data.get('at', '') is string && request.resource.data.get('at', '').size() <= 40
+        && request.resource.data.get('id', '') is string && request.resource.data.get('id', '').size() <= 100;
       allow update, delete: if false;
     }
   }

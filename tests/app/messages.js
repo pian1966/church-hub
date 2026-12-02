@@ -111,6 +111,14 @@ module.exports = async function (ctx) {
     window.__fake.denied.length = 0; return out.join();
   });
   check(tries === 'permission-denied,permission-denied,permission-denied', 'the database refuses a member writing to the staff, adding people who aren’t in their group, or changing a message they received');
+  const posing = await s.page.evaluate(async (m) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code), base = Object.assign({}, m); delete base.id; delete base._at;
+    const out = [await r(fs.doc('messages/y1').set(Object.assign({}, base, { fromName: '  Tim   Jacobs ' }))),
+      await r(fs.doc('messages/y2').set(Object.assign({}, base, { fromName: 'Linda Pillay' }))),
+      await r(fs.doc('messages/y3').set(Object.assign({}, base, { audience: 'x'.repeat(500) })))];
+    window.__fake.denied.length = 0; return out.join();
+  }, tm[0]);
+  check(posing === 'saved,permission-denied,permission-denied', 'a message carries its sender’s own name: the database refuses one sent under someone else’s name (or with an over-long label)');
   await finish(s);
 
   // A carer writes to their care group from the Me page
@@ -232,7 +240,16 @@ module.exports = async function (ctx) {
   check(t.includes('Reminder: please reply about serving') && !!(await s.page.$('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]')), 'the volunteer sees the reminder with their turn, and can answer it right there');
   await s.page.click('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.settle(); docs = await s.docsNow();
   const dec = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].kind === 'roster' && docs[k].roster === 'declined').map(k => docs[k]);
-  check(docs['assignments/kTim'].status === 'declined' && dec.length === 1 && dec[0].to.join() === rs['settings/church'].rosterTeam.join() && dec[0].turns.join() === 'kTim', 'saying they can’t make it tells the roster team (Administrators, Roster coordinators and the chosen people)');
+  check(docs['assignments/kTim'].status === 'declined' && dec.length === 1 && dec[0].to.join() === rs['settings/church'].rosterTeam.join() && dec[0].turns.join() === 'kTim', 'saying they can’t makeit tells the roster team (Administrators, Roster coordinators and the chosen people)');
+  const other = Object.keys(docs).find(k => /^assignments\//.test(k) && docs[k].personId !== 'p14');
+  const fakeNotes = await s.page.evaluate(async ([m, otherId]) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code), base = Object.assign({}, m); delete base._at;
+    const out = [await r(fs.doc('messages/z1').set(Object.assign({}, base, { turns: [otherId] }))),
+      await r(fs.doc('messages/z2').set(Object.assign({}, base, { roster: 'covered', turns: [otherId] }))),
+      await r(fs.doc('messages/z3').set(Object.assign({}, base, { turns: ['kTim', otherId] })))];
+    window.__fake.denied.length = 0; return out.join();
+  }, [dec[0], other.split('/')[1]]);
+  check(fakeNotes === 'permission-denied,permission-denied,permission-denied', 'the roster team only hears “can’t make it” about the sender’s own turn (and “taking their place” only from whoever said yes)');
   await finish(s);
 
   // Rosters → Change person: a turn given to the wrong person is changed in one go; the first person's message is taken

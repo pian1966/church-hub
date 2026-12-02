@@ -21,7 +21,7 @@ Also asked: Version history. Restore an old version. See who changed someone's d
 
 - Open the person's page and tap **Version history**.
 - Each change is listed, newest first: when it was made, who made it, and **What changed** (tap it to see the old and new details).
-- **Go back to before this** puts the whole record back as it was before that change.
+- **Go back to before this** puts back everything that change changed, as it was before. Later changes to other details stay as they are.
 - **Put this back** (beside one detail) puts back only that detail and leaves everything else as it is now.
 - Church & Trellis keeps each earlier version for 90 days. Medical notes, photos and ID numbers are never kept in the history.
 - Every Undo and every version put back is written in the audit log (**Privacy → Audit log**).

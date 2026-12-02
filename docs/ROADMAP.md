@@ -276,7 +276,7 @@ locked or deleted for being late. Still to do:
 - ⬜ Match PayFast payments to churches' references (custom_str1; the office robot, task 063/067) – today the return from PayFast is
   taken on trust. Later, PayFast's payment notifications (ITN) to the doorway could confirm each payment.
 - ⬜ Pray for the nations (built, 0.121.0): ask Operation World (info@operationworld.org) whether the web widget may be shown inside an app, whether it is free for a paid product, and whether it shows the daily country.
-- ⬜ Bible reading (M'Cheyne's plan built, 0.126.0): keep each person's ticks with their other devices (handover `docs/architecture/handover/reading-sync-opus.md`, Opus); more plans and a plan chooser; optional sharing of progress with a group; letting people apply to join a group such as the church's prayer group, where local prayers are posted.
+- ⬜ Bible reading (M'Cheyne's plan built, 0.126.0): keep each person's ticks with their other devices (handover `docs/architecture/handover/reading-sync-opus.md`, Opus); other reading options alongside M'Cheyne's, with a plan chooser (asked again 2 Dec 2026); optional sharing of progress with a group; letting people apply to join a group such as the church's prayer group, where local prayers are posted.
 - ⬜ Share prayer cards between churches through the office, so the prayer circle works outside the demo.
   The weekly card, the monthly reminder and the on/off switch are built (0.95.0); the office still has to collect each church's
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
@@ -295,6 +295,25 @@ and the brief to paste into a Fable session are in `docs/architecture/COHESION-P
   building blocks and how the page themes apply), say which code is tangled, and write the tasks. No code changes.
 - ⬜ **Implementer (Opus):** move the app onto the design system one page at a time, tests green after each pull request.
 - ⬜ Rebuild only the parts the review finds genuinely tangled (perhaps `js/store.js` or `js/app.js`).
+
+## Gaps against other church management systems ⬜ – for future development
+**Noted 2 Dec 2026** from an AI comparison (Grok) with leading systems, leaving out attendance/check-in and giving. Its claims
+about those systems have not been checked. Listed from most to least significant for most churches. Items already planned
+elsewhere in this file are named by phase rather than repeated.
+
+1. **Service and worship planning** (extends Service outline, Phase 3): a run sheet with songs, timings, notes, media and
+   transitions; templates; live progress during the service; sharing with the worship and tech team; a song library (chord
+   charts, arrangements, lyrics, CCLI tracking and reporting – note the outside royalty cost); musicians' music-stand view.
+2. **Communications** (bulk email, SMS and push are in Phase 5): newsletters, advanced segmentation, integrations such as Mailchimp.
+3. **Events, calendar and bookings** (extends Events – the rest, Phase 5): ticketing and online payment for events; several
+   calendar views; fuller iCal / Google Calendar links; room and resource booking with clash detection and approval.
+4. **Groups** (find a group, meeting details, map and membership to-do are in Phase 4): richer tools for leaders; group chat (Phase 5).
+5. **People and follow-up** (smart lists, follow-ups, forms and background checks are in Phase 2): flexible custom fields;
+   newcomer and other pathways; a forms builder; engagement tracking; fuller multi-campus support.
+6. **Members' experience**: sermons and media; richer events; more of a "one app for everything" feel (see One app, one feel).
+7. **Reporting and integrations**: a custom report builder; a public API and more third-party integrations.
+8. **Maturity**: finish offline saving and translations; better edge-case handling and operational tools; support for churches
+   and a user community.
 
 ## Offline help ⬜ – later
 **Noted 29 Nov 2026.** Help that works with no internet: downloaded once, then kept up to date with small updates, so people never download a large amount of data at one time. Fits the data-saving promise and the offline work in the first section.

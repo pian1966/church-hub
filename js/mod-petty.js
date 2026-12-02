@@ -111,18 +111,30 @@
   }
 
   /* ---------- the page ---------- */
+  var ICONS = {
+    spend: 'M12 5v14M5 12h14', topup: 'M12 19V5M6 11l6-6 6 6', move: 'M4 8h15l-4-4M20 16H5l4 4', tins: 'M4 7h16v12H4zM4 11h16M10 15h4',
+    gear: 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4'
+  };
+  /** The page's actions as cards: only what this person may do. With no tins yet, the empty page offers Make a tin instead. */
+  function actions() {
+    var n = tins().length, out = [];
+    function add(act, icon, title, hint, main) {
+      out.push('<button type="button" class="pc-act' + (main ? ' main' : '') + '" data-act="petty:' + act + '">' + H.icon(icon, 24) + '<span><b>' + title + '</b><small>' + hint + '</small></span></button>');
+    }
+    if (usable().length) add('spend', ICONS.spend, T('Record a spend'), T('Take cash or claim back'), true);
+    if (boss() && n) add('topup', ICONS.topup, T('Top up a tin'), T('Add cash to a tin'));
+    if (boss() && n > 1) add('transfer', ICONS.move, T('Move cash'), T('From one tin to another'));
+    if (boss() && n) add('tins', ICONS.tins, T('Manage tins'), T('Names, floats and people'));
+    return out.length ? '<div class="pc-acts">' + out.join('') + '</div>' : '';
+  }
   function render(parts) {
     setTimeout(keepNames, 0);   // the names kept with the records (after drawing: it may write a few)
     var tab = (parts && parts[0]) || '', approver = seesAll(), todo = actionable().length, w = who();
     if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);
     var ts = tins(), mineList = mineToFinish();
-    var more = [];
-    if (boss()) more.push('<button class="btn ghost" data-act="petty:topup">' + T('Top up a tin…') + '</button>', '<button class="btn ghost" data-act="petty:tins">' + T('Tins…') + '</button>');
-    if (boss() && tins().length > 1) more.push('<button class="btn ghost" data-act="petty:transfer">' + T('Move cash between tins…') + '</button>');
-    if (admin() || senior()) more.push('<button class="btn ghost" data-act="petty:settings">' + T('Petty cash settings…') + '</button>');
     var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash tins – with a photo of every slip.') + '</p></div>' +
-      '<div class="btns">' + (more.length ? H.menu(T('More'), more) : '') + (usable().length ? '<button class="btn primary" data-act="petty:spend">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Record a spend') + '</button>' : '') + '</div></div>';
+      (admin() || senior() ? '<div class="pc-gear"><button type="button" class="icon-btn" data-act="petty:settings" aria-label="' + T('Petty cash settings') + '" title="' + T('Petty cash settings') + '">' + H.icon(ICONS.gear, 20) + '</button></div>' : '') + '</div>' + actions();
     html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Tins') + '</a>' +
       (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
       '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a>' +

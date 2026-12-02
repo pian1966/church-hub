@@ -52,7 +52,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); const top = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].type === 'topup' && docs[k].note === 'From the Sunday plate');
   check(!!top && docs[top].amount === 20000 && tin1(docs).cash === 112450 - 32000 + 20000, 'a top-up puts cash in the tin');
   // A new tin
-  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
+  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
   await s.page.click('.dlg-foot [data-act="petty:tinform"]'); await s.page.waitForSelector('#pt-name');
   await s.page.click('[data-act="petty:tinsave"]');
   check(/Give the tin a name/.test(await s.page.textContent('#pc-err')), 'a tin needs a name');
@@ -108,9 +108,9 @@ module.exports = async function (ctx) {
   // Thandi, a Pastor on the office tin: records a spend (cash taken, slip to follow – then the slip)
   s = await session('thandi.mokoena@example.com', seed);
   await s.go('petty'); t = await s.text();
-  check(/The office tin/.test(t) && !/Grace’s tin/.test(t) && await s.page.isVisible('.page-head [data-act="petty:spend"]'), 'a person sees only the tins they use, and Record a spend');
-  check(!await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.$('summary:has-text("More")'), 'and cannot top a tin up');
-  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  check(/The office tin/.test(t) && !/Grace’s tin/.test(t) && await s.page.isVisible('.pc-acts [data-act="petty:spend"]'), 'a person sees only the tins they use, and Record a spend');
+  check(!await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.$('.pc-gear, .pc-acts [data-act="petty:tins"], .pc-acts [data-act="petty:transfer"]'), 'and cannot top a tin up');
+  await s.page.click('.pc-acts [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
   check(await s.page.isDisabled('#pc-send'), 'Send for approval stays off until it is filled in');
   await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '120'); await s.page.fill('#pc-what', 'Flowers for the Sunday service');
   await s.page.selectOption('#pc-cat', 'Refreshments').catch(() => {}); await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
@@ -132,7 +132,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(docs[dk].status === 'waiting' && docs[dk].amount === 9500 && !!docs[dk].slipAt && !!docs['pettySlips/' + dk.split('/')[1]] && tin1(docs).cash === 112450 - 9500, 'with the slip and the real cost it is sent for approval, and the change goes back into the tin');
   // A spend over the level says a second approver will be asked
-  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.click('.pc-acts [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
   await s.page.click('[data-act="petty:kind"][data-k="paid"]'); await s.page.fill('#pc-amt', '600'); await s.page.dispatchEvent('#pc-amt', 'input');
   check(await s.page.isVisible('#pc-over') && /second approver/.test(await s.page.textContent('#pc-over')), 'over the level, the form says a second approver will be asked');
   await s.page.fill('#pc-what', 'Sound desk repair'); await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
@@ -153,7 +153,7 @@ module.exports = async function (ctx) {
   await s.go('petty');
   await s.page.context().setOffline(true);
   await shows(() => !!document.querySelector('.offline-bar'));
-  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.click('.pc-acts [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
   check(/kept on your phone/.test(await s.page.textContent('.pc-off').catch(() => '')), 'offline: the form says the spend is kept on the phone');
   await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '40'); await s.page.fill('#pc-what', 'Milk for the office');
   await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
@@ -165,7 +165,7 @@ module.exports = async function (ctx) {
   check(await shows(() => /R989\.50/.test(document.body.textContent)), 'the tin card already counts the cash she took');
   check(await shows(b => new RegExp(b).test((document.querySelector('.offline-bar') || {}).textContent || ''), '1 change waiting to send'), 'the bar says 1 change is waiting to send');
   // More than the tin holds (with what is already waiting): refused at once, not later
-  await s.page.click('.page-head [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
+  await s.page.click('.pc-acts [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
   await s.page.click('[data-act="petty:kind"][data-k="cash"]'); await s.page.fill('#pc-amt', '2000'); await s.page.fill('#pc-what', 'Too much');
   await s.page.dispatchEvent('#pc-what', 'change'); await s.settle();
   await s.page.click('#pc-cashout');
@@ -202,7 +202,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(docs['pettyEntries/pe5'].status === 'approved' && docs['pettyEntries/pe5'].secondOk === 'p01' && docs['pettyEntries/pe5'].keeperOk === 'p05', 'an Administrator is the second approver over the level');
   await s.go('petty/waiting'); await s.page.click('[data-id="pe3"]').catch(() => {});
-  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:settings"]'); await s.page.waitForSelector('#ps-level');
+  await s.go('petty'); await s.page.click('.pc-gear [data-act="petty:settings"]'); await s.page.waitForSelector('#ps-level');
   await s.page.fill('#ps-level', '400'); await s.page.check('#ps-self'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['settings/church'].pettyLevel === 40000 && docs['settings/church'].pettySelfApprove === true && docs['settings/church'].keepers.petty.join() === 'p05', 'an Administrator sets the second-approver level, the own-spend switch and the Keepers');
@@ -241,7 +241,7 @@ module.exports = async function (ctx) {
 
   // Stage 3: moving cash between tins. Sipho (the Keeper) records it; it waits, and he can't approve his own
   s = await session('sipho.dlamini@example.com', seed);
-  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:transfer"]'); await s.page.waitForSelector('#pc-from');
+  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:transfer"]'); await s.page.waitForSelector('#pc-from');
   await s.page.selectOption('#pc-from', 'pt2');
   check(await s.page.inputValue('#pc-to') !== 'pt2' && await s.page.getAttribute('#pc-to option[value="pt2"]', 'disabled') !== null, 'the same tin can’t be chosen in both boxes');
   await s.page.selectOption('#pc-from', 'pt1'); await s.page.selectOption('#pc-to', 'pt2'); await s.page.fill('#pc-amt', '600');
@@ -281,7 +281,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); const b = document.getElementById('print-only'); if (b) b.innerHTML = ''; });
   await s.go('petty/summary/pt1/' + month); check(/−R100/.test(await s.text()), 'the other tin’s summary shows − out');
   // …and sets the own-spend switch for one tin in Petty cash settings
-  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:settings"]'); await s.page.waitForSelector('.ps-tin[data-tin="pt1"]');
+  await s.go('petty'); await s.page.click('.pc-gear [data-act="petty:settings"]'); await s.page.waitForSelector('.ps-tin[data-tin="pt1"]');
   check(await s.page.isChecked('.ps-tin[data-tin="pt1"][value="church"]'), 'each tin follows the church’s own-spend setting until it is given its own');
   await s.page.click('.ps-tin[data-tin="pt1"][value="on"] + span'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle(); docs = await s.docsNow();
   check(tin1(docs).selfApprove === true && docs['settings/church'].pettySelfApprove !== true && Object.keys(docs).some(k => k.startsWith('audit/') && /own-spend approval on the tin/.test(docs[k].action)),
@@ -368,7 +368,7 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'and the Month end tab');
   await s.go('petty/summary/pt2/' + LAST);
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1) && await s.page.isVisible('.pc-closed'), 'and the month summary');
-  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:transfer"]'); await s.page.waitForSelector('#pc-from');
+  await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:transfer"]'); await s.page.waitForSelector('#pc-from');
   check(await s.page.evaluate(() => ['pc-from', 'pc-to', 'pc-amt'].every(id => { const r = document.getElementById(id + (id === 'pc-amt' ? '' : '-box')).getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; })), 'moving cash fits a phone');
   await finish(s);
   // counting the cash on a phone (before the month is closed)

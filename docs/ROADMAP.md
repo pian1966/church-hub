@@ -198,8 +198,25 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
   with the reference, roughly how long it takes to read aloud, and where it falls in the service
 - ⬜ Help to practise: hard names with a simple pronunciation guide, and a link to hear it read (a Bible app's audio, where allowed)
 - ⬜ A "**I've practised it**" tick, seen by the service leader; a gentle reminder two days before if not ticked
-- ⬜ Licensing: show the Scripture text only where the translation's licence allows (YouVersion Platform API – check its terms, as
-  noted under Service outline); otherwise the reference with a link, as the reading plans already do
+- ⬜ **Each church chooses its Bible** (noted 2 Dec 2026): in Settings, the church picks the language and version it reads from on
+  Sunday (e.g. NIV, ESV, Afrikaans 1983, isiZulu), and may choose a different one per service (an Afrikaans service, a youth service).
+  Readers, the service outline, the slides and the reading plans all use it. Individuals may still choose their own for private
+  reading plans
+- ⬜ **The easy first step, no permission needed: a Bible Gateway link.** The reader's message carries a link that opens the exact
+  passage in the church's chosen version on biblegateway.com (the link names the passage and the version). Free, no key, works in any
+  version Bible Gateway carries; check which of our five languages it has, and use another site's link for any it lacks
+- ⬜ **Showing the text inside the app** needs a Bible API and the translation's licence. Options to check (Opus tier, with the owner):
+  - **Bible Gateway API**: it exists, but each request needs an access token from Bible Gateway, and there is no open sign-up – ask
+    Bible Gateway whether they would give Church & Trellis access and on what terms
+  - **YouVersion Platform**: free for ministries, many translations including the NIV, but not for commercial use – ask whether a
+    church paying a "coffee a month" counts as commercial
+  - **API.Bible** (American Bible Society): free for open-licence Bibles; copyrighted ones under a Standard licence or the
+    publisher's own; usage must be reported (FUMS)
+  - **Bible Brain** (Faith Comes By Hearing): text and **audio** in very many languages – useful for "hear it read" when practising,
+    including African languages
+  - Public-domain and open-licence Bibles may always be shown; until a licence is in place, the reference and the link are enough
+- ⬜ Whatever the source, fetch the reading once (the robot or the reader's own app) and keep it, rather than on every opening, to
+  spare data and the API's limits; always show the copyright line the publisher asks for
 - ⬜ The same "send what you need" idea for the **intercessor** (prayer points, notices, people on the care list who have agreed to be
   prayed for) and the **preacher** (slides deadline, length)
 
@@ -274,7 +291,7 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
 **Questions for the owner before building**
 1. Who gives the green light at Christ Church: the worship leader, the team leader, the Roster coordinator, a pastor – or any of them?
 2. Which positions should get the outline, and should each see only their own part or the whole run sheet?
-3. Which Bible translation do readers read from on Sunday?
+3. Which Bible language and version does each service read from (and is it the same for all three services)?
 4. Does the church have SongSelect, and a CCLI Streaming licence for the live-streamed services?
 5. Where should the Google Slides decks live (the church's Google account?), and is there a slide template to copy?
 

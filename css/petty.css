@@ -134,12 +134,25 @@ html[data-mode=dark] .pc-a.in { color: #7FD1A0; }
 html[data-mode=dark] .pc-diff { color: #7FD1A0; } html[data-mode=dark] .pc-diff.off { color: #E3B15C; }
 @media (max-width: 520px) { .pc-dl > div { grid-template-columns: 1fr; gap: 0; } .pc-figs { grid-template-columns: 1fr 1fr; } }
 
+/* reports: the choices, then the figures */
+.pc-choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 12px; margin: 12px 0 18px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.pc-choose .field { margin: 0; min-width: 0; } .pc-choose select, .pc-choose input { width: 100%; min-width: 0; }
+.pc-hint { grid-column: 1 / -1; margin: 0; font-size: .8rem; opacity: .7; }
+.pc-rhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pc-rhead h2 { margin: 0; font-size: 1.15rem; } .pc-rhead p { margin: 2px 0 0; }
+.pc-rnote { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; border-left: 4px solid #B07A2A; background: var(--surface-2); font-size: .9rem; }
+.pc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 18px; }
+.pc-totals { list-style: none; margin: 0; padding: 0; }
+.pc-totals li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 2px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.pc-totals span { overflow-wrap: anywhere; } .pc-totals b { white-space: nowrap; }
+.pc-unconf { font-style: normal; font-weight: 600; color: #B07A2A; }
+
 /* the month summary on paper (the roster's style: A4 portrait, ruled table, signed at the foot) */
 @media print {
   #print-only.petty { font-family: Inter, Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #print-only.petty .pc-sheet { page: pettyA4; }
   #print-only.petty .pc-ph { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; border-bottom: 1.4pt solid #2F7D6B; padding-bottom: 2mm; margin-bottom: 4mm; }
-  #print-only.petty .pc-ph h1 { font-size: 16pt; margin: 0; line-height: 1.15; } #print-only.petty .pc-ph p { margin: 1mm 0 0; font-size: 11pt; }
+  #print-only.petty .pc-ph h1 { font-size: 16pt; margin: 0; line-height: 1.15; color: #000; } #print-only.petty .pc-ph p { margin: 1mm 0 0; font-size: 11pt; }
   #print-only.petty .pc-church { text-align: right; font-size: 9pt; color: #444; }
   #print-only.petty table { width: 100%; border-collapse: collapse; font-size: 9pt; line-height: 1.25; }
   #print-only.petty .pc-fig { margin-bottom: 4mm; } #print-only.petty .pc-fig td { border: 0.5pt solid #999; padding: 2mm; background: #f2f7f5; }
@@ -150,6 +163,8 @@ html[data-mode=dark] .pc-diff { color: #7FD1A0; } html[data-mode=dark] .pc-diff.
   #print-only.petty .pc-t td small { display: block; font-size: 7.5pt; color: #555; }
   #print-only.petty .pc-t .num { text-align: right; white-space: nowrap; }
   #print-only.petty .pc-t thead { display: table-header-group; } #print-only.petty .pc-t tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-only.petty .pc-sums { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 4mm; }
+  #print-only.petty .pc-sum { flex: 1; min-width: 0; }
   #print-only.petty .pc-pf { display: flex; justify-content: space-between; font-size: 8pt; color: #555; margin-top: 14mm; }
 }
 @page pettyA4 { size: A4 portrait; margin: 12mm; }

@@ -8,12 +8,12 @@
  * on Waiting for approval for an Administrator, a month is confirmed once by a second person, and the month summary (#/petty/summary/<tin>/<YYYY-MM>) is printed
  * or downloaded. Offline, a person's own spend waits on their phone (Store.pettySave).
  * Stage 3 (rules and data by Opus; screens by Sonnet): the low-balance To do, the year's petty cash total on a month summary,
- * Move cash between tins… (More menu, Keepers and
+ * the Reports tab (#/petty/reports: a year, quarter, month or any dates; Print and Download; sums in js/petty-report.js), Move cash between tins… (More menu, Keepers and
  * Administrators – a transfer waits for someone else to approve it on Waiting for approval; both tins move once approved), and the
  * own-spend switch per tin in Petty cash settings (Administrators and the Rector). Transfers need a connection. */
 (function () {
   'use strict';
-  var H = Hub, S = Store, P = Petty, T = I18n.t, TN = I18n.tn, esc = H.esc;
+  var H = Hub, S = Store, P = Petty, R = PettyReport, T = I18n.t, TN = I18n.tn, esc = H.esc;
   var TX = function (s) { return s; };
   var TINS = 'M4 8h16v11H4zM4 8l2-4h12l2 4M9 13h6';
   var COLOURS = ['#2F7D6B', '#3B6FB0', '#B07A2A', '#8E3FB5', '#C2564B', '#5C7A29'];
@@ -21,6 +21,7 @@
     approved: TX('Approved'), reimbursed: TX('Paid back'), voided: TX('Voided') };
   var STAFF = ['admin', 'pastor', 'rosters', 'kids'];
   var form = null;       // the spend being filled in: { e, kind, slipData, pendingSlip, saved, chain }
+  var rp = { kind: 'year', year: '', quarter: '', month: '', from: '', to: '', tin: '', which: 'both' };   // what the Reports tab shows
   var retry = null;      // what "Let it go below zero" runs again
 
   /* ---------- who is asking ---------- */
@@ -34,7 +35,7 @@
     return !!(u && live() && window.LeadersUI && LeadersUI.mine(u.id).some(function (id) { var b = S.get('leaderBodies', id); return b && /council/i.test(b.name || ''); }));
   }
   function boss() { return keeper() || admin(); }
-  function seesAll() { return boss() || council(); }
+  function seesAll() { return P.seesEverything(who()); }
   function who() { var u = me(); return { id: u ? u.id : '', ids: u ? [u.id] : [], admin: admin(), keeper: keeper(), council: council(), rector: senior() }; }
 
   /* ---------- the records ---------- */
@@ -80,10 +81,10 @@
     var x = tinId ? P.effectOn(e, tinId) : 0;
     return x > 0 ? '+' : x < 0 ? '−' : '⇄ ';
   }
-  function row(e, tinId) {
+  function row(e, tinId, flag) {
     var sg = sign(e, tinId), t = tinOf(e.tin);
     return '<li><button type="button" class="pc-row" data-act="petty:open" data-id="' + esc(e.id) + '"><span class="pc-d">' + esc(H.fmt(e.date, true)) + '</span>' +
-      '<span class="pc-w"><b>' + esc(title(e)) + '</b><small>' + esc(e.type === 'transfer' ? route(e) : t.name) + (seesAll() ? ' · ' + esc(personName(e.by)) : '') + '</small></span>' +
+      '<span class="pc-w"><b>' + esc(title(e)) + '</b><small>' + esc(e.type === 'transfer' ? route(e) : t.name) + (seesAll() ? ' · ' + esc(personName(e.by)) : '') + (flag ? ' · <em class="pc-unconf">' + esc(flag) + '</em>' : '') + '</small></span>' +
       '<span class="pc-a' + (sg === '+' ? ' in' : '') + '">' + sg + esc(money(shown(e))) + '</span>' + tag(e.status) + '</button></li>';
   }
   function list(es, tinId) { return '<ul class="pc-list">' + es.map(function (e) { return row(e, tinId); }).join('') + '</ul>'; }
@@ -108,7 +109,7 @@
   /* ---------- the page ---------- */
   function render(parts) {
     var tab = (parts && parts[0]) || '', approver = seesAll(), todo = actionable().length, w = who();
-    if ((tab === 'waiting' || tab === 'month' || tab === 'summary') && !approver) tab = '';
+    if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);
     var ts = tins(), mineList = mineToFinish();
     var more = [];
@@ -120,7 +121,9 @@
     html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Tins') + '</a>' +
       (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
       '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a>' +
-      (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') + '</nav>';
+      (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') +
+      (approver ? '<a href="#/petty/reports"' + (tab === 'reports' ? ' class="on"' : '') + '>' + T('Reports') + '</a>' : '') + '</nav>';
+    if (tab === 'reports') return reportsPage(html);
     if (tab === 'month') return html + monthTab();
     if (tab === 'waiting') {
       var wt = entries().filter(function (e) { return e.status === 'waiting'; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -500,11 +503,14 @@
         (rec.note ? ' · ' + esc(rec.note) : '') + '<br>' + esc(rec.confirmedBy ? T('Confirmed by {name} on {date}', { name: personName(rec.confirmedBy.by), date: H.fmt(String(rec.confirmedBy.at || '').slice(0, 10), true) }) : T('Waiting to be confirmed')) + '</p>' : '') +
       (rows ? '<table class="pc-t"><thead><tr><th>' + esc(T('Date')) + '</th><th>' + esc(T('What happened')) + '</th><th>' + esc(T('Category')) + '</th><th>' + esc(T('Who')) + '</th><th class="num">' + esc(T('Amount')) + '</th><th>' + esc(T('Status')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>' + esc(T('Nothing was recorded this month.')) + '</p>') +
       '<div class="pc-pf"><span>' + esc(T('Signed')) + ': ________________</span><span>' + esc(T('Printed {date}', { date: H.fmt(H.today(), true) })) + ' · Church &amp; Trellis</span></div></section>';
+    printSheet(html, 'Printed the petty cash summary for ' + m, 'pettyTins/' + tinId);
+  }
+  function printSheet(html, action, target) {
     var box = document.getElementById('print-only') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print-only' }));
     box.className = 'petty'; box.innerHTML = html; document.documentElement.classList.add('printing');
     var done = function () { document.documentElement.classList.remove('printing'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
-    try { S.audit('Printed the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
+    try { S.audit(action, target); } catch (e) {}
     setTimeout(function () { try { window.print(); } catch (e) { done(); H.toast(T('Printing works best from a computer.'), true); } }, 50);
   }
   function csvCell(v) {
@@ -525,6 +531,130 @@
     H.download('Petty cash ' + t.name.replace(/[^\w\- ]+/g, '') + ' ' + m + '.csv', '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv');
     try { S.audit('Downloaded the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
   }
+
+  /* ---------- reports (js/petty-report.js does the sums) ---------- */
+  var WHICH_NAMES = { both: TX('Both'), confirmed: TX('Confirmed'), unconfirmed: TX('Unconfirmed') };
+  var KIND_NAMES = { year: TX('A financial year'), quarter: TX('A quarter'), month: TX('A month'), dates: TX('Any dates') };
+  function span(from, to) { return H.fmt(from, true) + ' – ' + H.fmt(to, true); }
+  function yearName(y) { return mname(y.from.slice(0, 7)) + ' – ' + mname(y.to.slice(0, 7)); }
+  /** What is chosen, filled in where nothing has been picked yet: the report and the lists to choose from. */
+  function reportNow() {
+    var st = S.settings(), today = H.today(), es = entries();
+    var ys = R.years(es, st, today), qs = R.quarters(es, st, today), ms = R.monthList(es, today);
+    if (!ys.some(function (y) { return y.from === rp.year; })) rp.year = ys[0].from;
+    if (!qs.some(function (q) { return q.from === rp.quarter; })) rp.quarter = qs[0].from;
+    if (ms.indexOf(rp.month) < 0) rp.month = ms[0];
+    if (!rp.from) rp.from = P.yearStart(st, today);
+    if (!rp.to) rp.to = today;
+    if (rp.tin && !S.get('pettyTins', rp.tin)) rp.tin = '';
+    var range = R.range(rp);
+    return { years: ys, quarters: qs, months: ms, range: range,
+      report: range ? R.build({ tins: allTins(), entries: es, months: monthsAll(), tin: rp.tin, from: range.from, to: range.to, which: rp.which }) : null };
+  }
+  function tinName() { return rp.tin ? tinOf(rp.tin).name : T('All tins'); }
+  function pick(key, label, options) {
+    return '<label class="field">' + label + '<select data-rp="' + key + '" data-plain>' + options.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (o[0] === rp[key] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+  }
+  function dateBox(key, label) { return '<label class="field">' + label + '<input type="date" data-rp="' + key + '" value="' + esc(rp[key]) + '"></label>'; }
+  function reportChoices(n) {
+    var period = rp.kind === 'year' ? pick('year', T('Which year?'), n.years.map(function (y) { return [y.from, yearName(y)]; })) :
+      rp.kind === 'quarter' ? pick('quarter', T('Which quarter?'), n.quarters.map(function (q) { return [q.from, T('Quarter {n}', { n: q.n }) + ' · ' + mname(q.from.slice(0, 7)) + ' – ' + mname(q.to.slice(0, 7))]; })) :
+      rp.kind === 'month' ? pick('month', T('Which month?'), n.months.map(function (m) { return [m, mname(m)]; })) :
+      dateBox('from', T('From')) + dateBox('to', T('To'));
+    return '<div class="pc-choose">' + pick('kind', T('Period'), R.KINDS.map(function (k) { return [k, T(KIND_NAMES[k])]; })) + period +
+      pick('tin', T('Tin'), [['', T('All tins')]].concat(allTins().map(function (t) { return [t.id, t.name]; }))) +
+      pick('which', T('Which transactions?'), R.WHICH.map(function (w) { return [w, T(WHICH_NAMES[w])]; })) +
+      '<p class="pc-hint">' + T('Confirmed: in a month a second person has confirmed. Unconfirmed: everything else.') + '</p></div>';
+  }
+  /** The figures of a report: [[label, shown, cents, class]]. */
+  function reportFigures(r) {
+    var plusMinus = function (c) { return (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)); };
+    var out = [[T('Opening'), money(r.opening), r.opening], [T('Top-ups'), plusMinus(r.topups), r.topups], [T('Spent'), plusMinus(-r.spent), -r.spent]];
+    if (r.adjusted) out.push([T('Adjusted'), plusMinus(r.adjusted), r.adjusted]);
+    if (r.movedIn) out.push([T('Moved in from other tins'), plusMinus(r.movedIn), r.movedIn]);
+    if (r.movedOut) out.push([T('Moved out to other tins'), plusMinus(-r.movedOut), -r.movedOut]);
+    out.push([T('Closing'), money(r.closing), r.closing, 'tot']);
+    return out;
+  }
+  /** What a reader must know to match the figures with what was signed off. */
+  function reportNotes(r) {
+    var out = [], u = r.unconfirmed;
+    if (rp.which === 'both' && u.count) out.push(TN('{n} entry is unconfirmed', '{n} entries are unconfirmed', u.count) + ': ' + T('spent {spent}, top-ups {topups}.', { spent: money(u.spent), topups: money(u.topups) }));
+    if (r.leftOut.count) out.push(TN('{n} entry in this period is not in this report', '{n} entries in this period are not in this report', r.leftOut.count) +
+      (r.leftOut.net ? ' (' + T('they change the cash by {amount}', { amount: (r.leftOut.net > 0 ? '+' : '−') + money(Math.abs(r.leftOut.net)) }) + ')' : '') + '. ' + T('Opening and closing are the real cash.'));
+    if (r.notCounted) out.push(TN('{n} entry is listed but not counted yet', '{n} entries are listed but not counted yet', r.notCounted) + '.');
+    return out;
+  }
+  function byCategory(r) {
+    return Object.keys(r.byCategory).filter(function (c) { return r.byCategory[c]; }).sort(function (a, b) { return r.byCategory[b] - r.byCategory[a]; }).map(function (c) { return [T(c), r.byCategory[c]]; });
+  }
+  function byPerson(r) { return r.byPerson.map(function (p) { return [personName(p.id), p.spent]; }); }
+  function totalsBox(title, rows) {
+    return rows.length ? '<section><h2 class="pc-h2">' + title + '</h2><ul class="pc-totals">' + rows.map(function (x) { return '<li><span>' + esc(x[0]) + '</span><b>' + esc(money(x[1])) + '</b></li>'; }).join('') + '</ul></section>' : '';
+  }
+  function flagOf(x) { return rp.which === 'both' && !x.confirmed ? T('Unconfirmed') : ''; }
+  function reportsPage(html) {
+    var n = reportNow(), r = n.report;
+    html += reportChoices(n);
+    if (!r) return html + '<p class="pc-err" role="alert">' + T('Choose a first and a last date, in that order.') + '</p>';
+    var head = '<div class="pc-rhead"><div><h2>' + esc(tinName()) + ' · ' + esc(T(WHICH_NAMES[rp.which])) + '</h2><p class="muted">' + esc(span(n.range.from, n.range.to)) + '</p></div>';
+    if (!r.rows.length) return html + head + '</div><div class="empty pc-empty"><p>' + T('Nothing to report for this choice.') + '</p></div>';
+    html += head + '<div class="btns">' + H.menu(T('More'), ['<button class="btn ghost" data-act="petty:rcsv">' + T('Download as a spreadsheet') + '</button>']) +
+      '<button class="btn primary" data-act="petty:rprint">' + T('Print') + '</button></div></div>';
+    html += '<dl class="pc-figs">' + reportFigures(r).map(function (f) { return fig(f[0], f[1], f[3]); }).join('') + '</dl>';
+    html += reportNotes(r).map(function (t) { return '<p class="pc-rnote">' + esc(t) + '</p>'; }).join('');
+    html += '<div class="pc-two">' + totalsBox(T('Spent by category'), byCategory(r)) + totalsBox(T('Spent by person'), byPerson(r)) + '</div>';
+    html += '<h2 class="pc-h2">' + T('Every entry') + '</h2><ul class="pc-list">' + r.rows.map(function (x) { return row(x.e, rp.tin, flagOf(x)); }).join('') + '</ul>';
+    return html;
+  }
+  /** On paper, like the month summary. */
+  function printReport() {
+    var n = reportNow(), r = n.report; if (!r || !seesAll()) return;
+    var st = S.settings() || {};
+    var rows = r.rows.map(function (x) {
+      var e = x.e;
+      return '<tr><td>' + esc(H.fmt(e.date)) + '</td><td>' + esc(title(e)) + '<small>' + esc(e.type === 'transfer' ? route(e) : typeText(e) + (rp.tin ? '' : ' · ' + tinOf(e.tin).name)) + '</small></td><td>' + esc(e.category ? T(e.category) : '') + '</td><td>' + esc(personName(e.by)) + '</td><td class="num">' + esc(sign(e, rp.tin) + money(shown(e))) + '</td><td>' + esc(T(STATUS[e.status] || e.status)) + (flagOf(x) ? '<small><b>' + esc(flagOf(x)) + '</b></small>' : '') + '</td></tr>';
+    }).join('');
+    var small = function (title, list) {
+      return list.length ? '<div class="pc-sum"><table class="pc-t"><thead><tr><th>' + esc(title) + '</th><th class="num">' + esc(T('Amount')) + '</th></tr></thead><tbody>' + list.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td class="num">' + esc(money(x[1])) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '';
+    };
+    var html = '<section class="pc-sheet"><div class="pc-ph"><div><h1>' + esc(T('Petty cash report')) + ' · ' + esc(tinName()) + '</h1><p>' + esc(span(n.range.from, n.range.to)) + ' · ' + esc(T(WHICH_NAMES[rp.which])) + '</p></div><div class="pc-church">' + esc(st.churchName || '') + '</div></div>' +
+      '<table class="pc-fig"><tr>' + reportFigures(r).map(function (f) { return '<td><small>' + esc(f[0]) + '</small><b>' + esc(f[1]) + '</b></td>'; }).join('') + '</tr></table>' +
+      reportNotes(r).map(function (t) { return '<p class="pc-pc">' + esc(t) + '</p>'; }).join('') +
+      '<div class="pc-sums">' + small(T('Spent by category'), byCategory(r)) + small(T('Spent by person'), byPerson(r)) + '</div>' +
+      '<table class="pc-t"><thead><tr><th>' + esc(T('Date')) + '</th><th>' + esc(T('What happened')) + '</th><th>' + esc(T('Category')) + '</th><th>' + esc(T('Who')) + '</th><th class="num">' + esc(T('Amount')) + '</th><th>' + esc(T('Status')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="pc-pf"><span>' + esc(T('Signed')) + ': ________________</span><span>' + esc(T('Printed {date}', { date: H.fmt(H.today(), true) })) + ' · Church &amp; Trellis</span></div></section>';
+    printSheet(html, 'Printed a petty cash report (' + reportKey(n) + ')', rp.tin ? 'pettyTins/' + rp.tin : 'pettyTins');
+  }
+  function reportKey(n) { return n.range.from + ' to ' + n.range.to + ', ' + rp.which; }
+  function downloadReport() {
+    var n = reportNow(), r = n.report; if (!r || !seesAll()) return;
+    var num = function (c) { return (c / 100).toFixed(2); }, out = [];
+    out.push([T('Petty cash report'), tinName(), span(n.range.from, n.range.to), T(WHICH_NAMES[rp.which])]);
+    out.push([]);
+    out.push([T('Date'), T('Tin'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status'), T('Confirmed')]);
+    r.rows.forEach(function (x) {
+      var e = x.e, neg = e.type === 'transfer' ? !!rp.tin && P.effectOn(e, rp.tin) < 0 : signed(e) === '−';
+      out.push([e.date, tinOf(e.tin).name, e.type === 'transfer' ? title(e) : typeText(e), e.type === 'spend' ? e.what : e.type === 'transfer' ? e.note || '' : '', e.category ? T(e.category) : '', personName(e.by), (neg ? '-' : '') + num(shown(e)), T(STATUS[e.status] || e.status), x.confirmed ? T('Confirmed') : T('Unconfirmed')]);
+    });
+    out.push([]);
+    reportFigures(r).forEach(function (f) { out.push([f[0], num(f[2])]); });
+    [[T('Spent by category'), byCategory(r)], [T('Spent by person'), byPerson(r)]].forEach(function (g) {
+      if (!g[1].length) return;
+      out.push([]); out.push([g[0]]); g[1].forEach(function (x) { out.push([x[0], num(x[1])]); });
+    });
+    var notes = reportNotes(r); if (notes.length) { out.push([]); notes.forEach(function (t) { out.push([t]); }); }
+    // numbers stay numbers: only words someone typed are guarded against running as formulas
+    var cell = function (v) { return /^-\d+\.\d\d$/.test(String(v)) ? '"' + v + '"' : csvCell(v); };
+    H.download('Petty cash report ' + tinName().replace(/[^\w\- ]+/g, '') + ' ' + n.range.from + ' to ' + n.range.to + ' ' + T(WHICH_NAMES[rp.which]).replace(/[^\w\- ]+/g, '') + '.csv', '﻿' + out.map(function (row) { return row.map(cell).join(','); }).join('\r\n'), 'text/csv');
+    try { S.audit('Downloaded a petty cash report (' + reportKey(n) + ')', rp.tin ? 'pettyTins/' + rp.tin : 'pettyTins'); } catch (e) {}
+  }
+  if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
+    var el = ev.target, key = el && el.dataset ? el.dataset.rp : '';
+    if (!key) return;
+    rp[key] = el.value; H.render();
+  });
 
   /* ---------- top up ---------- */
   function topupDialog(tinId) {
@@ -726,6 +856,7 @@
       confirmdo: function (el) { confirmDo(el.dataset.id); },
       settings: settingsDialog,
       settingssave: settingsSave,
+      rprint: printReport, rcsv: downloadReport,
       transfer: transferDialog,
       transfersave: transferSave
     }

@@ -108,8 +108,10 @@ month needs a second person to confirm the count and top-ups; the Keeper's own s
 line for possible split spends; slip photos in the existing file storage, about 300 KB; a visible "waiting to send" list for offline
 photos; amounts in cents; building in three stages; records kept at least five years (Treasurer confirms).
 
-## Reports (to do – asked 2 Dec 2026)
-Only the one-month summary per tin exists (0.130.0). Still to build, before the Petty cash project is called finished and before Church & Trellis goes to other churches:
+## Reports (built 0.133.0 – asked 2 Dec 2026)
+Built: Petty cash → Reports (`#/petty/reports`), sums in `js/petty-report.js` (`tests/petty-report.test.js`). Decided when building: *Both* is the default; voided entries and drafts are not listed;
+opening and closing are always the real cash, with a note of what a Confirmed or Unconfirmed choice leaves out; in an all-tins report a transfer is confirmed only when both tins' months are.
+Entries still waiting are listed but not counted. Council members who are not staff can already open the page – no access change was needed. As asked:
 - **A Reports page** (Keepers, Administrators, Council members; read only) with the usual Print and Download (CSV), in the style of the month summary and the roster print.
 - **The period:** a financial year (it starts in May – a setting – so "this year", "last year"), a quarter, a month, or any two dates.
 - **Which tins:** one tin or all of them.

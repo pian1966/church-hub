@@ -282,6 +282,51 @@ module.exports = async function (ctx) {
   check(/Own spends allowed/.test(await s.page.textContent('.pc-tins')), 'a tin that differs from the church’s setting says so on its card');
   await finish(s);
 
+  // Reports: a year, quarter, month or any dates; Print and Download
+  s = await session('sipho.dlamini@example.com', seed);
+  await s.go('petty/reports'); await s.settle(); t = await s.text();
+  check(/All tins · Both/.test(t) && /Spent by category/.test(t) && /Spent by person/.test(t) && /entries are unconfirmed/.test(t), 'Reports opens on this financial year, all tins, confirmed and unconfirmed, with totals');
+  await s.page.selectOption('[data-rp="which"]', 'confirmed'); await s.settle(); t = await s.text();
+  check(/All tins · Confirmed/.test(t) && /Nothing to report for this choice/.test(t), 'Confirmed only: nothing is confirmed yet');
+  await s.page.selectOption('[data-rp="which"]', 'both'); await s.page.selectOption('[data-rp="tin"]', 'pt1'); await s.settle(); t = await s.text();
+  check(/The office tin · Both/.test(t), 'and one tin can be chosen');
+  await s.page.selectOption('[data-rp="kind"]', 'dates'); await s.settle();
+  await s.page.fill('[data-rp="from"]', '2030-01-01'); await s.page.dispatchEvent('[data-rp="from"]', 'change'); await s.settle();
+  check(/Choose a first and a last date/.test(await s.text()), 'dates that run backwards are not reported');
+  await s.page.fill('[data-rp="from"]', '2026-01-01'); await s.page.dispatchEvent('[data-rp="from"]', 'change'); await s.settle();
+  await s.page.evaluate(() => { window.print = () => {}; });
+  await s.page.click('[data-act="petty:rprint"]');
+  await s.page.waitForSelector('#print-only .pc-sheet', { state: 'attached' });
+  check(/Petty cash report · The office tin/.test(await s.page.textContent('#print-only')), 'Print makes the report’s sheet, headed with the tin');
+  await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); document.getElementById('print-only').innerHTML = ''; });
+  await s.page.click('.pc-rhead summary');
+  const [file] = await Promise.all([s.page.waitForEvent('download'), s.page.click('[data-act="petty:rcsv"]')]);
+  check(/^Petty cash report The office tin 2026-01-01 to \d{4}-\d\d-\d\d Both\.csv$/.test(file.suggestedFilename()), 'Download’s file name says the tin, the dates and which transactions');
+  await s.settle(); docs = await s.docsNow();
+  check(['Printed', 'Downloaded'].every(w => Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].action.startsWith(w + ' a petty cash report'))), 'printing and downloading are in the audit log');
+  await finish(s);
+
+  // A Council member who is not staff or a Keeper reads the reports too
+  const council = JSON.parse(JSON.stringify(seed));
+  council['leaderBodies/cc1'] = { name: 'Church Council', memberIds: ['p14'], open: true };
+  council['archivePreviewMembers/p14'] = { personId: 'p14', bodyId: 'cc1' };
+  s = await session('tim.jacobs@example.com', council);
+  await s.go('petty/reports'); await s.settle(); t = await s.text();
+  check(/All tins · Both/.test(t) && /Thandi Mokoena/.test(t) && !/Record a spend/.test(t), 'a Council member who is an ordinary member sees the reports, with names');
+  await finish(s);
+
+  // and someone who only spends from a tin does not
+  s = await session('thandi.mokoena@example.com', seed);
+  await s.go('petty/reports'); await s.settle();
+  check(!/Reports|Spent by person/.test(await s.page.textContent('main')), 'someone who only spends from a tin has no Reports tab');
+  await finish(s);
+
+  // A phone: the reports fit
+  s = await session('sipho.dlamini@example.com', seed, { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
+  await s.go('petty/reports'); await s.settle();
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'at phone width the reports fit');
+  await finish(s);
+
   // Running low: a To do item for Keepers and Administrators, not for others who use the tin
   const lowSeed = JSON.parse(JSON.stringify(seed)); lowSeed['pettyTins/pt1'].low = 200000;
   for (const [email, sees] of [['sipho.dlamini@example.com', true], ['linda.pillay@example.com', true], ['thandi.mokoena@example.com', false]]) {

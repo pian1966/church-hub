@@ -1,6 +1,6 @@
 /*
  * Church & Trellis – the church Library: the books the church owns, and who has borrowed which.
- * An item (a book, DVD, CD…): books/{id} = { kind (KINDS; 'Book' when not set), title, author, cat, copies, acquired (date),
+ * An item (a book, DVD, CD…): books/{id} = { kind (KINDS; 'Book' when not set), title, author, cat (category), subcat (subcategory), copies, acquired (date),
  *   how (Bought | Donated | Other), from (the donor or shop), shelf, isbn, note, out, cover } – out = how many copies are on
  *   loan, kept by the librarian so that everyone can see whether it is in, without seeing who has it; cover = the version
  *   of its cover picture, kept apart in covers/{id} and fetched only when shown.
@@ -30,7 +30,7 @@ var Library = (function () {
   /** A book ready to save. */
   function book(b) {
     b = b || {};
-    var out = { kind: KINDS.indexOf(b.kind) >= 0 ? b.kind : 'Book', title: text(b.title), author: text(b.author), cat: text(b.cat, 60), copies: Math.max(1, Math.min(99, Math.round(+b.copies) || 1)), acquired: text(b.acquired, 10),
+    var out = { kind: KINDS.indexOf(b.kind) >= 0 ? b.kind : 'Book', title: text(b.title), author: text(b.author), cat: text(b.cat, 60), subcat: text(b.subcat, 60), copies: Math.max(1, Math.min(99, Math.round(+b.copies) || 1)), acquired: text(b.acquired, 10),
       how: HOW.indexOf(b.how) >= 0 ? b.how : '', from: text(b.from), shelf: text(b.shelf, 60), isbn: text(b.isbn, 20), note: text(b.note, 500), out: Math.max(0, Math.round(+b.out) || 0) };
     if (b.cover) out.cover = text(b.cover, 40);
     if (b.removed) { out.removed = text(b.removed, 10); out.why = REASONS.indexOf(b.why) >= 0 ? b.why : 'Other'; if (b.whyNote) out.whyNote = text(b.whyNote, 200); }
@@ -157,6 +157,7 @@ var Library = (function () {
   }
   // Which column holds what, from its heading. Checked in this order; each column used once.
   var COLUMNS = [['isbn', /isbn/i], ['title', /^(title|book|name|item)/i], ['author', /author|writer|^by$/i], ['kind', /kind|type|format|media/i],
+    ['subcat', /sub[ -]?(categor|genre|subject|topic)/i],
     ['cat', /categor|genre|subject|topic/i], ['copies', /cop(y|ies)|qty|quantity|number/i], ['shelf', /shelf|location|place/i],
     ['acquired', /acquired|date|added|received/i], ['how', /^how|source|bought|obtained/i], ['from', /from|donor|donated|giver|supplier|shop/i], ['note', /note|comment|remark|description/i]];
   function columns(head) {
@@ -190,7 +191,7 @@ var Library = (function () {
     (rows || []).slice(1).forEach(function (r) {
       var g = function (k) { return cols[k] === undefined ? '' : String(r[cols[k]] || '').trim(); };
       if (!g('title')) { noTitle++; return; }
-      var b = book({ kind: kindOf(g('kind')), title: g('title'), author: g('author'), cat: g('cat'), copies: g('copies') || 1, shelf: g('shelf'), isbn: g('isbn'),
+      var b = book({ kind: kindOf(g('kind')), title: g('title'), author: g('author'), cat: g('cat'), subcat: g('subcat'), copies: g('copies') || 1, shelf: g('shelf'), isbn: g('isbn'),
         acquired: isoDate(g('acquired')) || today || '', how: howOf(g('how')), from: g('from'), note: g('note'), out: 0 });
       if (have.some(function (x) { return !x.removed && sameItem(x, b); })) { dup++; return; }
       have.push(b); add.push(b);
@@ -243,14 +244,19 @@ var Library = (function () {
   }
   /** The books someone has out now. */
   function mine(loans, pid) { return onLoan(loans).filter(function (l) { return l.personId === pid; }); }
-  /** Books by title; `q` = words typed, each found in the title, author, category, shelf or ISBN. */
+  /** Books by title; `q` = words typed, each found in the title, author, category, subcategory, shelf or ISBN. */
   function find(books, q) {
     var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    return (books || []).filter(function (b) { var t = [b.title, b.author, b.cat, b.shelf, b.isbn, b.kind && b.kind !== 'Book' ? b.kind : ''].join(' ').toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); })
+    return (books || []).filter(function (b) { var t = [b.title, b.author, b.cat, b.subcat, b.shelf, b.isbn, b.kind && b.kind !== 'Book' ? b.kind : ''].join(' ').toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); })
       .sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || '')); });
   }
   /** The categories in use, by name. */
   function cats(books) { var c = {}; (books || []).forEach(function (b) { if (b.cat) c[b.cat] = 1; }); return Object.keys(c).sort(function (a, b) { return a.localeCompare(b); }); }
+  /** The subcategories in use, by name: those under `cat`, or all of them when no book in that category has one. */
+  function subcats(books, cat) {
+    var under = (books || []).filter(function (b) { return b.subcat && b.cat === cat; });
+    return cats((under.length ? under : books || []).map(function (b) { return { cat: b.subcat }; }));
+  }
   function isLibrarian(settings, pid, admin) { return !!admin || (!!pid && ((settings || {}).librarianIds || []).indexOf(pid) >= 0); }
   function normalizedTitle(value) {
     var title = String(value || '').toLowerCase();
@@ -307,6 +313,6 @@ var Library = (function () {
   }
 
   return { intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
-    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
+    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

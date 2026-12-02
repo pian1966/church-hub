@@ -186,6 +186,8 @@ var Petty = (function () {
   }
 
   /* ---------- changes (each returns the entry as it becomes, or throws with a reason) ---------- */
+  /** Who sees every tin and entry, and so the reports: Keepers, Administrators and Council members (firestore.rules agrees). */
+  function seesEverything(who) { return !!who && !!(who.admin || who.keeper || who.council); }
   function copy(x) { return JSON.parse(JSON.stringify(x)); }
   function fail(msg) { var e = new Error(msg); e.petty = true; throw e; }
   function today(now) { return (now || new Date().toISOString()).slice(0, 10); }
@@ -445,7 +447,7 @@ var Petty = (function () {
   return { LEVEL: LEVEL, KEEP_YEARS: KEEP_YEARS, STATUSES: STATUSES, TYPES: TYPES, CATEGORIES: CATEGORIES,
     level: level, keepYears: keepYears, selfOk: selfOk, selfChoice: selfChoice, setSelf: setSelf, keepers: keepers, money: money, cents: cents,
     effect: effect, effectOn: effectOn, touching: touching, cashIn: cashIn, transfersWaiting: transfersWaiting, waiting: waiting, owed: owed, figures: figures, pendingFor: pendingFor,
-    complete: complete, needs: needs, mayApprove: mayApprove,
+    complete: complete, needs: needs, seesEverything: seesEverything, mayApprove: mayApprove,
     newSpend: newSpend, newTopUp: newTopUp, cashOut: cashOut, submit: submit, approve: approve, sendBack: sendBack, lostSlip: lostSlip,
     reimburse: reimburse, voidEntry: voidEntry, tinMove: tinMove, newTransfer: newTransfer, transferMove: transferMove, mayApproveTransfer: mayApproveTransfer,
     monthOf: monthOf, monthBefore: monthBefore, monthAfter: monthAfter, monthId: monthId, isOpen: isOpen, closable: closable, unfinished: unfinished,

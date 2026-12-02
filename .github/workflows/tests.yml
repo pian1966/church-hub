@@ -112,7 +112,7 @@ jobs:
       - name: Saving offline (what may wait, the box-by-box merge)
         run: node tests/offline.test.js
       - name: Petty cash (tins, approvals, the running total)
-        run: node tests/petty.test.js
+        run: node tests/petty.test.js && node tests/petty-report.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Keep the database emulator between runs

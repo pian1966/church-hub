@@ -30,7 +30,7 @@
   }
   /** The words of one check that has something to look at. */
   function line(c) {
-    var n = c.count;
+    var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
     return {
       rosterGone: function () { return TN('{n} upcoming roster turn is held by someone who is no longer at the church', '{n} upcoming roster turns are held by people who are no longer at the church', n); },
       addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
@@ -42,14 +42,14 @@
       pettyOwed: function () { return TN("{n} petty cash spend has waited more than a week to be paid back", "{n} petty cash spends have waited more than a week to be paid back", n); },
       pettySlips: function () { return TN("{n} petty cash spend still needs its slip", "{n} petty cash spends still need their slips", n); },
       pettyMismatch: function () { return TN("{n} petty cash tin’s total doesn’t match its entries – please tell the developer", "{n} petty cash tins’ totals don’t match their entries – please tell the developer", n); },
-      pettySplits: function () { return TN("{n} group of petty cash spends may be one big spend split up", "{n} groups of petty cash spends may be big spends split up", n); },
-      pettyLost: function () { return TN("{n} petty cash spend is marked as slip lost", "{n} petty cash spends are marked as slip lost", n); },
-      pettyOwn: function () { return TN("{n} petty cash spend was approved by the person who spent it", "{n} petty cash spends were approved by the people who spent them", n); },
+      pettySplits: function () { return year(TN("{n} group of petty cash spends may be one big spend split up", "{n} groups of petty cash spends may be big spends split up", n)); },
+      pettyLost: function () { return year(TN("{n} petty cash spend is marked as slip lost", "{n} petty cash spends are marked as slip lost", n)); },
+      pettyOwn: function () { return year(TN("{n} petty cash spend was approved by the person who spent it", "{n} petty cash spends were approved by the people who spent them", n)); },
       pettySelfTins: function () { return TN("{n} tin allows own approval although the church’s setting is off (More → Petty cash settings…)", "{n} tins allow own approval although the church’s setting is off (More → Petty cash settings…)", n); },
       pettyAdjustWaiting: function () { return TN("{n} cash count difference is waiting for approval", "{n} cash count differences are waiting for approval", n); },
       pettyNotClosed: function () { return TN("{n} petty cash tin has a month still to close", "{n} petty cash tins have a month still to close", n); },
       pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
-      pettyAdjusted: function () { return TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n); },
+      pettyAdjusted: function () { return year(TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n)); },
       retention: function () { return TN('{n} person who left is due for review under Privacy', '{n} people who left are due for review under Privacy', n); }
     }[c.id]();
   }

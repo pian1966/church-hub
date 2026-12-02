@@ -21,7 +21,8 @@
  *   petty…       with d.petty: weekly – waiting over a week (transfers are already inside Petty's waitingLong), money owed over a week,
  *                              slips to add, a tin's total not matching its entries; every 2 weeks – possible split spends, lost slips,
  *                              own approvals, tins allowing own approval, count differences waiting; monthly – months to close or
- *                              confirm, approved count differences
+ *                              confirm, approved count differences. Possible splits, lost slips, own approvals and approved count
+ *                              differences count only the current financial year (Petty.health), so they clear when a new year starts.
  */
 var Health = (function () {
   'use strict';

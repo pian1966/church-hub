@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -119,6 +119,12 @@ var Store = (function () {
     delete byIdCache[c]; return list(c).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
   }
   function find(c, fn) { return list(c).filter(fn); }
+  /* Petty cash: told once the database has an entry's change – saved now, or sent later from a phone's waiting list – with
+   * { id, prev, next, tins: { tinId: { before, after, steps, low } } }. js/mod-petty.js sends the messages from it. */
+  var pettyHooks = [];
+  /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
+  function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
+  function pettySaved(info) { pettyHooks.forEach(function (fn) { try { fn(info); } catch (e) { console.error('petty', e); } }); }
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
@@ -475,6 +481,13 @@ var Store = (function () {
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
     function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    /** A write that may be refused without anyone being told (a Petty cash message already sent, a name already there): it is
+     *  only kept on this device once the database has it. Never waits offline. */
+    function quietWrite(path, data) {
+      if (offlineNow()) return Promise.resolve(false);
+      lastWrite = Date.now(); stats.writes++;
+      return doc(path).set(stamped(path, clean(data))).then(function () { local[path] = clean(data); return true; }, function (e) { console.warn('Not sent: ' + path.split('/')[0], e && e.code); return false; });
+    }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
@@ -1464,11 +1477,12 @@ var Store = (function () {
         }
       }
       // Petty cash (js/petty.js; firestore.rules "Petty cash"): once switched on – Keepers, Administrators and Council members every
-      // tin and entry; everyone else the tins they use and their own entries. Slip photos are fetched only when opened.
+      // tin and entry, and the names on them (pettyNames); everyone else the tins they use and their own entries. Slip photos are
+      // fetched only when opened.
       if (me && (st.modules || {}).petty === true) {
         var pk = (st.keepers || {}).petty, pettyAll = !previewRole && (is('admin') || (Array.isArray(pk) ? pk.indexOf(me) >= 0 : (st.rosterExtra || []).indexOf(me) >= 0)
           || myBodies().some(function (id) { var b = get('leaderBodies', id); return b && /council/i.test(b.name || ''); }));
-        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); want['pettyMonths:all'] = c('pettyMonths'); }
+        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); want['pettyMonths:all'] = c('pettyMonths'); want['pettyNames:all'] = c('pettyNames'); }
         else { want['pettyTins:mine'] = c('pettyTins').where('users', 'array-contains', me); want['pettyEntries:mine'] = c('pettyEntries').where('by', '==', me); }
       }
       var gone = false;
@@ -1762,7 +1776,7 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -2138,17 +2152,21 @@ var Store = (function () {
     function pettySave(id, entry, isNew, slip, allowBelow, expect) {
       lastWrite = Date.now(); stats.writes++;
       var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin), t2Ref = entry.type === 'transfer' ? doc('pettyTins/' + entry.toTin) : null;
+      var info = null;   // what changed, for pettySaved once the database has it (the last try of the transaction is the one kept)
+      var moved = function (t, tinId, after, steps) { info.tins[tinId] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef), t2Ref ? tx.get(t2Ref) : Promise.resolve(null)]).then(function (got) {
           var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This tin no longer exists.');
           var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
           if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
+          info = { id: id, prev: prev ? Object.assign({ id: id }, prev) : null, next: null, tins: {} };
           if (t2Ref) {
             var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This tin no longer exists.');
             var mv = Petty.transferMove(tin, to, prev, next, id);
             next.step = mv ? mv.from.steps : (prev ? prev.step || 0 : 0); next.toStep = mv ? mv.to.steps : (prev ? prev.toStep || 0 : 0);
             tx.set(eRef, next);
-            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); }
+            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); moved(tin, entry.tin, mv.from.cash, mv.from.steps); moved(to, entry.toTin, mv.to.cash, mv.to.steps); }
+            info.next = Object.assign({ id: id }, next);
             return next;
           }
           var move = Petty.tinMove(tin, prev, next, id, allowBelow);
@@ -2156,10 +2174,11 @@ var Store = (function () {
           if (move && move.cash < 0) next.belowZero = true;
           if (slip) tx.set(doc('pettySlips/' + id), { data: slip, at: now() });
           tx.set(eRef, next);
-          if (move) tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() });
+          if (move) { tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() }); moved(tin, entry.tin, move.cash, move.steps); }
+          info.next = Object.assign({ id: id }, next);
           return next;
         });
-      });
+      }).then(function (next) { if (info && info.next) pettySaved(info); return next; });
     }
     /** A tin: a new one starts empty (its float goes in as a top-up); changing one never touches its running total. */
     function pettyTinSave(tin, isNew) {
@@ -2351,7 +2370,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -2572,18 +2591,42 @@ var Store = (function () {
       if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
       try {   // the demo: the same sums on this browser's copy
         var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This tin no longer exists.');
+        var info = { id: e.id, prev: isNew ? null : copy(get('pettyEntries', e.id)), next: null, tins: {} };
+        var moved = function (t, after, steps) { info.tins[t.id] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
+        var told = function (o) { info.next = o; pettySaved(info); return o; };
         if (e.type === 'transfer') {
           var to = get('pettyTins', e.toTin); if (!to) throw new Error('This tin no longer exists.');
           var old = isNew ? null : get('pettyEntries', e.id), mv = Petty.transferMove(tin, to, old, e, e.id);
           e.step = mv ? mv.from.steps : (old ? old.step || 0 : 0); e.toStep = mv ? mv.to.steps : (old ? old.toStep || 0 : 0);
-          if (mv) { Object.assign(tin, mv.from); Object.assign(to, mv.to); }
-          return Promise.resolve(done(e));
+          if (mv) { moved(tin, mv.from.cash, mv.from.steps); moved(to, mv.to.cash, mv.to.steps); Object.assign(tin, mv.from); Object.assign(to, mv.to); }
+          return Promise.resolve(told(done(e)));
         }
         var move = Petty.tinMove(tin, isNew ? null : get('pettyEntries', e.id), e, e.id, !!opts.allowBelow);
         e.step = move ? move.steps : (isNew ? 0 : (get('pettyEntries', e.id).step || 0));
-        if (move) { if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
-        return Promise.resolve(done(e));
+        if (move) { moved(tin, move.cash, move.steps); if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
+        return Promise.resolve(told(done(e)));
       } catch (x) { return Promise.reject(x); }
+    },
+    /** Petty cash: fn({ id, prev, next, tins }) is called once the database has an entry's change (js/mod-petty.js sends the
+     *  messages) – also for a spend sent later from the phone's waiting list. */
+    onPettySaved: function (fn) { pettyHooks.push(fn); },
+    /**
+     * A Petty cash message (js/petty.js notices): its id is made from what it is about, so the database refuses it when it was
+     * already sent – quietly, as nothing went wrong. Resolves true when it was sent. Never waits on the phone.
+     */
+    pettyNote: function (m) {
+      if (quietNo() || !m || !m.id || get('messages', m.id)) return Promise.resolve(false);
+      var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
+      var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); save(); changed(); return true; };
+      return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
+    },
+    /** The name shown on petty cash records for a person (pettyNames/{id}): written by the person, or by a Keeper or Administrator. */
+    pettyName: function (id, name) {
+      name = String(name || '').trim().slice(0, 100);
+      var was = get('pettyNames', id); if (!id || !name || quietNo() || (was && was.name === name)) return Promise.resolve(false);
+      var o = { id: id, name: name, updatedAt: now() }; if (!was) o.createdAt = o.updatedAt; else o.createdAt = was.createdAt || o.updatedAt;
+      var keep = function () { db.pettyNames = all('pettyNames').filter(function (x) { return x.id !== id; }).concat([o]); save(); changed(); return true; };
+      return LIVE ? Live.quietWrite('pettyNames/' + id, o).then(function (ok) { return ok ? keep() : false; }) : Promise.resolve(keep());
     },
     /** Create or change a tin (Keepers and Administrators). Its running total is never changed here. */
     pettyTinSave: function (tin, auditText) {

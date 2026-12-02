@@ -45,7 +45,9 @@
   function entries() { return S.list('pettyEntries'); }
   function tinOf(id) { return S.get('pettyTins', id) || { id: id, name: '', cash: 0 }; }
   function usable() { var u = me(); return u ? tins().filter(function (t) { return (t.users || []).indexOf(u.id) >= 0; }) : []; }
-  function personName(id) { var p = S.get('people', id); return p ? H.name(p) : T('Someone'); }
+  /** A person's name on a petty cash record: from the people the reader can see, else the name kept with the records (pettyNames –
+   *  a Council member who isn't on the staff, someone who has left or isn't in the church directory). */
+  function personName(id) { var p = S.get('people', id), n = S.get('pettyNames', id); return p ? H.name(p) : n && n.name ? n.name : T('Someone'); }
   function money(c) { return P.money(c); }
   /** 'YYYY-MM' as "Nov 2026". */
   function mname(m) { return m ? I18n.mon()[+String(m).slice(5, 7) - 1] + ' ' + String(m).slice(0, 4) : ''; }
@@ -60,6 +62,8 @@
   function dueTins() { return keeper() ? tins().filter(function (t) { return dueMonths(t).length; }) : []; }
   function title(e) {
     if (e.type === 'transfer') return T('Cash moved to {tin}', { tin: tinOf(e.toTin).name });
+    // a count difference says which month was counted: it is dated the day that month was closed (often the next month)
+    if (e.type === 'adjust' && e.month) return e.kind === 'over' ? T('The cash count for {month} was over', { month: mname(e.month) }) : T('The cash count for {month} was short', { month: mname(e.month) });
     return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? (e.kind === 'over' ? T('The cash count was over') : T('The cash count was short')) : (e.what || T('A spend'));
   }
   function signed(e) { return e.type === 'topup' ? '+' : e.type === 'adjust' ? (e.kind === 'over' ? '+' : '−') : ''; }
@@ -108,6 +112,7 @@
 
   /* ---------- the page ---------- */
   function render(parts) {
+    setTimeout(keepNames, 0);   // the names kept with the records (after drawing: it may write a few)
     var tab = (parts && parts[0]) || '', approver = seesAll(), todo = actionable().length, w = who();
     if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);
@@ -320,6 +325,70 @@
       return S.pettyDeleteDraft(id).then(function () { form = null; H.closeModal(); H.render(); }, function (x) { showErr(x); });
     });
   }
+
+  /* ---------- names kept with the records (pettyNames) ---------- */
+  var named = {};   // asked for on this visit already (once each)
+  /** Each person writes their own name when they use Petty cash; a Keeper or Administrator writes the names of everyone on the records
+   *  whom they can see (a few at a time), so the Council and the reports always have them – also after someone has left. */
+  function keepNames() {
+    var u = me(); if (!u || !live()) return;
+    var mine = function (id, name) { if (!id || named[id] || !name) return; var n = S.get('pettyNames', id); if (n && n.name === name) return; named[id] = 1; S.pettyName(id, name); };
+    if (!named[u.id] && (usable().length || seesAll())) mine(u.id, H.name(S.get('people', u.id) || u));
+    if (!boss()) return;
+    var ids = {}, add = function (x) { if (x) ids[x] = 1; };
+    entries().forEach(function (e) { add(e.by); add(e.keeperOk); add(e.secondOk); add(e.paidBy); add(e.voidBy); if (e.slipLost) add(e.slipLost.by); });
+    monthsAll().forEach(function (m) { add(m.closedBy); if (m.confirmedBy) add(m.confirmedBy.by); });
+    allTins().forEach(function (t) { (t.users || []).forEach(add); });
+    Object.keys(ids).filter(function (id) { return !named[id] && S.get('people', id) && !S.get('pettyNames', id); }).slice(0, 25)
+      .forEach(function (id) { mine(id, H.name(S.get('people', id))); });
+  }
+
+  /* ---------- Messages (Petty.notices: who is told what; firestore.rules pettyNote checks each one) ---------- */
+  function alivePerson(p) { return !!p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; }
+  /** Administrators (whom this person can see: staff see everyone) and Council members (from the Leadership groups they can see). */
+  function adminIds() { return S.find('people', function (p) { return p.appRole === 'admin' && alivePerson(p); }).map(function (p) { return p.id; }); }
+  function councilIds() {
+    var out = []; S.list('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) (b.memberIds || []).forEach(function (id) { if (out.indexOf(id) < 0) out.push(id); }); });
+    return out;
+  }
+  /** The words of a message about petty cash, in the reader's language: { title, body }, or null when it can't be worked out. */
+  function noteText(note, x) {
+    var w = P.noteWords(note, x); if (!w) return null; var f = w.fill;
+    var vals = note === 'low' ? { tin: x.name || tinOf(f.tin).name, amount: money(f.amount), low: money(f.low) }
+      : { name: personName(f.name), tin: tinOf(f.tin).name, to: f.to ? tinOf(f.to).name : '', what: f.what || T(f.category || 'Other'),
+        amount: money(f.amount), why: f.why, month: f.month ? mname(f.month) : '' };
+    return { title: T(w.title), body: T(w.body, vals) };
+  }
+  /** After a change reaches the database (Store.onPettySaved – also a spend sent later from the phone's waiting list): tell whoever
+   *  needs to know, one message each, in this person's language (the reader sees it in theirs when the entry is there to read). */
+  function tell(info) {
+    var u = me(); if (!u || !live() || !H.isOn('messages') || !info || !info.next) return;
+    var next = info.next, st = S.settings();
+    var list = P.notices(info.prev, next, { id: u.id, ids: [u.id] }, { settings: st, tin: S.get('pettyTins', next.tin), keepers: P.keepers(st),
+      admins: adminIds(), council: councilIds(), tins: info.tins });
+    list.forEach(function (n) {
+      var about = n.note === 'low' ? Object.assign({ id: n.aboutId }, S.get('pettyTins', n.aboutId) || {}, { cash: info.tins[n.aboutId].after }) : next;
+      var w = noteText(n.note, about); if (!w) return;
+      var to = S.get('people', n.to) || null, tn = S.get('pettyNames', n.to);
+      S.pettyNote({ id: n.id, kind: 'direct', groupId: '', audience: to ? H.name(to) : tn ? tn.name : '', about: 'petty', aboutId: n.aboutId, petty: n.note,
+        // the message itself holds only its title: Administrators and Pastors read every message, and Pastors don't see petty cash –
+        // the words with the amount and names are made when the reader, who may see the entry, opens Messages (noteFor)
+        title: w.title.slice(0, 120), body: T('Open Petty cash to see it.'), fromId: u.id, fromName: H.name(S.get('people', u.id) || u), to: [n.to], deliveredBy: [u.id], readBy: [u.id] });
+    });
+    keepNames();
+  }
+  S.onPettySaved(function (info) { setTimeout(function () { tell(info); }, 0); });
+  /** For Messages (js/mod-messages.js): a petty cash message in the reader's language, made from the entry (or tin) as it is now,
+   *  and the way to it – or null when Petty cash is off (then the message's own words are shown: its title and "Open Petty cash"). */
+  function noteFor(m) {
+    if (!m || m.about !== 'petty' || !H.isOn('petty')) return null;
+    var low = m.petty === 'low', x = low ? S.get('pettyTins', m.aboutId) : S.get('pettyEntries', m.aboutId);
+    var w = !x ? null : !low ? noteText(m.petty, x) : typeof x.low === 'number' && (x.cash || 0) < x.low ? noteText('low', x)
+      : { title: T('A petty cash tin is low'), body: T('It has been topped up since.') };
+    var open = !low && x ? '<button class="btn small primary" data-act="petty:open" data-id="' + esc(x.id) + '">' + T('Open it') + '</button>' : '<a class="btn small" href="#/petty">' + T('Open Petty cash') + '</a>';
+    return { title: w ? w.title : m.title, body: w ? w.body : m.body, open: open };
+  }
+  if (typeof window !== 'undefined') window.PettyUI = { note: noteFor };
 
   /* ---------- one entry: what it says, and what this person may do with it ---------- */
   function openEntry(id) {
@@ -580,7 +649,13 @@
   /** What a reader must know to match the figures with what was signed off. */
   function reportNotes(r) {
     var out = [], u = r.unconfirmed;
-    if (rp.which === 'both' && u.count) out.push(TN('{n} entry is unconfirmed', '{n} entries are unconfirmed', u.count) + ': ' + T('spent {spent}, top-ups {topups}.', { spent: money(u.spent), topups: money(u.topups) }));
+    var pm = function (c) { return (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)); };
+    if (rp.which === 'both' && u.count) out.push(TN('{n} entry is unconfirmed', '{n} entries are unconfirmed', u.count) + ': ' + T('spent {spent}, top-ups {topups}.', { spent: money(u.spent), topups: money(u.topups) }) +
+      (u.adjusted ? ' ' + T('Count differences: {amount}.', { amount: pm(u.adjusted) }) : '') + (u.movedIn || u.movedOut ? ' ' + T('Moved in {in}, moved out {out}.', { 'in': money(u.movedIn), out: money(u.movedOut) }) : ''));
+    // count differences are dated the day a month was closed: say which month each belongs to when that isn't this period
+    var months = function (list) { return list.map(function (x) { return mname(x.month) + ' (' + pm(x.change) + ')'; }).join(', '); };
+    if (r.countsBefore.length) out.push(TN('{n} count difference in this report is for a month before this period: {months}.', '{n} count differences in this report are for months before this period: {months}.', r.countsBefore.length, { months: months(r.countsBefore) }));
+    if (r.countsAfter.length) out.push(TN('{n} count difference for a month in this period is dated after it, so it is not in these figures: {months}.', '{n} count differences for months in this period are dated after it, so they are not in these figures: {months}.', r.countsAfter.length, { months: months(r.countsAfter) }));
     if (r.leftOut.count) out.push(TN('{n} entry in this period is not in this report', '{n} entries in this period are not in this report', r.leftOut.count) +
       (r.leftOut.net ? ' (' + T('they change the cash by {amount}', { amount: (r.leftOut.net > 0 ? '+' : '−') + money(Math.abs(r.leftOut.net)) }) + ')' : '') + '. ' + T('Opening and closing are the real cash.'));
     if (r.notCounted) out.push(TN('{n} entry is listed but not counted yet', '{n} entries are listed but not counted yet', r.notCounted) + '.');

@@ -72,8 +72,8 @@ Staff spend small amounts of church money. Petty cash gives one place to see wha
   Children's ministry · Hospitality and gifts · Other.
 
 ## Ties with the rest of the app
-- **Messages**: Keeper told of a spend waiting; the person told of approved / sent back / reimbursed; second approvers asked for
-  anything over the level; a low-balance nudge to the Keeper.
+- **Messages** (built 0.134.0 – see the last section): Keeper told of a spend waiting; the person told of approved / sent back /
+  reimbursed; second approvers asked for anything over the level; a low-balance nudge to the Keeper.
 - **Finance** (`docs/FINANCE-PLAN.md`): petty cash totals (all tins) as a line in budget vs actual.
 - **Church health**: spends waiting over a week; reimbursements owed over a week; cash taken with no slip added yet; a month not yet
   closed on any tin; a closed month not yet confirmed by a second person; slips marked lost; adjustments (shortages and surpluses);
@@ -267,4 +267,41 @@ Choices made while building:
 - **Polish:** Move cash dialog (two tins with an arrow, never the same twice, what each holds afterwards, second-approver note);
   ⇄ and "From → To" in lists, + / − on a tin's month summary and print, *Moved in / Moved out* on paper; transfers under their own
   heading on Waiting for approval; a three-way switch per tin and a tag on tins that differ from the church.
+
+## Built so far (finishing – 2 Dec 2026, Opus, 0.134.0)
+- **Messages** (`Petty.notices`, `Petty.noteWords`; `js/mod-petty.js` `tell`; `Store.onPettySaved`, `Store.pettyNote`; `firestore.rules`
+  `pettyNote`). The old messages rules let none of these through (a spender may only write to a minister or a Midweek Group leader), so
+  a petty cash message is its own kind: `kind: 'direct'`, `about: 'petty'`, `aboutId` (the entry, or the tin when low), `petty` (what it
+  says). Who is told:
+  - **waiting** – a spend sent for approval → the Keepers (an Administrator when the spender is the only Keeper); not when the spender
+    may approve it themselves (own approval on, within the level) – from the spender.
+  - **transfer** – a transfer recorded → the other Keepers and the Administrators.
+  - **second** – the first approval given on something over the level → Administrators and Council members (never the spender or the
+    first approver) – from the first approver. A second approver who goes first needs no message: the Keeper was already told.
+  - **approved / back / paid** → the spender (for a transfer, whoever recorded it; for a count difference, the Keeper who counted).
+  - **low** – the change took a tin below its low mark → its Keepers and Administrators (the To do stays too).
+  Nobody is told about their own change.
+- **Never twice:** each message goes to **one** person (so the rules can check that person may be told) and its id is made from what
+  it is about: `petty_<entry>_<note>[_<round>]_<person>` – the round (the digits of `decidedAt`, once the spend has a "sent back" note)
+  lets a spend sent back and sent again be told about again; a low tin's id carries the tin's step. The database refuses a second
+  message with the same id, so a retry, two open tabs or a spend sent from the waiting list can never send it twice (`Store.pettyNote`
+  is quiet about that refusal).
+- **Offline:** messages are worked out only once the database has the change (`Store.onPettySaved` is called after the transaction –
+  also when the phone sends a spend from its waiting list). A spend saved offline is told about when it is sent, by the spender's own
+  phone; nothing waits on the phone for messages.
+- **POPIA:** the stored message holds only its title and what it is about – no amount, description or names (Pastors read every
+  message and don't see petty cash); the words are made for the reader from the entry when Messages opens (`PettyUI.note`).
+- **Names (`pettyNames/{personId}`: name):** a Council member who isn't staff can't read the people list, and people who have left may
+  be removed, so reports and screens showed "Someone". Each person now writes their own name when they use Petty cash, and a Keeper
+  or Administrator writes the names of the people on the records they can see; read by the Keepers, Administrators and Council.
+- **Church health:** `notClosed` uses `Petty.closable` (a tin whose only entries are in this month has nothing to close yet);
+  `slipLost`, `ownApprovals`, `splits` and `adjustments` count the current financial year only (`yearStart`), and their lines say so.
+- **Reports, checked as a Treasurer would:** a month's report gives exactly the month summary's figures and entries on each tin, and a
+  year is its twelve months added up (tested on a whole made-up year with transfers both ways, cash taken, "I paid", count differences,
+  drafts, voided and waiting entries). Changed: a count difference's title names the month counted ("The cash count for April 2026 was
+  short"); the report says when it lists a count difference for a month before the period, and when a month in the period has one dated
+  after it (`countsBefore`, `countsAfter` – e.g. April's count closed in May, in the next financial year); the unconfirmed note now
+  includes count differences and cash moved. Transfers and Confirmed / Unconfirmed were right (a transfer is confirmed on all tins only
+  when both tins' months are).
+- **Still to do** (`docs/ROADMAP.md`): see "Petty cash – what is left".
 

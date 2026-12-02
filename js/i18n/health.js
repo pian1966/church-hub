@@ -44,4 +44,5 @@ I18n.rows([
     ["{n} closed petty cash months are waiting to be confirmed", "{n} afgeslote kleinkasmaande wag om bevestig te word", "Izinyanga zemali encane ezivaliwe ezingu-{n} zilinde ukuqinisekiswa", "Iinyanga zemali encinci ezivaliweyo ezi-{n} zilinde ukuqinisekiswa"],
     ["{n} cash count difference has been approved", "{n} verskil uit ’n kontanttelling is goedgekeur", "Umehluko wokubalwa kwemali ongu-{n} uvunyiwe", "Umahluko wokubalwa kwemali o-{n} uvunyiwe"],
     ["{n} cash count differences have been approved", "{n} verskille uit kontanttellings is goedgekeur", "Umehluko wokubalwa kwemali ongu-{n} uvunyiwe", "Umahluko wokubalwa kwemali o-{n} uvunyiwe"],
+    ["this financial year", "hierdie boekjaar", "kulo nyaka wezimali", "kulo nyaka-mali"],
 ]);

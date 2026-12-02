@@ -146,3 +146,7 @@ Items 1, 2 and 4 are built; item 3 as a To do only.
 4. **Counts that never clear:** `slipLost`, `ownApprovals`, `splits` and `adjustments` cover all time, so once one happens its line
    stays on the card. Decide a window (for example the current financial year).
 
+**Done by Opus (0.134.0):** 1 (Messages, with their own rule `pettyNote`, one person each and an id that can't be sent twice), 2
+(`notClosed` uses `Petty.closable`), 4 (the four counts are kept to the current financial year). 3 needs nothing: the card uses
+`waitingLong` alone. See `docs/PETTY-CASH-PLAN.md`, "Built so far (finishing …)".
+

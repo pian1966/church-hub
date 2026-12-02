@@ -501,9 +501,9 @@ service cloud.firestore {
     // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
     // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
     function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
-    function aboutItem(m) {
-      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && m.get('about', '') in ['board', 'market']
-        && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && !isMe(m.to[0])
+    function aboutItem(m, mine) {
+      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
+        && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
         && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
     }
     function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
@@ -550,11 +550,11 @@ service cloud.firestore {
     }
     // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
     // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
-    function maySendTo(m, id) {
+    function maySendTo(m, id, about, mine) {
       return m.kind == 'roster' ? mayRosterNote(m)
         : (m.kind == 'event' ? eventNote(m)
-        : (m.get('about', '') == 'petty' ? pettyNote(m, id)
-        : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m)))));
+        : (about == 'petty' ? pettyNote(m, id)
+        : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m)))));
     }
     // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
     // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
@@ -589,7 +589,7 @@ service cloud.firestore {
         && got is list && got.hasOnly(mine)
         && d.readBy is list && d.readBy.hasOnly(mine)
         && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
-        && maySendTo(d, id);
+        && maySendTo(d, id, about, mine);
     }
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));

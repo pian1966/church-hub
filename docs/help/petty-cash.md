@@ -72,14 +72,14 @@ For: Keepers, Administrators
 Also asked: Reimburse. Add cash to the tin.
 
 When an approved **I paid and need reimbursing** spend has been paid back from the tin, open it and tap **Mark as paid back**.
-The cash leaves the tin then. To put cash into a tin, tap **More** → **Top up a tin…** (or **Top up** on the tin's card), choose
+The cash leaves the tin then. To put cash into a tin, tap the **Top up a tin** card (or **Top up** on the tin's card), choose
 the tin and write the amount.
 
 ## How do I make a tin, or change who may use it?
 For: Keepers, Administrators
 Also asked: New tin. Personal tin. Float.
 
-Tap **More** → **Tins…**. Tap **Make a tin** (or a tin's name to change it). Give it a name, choose whether it is shared by
+Tap the **Manage tins** card. Tap **Make a tin** (or a tin's name to change it). Give it a name, choose whether it is shared by
 several people or kept by one person, choose who may spend from it, and write its usual amount and the amount under which it
 says **Running low**. A tin that is **Not in use any more** drops off the tin cards. A new tin starts empty; tap **Top up** to
 put cash in.
@@ -88,7 +88,7 @@ put cash in.
 For: Administrators
 Also asked: Petty cash settings. Own spends switch. Own spends for one tin.
 
-Tap **More** → **Petty cash settings…** (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
+Tap the settings button (**Petty cash settings**) at the top right of the page (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
 it is the church secretary), write the amount over which a second approver is needed, and choose whether people may approve their
 own spends. Under **Own spends, tin by tin**, each tin can follow that choice (**Church's setting**), or be **Allowed** or
 **Not allowed** – for example, allowed only on the Rector's personal tin. Administrators also choose the month **The financial year starts in** (May to begin with). Every change is written in the
@@ -98,7 +98,7 @@ audit log.
 For: Keepers, Administrators, Council members
 Also asked: Transfer. Move money between tins. One tin has too much cash.
 
-Tap **More** → **Move cash between tins…** (Keepers and Administrators). Choose the tin it comes **From** and the tin it goes **To**,
+Tap the **Move cash** card (Keepers and Administrators). Choose the tin it comes **From** and the tin it goes **To**,
 write the amount and **Why is the cash moving?**, and tap **Send for approval**. The window shows what each tin holds, what it will
 hold afterwards, and says when a second approver will be needed. In the lists a transfer shows **⇄** and the two tins; on a month
 summary it shows **+** into that tin and **−** out of it. Nothing changes yet: it waits on **Waiting for
@@ -170,7 +170,7 @@ or **More** → **Download as a spreadsheet**.
 For: Keepers, Administrators
 Also asked: Low tin. Tin is empty. Time to top up.
 
-When a tin holds less than its low amount (set under **More** → **Tins…**), its card says **Running low** and Keepers and
+When a tin holds less than its low amount (set under **Manage tins**), its card says **Running low** and Keepers and
 Administrators see **1 tin is running low** under **To do** on Home. Top the tin up and it goes away.
 
 ## What are the petty cash lines in Church health tests?

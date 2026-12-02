@@ -202,7 +202,7 @@ Also asked: Upcoming birthdays. Who has a birthday soon? Birthday list. Annivers
 
 Home shows the birthdays and wedding anniversaries of the next seven days, soonest first. Pastors and Administrators see everyone;
 carers and Midweek Group leaders see the people in the groups they lead who agreed to share their birthday with the group. On the day,
-Pastors and Administrators can tap **Send a message**. People who turned celebrations off are not listed.
+Pastors and Administrators can tap **Send a message**. People who haven’t agreed to share are not listed.
 
 Pastors also see **May be a hard day**: someone whose husband or wife has died, on the anniversary of the death or of their
 wedding – a call or a visit may mean a lot. Only Pastors see it, and each time it is shown it is written in the audit log.

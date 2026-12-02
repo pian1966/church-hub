@@ -167,6 +167,117 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ Late declines (within a day) noted quietly for coordinators and pastors only, as a possible sign of overload
 - Left out on purpose: reading volunteers' own calendars for clashes (intrusive, data-hungry); a "fifth Sunday only" frequency
 
+### Service and worship planning – being the best (noted 2 Dec 2026) ⬜
+Builds on the Service outline above and on the roster. Aim: better than Planning Center Services (with Music Stand), Elvanto
+and ChurchSuite Planning, while staying light on data and free of add-on costs. Suggested order: 1 the outline and green light,
+2 Bible readers, 3 song library and ChordPro, 4 music to musicians and the tablet view, 5 lyrics to Google Slides, 6 CCLI,
+7 MultiTracks/Ableton and the rest.
+
+**The service outline (run sheet) and the green light**
+- ⬜ Items in order (welcome, song, reading, sermon, prayers, notices, communion…) with times, length, who leads each, and notes
+  that only some positions see (e.g. a note for Sound only); a running clock shows the expected finish
+- ⬜ **Templates** per service (8am, 10am, 5pm) and a **Communion Sunday** version that is picked automatically on the Sundays the
+  church celebrates communion (1st Sunday 10am, 2nd Sunday 8am and 5pm at Christ Church), so nobody rebuilds it each week
+- ⬜ Plan by **sermon series**: the series, the passage and the theme filled in weeks ahead, so the worship leader can choose songs
+  to fit; optionally the church's lectionary readings filled in automatically
+- ⬜ **Draft → Ready (the green light)**: the person in charge of a service or team (the roster head – team leader, worship leader or
+  Roster coordinator, as the church chooses) taps **"Send to the team"**. Only then do the chosen positions get the outline, each
+  seeing the parts that matter to them (Sound gets the full run sheet; a welcomer gets the times; the reader gets the reading)
+- ⬜ After the green light, **only the changes are sent** ("Song 3 is now in G", "Reading moved to after the sermon"), clearly marked,
+  never the whole thing again; nothing is sent for small fixes the owner chooses to keep quiet
+- ⬜ The outline appears in each person's roster turn and in the reminders (Rostering above), and as a short "This Sunday" card on
+  Home for the congregation (no private notes)
+- ⬜ A **printable order of service** (bulletin) for the congregation and a run sheet for the platform, in the service's colours
+- ⬜ **Live mode** during the service for the service leader, Sound and the tech desk: the current item highlighted, "running 4 minutes
+  over" shown kindly, one tap to move on; everyone's tablet follows along
+- ⬜ Afterwards: actual times and a short debrief note ("the mic for the reading cut out"), kept with the service for next time
+- ⬜ History: which songs, readings and preachers on which Sunday – searchable ("When did we last preach on Ruth?")
+
+**Bible readers**
+- ⬜ The reader gets their passage **as soon as the outline is green-lit** (and at least a week ahead), in the church's chosen translation,
+  with the reference, roughly how long it takes to read aloud, and where it falls in the service
+- ⬜ Help to practise: hard names with a simple pronunciation guide, and a link to hear it read (a Bible app's audio, where allowed)
+- ⬜ A "**I've practised it**" tick, seen by the service leader; a gentle reminder two days before if not ticked
+- ⬜ Licensing: show the Scripture text only where the translation's licence allows (YouVersion Platform API – check its terms, as
+  noted under Service outline); otherwise the reference with a link, as the reading plans already do
+- ⬜ The same "send what you need" idea for the **intercessor** (prayer points, notices, people on the care list who have agreed to be
+  prayed for) and the **preacher** (slides deadline, length)
+
+**Song library and ChordPro**
+- ⬜ A song library: title, writers, CCLI number, copyright line, keys, BPM, time signature, sequence (verse, chorus, bridge…),
+  arrangements, a reference recording link (YouTube/Spotify), themes and Bible references, and **"public domain"** for old hymns
+  (no CCLI needed)
+- ⬜ **ChordPro** chord charts, shown cleanly on any screen, with **transposition** to any key, capo help (play in G shapes, sounds in A),
+  and Nashville numbers or chords only / lyrics only views
+- ⬜ A **key per singer** ("Thandi sings it in A"), suggested when that singer leads the song
+- ⬜ **The church's own PDF chord sheets** uploaded per song and arrangement, kept as the church made them (no transposing of PDFs –
+  say so plainly), beside the ChordPro version if there is one
+- ⬜ Song statistics: sung 9 times this year, not sung for 6 months, new songs being learnt (so the church isn't taught too many at once)
+- ⬜ Import: from SongSelect (if the church has it – an outside cost), from ChordPro/OpenSong/OpenLP files, and from the old system
+- ⬜ Songs in **more than one language** side by side (e.g. English and isiZulu verses), for charts and for the slides
+
+**Music to the musicians, and playing from a tablet**
+- ⬜ When the outline is green-lit, each musician gets the set list with **their own part**: chord charts in the planned key for guitar
+  and keys, lead sheets or PDFs for others, lyrics only for vocalists, the reference recording, and rehearsal time and place
+- ⬜ A **music-stand view** for tablets and phones: the set in order, swipe or tap to turn pages, half-page turns, dark stage mode,
+  big text, and a **Bluetooth foot pedal** (pedals act as keyboard keys, so this works in the web app)
+- ⬜ **Notes on the music** (highlight, draw, type) kept per musician, and the worship leader's notes shown to the whole band
+- ⬜ **Band follow-along**: when the leader turns the page, everyone's tablet turns too (needs a live connection – design it so it
+  doesn't use up the free plan's 50,000 reads a day; perhaps a short-lived room only during rehearsal and the service)
+- ⬜ **Offline and light on data**: the week's music downloaded once, preferably on Wi-Fi, and playable with no signal on Sunday;
+  only changed charts fetched again
+- ⬜ **Decided (2 Dec 2026): music PDFs stay on the church's own Google Drive** (shared with the robot), not in Firestore, to spare
+  the reads and space; the app links to them and keeps the week's copies on the device. How it connects to Drive: Opus tier
+
+**Lyrics into Google Slides (and other projection software)**
+- ⬜ When the outline is ready, the GitHub robot (as for the presentation, `docs/SLIDES-AUTOPUBLISH.md`) builds a **Google Slides deck
+  for the service** in the church's Google account: lyrics split into slides by the song's sequence, readings, liturgy, notices and
+  the CCLI copyright line on each song, in the church's own template (font, background, logo)
+- ⬜ Rebuilt automatically when the outline changes; one deck per service; the tech team gets the link
+- ⬜ Two-language slides when the church chooses (e.g. English and isiZulu on the same slide)
+- ⬜ Also offer an export for **free projection software** churches already use (OpenLP, FreeShow) and a plain file for ProPresenter,
+  so a church isn't forced onto Google Slides
+- ⬜ Liturgy texts (creeds, confession, prayers) kept once and reused; check the prayer book's copyright before putting its texts in
+
+**CCLI reporting**
+- ⬜ Each church enters its CCLI licence number (and Streaming licence number, if it live-streams) in Settings
+- ⬜ Every song used is counted automatically from the services, with the kinds CCLI asks for (projected, printed, recorded, streamed)
+- ⬜ A **CCLI report** for any dates, ready to submit, and later **automatic reporting** to CCLI if CCLI allows us access (Planning
+  Center sends reports weekly; Elvanto only prepares them) – ask CCLI about their partner programme and whether it covers Africa
+- ⬜ Public-domain songs left out of the report; a warning when a song has no CCLI number
+- Note: SongSelect and the CCLI licences are the church's own outside costs, not Church & Trellis's (as said on the website)
+
+**MultiTracks, Ableton and the band's computer**
+- ⬜ Per song: BPM, time signature, sequence and key already in the library, plus a link to the song on MultiTracks.com or Loop
+  Community when the church uses them
+- ⬜ A **set-list export** the music director can load into their playback setup (song, key, BPM, sequence, in order), and a
+  printable click/cue sheet
+- ⬜ Ask MultiTracks (Playback) whether they offer a partner connection like the one they have with Planning Center; until then the
+  export and links are the honest offer
+- ⬜ Ableton: no direct plug-in planned; the set-list export (and the tempo list) is what the music director needs. Revisit if
+  churches ask
+- Left out on purpose: running backing tracks or clicks inside Church & Trellis (needs a computer app, not a church management app)
+
+**Other things that make it better**
+- ⬜ **Rehearsals** on the roster: rehearsal time and place for the band, who's coming, and the set list attached
+- ⬜ **Sound and tech**: an input list and stage plan per service, and "needs" per item (lapel mic for the reader, video clip, screen
+  off during prayer)
+- ⬜ Song and service **suggestions**: songs that fit this Sunday's passage or theme, songs not sung for a while, a balanced set
+  (one new, others well known)
+- ⬜ **Children's and youth** services on the same planner, with their own templates
+- ⬜ **Special services** (Christmas, Easter, weddings, funerals, Memorial Teas) with their own templates, and a wedding or funeral
+  outline that can be shared with the family
+- ⬜ All of it in the five languages from the start (`docs/RELEASE.md`), with "What's new", the help, the website and the brochures updated
+- Who sees what changes (outline parts per position, the green light, private notes) and file storage: Opus tier
+  (docs/architecture/MODELS.md); screens, the music-stand view and styling: Sonnet
+
+**Questions for the owner before building**
+1. Who gives the green light at Christ Church: the worship leader, the team leader, the Roster coordinator, a pastor – or any of them?
+2. Which positions should get the outline, and should each see only their own part or the whole run sheet?
+3. Which Bible translation do readers read from on Sunday?
+4. Does the church have SongSelect, and a CCLI Streaming licence for the live-streamed services?
+5. Where should the Google Slides decks live (the church's Google account?), and is there a slide template to copy?
+
 ## Phase 4 – Groups, attendance and check-in
 Groups and attendance, kids check-in on a tablet with medical alerts and leader ratios, headcounts, volunteer check-in.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:
@@ -381,9 +492,8 @@ and the brief to paste into a Fable session are in `docs/architecture/COHESION-P
 about those systems have not been checked. Listed from most to least significant for most churches. Items already planned
 elsewhere in this file are named by phase rather than repeated.
 
-1. **Service and worship planning** (extends Service outline, Phase 3): a run sheet with songs, timings, notes, media and
-   transitions; templates; live progress during the service; sharing with the worship and tech team; a song library (chord
-   charts, arrangements, lyrics, CCLI tracking and reporting – note the outside royalty cost); musicians' music-stand view.
+1. **Service and worship planning**: now planned in full in Phase 3, "Service and worship planning – being the best"
+   (noted 2 Dec 2026).
 2. **Communications** (bulk email, SMS and push are in Phase 5): newsletters, advanced segmentation, integrations such as Mailchimp.
 3. **Events, calendar and bookings** (extends Events – the rest, Phase 5): ticketing and online payment for events; several
    calendar views; fuller iCal / Google Calendar links; room and resource booking with clash detection and approval.

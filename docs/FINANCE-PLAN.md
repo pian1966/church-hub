@@ -25,6 +25,10 @@ Status: planned (19 Nov 2026), nothing built yet. Asked for by the church on 19 
 plain-language insights for boards. Its website doesn't show more than that. Church & Trellis does the same job inside the app, with
 the church's own figures and no extra subscription.)
 
+- **Already built (petty cash, 0.132.0):** the setting is `settings.financeYearStart` (month 1–12, May unless set; chosen in Petty cash
+  settings until Finances has its own screen) and `Petty.yearStart` gives the year's first day. Budget vs actual reads petty cash
+  through `Petty.spentBetween(entries, from, to)`.
+
 ## Who sees what
 - **Treasurer** – the person holding the *Treasurer* role on the Council (Leadership): sets the budget, uploads reports,
   writes notes, sees every line. (Later, if wanted: the Treasurer may name a bookkeeper to help upload.)

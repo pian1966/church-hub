@@ -62,5 +62,22 @@ console.log('The whole list');
   ok(Health.run().every(x => x.count === 0), 'no data: nothing flagged, no errors');
 }
 
+console.log('Petty cash lines');
+{
+  const Petty = require('../js/petty.js');
+  const tins = [{ id: 't', cash: 5, selfApprove: true, active: true }];
+  const es = [{ id: 'x', tin: 't', toTin: 'u', type: 'transfer', amount: 100, status: 'waiting', date: '2026-11-01', by: 'a' }];
+  const r = Health.run({ today, people: [], petty: Petty.health(tins, es, {}, today, [{ tin: 't', month: '2026-10' }]) });
+  const n = id => (r.find(x => x.id === id) || {}).count;
+  ok(!Health.run({ today }).some(x => /^petty/.test(x.id)), 'no petty cash lines unless the counts are given (switched off, or not every entry)');
+  ok(r.filter(x => /^petty/.test(x.id)).length === 12, 'twelve petty cash checks with the counts');
+  ok(n('pettyWaiting') === 1, 'a transfer waiting over a week is counted once');
+  ok(n('pettyMismatch') === 1 && n('pettySelfTins') === 1 && n('pettyNotConfirmed') === 1, 'totals that don’t match, tins with their own approval, months to confirm');
+  ok(r.find(x => x.id === 'pettyNotConfirmed').href === '#/petty/month' && r.find(x => x.id === 'pettyWaiting').href === '#/petty/waiting', 'each opens the page to put it right');
+  const order = r.map(x => ['weekly', 'fortnightly', 'monthly'].indexOf(x.cadence));
+  ok(order.every((v, i) => !i || v >= order[i - 1]), 'weekly first, then every 2 weeks, then monthly');
+  ok(Petty.yearStart({}, '2026-12-02') === '2026-05-01' && Petty.yearStart({}, '2027-04-30') === '2026-05-01' && Petty.yearStart({ financeYearStart: 1 }, '2026-12-02') === '2026-01-01', 'the financial year starts in May unless set');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll health tests passed');
 process.exit(fails ? 1 : 0);

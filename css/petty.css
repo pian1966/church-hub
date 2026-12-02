@@ -86,6 +86,31 @@ html[data-mode=dark] .pc-a.in { color: #7FD1A0; }
 
 .pc-off { color: inherit; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }   /* offline: a calm note, not an error */
 
+/* stage 3: moving cash (two ends with an arrow), the three-way own-spend switch, the tin's own-spend tag, the year's total */
+.pc-move { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin-bottom: 12px; }
+.pc-end { --c: #2F7D6B; min-width: 0; padding: 10px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--c) 16%, var(--surface)) 0, var(--surface) 80%); }
+.pc-end .field { margin: 0; }
+.pc-end select { width: 100%; min-width: 0; }
+.pc-after { margin: 6px 0 0; font-weight: 700; font-size: .9rem; }
+.pc-arrow { font-size: 1.5rem; opacity: .6; }
+@media (max-width: 520px) { .pc-move { grid-template-columns: minmax(0, 1fr); gap: 4px; } .pc-arrow { justify-self: center; transform: rotate(90deg); line-height: 1; } }
+.pc-three { margin: 0 0 10px; }
+.pc-three > b { display: block; margin-bottom: 4px; font-size: .92rem; }
+.pc-three > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+.pc-three label { position: relative; display: flex; margin: 0; cursor: pointer; }
+.pc-three input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; }
+.pc-three span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 4px 6px; border-radius: 9px; text-align: center; font-size: .85rem; font-weight: 600; line-height: 1.2; opacity: .75; }
+.pc-three input:checked + span { opacity: 1; background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.pc-three .on input:checked + span { background: #2E7D4F; color: #fff; }
+.pc-three .off input:checked + span { background: #9A4B16; color: #fff; }
+.pc-three input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pc-own { align-self: flex-start; margin: 0; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+.pc-own.yes { background: rgba(46,125,79,.20); }
+.pc-own.no { background: rgba(217,130,43,.25); }
+.pc-year { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border-left: 4px solid #2F7D6B; background: var(--surface-2); }
+.pc-year small { display: block; opacity: .7; }
+
 /* month end (stage 2): the Month end tab, counting the cash, the closed-month notes and the month summary */
 .pc-h2 { font-size: 1rem; margin: 22px 0 8px; }
 .pc-lock { display: flex; align-items: center; gap: 6px; font-weight: 600; opacity: .85; }

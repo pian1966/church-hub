@@ -3,8 +3,8 @@
 Petty cash keeps track of small amounts of church money kept in cash tins: what is in each tin, what went out, who took it and
 why. Staff record each spend with a photo of the slip; the Keeper (the church secretary to begin with) checks and approves it,
 tops the tin up and pays people back. The church switches it on in Settings → Apps (it's off until then). Members and attendees
-do not see it. At the end of each month the Keeper counts the cash and closes the month, and a second person confirms it. Moving cash
-between tins is not part of the app yet.
+do not see it. At the end of each month the Keeper counts the cash and closes the month, and a second person confirms it. Cash can also be moved
+from one tin to another.
 
 ## How do I record a spend?
 For: Administrators, Pastors, Roster coordinators, Children's ministry
@@ -40,8 +40,8 @@ Also asked: Who approves my spend?
 By default someone else always approves a spend, so one person never signs off their own money. An Administrator or the Rector
 can switch on **People may approve their own spends** in **Petty cash settings** – then a spend within the second-approver
 amount can be approved by the person who made it. Over that amount, someone else must always approve as well. A tin can also have
-its own choice under **Own spends, tin by tin** (**Allowed on this tin** or **Not allowed on this tin**); a tin set to **As the
-church's setting** follows the switch above.
+its own choice under **Own spends, tin by tin** (**Allowed** or **Not allowed**); a tin set to **Church's setting** follows
+the switch above. A tin that differs from the church says **Own spends allowed** or **Own spends not allowed** on its card.
 
 ## Why does a spend need a second approver?
 For: Administrators, Pastors, Roster coordinators, Children's ministry
@@ -90,15 +90,18 @@ Also asked: Petty cash settings. Own spends switch. Own spends for one tin.
 
 Tap **More** → **Petty cash settings…** (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
 it is the church secretary), write the amount over which a second approver is needed, and choose whether people may approve their
-own spends. Under **Own spends, tin by tin**, each tin can follow that choice (**As the church's setting**), or be **Allowed on this
-tin** or **Not allowed on this tin** – for example, allowed only on the Rector's personal tin. Every change is written in the audit log.
+own spends. Under **Own spends, tin by tin**, each tin can follow that choice (**Church's setting**), or be **Allowed** or
+**Not allowed** – for example, allowed only on the Rector's personal tin. Administrators also choose the month **The financial year starts in** (May to begin with). Every change is written in the
+audit log.
 
 ## How do I move cash from one tin to another?
 For: Keepers, Administrators, Council members
 Also asked: Transfer. Move money between tins. One tin has too much cash.
 
 Tap **More** → **Move cash between tins…** (Keepers and Administrators). Choose the tin it comes **From** and the tin it goes **To**,
-write the amount and **Why is the cash moving?**, and tap **Send for approval**. Nothing changes yet: it waits on **Waiting for
+write the amount and **Why is the cash moving?**, and tap **Send for approval**. The window shows what each tin holds, what it will
+hold afterwards, and says when a second approver will be needed. In the lists a transfer shows **⇄** and the two tins; on a month
+summary it shows **+** into that tin and **−** out of it. Nothing changes yet: it waits on **Waiting for
 approval** as **Cash moved to …**. Someone other than the person who recorded it approves it – another Keeper or an Administrator,
 and over the second-approver amount also an Administrator or a Council member. Once it is approved both tins change together; then
 move the cash itself. A transfer waiting can be voided with a reason; once approved it can't be – move the cash back with another
@@ -146,6 +149,28 @@ Also asked: Month summary. Print the petty cash. Export to a spreadsheet.
 Open **Petty cash** → **Month end**, then tap a closed month. The summary shows the opening cash, top-ups, spending, the count and who
 confirmed it, with every entry in the month. Tap **Print** (or **More** → **Print**) for a page you can print or save as a PDF, or
 **More** → **Download as a spreadsheet** for a file you can open in a spreadsheet program.
+
+## What does "running low" on my To do list mean?
+For: Keepers, Administrators
+Also asked: Low tin. Tin is empty. Time to top up.
+
+When a tin holds less than its low amount (set under **More** → **Tins…**), its card says **Running low** and Keepers and
+Administrators see **1 tin is running low** under **To do** on Home. Top the tin up and it goes away.
+
+## What are the petty cash lines in Church health tests?
+For: Administrators
+Also asked: Church health. Waiting more than a week. Slip lost count.
+
+When Petty cash is switched on, the **Church health tests** card on an Administrator's Home also counts things such as entries
+waiting more than a week, money not yet paid back, slips still to come, possible split spends and months not closed or confirmed.
+It shows counts only, never names. Tap a line to open the page.
+
+## How much petty cash have we spent this financial year?
+For: Keepers, Administrators, Council members
+Also asked: Year to date. Finance total.
+
+Open **Petty cash** → **Month end** and tap a closed month. Its summary shows **Petty cash this financial year**: what was spent
+from all tins since the financial year started. Moving cash between tins is not counted.
 
 ## Who can see petty cash?
 For: Everyone

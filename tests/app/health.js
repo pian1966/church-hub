@@ -26,4 +26,17 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('main h1');
   check(!(await s.page.$('#health-card')), 'a Pastor does not see the Church health card');
   await finish(s);
+
+  // Petty cash lines: only once it is switched on
+  s = await session('linda.pillay@example.com', seedDocs()); await s.go('home'); await s.page.waitForSelector('#health-card');
+  check(!/petty cash/i.test(await s.page.textContent('#health-card')), 'with Petty cash off, the card says nothing about it');
+  await finish(s);
+  seed = seedDocs(); seed['settings/church'].modules.petty = true;
+  s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card a[href="#/petty/spends"]');
+  card = await s.page.textContent('#health-card');
+  check(/1 petty cash spend still needs its slip/.test(card), 'with Petty cash on, the card counts what needs a look');
+  check(!/Craft supplies|office tin|Grace/i.test(card), '… counts only, no names of people, tins or spends');
+  await s.page.click('#health-card a[href="#/petty/spends"]'); await s.settle();
+  check(/All spends/.test(await s.text()), '… and the line opens the page');
+  await finish(s);
 };

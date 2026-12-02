@@ -6,7 +6,8 @@
  * for people (an Administrator is looking at it, and may open anyone anyway).
  *
  * run(data) → [{ id, cadence: 'weekly' | 'fortnightly' | 'monthly', count, first, href }], in the order they are shown.
- *   data = { today: 'YYYY-MM-DD', people, services, assignments, careGroups, retentionMonths, addressMismatches (a number), location }
+ *   data = { today: 'YYYY-MM-DD', people, services, assignments, careGroups, retentionMonths, addressMismatches (a number), location,
+ *            petty (the counts from Petty.health, only when Petty cash is on and every entry is here; no petty lines without it) }
  *
  *   rosterGone   (weekly)      turns in the next 3 weeks held by someone who has left, has died or is no longer on the records
  *   location     (weekly)      the church has not given where it is (Settings → General), or has kept it from other churches for 90 days
@@ -17,6 +18,10 @@
  *   unreachable  (fortnightly) active adults with no email address and no mobile number
  *   noLeader     (fortnightly) Care Groups and Midweek Groups with no leader
  *   retention    (monthly)     people who left longer ago than the retention period and are waiting under Privacy → Retention
+ *   petty…       with d.petty: weekly – waiting over a week (transfers are already inside Petty's waitingLong), money owed over a week,
+ *                              slips to add, a tin's total not matching its entries; every 2 weeks – possible split spends, lost slips,
+ *                              own approvals, tins allowing own approval, count differences waiting; monthly – months to close or
+ *                              confirm, approved count differences
  */
 var Health = (function () {
   'use strict';
@@ -81,10 +86,16 @@ var Health = (function () {
     put('rosterGone', 'weekly', rosterGone(d), '#/rosters');
     put('addresses', 'weekly', +d.addressMismatches || 0, '#/people/families/spouse-addresses');
     put('location', 'weekly', d.location === 'missing' || d.location === 'review' ? 1 : 0, '#/settings/general'); out[out.length - 1].kind = d.location || '';
+    var petty = function (cadence, rows) { if (d.petty) rows.forEach(function (r) { put(r[0], cadence, +d.petty[r[1]] || 0, r[2]); }); };
+    petty('weekly', [['pettyWaiting', 'waitingLong', '#/petty/waiting'], ['pettyOwed', 'owedLong', '#/petty/spends'],
+      ['pettySlips', 'slipToAdd', '#/petty/spends'], ['pettyMismatch', 'mismatched', '#/petty']]);
     put('marriage', 'fortnightly', marriage(d), '#/people');
     put('unreachable', 'fortnightly', unreachable(d), '#/people');
     put('noLeader', 'fortnightly', noLeader(d), '#/groups');
+    petty('fortnightly', [['pettySplits', 'splits', '#/petty/spends'], ['pettyLost', 'slipLost', '#/petty/spends'], ['pettyOwn', 'ownApprovals', '#/petty/spends'],
+      ['pettySelfTins', 'selfOnTins', '#/petty'], ['pettyAdjustWaiting', 'adjustWaiting', '#/petty/waiting']]);
     put('retention', 'monthly', retention(d), '#/privacy/retention');
+    petty('monthly', [['pettyNotClosed', 'notClosed', '#/petty/month'], ['pettyNotConfirmed', 'notConfirmed', '#/petty/month'], ['pettyAdjusted', 'adjustments', '#/petty/month']]);
     return out;
   }
 

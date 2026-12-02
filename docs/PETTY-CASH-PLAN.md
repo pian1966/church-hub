@@ -253,3 +253,16 @@ Choices made while building:
   a week) and `selfOnTins` (tins allowed own approval while the church's setting is off).
 - **Not yet (Sonnet, `docs/architecture/handover/petty-cash-sonnet.md` "Stage 3: what is left for Sonnet"):** the Church health lines on
   the Home card, the Finance line, the low-balance nudge, Messages for transfers, and polish of the transfer and per-tin screens.
+
+## Built so far (stage 3, screens – 2 Dec 2026, Sonnet, 0.132.0)
+- **Church health lines** on the Administrator's Home from `Petty.health`, only when Petty cash is on and the entries have arrived
+  (`js/health-ui.js` `pettyCounts`). Counts only. The weekly "waiting" line uses `waitingLong` alone, which already includes
+  transfers (adding `transfersWaitingLong` would count them twice). "Totals don't match" is not judged while offline or while a
+  spend waits to be sent.
+- **Finance line** on the month summary: spent from all tins this financial year (`Petty.yearStart`, `Petty.spentBetween`);
+  `settings.financeYearStart` (month 1–12, May unless set), chosen by Administrators in Petty cash settings.
+- **Low-balance nudge:** a To do for Keepers and Administrators, marked priority (Home shows only eight). No Messages.
+- **Polish:** Move cash dialog (two tins with an arrow, never the same twice, what each holds afterwards, second-approver note);
+  ⇄ and "From → To" in lists, + / − on a tin's month summary and print, *Moved in / Moved out* on paper; transfers under their own
+  heading on Waiting for approval; a three-way switch per tin and a tag on tins that differ from the church.
+

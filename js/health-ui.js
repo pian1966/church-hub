@@ -9,13 +9,23 @@
   var CADENCE = { weekly: 'Weekly', fortnightly: 'Every 2 weeks', monthly: 'Monthly' };
   var memo = { v: null, value: null };
 
+  /** Petty cash counts – only when it is switched on, for someone who has every entry (the card is the Administrator's), and once
+   *  the entries have arrived. A total can't be checked while offline or while a spend is still waiting to be sent. */
+  function pettyCounts() {
+    if (!H.isOn('petty') || !H.can('*') || S.preview()) return null;
+    var tins = S.list('pettyTins'), es = S.list('pettyEntries');
+    if (!es.length && tins.some(function (t) { return t.lastEntry; })) return null;
+    var counts = Petty.health(tins, es, S.settings(), H.today(), S.list('pettyMonths'));
+    if (S.offline() || tins.some(function (t) { return S.pettyPending(t.id); })) counts.mismatched = 0;
+    return counts;
+  }
   function results() {
     var v = S.version ? S.version() : '';
     if (memo.value && memo.v === v) return memo.value;
     var adr = 0; try { adr = window.PeopleParts ? PeopleParts.addressMismatches().length : 0; } catch (e) { adr = 0; }
     var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'),
       careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr,
-      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '' });
+      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts() });
     memo = { v: v, value: value }; return value;
   }
   /** The words of one check that has something to look at. */
@@ -28,6 +38,18 @@
       marriage: function () { return TN('{n} person has marriage records that don’t agree', '{n} people have marriage records that don’t agree', n); },
       unreachable: function () { return TN('{n} adult has no email address or mobile number', '{n} adults have no email address or mobile number', n); },
       noLeader: function () { return TN('{n} group has no leader', '{n} groups have no leader', n); },
+      pettyWaiting: function () { return TN("{n} petty cash entry has waited more than a week for approval", "{n} petty cash entries have waited more than a week for approval", n); },
+      pettyOwed: function () { return TN("{n} petty cash spend has waited more than a week to be paid back", "{n} petty cash spends have waited more than a week to be paid back", n); },
+      pettySlips: function () { return TN("{n} petty cash spend still needs its slip", "{n} petty cash spends still need their slips", n); },
+      pettyMismatch: function () { return TN("{n} petty cash tin’s total doesn’t match its entries – please tell the developer", "{n} petty cash tins’ totals don’t match their entries – please tell the developer", n); },
+      pettySplits: function () { return TN("{n} group of petty cash spends may be one big spend split up", "{n} groups of petty cash spends may be big spends split up", n); },
+      pettyLost: function () { return TN("{n} petty cash spend is marked as slip lost", "{n} petty cash spends are marked as slip lost", n); },
+      pettyOwn: function () { return TN("{n} petty cash spend was approved by the person who spent it", "{n} petty cash spends were approved by the people who spent them", n); },
+      pettySelfTins: function () { return TN("{n} tin allows own approval although the church’s setting is off (More → Petty cash settings…)", "{n} tins allow own approval although the church’s setting is off (More → Petty cash settings…)", n); },
+      pettyAdjustWaiting: function () { return TN("{n} cash count difference is waiting for approval", "{n} cash count differences are waiting for approval", n); },
+      pettyNotClosed: function () { return TN("{n} petty cash tin has a month still to close", "{n} petty cash tins have a month still to close", n); },
+      pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
+      pettyAdjusted: function () { return TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n); },
       retention: function () { return TN('{n} person who left is due for review under Privacy', '{n} people who left are due for review under Privacy', n); }
     }[c.id]();
   }

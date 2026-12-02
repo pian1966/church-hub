@@ -495,8 +495,14 @@ await t('leave requests: Administrators see all; staff only their own (sick leav
   await can(read(db.admin, 'leaveRequests/L2')); await cannot(read(db.rosters, 'leaveRequests/L2')); await can(read(db.rosters, 'leaveRequests/L1'));
   await cannot(list(db.rosters.collection('leaveRequests'))); await can(list(db.rosters.collection('leaveRequests').where('staffId', '==', 'p05')));
 });
-await t('everyone sees approved dates away, without the type or reason', async () => {
-  for (const r of roles) await can(read(db[r], 'away/L2'));
+await t('approved dates away (no type or reason): the person, staff and the church\u2019s employees – not other members', async () => {
+  for (const r of ['admin', 'pastor', 'kids', 'rosters']) await can(read(db[r], 'away/L2'));
+  await cannot(read(db.member, 'away/L2')); await cannot(read(db.attendee, 'away/L2')); await cannot(list(db.member.collection('away')));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('away/L14').set({ personId: 'p14', from: '2027-01-08', to: '2027-01-08' }); });
+  await can(read(db.member, 'away/L14')); await can(list(db.member.collection('away').where('personId', '==', 'p14')));   // their own
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: { category: 'Admin', start: '2020-02-01' } }); });
+  await can(read(db.member, 'away/L2')); await can(list(db.member.collection('away')));                                  // an employee sees who's away
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: firebase.firestore.FieldValue.delete() }); await ctx.firestore().doc('away/L14').delete(); });
   await cannot(db.member.doc('away/X').set({ personId: 'p14', from: '2027-01-01', to: '2027-01-01', type: 'SL' }));
 });
 await t('staff request leave for themselves as waiting; only Administrators approve', async () => {
@@ -822,6 +828,10 @@ await t('archive: only Administrators and Council members add, change and delete
   const r = o => Object.assign({ title: 'New', cat: 'other', date: '2026-11-10', note: '', access: 'office', bodyId: '', aboutId: '', aboutName: '', shownTo: '', link: 'https://example.org/x', by: 'x' }, o);
   await can(db.admin.doc('archive/n1').set(r({}))); await can(db.member.doc('archive/n2').set(r({ access: 'body', bodyId: 'lb1' })));
   await can(db.member.doc('archive/n5').set(r({ access: 'all' }))); await can(db.member.doc('archive/n5').delete());
+  // a record shown on the membership form: Council members can't delete it or change its file (Administrators can)
+  await can(db.admin.doc('archive/n6').set(r({ access: 'all', displayOnApplication: true }))); await can(db.admin.doc('archive/n6/parts/0').set({ data: 'AAAA' }));
+  await cannot(db.member.doc('archive/n6').delete()); await cannot(db.member.doc('archive/n6/parts/0').delete()); await cannot(db.member.doc('archive/n6/parts/0').set({ data: 'BBBB' }));
+  await can(db.admin.doc('archive/n6/parts/0').delete()); await can(db.admin.doc('archive/n6').delete());
   await can(db.admin.doc('archive/n3').set(r({ access: 'private', aboutId: 'p05', shownTo: 'p05' })));
   await cannot(db.pastor.doc('archive/n4').set(r({}))); await cannot(db.rosters.doc('archive/n4').set(r({})));
   await can(db.member.doc('archive/ar1').update({ title: 'Updated by Council' })); await cannot(db.rosters.doc('archive/ar2').update({ access: 'all' }));
@@ -895,6 +905,11 @@ await t('library: members reserve one copy atomically; librarians approve or rej
   }));
   await can(read(db.member, 'loans/claim1')); await can(read(db.rosters, 'loans/claim1')); await cannot(read(standardMember, 'loans/claim1'));
   await cannot(db.member.doc('loans/claim2').set(Object.assign({}, pending, { bookId: 'claim1' })));
+  await cannot(db.member.runTransaction(async tx => {   // a note of a sensible size
+    const ref = db.member.doc('books/claim2'), snap = await tx.get(ref);
+    tx.set(db.member.doc('loans/claimN'), Object.assign({}, pending, { bookId: 'claim2', note: 'x'.repeat(400) }));
+    tx.update(ref, { out: snap.data().out + 1, lastClaimId: 'claimN' });
+  }));
   await cannot(db.member.runTransaction(async tx => {
     const ref = db.member.doc('books/claim1'), snap = await tx.get(ref);
     tx.set(db.member.doc('loans/claim2'), Object.assign({}, pending, { bookId: 'claim1' }));
@@ -1031,6 +1046,8 @@ await t('…but can’t change what Pastors can do, or give Administrator or Pas
   await cannot(andile.doc('roles/new2@example.com').set({ role: 'member', personId: 'p98', can: ['settings'] }));
   await cannot(andile.doc('roles/linda@example.com').delete());
   await can(andile.doc('roles/new2@example.com').set({ role: 'rosters', personId: 'p98', name: 'New' }));
+  await cannot(andile.doc('roles/new3@example.com').set({ role: 'member', personId: 'p02' }));               // never linked to a Pastor's own record
+  await cannot(andile.doc('roles/new3@example.com').set({ role: 'member', personId: 'p14', also: ['p02'] }));
   await can(andile.doc('roles/new2@example.com').delete());
   await cannot(read(andile, 'medical/p12'));                                                        // medical notes stay with Children's ministry
 });
@@ -1308,7 +1325,8 @@ await t('Community board: reports, renewing, sorted and taking down', async () =
   await can(db.member.doc('board/b1').update({ renews: 1, endsAt: NOW + 30 * DAY, updatedAt: 'r' }));
   await cannot(db.member.doc('board/b1').update({ renews: 2, endsAt: NOW + 300 * DAY, updatedAt: 'r' }));
   await cannot(db.member.doc('board/b1').update({ title: 'Changed while live', updatedAt: 'r' }));     // a change goes back to the keepers
-  await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], updatedAt: 'r' }));
+  await cannot(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], updatedAt: 'r' }));   // the earlier approval would stay on it
+  await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], by: '', decidedAt: 0, note: '', updatedAt: 'r' }));
   await can(db.admin.doc('board/b1').update({ status: 'live', by: 'Linda', decidedAt: NOW, endsAt: NOW + 30 * DAY, updatedAt: 'y' }));
   await can(db.member.doc('board/b1').update({ status: 'done', doneAt: NOW, updatedAt: 'd' }));
   await can(db.member.doc('board/b8').set(notice({ title: 'Lift to church' })));

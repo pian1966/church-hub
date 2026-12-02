@@ -59,6 +59,18 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); check((docs['board/bn4'].reports || []).join() === 'p05', 'a report reaches the keepers');
   await finish(s);
 
+  // Tim edits his live notice: it goes back to a keeper with no earlier approval left on it
+  s = await session('tim.jacobs@example.com', Object.assign({}, seed, { 'board/bn1': Object.assign({}, seed['board/bn1'], { status: 'live', by: 'Thandi', decidedAt: Date.now() - 1000 }) }));
+  await s.page.waitForSelector('main h1');
+  const back = await s.page.evaluate(async () => {
+    const ref = firebase.firestore().doc('board/bn1'), cur = (await ref.get()).data(), r = p => p.then(() => 'saved', e => e.code);
+    const edit = Object.assign({}, cur, { status: 'waiting', title: 'Plumber needed (edited)', reports: [], endsAt: Date.now() + 86400000 });
+    const out = [await r(ref.set(edit)), await r(ref.set(Object.assign({}, edit, { by: '', decidedAt: 0, note: '' })))];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(back === 'permission-denied,saved', 'an edited notice goes back to a keeper without the earlier approval on it');
+  await finish(s);
+
   // Linda (Administrator) chooses the keepers; an attendee never sees either part
   s = await session('linda.pillay@example.com', seed);
   await s.go('board'); await s.page.click('details.menu summary'); await s.page.click('[data-act="board:keepers"]'); await s.page.waitForSelector('#cm-keeper-list');

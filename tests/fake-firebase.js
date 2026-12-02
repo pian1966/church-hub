@@ -100,6 +100,8 @@
   function pendingLibraryLoan(d, c) {
     return !!d && d.status === 'pending' && d.back === '' && d.visitor === false && typeof d.personId === 'string' && isMe(c, d.personId) &&
       typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 100 && typeof d.mobile === 'string' && d.mobile.length >= 7 && d.mobile.length <= 30 &&
+      ['note', 'title'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 300); }) &&
+      ['out', 'due'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 40); }) &&
       Object.keys(d).every(function (k) { return ['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt'].indexOf(k) >= 0; });
   }
   /** Community board and Marketplace (firestore.rules communityPerson, keepsPart, okCommunity, changesItem). */
@@ -129,7 +131,7 @@
         if (op === 'create') return communityPerson(c) && isMe(c, a.personId) && okCommunity(p, a) && a.status === 'waiting' && in31(a.endsAt) && !a.note && !(a.renews || 0) && !(a.reports || []).length;
         if (!okCommunity(p, a)) return false;
         var poster = is(c, ANY) && isMe(c, b.personId) && a.personId === b.personId && (
-          (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length)
+          (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length && !a.by && !a.decidedAt)
           || (b.status === 'live' && a.status === 'done' && onlyChanges(b, a, ['status', 'doneAt', 'updatedAt']))
           || (b.status === 'live' && onlyChanges(b, a, ['endsAt', 'renews', 'updatedAt']) && (a.renews || 0) === (b.renews || 0) + 1 && in31(a.endsAt))
           || (p === 'market' && b.status === 'live' && onlyChanges(b, a, ['price', 'updatedAt']) && (a.price || 0) < (b.price || 0)));
@@ -442,7 +444,9 @@
         if (op === 'update' && may(c, 'leave') && onlyChanges(b, a, ['standInFrom', 'standInTo'])) return true;   // the stand-in approver's dates
         if (!may(c, 'access')) return false;
         if (op === 'delete') return smallRoles(b);
-        return (op === 'create' || smallRoles(b)) && smallRoles(a) && okRoles(a) && onlyKeys(a, ['role', 'personId', 'name', 'roles', 'also', 'people']);
+        var notLeader = function (pid) { var p = (after || docs)['people/' + pid]; return !p || ['admin', 'pastor'].indexOf(p.appRole || '') < 0; };   // firestore.rules linksOk
+        return (op === 'create' || smallRoles(b)) && smallRoles(a) && okRoles(a) && onlyKeys(a, ['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && notLeader(a.personId || '') && (a.also || []).every(notLeader);
       } },
     settings: { read: function (c, id, d) { return (is(c, ['admin']) || ((is(c, ANY) || c.robot) && !(d && Object.prototype.hasOwnProperty.call(d, 'brochures')))); },
       write: function (c, op, id, b, a) { return is(c, ['admin']) ? op === 'delete' || !Object.prototype.hasOwnProperty.call(a || {}, 'brochures') : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a))
@@ -603,7 +607,10 @@
       } },
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) { return rosterer(c) || mine(c, op === 'delete' ? b.personId : a.personId); } },
-    away: { read: function (c) { return is(c, ANY); },
+    away: { read: function (c, id, d) {   // the person, staff, leave approvers and the church's employees (firestore.rules employee())
+        var det = docs['details/' + (c.ids || [])[0]];
+        return is(c, STAFF) || may(c, 'leave') || !!c.standIn || (!!d && mine(c, d.personId))
+          || (is(c, ANY) && !!det && !!det.staff && typeof det.staff === 'object' && !Array.isArray(det.staff)); },
       write: function (c, op, id, b, a) { return may(c, 'leave') || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
     leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return may(c, 'leave'); } },
     leaveRequests: { read: function (c, id, d) { return may(c, 'leave') || c.standIn || (!!d && mine(c, d.staffId)); },
@@ -707,14 +714,15 @@
         if (!is(c, ['admin']) && !councilMember(c)) return false;
         // Council members only manage records they may see, and can't turn one into something they couldn't see
         if (!is(c, ['admin']) && ((b && !seesRecord(c, b)) || (op !== 'delete' && !seesRecord(c, a)))) return false;
-        return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private'].indexOf(a.access) >= 0
+        if (op === 'delete') return is(c, ['admin']) || !b.displayOnApplication;   // deleting follows editing
+        return (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private'].indexOf(a.access) >= 0
           && (a.access === 'body') === !!(a.bodyId || '') && (!(a.shownTo || '') || a.shownTo === (a.aboutId || ''))
           && typeof (a.displayOnApplication || false) === 'boolean'
           && (is(c, ['admin']) || (op === 'create' ? !a.displayOnApplication : !!a.displayOnApplication === !!(b.displayOnApplication || false))));
       } },
     'archive/parts': { read: function (c, n, d, id) { return seesRecord(c, docs['archive/' + id]); },   // a missing record fails
       write: function (c, op, n, b, a, id) {
-        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || seesRecord(c, rec)));
+        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || (seesRecord(c, rec) && !rec.displayOnApplication)));
         return manages && (op === 'delete' || (onlyKeys(a, ['data']) && typeof a.data === 'string' && a.data.length <= 950000));
       } },
     applicationDocuments: { read: function (c) { return is(c, ANY); },

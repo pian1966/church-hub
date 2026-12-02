@@ -134,3 +134,15 @@ Opus. The same goes for Messages about transfers ("waiting for your approval") a
   "Own spends allowed" / "Own spends not allowed" where the tin differs from the church.
 - Help (`docs/help/petty-cash.md`): keep the answers "How do I move cash from one tin to another?" and "Why can't I approve my own
   spend?" true to whatever the screens say.
+
+## Done by Sonnet (0.132.0) and left for Opus
+Items 1, 2 and 4 are built; item 3 as a To do only.
+1. **Messages** about a low tin, transfers waiting for approval, and spends approved, sent back or paid back: not built. Check
+   whether the messages rule lets each sender write to each recipient, and whether a new `kind` or `about: 'petty'` is needed.
+2. **`Petty.health` `notClosed`** counts a tin whose only entries are in the current month and has never been closed, though there
+   is nothing to close yet (`Petty.closable` gives no month for it). Please make the count use the same test.
+3. **`waitingLong` includes transfers** (and adjustments), so the "add `transfersWaitingLong`" note above would count them twice.
+   The card uses `waitingLong` alone.
+4. **Counts that never clear:** `slipLost`, `ownApprovals`, `splits` and `adjustments` cover all time, so once one happens its line
+   stays on the card. Decide a window (for example the current financial year).
+

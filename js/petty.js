@@ -392,6 +392,13 @@ var Petty = (function () {
     return o;
   }
 
+  /** The first day of the financial year `today` falls in. settings.financeYearStart: the month it starts in, 1–12 (May unless set). */
+  function yearStart(settings, today) {
+    var m = st(settings).financeYearStart; m = typeof m === 'number' && m >= 1 && m <= 12 ? Math.floor(m) : 5;
+    var y = +String(today).slice(0, 4); if (+String(today).slice(5, 7) < m) y--;
+    return y + '-' + (m < 10 ? '0' : '') + m + '-01';
+  }
+
   /* ---------- Church health (counts only, never names) ---------- */
   function daysBetween(a, b) { return Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 86400000); }
   /** Several spends by the same person on the same tin within 2 days that together go over the level, though none does alone. */
@@ -442,7 +449,7 @@ var Petty = (function () {
     newSpend: newSpend, newTopUp: newTopUp, cashOut: cashOut, submit: submit, approve: approve, sendBack: sendBack, lostSlip: lostSlip,
     reimburse: reimburse, voidEntry: voidEntry, tinMove: tinMove, newTransfer: newTransfer, transferMove: transferMove, mayApproveTransfer: mayApproveTransfer,
     monthOf: monthOf, monthBefore: monthBefore, monthAfter: monthAfter, monthId: monthId, isOpen: isOpen, closable: closable, unfinished: unfinished,
-    monthSummary: monthSummary, closeMonth: closeMonth, confirmMonth: confirmMonth, spentBetween: spentBetween,
+    monthSummary: monthSummary, closeMonth: closeMonth, confirmMonth: confirmMonth, spentBetween: spentBetween, yearStart: yearStart,
     splitSpends: splitSpends, health: health };
 })();
 if (typeof module !== 'undefined') module.exports = Petty;

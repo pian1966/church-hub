@@ -251,5 +251,18 @@ I18n.rows([
     ["Say why the cash is moving.", "Sê hoekom die kontant geskuif word.", "Sho ukuthi kungani imali idluliselwa.", "Yitsho ukuba kutheni imali idluliselwa."],
     ["An approved transfer can’t be voided: move the cash back with another transfer.", "’n Goedgekeurde skuif kan nie ongeldig gemaak word nie: skuif die kontant terug met nog ’n skuif.", "Ukudluliselwa okuvunyiwe akunakuhlakazwa: buyisela imali ngokunye ukudlulisela.", "Ukudluliselwa okuvunyiweyo akunakurhoxiswa: buyisela imali ngokunye ukudlulisela."],
     ["Only an Administrator or the Rector can change this.", "Net ’n Administrateur of die Rektor kan dit verander.", "UMlawuli noma uMfundisi kuphela ongakushintsha lokhu.", "UMlawuli okanye uMfundisi kuphela onokukutshintsha oku."],
-    ["Choose on, off or the church’s setting.", "Kies aan, af of die kerk se instelling.", "Khetha okuvuliwe, okuvaliwe noma isilungiselelo sebandla.", "Khetha ivuliwe, ivaliwe okanye useto lwecawa."]
+    ["Choose on, off or the church’s setting.", "Kies aan, af of die kerk se instelling.", "Khetha okuvuliwe, okuvaliwe noma isilungiselelo sebandla.", "Khetha ivuliwe, ivaliwe okanye useto lwecawa."],
+    ["Own spends allowed", "Eie uitgawes toegelaat", "Izindleko zakho zivunyelwe", "Iindleko zakho zivumelekile"],
+    ["Own spends not allowed", "Eie uitgawes nie toegelaat nie", "Izindleko zakho azivunyelwe", "Iindleko zakho azivumelekanga"],
+    ["Transfers between tins", "Skuiwe tussen blikke", "Ukudlulisela phakathi kwamathini", "Ukudlulisela phakathi kweetoti"],
+    ["Petty cash this financial year: {amount}", "Kleinkas hierdie finansiële jaar: {amount}", "Imali encane kulo nyaka wezimali: {amount}", "Imali encinci kulo nyaka-mali: {amount}"],
+    ["Spent from all tins since {date}.", "Uit alle blikke bestee sedert {date}.", "Okuchithwe emathinini wonke kusukela ngo-{date}.", "Okuchithwe kuzo zonke iitoti ukususela nge-{date}."],
+    ["After: {amount}", "Daarna: {amount}", "Ngemuva: {amount}", "Emva: {amount}"],
+    ["Now: {amount}", "Nou: {amount}", "Manje: {amount}", "Ngoku: {amount}"],
+    ["Church’s setting", "Kerk se instelling", "Esebandla", "Olwecawa"],
+    ["Allowed", "Toegelaat", "Kuvunyelwe", "Kuvumelekile"],
+    ["Not allowed", "Nie toegelaat nie", "Akuvunyelwe", "Akuvumelekanga"],
+    ["The financial year starts in", "Die finansiële jaar begin in", "Unyaka wezimali uqala ngo", "Unyaka-mali uqala nge"],
+    ["{n} tin is running low", "{n} blik raak min", "Ithini elingu-{n} liphelelwa yimali", "Itoti e-{n} iphelelwa yimali"],
+    ["{n} tins are running low", "{n} blikke raak min", "Amathini angu-{n} aphelelwa yimali", "Iitoti ezi-{n} ziphelelwa yimali"]
 ]);

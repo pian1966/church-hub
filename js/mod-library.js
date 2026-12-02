@@ -264,10 +264,10 @@
       }).join('') + '</div></div>' +
       '<div class="two lib-filters">' +
       '<label class="field">' + T('Media type') + '<select id="lib-filter-kind"><option value="">' + T('Media type') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="field">' + T('Title') + '<input id="lib-filter-title" type="search" value="' + esc(filters.title) + '" autocomplete="off"></label>' +
-      '<label class="field">' + T('Author') + '<input id="lib-filter-author" type="search" value="' + esc(filters.author) + '" autocomplete="off"></label>' +
-      '<label class="field">' + T('Category') + '<input id="lib-filter-cat" type="search" value="' + esc(filters.cat) + '" autocomplete="off"></label>' +
-      '<label class="field">' + T('Subcategory') + '<input id="lib-filter-subcat" type="search" value="' + esc(filters.subcat) + '" autocomplete="off"></label>' +
+      '<label class="field">' + T('Title') + filterSelect('title', items) + '</label>' +
+      '<label class="field">' + T('Author') + filterSelect('author', items) + '</label>' +
+      '<label class="field">' + T('Category') + filterSelect('cat', items) + '</label>' +
+      '<label class="field">' + T('Subcategory') + filterSelect('subcat', items) + '</label>' +
       (edit ? '<label class="field">' + T('Borrower') + '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off"></label>' +
         '<datalist id="lib-borrowers"><option value="' + esc(T('All Borrowers')) + '"></option>' + borrowers.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist>' +
         '<label class="field">' + T('Borrowed on') + '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '"></label>' : '') +
@@ -282,14 +282,26 @@
         return '<div class="item"><span class="grow"><b data-own-words>' + esc(l.title) + '</b>' + (l.lost ? ' <span class="tag bad">' + T('Lost') + '</span>' : '') + '<small>' + who(l) + ' · ' + esc(H.fmt(l.out, true) + ' – ' + H.fmt(l.back, true)) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small></span>' + rowMenu(l.title, [purgeButton('loan', l.id)]) + '</div>'; }).join('') +
         '</div><p class="hint">' + T('Returned loans are removed after a year.') + '</p></details>' : '') + '</section>';
   }
+  /** A filter's drop-down: every value the listed items have, once each (findables() in js/app.js narrows it as you type). */
+  function filterSelect(key, items) {
+    var seen = Object.create(null), chosen = filters[key];
+    items.concat(chosen ? [{ title: chosen, author: chosen, cat: chosen, subcat: chosen }] : []).forEach(function (b) {
+      var v = String(b[key] || '').trim();
+      if (v && !seen[v.toLowerCase()]) seen[v.toLowerCase()] = v;
+    });
+    var values = Object.keys(seen).map(function (k) { return seen[k]; }).sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
+    return '<select id="lib-filter-' + key + '"><option value="">' + T('All') + '</option>' + values.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (v.toLowerCase() === String(chosen).toLowerCase() ? ' selected' : '') + ' data-own-words>' + esc(v) + '</option>';
+    }).join('') + '</select>';
+  }
   function applySearch() {
     var shown = 0, borrower = borrowerQuery(), borrowed = String(filters.borrowed || '');
     function matches(row) {
       return (!filters.kind || row.dataset.kind === filters.kind) &&
-        (!filters.title || row.dataset.title.toLowerCase().indexOf(filters.title.trim().toLowerCase()) >= 0) &&
-        (!filters.author || row.dataset.author.toLowerCase().indexOf(filters.author.trim().toLowerCase()) >= 0) &&
-        (!filters.cat || row.dataset.category.toLowerCase().indexOf(filters.cat.trim().toLowerCase()) >= 0) &&
-        (!filters.subcat || row.dataset.subcategory.toLowerCase().indexOf(filters.subcat.trim().toLowerCase()) >= 0) &&
+        (!filters.title || row.dataset.title.trim().toLowerCase() === filters.title.toLowerCase()) &&
+        (!filters.author || row.dataset.author.trim().toLowerCase() === filters.author.toLowerCase()) &&
+        (!filters.cat || row.dataset.category.trim().toLowerCase() === filters.cat.toLowerCase()) &&
+        (!filters.subcat || row.dataset.subcategory.trim().toLowerCase() === filters.subcat.toLowerCase()) &&
         (!borrower || row.dataset.borrower.indexOf(borrower) >= 0) &&
         (!borrowed || row.dataset.borrowed.split(/\s+/).indexOf(borrowed) >= 0);
     }

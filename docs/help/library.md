@@ -23,7 +23,7 @@ For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
 Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author,
-category and subcategory, and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
+category and subcategory (tap a box and type to narrow its list), and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
 that in.
 
 ## How do I borrow a book?

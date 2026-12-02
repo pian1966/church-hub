@@ -182,7 +182,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   `petty-cash-sonnet.md`): several tins (shared or personal), a Keeper (the church secretary to start), spends with a compulsory slip
   photo (an Administrator may approve a lost slip with a reason), over R500 needs a second approver, the Administrator decides
   whether people may approve their own spends, both "I took cash" and "I paid and need reimbursing", month close, summaries for the
-  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1 built: rules and data (0.126.1), screens (0.128.0), offline spends (0.129.0); stage 2 data and rules (0.129.1), month end screens (0.130.0)** – next: stage 3 (Opus first if rules change): transfers between tins, the per-tin own-spend switch, Church health lines for month end, the Finance line
+  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1 built: rules and data (0.126.1), screens (0.128.0), offline spends (0.129.0); stage 2 data and rules (0.129.1), month end screens (0.130.0); stage 3 rules and minimum screens: transfers between tins and the per-tin own-spend switch (0.131.0)** – next (Sonnet, `docs/architecture/handover/petty-cash-sonnet.md` "Stage 3: what is left for Sonnet"): Church health lines, the Finance line, the low-balance nudge, Messages for transfers, polish of the transfer and per-tin screens
 - ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?

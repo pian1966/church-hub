@@ -116,7 +116,7 @@ var Access = (function () {
         return people.filter(function (p) { return p.appRole === 'admin' || p.appRole === 'pastor'; }).map(function (p) { return p.id; })
           .concat(st.rosterExtra || []);
       } },
-    // Petty cash Keepers approve spends, top up tins and pay people back (docs/PETTY-CASH-PLAN.md). Decided 27 Nov 2026: the
+    // Petty cash Keepers approve spends, top up tins, move cash between tins (stage 3; someone else approves) and pay people back (docs/PETTY-CASH-PLAN.md). Decided 27 Nov 2026: the
     // church secretary (settings.rosterExtra) to begin with; an Administrator changes or adds Keepers (settings.keepers.petty).
     pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
       defaults: function (st) { return (st.rosterExtra || []).slice(); } }
@@ -176,8 +176,8 @@ var Access = (function () {
     { id: 'petty', name: TX('Petty cash'), desc: TX('Cash tins for small spends, with slip photos, approvals and top-ups'), optIn: true,
       perms: {
         'petty.use': { kinds: STAFF_ROLES.slice(), job: 'pettyKeepers' },
-        'petty.keep': { kinds: [], job: 'pettyKeepers' },
-        'petty.admin': { kinds: ['admin'] }   // lost slips, the second-approver level, own-spend approval, the Keepers (and the Rector)
+        'petty.keep': { kinds: [], job: 'pettyKeepers' },   // with Administrators: top-ups, tins, moving cash between tins (stage 3)
+        'petty.admin': { kinds: ['admin'] }   // lost slips, the second-approver level, own-spend approval (church-wide and per tin), the Keepers (and the Rector)
       },
       settings: ['keepers.petty', 'pettyLevel', 'pettySelfApprove', 'pettyKeepYears'] },
     { id: 'support', name: TX('Subscription'), desc: TX('A coffee a month keeps Church & Trellis going'),

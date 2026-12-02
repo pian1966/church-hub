@@ -39,7 +39,9 @@ Also asked: Who approves my spend?
 
 By default someone else always approves a spend, so one person never signs off their own money. An Administrator or the Rector
 can switch on **People may approve their own spends** in **Petty cash settings** – then a spend within the second-approver
-amount can be approved by the person who made it. Over that amount, someone else must always approve as well.
+amount can be approved by the person who made it. Over that amount, someone else must always approve as well. A tin can also have
+its own choice under **Own spends, tin by tin** (**Allowed on this tin** or **Not allowed on this tin**); a tin set to **As the
+church's setting** follows the switch above.
 
 ## Why does a spend need a second approver?
 For: Administrators, Pastors, Roster coordinators, Children's ministry
@@ -84,11 +86,23 @@ put cash in.
 
 ## Who are the Keepers, and how do I change the second-approver amount?
 For: Administrators
-Also asked: Petty cash settings. Own spends switch.
+Also asked: Petty cash settings. Own spends switch. Own spends for one tin.
 
 Tap **More** → **Petty cash settings…** (Administrators and the Rector only). Tick the people who are Keepers (until you choose,
 it is the church secretary), write the amount over which a second approver is needed, and choose whether people may approve their
-own spends.
+own spends. Under **Own spends, tin by tin**, each tin can follow that choice (**As the church's setting**), or be **Allowed on this
+tin** or **Not allowed on this tin** – for example, allowed only on the Rector's personal tin. Every change is written in the audit log.
+
+## How do I move cash from one tin to another?
+For: Keepers, Administrators, Council members
+Also asked: Transfer. Move money between tins. One tin has too much cash.
+
+Tap **More** → **Move cash between tins…** (Keepers and Administrators). Choose the tin it comes **From** and the tin it goes **To**,
+write the amount and **Why is the cash moving?**, and tap **Send for approval**. Nothing changes yet: it waits on **Waiting for
+approval** as **Cash moved to …**. Someone other than the person who recorded it approves it – another Keeper or an Administrator,
+and over the second-approver amount also an Administrator or a Council member. Once it is approved both tins change together; then
+move the cash itself. A transfer waiting can be voided with a reason; once approved it can't be – move the cash back with another
+transfer. Transfers need a connection, and neither tin's month may be closed.
 
 ## How do I count the cash and close a month?
 For: Keepers
@@ -148,4 +162,4 @@ Yes, on your own phone or computer. Fill it in as usual, photo and all, and tap 
 follow**): it says **Kept on your phone – it will be sent when you're back online.** The tin card already counts cash you took. Back
 online, it is sent by itself and the Keeper sees it. If it can't be sent – for example, the tin no longer has enough cash, or someone
 changed that spend meanwhile – the bar at the top says how many **couldn't be sent**; tap it to see why. Approving, paying back,
-top-ups and tins still need a connection. On a shared or public computer spends always need a connection.
+top-ups, moving cash between tins and tins still need a connection. On a shared or public computer spends always need a connection.

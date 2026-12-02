@@ -14,6 +14,8 @@ ok(!Offline.mayWait('pettyEntries', { type: 'spend', by: 'someone', status: 'wai
   && !Offline.mayWait('pettyEntries', { type: 'topup', by: 'me', status: 'approved' }, 'me') && !Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'voided' }, 'me')
   && !Offline.mayWait('pettyTins', {}, 'me') && !Offline.mayWait('pettySlips', {}, 'me'),
   'but not someone else’s spend, an approval, a top-up, a void or a tin: those need a connection');
+ok(!Offline.mayWait('pettyEntries', { type: 'transfer', tin: 't1', toTin: 't2', by: 'me', status: 'waiting' }, 'me'),
+  'a transfer between tins never waits on the phone (stage 3: it is a Keeper’s change to two tins, approved by someone else – it needs a connection)');
 ok(!Offline.mayWait('families', {}, 'me') && !Offline.mayWait('services', {}, 'me') && !Offline.mayWait('settings', {}, 'me') && !Offline.mayWait('archive', {}, 'me'),
   'not households, services, settings or the Archive yet');
 ok(Offline.what('assignments/a1') === 'A roster turn' && Offline.what('people/p1') === 'Your details', 'each says what it is about');

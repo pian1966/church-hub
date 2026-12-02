@@ -6,7 +6,10 @@
  * #/petty/spends (the list of spends). Words: js/i18n/petty.js. The look: css/petty.css. POPIA: docs/POPIA.md "Petty cash".
  * Stage 2, month end: the Month end tab (#/petty/month: Keepers count the cash and close a month; the closed months), an adjustment from a count waits
  * on Waiting for approval for an Administrator, a month is confirmed once by a second person, and the month summary (#/petty/summary/<tin>/<YYYY-MM>) is printed
- * or downloaded. Stage 3 (transfers, per-tin own-spend switch) is not built yet; offline, a person's own spend waits on their phone (Store.pettySave). */
+ * or downloaded. Offline, a person's own spend waits on their phone (Store.pettySave).
+ * Stage 3 (rules and data by Opus; these screens are the minimum, Sonnet polishes them): Move cash between tins… (More menu, Keepers and
+ * Administrators – a transfer waits for someone else to approve it on Waiting for approval; both tins move once approved), and the
+ * own-spend switch per tin in Petty cash settings (Administrators and the Rector). Transfers need a connection. */
 (function () {
   'use strict';
   var H = Hub, S = Store, P = Petty, T = I18n.t, TN = I18n.tn, esc = H.esc;
@@ -31,7 +34,7 @@
   }
   function boss() { return keeper() || admin(); }
   function seesAll() { return boss() || council(); }
-  function who() { var u = me(); return { id: u ? u.id : '', ids: u ? [u.id] : [], admin: admin(), keeper: keeper(), council: council() }; }
+  function who() { var u = me(); return { id: u ? u.id : '', ids: u ? [u.id] : [], admin: admin(), keeper: keeper(), council: council(), rector: senior() }; }
 
   /* ---------- the records ---------- */
   function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }
@@ -54,13 +57,14 @@
   function dueMonths(t) { return hasEntries(t) ? P.closable(t, entries(), H.today()) : []; }
   function dueTins() { return keeper() ? tins().filter(function (t) { return dueMonths(t).length; }) : []; }
   function title(e) {
+    if (e.type === 'transfer') return T('Cash moved to {tin}', { tin: tinOf(e.toTin).name });
     return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? (e.kind === 'over' ? T('The cash count was over') : T('The cash count was short')) : (e.what || T('A spend'));
   }
   function signed(e) { return e.type === 'topup' ? '+' : e.type === 'adjust' ? (e.kind === 'over' ? '+' : '−') : ''; }
   function shown(e) { return e.status === 'cash-out' ? (e.taken || 0) : (e.amount || 0); }
   function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
   function newId() { return 'pc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function mayApproveNow(e) { return P.mayApprove(e, who(), tinOf(e.tin), S.settings()); }
+  function mayApproveNow(e) { return P.mayApprove(e, who(), tinOf(e.tin), S.settings(), e.toTin ? S.get('pettyTins', e.toTin) : undefined); }
   function actionable() { return entries().filter(function (e) { return e.status === 'waiting' && mayApproveNow(e); }); }
   function mineToFinish() {
     var u = me(); return u ? entries().filter(function (e) { return e.by === u.id && e.type === 'spend' && ['draft', 'cash-out', 'sent-back'].indexOf(e.status) >= 0; }) : [];
@@ -96,6 +100,7 @@
     var ts = tins(), mineList = mineToFinish();
     var more = [];
     if (boss()) more.push('<button class="btn ghost" data-act="petty:topup">' + T('Top up a tin…') + '</button>', '<button class="btn ghost" data-act="petty:tins">' + T('Tins…') + '</button>');
+    if (boss() && tins().length > 1) more.push('<button class="btn ghost" data-act="petty:transfer">' + T('Move cash between tins…') + '</button>');
     if (admin() || senior()) more.push('<button class="btn ghost" data-act="petty:settings">' + T('Petty cash settings…') + '</button>');
     var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash tins – with a photo of every slip.') + '</p></div>' +
       '<div class="btns">' + (more.length ? H.menu(T('More'), more) : '') + (usable().length ? '<button class="btn primary" data-act="petty:spend">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Record a spend') + '</button>' : '') + '</div></div>';
@@ -308,22 +313,25 @@
   }
   function line(label, v) { return v ? '<div><dt>' + esc(label) + '</dt><dd>' + v + '</dd></div>' : ''; }
   function viewDialog(e) {
-    var t = tinOf(e.tin), w = who(), may = mayApproveNow(e), needs = P.needs(e, S.settings()), spender = w.ids.indexOf(e.by) >= 0, spend = e.type === 'spend', shut = !P.isOpen(t, e.date);
+    var t = tinOf(e.tin), w = who(), may = mayApproveNow(e), needs = P.needs(e, S.settings()), spender = w.ids.indexOf(e.by) >= 0, spend = e.type === 'spend', moving = e.type === 'transfer';
+    var shut = !P.isOpen(t, e.date) || (moving && !P.isOpen(tinOf(e.toTin), e.date));
     var buttons = '', menu = [];
     if (may) buttons += '<button class="btn primary" data-act="petty:approve" data-id="' + esc(e.id) + '">' + T('Approve') + '</button>';
     if (spend && e.status === 'waiting' && (w.keeper || w.admin || w.council)) buttons += '<button class="btn" data-act="petty:ask" data-k="back" data-id="' + esc(e.id) + '">' + T('Send back…') + '</button>';
     if (e.type === 'spend' && e.kind === 'paid' && e.status === 'approved' && boss()) buttons += '<button class="btn primary" data-act="petty:payback" data-id="' + esc(e.id) + '">' + T('Mark as paid back') + '</button>';
     if (admin() && !spender && e.type === 'spend' && !e.slipLost && ['cash-out', 'sent-back', 'waiting'].indexOf(e.status) >= 0)
       menu.push('<button class="btn ghost" data-act="petty:ask" data-k="lost" data-id="' + esc(e.id) + '">' + T('The slip is lost…') + '</button>');
-    if (boss() && e.status !== 'voided' && e.status !== 'draft' && !(spender && e.type === 'spend')) menu.push('<button class="menu-danger" data-act="petty:ask" data-k="void" data-id="' + esc(e.id) + '">' + T('Void this…') + '</button>');
+    if (boss() && e.status !== 'voided' && e.status !== 'draft' && !(spender && e.type === 'spend') && !(moving && e.status !== 'waiting')) menu.push('<button class="menu-danger" data-act="petty:ask" data-k="void" data-id="' + esc(e.id) + '">' + T('Void this…') + '</button>');
     if (shut) { buttons = ''; menu = []; }   // nothing in a closed month can be changed: it is put right in the open month
     var steps = '';
     if (e.type === 'adjust' && e.status === 'waiting') steps = '<p class="pc-need-line">' + (may ? T('An Administrator who didn’t count the cash approves this.') : T('Waiting for an Administrator who didn’t count the cash.')) + '</p>';
+    else if (moving && e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper ? T('Waiting for a Keeper or an Administrator who didn’t record it.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
+    else if (moving && e.status === 'approved') steps = '<p class="pc-need-line">' + T('Approved: the cash has moved from one tin to the other.') + '</p>';
     else if (e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper && !e.slipLost ? T('Waiting for the Keeper.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
     H.modal(H.dialogHead(title(e), t.name) +
       '<div class="dlg-body pc-view"><p class="pc-viewamt">' + esc(signed(e) + money(shown(e))) + ' ' + tag(e.status) + '</p>' + steps +
       (shut ? '<p class="pc-shut">' + T('This is in {month}, which has been closed, so it can’t be changed. If something was wrong, put it right in this month instead.', { month: mname(P.monthOf(e.date)) }) + '</p>' : '') +
-      '<dl class="pc-dl">' + line(T('Tin'), esc(t.name)) + line(T('Who'), esc(personName(e.by))) + line(T('Date'), esc(H.fmt(e.date, true))) +
+      '<dl class="pc-dl">' + (moving ? line(T('From'), esc(t.name)) + line(T('To'), esc(tinOf(e.toTin).name)) : line(T('Tin'), esc(t.name))) + line(T('Who'), esc(personName(e.by))) + line(T('Date'), esc(H.fmt(e.date, true))) +
       (e.type === 'adjust' ? line(T('Month counted'), esc(mname(e.month))) : '') +
       (e.type === 'spend' ? line(T('What happened'), esc(e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing'))) : '') +
       (e.kind === 'cash' && e.taken && e.taken !== e.amount ? line(T('Cash taken'), esc(money(e.taken))) : '') +
@@ -339,7 +347,7 @@
       box.innerHTML = d ? '<img src="' + esc(d) + '" alt="' + esc(T('The slip')) + '">' : '<p class="muted">' + T('The slip can’t be shown.') + '</p>';
     });
   }
-  function approve(id) { var e = S.get('pettyEntries', id); if (e) change(function () { return P.approve(e, who(), tinOf(e.tin), S.settings(), S.now()); }, 'Approved'); }
+  function approve(id) { var e = S.get('pettyEntries', id); if (e) change(function () { return P.approve(e, who(), tinOf(e.tin), S.settings(), S.now(), e.toTin ? S.get('pettyTins', e.toTin) : undefined); }, 'Approved'); }
   function payback(id) { var e = S.get('pettyEntries', id); if (e) change(function () { return P.reimburse(e, who(), S.now()); }, 'Marked as paid back'); }
   var ASK = { back: [TX('Send it back'), TX('What does the person need to fix?'), TX('Send back')], lost: [TX('The slip is lost'), TX('Why is the slip lost?'), TX('Approve without a slip')],
     void: [TX('Void this'), TX('Why is this being voided?'), TX('Void it')] };
@@ -351,7 +359,7 @@
   function asked(k, id) {
     var e = S.get('pettyEntries', id); if (!e) return; var note = val('pc-reason'), w = who(), s = S.settings();
     var make = k === 'back' ? function () { return P.sendBack(e, w, note, S.now()); } : k === 'lost' ? function () { return P.lostSlip(e, w, note, s, S.now()); } :
-      function () { return P.voidEntry(e, w, note, S.now(), tinOf(e.tin)); };
+      function () { return P.voidEntry(e, w, note, S.now(), tinOf(e.tin), e.toTin ? tinOf(e.toTin) : undefined); };
     change(make, k === 'back' ? 'Sent back' : k === 'lost' ? 'Marked as lost' : 'Voided');
   }
 
@@ -399,7 +407,9 @@
   function fig(label, v, cls) { return '<div class="' + (cls || '') + '"><dt>' + esc(label) + '</dt><dd>' + esc(v) + '</dd></div>'; }
   function figures(sum) {
     return '<dl class="pc-figs">' + fig(T('Opening'), money(sum.opening)) + fig(T('Top-ups'), (sum.topups ? '+' : '') + money(sum.topups)) + fig(T('Spent'), (sum.spent ? '−' : '') + money(sum.spent)) +
-      (sum.adjusted ? fig(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') + fig(T('Closing'), money(sum.closing), 'tot') + '</dl>';
+      (sum.adjusted ? fig(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') +
+      (sum.transferredIn ? fig(T('Moved in from other tins'), '+' + money(sum.transferredIn)) : '') + (sum.transferredOut ? fig(T('Moved out to other tins'), '−' + money(sum.transferredOut)) : '') +
+      fig(T('Closing'), money(sum.closing), 'tot') + '</dl>';
   }
   function monthRefresh() {
     var box = document.getElementById('pm-fig'); if (!box) return;
@@ -433,6 +443,7 @@
   }
 
   function typeText(e) {
+    if (e.type === 'transfer') return T('Cash moved between tins');
     return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? title(e) : e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing');
   }
   function adjustOf(tinId, m) { return entries().filter(function (e) { return e.tin === tinId && e.type === 'adjust' && e.month === m && e.status !== 'voided'; }); }
@@ -488,9 +499,12 @@
     var t = S.get('pettyTins', tinId); if (!t) return;
     var sum = P.monthSummary(t, entries(), m), n = function (c) { return (c / 100).toFixed(2); }, out = [];
     out.push([T('Date'), T('Tin'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status')]);
-    sum.entries.forEach(function (e) { out.push([e.date, t.name, typeText(e), e.type === 'spend' ? e.what : '', e.category ? T(e.category) : '', personName(e.by), (signed(e) === '−' ? '-' : '') + n(shown(e)), T(STATUS[e.status] || e.status)]); });
+    sum.entries.forEach(function (e) {
+      var neg = e.type === 'transfer' ? P.effectOn(e, tinId) < 0 : signed(e) === '−';
+      out.push([e.date, t.name, e.type === 'transfer' ? title(e) : typeText(e), e.type === 'spend' ? e.what : e.type === 'transfer' ? e.note || '' : '', e.category ? T(e.category) : '', personName(e.by), (neg ? '-' : '') + n(shown(e)), T(STATUS[e.status] || e.status)]);
+    });
     out.push([]);
-    [[T('Opening'), sum.opening], [T('Top-ups'), sum.topups], [T('Spent'), -sum.spent], [T('Adjusted'), sum.adjusted], [T('Closing'), sum.closing]].forEach(function (r) { out.push(['', t.name, r[0], '', '', '', n(r[1]), '']); });
+    [[T('Opening'), sum.opening], [T('Top-ups'), sum.topups], [T('Spent'), -sum.spent], [T('Adjusted'), sum.adjusted], [T('Moved in from other tins'), sum.transferredIn], [T('Moved out to other tins'), -sum.transferredOut], [T('Closing'), sum.closing]].forEach(function (r) { out.push(['', t.name, r[0], '', '', '', n(r[1]), '']); });
     H.download('Petty cash ' + t.name.replace(/[^\w\- ]+/g, '') + ' ' + m + '.csv', '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv');
     try { S.audit('Downloaded the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
   }
@@ -507,6 +521,24 @@
   function topupSave() {
     var a = P.cents(val('pc-amt'));
     change(function () { return P.newTopUp(val('pc-tin'), me().id, isNaN(a) ? 0 : a, val('pc-note')); }, 'Topped up');
+  }
+
+  /* ---------- moving cash between tins (stage 3; Keepers and Administrators; someone else approves) ---------- */
+  function transferDialog() {
+    var ts = tins(); if (!boss() || ts.length < 2) { H.toast(T('Make a tin first.')); return; }
+    var opts = function (sel) { return ts.map(function (t, i) { return '<option value="' + esc(t.id) + '"' + (i === sel ? ' selected' : '') + '>' + esc(t.name) + ' (' + esc(money(t.cash || 0)) + ')</option>'; }).join(''); };
+    H.modal(H.dialogHead(T('Move cash between tins'), T('Someone else approves it; then the cash moves from one tin to the other. Move the cash itself once it is approved.')) +
+      '<div class="dlg-body pc-form">' + offlineNote() +
+      '<label class="field req">' + T('From') + '<select id="pc-from" data-plain>' + opts(0) + '</select></label>' +
+      '<label class="field req">' + T('To') + '<select id="pc-to" data-plain>' + opts(1) + '</select></label>' +
+      '<label class="field req">' + T('Amount') + '<input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
+      '<label class="field req">' + T('Why is the cash moving?') + '<input id="pc-note" maxlength="300"></label>' +
+      '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:transfersave"' + (S.offline() ? ' disabled' : '') + '>' + T('Send for approval') + '</button></div>', T('Move cash between tins'));
+  }
+  function transferSave() {
+    var a = P.cents(val('pc-amt'));
+    change(function () { return P.newTransfer(S.get('pettyTins', val('pc-from')), S.get('pettyTins', val('pc-to')), who(), isNaN(a) ? 0 : a, val('pc-note'), S.now()); }, 'Sent for approval');
   }
 
   /* ---------- tins (Keepers and Administrators) ---------- */
@@ -568,6 +600,13 @@
       '<label class="field">' + T('A second approver is needed over') + '<input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
       '<label class="pc-check"><input type="checkbox" id="ps-self"' + (st.pettySelfApprove === true ? ' checked' : '') + '> ' + T('People may approve their own spends') + '</label>' +
       '<small>' + T('Off: someone else always approves. On: a Keeper’s own spend up to the amount above can be approved by themselves. Over it, someone else always must.') + '</small>' +
+      (allTins().length ? '<fieldset class="field pc-users"><legend>' + T('Own spends, tin by tin') + '</legend><small>' + T('A tin can follow the setting above, or allow or not allow own approval for itself.') + '</small>' +
+        allTins().map(function (t) {
+          var c = P.selfChoice(t);
+          return '<label class="field">' + esc(t.name) + '<select class="ps-tin" data-tin="' + esc(t.id) + '" data-was="' + c + '" data-plain>' +
+            [['church', T('As the church’s setting')], ['on', T('Allowed on this tin')], ['off', T('Not allowed on this tin')]].map(function (o) {
+              return '<option value="' + o[0] + '"' + (o[0] === c ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+        }).join('') + '</fieldset>' : '') +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:settingssave">' + T('Save') + '</button></div>', T('Petty cash settings'), true);
   }
@@ -576,8 +615,14 @@
     if (isNaN(lv)) { document.getElementById('pc-err').textContent = T('Write the amount in numbers, like 500.'); return; }
     if (!ks.length) { document.getElementById('pc-err').textContent = T('Choose at least one Keeper.'); return; }
     var cur = S.settings() || {};
+    var w = who(), tinChanges = [];
+    try {   // each tin whose choice changed (Petty.setSelf says who may)
+      Array.prototype.forEach.call(document.querySelectorAll('.ps-tin'), function (el) {
+        if (el.value !== el.dataset.was) tinChanges.push([el.dataset.tin, P.setSelf(S.get('pettyTins', el.dataset.tin), el.value, w)]);
+      });
+    } catch (er) { showErr(er); return; }
     S.setSettings({ keepers: Object.assign({}, cur.keepers || {}, { petty: ks }), pettyLevel: lv, pettySelfApprove: !!(document.getElementById('ps-self') || {}).checked }, 'Petty cash: changed the settings');
-    H.closeModal(); H.render(); H.toast(T('Saved'));
+    Promise.all(tinChanges.map(function (c) { return S.pettyTinSwitch(c[0], c[1]); })).then(function () { H.closeModal(); H.render(); H.toast(T('Saved')); }, function (x) { showErr(x); });
   }
 
   /* ---------- the menu entry, the badge and the To do list ---------- */
@@ -631,7 +676,9 @@
       confirm: function (el) { confirmAsk(el.dataset.tin, el.dataset.m); },
       confirmdo: function (el) { confirmDo(el.dataset.id); },
       settings: settingsDialog,
-      settingssave: settingsSave
+      settingssave: settingsSave,
+      transfer: transferDialog,
+      transfersave: transferSave
     }
   });
 })();

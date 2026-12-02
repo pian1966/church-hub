@@ -1668,6 +1668,94 @@ await t('petty cash: a closed month is locked; a second person confirms it, neve
   await cannot(mo(db.admin).update({ confirmedBy: { by: 'p01', at: 'later' } }));                                     // only once
   await cannot(mo(sec).delete());
 });
+// Stage 3: a transfer between tins, saved the way Store.pettySave does – on approval both tins' running totals move in the same
+// write (one step each; the entry's step points at its tin, toStep at the other). noTo: leave the other tin alone; off: get it wrong.
+async function tf(d, id, e, o = {}) {
+  const prev = await peek('pettyEntries/' + id), next = { date: '2026-12-01', what: '', category: '', ...e, step: prev ? prev.step : 0, toStep: prev ? prev.toStep : 0 };
+  const delta = Petty.effect(next) - Petty.effect(prev), b = d.batch();
+  if (delta && !o.noMove) {
+    const from = await peek('pettyTins/' + next.tin), to = await peek('pettyTins/' + next.toTin);
+    next.step = from.steps + 1; next.toStep = to.steps + 1;
+    b.update(d.doc('pettyTins/' + next.tin), { cash: from.cash + delta, steps: from.steps + 1, lastEntry: id });
+    if (!o.noTo) b.update(d.doc('pettyTins/' + next.toTin), { cash: to.cash - delta + (o.off || 0), steps: to.steps + 1, lastEntry: id });
+  }
+  b.set(d.doc('pettyEntries/' + id), next);
+  return b.commit();
+}
+const move = x => ({ tin: 't1', toTin: 't2', type: 'transfer', amount: 20000, by: 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: 'Cash for the youth camp', ...x });
+await t('petty cash: a transfer – a Keeper or Administrator records it, with a reason; it waits and moves nothing yet', async () => {
+  const t1 = (await peek('pettyTins/t1')).cash, t2 = (await peek('pettyTins/t2')).cash;
+  await cannot(tf(db.rosters, 'x1', move({ by: 'p05' })));                                                         // staff don't move cash
+  await cannot(tf(db.member, 'x1', move({ by: 'p14' })));                                                          // nor the Council
+  await cannot(tf(sec, 'x1', move({ by: 'p05' })));                                                                // not as someone else
+  await cannot(tf(sec, 'x1', move({ note: '' })));                                                                 // a reason is needed
+  await cannot(tf(sec, 'x1', move({ toTin: 't1' })));                                                              // not to the same tin
+  await cannot(tf(sec, 'x1', move({ toTin: 'nowhere' })));                                                         // nor to a tin that isn't there
+  await cannot(tf(sec, 'x1', move({ status: 'approved', keeperOk: 'p30' })));                                      // never approved by whoever records it
+  await cannot(tf(sec, 'x1', move({ kind: 'cash', taken: 20000 })));                                               // a transfer is not a spend
+  await cannot(tf(sec, 'x1', move({ toTin: 't3', date: '2026-10-15' })));                                          // not into a closed month
+  await cannot(tf(sec, 'x1', move({ tin: 't3', toTin: 't1', date: '2026-10-20' })));                               // nor out of one
+  await cannot(pc(sec, 'x1', { tin: 't1', type: 'topup', amount: 1000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', toTin: 't2' }));   // only transfers go somewhere
+  await can(tf(sec, 'x1', move()));
+  if ((await peek('pettyTins/t1')).cash !== t1 || (await peek('pettyTins/t2')).cash !== t2) throw new Error('nothing moves while a transfer waits');
+  await can(read(db.member, 'pettyEntries/x1')); await cannot(read(db.rosters, 'pettyEntries/x1')); await cannot(read(db.pastor, 'pettyEntries/x1'));
+});
+await t('petty cash: a transfer is approved by someone else; then both tins move together, by exactly its amount', async () => {
+  const w = await was('x1'), t1 = (await peek('pettyTins/t1')).cash, t2 = (await peek('pettyTins/t2')).cash;
+  await cannot(tf(sec, 'x1', { ...w, keeperOk: 'p30', status: 'approved' }));                                      // not the Keeper who recorded it
+  await cannot(tf(db.member, 'x1', { ...w, keeperOk: 'p14', status: 'approved' }));                                // the Council doesn't give the first approval
+  await cannot(tf(db.rosters, 'x1', { ...w, keeperOk: 'p05', status: 'approved' }));                               // nor staff
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { noTo: true }));                  // both tins, or neither
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { noMove: true }));
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { off: 100 }));                    // by exactly its amount
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'waiting' }));                                  // complete, so it must say approved
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved', toTin: 't3' }));                    // where it goes doesn't change
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved', amount: 25000 }));                  // nor how much
+  await can(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }));
+  if ((await peek('pettyTins/t1')).cash !== t1 - 20000 || (await peek('pettyTins/t2')).cash !== t2 + 20000) throw new Error('R200 should have moved from the office tin to Thandi’s');
+  const a = await was('x1');
+  await cannot(tf(db.admin, 'x1', { ...a, status: 'voided', voidBy: 'p01', voidReason: 'Wrong tin' }));            // approved: moved back with another transfer instead
+  await cannot(tf(sec, 'x1', { ...a, note: 'Changed' }));
+  const s2 = (await peek('pettyTins/t2')).steps;                                                                  // the other tin's total moves only with its entry
+  await cannot(sec.doc('pettyTins/t2').update({ cash: 999999, steps: s2 + 1, lastEntry: 'x1' }));
+  const entries = []; await env.withSecurityRulesDisabled(async c => { (await c.firestore().collection('pettyEntries').get()).forEach(x => entries.push(x.data())); });
+  for (const id of ['t1', 't2']) if ((await peek('pettyTins/' + id)).cash !== Petty.cashIn(entries, id)) throw new Error(id + ': the running total should equal the sum of the entries, transfers in and out');
+});
+await t('petty cash: a transfer over R500 needs a second approver; one waiting may be voided; never below zero', async () => {
+  await can(tf(db.admin, 'x2', move({ tin: 't2', toTin: 't1', amount: 60000, by: 'p01', note: 'Back to the office' })));
+  const w = await was('x2');
+  await cannot(tf(sec, 'x2', { ...w, keeperOk: 'p30', status: 'approved' }));                                      // the Keeper alone isn't enough
+  await can(tf(sec, 'x2', { ...w, keeperOk: 'p30' }));
+  const k = await was('x2');
+  await cannot(tf(sec, 'x2', { ...k, secondOk: 'p30', status: 'approved' }));                                      // not the Keeper again
+  await cannot(tf(db.admin, 'x2', { ...k, secondOk: 'p01', status: 'approved' }));                                 // not whoever recorded it
+  await cannot(tf(db.rosters, 'x2', { ...k, secondOk: 'p05', status: 'approved' }));                               // staff aren't second approvers
+  await can(tf(db.member, 'x2', { ...k, secondOk: 'p14', status: 'approved' }));                                   // Tim, on the Council
+  await can(tf(sec, 'x3', move({ amount: 900000, note: 'Too much' })));                                            // recorded (the app would refuse it first)
+  await cannot(tf(db.admin, 'x3', { ...(await was('x3')), keeperOk: 'p01', status: 'approved' }));                 // but never approved below zero
+  await cannot(tf(db.rosters, 'x3', { ...(await was('x3')), status: 'voided', voidBy: 'p05', voidReason: 'No' }));  // staff don't void
+  await can(tf(sec, 'x3', { ...(await was('x3')), status: 'voided', voidBy: 'p30', voidReason: 'Typed the wrong amount' }));   // its Keeper may, while it waits
+});
+await t('petty cash: own-spend approval per tin – only Administrators and the Rector; a tin can allow it or refuse it; off by default', async () => {
+  await cannot(sec.doc('pettyTins/t1').update({ selfApprove: true })); await cannot(db.member.doc('pettyTins/t1').update({ selfApprove: true }));
+  await cannot(db.kids.doc('pettyTins/t1').update({ selfApprove: true }));
+  await can(db.admin.doc('pettyTins/t1').update({ selfApprove: true }));                                            // allowed on this tin, though the church's is off
+  await can(pc(db.kids, 'e7', { ...(await was('e7')), keeperOk: 'p04', status: 'approved' }));
+  await can(db.admin.doc('settings/church').update({ pettySelfApprove: true }));
+  await can(db.admin.doc('pettyTins/t2').update({ selfApprove: false }));                                           // not on this tin, though the church's is on
+  await can(pc(db.pastor, 'e12', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 1000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.pastor, 'e12', { ...(await was('e12')), keeperOk: 'p02', status: 'approved' }));
+  await can(db.admin.doc('pettyTins/t2').update({ selfApprove: firebase.firestore.FieldValue.delete() }));          // back to following the church (on)
+  await can(pc(db.pastor, 'e12', { ...(await was('e12')), keeperOk: 'p02', status: 'approved' }));
+  await can(db.admin.doc('settings/church').update({ pettySelfApprove: false }));                                   // the church's off: so is a tin that follows it
+  await can(pc(db.pastor, 'e13', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 1000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.pastor, 'e13', { ...(await was('e13')), keeperOk: 'p02', status: 'approved' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
+  await can(settingsPastor.doc('pettyTins/t1').update({ selfApprove: false }));                                     // Andile, now the Rector
+  await cannot(settingsPastor.doc('pettyTins/t1').update({ selfApprove: true, name: 'Renamed' }));                 // that switch and nothing else
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
+  await cannot(settingsPastor.doc('pettyTins/t1').update({ selfApprove: true }));                                   // no longer the Rector
+});
 await t('petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers', async () => {
   await cannot(settingsPastor.doc('settings/church').update({ pettyLevel: 100000 }));
   await cannot(settingsPastor.doc('settings/church').update({ keepers: { petty: ['p03'] } }));

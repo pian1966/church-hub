@@ -83,3 +83,54 @@ finish them, the summary, a box for the cash counted, a reason when it differs);
 should date a stale draft today. Then Help, What's new, brochure/setup notes and the browser test, as for stage 1.
 
 **Done in 0.130.0 (Sonnet):** the stage 2 screens above – see `docs/PETTY-CASH-PLAN.md`, "Built so far (stage 2, month end screens …)". The new words are in `js/i18n/petty.js` and `js/lang/st.js`.
+
+## Stage 3: what is left for Sonnet (Opus built the rules and data, 0.131.0)
+Read `docs/PETTY-CASH-PLAN.md` "Built so far (stage 3…)" first. **Nothing below needs a change to `firestore.rules`, `plan()` in
+`js/store.js`, `tests/fake-firebase.js` or who sees what** – if it turns out to, stop and hand it back to Opus. Screens ask `Petty`
+for every sum and every "may this person…?"; never re-implement a rule on screen.
+
+**What exists now (use it, don't rebuild it)**
+- Transfers: `Petty.newTransfer(from, to, who, cents, why, now)` (throws `e.petty` with a message for `T()`), `Petty.mayApprove(e, who,
+  tin, settings, toTin)` (pass the destination tin for transfers), `Petty.approve(e, who, tin, settings, now, toTin)`,
+  `Petty.voidEntry(e, who, reason, now, tin, toTin)` (waiting transfers only), `Petty.effectOn(e, tinId)` (+ in / − out for one tin),
+  `Petty.touching(entries, tinId)`, `Petty.transfersWaiting(entries, tinId)`, `Petty.monthSummary(...).transferredIn / transferredOut`.
+  Save with `Store.pettySave(entry)` (it moves both tins in one transaction; online only).
+- Own-spend per tin: `Petty.selfChoice(tin)` → `'on' | 'off' | 'church'`, `Petty.setSelf(tin, choice, who)` (who.admin or who.rector),
+  `Store.pettyTinSwitch(tinId, true | false | null)` (writes only that field; audit-logged).
+- Church health counts: `Petty.health(tins, entries, settings, today, months)` → `waitingLong, owedLong, slipToAdd, slipLost,
+  ownApprovals, splits, mismatched, adjustWaiting, adjustments, transfersWaitingLong, selfOnTins, notClosed, notConfirmed`.
+- Finance: `Petty.spentBetween(entries, from, to)` → `{ spent, topups, adjusted, byCategory }` for all tins (transfers left out).
+- Low balance: `Petty.figures(tin, entries, Store.pettyPending(tin.id)).low` (cash under the tin's `low`).
+- The minimum screens in `js/mod-petty.js`: **More → Move cash between tins…** (`transferDialog`, `transferSave`), a transfer's view
+  (From / To, who still has to approve), and **Own spends, tin by tin** in **Petty cash settings…** (`settingsDialog`, `settingsSave`).
+
+**1. Church health lines** (`js/health.js` `run(d)` and `js/health-ui.js`, words in `js/i18n/health.js` and `js/lang/st.js`, tests
+`tests/health.test.js`, `tests/app/health.js`). Pass `d.petty = Petty.health(S.list('pettyTins'), S.list('pettyEntries'),
+S.settings(), H.today(), S.list('pettyMonths'))` from `health-ui.js` – only when the petty module is on and the person sees every
+entry (Keepers, Administrators, Council; others don't download them). In `run`, add counts only (never names), each opening the page
+to put it right: weekly – `waitingLong` + `transfersWaitingLong` (#/petty/waiting), `owedLong`, `slipToAdd`, `mismatched` (say
+"tell the developer", it should never happen); fortnightly – `splits`, `slipLost`, `ownApprovals`, `selfOnTins`, `adjustWaiting`;
+monthly – `notClosed`, `notConfirmed` (#/petty/month), `adjustments`. Keep the card's existing look; a count of 0 shows nothing.
+
+**2. The Finance line** – Finances (`docs/FINANCE-PLAN.md`) isn't built yet. Until it is, add the petty cash total for the year to date
+to the month summary page (`summaryPage`): "Petty cash this financial year: R…", using `Petty.spentBetween(entries, yearStart, today)`
+where the year starts in the month `settings.financeYearStart` (default May; read `FINANCE-PLAN.md` for the setting's name, or add the
+setting there if it doesn't exist yet – no rules change, it's in `settings/church`). When Finances is built, its budget-vs-actual reads
+the same function: note that in `FINANCE-PLAN.md`.
+
+**3. The low-balance nudge** – when a save leaves a tin `low` (after `Store.pettySave` resolves, in `change()` in `mod-petty.js`), tell
+the Keepers once: a To do item (`todos()`: "{n} tin is running low", Keepers and Administrators, opens #/petty) is enough and needs no
+rules. A message in Messages as well: use `Msg` helpers and `S.put('messages', …)` with kind `'direct'` only if the messages rule's
+`maySendTo` already lets that sender write to the Keepers – if a new `kind` or `about: 'petty'` is needed, that is a rules change for
+Opus. The same goes for Messages about transfers ("waiting for your approval") and spends (approved, sent back, paid back).
+
+**4. Polish** (`css/petty.css`, `js/mod-petty.js`, `tests/app/petty.js`, phone width 390px):
+- Transfer dialog: show each tin's cash beside its name (it does, plainly), stop the same tin being chosen in both boxes, show "over
+  R500, a second approver will be asked as well" as the spend form does (`P.level(S.settings())`), and say the From tin's cash after.
+- A transfer's row in the lists: "From → To" under the title and a ⇄ sign instead of no sign; on the month summary, + for in and − for
+  out (`Petty.effectOn(e, tinId)`); the printed summary's figures table gets *Moved in* / *Moved out* columns like the screen.
+- Waiting for approval: put transfers under their own small heading after spends.
+- Settings: make *Own spends, tin by tin* a friendly three-way switch rather than a plain select, and on a tin card show a small tag
+  "Own spends allowed" / "Own spends not allowed" where the tin differs from the church.
+- Help (`docs/help/petty-cash.md`): keep the answers "How do I move cash from one tin to another?" and "Why can't I approve my own
+  spend?" true to whatever the screens say.

@@ -85,8 +85,10 @@
     return html + '<section class="msg-chat">' + (fresh ? '<div class="msg-unread-bar">' + esc(TN('{n} unread message', '{n} unread messages', fresh)) + '</div>' : '') + list.map(function (m) {
       var isNew = Msg.isUnread(m, u.id, manager()) || justRead[m.id];
       var reply = Msg.mayReply(m, who(), data()) ? '<button class="btn small" data-act="messages:reply" data-id="' + esc(m.id) + '">' + T('Reply') + '</button>' : '';
-      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m) : '';
-      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
+      var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
+      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
+        : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
+      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + T('From {name}', { name: esc(m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) }) + '</div>' +
         replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';

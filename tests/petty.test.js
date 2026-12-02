@@ -251,7 +251,54 @@ ok(Petty.mayApprove(own, sam, Object.assign({}, tA, { selfApprove: false }), { p
 ok(Petty.mayApprove(own, sam, Object.assign({}, tA, { selfApprove: true }), {}) === 'keeper', 'a tin switched on allows it there only');
 ok(Petty.mayApprove(Object.assign({}, own, { amount: 60000 }), sam, Object.assign({}, tA, { selfApprove: true }), {}) === '', 'never over the level');
 ok(Petty.health([Object.assign({}, tA, { selfApprove: true }), tB], [], {}, '2026-12-20', []).selfOnTins === 1, 'Church health: a tin switched on while the church’s setting is off');
+// Church health: nothing to close yet, and counts that clear when a new financial year starts (finished for Opus, 0.134.0)
+const fresh = Object.assign({}, tin, { id: 'tf', closedTo: undefined });
+ok(Petty.health([fresh], [E('n1', { tin: 'tf', date: '2026-12-02' })], st, '2026-12-10', []).notClosed === 0, 'a tin whose only entries are in this month has nothing to close yet (as the Month end tab)');
+ok(Petty.health([fresh], [E('n1', { tin: 'tf', date: '2026-11-02' })], st, '2026-12-10', []).notClosed === 1, 'once last month has entries, it has a month to close');
+ok(Petty.health([Object.assign({}, fresh, { closedTo: '2026-11' })], [E('n1', { tin: 'tf', date: '2026-11-02' })], st, '2026-12-10', []).notClosed === 0, 'and once it is closed, nothing');
+ok(Petty.health([Object.assign({}, fresh, { closedTo: '2026-10' })], [E('n1', { tin: 'tf', date: '2026-12-02' })], st, '2026-12-10', []).notClosed === 1, 'a tin closed to October has November to close even with no entries in it');
+const lastYear = [E('ly1', { date: '2026-04-20', slipLost: { by: 'adm', reason: 'x' }, status: 'reimbursed' }), E('ly2', { date: '2026-04-21', keeperOk: 'sam', status: 'reimbursed' }),
+  E('ly3', { type: 'adjust', kind: 'short', date: '2026-04-30', keeperOk: 'adm' }),
+  E('ly4', { by: 'kim', amount: 30000, date: '2026-04-01', status: 'reimbursed' }), E('ly5', { by: 'kim', amount: 30000, date: '2026-04-02', status: 'reimbursed' })];
+const hy = Petty.health([Object.assign({}, tin, { cash: 0 })], lastYear, st, '2026-12-10', []);
+ok(hy.slipLost === 0 && hy.ownApprovals === 0 && hy.adjustments === 0 && hy.splits === 0, 'lost slips, own approvals, adjustments and possible splits from last financial year (before May) no longer show');
+const hy2 = Petty.health([Object.assign({}, tin, { cash: 0 })], lastYear, Object.assign({}, st, { financeYearStart: 1 }), '2026-12-10', []);
+ok(hy2.slipLost === 1 && hy2.ownApprovals === 1 && hy2.adjustments === 1 && hy2.splits === 1, 'but they do while they are in the church’s current financial year (here from January)');
 
+
+console.log('Messages (finished for Opus, 0.134.0)');
+{
+  const D = (x) => Object.assign({ settings: {}, tin: tin, keepers: ['kee'], admins: ['adm'], council: ['cou'], tins: {} }, x);
+  const sp = (x) => Object.assign({ id: 'm1', tin: 't1', type: 'spend', kind: 'paid', by: 'sam', amount: 12000, what: 'Milk', status: 'waiting', keeperOk: '', secondOk: '', date: '2026-12-01' }, x);
+  const draft = sp({ status: 'draft' });
+  let n = Petty.notices(draft, sp(), sam, D());
+  ok(n.length === 1 && n[0].note === 'waiting' && n[0].to === 'kee' && n[0].id === 'petty_m1_waiting_kee', 'a spend sent for approval: the Keeper is told, once (its own id)');
+  ok(Petty.notices(draft, sp(), sam, D({ keepers: ['sam'] }))[0].to === 'adm', 'the Keeper’s own spend: an Administrator is told when there is no other Keeper');
+  ok(Petty.notices(draft, sp(), sam, D({ tin: Object.assign({}, tin, { selfApprove: true }) })).length === 0, 'nobody is told when the spender may approve it themselves');
+  ok(Petty.notices(draft, sp({ amount: 60000 }), sam, D({ tin: Object.assign({}, tin, { selfApprove: true }) })).length === 1, '…unless it is over the level');
+  ok(Petty.notices(sp(), sp(), sam, D()).length === 0 && Petty.notices(draft, sp(), kim, D()).length === 0, 'nothing when it was already waiting, or when someone else saves it');
+  const big = sp({ amount: 60000 }), firstOk = Object.assign({}, big, { keeperOk: 'kee' });
+  n = Petty.notices(big, firstOk, keeper, D({ council: ['cou', 'sam'] }));
+  ok(n.map(x => x.note + ':' + x.to).join() === 'second:adm,second:cou', 'over the level, the first approval asks the Administrators and the Council – never the spender or the first approver');
+  ok(Petty.notices(firstOk, Object.assign({}, firstOk, { secondOk: 'cou', status: 'approved' }), council, D()).map(x => x.note + ':' + x.to).join() === 'approved:sam', 'the second approval completes it: the spender is told it is approved');
+  ok(Petty.notices(sp(), sp({ status: 'sent-back', backNote: 'Retake the photo', decidedAt: '2026-12-02 10:15' }), keeper, D())[0].id === 'petty_m1_back_202612021015_sam', 'sent back: the spender is told');
+  const again = Petty.notices(sp({ status: 'sent-back', backNote: 'x', decidedAt: '2026-12-02 10:15' }), sp({ backNote: 'x', decidedAt: '2026-12-02 10:15' }), sam, D());
+  ok(again.length === 1 && again[0].id === 'petty_m1_waiting_202612021015_kee', 'sent again after that: the Keeper is told again (a new id, so it isn’t taken for the first)');
+  ok(Petty.notices(sp({ status: 'approved', keeperOk: 'kee' }), sp({ status: 'reimbursed', keeperOk: 'kee', paidBy: 'kee' }), keeper, D())[0].note === 'paid', 'paid back: the spender is told');
+  ok(Petty.notices(sp(), sp({ status: 'approved', keeperOk: 'sam' }), sam, D()).length === 0, 'nobody is told about their own change');
+  const tr = { id: 'x1', tin: 't1', toTin: 't2', type: 'transfer', amount: 20000, by: 'kee', status: 'waiting', keeperOk: '', secondOk: '', date: '2026-12-01' };
+  ok(Petty.notices(null, tr, keeper, D({ keepers: ['kee', 'k2'] })).map(x => x.note + ':' + x.to).join() === 'transfer:k2,transfer:adm', 'a transfer recorded: the other Keepers and the Administrators');
+  ok(Petty.notices(tr, Object.assign({}, tr, { status: 'approved', keeperOk: 'adm' }), admin, D()).map(x => x.note + ':' + x.to).join() === 'approved:kee', 'approved: whoever recorded it can move the cash');
+  const tinsMoved = { t1: { before: 60000, after: 48000, steps: 7, low: 50000 } };
+  n = Petty.notices(draft, sp({ status: 'cash-out', kind: 'cash', taken: 12000 }), sam, D({ tins: tinsMoved }));
+  ok(n.map(x => x.id).join() === 'petty_t1_low7_kee,petty_t1_low7_adm', 'taking the tin below its low mark tells the Keepers and Administrators, once for that step');
+  ok(Petty.notices(draft, sp({ status: 'cash-out' }), sam, D({ tins: { t1: { before: 45000, after: 40000, steps: 8, low: 50000 } } })).length === 0, 'already low: not told again');
+  ok(Petty.notices(null, Object.assign({}, tr, { status: 'approved' }), keeper, D({ tins: { t1: { before: 60000, after: 40000, steps: 2, low: 0 } } })).every(x => x.note !== 'low'), 'a tin with no low mark is never “low”');
+  const w = Petty.noteWords('waiting', sp());
+  ok(w.title && /\{name\}/.test(w.body) && w.fill.amount === 12000 && w.fill.what === 'Milk', 'the words of a message, with what to fill in');
+  ok(/second approver/.test(Petty.noteWords('second', tr).body) && /move the cash/.test(Petty.noteWords('approved', tr).body) && /pay you back/.test(Petty.noteWords('approved', sp()).body), 'transfers and “I paid” have their own words');
+  ok(Petty.noteWords('low', Object.assign({}, tin, { cash: 400 })).fill.low === 50000 && Petty.noteWords('nonsense', sp()) === null, 'a low tin; anything else has no words');
+}
 }
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll petty cash tests passed');
 process.exit(fails ? 1 : 0);

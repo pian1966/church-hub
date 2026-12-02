@@ -181,6 +181,32 @@
     var st = docs['settings/church'] || {}, chosen = st.keepers || {};
     return is(c, ANY) && ('petty' in chosen ? pin(c, chosen.petty || []) : pin(c, st.rosterExtra || []));
   }
+  /** Messages about petty cash (firestore.rules pettyNote, pettyLowNote, pettyEntryNote). */
+  function pettyKeeperId(pid) {
+    var st = docs['settings/church'] || {}, chosen = st.keepers || {};
+    return !!pid && ('petty' in chosen ? (chosen.petty || []).indexOf(pid) >= 0 : (st.rosterExtra || []).indexOf(pid) >= 0);
+  }
+  function pettyAdminPerson(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'admin'; }
+  function pettyToBoss(pid) { return pettyKeeperId(pid) || pettyAdminPerson(pid); }
+  function pettyRound(e) { return e.backNote ? '_' + String(e.decidedAt || '').replace(/[^0-9]/g, '') : ''; }
+  function pettyNote(c, id, m) {
+    if (m.kind !== 'direct' || !Array.isArray(m.to) || m.to.length !== 1 || m.replyTo || isMe(c, m.to[0]) || typeof m.aboutId !== 'string' || !m.aboutId || m.aboutId.length > 60) return false;
+    var to0 = m.to[0], n = m.petty || '';
+    if (n === 'low') {
+      var t = docs['pettyTins/' + m.aboutId];
+      return !!t && id === 'petty_' + m.aboutId + '_low' + String(t.steps) + '_' + to0 && (t.low || 0) > 0 && t.cash < (t.low || 0)
+        && (meIn(c, t.users || []) || pettySeesAll(c)) && pettyToBoss(to0);
+    }
+    var e = docs['pettyEntries/' + m.aboutId]; if (!e || id !== 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0) return false;
+    if (n === 'waiting') return e.type === 'spend' && e.status === 'waiting' && isMe(c, e.by) && to0 !== e.by && pettyToBoss(to0);
+    if (n === 'transfer') return e.type === 'transfer' && e.status === 'waiting' && isMe(c, e.by) && pettyToBoss(to0);
+    if (n === 'second') return e.status === 'waiting' && isMe(c, e.keeperOk || '') && !e.secondOk && e.amount > pettyLevel() && to0 !== e.by && to0 !== e.keeperOk
+      && (pettyAdminPerson(to0) || !!docs['archivePreviewMembers/' + to0]);
+    if (n === 'approved') return ['approved', 'reimbursed'].indexOf(e.status) >= 0 && to0 === e.by && (isMe(c, e.keeperOk || '') || isMe(c, e.secondOk || ''));
+    if (n === 'back') return e.status === 'sent-back' && to0 === e.by && pettySeesAll(c);
+    if (n === 'paid') return e.status === 'reimbursed' && to0 === e.by && isMe(c, e.paidBy || '');
+    return false;
+  }
   function pettyBoss(c) { return is(c, ['admin']) || pettyKeeper(c); }
   function pettySeesAll(c) { return pettyBoss(c) || councilMember(c); }
   function pettyLevel() { var v = (docs['settings/church'] || {}).pettyLevel; return v === undefined ? 50000 : v; }
@@ -599,12 +625,12 @@
           });
         }
         if (!is(c, ANY) || !isMe(c, a.fromId)) return false;
-        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
+        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
         if (a.showFrom !== undefined && !Number.isInteger(a.showFrom)) return false;
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
-        if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
+        if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
         if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
@@ -624,6 +650,7 @@
           if (a.about === 'remind') return a.to.length === 1 && isMe(c, a.to[0]) && !!docs['events/' + a.aboutId];
           return a.about === 'event' && organises(c);
         }
+        if (a.about === 'petty') return pettyNote(c, id, a);   // Petty cash: one person, its id made from what it is about (firestore.rules pettyNote)
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)
         if (a.about === 'study') { var sg = docs['careGroups/' + a.groupId]; return !!sg && typeof a.aboutId === 'string' && !!a.aboutId && (mgr || postsLife(c, sg)) && a.to.every(function (x) { return (sg.memberIds || []).indexOf(x) >= 0; }); }
         if (mgr) return true;
@@ -633,6 +660,11 @@
         if (!g || !meIn(c, (g.leaderIds || []))) return false;
         var ok = (g.memberIds || []).concat(a.kind === 'group' ? g.leaderIds || [] : []);
         return a.to.every(function (x) { return ok.indexOf(x) >= 0; });
+      } },
+    pettyNames: { read: function (c, id) { return is(c, ANY) && (isMe(c, id) || pettySeesAll(c)); },   // firestore.rules pettyNames
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        return is(c, ANY) && (isMe(c, id) || pettyBoss(c)) && onlyKeys(a, ['name', 'createdAt', 'updatedAt']) && typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 100;
       } },
     msgGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c) { return is(c, ['admin', 'pastor']); } },

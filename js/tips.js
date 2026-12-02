@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.133';
+  var NEWS_FOR = '0.134';
   var NEWS = [
+    { date: '2026-12-02', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash now tells people in Messages: the Keeper when a spend is waiting, a second approver when one is needed, you when your spend is approved, sent back or paid back, and Keepers when a tin runs low. The reports also say which month each count difference belongs to.') },
     { date: '2026-12-02', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash has Reports: Keepers, Administrators and Council members can print or download a financial year, quarter, month or any dates, for one tin or all, confirmed, unconfirmed or both.') },
     { date: '2026-12-02', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash: Keepers and Administrators now see a To do when a tin is running low, a month summary shows this financial year’s spending, Church health tests count what needs a look, and moving cash between tins is clearer.') },
     { date: '2026-12-02', who: ['admin', 'pastor', 'archivist'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash: Keepers can now move cash between tins (someone else approves it, and both tins change together), and Administrators can allow or refuse own-spend approval tin by tin.') },

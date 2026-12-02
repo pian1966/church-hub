@@ -16,13 +16,15 @@
  *            written by the person's own Church & Trellis into their own inbox (from and to themselves; it counts as a new
  *            message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
  *   direct   one person: a reply to a message (replyTo: its id) goes back to its sender only; or a new message to a
- *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group)
+ *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group); or, about 'petty', a
+ *            message Petty cash sends for someone (js/petty.js notices: petty = what it says, aboutId = the entry or the tin) –
+ *            one person each, its id made from what it is about, so it is never sent twice (firestore.rules pettyNote)
  * Attendees (Basic access, not Church Partners or staff – Hub.attendee()) only do what Settings → Attendees allows
  * (settings.attendeeCan, default ATTENDEE_CAN): 'write' – the Office, the ministers and their Midweek Group leaders;
  * 'reply' – reply to any message sent to them. Without 'reply' they may still reply to a minister when they may write.
  * Anyone sending to a group may also tick only some of its people (some: true); carers and leaders still only reach
  * people in their own group.
- * messages/{id} = { kind, groupId, audience (its name when sent; one chosen person's name), some, replyTo, roster, turns, about, aboutId, showFrom, title, body, fromId, fromName, to: [personIds], deliveredBy: [personIds], readBy: [personIds] }
+ * messages/{id} = { kind, groupId, audience (its name when sent; one chosen person's name), some, replyTo, roster, turns, about, aboutId, petty, showFrom, title, body, fromId, fromName, to: [personIds], deliveredBy: [personIds], readBy: [personIds] }
  * msgGroups/{id} = { name, memberIds, leaderIds, names: { personId: name } } – leaders are members too; names so leaders who
  *   aren't staff can tick people when writing.
  * The list of people (to) is worked out when the message is sent, so someone who joins a group later doesn't see older

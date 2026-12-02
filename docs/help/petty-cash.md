@@ -122,7 +122,8 @@ For: Keepers, Administrators
 Also asked: Short. Over. Adjustment. The cash doesn't add up.
 
 Write what you really counted and say **Why is it different?** – the month can't be closed without a reason. The month closes, and the
-difference waits under **Waiting for approval** as **The cash count was short** (or **over**). An Administrator who did not do the
+difference waits under **Waiting for approval** as **The cash count for** (that month) **was short** (or **over**). It is dated the
+day the month was closed, so it belongs to the next month's figures; its title says which month was counted. An Administrator who did not do the
 count opens it and taps **Approve**; only then does the tin's cash change to match what was counted. If it was a mistake, the Keeper or
 an Administrator can use **More** → **Void this…** with a reason, and the difference shows again at the next count.
 
@@ -159,7 +160,11 @@ the **Tin** (or **All tins**) and **Which transactions?**: **Confirmed** (in a m
 **Unconfirmed** (everything else) or **Both**. The report shows the opening and closing cash, top-ups, spending, adjustments,
 cash moved between tins (for one tin), totals by category and by person, and every entry. With **Both**, unconfirmed entries are
 marked. Opening and closing are always the real cash, even when you choose only some transactions. Voided entries and drafts are
-left out. Tap **Print** for a page you can print or save as a PDF, or **More** → **Download as a spreadsheet**.
+left out. A month's report gives the same figures as that month's summary, and a year's report is its twelve months added up.
+A count difference is dated the day its month was closed, so it can fall in the next month or the next financial year: the report
+says when it lists one for a month before the period, and when a month in the period has one dated after it (not in these
+figures). Names are shown for everyone, including people who have left. Tap **Print** for a page you can print or save as a PDF,
+or **More** → **Download as a spreadsheet**.
 
 ## What does "running low" on my To do list mean?
 For: Keepers, Administrators
@@ -174,7 +179,9 @@ Also asked: Church health. Waiting more than a week. Slip lost count.
 
 When Petty cash is switched on, the **Church health tests** card on an Administrator's Home also counts things such as entries
 waiting more than a week, money not yet paid back, slips still to come, possible split spends and months not closed or confirmed.
-It shows counts only, never names. Tap a line to open the page.
+Possible split spends, lost slips, own approvals and approved count differences count only this financial year, so they clear when a
+new year starts. A tin whose only entries are in this month has nothing to close yet. It shows counts only, never names. Tap a line
+to open the page.
 
 ## How much petty cash have we spent this financial year?
 For: Keepers, Administrators, Council members
@@ -183,12 +190,24 @@ Also asked: Year to date. Finance total.
 Open **Petty cash** → **Month end** and tap a closed month. Its summary shows **Petty cash this financial year**: what was spent
 from all tins since the financial year started. Moving cash between tins is not counted.
 
+## Will I be told when my spend is approved?
+For: Administrators, Pastors, Roster coordinators, Children's ministry, Keepers, Council members
+Also asked: Petty cash messages. Notification. Tell the Keeper. Who is told. Second approver asked.
+
+Yes, in **Messages** (when Messages is switched on). The Keepers are told when a spend is waiting for approval (an Administrator, when
+the Keeper spent it), and the Keepers and Administrators when cash is to be moved between tins. Over the second-approver amount,
+Administrators and Council members are asked once the first approval is given. You are told when your spend is approved, sent back
+(with the note) or paid back, and the Keepers and Administrators when a tin goes below its low amount. Nobody is told about their own
+change, and nobody is told twice. A spend saved without the internet is told about when it is sent. Tap **Open it** in the message to
+see the spend. You can reply to a message like any other.
+
 ## Who can see petty cash?
 For: Everyone
 Also asked: Is petty cash private?
 
 Staff see only the tins they may spend from and their own spends. The Keepers, Administrators and Council members see every tin and
-spend. Members and attendees see nothing. Slip photos can be seen only by people who may see that spend.
+spend. Members and attendees see nothing. Slip photos can be seen only by people who may see that spend. The names on the records
+(who spent, approved, closed or confirmed) are kept with them for the Keepers, Administrators and Council members.
 
 ## Can I record a spend without the internet?
 For: Administrators, Pastors, Roster coordinators, Children's ministry

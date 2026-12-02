@@ -73,7 +73,8 @@ var PettyReport = (function () {
    * Gives { rows: [{ e, confirmed }] oldest first (no drafts, no voided ones), opening, closing (the real cash, whatever was
    * chosen), spent, topups, adjusted, movedIn, movedOut (one tin only), byCategory, byPerson: [{ id, spent }] biggest first,
    * unconfirmed: the same totals for the unconfirmed rows plus count, leftOut: { count, net } what the choice leaves out of
-   * the period, notCounted: rows listed whose money has not moved yet }.
+   * the period, notCounted: rows listed whose money has not moved yet, countsBefore / countsAfter: [{ month, change, status }] count
+   * differences listed here that belong to a month before the period, and those for a month in it that are dated after it }.
    */
   function build(d) {
     var tinId = d.tin || '', which = WHICH.indexOf(d.which) >= 0 ? d.which : 'both';
@@ -99,6 +100,14 @@ var PettyReport = (function () {
     o.unconfirmed.count = open.length;
     o.leftOut = { count: left.length, net: net(left.map(function (r) { return r.e; }), ids) };
     o.notCounted = rows.filter(function (r) { return !P.effect(r.e); }).length;
+    // A count difference (an adjustment) is dated the day its month was closed – often in the next month, sometimes in the next
+    // financial year. So say which months they belong to: those listed here for a month before the period, and those for a month
+    // in the period that are dated after it (they are not in these figures).
+    var first = P.monthOf(d.from), last = P.monthOf(d.to);
+    o.countsBefore = rows.filter(function (r) { return r.e.type === 'adjust' && r.e.month && r.e.month < first; })
+      .map(function (r) { return { month: r.e.month, change: P.effect(r.e), status: r.e.status }; });
+    o.countsAfter = mine.filter(function (e) { return e.type === 'adjust' && e.date > d.to && e.month && e.month >= first && e.month <= last; })
+      .map(function (e) { return { month: e.month, change: P.effect(e), status: e.status }; });
     return o;
   }
 

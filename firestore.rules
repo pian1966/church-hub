@@ -540,16 +540,20 @@ service cloud.firestore {
         && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
           || (m.about == 'event' && organises()));
     }
-    function maySendTo(m) {
+    // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
+    // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
+    function maySendTo(m, id) {
       return m.kind == 'roster' ? mayRosterNote(m)
         : (m.kind == 'event' ? eventNote(m)
-        : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m))));
+        : (m.get('about', '') == 'petty' ? pettyNote(m, id)
+        : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m)))));
     }
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
       allow create: if anyone() && isMe(request.resource.data.fromId)
-        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']) && okAt()
+        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']) && okAt()
         && (request.resource.data.get('about', '') == '' || (request.resource.data.about == 'partnerApp' && request.resource.data.kind == 'office')
+          || (request.resource.data.about == 'petty' && request.resource.data.kind == 'direct')
           || (request.resource.data.about in ['board', 'market'] && request.resource.data.kind == 'direct')
           || (request.resource.data.about == 'study' && request.resource.data.kind == 'life')
           || (request.resource.data.about in ['remind', 'event'] && request.resource.data.kind == 'event'))
@@ -564,7 +568,7 @@ service cloud.firestore {
           || (request.resource.data.kind != 'office' && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 3000))
         && request.resource.data.get('deliveredBy', []) is list && request.resource.data.get('deliveredBy', []).hasOnly(myIds())
         && request.resource.data.readBy is list && request.resource.data.readBy.hasOnly(myIds())
-        && maySendTo(request.resource.data);
+        && maySendTo(request.resource.data, id);
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list
@@ -1141,6 +1145,39 @@ service cloud.firestore {
       return onlyChanges(['closedTo', 'updatedAt']) && mo is string && mo > resource.data.get('closedTo', '') && pettyKeeperOf(m)
         && existsAfter(pettyRef('pettyMonths', id + '_' + mo)) && !exists(pettyRef('pettyMonths', id + '_' + mo));
     }
+    // Messages about petty cash (js/petty.js notices; about petty, petty: what it says, aboutId: the entry - or the tin, for a low
+    // tin). Each goes to one person, and its id is made from what it is about, the note and that person (a spend sent back and sent
+    // again adds its round: the digits of when it was sent back), so the same message can't be written twice. Who may be told:
+    //  waiting  - from the spender, while it waits, to a Keeper or an Administrator (not the spender)
+    //  transfer - from whoever recorded it, while it waits, to a Keeper or an Administrator
+    //  second   - from the first approver, over the level, to an Administrator or Council member (neither spender nor first approver)
+    //  approved, back, paid - to the spender (or recorder), from an approver / an approver / whoever paid it back
+    //  low      - the tin is below its low mark: from someone who uses or sees the tin, to a Keeper or an Administrator, once per step
+    function pettyAdminPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'admin'; }
+    function pettyCouncilPerson(pid) { return exists(/databases/$(database)/documents/archivePreviewMembers/$(pid)); }
+    function pettyToBoss(pid) { return pettyKeeperOf(pid) || pettyAdminPerson(pid); }
+    function pettyRound(e) { return e.get('backNote', '') == '' ? '' : '_' + string(e.get('decidedAt', '')).replace('[^0-9]', ''); }
+    function pettyNote(m, id) {
+      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && !isMe(m.to[0])
+        && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && m.get('aboutId', '').size() <= 60
+        && (m.get('petty', '') == 'low' ? pettyLowNote(m, id, m.to[0]) : pettyEntryNote(m, id, m.get('petty', ''), m.to[0]));
+    }
+    function pettyLowNote(m, id, to0) {
+      let t = get(pettyRef('pettyTins', m.aboutId)).data;
+      return id == 'petty_' + m.aboutId + '_low' + string(t.steps) + '_' + to0
+        && t.get('low', 0) > 0 && t.cash < t.get('low', 0) && (meIn(t.users) || pettySeesAllOf(me())) && pettyToBoss(to0);
+    }
+    function pettyEntryNote(m, id, n, to0) {
+      let e = get(pettyRef('pettyEntries', m.aboutId)).data;
+      return id == 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0 && (
+        (n == 'waiting' && e.type == 'spend' && e.status == 'waiting' && isMe(e.by) && to0 != e.by && pettyToBoss(to0))
+        || (n == 'transfer' && e.type == 'transfer' && e.status == 'waiting' && isMe(e.by) && pettyToBoss(to0))
+        || (n == 'second' && e.status == 'waiting' && isMe(e.get('keeperOk', '')) && e.get('secondOk', '') == '' && e.amount > pettyLevel()
+          && to0 != e.by && to0 != e.get('keeperOk', '') && (pettyAdminPerson(to0) || pettyCouncilPerson(to0)))
+        || (n == 'approved' && e.status in ['approved', 'reimbursed'] && to0 == e.by && (isMe(e.get('keeperOk', '')) || isMe(e.get('secondOk', ''))))
+        || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
+        || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
+    }
     match /pettyTins/{id} {
       allow read: if anyone() && (me() in resource.data.users || pettySeesAllOf(me()));
       allow create: if anyone() && pettyBossOf(me()) && okTin(request.resource.data) && request.resource.data.cash == 0 && request.resource.data.steps == 0
@@ -1357,6 +1394,17 @@ service cloud.firestore {
       allow read: if anyone() && pettySeesAllOf(me());
       allow create: if anyone() && okMonth(id, request.resource.data) && pettyCloseOk(request.resource.data, me());
       allow update: if anyone() && okMonth(id, request.resource.data) && pettyConfirms(resource.data, request.resource.data, me());
+    }
+    // Names on petty cash records (pettyNames/{personId}: name) - so the Keepers, Administrators and Council members (who see every
+    // entry) can see who spent, approved, closed or confirmed, even someone who has left or isn't in the church directory. A person
+    // writes their own; a Keeper or an Administrator writes anyone's (from the people they can see). Kept with the petty cash
+    // records (POPIA "Petty cash"); only an Administrator removes one.
+    match /pettyNames/{pid} {
+      allow read: if anyone() && (isMe(pid) || pettySeesAllOf(me()));
+      allow create, update: if anyone() && (isMe(pid) || pettyBossOf(me()))
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
+      allow delete: if admin();
     }
     match /pettySlips/{id} {
       allow read: if anyone() && pettySlipReader(id, me());

@@ -401,6 +401,76 @@ var Petty = (function () {
     return y + '-' + (m < 10 ? '0' : '') + m + '-01';
   }
 
+  /* ---------- Messages (finished for Opus, 0.134.0; firestore.rules pettyNote) ---------- */
+  // What Petty cash tells people in Messages. Each goes to ONE person (so the database rules can check that person may be told)
+  // and has its own id – the same change gives the same id, so a message is never sent twice (the database refuses a second one).
+  //   waiting   a spend sent for approval → the Keepers (an Administrator when there is no other Keeper) – from the spender
+  //   transfer  a transfer recorded → the Keepers and Administrators (not whoever recorded it)
+  //   second    the first approval is given and it is over the level → Administrators and Council members (not the spender, not
+  //             the first approver) – from the first approver. (A second approver may also go first: the Keeper was already told.)
+  //   approved  approved → the spender (or whoever recorded the transfer or the count difference) – from the last approver
+  //   back      sent back → the spender (with the note); paid → "I paid" paid back → the spender
+  //   low       this change took a tin below its "low" mark → its Keepers and Administrators (once each time it goes low)
+  // Nobody is told about their own change. A spend saved offline is told when the phone sends it (Store calls back then).
+  function TX(s) { return s; }   // marks words the screen translates (tests/i18n.test.js finds them)
+  var NOTES = ['waiting', 'transfer', 'second', 'approved', 'back', 'paid', 'low'];
+  /** A message's id: one per entry (or, for a low tin, per tin and step), kind of note and person. A spend that was sent back and
+   *  sent again goes round once more: its round (the digits of when it was last decided, once it has a "sent back" note) keeps the
+   *  second time's messages apart from the first. */
+  function noteId(aboutId, note, to, step) { return 'petty_' + aboutId + '_' + note + (note === 'low' ? String(step || 0) : step ? '_' + step : '') + '_' + to; }
+  function round(e) { return e && e.backNote ? String(e.decidedAt || '').replace(/[^0-9]/g, '') : ''; }
+  function uniqIds(ids) { var seen = {}; return (ids || []).filter(function (x) { if (!x || seen[x]) return false; seen[x] = 1; return true; }); }
+  /**
+   * Who to tell after an entry was saved: [{ id, note, to, aboutId }]. prev: the entry before (null when new); next: as saved (with
+   * its id); who: the person who saved it ({ id, ids }). d: { settings, tin (next's tin), keepers (person ids), admins (Administrators'
+   * person ids), council (Council members' person ids), tins: { tinId: { before, after, steps, low } } – the running totals this
+   * save moved (Store) }.
+   */
+  function notices(prev, next, who, d) {
+    d = d || {}; var out = [], st = d.settings, was = prev ? prev.status : '', now = next && next.status;
+    if (!next || !next.id || !who) return out;
+    var add = function (note, ids, aboutId, step) {
+      uniqIds(ids).forEach(function (pid) { if (!isMe(who, pid)) out.push({ id: noteId(aboutId, note, pid, note === 'low' ? step : round(next)), note: note, to: pid, aboutId: aboutId }); });
+    };
+    var keepersNot = function (not) { var k = (d.keepers || []).filter(function (x) { return not.indexOf(x) < 0; }); return k.length ? k : (d.admins || []).filter(function (x) { return not.indexOf(x) < 0; }); };
+    var bosses = function (not) { return (d.keepers || []).concat(d.admins || []).filter(function (x) { return not.indexOf(x) < 0; }); };
+    if (next.type === 'spend' && now === 'waiting' && was !== 'waiting' && !next.keeperOk && isMe(who, next.by)
+      && !(selfOk(d.tin, st) && !overLevel(next, st))) add('waiting', keepersNot([next.by]), next.id);
+    if (next.type === 'transfer' && now === 'waiting' && !prev) add('transfer', bosses([next.by]), next.id);
+    if (now === 'waiting' && next.keeperOk && !(prev && prev.keeperOk) && isMe(who, next.keeperOk) && !next.secondOk && next.type !== 'adjust' && overLevel(next, st))
+      add('second', (d.admins || []).concat(d.council || []).filter(function (x) { return x !== next.by && x !== next.keeperOk; }), next.id);
+    if (now === 'approved' && was !== 'approved' && next.type !== 'topup') add('approved', [next.by], next.id);
+    if (now === 'sent-back' && was !== 'sent-back') add('back', [next.by], next.id);
+    if (now === 'reimbursed' && was !== 'reimbursed') add('paid', [next.by], next.id);
+    Object.keys(d.tins || {}).forEach(function (t) {
+      var x = d.tins[t]; if (!x || !(typeof x.low === 'number' && x.low > 0)) return;
+      if (x.before >= x.low && x.after < x.low) add('low', bosses([]), t, x.steps);
+    });
+    return out;
+  }
+  /**
+   * The words of a message, in English (the screen translates them, for the reader when the entry is there to read): { title, body,
+   * fill: the names to put in – name (who spent or recorded it), tin, to (the tin a transfer goes to), what, amount, why, month, low }.
+   * e: the entry (for 'low', the tin).
+   */
+  function noteWords(note, e) {
+    e = e || {}; var w;
+    if (note === 'low') return { title: TX('A petty cash tin is low'), body: TX('{tin} has {amount} left – less than {low}. Time for a top-up.'), fill: { tin: e.id, amount: e.cash || 0, low: e.low || 0 } };
+    var move = e.type === 'transfer', adj = e.type === 'adjust';
+    if (note === 'waiting') w = [TX('A petty cash spend is waiting for you'), TX('{name} spent {amount} on “{what}” ({tin}). Please approve it or send it back.')];
+    else if (note === 'transfer') w = [TX('Cash to move between tins'), TX('{name} wants to move {amount} from {tin} to {to}: {why}. Please approve it or void it.')];
+    else if (note === 'second') w = [TX('A second approval is needed'), move ? TX('Moving {amount} from {tin} to {to} is over the level and needs a second approver.')
+      : TX('{name}’s spend of {amount} on “{what}” ({tin}) is over the level and needs a second approver.')];
+    else if (note === 'approved') w = move ? [TX('Your transfer is approved'), TX('Moving {amount} from {tin} to {to} is approved – you can move the cash now.')]
+      : adj ? [TX('The count difference is approved'), TX('The difference of {amount} in the count for {month} ({tin}) is approved.')]
+      : [TX('Your petty cash spend is approved'), e.kind === 'paid' ? TX('{amount} for “{what}” is approved. The Keeper will pay you back.') : TX('{amount} for “{what}” is approved.')];
+    else if (note === 'back') w = [TX('Your petty cash spend was sent back'), TX('{amount} for “{what}”: {why}')];
+    else if (note === 'paid') w = [TX('You’ve been paid back'), TX('{amount} for “{what}” has been paid back to you from {tin}.')];
+    else return null;
+    return { title: w[0], body: w[1], fill: { name: e.by || '', tin: e.tin || '', to: e.toTin || '', what: e.what || '', category: e.category || '',
+      amount: e.amount || 0, why: note === 'back' ? e.backNote || '' : e.note || '', month: e.month || '' } };
+  }
+
   /* ---------- Church health (counts only, never names) ---------- */
   function daysBetween(a, b) { return Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 86400000); }
   /** Several spends by the same person on the same tin within 2 days that together go over the level, though none does alone. */
@@ -421,25 +491,30 @@ var Petty = (function () {
   /**
    * What Church health shows for petty cash: { waitingLong, owedLong, slipToAdd, slipLost, ownApprovals, splits, mismatched,
    * adjustWaiting, adjustments, transfersWaitingLong, selfOnTins, notClosed, notConfirmed } (months: the pettyMonths records).
-   * today: 'YYYY-MM-DD'. A week = 7 days since the entry's date.
+   * today: 'YYYY-MM-DD'. A week = 7 days since the entry's date. slipLost, ownApprovals, splits and adjustments count only entries
+   * dated in the current financial year (yearStart). waitingLong already includes transfers and adjustments waiting.
    */
   function health(tins, entries, settings, today, months) {
     var es = entries || [], old = function (e) { return daysBetween(e.date, today) > 7; };
+    // lost slips, own approvals, possible splits and adjustments stay worth a look only for the current financial year (they never
+    // "clear" by themselves: the Treasurer looks at the year), so a new year starts with a clean card
+    var from = yearStart(settings, today), year = es.filter(function (e) { return !!e && String(e.date || '') >= from; });
     return {
       waitingLong: es.filter(function (e) { return e.status === 'waiting' && old(e); }).length,
       owedLong: es.filter(function (e) { return e.type === 'spend' && e.kind === 'paid' && e.status === 'approved' && old(e); }).length,
       slipToAdd: es.filter(function (e) { return e.status === 'cash-out'; }).length,
-      slipLost: es.filter(function (e) { return !!e.slipLost && e.status !== 'voided'; }).length,
-      ownApprovals: es.filter(function (e) { return e.type === 'spend' && !!e.keeperOk && e.keeperOk === e.by && e.status !== 'voided'; }).length,
-      splits: splitSpends(es, settings).length,
+      slipLost: year.filter(function (e) { return !!e.slipLost && e.status !== 'voided'; }).length,
+      ownApprovals: year.filter(function (e) { return e.type === 'spend' && !!e.keeperOk && e.keeperOk === e.by && e.status !== 'voided'; }).length,
+      splits: splitSpends(year, settings).length,
       mismatched: (tins || []).filter(function (t) { return typeof t.cash === 'number' && t.cash !== cashIn(es, t.id); }).length,
       adjustWaiting: es.filter(function (e) { return e.type === 'adjust' && e.status === 'waiting'; }).length,
-      adjustments: es.filter(function (e) { return e.type === 'adjust' && e.status === 'approved'; }).length,
+      adjustments: year.filter(function (e) { return e.type === 'adjust' && e.status === 'approved'; }).length,
       transfersWaitingLong: es.filter(function (e) { return e.type === 'transfer' && e.status === 'waiting' && old(e); }).length,
       // tins where own-spend approval is switched on for the tin itself while the church's setting is off (worth a look)
       selfOnTins: (tins || []).filter(function (t) { return t.active !== false && t.selfApprove === true && st(settings).pettySelfApprove !== true; }).length,
-      // a tin in use whose last month has ended without being closed; months closed but not yet confirmed by a second person
-      notClosed: (tins || []).filter(function (t) { return t.active !== false && touching(es, t.id).length && (!t.closedTo || t.closedTo < monthBefore(monthOf(today))); }).length,
+      // a tin in use with a month that has ended and may be closed – the same test as the Month end tab (closable), so a tin whose
+      // only entries are in this month has nothing to close yet; months closed but not yet confirmed by a second person
+      notClosed: (tins || []).filter(function (t) { return t.active !== false && touching(es, t.id).length && closable(t, es, today).length > 0; }).length,
       notConfirmed: (months || []).filter(function (m) { return !m.confirmedBy; }).length
     };
   }
@@ -452,6 +527,6 @@ var Petty = (function () {
     reimburse: reimburse, voidEntry: voidEntry, tinMove: tinMove, newTransfer: newTransfer, transferMove: transferMove, mayApproveTransfer: mayApproveTransfer,
     monthOf: monthOf, monthBefore: monthBefore, monthAfter: monthAfter, monthId: monthId, isOpen: isOpen, closable: closable, unfinished: unfinished,
     monthSummary: monthSummary, closeMonth: closeMonth, confirmMonth: confirmMonth, spentBetween: spentBetween, yearStart: yearStart,
-    splitSpends: splitSpends, health: health };
+    splitSpends: splitSpends, health: health, NOTES: NOTES, noteId: noteId, notices: notices, noteWords: noteWords };
 })();
 if (typeof module !== 'undefined') module.exports = Petty;

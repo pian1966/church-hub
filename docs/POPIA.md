@@ -479,7 +479,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   offline, in the demo, or while an Administrator is viewing as someone else. The Usage page fetches the records only when it is opened.
 - **Not used for anything else:** nothing is sent to anyone automatically because of these numbers, and nothing goes to a third party.
 
-## Petty cash (stage 1: rules and data, 0.126.1; offline spends 0.129.0; month end rules 0.129.1; transfers and the per-tin own-spend switch 0.131.0; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
+## Petty cash (stage 1: rules and data, 0.126.1; offline spends 0.129.0; month end rules 0.129.1; transfers and the per-tin own-spend switch 0.131.0; messages and names 0.134.0; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
 - **What is kept:** tins (`pettyTins`: a name, who may use it, the float and the cash in it) and entries (`pettyEntries`: each spend
   or top-up – amount, what it was for, category, date, who spent it, who approved it, who sent it back or voided it and why, a lost
   slip's reason); each spend's **slip photo** (`pettySlips`, a small picture apart from the entry); and, at month end, each month's
@@ -504,9 +504,23 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **How long:** as long as the church keeps its financial records – **at least five years** by default (`settings.pettyKeepYears`; the
   Treasurer or auditor confirms). Entries are never deleted by anyone (a mistake is voided with a reason); only a person's own draft
   can be thrown away.
-- **When someone asks to be deleted:** their petty cash entries stay, because the law requires the financial record (POPIA s14 and
-  s15: kept for as long as another law requires). Their name is not stored on the entries – only their person id – so once their
-  person record is removed the entries no longer say who they were to anyone who doesn't already know.
+- **Names on the records (0.134.0, `pettyNames/{personId}`: a name only):** the entries carry only person ids, and a Council member who
+  isn't on the staff can't read the people list – nor can anyone, once a person has left and been removed. So that the Keepers,
+  Administrators and Council can always see who spent, approved, closed or confirmed (an auditor will ask), the name is kept with the
+  petty cash records: each person writes their own when they use Petty cash, and a Keeper or Administrator writes the names of the
+  people on the records whom they can see. Read only by the Keepers, Administrators and Council members (and each person their own);
+  only an Administrator can remove one. **Purpose and basis:** the same financial record as the entries (a legal obligation: a record
+  of cash paid out says to whom).
+- **When someone asks to be deleted:** their petty cash entries stay, and so does their name kept with them (`pettyNames`), because
+  the law requires the financial record (POPIA s14 and s15: kept for as long as another law requires – five years by default). Once
+  the records they appear on are past that time, an Administrator removes the name (not automatic yet – on the roadmap).
+- **Messages (0.134.0, `messages/{id}` with about `petty`):** Petty cash tells people what concerns them – the Keepers that a spend is
+  waiting, a second approver that one is needed, the spender that it was approved, sent back or paid back, the Keepers and
+  Administrators that a tin is low. Each message goes to **one** person who may already see that entry (the database rules check it:
+  `pettyNote`). The message itself holds only a title ("A petty cash spend is waiting for you") and which entry or tin it is about –
+  no amount, no description, no names – because Administrators and Pastors can read every message and Pastors don't see petty
+  cash. The amount, what it was for and who spent it are shown only when the reader, who may see that entry, opens Messages. Never
+  the slip photo. **Purpose and basis:** the same as the entries.
 - **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or
   download a report, which names who spent what. Each print and download goes to the audit log. A printed or downloaded copy is
   outside the app: keep it with the church's financial records.

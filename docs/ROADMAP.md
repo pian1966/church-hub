@@ -178,11 +178,14 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   pay can show as one total. Decided (19 Nov 2026): the Treasurer is the *Treasurer* role on the Council in Leadership; **only
   the Council** sees Finances to begin with (a setting to widen later); financial year a setting – May–April at Christ Church
   Howick. Steps 5.1–5.5
-- ⬜ **Petty cash** (plan: `docs/PETTY-CASH-PLAN.md`; handover for Opus: `docs/architecture/handover/petty-cash-opus.md`, for Sonnet:
-  `petty-cash-sonnet.md`): several tins (shared or personal), a Keeper (the church secretary to start), spends with a compulsory slip
-  photo (an Administrator may approve a lost slip with a reason), over R500 needs a second approver, the Administrator decides
-  whether people may approve their own spends, both "I took cash" and "I paid and need reimbursing", month close, summaries for the
-  Treasurer and Council. Decided 27 Nov 2026; reviewed by Opus 1 Dec 2026; **stage 1 built: rules and data (0.126.1), screens (0.128.0), offline spends (0.129.0); stage 2 data and rules (0.129.1), month end screens (0.130.0); stage 3 rules and minimum screens: transfers between tins and the per-tin own-spend switch (0.131.0); stage 3 screens (0.132.0)** – next (Opus, `docs/architecture/handover/petty-cash-sonnet.md` "left for Opus"): Messages for a low tin, transfers and spends; the Church health count of months to close; a time window for the health counts that never clear
+- ⬜ **Petty cash – what is left** (built and finished up to 0.134.0: `docs/PETTY-CASH-PLAN.md`; history in `docs/CHANGELOG.md`):
+  - the **Finance line** (petty cash in budget vs actual) – waits for the Finances part above; `Petty.spentBetween` is ready
+  - **keeping records five years and no longer:** nothing yet removes petty cash records (or the names kept with them, `pettyNames`)
+    once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
+  - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
+  - a **Keeper who isn't on the staff** can't see who the Administrators are, so a spend's "second approver" message reaches only
+    the Council members and Administrators that Keeper can see (staff Keepers – the usual case – see everyone)
+  - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
 - ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?

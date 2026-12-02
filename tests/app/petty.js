@@ -38,6 +38,14 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="petty:payback"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['pettyEntries/pe3'].status === 'reimbursed' && tin1(docs).cash === 112450 - 32000 && docs['pettyEntries/pe3'].paidBy === 'p05', 'Mark as paid back: the cash leaves the tin then, and the tin’s total moves with it');
+  // Messages (finished for Opus, 0.134.0): Thandi is told it was approved and then paid back – one message each, to her alone
+  for (let i = 0; i < 20 && !docs['messages/petty_pe3_paid_p02']; i++) { await s.page.waitForTimeout(150); docs = await s.docsNow(); }
+  const ma = docs['messages/petty_pe3_approved_p02'], mp = docs['messages/petty_pe3_paid_p02'];
+  check(!!ma && !!mp && ma.about === 'petty' && ma.petty === 'approved' && ma.to.join() === 'p02' && ma.fromId === 'p05' && mp.petty === 'paid' && /paid back/.test(mp.title) && !/R320|Printing/.test(ma.body + mp.body),
+    'the spender is told in Messages when her spend is approved and when it is paid back (the message itself holds no amount or names)');
+  check(Object.keys(docs).filter(k => k.startsWith('messages/petty_pe3_')).length === 2, 'and nothing twice');
+  check(docs['pettyNames/p05'] && docs['pettyNames/p05'].name === 'Sipho Dlamini' && docs['pettyNames/p02'] && docs['pettyNames/p02'].name === 'Thandi Mokoena',
+    'the names on the records are kept with them (his own, and those the Keeper can see)');
   // Top up
   await s.go('petty'); await s.page.click('.pc-tin [data-act="petty:topup"][data-tin="pt1"]'); await s.page.waitForSelector('#pc-amt');
   await s.page.fill('#pc-amt', '200'); await s.page.fill('#pc-note', 'From the Sunday plate'); await s.page.click('[data-act="petty:topupsave"]'); await s.settle();
@@ -72,7 +80,7 @@ module.exports = async function (ctx) {
   check(/Closed up to/.test(t) && /Closed months/.test(t) && /Waiting to be confirmed/.test(t) && !/Waiting for you to confirm/.test(t) && !await s.page.isVisible('[data-act="petty:monthend"][data-tin="pt2"]'),
     'the closed month is listed, waiting for someone else to confirm it (not the Keeper who closed it)');
   await s.go('petty/waiting'); await s.page.click('[data-id="' + mrec.adjust + '"]'); await s.page.waitForSelector('.pc-view');
-  check(/cash count was short/i.test(await s.page.textContent('.dlg-h')) && /Waiting for an Administrator who didn’t count/.test(await s.page.textContent('.pc-view')) && !await s.page.isVisible('[data-act="petty:approve"]'),
+  check(/cash count for \w+ \d{4} was short/i.test(await s.page.textContent('.dlg-h')) && /Waiting for an Administrator who didn’t count/.test(await s.page.textContent('.pc-view')) && !await s.page.isVisible('[data-act="petty:approve"]'),
     'the Keeper who counted can’t approve the adjustment: it waits for an Administrator');
   await s.page.click('[data-act="hub:close"]');
   // Nothing in the closed month can be changed – and the page says so gently
@@ -200,7 +208,7 @@ module.exports = async function (ctx) {
   check(docs['settings/church'].pettyLevel === 40000 && docs['settings/church'].pettySelfApprove === true && docs['settings/church'].keepers.petty.join() === 'p05', 'an Administrator sets the second-approver level, the own-spend switch and the Keepers');
   // Month end: she approves the shortage (she didn’t record it) and confirms the count (she didn’t close the month)
   await s.go('petty/waiting'); t = await s.text();
-  check(/The cash count was short/.test(t), 'Waiting for approval lists the adjustment from the count');
+  check(/The cash count for \w+ \d{4} was short/.test(t), 'Waiting for approval lists the adjustment from the count, naming the month that was counted');
   await s.page.click('[data-id="pa1"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
   check(/An Administrator who didn’t count the cash approves this/.test(await s.page.textContent('.pc-view')) && /−R20/.test(await s.page.textContent('.pc-viewamt')), 'an Administrator who did not record it is asked to approve it');
   await s.page.click('[data-act="petty:approve"]'); await s.settle(); docs = await s.docsNow();
@@ -310,9 +318,24 @@ module.exports = async function (ctx) {
   const council = JSON.parse(JSON.stringify(seed));
   council['leaderBodies/cc1'] = { name: 'Church Council', memberIds: ['p14'], open: true };
   council['archivePreviewMembers/p14'] = { personId: 'p14', bodyId: 'cc1' };
+  // someone who has left and isn't in the church directory any more: only the name kept with the records
+  council['pettyNames/p99'] = { name: 'Old Treasurer' };
+  council['pettyEntries/pe99'] = Object.assign({}, seed['pettyEntries/pe3'], { by: 'p99', what: 'Before they left', status: 'reimbursed', keeperOk: 'p05', paidBy: 'p05' });
   s = await session('tim.jacobs@example.com', council);
   await s.go('petty/reports'); await s.settle(); t = await s.text();
   check(/All tins · Both/.test(t) && /Thandi Mokoena/.test(t) && !/Record a spend/.test(t), 'a Council member who is an ordinary member sees the reports, with names');
+  check(/Old Treasurer/.test(t) && !/Someone/.test(await s.page.textContent('.pc-two')), 'including someone who has left: the name kept with the records');
+  await finish(s);
+
+  // A petty cash message in Thandi's inbox: in her words, with the way to the spend
+  const told = JSON.parse(JSON.stringify(seed));
+  told['messages/petty_pe3_approved_p02'] = { kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: 'pe3', petty: 'approved', title: 'Petty', body: 'Words of the moment',
+    fromId: 'p05', fromName: 'Sipho Dlamini', to: ['p02'], deliveredBy: ['p05'], readBy: ['p05'], createdAt: '2026-12-02 09:00' };
+  s = await session('thandi.mokoena@example.com', told);
+  await s.go('messages'); await s.settle(); t = await s.text();
+  check(/Your petty cash spend is approved/.test(t) && /R320 for “Printing the Christmas service booklets” is approved/.test(t) && await s.page.isVisible('.msg [data-act="petty:open"]'), 'Messages shows a petty cash message in the reader’s words, with Open it');
+  await s.page.click('.msg [data-act="petty:open"]'); await s.page.waitForSelector('.pc-view');
+  check(/R320/.test(await s.page.textContent('.pc-viewamt')), 'Open it shows the spend');
   await finish(s);
 
   // and someone who only spends from a tin does not

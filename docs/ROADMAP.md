@@ -212,11 +212,23 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
     church paying a "coffee a month" counts as commercial
   - **API.Bible** (American Bible Society): free for open-licence Bibles; copyrighted ones under a Standard licence or the
     publisher's own; usage must be reported (FUMS)
-  - **Bible Brain** (Faith Comes By Hearing): text and **audio** in very many languages – useful for "hear it read" when practising,
-    including African languages
+  - **Bible Brain** (Faith Comes By Hearing): text and **audio** in very many languages, but its licence (read 2 Dec 2026, last changed
+    April 2021) has warning signs: users must get the content completely free (ask whether a church paying a coffee counts); no
+    offline copies or keeping it; no server passing it on (so not through the robot); personal use on one device only (not slides,
+    projection or the printed order of service); the key must not be shared (hard in a public, browser-based app); FCBH may collect
+    users' information (POPIA, and our no-third-parties promise); we must enforce their statement of faith; unlimited indemnity
+    from us, their liability capped at US$1,000; US law; they may withdraw it at any time. Only with FCBH's written agreement
   - Public-domain and open-licence Bibles may always be shown; until a licence is in place, the reference and the link are enough
 - ⬜ Whatever the source, fetch the reading once (the robot or the reader's own app) and keep it, rather than on every opening, to
-  spare data and the API's limits; always show the copyright line the publisher asks for
+  spare data and the API's limits – **only where its licence allows keeping copies** (Bible Brain's does not); always show the
+  copyright line the publisher asks for
+- ⬜ **Future possibility: "Hear it read"** (noted 2 Dec 2026), done the Operation World way – a button on the reader's message that
+  **opens the passage in the publisher's own free audio** rather than playing it inside Church & Trellis: Bible.is (Faith Comes By
+  Hearing, audio in nearly 2,000 languages) for most churches; Crossway's free ESV Audio Player for churches that read the ESV (any
+  verses, audio straight from ESV.org); Bible Gateway's audio for a whole chapter. A link needs no API, key or agreement, stores
+  nothing, sends nothing through Church & Trellis, and costs only a link if they change it. As with Operation World, email Faith
+  Comes By Hearing to tell them and ask that they're happy with it. Playing their audio inside the app (Bible Brain API) only with
+  their written agreement – see the warning signs above
 - ⬜ The same "send what you need" idea for the **intercessor** (prayer points, notices, people on the care list who have agreed to be
   prayed for) and the **preacher** (slides deadline, length)
 

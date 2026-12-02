@@ -28,7 +28,7 @@ async function icon(Comp, color, px = 256) {
 (async () => {
   const pres = new pptxgen();
   pres.layout = 'LAYOUT_WIDE';   // 13.333 x 7.5 in
-  pres.title = 'Church & Trellis – every church, however small, deserves great church software';
+  pres.title = 'Church & Trellis – every church, however big or small, deserves great church software';
   pres.author = 'Church & Trellis';
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
   const C = pres.SchemeColor;
@@ -95,10 +95,10 @@ async function icon(Comp, color, px = 256) {
   let s = pres.addSlide({ masterName: 'Dark', sectionTitle: 'Opening' });
   mark(s, 0.8, 1.1, 0.95);
   s.addText(NAME(), { placeholder: 'title' });
-  s.addText('Every church, however small, deserves great church software.', { placeholder: 'body' });
+  s.addText('Every church, however big or small, deserves great church software.', { placeholder: 'body' });
   T(s, 'Made for every church, in every nation, in (nearly) every language', { x: 0.8, y: 5.9, w: 7, h: 0.5, fontSize: 14, color: HEX.nightMuted });
   phone(s, 'm-home.jpg', 9.35, 0.75, 6.0, 'Church & Trellis Home on a phone');
-  s.addNotes('Welcome. Church & Trellis is church management software built by a church, for every church – however small, wherever it is, whatever it can afford. In the next few minutes: what a church management system is, why your church needs one, why we built our own, and what it can do for you.');
+  s.addNotes('Welcome. Church & Trellis is church management software built by a church, for every church – however big or small, wherever it is, whatever it can afford. In the next few minutes: what a church management system is, why your church needs one, why we built our own, and what it can do for you.');
 
   // ========== 2. What is a church management system? ==========
   pres.addSection({ title: 'What and why' });
@@ -255,7 +255,7 @@ async function icon(Comp, color, px = 256) {
     { text: 'Duplicates spotted as you type', options: { bold: true, breakLine: true } },
     { text: 'And name badges printed on your own labels', options: { color: HEX.muted } }
   ], { x: 0.6, y: 1.6, w: 4.2, h: 4.6, fontSize: 18 });
-  s.addNotes('People: households kept together – a couple shares one home address, so when one changes it the other is offered the same, and any couple whose addresses differ is listed with just the differing part in bold – consent recorded for each person, duplicates spotted as you type, and name badges printed on your own labels. Administrators also get Church health tests on Home – a short list of what is worth a look, such as people who cannot be reached or groups without a leader. Made a mistake? Tap Undo straight after it – and Version history on a person’s page puts back an earlier version, much like Google Docs. Looking for someone? Tap the microphone and say their name – names that sound like it come up too. And a paper sign-up sheet or a pile of visitor cards? Take a photo: Church & Trellis reads the names, finds them, and you check each one before anyone is added. Pastoral notes stay with the pastors, children’s medical notes with the children’s ministry. To get everyone started, invite people by email or WhatsApp – one person, or a whole Care Group or serving team – and see who hasn’t begun yet. And a small celebration: on someone’s birthday or wedding anniversary a little cake or ring symbol shows beside their name, the day only – never the year or age – and only for people who agreed, and each person can switch it off. Administrators and Pastors also have a Usage page: how many people are on the app, who is on right now, which Church Partners have not started yet, and which parts are used most – counts only, with names shown just to those who care for the church.');
+  s.addNotes('People: households kept together – a couple shares one home address, so when one changes it the other is offered the same, and any couple whose addresses differ is listed with just the differing part in bold – consent recorded for each person, duplicates spotted as you type, and name badges printed on your own labels. Administrators also get Church health tests on Home – a short list of what is worth a look, such as people who cannot be reached or groups without a leader. Made a mistake? Tap Undo straight after it – and Version history on a person’s page puts back an earlier version, much like Google Docs. Looking for someone? Tap the microphone and say their name – names that sound like it come up too. And a paper sign-up sheet or a pile of visitor cards? Take a photo: Church & Trellis reads the names, finds them, and you check each one before anyone is added. Pastoral notes stay with the pastors, children’s medical notes with the children’s ministry. To get everyone started, invite people by email or WhatsApp – one person, or a whole Care Group or serving team – and see who hasn’t begun yet. And a small celebration: on someone’s birthday or wedding anniversary a little cake or ring symbol shows beside their name, the day only – never the year or age – and only for people who agreed to the church directory. Administrators and Pastors also have a Usage page: how many people are on the app, who is on right now, which Church Partners have not started yet, and which parts are used most – counts only, with names shown just to those who care for the church.');
 
   // ========== 10. Ask in your own words (clip) ==========
   s = content('What it does', 'Ask in your own words');
@@ -360,9 +360,9 @@ async function icon(Comp, color, px = 256) {
   mark(s, 0.8, 0.9, 0.8);
   T(s, 'See your church in Church & Trellis', { x: 0.8, y: 2.0, w: 6.8, h: 1.6, fontSize: 44, bold: true, color: HEX.white });
   T(s, 'Try the demo – a whole church of made-up people. Nothing to install, nothing you change is kept.', { x: 0.8, y: 3.75, w: 6.6, h: 1.1, fontSize: 18, color: HEX.nightInk });
-  T(s, 'Every church, however small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.orange });
+  T(s, 'Every church, however big or small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.orange });
   {
-    const qr = [['qr-demo.png', 'Try the demo', 'pian1966.github.io/church-hub/?demo'], ['qr-site.png', 'The website', 'pian1966.github.io/church-hub/site']];
+    const qr = [['qr-demo.png', 'Try the demo', 'app.churchandtrellis.com/?demo'], ['qr-site.png', 'The website', 'app.churchandtrellis.com/site']];
     for (let i = 0; i < 2; i++) {
       const x = 8.0 + i * 2.55;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 2.3, h: 3.6, rectRadius: 0.16, fill: { color: HEX.white }, line: { color: HEX.white } });
@@ -376,7 +376,7 @@ async function icon(Comp, color, px = 256) {
     const when = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' });
     T(s, 'Slides for Church & Trellis ' + v + ' · ' + when, { x: 8.0, y: 6.85, w: 4.9, h: 0.35, fontSize: 9, color: '5E554E', align: 'right' });   // dark grey on the dark slide: discreet
   }
-  s.addNotes('Thank you. Scan the code to try the demo now – a whole church of made-up people, nothing to install. The website has the price, the setup guide and the answers to the questions churches ask. Every church, however small, deserves great church software.');
+  s.addNotes('Thank you. Scan the code to try the demo now – a whole church of made-up people, nothing to install. The website has the price, the setup guide and the answers to the questions churches ask. Every church, however big or small, deserves great church software.');
 
   const out = path.join(__dirname, 'church-and-trellis-presentation.pptx');
   await pres.writeFile({ fileName: out });

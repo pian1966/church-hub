@@ -1,6 +1,6 @@
 # Moving Church & Trellis to its own address – step by step
 
-Today the app lives at `pian1966.github.io/church-hub`, so every invitation link starts with that. This guide moves it to
+**Done: confirmed working on 26 Nov 2026.** This guide is kept for reference. Before the move the app lived at `pian1966.github.io/church-hub`, so every invitation link starts with that. This guide moves it to
 **https://app.churchandtrellis.com** (chosen 26 Nov 2026). Invitation links copy the address the app is opened on, so once people
 open the app there, new invitations start with `app.churchandtrellis.com` by themselves. The old address keeps working: GitHub
 forwards it.

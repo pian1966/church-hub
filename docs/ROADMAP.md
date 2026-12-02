@@ -39,7 +39,7 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 
 - 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
   when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;
-  ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait); ✅ petty cash spends offline (0.129.0)
+  ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait)
 **Later (if wanted)**
 - ⬜ Leave: other countries' public holidays (Leave still uses South Africa's); Elvanto calendar events for staff leave (Leave Manager's optional extra, needs an Elvanto API key)
 - ⬜ Leave Manager features still not in Church & Trellis (rechecked 5 Nov 2026; the wallchart, calendar, year planner, reports,
@@ -310,7 +310,7 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
 ## Phase 4 – Groups, attendance and check-in
 Groups and attendance, kids check-in on a tablet with medical alerts and leader ratios, headcounts, volunteer check-in.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:
-  1. ✅ done in 0.40.0 (see CHANGELOG); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
+  Step 1 is built (0.40.0); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
   groups meet; 5. a to-do so every Church Partner is in a group
 - ⬜ Midweek Groups online (built in 0.99.0): a phone notification when the links arrive or the day comes (with push notifications,
   Phase 5); the Wednesday Bible study to start using it instead of WhatsApp (Settings → Apps → Midweek Groups on, the group and
@@ -392,11 +392,10 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
   - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
   - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
-- ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?
 - ⬜ Keep `docs/help/` up to date: when a screen or button changes, change its answer in the same pull request – Help now reads these pages
-  and answers from them (add this rule to CLAUDE.md; the Help page exists as of 0.111.0). Church to read through the help pages and correct anything that doesn't match how they work.
+  and answers from them Church to read through the help pages and correct anything that doesn't match how they work.
 
 ## Phase 7 – Church & Trellis for every church ⬜
 **Decided (11 Nov 2026):** every church keeps its own database in its **own Google account**, and Church & Trellis creates it
@@ -436,9 +435,9 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
   change time to older records (a few thousand a day); check About → Speed check ("Lists that download only what changed") and the
   Firebase Usage tab. The consent summary (decision A) was dropped: members change their own consents, which a summary kept by
   Administrators would miss; 032 makes the consents cheap to reopen instead.
-- ⬜ **001 – Church & Trellis's own Google account** (a person: the owner). A new Google account just for Church & Trellis,
-  not the personal Gmail; the presentation and other Church & Trellis items move to it too. Everything below waits for it.
-- ⬜ **002** – a trial page proving the automatic steps work from a browser (needs 001).
+- ⬜ **001, the rest** – the Church & Trellis Google account exists (20 Nov 2026); still to do: move the presentation and other
+  Church & Trellis items from the personal Gmail to it.
+- ⬜ **002** – a trial page proving the automatic steps work from a browser.
 - ⬜ **The data-layer chain, one after another** (each from the merged one before; Senior): 013 per-church device keys →
   012 rules versions → 011 the public card → 061 licence check (031 and 032 were brought forward – see the first item).
   030 (measure reads per start) can run any time.

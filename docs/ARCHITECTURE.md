@@ -31,7 +31,7 @@ js/duplicates.js          Duplicates: finding and merging people entered twice (
 js/serving.js             Serving: the church's regular services (settings.serviceSlots; 8am, 10am, 5pm until changed), departments and positions as in Elvanto
 js/i18n.js                I18n: the language engine and the list of more languages (tested)
 js/i18n/<area>.js         the words in English, Afrikaans, isiZulu, isiXhosa – one file per part of the app (common.js for shared words)
-js/lang/<code>.js         one file per further language (18, by continent), loaded only when someone chooses it (tested)
+js/lang/<code>.js         one file per further language (22, by continent), loaded only when someone chooses it (tested)
 js/countries.js           Countries: 46 countries – regions (province/state/county…), postcode wording, dialling code, law (tested)
 js/privacy-law.js         PrivacyLaw: the law the Privacy pages follow, from the church's country (POPIA, GDPR, UK GDPR…; tested)
 js/wording.js             Wording: the church's own words (sets by denomination + renamed words), applied to the screens (tested)
@@ -156,6 +156,22 @@ loads only what that role would load – less than an Administrator, never more:
 refused with a message); audit entries are still written, marked "(viewing as …)", and starting and stopping is logged.
 **Carer**: the Administrator chooses a care group and sees it on the Me page as its carer does (`Store.preview('member', groupId)` loads that group and its cards). It is not remembered: refreshing or signing in again returns to Administrator. No rules change: the database still sees the
 Administrator's own sign-in.
+
+## Newer parts, in brief
+The layers list above is not complete: the full file-by-file map (code, words, tests) is the table in `CLAUDE.md`.
+
+| Part | Code | More |
+| --- | --- | --- |
+| Petty cash: tins, spends with slip photos, approvals, top-ups, transfers, month end, reports, messages. Records in `pettyTins`, `pettyEntries`, `pettySlips`, `pettyMonths` | `js/petty.js`, `js/petty-report.js`, `js/mod-petty.js` | `PETTY-CASH-PLAN.md` |
+| Events: sign-up and reminders | `js/events.js`, `js/mod-events.js` | `EVENT-EMAILS.md` |
+| Bible reading plans (references and ticks only, kept on the person's device) | `js/reading.js`, `js/mod-reading.js` | `POPIA.md` "Bible reading" |
+| Pray for the nations (Operation World's widget, loaded only when asked for) | `js/mod-prayer.js` | `POPIA.md` "Pray for the nations" |
+| Birthdays and anniversaries (shown under the Church directory consent) | `js/celebrate.js`, `js/celebrate-ui.js` | `POPIA.md` |
+| Church health tests on Administrators' Home | `js/health.js`, `js/health-ui.js` | |
+| Usage, for Administrators and Pastors (`appUse`) | `js/usage.js`, `js/mod-usage.js` | `POPIA.md` |
+| Undo and Version history (`history`) | `js/history.js`, `js/history-ui.js` | `POPIA.md` |
+| Help, answered from `docs/help/` | `js/help.js`, `js/mod-help.js` | `help/README.md` |
+| Owner's dashboard and the office | `office.html`, `office/` | `CREATOR-DASHBOARD.md`, `OFFICE-SETUP.md` |
 
 ## Me (members' own page) and the Android app
 `js/mod-me.js` – **Me**, for everyone: *My details* (contact details they may change, what the office keeps, consent,

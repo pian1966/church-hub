@@ -126,7 +126,7 @@ with sync_playwright() as p:
 # QR codes for the last slide (pip install qrcode)
 try:
     import qrcode
-    for name, url in [('qr-demo', 'https://pian1966.github.io/church-hub/?demo'), ('qr-site', 'https://pian1966.github.io/church-hub/site/')]:
+    for name, url in [('qr-demo', 'https://app.churchandtrellis.com/?demo'), ('qr-site', 'https://app.churchandtrellis.com/site/')]:
         q = qrcode.QRCode(border=1, box_size=20); q.add_data(url); q.make(fit=True)
         q.make_image(fill_color='#231E1A', back_color='white').save(os.path.join(OUT, name + '.png'))
 except ImportError:

@@ -451,7 +451,7 @@ I18n.rows([
     ['For our members', 'Vir ons lidmate', 'Amalungu ethu', 'Kumalungu ethu'],
     ['How to start, and what members can do', 'Hoe om te begin, en wat lidmate kan doen', 'Indlela yokuqala, nalokho amalungu angakwenza', 'Indlela yokuqalisa, nento amalungu anokuyenza'],
     ['For other churches', 'Vir ander kerke', 'Amanye amabandla', 'Kwezinye iicawa'],
-    ['Every church, however small, deserves great church software.', 'Elke kerk, hoe klein ook al, verdien uitstekende kerksagteware.', 'Wonke amabandla, noma lingaba lincane kangakanani, lifanelwe yisofthiwe yebandla enhle kakhulu.', 'Yonke icawa, nokuba incinci kangakanani na, ifanelwe yisoftwe yecawa ebalaseleyo.'],
+    ['Every church, however big or small, deserves great church software.', 'Elke kerk, hoe groot of klein ook al, verdien uitstekende kerksagteware.', 'Wonke amabandla, noma ngabe likhulu noma lincane, lifanelwe yisofthiwe yebandla enhle kakhulu.', 'Yonke icawa, nokuba inkulu okanye incinci, ifanelwe yisoftwe yecawa ebalaseleyo.'],
     ['What Church & Trellis offers, and the demo', 'Wat Church & Trellis bied, en die demo', 'Lokho i-Church & Trellis ekunikezayo, nedemo', 'Into ebonelelwa yi-Church & Trellis, kunye nedemo'],
     ['For administrators', 'Vir administrateurs', 'Kubaphathi', 'Kubalawuli'],
     ['How it is built, and what it takes to run it', 'Hoe dit gebou is, en wat dit verg om dit te laat loop', 'Indlela eyakhiwe ngayo, nokudingeka ukuze isebenze', 'Indlela eyakhiwe ngayo, nokufunekayo ukuze isebenze'],

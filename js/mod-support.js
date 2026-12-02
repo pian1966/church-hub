@@ -123,7 +123,7 @@
   }
   function hero() {
     return '<section class="sp-hero"><div class="sp-hero-art">' + heroArt() + '</div><div class="sp-hero-text">' +
-      '<p class="sp-kicker">' + T('Every church, however small, deserves great church software.') + '</p>' +
+      '<p class="sp-kicker">' + T('Every church, however big or small, deserves great church software.') + '</p>' +
       '<h2>' + T('Give us the price of one cup of coffee a month – whatever a cup costs where you live – and Church & Trellis keeps going, for you and for churches that can’t.') + '</h2>' +
       '<p>' + T('Church & Trellis is for every church, in every nation, in (nearly) every language. No church is ever turned away for being poor: a church that can’t afford a coffee pays in prayer instead.') + '</p>' +
       '<p class="sp-hero-more">' + T('The price is per church, not per person: one cup a month covers your whole church, however many people, groups and services you have.') + '</p>' +

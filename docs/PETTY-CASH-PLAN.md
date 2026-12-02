@@ -1,8 +1,7 @@
 # Plan: Petty cash – a simple tin system for staff
 
-Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stages 1 and 2 are built:
-rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`), screens (0.128.0: `js/mod-petty.js`) and month end (data and rules 0.129.1, screens 0.130.0). Stage 3's rules and data are built (0.131.0): transfers between tins and the
-per-tin own-spend switch, with minimum screens; Church health lines, the Finance line and the low-balance nudge are Sonnet's next.** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
+Status: **built and finished (0.134.0, 2 Dec 2026)**: all three stages, offline spends, reports and messages, with security-rule fixes in later
+0.134 releases. What is left is listed in `docs/ROADMAP.md`. Planned 27 Nov 2026, reviewed by Opus 1 Dec 2026 (see "Changes after review"). See the "Built" sections at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).

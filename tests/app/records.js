@@ -242,7 +242,7 @@ module.exports = async function (ctx) {
 
   console.log('Library (Administrator):');
   await s.go('library/all'); await click(s, '[data-act="library:add"]'); await s.page.waitForSelector('#lib-title');
-  await fill(s, '#lib-title', 'Knowing God'); await fill(s, '#lib-author', 'J. I. Packer'); await fill(s, '#lib-cat', 'Theology'); await select(s, '#lib-how', 'Donated'); await fill(s, '#lib-from', 'The Jacobs family');
+  await fill(s, '#lib-title', 'Knowing God'); await fill(s, '#lib-author', 'J. I. Packer'); await fill(s, '#lib-cat', 'Theology'); await fill(s, '#lib-subcat', 'Doctrine of God'); await select(s, '#lib-how', 'Donated'); await fill(s, '#lib-from', 'The Jacobs family');
   await click(s, '[data-act="library:save"]'); await s.settle();
   docs = await s.docsNow(); key = find(docs, 'books', d => d.title === 'Knowing God'); const bk = key ? key.split('/')[1] : '';
   check(!!key && docs[key].author === 'J. I. Packer' && docs[key].how === 'Donated' && docs[key].from === 'The Jacobs family' && docs[key].copies === 1 && docs[key].out === 0 && !!docs[key].acquired, 'a book is added, with how and when it was acquired');
@@ -261,7 +261,7 @@ module.exports = async function (ctx) {
   await fill(s, '#lib-filter-borrower', 'not a borrower');
   check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'),
     'a borrower search with no match hides checked-out books and updates the count');
-  check(!!(await s.page.$('#lib-filter-borrowed')) && (await s.page.$$('[data-act="library:sort"]')).length === 6,
+  check(!!(await s.page.$('#lib-filter-borrowed')) && (await s.page.$$('[data-act="library:sort"]')).length === 7,
     'librarians can filter by date borrowed and sort by borrower or date borrowed as well as catalogue details');
   await click(s, '[data-act="library:filtersclear"]');
   await fill(s, '#lib-filter-borrowed', docs[loan].out);
@@ -582,10 +582,10 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('#lib-mine')) && !(await s.page.$('[data-act="library:add"]')) && !(await s.page.$('#lib-out')) && /Knowing God\s*On loan/.test(t), 'the Library tab shows the catalogue – not the borrowed items or the librarian’s tools');
   check(!(await s.page.$('#lib-covers-selected')) && !(await s.page.$('[data-act="library:coversall"]')) && !(await s.page.$('[data-lib-select]')), 'regular members cannot run book cover searches or save covers');
   check(!(await s.page.$('[data-act="library:purge"]')), 'a regular member has no Purge controls');
-  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 4, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
-  await select(s, '#lib-filter-kind', 'Book'); await fill(s, '#lib-filter-title', 'Knowing God'); await fill(s, '#lib-filter-author', 'J. I. Packer'); await fill(s, '#lib-filter-cat', 'Theology');
+  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 5, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
+  await select(s, '#lib-filter-kind', 'Book'); await fill(s, '#lib-filter-title', 'Knowing God'); await fill(s, '#lib-filter-author', 'J. I. Packer'); await fill(s, '#lib-filter-cat', 'Theology'); await fill(s, '#lib-filter-subcat', 'Doctrine');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"]') && await s.page.$$eval('.lib-book:not([hidden])', rows => rows.length) === 1, 'the catalogue filters on all four fields together');
-  await select(s, '#lib-filter-kind', ''); await fill(s, '#lib-filter-title', ''); await fill(s, '#lib-filter-author', ''); await fill(s, '#lib-filter-cat', '');
+  await select(s, '#lib-filter-kind', ''); await fill(s, '#lib-filter-title', ''); await fill(s, '#lib-filter-author', ''); await fill(s, '#lib-filter-cat', ''); await fill(s, '#lib-filter-subcat', '');
   await click(s, '[data-act="library:sort"][data-k="author"]');
   check(await s.page.$$eval('#lib-books .lib-book', rows => {
     const authors = rows.map(row => row.dataset.author || '');

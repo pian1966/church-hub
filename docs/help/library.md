@@ -22,8 +22,8 @@ who signs in can read it.
 For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
-Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author and
-subject, and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
+Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author,
+category and subcategory, and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
 that in.
 
 ## How do I borrow a book?
@@ -51,7 +51,7 @@ Also asked: A book was donated. We bought new books. Record where a book came fr
 On **Library**, tap **Add to the library**. Choose **What it is** (a book, DVD, CD, audiobook, magazine, game or other); only
 the title is needed. For the cover, drop a JPEG, PNG or WebP image into the cover box, or tap **Take a photo** to use the
 phone's camera or **Choose a picture**. Church & Trellis resizes it before saving. You can also fill
-in the author, a category, how many copies there are, how it was acquired (bought or donated), from whom, the date, and its
+in the author, a **Category** and **Subcategory** (for example Christian Living, then Prayer), how many copies there are, how it was acquired (bought or donated), from whom, the date, and its
 shelf. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
@@ -79,7 +79,7 @@ For: Librarians
 Also asked: Upload books from a spreadsheet. Bring in a book list. CSV.
 
 Save the list from Excel or Google Sheets as **CSV**. The first row must hold the headings, one of them **Title**; any of
-**Author**, **Type** (book, DVD, CD…), **Category**, **Copies**, **Shelf**, **ISBN**, **Date acquired**, **How acquired**
+**Author**, **Type** (book, DVD, CD…), **Category**, **Subcategory**, **Copies**, **Shelf**, **ISBN**, **Date acquired**, **How acquired**
 (bought or donated), **Donated by** and **Note** are used too. On **Library**, tap **Import a list** and choose the file.
 Church & Trellis shows how many items it will add, and leaves out rows without a title and items already in the library (the same
 ISBN, or the same title and author). Tap **Import**. You can change any item afterwards with the pencil.

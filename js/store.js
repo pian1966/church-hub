@@ -1106,7 +1106,9 @@ var Store = (function () {
       }
       add('applicationDocuments', coll('applicationDocuments'));
       if (staff) add('contacts', coll('contacts'));   // staff and leaders: home address and spouse of people who agreed to share them
-      ['teams', 'positions', 'services', 'away'].forEach(function (c) { add(c, coll(c)); });
+      ['teams', 'positions', 'services'].forEach(function (c) { add(c, coll(c)); });
+      // Dates away: staff and leave approvers see everyone's; others their own – and the church's employees everyone's (extras())
+      add('away', staff || may('leave') || standingIn() ? coll('away') : own('away'));
       if (staff) {
         add('people', coll('people'));
         add('families', coll('families'));
@@ -1498,6 +1500,9 @@ var Store = (function () {
           if (st.crewView !== false) want['assignments:all'] = c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
+      // The church's employees (Member access, their own record has staff details): everyone's dates away, to see who's away
+      var myDet = (raw.details || {})[me] || (raw.detailsMe || {})[me];
+      if (!is('admin', 'pastor', 'rosters', 'kids') && me && myDet && myDet.staff && typeof myDet.staff === 'object') want['away:all'] = c('away');
       // A Midweek Group's leader (not an Administrator or Pastor): every adult's name, to add people to their group
       var cgRaw = raw.careGroups || {};
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))
@@ -1884,7 +1889,8 @@ var Store = (function () {
       adjustments.forEach(function (a) { savedLeave.adjustments[a.id] = JSON.stringify(a); });
       if (role() !== 'admin') {                // others' approved leave, as dates only (no type or reason)
         var own = {}; requests.forEach(function (r) { own[r.id] = 1; });
-        arr('away').forEach(function (a) {
+        var awayAll = merged('away', 'away:all');
+        Object.keys(awayAll).map(function (id) { var o = copy(awayAll[id]); o.id = id; return o; }).forEach(function (a) {
           if (!own[a.id] && a.personId !== session.personId) requests.push({ id: a.id, staffId: a.personId, type: '', start: a.from, end: a.to, half: 'None', status: 'Approved', reason: '', synthetic: true });
         });
       }

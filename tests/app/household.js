@@ -52,6 +52,14 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="people:save"]'); await s.page.waitForTimeout(300);
   check((await s.page.textContent('#pf-err')).includes('Only an Administrator can give access on an email address shared with a Pastor'), 'a Pastor with “access” is told only an Administrator can share a Pastor’s sign-in');
   check((await s.docsNow())['roles/pieter.vanwyk@example.com'].personId === 'p03', '…and Pieter’s sign-in is untouched');
+  const links = await s.page.evaluate(async () => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code);
+    const out = [await r(fs.doc('roles/new.helper@example.com').set({ role: 'member', personId: 'p11' })),
+      await r(fs.doc('roles/sneaky@example.com').set({ role: 'member', personId: 'p01' })),
+      await r(fs.doc('roles/sneaky2@example.com').set({ role: 'member', personId: 'p11', also: ['p03'] }))];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(links === 'saved,permission-denied,permission-denied', 'a Pastor who gives access can’t link a sign-in to an Administrator’s or Pastor’s own record');
   await finish(s);
   // Married couples and partners share one home address: changing one offers the same to the other; Households lists the ones that differ
   console.log('Spouses and their home address:');

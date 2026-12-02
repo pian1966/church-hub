@@ -304,6 +304,21 @@ var Store = (function () {
     if (LIVE) return ((db.settings || {}).rosterTeam || []).slice();
     return rosterTeamNow(db.settings);
   }
+  /** Petty cash's second approvers (js/mod-petty.js tells them when a second approval is needed): { admins, council } person ids –
+   *  the Administrators and the Council members (a Leadership group with "council" in its name). Live, kept in Settings by
+   *  Administrators (settings.pettyApprovers), as a Keeper who isn't on the staff can't read who is an Administrator; in the demo,
+   *  from the people. Ids only. The database rules still check each person told (firestore.rules pettyNote). */
+  function pettyApproversNow() {
+    var alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
+    var admins = all('people').filter(function (p) { return p.appRole === 'admin' && alive(p); }).map(function (p) { return p.id; }).sort();
+    var council = [];
+    all('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) (b.memberIds || []).forEach(function (id) { if (council.indexOf(id) < 0) council.push(id); }); });
+    return { admins: admins, council: council.sort() };
+  }
+  function pettyApprovers() {
+    var x = LIVE ? (db.settings || {}).pettyApprovers || {} : pettyApproversNow();
+    return { admins: (x.admins || []).slice(), council: (x.council || []).slice() };
+  }
   /** Settings -> Church Services: the extra people who hear about roster replies (Administrators and Pastors with "settings"). */
   function setRosterExtra(ids, auditText) {
     if (blocked()) return;
@@ -1688,7 +1703,7 @@ var Store = (function () {
         if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor')) return;
         syncLifeLeaders();
       }, 1700);
-      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); } }, 2000);
+      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); } }, 2000);
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
@@ -1699,6 +1714,14 @@ var Store = (function () {
       db.settings.ministers = now; patch('settings/church', { ministers: now });
     }
 
+    /** Administrators: Petty cash's second approvers (settings.pettyApprovers), so a Keeper who isn't on the staff can ask them. Only
+     *  once Petty cash is switched on. */
+    function syncPettyApprovers() {
+      if (!db.settings || ((raw.settings || {}).church || {}).brochures || ((db.settings || {}).modules || {}).petty !== true) return;
+      var now = pettyApproversNow(), was = (db.settings || {}).pettyApprovers || {};
+      if (JSON.stringify(now) === JSON.stringify({ admins: was.admins || [], council: was.council || [] })) return;
+      db.settings.pettyApprovers = now; patch('settings/church', { pettyApprovers: now });
+    }
     /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
@@ -1849,7 +1872,7 @@ var Store = (function () {
       syncDirectory(p.id);
       if (is('admin') || may('access')) syncRole(p, was.card);
       if (is('admin') && !previewRole && ((was.card || {}).appRole === 'pastor') !== (p.appRole === 'pastor' && p.active !== false)) syncMinisters();
-      if (is('admin') && !previewRole) syncRosterTeam();
+      if (is('admin') && !previewRole) { syncRosterTeam(); syncPettyApprovers(); }
     }
     /** Keep the members' directory in step with consent: name and phone only, adults who agreed. */
     /** Contact details (consent "Church directory", shown as Contact details): what other people may see of someone who agreed.
@@ -2052,7 +2075,7 @@ var Store = (function () {
       if (c === 'notes' || c === 'officeNotes') return putNotes(obj.personId, c);
       write(c + '/' + obj.id, obj);
       if (c === 'careGroups') careDirectory(prev, obj);
-      if (c === 'leaderBodies') syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || []));
+      if (c === 'leaderBodies') { syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || [])); if (is('admin') && !previewRole) syncPettyApprovers(); }
       if (c === 'consents' && obj.purpose === DIRECTORY) syncDirectory(obj.personId);
     }
     function remove(c, prev) {
@@ -2398,7 +2421,7 @@ var Store = (function () {
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
-    settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
+    settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */

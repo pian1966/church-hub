@@ -149,6 +149,13 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
 - ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
 - ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
+- ⬜ **WhatsApp reminders with one-tap Yes/No** (decided 2 Dec 2026): most South Africans read WhatsApp, not email – the
+  roster ask, the reminder before a turn and the "first to say yes" call sent on WhatsApp, with Yes/No buttons that answer
+  without signing in. Needs the WhatsApp Business Platform (a verified business number; a cost per conversation – check
+  current prices and who pays: the church or Church & Trellis), consent to be contacted on WhatsApp, and an opt-out.
+  Sent by the robot or a small server step; single-use links (Opus tier). Would put Church & Trellis ahead of the others
+- ⬜ **Push notifications early** (decided 2 Dec 2026): bring Phase 5's phone notifications forward, ahead of the other rostering
+  items, so roster asks and reminders arrive even with the app closed (see Phase 5 for how)
 - ⬜ Swapping Sundays ("you take my 8th, I'll take your 22nd") beside the existing "ask someone to take my place"
 
 **On the day and afterwards**
@@ -176,7 +183,7 @@ First step done (0.12.0): email prompts for birthdays, anniversaries and welcome
 Messages inside the app done (0.21.0, Messages page). Next for messages:
 - ⬜ The number of unread messages on the Church & Trellis icon on the phone's home screen (comes with push notifications below:
   Android shows it from waiting notifications; iPhone home-screen apps once notifications are allowed)
-- ⬜ Phone notifications ("push") when a message arrives, even with Church & Trellis closed: Firebase Cloud Messaging in the
+- ⬜ Phone notifications ("push") – **brought forward for rosters (2 Dec 2026)** – when a message arrives, even with Church & Trellis closed: Firebase Cloud Messaging in the
   Android app and the home-screen app (iPhone: iOS 16.4 or later, added to the home screen), sent by a small server step
   (a Firebase Cloud Function on the Blaze plan, or the GitHub robot with a service-account secret). Ask permission
   kindly after sign-in; a switch on Me to turn them off.

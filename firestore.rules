@@ -556,40 +556,40 @@ service cloud.firestore {
         : (m.get('about', '') == 'petty' ? pettyNote(m, id)
         : (m.get('about', '') in ['board', 'market'] ? aboutItem(m) : (m.get('about', '') == 'study' ? studyNote(m) : mayWriteTo(m)))));
     }
-    // A message carries its sender's own name (fromName), as their people record has it - spaces and capitals aside -
-    // so nobody can send under someone else's name. A note only to yourself (an event reminder) may carry the event's name.
-    function squash(s) { return s.lower().replace(' ', ''); }
-    function nameOfRec(p) {
-      return (p.get('preferredName', '') is string && p.get('preferredName', '') != '' ? p.preferredName
-        : (p.get('firstName', '') is string ? p.get('firstName', '') : '')) + (p.get('lastName', '') is string ? p.get('lastName', '') : '');
+    // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
+    // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
+    // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
+    function namedAs(n, p) {
+      let l = p.get('lastName', '');
+      return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
     }
-    function senderNamed(m) {
-      return m.get('fromName', '') is string && m.get('fromName', '').size() <= 120
-        && m.get('audience', '') is string && m.get('audience', '').size() <= 120
-        && (m.to == [m.fromId]
-          || squash(m.get('fromName', '')) == squash(nameOfRec(get(/databases/$(database)/documents/people/$(m.fromId)).data)));
+    function okMessage(d, id) {
+      let kind = d.kind;
+      let about = d.get('about', '');
+      let to = d.to;
+      let mine = myIds();
+      let from = d.get('fromName', '');
+      return isMe(d.fromId)
+        && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+        && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
+          || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
+        && d.get('showFrom', 0) is int
+        && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
+        && d.get('replyTo', '') is string && d.get('replyTo', '').size() <= 100
+        && d.get('some', false) is bool
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
+        && d.get('title', '') is string && d.get('title', '').size() <= 120
+        && from is string && from.size() <= 120
+        && d.get('audience', '') is string && d.get('audience', '').size() <= 120
+        && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
+        && d.get('deliveredBy', []) is list && d.get('deliveredBy', []).hasOnly(mine)
+        && d.readBy is list && d.readBy.hasOnly(mine)
+        && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
+        && maySendTo(d, id);
     }
     match /messages/{id} {
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      allow create: if anyone() && isMe(request.resource.data.fromId)
-        && request.resource.data.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']) && okAt()
-        && (request.resource.data.get('about', '') == '' || (request.resource.data.about == 'partnerApp' && request.resource.data.kind == 'office')
-          || (request.resource.data.about == 'petty' && request.resource.data.kind == 'direct')
-          || (request.resource.data.about in ['board', 'market'] && request.resource.data.kind == 'direct')
-          || (request.resource.data.about == 'study' && request.resource.data.kind == 'life')
-          || (request.resource.data.about in ['remind', 'event'] && request.resource.data.kind == 'event'))
-        && request.resource.data.get('showFrom', 0) is int
-        && request.resource.data.kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
-        && request.resource.data.get('replyTo', '') is string && request.resource.data.get('replyTo', '').size() <= 100
-        && request.resource.data.get('some', false) is bool
-        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 4000
-        && request.resource.data.get('title', '') is string && request.resource.data.get('title', '').size() <= 120
-        && request.resource.data.to is list
-        && ((request.resource.data.kind == 'office' && request.resource.data.to.size() == 0)
-          || (request.resource.data.kind != 'office' && request.resource.data.to.size() > 0 && request.resource.data.to.size() <= 3000))
-        && request.resource.data.get('deliveredBy', []) is list && request.resource.data.get('deliveredBy', []).hasOnly(myIds())
-        && request.resource.data.readBy is list && request.resource.data.readBy.hasOnly(myIds())
-        && senderNamed(request.resource.data) && maySendTo(request.resource.data, id);
+      allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list

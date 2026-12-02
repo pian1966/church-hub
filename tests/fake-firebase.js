@@ -74,14 +74,15 @@
     return is(c, ANY) && (!attendee(c) || on.indexOf(x) >= 0);
   }
   function rector(c) { return is(c, ['pastor']) && isMe(c, (docs['settings/church'] || {}).seniorPastorId || ''); }
-  // messages: the sender's own name (spaces and capitals aside), or anything on a note only to yourself
+  // messages: the sender's own name – first or known-as name and surname (spaces and capitals aside), or anything on a note only to yourself
   function squash(x) { return String(x).toLowerCase().replace(/ /g, ''); }
   function senderNamed(m) {
     var str = function (v) { return typeof v === 'string' ? v : ''; }, okS = function (v) { return v === undefined || (typeof v === 'string' && v.length <= 120); };
     if (!okS(m.fromName) || !okS(m.audience)) return false;
     if (Array.isArray(m.to) && m.to.length === 1 && m.to[0] === m.fromId) return true;
     var p = docs['people/' + m.fromId]; if (!p) return false;
-    return squash(str(m.fromName)) === squash((str(p.preferredName) || str(p.firstName)) + str(p.lastName));
+    var n = squash(str(m.fromName));
+    return n === squash(str(p.firstName) + str(p.lastName)) || n === squash(str(p.preferredName) + str(p.lastName));
   }
   function minister(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'pastor'; }
   function mayDirect(c, a) {

@@ -539,7 +539,7 @@ var Store = (function () {
     function migrateBrochure(value) {
       return doc('brochures/church').set(clean(value)).then(clearLegacyBrochure, function (e) { err(e, 'move the brochure wording to its private settings'); });
     }
-    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); local[path] = null; return delDoc(path).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var had = known(path) !== null; local[path] = null; return delDoc(path, had).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
@@ -706,6 +706,7 @@ var Store = (function () {
         : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
         var m = Offline.merge(x.before, x.mine, nowDoc);
+        x.existed = nowDoc !== null;   // for a delete: leave a note only for a record that is really there (G2)
         if (!m.clashes.length) return sendDoc(x, m.doc);
         if (!clashFn) { x.clash = true; outSave(); return null; }   // asked when the screens are ready
         return new Promise(function (res) {
@@ -718,7 +719,7 @@ var Store = (function () {
       if (d === undefined) { done(); return Promise.resolve(); }
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? delDoc(x.path) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path, !!x.existed) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
     }
     function refused(x, e) {
       if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
@@ -743,6 +744,9 @@ var Store = (function () {
         stats.marks.sdk = Math.round(performance.now());
         fb = window.firebase;
         if (!fb.apps.length) fb.initializeApp(cfg);
+        // App Check for the database too (rules review S1/S2), only when the church switches it on in firebase-config.js
+        // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
+        if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
         auth = fb.auth(); openDb();
         if (auth.isSignInWithEmailLink(location.href)) {
           var email = ''; try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch (x) {}
@@ -923,7 +927,9 @@ var Store = (function () {
         login = l; if (!login) throw fail('pin/number');
         return doc('pinLogins/' + login).get();
       }).then(function (s) {
-        had = s.exists ? s.data() : null; if (had) v = (+had.v || 0) + 1;
+        // The next version of the address is hard to guess, so nobody can take it first (rules review S3); the rules only ask that it is larger
+        var r = new Uint32Array(1); (window.crypto || window.msCrypto).getRandomValues(r);
+        had = s.exists ? s.data() : null; v = (had ? (+had.v || 0) : 0) + 1 + (r[0] % 1000000);
         var tries = 0;
         // Link the PIN to this account (the same account id). If someone took that address first, the next version is used.
         var link = function () {
@@ -961,17 +967,30 @@ var Store = (function () {
     }
     /** Sign in with a number (or church number) and PIN. Rejects 'pin/number' | 'pin/unknown' | 'pin/wrong' | 'pin/busy' | 'pin/off' | … */
     function signInPin(rawNumber, pin) {
-      return doc('pinLogins/dial').get().then(function (s) { return s.exists ? s.data().dial : ''; }, function () { return ''; }).then(function (dial) {
+      // The number is looked up only once the phone has signed in (anonymously, as for a code): a stranger can't simply ask
+      // whether a number belongs to the church (rules review S1). That sign-in opens nothing (claiming) and goes again on a mistake.
+      claiming = true;
+      var anon = auth.currentUser ? Promise.resolve() : auth.signInAnonymously().catch(function (e) {
+        throw fail(e && (e.code === 'auth/admin-restricted-operation' || e.code === 'auth/operation-not-allowed') ? 'pin/off' : e && e.code === 'auth/too-many-requests' ? 'pin/busy' : 'pin/error');
+      });
+      return anon.then(function () {
+        return doc('pinLogins/dial').get().then(function (s) { return s.exists ? s.data().dial : ''; }, function () { return ''; });
+      }).then(function (dial) {
         var login = pinLogin(rawNumber, dial); if (!login) throw fail('pin/number');
         return doc('pinLogins/' + login).get().then(function (s) {
           if (!s.exists) throw fail('pin/unknown');
+          claiming = false;
           return auth.signInWithEmailAndPassword(pinAddress(login, s.data().v), String(pin || '')).catch(function (e) {
             var c = e && e.code;
             throw fail(c === 'auth/too-many-requests' ? 'pin/busy' : c === 'auth/operation-not-allowed' ? 'pin/off' :
               /wrong-password|invalid-credential|invalid-login-credentials|user-not-found|invalid-password/.test(c || '') ? 'pin/wrong' : c || 'pin/error');
           });
         });
-      }).catch(function (e) { throw e && /^pin\//.test(e.code || '') ? e : fail(e && e.code === 'unavailable' ? 'pin/offline' : 'pin/error'); });
+      }).catch(function (e) {
+        claiming = false;
+        var u = auth.currentUser, out = u && u.isAnonymous ? (codeQuiet = true, auth.signOut().catch(function () {})) : Promise.resolve();
+        return out.then(function () { throw e && /^pin\//.test(e.code || '') ? e : fail(e && e.code === 'unavailable' ? 'pin/offline' : 'pin/error'); });
+      });
     }
     var claiming = false, codeQuiet = false;   // while a code is being used, its sign-in doesn't open a session yet
     function startCodeSession(u) {
@@ -1178,13 +1197,22 @@ var Store = (function () {
     function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
     /** Does a save to this path carry _at (and leave a gone/ record when deleted)? Only once the database's rules know them. */
     function stamps(path) { var b = String(path).split('/'); return stampOn && b.length === 2 && !!GONE_LISTS[b[0]]; }
+    /* Where a list's deleted-record notes go, so only people who may read the whole list read them (rules review G1; firestore.rules
+     * goneNote): gone – anyone; goneStaff – the staff; goneOffice – Administrators and Pastors (person-keyed lists they alone read). */
+    var GONE_TIER = { teams: 'gone', positions: 'gone', services: 'gone', away: 'gone', groups: 'gone', directory: 'gone', names: 'gone',
+      people: 'goneStaff', families: 'goneStaff', consents: 'goneStaff', skills: 'goneStaff', assignments: 'goneStaff', guardians: 'goneStaff',
+      messages: 'goneStaff', blockouts: 'goneStaff', pickNames: 'goneStaff', contacts: 'goneStaff', details: 'goneOffice', officeNotes: 'goneOffice' };
+    function tierReadable(t) { return t === 'gone' ? true : t === 'goneStaff' ? is('admin', 'pastor', 'rosters', 'kids') : t === 'goneOffice' ? is('admin', 'pastor') : false; }
     function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
     /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
-    function delDoc(path) {
-      if (!stamps(path)) return doc(path).delete();
+    function delDoc(path, had) {
+      // A note only with a record this device knows exists (the rules allow one only in the write that deletes a real record, G2);
+      // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
+      // had: whether it existed, when the caller has already marked it deleted here (del)
+      if (!stamps(path) || !(had === undefined ? known(path) !== null : had)) return doc(path).delete();
       var b = path.split('/'), w = fs.batch();
-      w.delete(doc(path)); w.set(doc('gone/' + b[0] + '~' + b[1]), { c: b[0], id: b[1], _at: serverTime() });
-      return w.commit();
+      w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), { c: b[0], id: b[1], _at: serverTime() });
+      return w.commit().catch(function (e) { if (e && e.code === 'permission-denied') return doc(path).delete(); throw e; });
     }
     function atMs(v) { return !v ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? Math.round(v.seconds * 1000) : 0; }
     /** A record as the screens see it: without _at (noted per list, for the next "what changed" question). */
@@ -1221,17 +1249,25 @@ var Store = (function () {
     /** Can this list be opened from the copy on this device and what changed? */
     function deltaOk(s) {
       var r = syncRecs[s.key];
-      return !!s.whole && stampOn && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0 && Date.now() - r.full < FULL_EVERY;
+      return !!s.whole && stampOn && tierReadable(GONE_TIER[s.coll]) && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0 && Date.now() - r.full < FULL_EVERY;
     }
     /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`. */
-    function goneSince(since) {
+    function goneSince(since, tiers) {
       if (offlineNow()) return Promise.resolve(null);
-      var q = fs.collection('gone');
-      q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
-      return q.get().then(function (snap) {
+      var ask = function (t) {
+        var q = fs.collection(t);
+        q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
+        return q.get().then(function (snap) { took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
+      };
+      // The public place always (it tells us the newer rules are in place); the others only when a list of theirs is opened this way
+      var list = ['gone'].concat((tiers || []).filter(function (t) { return t !== 'gone'; }));
+      return ask('gone').then(function (first) {
         stampOn = true; try { localStorage.setItem(STAMP_KEY, '1'); } catch (x) {}
-        took('gone', size(snap));
-        var m = {}; snap.docs.forEach(function (d) { var g = d.data() || {}; m[g.c + '~' + g.id] = atMs(g._at); }); return m;
+        return Promise.all(list.slice(1).map(function (t) { return ask(t).catch(function () { return null; }); })).then(function (rest) {
+          if (rest.some(function (r) { return r === null; })) return null;   // couldn't read one: load those lists in full
+          var m = {}; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { m[g.c + '~' + g.id] = atMs(g._at); }); });
+          return m;
+        });
       }, function (e) {
         if (e && e.code === 'permission-denied') { stampOn = false; try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before
         if (overQuota(e)) quotaTell();
@@ -1271,9 +1307,14 @@ var Store = (function () {
       if (!stampOn || previewRole || !session || !is('admin') || offlineNow()) return Promise.resolve(0);
       var k = 'church_hub_gone_tidy', day = now().slice(0, 10);
       try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (x) {}
-      return fs.collection('gone').where('_at', '<', fb.firestore.Timestamp.fromMillis(Date.now() - 90 * 864e5)).limit(300).get().then(function (snap) {
-        took('gone', size(snap)); snap.docs.forEach(function (d) { doc('gone/' + d.id).delete().catch(function () {}); }); return snap.docs.length;
-      }, function () { return 0; });
+      var old = fb.firestore.Timestamp.fromMillis(Date.now() - 90 * 864e5), n = 0;
+      var drop = function (t, snap, keep) { took(t, size(snap)); snap.docs.forEach(function (d) { if (keep && keep(d.data() || {})) return; n++; doc(t + '/' + d.id).delete().catch(function () {}); }); };
+      return Promise.all(['gone', 'goneStaff', 'goneOffice'].map(function (t) {
+        return fs.collection(t).where('_at', '<', old).limit(300).get().then(function (snap) { drop(t, snap); }, function () {});
+      }).concat([
+        // Notes from before the three places (0.128.2–0.134.1) about lists that aren't public: anyone could read them there
+        fs.collection('gone').limit(500).get().then(function (snap) { drop('gone', snap, function (g) { return GONE_TIER[g.c] === 'gone'; }); }, function () {})
+      ])).then(function () { return n; });
     }
     if (typeof window !== 'undefined') window.addEventListener('pagehide', function () { if (session && ready) syncSave(); });
 
@@ -1288,9 +1329,9 @@ var Store = (function () {
       wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
       syncLoad(); syncReal = !previewRole;
-      var since = 0;
-      sources.forEach(function (s) { if (deltaOk(s)) { var t = syncRecs[s.key].at - EARLIER; since = since ? Math.min(since, t) : t; } });
-      goneSince(since).then(function (gone) {
+      var since = 0, tiers = {};
+      sources.forEach(function (s) { if (deltaOk(s)) { var t = syncRecs[s.key].at - EARLIER; since = since ? Math.min(since, t) : t; tiers[GONE_TIER[s.coll]] = 1; } });
+      goneSince(since, Object.keys(tiers)).then(function (gone) {
         if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
         sources.forEach(function (s) {
           keyColl[s.key] = s.coll;

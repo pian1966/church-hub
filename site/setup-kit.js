@@ -121,7 +121,8 @@ var SetupKit = (function () {
       "  googleWebClientId: '',\n" +
       '  // For "Ask in your own words" with AI (docs/AI-SEARCH-SETUP.md). Empty = no AI.\n' +
       "  appCheckKey: '',\n" +
-      '  appCheckEnterprise: false\n' +
+      '  appCheckEnterprise: false,\n' +
+      '  appCheckFirestore: false\n' +
       '};\n';
   }
 

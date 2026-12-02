@@ -10,6 +10,10 @@ Prompt: `rules-review-fable.md`. Read against main at 0.134.1 (`firestore.rules`
 
 Seriousness: **must fix** (before other churches use it), **should fix**, **fine** (explained).
 
+**Owner's decisions (2 Dec 2026):** G1 yes; S1 and S2 yes (8-digit PINs for new PINs); P1 – approving one's own small spends is fine.
+**Fixed in 0.134.2:** G1, G2, G3, P2, P3, S1, S2, S3, O2, and the rules part of O1. Still to do: the robot's part of O1, App Check
+enforcement (needs the robots first) and G4 – see `docs/ROADMAP.md`.
+
 ---
 
 ## 1. Download only what changed (032)

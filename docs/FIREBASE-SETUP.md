@@ -110,6 +110,15 @@ Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub
 
 People added without access stay on the church records but can't sign in.
 
+## Later – App Check for the database (optional)
+
+App Check lets Firebase answer only Church & Trellis's own website and app, not someone's script (for example one that tries
+cellphone numbers or PINs over and over). It is already used for AI search (`appCheckKey`). For the database:
+1. In `js/firebase-config.js` set `appCheckFirestore: true` (every phone then loads Google's reCAPTCHA – a little more data).
+2. In Firebase → **App Check** → **APIs** → **Cloud Firestore**, watch "Verified requests" for a week. Don't click **Enforce** yet:
+   the Elvanto robot and the email robot can't prove themselves to App Check, and enforcing would stop them (roadmap: give the
+   robots an App Check debug token first).
+
 ## If something goes wrong
 | You see | Do this |
 | --- | --- |

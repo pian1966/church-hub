@@ -29,6 +29,14 @@ const PLANS = ['paying', 'payment_holiday', 'praying', 'trial', 'none'];
 const BILLING = ['monthly', 'annual'];
 const SETUP_DAYS = 30;   // a church registered this long ago that has never reported counts as "stalled"
 const MODULE_ID = /^[a-z][a-z0-9-]{0,30}$/;
+// Only the app's own parts are counted (rules review O2): a report can't carry anything else into the owner's dashboard
+let KNOWN_PARTS = null;
+function knownParts() {
+  if (KNOWN_PARTS) return KNOWN_PARTS;
+  try { const A = require('../js/access.js'); KNOWN_PARTS = new Set([].concat((A.APPS || []).map(a => a[0]), (A.PARTS || []).map(p => p.id))); }
+  catch (e) { KNOWN_PARTS = null; }
+  return KNOWN_PARTS;
+}
 /** The fields of one dashboard row (docs/CREATOR-DASHBOARD.md). Nothing else is ever written to counts/. */
 const ROW_FIELDS = ['church', 'city', 'country', 'setup_status', 'plan', 'billing', 'monthly_zar', 'members_total', 'members_on_app',
   'days_since_active', 'version', 'prayer_card_current', 'holiday_months', 'age_months'];
@@ -84,7 +92,8 @@ function monthRow(rows, today) {
 /** Each part of the app: how many LIVE churches switched it on, and used it in the last 7 days. */
 function moduleRows(pairs) {
   const m = {};
-  const ids = (list) => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && MODULE_ID.test(x)))];
+  const known = knownParts();
+  const ids = (list) => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && MODULE_ID.test(x) && (!known || known.has(x))))];
   pairs.filter(p => p.row.setup_status === 'live' && p.report).forEach(p => {
     ids(p.report.modules_enabled).forEach(id => { (m[id] = m[id] || { module: id, churches_enabled: 0, churches_used_7d: 0 }).churches_enabled++; });
     ids(p.report.modules_used_7d).forEach(id => { (m[id] = m[id] || { module: id, churches_enabled: 0, churches_used_7d: 0 }).churches_used_7d++; });

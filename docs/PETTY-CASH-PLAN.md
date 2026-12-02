@@ -303,5 +303,9 @@ Choices made while building:
   after it (`countsBefore`, `countsAfter` – e.g. April's count closed in May, in the next financial year); the unconfirmed note now
   includes count differences and cash moved. Transfers and Confirmed / Unconfirmed were right (a transfer is confirmed on all tins only
   when both tins' months are).
+- **A Keeper who isn't on the staff** (a volunteer Treasurer, say) can't read the people list, so couldn't tell who the Administrators
+  are. The Administrators' app now keeps the second approvers in Settings, as it does the ministers: `settings.pettyApprovers` =
+  `{ admins, council }` (ids only; `Store.pettyApprovers`, kept up to date when people or Leadership groups change, once Petty cash is
+  on). No rules change: `pettyNote` still checks each person told is really an Administrator or on the Council.
 - **Still to do** (`docs/ROADMAP.md`): see "Petty cash – what is left".
 

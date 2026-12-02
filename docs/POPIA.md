@@ -511,6 +511,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   people on the records whom they can see. Read only by the Keepers, Administrators and Council members (and each person their own);
   only an Administrator can remove one. **Purpose and basis:** the same financial record as the entries (a legal obligation: a record
   of cash paid out says to whom).
+- **Second approvers (`settings.pettyApprovers`):** the person ids (no names or contact details) of the Administrators and Council
+  members, kept in the church settings by the Administrators' app so a Keeper who isn't on the staff can ask them for a second
+  approval. Every signed-in person can read the settings; who is an Administrator or on the Council isn't private within the church.
 - **When someone asks to be deleted:** their petty cash entries stay, and so does their name kept with them (`pettyNames`), because
   the law requires the financial record (POPIA s14 and s15: kept for as long as another law requires – five years by default). Once
   the records they appear on are past that time, an Administrator removes the name (not automatic yet – on the roadmap).

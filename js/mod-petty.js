@@ -345,10 +345,13 @@
 
   /* ---------- Messages (Petty.notices: who is told what; firestore.rules pettyNote checks each one) ---------- */
   function alivePerson(p) { return !!p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; }
-  /** Administrators (whom this person can see: staff see everyone) and Council members (from the Leadership groups they can see). */
-  function adminIds() { return S.find('people', function (p) { return p.appRole === 'admin' && alivePerson(p); }).map(function (p) { return p.id; }); }
+  /** Administrators and Council members: the list the Administrators' app keeps in Settings (Store.pettyApprovers – a Keeper who isn't
+   *  on the staff can't read who is an Administrator), with those this person can see themselves (staff see everyone; the Leadership
+   *  groups they can see) in case the list is behind. The database rules check each one told. */
+  function addAll(out, ids) { (ids || []).forEach(function (id) { if (id && out.indexOf(id) < 0) out.push(id); }); return out; }
+  function adminIds() { return addAll(S.pettyApprovers().admins, S.find('people', function (p) { return p.appRole === 'admin' && alivePerson(p); }).map(function (p) { return p.id; })); }
   function councilIds() {
-    var out = []; S.list('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) (b.memberIds || []).forEach(function (id) { if (out.indexOf(id) < 0) out.push(id); }); });
+    var out = S.pettyApprovers().council; S.list('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) addAll(out, b.memberIds); });
     return out;
   }
   /** The words of a message about petty cash, in the reader's language: { title, body }, or null when it can't be worked out. */

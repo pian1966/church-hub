@@ -209,8 +209,8 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 the setup tool for doing it by hand (`site/setup.html`); the domain **churchandtrellis.com** (registered through Cloudflare, 19 Nov 2026).
 
 **Next, in this order**
-- ⬜ **Architect (Fable): final read of the security-rule changes** of "Download only what changed" (032) and of petty cash
-  (stages 1–3 and the finish) – the prompt to paste is in `docs/architecture/handover/rules-review-fable.md`; Fable writes
+- ⬜ **Architect (Fable): final read of the security-rule changes** of "Download only what changed" (032), petty cash
+  (stages 1–3 and the finish), the office's rules (060) and sign-in codes with PINs (0.86–0.87) – the prompt to paste is in `docs/architecture/handover/rules-review-fable.md`; Fable writes
   `rules-review-fable-findings.md`, then the Senior (Opus) makes any fixes.
 - 🟡 **Urgent – the free database allowance (brought forward, 1 Dec 2026).** Church & Trellis used 3.4 million reads a day against
   the free 50,000, so the robot and the app fail late each day. Done (0.127.1): the audit log and the books are fetched only when

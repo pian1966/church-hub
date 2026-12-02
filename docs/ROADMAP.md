@@ -226,8 +226,8 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
   doesn't use up the free plan's 50,000 reads a day; perhaps a short-lived room only during rehearsal and the service)
 - ⬜ **Offline and light on data**: the week's music downloaded once, preferably on Wi-Fi, and playable with no signal on Sunday;
   only changed charts fetched again
-- ⬜ Storage: files are kept in Firestore today (`docs/ARCHITECTURE.md`); a library of PDFs could be heavy on reads and space, so
-  decide (Opus tier) whether music lives in the church's own Google Drive (shared with the robot) instead
+- ⬜ **Decided (2 Dec 2026): music PDFs stay on the church's own Google Drive** (shared with the robot), not in Firestore, to spare
+  the reads and space; the app links to them and keeps the week's copies on the device. How it connects to Drive: Opus tier
 
 **Lyrics into Google Slides (and other projection software)**
 - ⬜ When the outline is ready, the GitHub robot (as for the presentation, `docs/SLIDES-AUTOPUBLISH.md`) builds a **Google Slides deck

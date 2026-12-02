@@ -162,6 +162,17 @@ module.exports = async function (ctx) {
     'Google Docs opens in an inline preview with an accessible loading state, sharing guidance and a link to the original');
   await click(s, '#modal [data-act="hub:close"]'); await s.page.waitForFunction(() => !document.querySelector('#modal .overlay'));
   await s.close();
+  // A Council member may delete only what they may change: never a record shown on the membership form
+  const minutesKey = find(docs, 'archive', d => d.cat === 'minutes');
+  const openSeed = JSON.parse(JSON.stringify(docs)); Object.assign(openSeed['archive/' + statementId], { access: 'all', bodyId: '', shownTo: '' });
+  s = await session('tim.jacobs@example.com', openSeed); await s.page.waitForSelector('main h1');
+  const arDel = await s.page.evaluate(async ([a, b]) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'deleted', e => e.code);
+    const out = [await r(fs.doc('archive/' + a).delete()), await r(fs.doc(b).delete())];
+    window.__fake.denied.length = 0; return out.join();
+  }, [statementId, minutesKey]);
+  check(arDel === 'permission-denied,deleted', 'a Council member can’t delete a record shown on the membership form (but may delete Council records they manage)');
+  await finish(s);
   s = await session('jason.naidoo@example.com', docs); await s.go('people/apply');
   check((await s.text()).includes('Statement of Faith') && await s.page.isVisible('[data-act="people:appdoc"]') &&
     await s.page.getAttribute('#ap-read a', 'href') === 'https://docs.google.com/document/d/AbC123/edit?usp=sharing',
@@ -624,6 +635,14 @@ module.exports = async function (ctx) {
   check(competingResult === 'unavailable' && docs['books/checkout-approve'].out === 1 &&
     Object.keys(docs).filter(k => /^loans\//.test(k) && docs[k].bookId === 'checkout-approve').length === 1,
     'a second member cannot claim the last copy while the first request awaits verification');
+  const hugeNote = await competing.page.evaluate(async () => {
+    try {
+      await Store.requestLibraryLoan('checkout-reject', { bookId: 'checkout-reject', title: 'x', personId: 'p15', name: 'Clare Jacobs', mobile: Store.get('people', 'p15').mobile,
+        visitor: false, out: Hub.today(), due: '2026-12-01', back: '', note: 'x'.repeat(5000) });
+      return 'claimed';
+    } catch (e) { window.__fake.denied.length = 0; return 'refused'; }
+  });
+  check(hugeNote === 'refused', 'a request’s note is of a sensible size');
   await competing.close();
   const approveReview = await session('megan.smith@example.com', docs);
   await approveReview.go('home');

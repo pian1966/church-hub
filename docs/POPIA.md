@@ -218,7 +218,7 @@ does) and the chosen language. Android's "Sign in with Google" is handled by Goo
 from GitHub (not the Play Store). Remind people to sign out (Me → My details) before giving a phone to someone else.
 
 ## Leave reasons
-The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone else, including roster coordinators, sees only "On leave" and the dates; the database never sends them more.
+The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Other staff (roster coordinators too), whoever approves leave and the church's employees see only "On leave" and the dates; the database never sends them more. Other members and attendees don't see anyone else's leave dates at all – only their own (since 0.134.5).
 
 ## Approved leave in Elvanto
 When switched on, the name and dates of approved leave (never the kind of leave or the reason) go to Elvanto's Unavailable

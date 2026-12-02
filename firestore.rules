@@ -95,6 +95,13 @@ service cloud.firestore {
     function smallRole(r) { return r in ['rosters', 'kids', 'member']; }
     function smallRoles(d) { return smallRole(d.role) && d.get('roles', [d.role]).hasOnly(['rosters', 'kids', 'member']); }
     // A roles document: its roles, and at most 3 other people sharing the sign-in
+    // A Pastor with "access" links a sign-in only to people who aren't Administrators or Pastors themselves
+    // (their own record says appRole); a person not saved yet (same write) counts as theirs to link.
+    function notLeader(pid) { return !existsAfter(personRef(pid)) || !(getAfter(personRef(pid)).data.get('appRole', '') in ['admin', 'pastor']); }
+    function linksOk(d) {
+      let a = d.get('also', []);
+      return notLeader(d.get('personId', '')) && (a.size() < 1 || notLeader(a[0])) && (a.size() < 2 || notLeader(a[1])) && (a.size() < 3 || notLeader(a[2]));
+    }
     function okRoles(d) {
       return d.get('roles', []).hasOnly(['admin', 'pastor', 'rosters', 'kids', 'member'])
         && d.get('also', []) is list && d.get('also', []).size() <= 3;
@@ -110,10 +117,12 @@ service cloud.firestore {
     match /roles/{email} {
       allow read: if signedIn() && (email == request.auth.token.email.lower() || may('access'));
       allow create: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
-        || (may('access') && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people']))
+        || (may('access') && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && linksOk(request.resource.data))
         || pinClaim(email);
       allow update: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
-        || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people']))
+        || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && linksOk(request.resource.data))
         || (may('leave') && onlyChanges(['standInFrom', 'standInTo']) && request.resource.data.standInFrom is int && request.resource.data.standInTo is int);
       allow delete: if admin() || (may('access') && smallRoles(resource.data));
     }
@@ -671,8 +680,12 @@ service cloud.firestore {
       allow delete: if rosterer() || mine(resource.data.personId);
     }
     // Approved leave as plain dates (no leave type or reason), so rosters can skip people who are away.
+    // Dates away (approved leave, dates only): the person themselves, staff (Administrators, Pastors, Roster coordinators,
+    // Children's ministry), whoever approves leave, and the church's employees (their own record has staff details), who see
+    // who's away. Not other members or attendees.
+    function employee() { return anyone() && get(/databases/$(database)/documents/details/$(me())).data.get('staff', null) is map; }
     match /away/{id} {
-      allow read: if anyone();
+      allow read: if staff() || may('leave') || standIn() || mine(resource.data.personId) || employee();
       allow create, update: if (may('leave')
         || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
       allow delete: if may('leave') || mine(resource.data.personId);
@@ -833,6 +846,11 @@ service cloud.firestore {
     // (e.g. open up a private staff contract to themselves).
     function archiveRef(id) { return /databases/$(database)/documents/archive/$(id); }
     function managesRecord(id) { return admin() || (councilMember() && (!exists(archiveRef(id)) || recordAllows(get(archiveRef(id)).data))); }
+    // A record's file: as managesRecord, but never a record shown on the membership form (Administrators only)
+    function changesFile(id) {
+      return admin() || (councilMember() && (!exists(archiveRef(id))
+        || (recordAllows(get(archiveRef(id)).data) && !get(archiveRef(id)).data.get('displayOnApplication', false))));
+    }
     match /archive/{id} {
       allow read: if seesRecord(resource.data);
       allow create: if okRecord(request.resource.data)
@@ -840,13 +858,14 @@ service cloud.firestore {
       allow update: if okRecord(request.resource.data)
         && (admin() || (councilMember() && recordAllows(resource.data) && recordAllows(request.resource.data)
           && request.resource.data.get('displayOnApplication', false) == resource.data.get('displayOnApplication', false)));
-      allow delete: if seesRecord(resource.data);
+      // Deleting follows editing: a Council member never deletes a record shown on the membership form (Administrators do)
+      allow delete: if admin() || (councilMember() && recordAllows(resource.data) && !resource.data.get('displayOnApplication', false));
       // Parts are written before a new record, so a part of a record that doesn't exist yet may be written too.
       match /parts/{n} {
         allow read: if seesRecord(get(archiveRef(id)).data);
-        allow create, update: if managesRecord(id) && request.resource.data.keys().hasOnly(['data'])
+        allow create, update: if changesFile(id) && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
-        allow delete: if managesRecord(id);
+        allow delete: if changesFile(id);
       }
     }
     // A deliberately limited public copy of documents an Administrator selected for the membership form.
@@ -920,6 +939,8 @@ service cloud.firestore {
         && d.personId is string && isMe(d.personId) && d.get('name', '') is string && d.get('name', '').size() > 0
         && d.get('name', '').size() <= 100 && d.get('mobile', '') is string && d.get('mobile', '').size() >= 7
         && d.get('mobile', '').size() <= 30
+        && d.get('note', '') is string && d.get('note', '').size() <= 300 && d.get('title', '') is string && d.get('title', '').size() <= 300
+        && d.get('out', '') is string && d.get('out', '').size() <= 40 && d.get('due', '') is string && d.get('due', '').size() <= 40
         && d.keys().hasOnly(['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt']);
     }
     function validLibraryClaim(id) {
@@ -1023,7 +1044,8 @@ service cloud.firestore {
     // The poster: a change goes back to the keepers; or sorted / sold, renewed (twice at most), or a lower price.
     function posterChanges(p, b, d) {
       return d.personId == b.personId && (
-        (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0)
+        (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0
+          && d.get('by', '') == '' && d.get('decidedAt', 0) == 0)   // back to a keeper with no earlier approval left on it
         || (b.status == 'live' && d.status == 'done' && onlyChanges(['status', 'doneAt', 'updatedAt']))
         || (b.status == 'live' && onlyChanges(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
         || (p == 'market' && b.status == 'live' && onlyChanges(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))

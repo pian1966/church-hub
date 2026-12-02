@@ -91,7 +91,7 @@ var CelebrateUI = (function () {
     var rows = list.map(function (x) {
       var who = x.kind === 'anniversary' && x.spouse ? T('{a} and {b}', { a: nameOf(x.person), b: nameOf(x.spouse) }) : nameOf(x.person);
       var what = x.kind === 'birthday' ? '🎂 ' + T('Birthday') : '💍 ' + (x.years > 0 ? TN('Married {n} year', 'Married {n} years', x.years) : T('Wedding anniversary'));
-      return '<li><span class="cel-when">' + esc(when(x)) + '</span><span class="grow">' + (seesEveryone() ? '<a href="#/people/p/' + esc(x.id) + '">' + esc(who) + '</a>' : esc(who)) +
+      return '<li' + (x.inDays > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when(x)) + '</span><span class="grow">' + (seesEveryone() ? '<a href="#/people/p/' + esc(x.id) + '">' + esc(who) + '</a>' : esc(who)) +
         ' <small class="muted">' + esc(what) + '</small></span>' +
         (msg && x.inDays === 0 ? '<a class="btn small" href="#/messages/send/people/' + esc(x.id) + '">' + T('Send a message') + '</a>' : '') + '</li>';
     }).join('');
@@ -103,7 +103,7 @@ var CelebrateUI = (function () {
         var late = lateSpouseOf(p); if (!late) return;
         C.days(today, 7).forEach(function (d, i) {
           var k = C.hardDay(p, late, d); if (!k || seen.length >= 8) return;
-          seen.push('<li><span class="cel-when">' + esc(when({ inDays: i, date: d })) + '</span><span class="grow"><a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p)) + '</a> <small class="muted">' +
+          seen.push('<li' + (i > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when({ inDays: i, date: d })) + '</span><span class="grow"><a href="#/people/p/' + esc(p.id) + '">' + esc(nameOf(p)) + '</a> <small class="muted">' +
             esc(k === 'death' ? T('The anniversary of {name}’s death', { name: nameOf(late) }) : T('Their wedding anniversary, since {name} died', { name: nameOf(late) })) + '</small></span></li>');
         });
       });

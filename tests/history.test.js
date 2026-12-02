@@ -76,6 +76,10 @@ console.log('Putting a version back');
   ok(r.record.details.cell === '000' && r.record.details.email === 'z@example.test' && r.record.firstName === 'Zed', 'just one field goes back');
   r = History.restore(P({ firstName: 'Wrong', medical: 'kept' }), edit);
   ok(r.record.medical === 'kept', 'private parts are left as they are now');
+  const made = Object.assign({}, edit, { before: P({ firstName: 'Ann', category: 'Staff', mobile: '011' }) });
+  r = History.restore(P({ firstName: 'Wrong', category: 'Church Partner', mobile: '022' }), made);
+  ok(r.record.firstName === 'Ann' && r.record.category === 'Church Partner' && r.record.mobile === '022', 'going back to an edit puts back only what that change changed – nothing else slips in');
+  ok(History.restore(P(), Object.assign({}, edit, { fields: [] })).action === 'none', 'an edit that names nothing changes nothing');
 }
 
 console.log('Undo on this device');

@@ -46,6 +46,37 @@ module.exports = async function (ctx) {
   // A member: no Version history button (they can't read versions)
   s = await session('tim.jacobs@example.com', seedDocs()); await s.go('people/p/' + seedDocs()['roles/tim.jacobs@example.com'].personId); await s.page.waitForSelector('main h1');
   check(!(await s.page.$('[data-history]')), 'a member has no Version history button');
+  // A member may keep a version of their own change – but only of the details they may change themselves
+  const timId = seedDocs()['roles/tim.jacobs@example.com'].personId, timRec = seedDocs()['people/' + timId];
+  const forged = { id: 'hForged', c: 'people', rid: timId, at: '2026-11-30 10:00', by: timId, byName: 'Tim', kind: 'edit',
+    before: Object.assign({}, timRec, { category: 'Staff', mobile: '0820000000' }), after: Object.assign({}, timRec), fields: ['mobile'] };
+  const tries = await s.page.evaluate(async (f) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code);
+    const out = [await r(fs.doc('history/hOwn').set(Object.assign({}, f, { id: 'hOwn', before: { mobile: '0820000000' }, after: { mobile: '0821111111' } }))),
+      await r(fs.doc('history/hForged2').set(Object.assign({}, f, { id: 'hForged2', fields: ['category'] }))),
+      await r(fs.doc('history/hForged3').set(Object.assign({}, f, { id: 'hForged3', kind: 'remove', fields: [] })))];
+    window.__fake.denied.length = 0; return out.join();
+  }, forged);
+  const auditTries = await s.page.evaluate(async () => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code), ts = firebase.firestore.FieldValue.serverTimestamp();
+    const e = { id: 'auT1', at: '2026-11-30 10:00', who: 'Tim Jacobs', action: 'Opened a page', target: 'people', byEmail: 'tim.jacobs@example.com', ts };
+    const out = [await r(fs.doc('audit/auT1').set(e)),
+      await r(fs.doc('audit/auT2').set(Object.assign({}, e, { id: 'auT2', extra: 'x'.repeat(5000) }))),
+      await r(fs.doc('audit/auT3').set(Object.assign({}, e, { id: 'auT3', action: 'x'.repeat(5000) })))];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(auditTries === 'saved,permission-denied,permission-denied', 'an audit log entry has only its own parts, of a sensible size');
+  check(tries === 'saved,permission-denied,permission-denied', 'a member’s own version is kept, but one claiming they changed something they can’t (or removed themselves) is refused');
+  await finish(s);
+
+  // Even a made-up version only puts back what that change changed: going back can't slip in other details
+  const fd = seedDocs(); fd['history/hForged'] = forged;
+  s = await session('linda.pillay@example.com', fd); await s.go('people/p/' + timId); await s.page.waitForSelector('main h1');
+  await s.page.click('[data-history="people"]'); await s.page.waitForSelector('#modal .hist-list', { timeout: 6000 });
+  await s.page.click('#modal [data-hist-restore]'); await s.settle();
+  if (await s.page.$('#modal [data-hist-restore]')) { await s.page.click('#modal [data-hist-restore]'); await s.settle(); }
+  docs = await s.docsNow();
+  check(docs['people/' + timId].category === timRec.category && docs['people/' + timId].mobile === '0820000000', '“Go back to before this” puts back only what that change changed');
   await finish(s);
 
   // Versions older than 90 days are cleared out by an Administrator's app (once a day)

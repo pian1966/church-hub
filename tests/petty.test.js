@@ -192,5 +192,66 @@ ok(Petty.unfinished(nov.concat([M('dr', { status: 'draft', date: '2026-11-12' })
 ok(Petty.closable(Object.assign({}, tin, { closedTo: '2026-11' }), nov, '2026-12-03').length === 0, 'with last month closed nothing more is offered until the month ends');
 ok(Petty.mayApprove(adj, Object.assign({}, admin, { admin: false, council: true, id: 'cou' }), adjT, st) === '', 'a Council member who isn’t an Administrator doesn’t approve an adjustment, but confirms the month');
 
+{   // stage 3 (own names, so they don't clash with the ones above)
+console.log('Stage 3: transfers between tins');
+const tA = { id: 'tA', name: 'Office tin', kind: 'shared', users: ['sam'], cash: 80000, steps: 4, active: true };
+const tB = { id: 'tB', name: 'Hall tin', kind: 'shared', users: ['kim'], cash: 10000, steps: 2, active: true };
+const kee2 = { id: 'kee2', keeper: true };
+throws(() => Petty.newTransfer(tA, tB, sam, 5000, 'For the fete', '2026-12-05'), 'staff don’t move cash between tins');
+throws(() => Petty.newTransfer(tA, tA, keeper, 5000, 'Why', '2026-12-05'), 'not from a tin to itself');
+throws(() => Petty.newTransfer(tA, Object.assign({}, tB, { active: false }), keeper, 5000, 'Why', '2026-12-05'), 'not into a tin that is no longer in use');
+throws(() => Petty.newTransfer(tA, tB, keeper, 5000, '  ', '2026-12-05'), 'a reason is needed');
+throws(() => Petty.newTransfer(tA, tB, keeper, 0, 'Why', '2026-12-05'), 'an amount is needed');
+throws(() => Petty.newTransfer(tA, tB, keeper, 90000, 'Why', '2026-12-05'), 'not more than the tin holds');
+throws(() => Petty.newTransfer(tA, Object.assign({}, tB, { closedTo: '2026-12' }), keeper, 5000, 'Why', '2026-12-05'), 'not into a tin whose month is closed');
+const tr = Object.assign({ id: 'tr1' }, Petty.newTransfer(tA, tB, keeper, 30000, 'Hall needs cash for the fete', '2026-12-05T08:00'));
+ok(tr.status === 'waiting' && tr.tin === 'tA' && tr.toTin === 'tB' && tr.date === '2026-12-05' && tr.by === 'kee', 'a Keeper records a transfer; it waits for approval');
+ok(Petty.effect(tr) === 0 && Petty.effectOn(tr, 'tB') === 0 && Petty.transferMove(tA, tB, null, tr, 'tr1') === null, 'nothing moves while it waits');
+ok(Petty.mayApprove(tr, keeper, tA, st, tB) === '', 'the Keeper who recorded it can’t approve it');
+ok(Petty.mayApprove(tr, Object.assign({}, keeper, { admin: true }), tA, st, tB) === '', 'not even as an Administrator');
+ok(Petty.mayApprove(tr, sam, tA, st, tB) === '' && Petty.mayApprove(tr, council, tA, st, tB) === '', 'staff and the Council don’t give the first approval');
+ok(Petty.mayApprove(tr, kee2, tA, st, tB) === 'keeper' && Petty.mayApprove(tr, admin, tA, st, tB) === 'keeper', 'another Keeper or an Administrator does');
+ok(Petty.mayApprove(tr, kee2, Object.assign({}, tA, { closedTo: '2026-12' }), st, tB) === '' && Petty.mayApprove(tr, kee2, tA, st, Object.assign({}, tB, { closedTo: '2026-12' })) === '', 'not once either tin’s month is closed');
+const trOk = Petty.approve(tr, kee2, tA, st, '2026-12-05', tB);
+ok(trOk.status === 'approved' && trOk.keeperOk === 'kee2' && Petty.effect(trOk) === -30000 && Petty.effectOn(trOk, 'tB') === 30000, 'within the level one approval is enough: R300 out of one tin, into the other');
+const mv = Petty.transferMove(tA, tB, tr, trOk, 'tr1');
+ok(mv.from.cash === 50000 && mv.from.steps === 5 && mv.to.cash === 40000 && mv.to.steps === 3 && mv.from.lastEntry === 'tr1' && mv.to.lastEntry === 'tr1', 'both running totals move one step, in the same write');
+throws(() => Petty.transferMove(Object.assign({}, tA, { cash: 100 }), tB, tr, trOk, 'tr1'), 'a transfer never takes the tin below zero');
+const trEs = [Object.assign({}, top, { tin: 'tA' }), trOk];
+ok(Petty.cashIn(trEs, 'tA') === 170000 && Petty.cashIn(trEs, 'tB') === 30000, 'balances worked out from the entries count transfers out and in');
+const big = Object.assign({}, tr, { id: 'tr2', amount: 70000 });
+const big1 = Petty.approve(big, kee2, tA, st, '2026-12-05', tB);
+ok(big1.status === 'waiting' && Petty.effect(big1) === 0, 'over the level: the first approval isn’t enough');
+ok(Petty.mayApprove(big1, kee2, tA, st, tB) === '' && Petty.mayApprove(big1, Object.assign({}, admin, { id: 'kee' }), tA, st, tB) === '', 'the second is neither the first approver nor the one who recorded it');
+ok(Petty.mayApprove(big1, council, tA, st, tB) === 'second', 'a Council member (or an Administrator) gives the second');
+ok(Petty.approve(big1, council, tA, st, '2026-12-05', tB).status === 'approved', 'then it is approved');
+ok(Petty.approve(Petty.approve(big, council, tA, st, '', tB), kee2, tA, st, '', tB).status === 'approved', 'either approval may come first');
+throws(() => Petty.voidEntry(trOk, kee2, 'Wrong', '2026-12-06', tA, tB), 'an approved transfer isn’t voided (move the cash back with another transfer)');
+ok(Petty.voidEntry(tr, keeper, 'Not needed after all', '2026-12-05', tA, tB).status === 'voided', 'a waiting transfer may be voided with a reason – even by the Keeper who recorded it');
+throws(() => Petty.voidEntry(tr, keeper, 'x', '2026-12-05', tA, Object.assign({}, tB, { closedTo: '2026-12' })), 'not once the other tin’s month is closed');
+const sumA = Petty.monthSummary(tA, trEs, '2026-12'), sumB = Petty.monthSummary(tB, trEs, '2026-12');
+ok(sumA.transferredOut === 30000 && sumA.closing === 170000 && sumB.transferredIn === 30000 && sumB.closing === 30000 && sumB.entries.length === 1, 'the month summary shows transfers out of and into each tin');
+ok(Petty.unfinished([tr], 'tB', '2026-12').length === 1 && Petty.unfinished([tr], 'tA', '2026-12').length === 1, 'a waiting transfer stops either tin’s month from closing');
+ok(Petty.health([tA, tB], [tr], st, '2026-12-20', []).transfersWaitingLong === 1, 'Church health: a transfer waiting over a week');
+ok(Petty.transfersWaiting([tr, trOk], 'tB').length === 1, 'the transfers waiting that touch a tin');
+const fin = Petty.spentBetween([Object.assign({}, top, { tin: 'tA', date: '2026-12-01' }), trOk,
+  { tin: 'tA', type: 'spend', kind: 'paid', status: 'reimbursed', amount: 4000, category: 'Refreshments', date: '2026-12-03' },
+  { tin: 'tA', type: 'spend', kind: 'paid', status: 'waiting', amount: 9000, category: 'Refreshments', date: '2026-12-03' },
+  { tin: 'tA', type: 'spend', kind: 'cash', status: 'approved', taken: 3000, amount: 2500, category: '', date: '2026-11-30' }], '2026-12-01', '2026-12-31');
+ok(fin.spent === 4000 && fin.topups === 200000 && fin.byCategory.Refreshments === 4000 && !fin.byCategory.Other, 'the Finance line: what left petty cash in the dates given, by category – transfers between tins left out');
+
+console.log('Stage 3: the own-spend switch per tin');
+ok(Petty.selfChoice({}) === 'church' && Petty.selfChoice({ selfApprove: true }) === 'on' && Petty.selfChoice({ selfApprove: false }) === 'off', 'a tin follows the church, or is on or off for itself');
+throws(() => Petty.setSelf(tA, 'on', keeper), 'a Keeper can’t change it');
+throws(() => Petty.setSelf(tA, 'on', council), 'nor the Council');
+ok(Petty.setSelf(tA, 'on', admin) === true && Petty.setSelf(tA, 'off', { id: 'rec', rector: true }) === false && Petty.setSelf(tA, 'church', admin) === null, 'an Administrator or the Rector sets it: on, off, or back to the church’s setting');
+const own = Object.assign(Petty.newSpend('tA', 'sam', 'paid'), { id: 'o1', amount: 2000, slipAt: 'x', status: 'waiting' });
+ok(Petty.mayApprove(own, sam, tA, {}) === '' && Petty.mayApprove(own, sam, tA, { pettySelfApprove: true }) === 'keeper', 'church-wide off (the default): no own approval; on: own approval');
+ok(Petty.mayApprove(own, sam, Object.assign({}, tA, { selfApprove: false }), { pettySelfApprove: true }) === '', 'a tin switched off stays off even when the church allows it');
+ok(Petty.mayApprove(own, sam, Object.assign({}, tA, { selfApprove: true }), {}) === 'keeper', 'a tin switched on allows it there only');
+ok(Petty.mayApprove(Object.assign({}, own, { amount: 60000 }), sam, Object.assign({}, tA, { selfApprove: true }), {}) === '', 'never over the level');
+ok(Petty.health([Object.assign({}, tA, { selfApprove: true }), tB], [], {}, '2026-12-20', []).selfOnTins === 1, 'Church health: a tin switched on while the church’s setting is off');
+
+}
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll petty cash tests passed');
 process.exit(fails ? 1 : 0);

@@ -479,12 +479,16 @@ nobody connects a Google account, and what is in the meeting or the document sta
   offline, in the demo, or while an Administrator is viewing as someone else. The Usage page fetches the records only when it is opened.
 - **Not used for anything else:** nothing is sent to anyone automatically because of these numbers, and nothing goes to a third party.
 
-## Petty cash (stage 1: rules and data, 0.126.1; offline spends 0.129.0; month end rules 0.129.1; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
+## Petty cash (stage 1: rules and data, 0.126.1; offline spends 0.129.0; month end rules 0.129.1; transfers and the per-tin own-spend switch 0.131.0; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
 - **What is kept:** tins (`pettyTins`: a name, who may use it, the float and the cash in it) and entries (`pettyEntries`: each spend
   or top-up – amount, what it was for, category, date, who spent it, who approved it, who sent it back or voided it and why, a lost
   slip's reason); each spend's **slip photo** (`pettySlips`, a small picture apart from the entry); and, at month end, each month's
   **cash count** (`pettyMonths`: what was expected and counted, who closed it and who confirmed it, the reason for any difference) with
-  its **adjustment** (a shortage or surplus, as an entry). No bank details, card numbers or account numbers are ever kept.
+  its **adjustment** (a shortage or surplus, as an entry); and **transfers** between tins (stage 3: from which tin to which, the amount,
+  why, who recorded and who approved it). No bank details, card numbers or account numbers are ever kept.
+- **Transfers** hold nothing about a person beyond the ids of the Keeper or Administrator who recorded it and those who approved it;
+  they are seen by Keepers, Administrators and the Council only (the people who use either tin see the tin's total, not the transfer).
+  They are never kept on a phone to send later: they need a connection.
 - **Offline:** a person's own spend made without a signal (with its slip photo) waits in their own browser's storage until it is sent,
   under their sign-in only; it is never kept on a shared or public computer and is wiped at sign-out.
 - **Purpose and basis:** to account for the church's cash – what is in each tin, what went out, who took it and why. Keeping proper
@@ -504,7 +508,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   s15: kept for as long as another law requires). Their name is not stored on the entries – only their person id – so once their
   person record is removed the entries no longer say who they were to anyone who doesn't already know.
 - **Accountability:** each entry records who approved it (so the Council can see own-spend approvals and lost slips); changes to tins
-  and to the petty cash settings go to the audit log, and so do closing and confirming a month. A closed month can't be changed.
+  and to the petty cash settings go to the audit log, and so do closing and confirming a month, each transfer between tins (recorded,
+  approved, voided) and each tin's own-spend choice. A closed month can't be changed. Petty cash is not in Version history: an entry
+  can't be changed once sent and carries its own record of who did what.
 
 ## Version history and Undo (0.119.0; `js/history.js`, `js/history-ui.js`, `js/store.js`)
 - **What is kept (`history/{id}`):** each time someone changes, adds or deletes a person, household, group, service, position, team,

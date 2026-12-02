@@ -201,9 +201,11 @@
   function okEntry(d) {
     var s = function (v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); };
     return onlyKeys(d, ['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
-        'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt'])
+        'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
       && typeof d.tin === 'string' && Petty.TYPES.indexOf(d.type) >= 0 && Petty.STATUSES.indexOf(d.status) >= 0
-      && (d.type === 'topup' || (d.type === 'adjust' ? ['short', 'over'] : ['cash', 'paid']).indexOf(d.kind) >= 0) && cents(d.amount) && (d.taken === undefined || cents(d.taken))
+      && (d.type === 'transfer' ? typeof d.toTin === 'string' && d.toTin !== d.tin && Number.isInteger(d.toStep) && d.kind === undefined && d.taken === undefined && d.slipAt === undefined
+        : d.toTin === undefined && d.toStep === undefined)
+      && (d.type === 'topup' || d.type === 'transfer' || (d.type === 'adjust' ? ['short', 'over'] : ['cash', 'paid']).indexOf(d.kind) >= 0) && cents(d.amount) && (d.taken === undefined || cents(d.taken))
       && (d.kind !== 'cash' || d.status === 'draft' || d.amount <= (d.taken || 0))
       && s(d.what, 200) && s(d.category, 40) && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && typeof d.by === 'string' && Number.isInteger(d.step)
       && s(d.keeperOk, 1000) && s(d.secondOk, 1000) && s(d.slipAt, 40) && s(d.note, 300) && s(d.backNote, 300) && s(d.voidReason, 300)
@@ -213,6 +215,26 @@
     var delta = Petty.effect(a) - Petty.effect(b), t0 = docs['pettyTins/' + a.tin], t1 = after['pettyTins/' + a.tin];
     if (!delta) return a.step === (b ? b.step : 0);
     return !!t0 && !!t1 && t1.steps === t0.steps + 1 && a.step === t1.steps && t1.lastEntry === id && t1.cash === t0.cash + delta && (t1.cash >= 0 || (a.belowZero === true && pettyBoss(c)));
+  }
+  // Transfers (stage 3, firestore.rules newPettyTransfer, pettyTransferOk, pettyTransferCash): recorded by a Keeper or Administrator,
+  // approved by someone else; on approval both tins move, one step each, the tin it comes from never below zero.
+  function pettyNewTransfer(c, d) {
+    var to = docs['pettyTins/' + d.toTin];
+    return d.type === 'transfer' && pettyBoss(c) && pme(c, d.by) && d.status === 'waiting' && d.amount > 0 && !d.keeperOk && !d.secondOk
+      && NOT_YET.every(function (k) { return d[k] === undefined; }) && typeof d.note === 'string' && d.note.length > 0 && d.note.length <= 300
+      && !!to && to.active === true && pettyOpen(to, d.date);
+  }
+  function pettyTransferOk(c, b, d) {
+    return b.type === 'transfer' && b.status === 'waiting' && ['waiting', 'approved'].indexOf(d.status) >= 0 && (d.status === 'approved') === pettyDone(d) && !pme(c, b.by)
+      && onlyChanges(b, d, ['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
+      && ((!b.keeperOk && pme(c, d.keeperOk) && (d.secondOk || '') === (b.secondOk || '') && !pme(c, d.secondOk || '') && pettyBoss(c))
+        || (!b.secondOk && !!d.secondOk && (d.keeperOk || '') === (b.keeperOk || '') && maySecondOk(c, d)));
+  }
+  function pettyTransferCash(id, b, d, after) {
+    if (!(b && b.status === 'waiting' && d.status === 'approved')) return d.step === (b ? b.step : 0) && d.toStep === (b ? b.toStep : 0);
+    var moved = function (tin, step, delta) { var t0 = docs['pettyTins/' + tin], t1 = after['pettyTins/' + tin];
+      return !!t0 && !!t1 && t1.steps === t0.steps + 1 && step === t1.steps && t1.lastEntry === id && t1.cash === t0.cash + delta; };
+    return moved(d.tin, d.step, -d.amount) && moved(d.toTin, d.toStep, d.amount) && after['pettyTins/' + d.tin].cash >= 0;
   }
   function pettyDone(d) { return !!d.keeperOk && (d.amount <= pettyLevel() || !!d.secondOk); }
   var hasSlip = function (id, after) { return !!after['pettySlips/' + id]; };
@@ -287,7 +309,8 @@
       && onlyChanges(b, d, ['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']);
   }
   function pettyVoids(c, b, d) {
-    return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && pme(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || !pme(c, b.by))
+    return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && pme(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || b.type === 'transfer' || !pme(c, b.by))
+      && (b.type !== 'transfer' || b.status === 'waiting')
       && onlyChanges(b, d, ['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']);
   }
   /* "Download only what changed" (roadmap 032; firestore.rules okAt, stampOnly, gone): these lists' records may carry _at, which
@@ -336,14 +359,20 @@
           && (JSON.stringify(a.selfApprove) === JSON.stringify(b.selfApprove) || is(c, ['admin']) || rector(c))) return true;
         if (rector(c) && onlyChanges(b, a, ['selfApprove', 'updatedAt'])) return true;
         var e = after['pettyEntries/' + (a.lastEntry || '')];   // the running total moves only with its entry (firestore.rules pettyCashMove)
-        return is(c, ANY) && onlyChanges(b, a, ['cash', 'steps', 'lastEntry', 'updatedAt']) && a.steps === b.steps + 1 && !!e && e.tin === id && e.step === a.steps;
+        return is(c, ANY) && onlyChanges(b, a, ['cash', 'steps', 'lastEntry', 'updatedAt']) && a.steps === b.steps + 1 && !!e
+          && ((e.tin === id && e.step === a.steps) || (e.type === 'transfer' && e.toTin === id && e.toStep === a.steps));
       } },
     pettyEntries: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pme(c, d.by)); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return is(c, ANY) && pme(c, b.by) && b.status === 'draft';
-        if (!okEntry(a) || (op === 'update' && (a.tin !== b.tin || a.type !== b.type))) return false;
+        if (!okEntry(a) || (op === 'update' && (a.tin !== b.tin || a.type !== b.type || (a.toTin || '') !== (b.toTin || '')))) return false;
         var t = docs['pettyTins/' + a.tin];   // nothing dated in a closed month (a draft may be moved out of one)
         if (!pettyOpen(t, a.date) || (op === 'update' && b.status !== 'draft' && !pettyOpen(t, b.date))) return false;
+        if (op === 'update' && b.type === 'transfer' && !pettyOpen(docs['pettyTins/' + b.toTin], b.date)) return false;   // both tins open
+        if (a.type === 'transfer') {
+          var okT = op === 'create' ? pettyNewTransfer(c, a) : pettyVoids(c, b, a) || pettyTransferOk(c, b, a);
+          return okT && pettyTransferCash(id, op === 'create' ? null : b, a, after);
+        }
         var ok = op === 'create' ? pettyNewSpend(c, id, a, after) || pettyNewTopUp(c, a) || pettyNewAdjust(c, id, a, after)
           : pettyOwnerEdits(c, id, b, a, after) || pettyApproves(c, id, b, a, after) || pettyLostSlip(c, b, a) || pettySendsBack(c, b, a)
             || pettyReimburses(c, b, a) || pettyVoids(c, b, a) || pettyAdjustOk(c, b, a);

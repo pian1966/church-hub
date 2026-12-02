@@ -1090,7 +1090,15 @@ service cloud.firestore {
     // moves on to it in the same write; from then on nothing dated in or before that month may be recorded, changed or voided.
     // A count that differs comes with an adjustment entry (type 'adjust', short or over, with the reason), which only an
     // Administrator who didn't record it approves - then it moves the cash. A second person (an Administrator or Council member,
-    // not whoever closed it) confirms the month. Transfers between tins come later (stage 3; refused until then).
+    // not whoever closed it) confirms the month.
+    // Transfers (stage 3): a Keeper or Administrator records one (type 'transfer', from tin to toTin, with a reason); it waits and
+    // moves nothing. Someone else approves it - first a Keeper or Administrator who didn't record it (keeperOk), and over the level
+    // a second approver as for spends (secondOk). On approval both tins' running totals move in the same write, one step each:
+    // the entry's step points at its tin's new step, toStep at the other tin's; the tin it comes from never goes below zero.
+    // Neither tin may be closed for its date. A waiting transfer may be voided (even by whoever recorded it); an approved one is
+    // never voided - the cash is moved back with another transfer. Transfers need a connection (js/offline.js: never waiting).
+    // Own-spend approval per tin (stage 3): a tin's selfApprove (true: allowed on this tin, false: not on this tin, absent: the
+    // church's pettySelfApprove, which is off unless switched on) - only Administrators and the Rector set either.
     // Firestore allows 1000 steps for a whole write (the entry, its tin and its slip together), so the person's id is looked up
     // once and passed on as m, and each change is told apart by its new status first. A sign-in shared by several people acts
     // here as its main person only.
@@ -1112,12 +1120,12 @@ service cloud.firestore {
         && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('selfApprove', false) is bool && d.active is bool
         && d.cash is int && d.steps is int;
     }
-    // The cash moves only with the entry that moves it (the entry's own rule checks by how much).
+    // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
     function pettyCashMove(id) {
       let d = request.resource.data;
       let e = getAfter(pettyRef('pettyEntries', d.get('lastEntry', ''))).data;
       return onlyChanges(['cash', 'steps', 'lastEntry', 'updatedAt']) && d.cash is int && d.steps == resource.data.steps + 1
-        && e.step == d.steps && e.tin == id;
+        && ((e.tin == id && e.step == d.steps) || (e.type == 'transfer' && e.toTin == id && e.toStep == d.steps));
     }
     // Keepers and Administrators change the tin itself (never its total); only Administrators and the Rector its own-spend switch
     function pettyTinEdit(m) {
@@ -1144,6 +1152,7 @@ service cloud.firestore {
       return d.status in ['draft', 'voided'] ? 0
         : d.type == 'topup' ? d.amount
         : d.type == 'adjust' ? (d.status != 'approved' ? 0 : d.kind == 'over' ? d.amount : 0 - d.amount)
+        : d.type == 'transfer' ? (d.status == 'approved' ? 0 - d.amount : 0)
         : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
         : d.status == 'reimbursed' ? 0 - d.amount : 0;
     }
@@ -1160,8 +1169,10 @@ service cloud.firestore {
     }
     function okEntry(d) {
       return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
-          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt'])
-        && d.tin is string && d.type in ['spend', 'topup', 'adjust'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over']) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
+          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
+        && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
+        && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
+          : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
         && d.amount is int && d.amount >= 0 && d.get('taken', 0) is int
         && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
         && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
@@ -1188,11 +1199,34 @@ service cloud.firestore {
         && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
         && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
     }
+    // A transfer between tins (stage 3), recorded by a Keeper or Administrator with a reason; it waits, moving nothing yet. The tin it
+    // goes to must be in use and open for its date (the tin it comes from is checked with every entry).
+    function newPettyTransfer(d, m) {
+      let to = get(pettyRef('pettyTins', d.toTin)).data;
+      return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+        && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+        && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
+    }
+    // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
+    // neither step changes. b: as it was (null for a new one).
+    function pettyTransferCash(id, b, d) {
+      return (b != null && b.status == 'waiting' && d.status == 'approved')
+        ? pettyMoved(id, d.tin, d.step, 0 - d.amount) && pettyMoved(id, d.toTin, d.toStep, d.amount)
+          && getAfter(pettyRef('pettyTins', d.tin)).data.cash >= 0
+        : d.step == (b == null ? 0 : b.step) && d.toStep == (b == null ? 0 : b.toStep);
+    }
+    function pettyMoved(id, tin, step, delta) {
+      let t0 = get(pettyRef('pettyTins', tin)).data;
+      let t1 = getAfter(pettyRef('pettyTins', tin)).data;
+      return t1.steps == t0.steps + 1 && step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta;
+    }
     // Nothing dated in (or before) a closed month: closedTo is 'YYYY-MM', so every date of that month is at most closedTo + '-31'
     function pettyOpen(tin, date) { return date > tin.get('closedTo', '') + '-31'; }
     function pettyCreate(id, d, m) {
-      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m) : newPettyTopUp(d, m))
-        && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date) && pettyCash(id, null, d, m);
+      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m)
+          : d.type == 'transfer' ? newPettyTransfer(d, m) : newPettyTopUp(d, m))
+        && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date)
+        && (d.type == 'transfer' ? pettyTransferCash(id, null, d) : pettyCash(id, null, d, m));
     }
     // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
     function pettyOwnerEdits(id, b, d, m) {
@@ -1221,6 +1255,16 @@ service cloud.firestore {
     function pettySecondOk(d, m) {
       return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || councilMember());
     }
+    // A transfer's approval (stage 3): never by whoever recorded it. First a Keeper or Administrator; over the level a second
+    // approver as for spends (an Administrator or Council member, neither the recorder nor the first approver). Approved exactly
+    // when complete - and then both tins move (pettyTransferCash).
+    function pettyTransferOk(b, d, m) {
+      return b.status == 'waiting' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d) && b.by != m
+        && onlyChanges(['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
+        && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+          ? d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m && pettyBossOf(m)
+          : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+    }
     // A lost slip: an Administrator (not the spender) gives the first approval with a reason
     function pettyLostSlip(b, d, m) {
       return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
@@ -1242,10 +1286,12 @@ service cloud.firestore {
       return b.type == 'spend' && b.kind == 'paid' && b.status == 'approved' && d.get('paidBy', '') == m
         && onlyChanges(['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
     }
-    // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may)
+    // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may, and their own
+    // transfer while it waits; an approved transfer is never voided - the cash goes back with another transfer)
     function pettyVoids(b, d, m) {
       return b.status != 'voided' && d.get('voidBy', '') == m && d.get('voidReason', '') is string
-        && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type == 'topup' || b.by != m)
+        && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type in ['topup', 'transfer'] || b.by != m)
+        && (b.type != 'transfer' || b.status == 'waiting')
         && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
     }
     // An adjustment: approved by an Administrator who didn't record it (never the Keeper alone); then it moves the cash
@@ -1257,15 +1303,17 @@ service cloud.firestore {
     // closed month changes (a draft may be moved out of one, to today).
     function pettyUpdate(id, b, d, m) {
       let t = get(pettyRef('pettyTins', b.tin)).data;
-      return d.tin == b.tin && d.type == b.type && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
+      return d.tin == b.tin && d.type == b.type && d.get('toTin', '') == b.get('toTin', '') && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
+        && (b.type != 'transfer' || pettyOpen(get(pettyRef('pettyTins', b.toTin)).data, b.date))
         && (d.status == 'voided' ? pettyVoids(b, d, m)
+          : b.type == 'transfer' ? pettyTransferOk(b, d, m)
           : b.type == 'adjust' ? pettyAdjustOk(b, d, m)
           : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
           : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(b, d, m)
           : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
           : b.status == 'waiting' ? pettyApproves(id, b, d, m)
           : pettyOwnerEdits(id, b, d, m))
-        && pettyCash(id, b, d, m);
+        && (b.type == 'transfer' ? pettyTransferCash(id, b, d) : pettyCash(id, b, d, m));
     }
     match /pettyEntries/{id} {
       allow read: if anyone() && (resource.data.by == me() || pettySeesAllOf(me()));

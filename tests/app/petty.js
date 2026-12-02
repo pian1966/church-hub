@@ -231,6 +231,38 @@ module.exports = async function (ctx) {
   check(!/Cash in the tin/.test(t) && !/Record a spend/.test(t), 'a member sees no petty cash');
   await finish(s);
 
+  // Stage 3: moving cash between tins. Sipho (the Keeper) records it; it waits, and he can't approve his own
+  s = await session('sipho.dlamini@example.com', seed);
+  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:transfer"]'); await s.page.waitForSelector('#pc-from');
+  await s.page.selectOption('#pc-from', 'pt1'); await s.page.selectOption('#pc-to', 'pt2'); await s.page.fill('#pc-amt', '100');
+  await s.page.click('[data-act="petty:transfersave"]');
+  check(/why/i.test(await s.page.textContent('#pc-err')), 'moving cash needs a reason');
+  await s.page.fill('#pc-note', 'Grace needs change for the tuck shop'); await s.page.click('[data-act="petty:transfersave"]'); await s.settle();
+  docs = await s.docsNow(); const tk = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].type === 'transfer');
+  check(!!tk && docs[tk].status === 'waiting' && docs[tk].tin === 'pt1' && docs[tk].toTin === 'pt2' && docs[tk].amount === 10000 && docs[tk].by === 'p05' && tin1(docs).cash === 112450,
+    'a transfer is recorded and waits for approval: no cash moves yet');
+  check(Object.keys(docs).some(k => k.startsWith('audit/') && /transfer between tins was recorded/.test(docs[k].action)), 'and it is in the audit log');
+  await s.go('petty/waiting'); await s.page.click('[data-id="' + tk.split('/')[1] + '"]'); await s.page.waitForSelector('.pc-view');
+  check(!await s.page.isVisible('[data-act="petty:approve"]') && /Cash moved to Grace’s tin/.test(await s.page.textContent('.dlg-h')) && /didn’t record it/.test(await s.page.textContent('.pc-view')),
+    'the Keeper who recorded it can’t approve it: someone else must');
+  await finish(s);
+  // Linda (an Administrator) approves a waiting transfer: both tins move together
+  const withMove = JSON.parse(JSON.stringify(seed)), pt2Cash = withMove['pettyTins/pt2'].cash || 0;
+  withMove['pettyEntries/ptx'] = { tin: 'pt1', toTin: 'pt2', type: 'transfer', amount: 10000, what: '', category: '', date: new Date().toISOString().slice(0, 10), by: 'p05', status: 'waiting',
+    keeperOk: '', secondOk: '', note: 'Change for the tuck shop', step: 0, toStep: 0 };
+  s = await session('linda.pillay@example.com', withMove);
+  await s.go('petty/waiting'); await s.page.click('[data-id="ptx"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
+  await s.page.click('[data-act="petty:approve"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['pettyEntries/ptx'].status === 'approved' && docs['pettyEntries/ptx'].keeperOk === 'p01' && tin1(docs).cash === 112450 - 10000 && docs['pettyTins/pt2'].cash === pt2Cash + 10000
+    && docs['pettyTins/pt2'].lastEntry === 'ptx' && docs['pettyEntries/ptx'].toStep === docs['pettyTins/pt2'].steps, 'an Administrator approves it: R100 leaves one tin and arrives in the other, in the same write');
+  // …and sets the own-spend switch for one tin in Petty cash settings
+  await s.go('petty'); await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="petty:settings"]'); await s.page.waitForSelector('.ps-tin[data-tin="pt1"]');
+  check(await s.page.inputValue('.ps-tin[data-tin="pt1"]') === 'church', 'each tin follows the church’s own-spend setting until it is given its own');
+  await s.page.selectOption('.ps-tin[data-tin="pt1"]', 'on'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  check(tin1(docs).selfApprove === true && docs['settings/church'].pettySelfApprove !== true && Object.keys(docs).some(k => k.startsWith('audit/') && /own-spend approval on the tin/.test(docs[k].action)),
+    'one tin can allow own approval while the church’s setting stays off – and the change is in the audit log');
+  await finish(s);
+
   // A phone: no sideways scrolling, tins readable
   s = await session('sipho.dlamini@example.com', seed, { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
   await s.go('petty');

@@ -2134,14 +2134,23 @@ var Store = (function () {
      */
     // expect (a spend sent from the waiting list): the status it had when the person changed it offline ('' for a new one) –
     // if someone has changed it since (voided it, marked its slip lost), nothing is saved and the person is told.
+    // A transfer between tins (stage 3) reads and moves both tins in the same transaction (Petty.transferMove).
     function pettySave(id, entry, isNew, slip, allowBelow, expect) {
       lastWrite = Date.now(); stats.writes++;
-      var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin);
+      var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin), t2Ref = entry.type === 'transfer' ? doc('pettyTins/' + entry.toTin) : null;
       return fs.runTransaction(function (tx) {
-        return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef)]).then(function (got) {
+        return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef), t2Ref ? tx.get(t2Ref) : Promise.resolve(null)]).then(function (got) {
           var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This tin no longer exists.');
           var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
           if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
+          if (t2Ref) {
+            var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This tin no longer exists.');
+            var mv = Petty.transferMove(tin, to, prev, next, id);
+            next.step = mv ? mv.from.steps : (prev ? prev.step || 0 : 0); next.toStep = mv ? mv.to.steps : (prev ? prev.toStep || 0 : 0);
+            tx.set(eRef, next);
+            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); }
+            return next;
+          }
           var move = Petty.tinMove(tin, prev, next, id, allowBelow);
           next.step = move ? move.steps : (prev ? prev.step || 0 : 0);
           if (move && move.cash < 0) next.belowZero = true;
@@ -2160,6 +2169,11 @@ var Store = (function () {
       var f = {}; ['name', 'kind', 'users', 'float', 'low', 'colour', 'active', 'by', 'updatedAt'].forEach(function (k) { if (d[k] !== undefined) f[k] = d[k]; });
       f.selfApprove = typeof d.selfApprove === 'boolean' ? d.selfApprove : fb.firestore.FieldValue.delete();
       return ref.update(f);
+    }
+    /** A tin's own-spend switch (stage 3): selfApprove only (true, false, or taken away so the tin follows the church). */
+    function pettyTinSwitch(id, value) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('pettyTins/' + id).update({ selfApprove: value === null ? fb.firestore.FieldValue.delete() : value, updatedAt: now() });
     }
     function pettySlipGet(id) { var w = pettyWaiting(id); if (w && w.slip) return Promise.resolve(w.slip); return doc('pettySlips/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     function pettyDraftDelete(id, hadSlip) {
@@ -2337,7 +2351,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
@@ -2537,7 +2551,8 @@ var Store = (function () {
       if (was && ['draft', 'cash-out', 'sent-back'].indexOf(was.status) < 0 ? blocked() : blocked('pettyEntries', entry)) return Promise.reject(new Error('view only'));
       var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id), tinNow = get('pettyTins', e.tin);
       // a closed month is locked (the rules refuse it too): say so here rather than send it to be refused
-      if (tinNow && (!Petty.isOpen(tinNow, e.date) || (was && was.status !== 'draft' && !Petty.isOpen(tinNow, was.date)))) {
+      var toNow = e.type === 'transfer' ? get('pettyTins', e.toTin) : null;
+      if ((tinNow && (!Petty.isOpen(tinNow, e.date) || (was && was.status !== 'draft' && !Petty.isOpen(tinNow, was.date)))) || (toNow && !Petty.isOpen(toNow, e.date))) {
         var shut = new Error('Its month is closed: put it right in this month instead.'); shut.petty = true; return Promise.reject(shut);
       }
       if (!e.id) e.id = uid('pc');
@@ -2548,6 +2563,8 @@ var Store = (function () {
         var o = copy(saved); o.id = e.id;
         db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== e.id; }).concat([o]);
         if (!LIVE && opts.slip) demoFiles['petty:' + e.id] = opts.slip;
+        // a transfer is a Keeper's change to two tins: it goes into the audit log (spends carry their own record on the entry)
+        if (o.type === 'transfer') audit('Petty cash: a transfer between tins was ' + (o.status === 'approved' ? 'approved' : o.status === 'voided' ? 'voided' : (was ? 'given its first approval' : 'recorded')), 'pettyEntries/' + e.id);
         save(); changed(); return o;
       };
       if (LIVE && offline()) return Live.pettyQueue(e.id, e, opts.slip || '').then(done);
@@ -2555,6 +2572,13 @@ var Store = (function () {
       if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
       try {   // the demo: the same sums on this browser's copy
         var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This tin no longer exists.');
+        if (e.type === 'transfer') {
+          var to = get('pettyTins', e.toTin); if (!to) throw new Error('This tin no longer exists.');
+          var old = isNew ? null : get('pettyEntries', e.id), mv = Petty.transferMove(tin, to, old, e, e.id);
+          e.step = mv ? mv.from.steps : (old ? old.step || 0 : 0); e.toStep = mv ? mv.to.steps : (old ? old.toStep || 0 : 0);
+          if (mv) { Object.assign(tin, mv.from); Object.assign(to, mv.to); }
+          return Promise.resolve(done(e));
+        }
         var move = Petty.tinMove(tin, isNew ? null : get('pettyEntries', e.id), e, e.id, !!opts.allowBelow);
         e.step = move ? move.steps : (isNew ? 0 : (get('pettyEntries', e.id).step || 0));
         if (move) { if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
@@ -2572,6 +2596,19 @@ var Store = (function () {
       audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the tin "' + t.name + '"'), 'pettyTins/' + t.id);
       save(); changed();
       return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this tin'); throw x; }) : Promise.resolve(t);
+    },
+    /**
+     * A tin's own-spend switch (stage 3; Administrators and the Rector – the rules say so too). value: true (allowed on this tin),
+     * false (not on this tin) or null (the tin follows the church's setting). Audit-logged. Needs a connection.
+     */
+    pettyTinSwitch: function (tinId, value) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var t = get('pettyTins', tinId); if (!t) return Promise.reject(new Error('This tin no longer exists.'));
+      var n = copy(t); if (value === null) delete n.selfApprove; else n.selfApprove = !!value; n.updatedAt = now();
+      db.pettyTins = all('pettyTins').map(function (x) { return x.id === tinId ? n : x; });
+      audit('Petty cash: own-spend approval on the tin "' + (t.name || '') + '" set to ' + (value === null ? 'the church’s setting' : value ? 'allowed' : 'not allowed'), 'pettyTins/' + tinId);
+      save(); changed();
+      return LIVE ? Live.pettyTinSwitch(tinId, value === null ? null : !!value).then(function () { return n; }, function (x) { err(x, 'save this'); throw x; }) : Promise.resolve(n);
     },
     /**
      * Close a month on a tin after counting the cash (a Keeper; stage 2). make(tin) is Petty.closeMonth for the tin as the database

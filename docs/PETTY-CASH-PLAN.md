@@ -1,7 +1,8 @@
 # Plan: Petty cash – a simple tin system for staff
 
 Status: planned (27 Nov 2026), reviewed by Opus (1 Dec 2026, see "Changes after review"). **Stages 1 and 2 are built:
-rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`), screens (0.128.0: `js/mod-petty.js`) and month end (data and rules 0.129.1, screens 0.130.0).** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
+rules and data (0.126.1: `js/petty.js`, `firestore.rules` "Petty cash", `Store.pettySave`), screens (0.128.0: `js/mod-petty.js`) and month end (data and rules 0.129.1, screens 0.130.0). Stage 3's rules and data are built (0.131.0): transfers between tins and the
+per-tin own-spend switch, with minimum screens; Church health lines, the Finance line and the low-balance nudge are Sonnet's next.** See "Built so far" at the end. Asked for by the Rector on 27 Nov 2026. A module `petty`
 (`js/mod-petty.js`, rules file `js/petty.js` – pure and tested), off until an Administrator switches it on in
 **Settings → Apps**. Handover: `docs/architecture/handover/petty-cash-opus.md` (rules and data) and
 `petty-cash-sonnet.md` (screens). All questions are decided; made-up demo figures only (the repository is public).
@@ -199,3 +200,44 @@ Choices made while building:
   can't be set into a closed month, and a draft dated in one is dated today when opened.
 - **To-do list:** Keepers are told which tins are ready for their count, and approvers which months wait to be confirmed.
 - **Not yet:** Church health lines for month end on the Home card (the counts are in `Petty.health`), the Finance line, transfers between tins and the per-tin own-spend switch (stage 3).
+
+## Built so far (stage 3, rules and data – 2 Dec 2026, Opus, 0.131.0; minimum screens, Sonnet polishes)
+Choices made while building:
+- **A transfer** is one entry (`type: 'transfer'`): `tin` (where the cash comes from), `toTin` (where it goes), `amount`, `note` (why –
+  required), `by`, `keeperOk` / `secondOk`, `step` and `toStep`. No kind, slip or category: it is not a spend.
+- **Who records one:** a Keeper or an Administrator (the plan: "the Keeper … transfers"). Staff and the Council don't.
+- **Who approves it:** never the person who recorded it – not even when they are also an Administrator. First approval: another Keeper
+  or an Administrator. Over the level (R500): also a second approver as for spends – an Administrator or Council member who is neither
+  the recorder nor the first approver. Either may come first. Own-spend approval never applies to transfers.
+- **When the cash moves:** only when it is approved – recording moves nothing. Then both tins move in the **same write** (one transaction in
+  `Store.pettySave`, `Petty.transferMove`): the tin it comes from down by the amount, the other up by it, each one step on with
+  `lastEntry` pointing at the transfer; the entry's `step` matches the first tin's new step and `toStep` the second's. The rules check
+  both tins (old total ± amount = new total), so the 1000-steps-per-write and the running-total guarantees still hold. A transfer can
+  **never** take a tin below zero (there is no "let it go below zero" for transfers). The Keeper moves the physical cash once it is
+  approved (the screen says so).
+- **Closed months:** a transfer dated in a closed month of **either** tin is refused – by the app (`Petty.newTransfer`, `isOpen` on both)
+  and by the rules (on creating, approving and voiding). A waiting transfer also stops either tin's month from closing
+  (`Petty.unfinished` counts transfers into a tin as well as out of it).
+- **Mistakes:** a waiting transfer may be voided with a reason by a Keeper or Administrator – including whoever recorded it (nothing has
+  moved). An approved transfer is **never voided**: the cash is moved back with another transfer whose reason names the first. (Voiding
+  one would mean moving two tins back after either might have closed a month; a second transfer keeps both months' records true.)
+- **Offline: online only, deliberately.** Spends may wait on a phone because they are a person's own record and the waiting list's check
+  (`pettyQueue`) works on one tin. A transfer is a Keeper's change to two tins that someone else approves – approving already needs a
+  connection, a transfer is desk work rather than something done in a shop with no signal, and a transfer refused later (a tin closed
+  or emptied meanwhile) would be confusing to sort out. `Offline.mayWait` refuses it (tested), and the screen says it needs a connection.
+- **Balances and summaries:** `Petty.effectOn(entry, tin)` and `Petty.touching` count a transfer out of one tin and into the other, so
+  `cashIn` (and Church health's running-total check) stays exact for both; `monthSummary` has `transferredIn` and `transferredOut`.
+- **Audit and history:** each transfer is audit-logged when recorded, first approved, approved and voided (`Store.pettySave`). Petty cash
+  is still not in Version history: an entry can't be changed once sent, and it carries its own record of who did what.
+- **The per-tin own-spend switch: both ways, as the plan says** ("set for the whole church or per tin"). A tin's `selfApprove` is
+  `true` (**Allowed on this tin** – even when the church's setting is off), `false` (**Not allowed on this tin** – even when the church's
+  is on) or absent (**As the church's setting**). The church-wide `pettySelfApprove` stays **off by default**: the rules read it as
+  false when it isn't there, and a tin without its own choice follows it. Over the level, someone else always approves, whatever the switch.
+- **Who sets it:** only Administrators and the Rector (the rules: a Keeper can't create a tin with it or change it; the Rector may change
+  that one field and nothing else). It is set in **More → Petty cash settings…** under *Own spends, tin by tin* (`Petty.setSelf`,
+  `Store.pettyTinSwitch`, which writes only `selfApprove` and is audit-logged). A Rector who isn't a Keeper or on the Council can't read
+  the tins, so sees no tins there.
+- **Church health** (counts ready in `Petty.health`, the Home card lines are Sonnet's): `transfersWaitingLong` (a transfer waiting over
+  a week) and `selfOnTins` (tins allowed own approval while the church's setting is off).
+- **Not yet (Sonnet, `docs/architecture/handover/petty-cash-sonnet.md` "Stage 3: what is left for Sonnet"):** the Church health lines on
+  the Home card, the Finance line, the low-balance nudge, Messages for transfers, and polish of the transfer and per-tin screens.

@@ -150,6 +150,17 @@ Open **Petty cash** → **Month end**, then tap a closed month. The summary show
 confirmed it, with every entry in the month. Tap **Print** (or **More** → **Print**) for a page you can print or save as a PDF, or
 **More** → **Download as a spreadsheet** for a file you can open in a spreadsheet program.
 
+## How do I get a petty cash report for the year, a quarter or a month?
+For: Keepers, Administrators, Council members
+Also asked: Reports. Treasurer report. Annual petty cash. Year end. Totals by category.
+
+Open **Petty cash** → **Reports**. Under **Period** choose **A financial year**, **A quarter**, **A month** or **Any dates**, then
+the **Tin** (or **All tins**) and **Which transactions?**: **Confirmed** (in a month a second person has confirmed),
+**Unconfirmed** (everything else) or **Both**. The report shows the opening and closing cash, top-ups, spending, adjustments,
+cash moved between tins (for one tin), totals by category and by person, and every entry. With **Both**, unconfirmed entries are
+marked. Opening and closing are always the real cash, even when you choose only some transactions. Voided entries and drafts are
+left out. Tap **Print** for a page you can print or save as a PDF, or **More** → **Download as a spreadsheet**.
+
 ## What does "running low" on my To do list mean?
 For: Keepers, Administrators
 Also asked: Low tin. Tin is empty. Time to top up.

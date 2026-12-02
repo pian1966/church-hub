@@ -507,6 +507,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **When someone asks to be deleted:** their petty cash entries stay, because the law requires the financial record (POPIA s14 and
   s15: kept for as long as another law requires). Their name is not stored on the entries – only their person id – so once their
   person record is removed the entries no longer say who they were to anyone who doesn't already know.
+- **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or
+  download a report, which names who spent what. Each print and download goes to the audit log. A printed or downloaded copy is
+  outside the app: keep it with the church's financial records.
 - **Accountability:** each entry records who approved it (so the Council can see own-spend approvals and lost slips); changes to tins
   and to the petty cash settings go to the audit log, and so do closing and confirming a month, each transfer between tins (recorded,
   approved, voided) and each tin's own-spend choice. A closed month can't be changed. Petty cash is not in Version history: an entry

@@ -32,6 +32,8 @@ const named = (ref, data) => {
   return Object.assign({}, data, { fromName });
 };
 const withAt = (ref, data) => { data = named(ref, data); return covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data; };
+const CR = firebase.firestore.CollectionReference.prototype, rawAdd = CR.add;
+CR.add = function (data) { return rawAdd.call(this, named({ path: this.path + '/new' }, data)); };
 DR.set = function (data, opts) { return RAW.set.call(this, withAt(this, data), opts); };
 DR.update = function (data, ...more) { return more.length ? RAW.update.call(this, data, ...more) : RAW.update.call(this, withAt(this, data)); };
 // Where each list's notes go (firestore.rules goneNote; rules review G1): by who may read the whole list

@@ -2,6 +2,12 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part as it is. Sesotho is in js/lang/st.js.
  * The messages js/petty.js throws (its last lines here) are shown through T(e.message). Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Take cash or claim back", "Neem kontant of eis terug", "Thatha imali noma uyifune ibuyiswe", "Thatha imali okanye uyibange"],
+    ["Add cash to a tin", "Sit kontant in ’n blik", "Faka imali ethini", "Faka imali ethini"],
+    ["From one tin to another", "Van een blik na ’n ander", "Isuka kwelinye ithini iye kwelinye", "Ukusuka kwelinye ithini ukuya kwelinye"],
+    ["Move cash", "Skuif kontant", "Dlulisa imali", "Dlulisa imali"],
+    ["Manage tins", "Bestuur blikke", "Phatha amathini", "Lawula amathini"],
+    ["Names, floats and people", "Name, vlotte en mense", "Amagama, imali yesisekelo nabantu", "Amagama, imali esisiseko nabantu"],
     ["Both", "Albei", "Kokubili", "Zombini"],
     ["Unconfirmed", "Onbevestig", "Akuqinisekisiwe", "Akuqinisekiswanga"],
     ["A financial year", "’n Finansiële jaar", "Unyaka wezimali", "Unyaka-mali"],

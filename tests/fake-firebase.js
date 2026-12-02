@@ -343,14 +343,20 @@
    * must be the server's time; each list's own rule then sees the record without it. A deleted record leaves gone/{list}~{id}. */
   var GONE_LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
     'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+  var GONE_TIERS = { gone: ['teams', 'positions', 'services', 'away', 'groups', 'directory', 'names'],
+    goneStaff: ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts'],
+    goneOffice: ['details', 'officeNotes'] };
+  function goneNote(c, op, id, a, after, lists) {
+    if (op === 'delete') return is(c, ['admin']);
+    return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && lists.indexOf(a.c) >= 0
+      && typeof a.id === 'string' && id === a.c + '~' + a.id && !!docs[a.c + '/' + a.id] && !(after || {})[a.c + '/' + a.id];
+  }
   function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
-    gone: { read: function (c) { return is(c, ANY); },
-      write: function (c, op, id, b, a, after) {
-        if (op === 'delete') return is(c, ['admin']);
-        return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && GONE_LISTS.indexOf(a.c) >= 0
-          && typeof a.id === 'string' && id === a.c + '~' + a.id && !(after || {})[a.c + '/' + a.id];
-      } },
+    // Three places by who may read the whole list (firestore.rules goneNote; rules review G1, G2), written only with a real delete
+    gone: { read: function (c) { return is(c, ANY); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.gone); } },
+    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff); } },
+    goneOffice: { read: function (c) { return is(c, ['admin', 'pastor']); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneOffice); } },
     events: { read: function (c, id, d) { return c.robot || seesEvent(c, d); },
       write: function (c, op, id, b, a) { return organises(c) && (op === 'delete' || okEvent(a)); } },
     eventSignups: { read: function (c, id, d) { return c.robot || (is(c, ANY) && !!d && (isMe(c, d.by) || meIn(c, d.people || []))) || organises(c) || staffer(c); },
@@ -753,14 +759,14 @@
     partnerInfo: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'settings') || rector(c)) && (op === 'delete' || (id === 'requirements' && onlyKeys(a, ['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.link || '') === 'string' && (a.link || '').length <= 500 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // Sign-in codes and PINs (firestore.rules: invites, roles, pinLogins). Reading an invite needs only a sign-in (by its code;
-    // the app never lists them); a pinLogins document anyone may fetch by its number.
+    // the app never lists them); a pinLogins document is fetched by its number once the phone has signed in (anonymously; S1).
     invites: { read: function (c) { return !!currentUser; },
       write: function (c, op, id, b, a, after) {
         if (is(c, ['admin'])) return op === 'delete' || (op === 'create' && a.role === 'member' && !a.usedBy && typeof a.expires === 'number' && !!a.personId);
         return op === 'update' && c.code && !b.usedBy && Date.now() < b.expires && onlyChanges(b, a, ['usedBy', 'usedAt']) && a.usedBy === c.uid
           && (after['roles/' + c.email] || {}).invite === id;
       } },
-    pinLogins: { read: function () { return true; },
+    pinLogins: { read: function () { return !!currentUser; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return is(c, ['admin']);
         if (id === 'dial') return is(c, ['admin']) && onlyKeys(a, ['dial']) && typeof a.dial === 'string';
@@ -794,6 +800,8 @@
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').write(ctx(), op, s[5], before, after, s[1], s[3]);
       var c = ctx();
+      // onlyChanges() also needs okAt() (rules review G3): a changed _at is always the server's time
+      if (op !== 'delete' && after && after._at !== undefined && !(after._at && after._at.__serverTs) && JSON.stringify(after._at) !== JSON.stringify(before && before._at)) return false;
       if (s.length === 2 && GONE_LISTS.indexOf(s[0]) >= 0 && op !== 'delete') {
         var at = after && after._at;
         if (at !== undefined && !(at && at.__serverTs)) return false;   // okAt(): only the server's time

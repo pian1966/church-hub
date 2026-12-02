@@ -586,7 +586,7 @@
       },
     givecode: function (el) {
         var p = S.get('people', el.dataset.id); if (!codeable(p)) return;
-        H.modal(H.dialogHead(T('Give a sign-in code'), H.name(p)) + '<div class="dlg-body"><p style="margin-top:0">' + esc(T('For {name} to sign in without an email address. With the code they choose a 6-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.', { name: P.known(p) })) + '</p>' +
+        H.modal(H.dialogHead(T('Give a sign-in code'), H.name(p)) + '<div class="dlg-body"><p style="margin-top:0">' + esc(T('For {name} to sign in without an email address. With the code they choose an 8-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.', { name: P.known(p) })) + '</p>' +
           '<p class="note warn">' + esc(T('Give it only to {name}: whoever has the code can sign in as them.', { name: P.known(p) })) + '</p>' +
           '<p class="muted">' + esc(T('If they already sign in with a PIN, it stops working now, and they choose a new one with this code.')) + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:makecode" data-id="' + p.id + '">' + T('Make the code') + '</button></div>', T('Give a sign-in code'));

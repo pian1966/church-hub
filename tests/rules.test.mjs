@@ -25,19 +25,20 @@ const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, b
 const withAt = (ref, data) => covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data;
 DR.set = function (data, opts) { return RAW.set.call(this, withAt(this, data), opts); };
 DR.update = function (data, ...more) { return more.length ? RAW.update.call(this, data, ...more) : RAW.update.call(this, withAt(this, data)); };
+// Where each list's notes go (firestore.rules goneNote; rules review G1): by who may read the whole list
+const GONE_TIER = { teams: 'gone', positions: 'gone', services: 'gone', away: 'gone', groups: 'gone', directory: 'gone', names: 'gone',
+  people: 'goneStaff', families: 'goneStaff', consents: 'goneStaff', skills: 'goneStaff', assignments: 'goneStaff', guardians: 'goneStaff',
+  messages: 'goneStaff', blockouts: 'goneStaff', pickNames: 'goneStaff', contacts: 'goneStaff', details: 'goneOffice', officeNotes: 'goneOffice' };
+// As the app does: a note with the delete; refused (the record didn't exist) → the delete alone
 DR.delete = function () {
   if (!covered(this.path)) return RAW.delete.call(this);
-  const [c, id] = this.path.split('/'), b = this.firestore.batch();
-  RAW.bdelete.call(b, this); RAW.bset.call(b, this.firestore.doc('gone/' + c + '~' + id), { c, id, _at: stampNow() });
-  return b.commit();
+  const [c, id] = this.path.split('/'), b = this.firestore.batch(), ref = this;
+  RAW.bdelete.call(b, this); RAW.bset.call(b, this.firestore.doc(GONE_TIER[c] + '/' + c + '~' + id), { c, id, _at: stampNow() });
+  return b.commit().catch(() => RAW.delete.call(ref));
 };
 WB.set = function (ref, data, opts) { return RAW.bset.call(this, ref, withAt(ref, data), opts); };
 WB.update = function (ref, data, ...more) { return more.length ? RAW.bupdate.call(this, ref, data, ...more) : RAW.bupdate.call(this, ref, withAt(ref, data)); };
-WB.delete = function (ref) {
-  RAW.bdelete.call(this, ref);
-  if (covered(ref.path)) { const [c, id] = ref.path.split('/'); RAW.bset.call(this, ref.firestore.doc('gone/' + c + '~' + id), { c, id, _at: stampNow() }); }
-  return this;
-};
+WB.delete = function (ref) { return RAW.bdelete.call(this, ref); };   // batches in these tests delete without notes
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-church-hub',
@@ -1187,7 +1188,7 @@ console.log('Sign-in codes and PINs (members with no email)');
     await can(db.admin.doc('pinLogins/dial').set({ dial: '27' }));
     await cannot(db.admin.doc('pinLogins/dial').set({ dial: '27', v: 1 }));
     await cannot(db.pastor.doc('pinLogins/dial').set({ dial: '1' })); await cannot(anon('anon-0').doc('pinLogins/dial').set({ dial: '1' }));
-    await can(read(nobody, 'pinLogins/dial'));
+    await cannot(read(nobody, 'pinLogins/dial')); await can(read(anon('anon-1'), 'pinLogins/dial'));   // S1: only once the phone has signed in
   });
   await t('a phone using a code sees nothing but that code (fetched by its exact id) and pinLogins by number', async () => {
     const d = anon('anon-1');
@@ -1526,6 +1527,19 @@ await t('petty cash: a top-up moves the running total by exactly its amount', as
   if ((await peek('pettyTins/t1')).cash !== 200000) throw new Error('the office tin should hold R2,000');
   await can(pc(sec, 'e2', { ...top, tin: 't2', amount: 100000 }));
 });
+await t('petty cash: a spend is cash or paid, and amounts are whole and sensible (rules review P3)', async () => {
+  await cannot(pc(db.rosters, 'e-bad1', spend('p05', 'other')));                                                    // no other kind of spend
+  await cannot(pc(db.rosters, 'e-bad2', spend('p05', 'cash', { taken: -500 })));                                    // nothing taken below zero
+  await cannot(pc(db.rosters, 'e-bad3', spend('p05', 'paid', { amount: 200000000 })));                              // over R1,000,000
+  await cannot(pc(db.rosters, 'e-bad4', spend('p05', 'paid', { category: 'x'.repeat(41) })));
+  await can(pc(db.rosters, 'e-ok', spend('p05', 'paid')));
+});
+await t('petty cash: someone sharing a sign-in with a Council member is not on the Council (rules review P2)', async () => {
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('roles/council-spouse@example.com').set({ role: 'member', personId: 'p40', roles: ['member'], also: ['p14'] }));
+  const spouse = env.authenticatedContext('uid-cs', { email: 'council-spouse@example.com', email_verified: true }).firestore();
+  await cannot(list(spouse.collection('pettyEntries')));                                                             // doesn't see every entry
+  await can(list(db.member.collection('pettyEntries')));                                                             // Tim, on the Council, does
+});
 await t('petty cash: "I took cash" – out of the tin at once, then the slip; the Keeper approves', async () => {
   await cannot(pc(db.rosters, 'e3', spend('p05', 'cash', { tin: 't2', status: 'cash-out', taken: 30000, amount: 30000 })));   // not his tin
   await cannot(pc(db.rosters, 'e3', spend('p04', 'cash', { status: 'cash-out', taken: 30000, amount: 30000 })));               // not as someone else
@@ -1842,20 +1856,38 @@ await t('an Administrator’s app may add a change time and nothing else (older 
   await can(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow() }));
   await cannot(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
 });
-await t('gone/: a note that a record was deleted – only list and id, only once it no longer exists; anyone signed in reads it', async () => {
-  const g = (d, id, extra) => RAW.set.call(d.doc('gone/skills~' + id), Object.assign({ c: 'skills', id, _at: stampNow() }, extra || {}));
-  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('skills/sk-at'), { personId: 'p14', positionId: 'x' }));
-  await cannot(g(db.rosters, 'sk-at'));                                     // it still exists
-  await can(db.rosters.doc('skills/sk-at').delete());                       // deleted with its note in one write
-  await can(read(db.member, 'gone/skills~sk-at')); await can(list(db.attendee.collection('gone')));
-  await cannot(read(stranger, 'gone/skills~sk-at'));
-  await can(g(db.member, 'never-was'));
-  await cannot(g(db.member, 'never-was2', { name: 'Tim' }));                // nothing about the record
-  await cannot(RAW.set.call(db.member.doc('gone/skills~x'), { c: 'skills', id: 'y', _at: stampNow() }));   // id must match
-  await cannot(RAW.set.call(db.member.doc('gone/secrets~x'), { c: 'secrets', id: 'x', _at: stampNow() }));  // only the listed lists
-  await cannot(RAW.set.call(db.member.doc('gone/skills~z'), { c: 'skills', id: 'z', _at: new Date(0) }));
-  await cannot(db.member.doc('gone/skills~never-was').delete()); await can(db.admin.doc('gone/skills~never-was').delete());
+await t('deleted-record notes: only with a real delete, only list and id, read only by people who may read the whole list (G1, G2)', async () => {
+  const note = (d, t, c, id, extra) => RAW.set.call(d.doc(t + '/' + c + '~' + id), Object.assign({ c, id, _at: stampNow() }, extra || {}));
+  const del = (d, path) => { const [c, id] = path.split('/'), b = d.batch(); RAW.bdelete.call(b, d.doc(path)); RAW.bset.call(b, d.doc(GONE_TIER[c] + '/' + c + '~' + id), { c, id, _at: stampNow() }); return b.commit(); };
+  await env.withSecurityRulesDisabled(async c => {
+    await RAW.set.call(c.firestore().doc('skills/sk-at'), { personId: 'p14', positionId: 'x' });
+    await RAW.set.call(c.firestore().doc('officeNotes/p14'), { entries: [] });
+    await RAW.set.call(c.firestore().doc('teams/tm-at'), { name: 'Tea' });
+  });
+  await cannot(note(db.rosters, 'goneStaff', 'skills', 'sk-at'));            // it still exists
+  await cannot(note(db.member, 'goneStaff', 'skills', 'never-was'));         // nothing was deleted: no made-up notes
+  await can(del(db.rosters, 'skills/sk-at'));                                // deleted with its note in one write
+  await can(del(db.pastor, 'officeNotes/p14'));
+  await can(del(db.rosters, 'teams/tm-at'));
+  await cannot(RAW.set.call(db.rosters.doc('gone/officeNotes~p14'), { c: 'officeNotes', id: 'p14', _at: stampNow() }));   // not in the public place
+  // Who reads which place
+  await can(read(db.attendee, 'gone/teams~tm-at')); await can(list(db.member.collection('gone')));
+  await cannot(read(db.member, 'goneStaff/skills~sk-at')); await cannot(list(db.attendee.collection('goneStaff')));
+  await can(read(db.rosters, 'goneStaff/skills~sk-at')); await can(list(db.kids.collection('goneStaff')));
+  await cannot(read(db.rosters, 'goneOffice/officeNotes~p14')); await cannot(read(db.member, 'goneOffice/officeNotes~p14'));
+  await can(read(db.pastor, 'goneOffice/officeNotes~p14')); await can(list(db.admin.collection('goneOffice')));
+  await cannot(read(stranger, 'gone/teams~tm-at'));
+  // A note never holds anything else, its id matches, and only Administrators clear them
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('skills/sk-2'), { personId: 'p14', positionId: 'x' }));
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~sk-2'), { c: 'skills', id: 'sk-2', _at: stampNow(), name: 'Tim' }); await cannot(b.commit()); }
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~other'), { c: 'skills', id: 'sk-2', _at: stampNow() }); await cannot(b.commit()); }
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~sk-2'), { c: 'skills', id: 'sk-2', _at: new Date(0) }); await cannot(b.commit()); }
+  await cannot(db.member.doc('gone/teams~tm-at').delete()); await can(db.admin.doc('gone/teams~tm-at').delete());
   await can(list(db.admin.collection('people').where('_at', '>', firebase.firestore.Timestamp.fromMillis(0))));   // "changed since" on a whole list
+});
+await t('a change time must be the server’s also where only some fields may change (G3)', async () => {
+  await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000002', _at: 1 }));
+  await can(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000003', _at: stampNow() }));
 });
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });

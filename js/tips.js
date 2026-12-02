@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.134';
   var NEWS = [
+    { date: '2026-12-02', who: ['admin', 'pastor'], text: TX('New PINs for signing in with a cellphone number now have 8 digits, to make them harder to guess. PINs chosen before still work.') },
     { date: '2026-12-02', who: ['admin'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash: a Keeper who isn’t on the staff can now ask the Administrators for a second approval as well.') },
     { date: '2026-12-02', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash now tells people in Messages: the Keeper when a spend is waiting, a second approver when one is needed, you when your spend is approved, sent back or paid back, and Keepers when a tin runs low. The reports also say which month each count difference belongs to.') },
     { date: '2026-12-02', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash has Reports: Keepers, Administrators and Council members can print or download a financial year, quarter, month or any dates, for one tin or all, confirmed, unconfirmed or both.') },

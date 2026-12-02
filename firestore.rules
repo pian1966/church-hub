@@ -75,7 +75,7 @@ service cloud.firestore {
     // A day and month (MM-DD) - never a year, so a birthday in the directory can't give away anyone's age.
     function dayOnly(v) { return v is string && v.matches('^[0-1][0-9]-[0-3][0-9]$'); }
     // _at (below) may always change with the rest: it is the server's time of the change, never something the person chose
-    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().difference(['_at'].toSet()).hasOnly(keys); }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().difference(['_at'].toSet()).hasOnly(keys) && okAt(); }
     // "Download only what changed" (roadmap 032): each record of the lists in GONE_LISTS may carry _at, the time of its last
     // change - always the server's own time (request.time), never the phone's. Phones then ask only for records changed since
     // they last looked. A deleted record leaves a small gone/{list}~{id} (no content) so phones can drop it too.
@@ -150,10 +150,12 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/roles/$(request.auth.token.email)).data.invite == code;
     }
     // pinLogins/{login}: which version of the address a number (or "c" and a church number) signs in with now: { v, uid }.
-    // The sign-in screen fetches it by the number typed, before anyone is signed in; nobody may list them.
+    // The sign-in screen fetches it by the number typed, once the phone has signed in anonymously; nobody may list them.
     // pinLogins/dial = { dial }: the church's country calling code, for numbers typed as 082... (written by Administrators).
     match /pinLogins/{login} {
-      allow get: if true;
+      // Only once the phone has signed in (anonymously, before the number and PIN are typed): a stranger's script can't simply ask
+      // whether a number belongs to the church (rules review S1, 2 Dec 2026)
+      allow get: if request.auth != null;
       allow list: if false;
       allow delete: if admin();
       allow create, update: if (admin() && login == 'dial' && request.resource.data.keys().hasOnly(['dial']) && request.resource.data.dial is string)
@@ -657,14 +659,34 @@ service cloud.firestore {
     // A deleted record of one of these lists leaves gone/{list}~{id}: only the list's name, the record's id and the server's
     // time - nothing about the record. Anyone signed in may write one, but only for a record that no longer exists, and read
     // them (an id says nothing). Administrators' apps clear them after 90 days.
+    // Three places, so a note is read only by people who may read that whole list (rules review G1, 2 Dec 2026): a note about a
+    // person-keyed record (officeNotes~p14) must not tell an attendee that Thandi had office notes.
+    //   gone       - lists anyone may read whole: teams, positions, services, away, groups, directory, names
+    //   goneStaff  - lists the staff read whole: people, families, consents, skills, assignments, guardians, messages, blockouts,
+    //                pickNames, contacts
+    //   goneOffice - lists only Administrators and Pastors read whole, keyed by person: details, officeNotes
+    // A note is written only in the same write that deletes a record that existed (G2), so who may write one follows who may
+    // delete that record, and nobody can fill the place with made-up notes.
+    function goneNote(gid, lists) {
+      let d = request.resource.data;
+      return anyone() && d.keys().hasOnly(['c', 'id', '_at']) && d._at == request.time && d.id is string && d.c in lists
+        && gid == d.c + '~' + d.id
+        && exists(/databases/$(database)/documents/$(d.c)/$(d.id))
+        && !existsAfter(/databases/$(database)/documents/$(d.c)/$(d.id));
+    }
     match /gone/{gid} {
       allow read: if anyone();
-      allow create, update: if anyone() && request.resource.data.keys().hasOnly(['c', 'id', '_at'])
-        && request.resource.data._at == request.time && request.resource.data.id is string
-        && request.resource.data.c in ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
-          'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away']
-        && gid == request.resource.data.c + '~' + request.resource.data.id
-        && !existsAfter(/databases/$(database)/documents/$(request.resource.data.c)/$(request.resource.data.id));
+      allow create, update: if goneNote(gid, ['teams', 'positions', 'services', 'away', 'groups', 'directory', 'names']);
+      allow delete: if admin();
+    }
+    match /goneStaff/{gid} {
+      allow read: if staff();
+      allow create, update: if goneNote(gid, ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts']);
+      allow delete: if admin();
+    }
+    match /goneOffice/{gid} {
+      allow read: if isRole(['admin', 'pastor']);
+      allow create, update: if goneNote(gid, ['details', 'officeNotes']);
       allow delete: if admin();
     }
 
@@ -1113,7 +1135,8 @@ service cloud.firestore {
       return m != '' && ('petty' in chosen ? m in chosen.get('petty', []) : m in st.get('rosterExtra', []));
     }
     function pettyBossOf(m) { return admin() || pettyKeeperOf(m); }
-    function pettySeesAllOf(m) { return pettyBossOf(m) || councilMember(); }
+    // Council: the person themselves, not someone sharing their sign-in (rules review P2, 2 Dec 2026)
+    function pettySeesAllOf(m) { return pettyBossOf(m) || pettyCouncilPerson(m); }
     function pettyLevel() { return churchSettings().get('pettyLevel', 50000); }
     function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
     function okTin(d) {
@@ -1121,8 +1144,8 @@ service cloud.firestore {
         && d.get('closedTo', '') is string
         && d.name is string && d.name.size() > 0 && d.name.size() <= 60
         && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
-        && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('selfApprove', false) is bool && d.active is bool
-        && d.cash is int && d.steps is int;
+        && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('low', 0) >= 0 && d.get('selfApprove', false) is bool && d.active is bool
+        && d.get('colour', '') is string && d.get('colour', '').size() <= 20 && d.cash is int && d.steps is int;
     }
     // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
     function pettyCashMove(id) {
@@ -1210,7 +1233,9 @@ service cloud.firestore {
         && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
         && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
           : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
-        && d.amount is int && d.amount >= 0 && d.get('taken', 0) is int
+        && (d.type != 'spend' || d.get('kind', '') in ['cash', 'paid'])
+        && d.amount is int && d.amount >= 0 && d.amount <= 100000000 && d.get('taken', 0) is int && d.get('taken', 0) >= 0 && d.get('taken', 0) <= 100000000
+        && d.get('category', '') is string && d.get('category', '').size() <= 40
         && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
         && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
     }
@@ -1290,7 +1315,7 @@ service cloud.firestore {
             : pettySelfOk(get(pettyRef('pettyTins', d.tin)).data) && d.amount <= pettyLevel()));
     }
     function pettySecondOk(d, m) {
-      return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || councilMember());
+      return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || pettyCouncilPerson(m));
     }
     // A transfer's approval (stage 3): never by whoever recorded it. First a Keeper or Administrator; over the level a second
     // approver as for spends (an Administrator or Council member, neither the recorder nor the first approver). Approved exactly
@@ -1388,7 +1413,7 @@ service cloud.firestore {
     }
     function pettyConfirms(b, d, m) {
       return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
-        && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || councilMember());
+        && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || pettyCouncilPerson(m));
     }
     match /pettyMonths/{id} {
       allow read: if anyone() && pettySeesAllOf(me());

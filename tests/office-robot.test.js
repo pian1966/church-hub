@@ -35,7 +35,7 @@ console.log('This month, and the parts of the app');
     Object.assign(church('C', '2026-11-25T00:00:00Z'), { id: 'church-cccc' })
   ], [
     Object.assign(report(), { id: 'church-aaaa' }),
-    Object.assign(report({ plan: 'praying', monthly_zar: 0, members_on_app: 10, modules_enabled: ['people', 'Bad id!', 'people'], modules_used_7d: [] }), { id: 'church-bbbb' }),
+    Object.assign(report({ plan: 'praying', monthly_zar: 0, members_on_app: 10, modules_enabled: ['people', 'Bad id!', 'people', 'thandi-mokoena'], modules_used_7d: ['thandi-mokoena'] }), { id: 'church-bbbb' }),
     Object.assign(report({ setup_status: 'setting_up', modules_enabled: ['library'] }), { id: 'church-cccc' }),
     Object.assign(report(), { id: 'not-registered' })
   ], TODAY);
@@ -45,6 +45,7 @@ console.log('This month, and the parts of the app');
   ok(JSON.stringify(m) === JSON.stringify({ month: '2026-11', churches_live: 2, paying: 1, members_on_app: 50, income_zar: 50 }), 'the month row has the dashboard’s fields only');
   ok(p.modules.people.churches_enabled === 2 && p.modules.people.churches_used_7d === 1 && p.modules.rosters.churches_enabled === 1, 'parts of the app counted once per live church');
   ok(!p.modules.library && !Object.keys(p.modules).some(k => /\W/.test(k.replace(/-/g, ''))), 'churches still setting up and odd part names are left out');
+  ok(!p.modules['thandi-mokoena'], 'only the app’s own parts are counted – anything else in a report (a name, say) never reaches the dashboard');
   const shown = Office.modules(Object.values(p.modules), Object.values(p.counts));
   ok(shown.length === 2 && shown[0].module === 'people' && shown[0].enabled_pct === 100, 'the dashboard’s sums read the rows as they are');
 }

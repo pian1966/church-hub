@@ -44,6 +44,10 @@ await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();
   await db.doc('owners/owner@example.org').set({ since: '2026-11-30' });
   await db.doc('churches/other-church-cd34').set({ name: 'Other Church', country: 'Kenya', ownerEmail: 'ben@example.com', contactEmail: 'ben@example.com', createdAt: new Date(), reg: REG });
+  // Rules review O1: registered by someone else 10 days ago and never verified / verified
+  const old = new Date(Date.now() - 10 * 864e5);
+  await db.doc('churches/stale-church-ef56').set({ name: 'Taken first', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG });
+  await db.doc('churches/kept-church-gh78').set({ name: 'Kept Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG, verified: true });
   await db.doc('licences/other-church-cd34').set({ token: 'made.up' });
   await db.doc('payments/p1').set({ projectId: 'other-church-cd34', amount: 50 });
   await db.doc('grants/other-church-cd34').set({ until: '2027-12-31', why: 'Test', by: 'owner@example.org' });
@@ -78,6 +82,10 @@ console.log('Reading churches');
 await allowed('a church reads its own entry', amy.doc('churches/grace-church-ab12').get());
 await denied('… but not another church’s', amy.doc('churches/other-church-cd34').get());
 await denied('signed out → cannot read a church', nobody.doc('churches/other-church-cd34').get());
+// Rules review O1: nobody can hold a church's place by registering it first
+await allowed('a registration never verified and older than 7 days may be taken over by the church registering afresh', ben.doc('churches/stale-church-ef56').set(entry('ben@example.com')));
+await denied('… but not a verified one', ben.doc('churches/kept-church-gh78').set(entry('ben@example.com')));
+await denied('… nor a fresh one (under 7 days)', amy.doc('churches/other-church-cd34').set(entry('amy@example.com')));
 await denied('nobody but the owner may list churches', amy.collection('churches').get());
 await denied('… not even signed out', nobody.collection('churches').get());
 await allowed('the owner reads every church', owner.collection('churches').get());

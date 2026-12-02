@@ -83,6 +83,18 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
         && okChurchFields(request.resource.data);
+      // A registration the robot never verified, older than 7 days, may be taken over by another account registering the same
+      // church afresh (rules review O1, 2 Dec 2026): nobody can hold a church's place by registering it first. The robot only
+      // counts a church and gives it a licence once verified (it reads the same reg from the church's own public card).
+      allow update: if google()
+        && resource.data.get('verified', false) != true
+        && request.time > resource.data.createdAt + duration.value(7, 'd')
+        && request.resource.data.keys().hasOnly(['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+        && request.resource.data.keys().hasAll(['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+        && request.resource.data.ownerEmail == me()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
+        && okChurchFields(request.resource.data);
       // Later, the same account may change only the name, country and contact address.
       allow update: if google()
         && resource.data.ownerEmail == me()

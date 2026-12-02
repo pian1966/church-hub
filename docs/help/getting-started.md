@@ -39,7 +39,7 @@ Church & Trellis has no password. Use the email address the church office has fo
 - **Sign in with Google** – if your email is a Gmail or Google address, tap it and choose your account.
 - **Email me a link** – type your email address and tap **Email me a link**. Open the email and tap the link, and you're signed in.
 
-- **Sign in with my number** – no email? Sign in with your cellphone number (or church number) and your 6-digit PIN. The
+- **Sign in with my number** – no email? Sign in with your cellphone number (or church number) and your PIN. The
   first time, you need a **sign-in code** from the church office: tap **I have a sign-in code** and choose your PIN.
 
 You can only sign in if the church office has given you access. If you see **No access yet**, ask the church office.
@@ -50,8 +50,8 @@ Also asked: Sign-in code. No email. Code from the office. The code doesn't work.
 
 **The first time:** ask the church office for a **sign-in code**. Scan its QR code with your phone's camera (or tap the link
 they sent by WhatsApp), or open Church & Trellis, tap **I have a sign-in code** and type the 8 letters and numbers. Check the name
-is yours and tap **Yes, that's me**. Then check your cellphone number and choose a **6-digit PIN** (not an easy one like
-123456), typed twice. No number of your own? Tap **I don't have my own number**: Church & Trellis gives you a **church number** –
+is yours and tap **Yes, that's me**. Then check your cellphone number and choose an **8-digit PIN** (not an easy one like
+12345678), typed twice. No number of your own? Tap **I don't have my own number**: Church & Trellis gives you a **church number** –
 write it down. A code works **once** and for **14 days**; "Already been used" or "expired"? Ask the office for a new one.
 
 **After that:** tap **Sign in with my number** and type your cellphone number (or church number) and your PIN – on any phone,

@@ -209,10 +209,14 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 the setup tool for doing it by hand (`site/setup.html`); the domain **churchandtrellis.com** (registered through Cloudflare, 19 Nov 2026).
 
 **Next, in this order**
-- ⬜ **Security-rule review: findings to act on** (`docs/architecture/handover/rules-review-fable-findings.md`, done by Opus 2 Dec 2026
-  because Fable was out of credits): must fix G1 (gone notes by who may see the list) and O1 (verify office registrations); should fix
-  G2, G3, P2, P3, O2, S3; owner decides G1, S1/S2 (sign-in lookup, App Check, PIN length), P1 (own-spend approval). Fable should still
-  read G1, S1 and O1 when available.
+- ⬜ **Security-rule review – what is left** (fixes made in 0.134.2; `docs/architecture/handover/rules-review-fable-findings.md`):
+  - ⬜ Owner: re-publish the database rules (`firestore.rules`) and the office rules (`office/firestore.rules`, by hand).
+  - ⬜ O1, the robot's part (with 062/063): verify each registration against the church's own public card (`reg` in `public/hub`)
+    before counting it or giving a licence; the rules already let a church take over an unverified registration after 7 days.
+  - ⬜ App Check for the database: give the Elvanto and email robots an App Check debug token (GitHub secret), then
+    `appCheckFirestore: true`, watch a week, then Enforce (`docs/FIREBASE-SETUP.md` "App Check").
+  - ⬜ G4: make `_at` required on the 19 lists once older records are stamped and two weeks have passed.
+  - ⬜ Fable: a second look at G1, S1 and O1 when credits allow (cheap: the findings file and those rules only).
 - ⬜ **Architect (Fable): final read of the security-rule changes** of "Download only what changed" (032), petty cash
   (stages 1–3 and the finish), the office's rules (060) and sign-in codes with PINs (0.86–0.87) – the prompt to paste is in `docs/architecture/handover/rules-review-fable.md`; Fable writes
   `rules-review-fable-findings.md`, then the Senior (Opus) makes any fixes.

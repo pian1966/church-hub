@@ -86,7 +86,7 @@ Also asked: Sign-in code. Member without email. PIN. Forgot PIN. Church number. 
 Open the person → under **App access**, tap **Give a sign-in code** → **Make the code**. Church & Trellis shows a QR code and an
 8-character code: **Send by WhatsApp** (to their mobile), **Print** a slip, or show them the screen. It works once, for 14 days;
 once you close the window it can't be shown again – give a new one if it's lost (the old one stops working). With the code
-the person chooses a 6-digit PIN, then signs in on any phone with their cellphone number (or a church number, if they have
+the person chooses an 8-digit PIN (PINs chosen before 2 December 2026 have 6 digits and still work), then signs in on any phone with their cellphone number (or a church number, if they have
 no number of their own) and PIN. You don't need to keep a record of numbers or PINs: nobody can see a PIN, and the church
 number is under **Cellphone sign-in**. A **forgotten PIN** or a **new number**: give a new code – it switches off the old PIN.
 Codes only ever give **Member** access, and only to an adult whose App access is Member. **Cellphone sign-in** shows how they

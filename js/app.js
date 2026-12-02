@@ -767,18 +767,18 @@ var Hub = (function () {
     else if (st.stage === 'codeYou') html = '<h1>' + T('Is this you?') + '</h1><p class="lead">' + T('You’re signing in as {name}', { name: '<b>' + esc(st.name) + '</b>' }) + '</p>' +
       '<p class="muted">' + T('Only say yes if this is your name. Next you’ll choose a PIN to sign in with.') + '</p>' +
       '<div class="btns"><button class="btn primary big-btn" data-act="hub:codeyes">' + T('Yes, that’s me') + '</button> <button class="btn" data-act="hub:codeno">' + T('No, that isn’t me') + '</button></div>';
-    else if (st.stage === 'choosePin') html = '<h1>' + T('Choose your PIN') + '</h1><p class="lead">' + T('From now on you’ll sign in with your number and a 6-digit PIN, on any phone.') + '</p>' +
+    else if (st.stage === 'choosePin') html = '<h1>' + T('Choose your PIN') + '</h1><p class="lead">' + T('From now on you’ll sign in with your number and an 8-digit PIN, on any phone.') + '</p>' +
       '<form id="si-form" novalidate>' + (st.noNumber ?
         '<p class="note">' + T('Church & Trellis will give you a church number to sign in with.') + ' <button class="link" type="button" data-act="hub:pinnumber">' + T('I do have a number') + '</button></p>' :
         '<label class="field req">' + T('Your cellphone number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(st.number || '') + '"></label>' +
         '<p style="margin:-4px 0 12px"><button class="link" type="button" data-act="hub:pinnonumber">' + T('I don’t have my own number') + '</button></p>') +
-      pinBox('si-pin', T('PIN (6 numbers)'), 'new-password') + pinBox('si-pin2', T('Type the PIN again'), 'new-password') +
+      pinBox('si-pin', T('PIN (8 numbers)'), 'new-password') + pinBox('si-pin2', T('Type the PIN again'), 'new-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
       '<button class="btn primary" data-act="hub:pinset">' + T('Done') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Cancel') + '</button></form>';
     else if (st.stage === 'churchNumber') html = '<h1>' + T('Your church number') + '</h1><p class="code-big" style="text-align:center">' + esc(churchNumber(st.login)) + '</p>' +
       '<p class="lead">' + T('Write it down. You’ll sign in with this number and your PIN. The church office can also look it up for you.') + '</p>' +
       '<button class="btn primary big-btn" data-act="hub:pinbegin">' + T('Continue') + '</button>';
-    else if (st.stage === 'pin') html = '<h1>' + T('Sign in with your number') + '</h1><p class="lead">' + T('Use your cellphone number (or church number) and your 6-digit PIN.') + '</p>' +
+    else if (st.stage === 'pin') html = '<h1>' + T('Sign in with your number') + '</h1><p class="lead">' + T('Use your cellphone number (or church number) and your PIN.') + '</p>' +
       '<form id="si-form" novalidate><label class="field">' + T('Cellphone or church number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="username" value="' + esc(st.number || '') + '"></label>' +
       pinBox('si-pin', T('PIN'), 'current-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
@@ -830,13 +830,13 @@ var Hub = (function () {
   }
   /** A PIN box: numbers only, shown as dots, big enough to read. */
   function pinBox(id, label, ac) {
-    return '<label class="field">' + label + '<input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="' + ac + '" style="font-size:1.4rem;letter-spacing:.3em"></label>';
+    return '<label class="field">' + label + '<input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="' + ac + '" style="font-size:1.4rem;letter-spacing:.3em"></label>';
   }
   /** A church number (stored as c482913) as people read it: 482 913. */
   function churchNumber(login) { var d = String(login || '').replace(/\D/g, ''); return d.slice(0, 3) + ' ' + d.slice(3); }
   /** Is this PIN too easy to guess? (111111, 123456, 654321, 121212 …) */
   function weakPin(pin) {
-    if (/^(\d)\1+$/.test(pin) || /^(\d\d)\1+$/.test(pin) || /^(\d\d\d)\1$/.test(pin)) return true;
+    if (/^(\d)\1+$/.test(pin) || /^(\d\d)\1+$/.test(pin) || /^(\d\d\d)\1$/.test(pin) || /^(\d\d\d\d)\1$/.test(pin)) return true;
     return '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0;
   }
   function pinMessage(c) {
@@ -1281,8 +1281,8 @@ var Hub = (function () {
       var num = live.noNumber ? '' : v('si-num'), pin = v('si-pin'), pin2 = v('si-pin2'), errEl = document.getElementById('si-err');
       var say = function (m) { errEl.textContent = m; errEl.hidden = false; };
       if (!live.noNumber && !num) return say(T('Type your cellphone number.'));
-      if (!/^\d{6}$/.test(pin)) return say(T('Your PIN must be 6 numbers.'));
-      if (weakPin(pin)) return say(T('Choose a PIN that isn’t easy to guess (not 123456 or 111111).'));
+      if (!/^\d{8}$/.test(pin)) return say(T('Your PIN must be 8 numbers.'));   // new PINs: 8 digits (rules review S2); 6-digit PINs still sign in
+      if (weakPin(pin)) return say(T('Choose a PIN that isn’t easy to guess (not 12345678 or 11111111).'));
       if (pin !== pin2) return say(T('The two PINs aren’t the same.'));
       var back = { stage: 'choosePin', number: num, noNumber: !!live.noNumber, code: live.code };
       el.disabled = true; live = { stage: 'loading', email: '' }; renderLive();

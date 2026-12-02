@@ -30,7 +30,7 @@ module.exports = async function (ctx) {
     const F = window.__fake; F.freezeCache();
     const now = { seconds: Date.now() / 1000 };
     F.docs['people/p15'] = Object.assign({}, F.docs['people/p15'], { lastName: 'Changed-elsewhere', _at: now });
-    delete F.docs[sk]; F.docs['gone/skills~' + id] = { c: 'skills', id: id, _at: now };
+    delete F.docs[sk]; F.docs['goneStaff/skills~' + id] = { c: 'skills', id: id, _at: now };
   }, [skill, skillId]);
   // Opening again (here: View as and back – each loads afresh)
   await s.page.evaluate(() => { Store.preview('member'); }); await s.page.waitForTimeout(400); await s.settle();
@@ -50,8 +50,8 @@ module.exports = async function (ctx) {
   check(docs['people/p16']._at && docs['people/p16']._at.seconds > Date.now() / 1000 - 120, 'a change saved here carries the server’s time');
   const sk2 = Object.keys(docs).find(k => k.startsWith('skills/'));
   await s.page.evaluate(id => Store.remove('skills', id), sk2.split('/')[1]); await s.settle(); docs = await s.docsNow();
-  check(!docs[sk2] && !!docs['gone/' + sk2.replace('/', '~')], 'a deleted record leaves a gone/ note (list and id only), so other devices drop it too');
-  const g = docs['gone/' + sk2.replace('/', '~')];
+  check(!docs[sk2] && !!docs['goneStaff/' + sk2.replace('/', '~')], 'a deleted record leaves a gone/ note (list and id only), so other devices drop it too');
+  const g = docs['goneStaff/' + sk2.replace('/', '~')];
   check(Object.keys(g).sort().join() === '_at,c,id', '… and the note holds nothing about the record');
   await finish(s);
 };

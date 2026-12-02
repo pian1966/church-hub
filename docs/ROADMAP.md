@@ -209,6 +209,10 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 the setup tool for doing it by hand (`site/setup.html`); the domain **churchandtrellis.com** (registered through Cloudflare, 19 Nov 2026).
 
 **Next, in this order**
+- ⬜ **Security-rule review: findings to act on** (`docs/architecture/handover/rules-review-fable-findings.md`, done by Opus 2 Dec 2026
+  because Fable was out of credits): must fix G1 (gone notes by who may see the list) and O1 (verify office registrations); should fix
+  G2, G3, P2, P3, O2, S3; owner decides G1, S1/S2 (sign-in lookup, App Check, PIN length), P1 (own-spend approval). Fable should still
+  read G1, S1 and O1 when available.
 - ⬜ **Architect (Fable): final read of the security-rule changes** of "Download only what changed" (032), petty cash
   (stages 1–3 and the finish), the office's rules (060) and sign-in codes with PINs (0.86–0.87) – the prompt to paste is in `docs/architecture/handover/rules-review-fable.md`; Fable writes
   `rules-review-fable-findings.md`, then the Senior (Opus) makes any fixes.

@@ -19,11 +19,11 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
-  var previewRole = '', previewCare = '', PREVIEW_MSG = 'You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.';
+  var previewRole = '', previewCare = '', previewLib = false, PREVIEW_MSG = 'You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.';
   function previewing() { if (!previewRole) return false; tell(PREVIEW_MSG); return true; }
   function tell(msg) { errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } }); }
   /** No internet (live mode): Church & Trellis shows the copy kept on this device and is view-only – nothing can be changed,
@@ -61,17 +61,20 @@ var Store = (function () {
   /* ================= shared interface ================= */
   function save() { if (!LIVE) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* private window: keep in memory */ } } }
 
-  function load(sampleFactory) {
+  /** The demo keeps its own copy in this browser. It is made afresh when asked (`fresh`: ?demo=fresh, the website's button) or when
+   *  the sample data has changed since the copy was made (`mark`). Says true when an older copy was replaced for that reason. */
+  function load(sampleFactory, mark, fresh) {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || !db.version) { db = sampleFactory(); save(); }
+    var outdated = !!(db && db.version && mark && db.sampleMark !== mark);
+    if (!db || !db.version || fresh || outdated) { db = sampleFactory(); db.sampleMark = mark || ''; save(); }
     COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; });
     db.brochures = db.brochures || (db.settings && db.settings.brochures) || {};
     if (db.settings) delete db.settings.brochures;
     snapLeave(); rev++;
     save(); rememberAll();
-    return db;
+    return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; db = sampleFactory(); COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -1072,7 +1075,7 @@ var Store = (function () {
     }
     function choose(pid) {
       var h = session && session.household.filter(function (x) { return x.personId === pid; })[0]; if (!h) return;
-      stop(); previewRole = ''; previewCare = '';
+      stop(); previewRole = ''; previewCare = ''; previewLib = false;
       onState({ stage: 'loading', email: session.email });
       usePerson(h);
     }
@@ -1508,7 +1511,10 @@ var Store = (function () {
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))
         want['pickNames:lead'] = c('pickNames');
       if (is('pastor') && !previewRole && me && st.seniorPastorId === me) want['brochure:rector'] = fs.doc('brochures/church');   // the Rector reads the brochure wording
-      if (!is('admin') && !previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) want['loans:all'] = c('loans');   // their "not a duplicate" list: with the books (lazyRefs)
+      if (!is('admin') && (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0))) want['loans:all'] = c('loans');   // their "not a duplicate" list: with the books (lazyRefs)
+      // The Library checks note (libraryChecks/summary, one record): Administrators and librarians see it on Home – one read,
+      // never the books (those are only fetched when the Library opens, need('books'))
+      if ((st.modules || {}).library === true && me && (previewLib || (!previewRole && (is('admin') || (st.librarianIds || []).indexOf(me) >= 0)))) want.libraryChecks = c('libraryChecks');
       // Community board and Marketplace (js/community.js): Church Partners and staff, never attendees, once switched on –
       // what is live or sorted/sold, their own, and everything for keepers (firestore.rules seesItem, keepsPart)
       var partnerHere = role() !== 'attendee' && (role() !== 'member' || (!!mine && (!window.Msg || Msg.partnerLevel(mine))));
@@ -1671,7 +1677,7 @@ var Store = (function () {
         out.books = fs.collection('books');
         // The librarians' "these aren't duplicates" list: Administrators, and librarians (firestore.rules)
         if (is('admin')) out.libraryDuplicateIgnores = fs.collection('libraryDuplicateIgnores');
-        else if (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
+        else if (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0)) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
       }
       return out;
     }
@@ -1833,7 +1839,7 @@ var Store = (function () {
       var bro = role() === 'admin' ? raw.brochure : raw['brochure:rector'];   // the Rector's copy is asked for in extras()
       db.brochures = bro && bro.church ? copy(bro.church) : {};
       if (db.settings) delete db.settings.brochures;
-      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'applicationDocuments'].forEach(function (c) { db[c] = arr(c); });
+      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
       var asg = merged('assignments', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
@@ -2548,19 +2554,22 @@ var Store = (function () {
     },
     /** "View as": an Administrator sees Church & Trellis as another role would (Pastor, Roster coordinator, Children's ministry, Member).
      *  Live, only what that role may load is loaded (less, never more: not pastoral or medical notes, which Administrators may not
-     *  read). Nothing can be saved meanwhile. Not remembered: signing in again or refreshing returns to Administrator. */
-    preview: function (r, careGroup) {
+     *  read). Nothing can be saved meanwhile. librarian: as a Church Partner who is a librarian (Administrators only). Not remembered: signing in again or refreshing returns to Administrator. */
+    preview: function (r, careGroup, librarian) {
       if (arguments.length) {
-        var was = previewRole, wasCare = previewCare; r = r === 'admin' ? '' : r || ''; careGroup = r ? careGroup || '' : '';
+        var was = previewRole, wasCare = previewCare, wasLib = previewLib; r = r === 'admin' ? '' : r || ''; careGroup = r ? careGroup || '' : '';
+        librarian = !!r && !!librarian && !careGroup;
         // Administrators, and the Senior Pastor (Rector, Settings → What Pastors can do) – only for roles below their own
         var real = LIVE ? Live.session() || {} : {}, rector = real.role === 'pastor' && !!real.personId && real.personId === ((db.settings || {}).seniorPastorId || '');
         if (r && LIVE && real.role !== 'admin' && !(rector && r !== 'pastor')) return previewRole;
-        if (r !== was || careGroup !== wasCare) {
-          var who = function (x, g) { return g ? 'carer of the care group ' + ((get('careGroups', g) || {}).name || g) : x; };
-          if (was) audit('Stopped viewing as ' + who(was, wasCare), 'settings');
-          previewRole = ''; previewCare = '';
-          if (r) audit('Started viewing Church & Trellis as ' + who(r, careGroup) + ' (nothing saved meanwhile)', 'settings');
-          previewRole = r; previewCare = careGroup;
+        // a librarian sees every loan and the library checks: only an Administrator may look through their eyes (firestore.rules lets them read those)
+        if (librarian && LIVE && real.role !== 'admin') return previewRole;
+        if (r !== was || careGroup !== wasCare || librarian !== wasLib) {
+          var who = function (x, g, lib) { return g ? 'carer of the care group ' + ((get('careGroups', g) || {}).name || g) : lib ? 'librarian (' + x + ')' : x; };
+          if (was) audit('Stopped viewing as ' + who(was, wasCare, wasLib), 'settings');
+          previewRole = ''; previewCare = ''; previewLib = false;
+          if (r) audit('Started viewing Church & Trellis as ' + who(r, careGroup, librarian) + ' (nothing saved meanwhile)', 'settings');
+          previewRole = r; previewCare = careGroup; previewLib = librarian;
           if (LIVE) Live.preview(); else changed();
         }
       }
@@ -2568,6 +2577,9 @@ var Store = (function () {
     },
     /** "View as" a carer: the care group being looked at ('' otherwise). */
     previewCare: function () { return previewCare; },
+    /** "View as" a librarian: true while an Administrator looks at Church & Trellis as a librarian (a Church Partner named in
+     *  settings.librarianIds) would – every loan, Librarian tools, the Library checks card. Read-only like every preview. */
+    previewLibrarian: function () { return previewLib; },
     whenSaved: function (ms) { return LIVE ? Live.whenSaved(ms) : Promise.resolve(); },
     /** Photos are kept apart from the person (photos/{id}) and fetched only when shown; the person's card says which version there is. */
     photo: function (pid) {

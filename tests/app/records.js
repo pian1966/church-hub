@@ -471,6 +471,22 @@ module.exports = async function (ctx) {
     (await covers.page.textContent('#modal')).includes('No possible duplicates were found.'),
     'a librarian can dismiss a false-positive pair so it no longer returns');
   await click(covers, '#modal [data-act="hub:close"]');
+  await covers.page.evaluate(() => {
+    Store.put('books', { id: 'mg-a', kind: 'Book', title: 'Merge Me', author: 'Q Author', copies: 1, out: 0, acquired: '2020-01-01' }, 'test');
+    Store.put('books', { id: 'mg-b', kind: 'Book', title: 'Merge Me', author: 'Q Author', cat: 'History', subcat: 'Church', isbn: '9780000000999', shelf: 'H2', copies: 2, out: 0, acquired: '2021-01-01' }, 'test');
+  }); await covers.settle();
+  await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
+  const mergeTip = await covers.page.$eval('#modal [data-act="library:duplicatesame"]', b => (b.closest('.lib-btn-tip') || b.parentElement).outerHTML);
+  check(/same book|one item/i.test(mergeTip), 'the Same book button explains what it does');
+  await click(covers, '#modal [data-act="library:duplicatesame"]'); await covers.page.waitForSelector('#modal [data-act="library:duplicatemerge"]');
+  check(/Keeps “Merge Me”/.test(await covers.page.textContent('#modal')) && /3 copies in all/.test(await covers.page.textContent('#modal')),
+    'Same book shows which item is kept and the copies added together before anything changes');
+  await click(covers, '#modal [data-act="library:duplicatemerge"]'); await covers.settle(); docs = await covers.docsNow();
+  check(docs['books/mg-b'].copies === 3 && docs['books/mg-b'].shelf === 'H2' && docs['books/mg-a'].mergedInto === 'mg-b' && docs['books/mg-a'].removed !== undefined && !(docs['books/mg-a'].copies > 0 && !docs['books/mg-a'].removed),
+    'Same book combines the two items: the one with more details is kept, copies added, the other taken out but kept');
+  check(await covers.page.evaluate(() => /Librarian tools/.test(document.body.textContent) && !!document.querySelector('[data-act="library:duplicates"]')),
+    'the librarian tools have their own button, with Find duplicates in it');
+  await click(covers, '#modal [data-act="hub:close"]');
   await covers.page.route('https://www.googleapis.com/books/v1/volumes**', route => {
     const q = new URL(route.request().url()).searchParams.get('q') || '';
     if (q.includes('9780000000003')) return route.fulfill({
@@ -603,18 +619,22 @@ module.exports = async function (ctx) {
     body: JSON.stringify({ items: [{ volumeInfo: { title: 'Knowing God', authors: ['J. I. Packer'], publisher: 'Test Publisher',
       publishedDate: '1973', description: 'A book information preview.' } }] })
   }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
+  await s.page.waitForSelector('#modal .dlg-body');
+  check((await s.page.textContent('#modal')).includes('J. I. Packer') && (await s.page.textContent('#modal')).includes('Doctrine of God'), 'tapping a title shows the item’s details');
+  await click(s, '#modal [data-act="hub:close"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Test Publisher'));
-  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'View / Info shows Google Books details with exact-title search fallbacks');
+  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'tapping a title shows Google Books details with exact-title search fallbacks');
   await click(s, '#modal [data-act="hub:close"]');
   // Google Books busy (its shared quota used up): the details come from Open Library instead
   await s.page.unroute('https://www.googleapis.com/books/v1/volumes**');
   await s.page.route('https://www.googleapis.com/books/v1/volumes**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Daily Limit Exceeded', errors: [{ reason: 'dailyLimitExceeded' }] } }) }));
   await s.page.route('https://openlibrary.org/search.json**', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
     body: JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'Knowing God', author_name: ['J. I. Packer'], publisher: ['Open Publisher'], first_publish_year: 1973 }] }) }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Open Publisher'));
-  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, View / Info shows the details from Open Library');
+  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, tapping a title shows the details from Open Library');
   await click(s, '#modal [data-act="hub:close"]');
   await click(s, '[data-act="library:policyread"]'); await s.page.waitForSelector('#modal article.lib-doc');
   check((await s.page.textContent('#modal')).includes('Items are lent for three weeks.'), 'the compact policy action opens the complete policy');
@@ -796,6 +816,31 @@ module.exports = async function (ctx) {
   await reviewer.go('home');
   check(!(await reviewer.text()).includes('Please review who is still a librarian'), 'the review reminder is cleared after confirmation');
   await finish(reviewer);
+
+  console.log('View as a librarian (Administrator):');
+  const vaSeed = on(seedDocs());
+  vaSeed['settings/church'].librarianIds = ['p17'];
+  vaSeed['books/vaB'] = { kind: 'Book', title: 'Viewed Book', author: 'A Writer', copies: 1, out: 1 };
+  vaSeed['loans/vaL'] = { bookId: 'vaB', title: 'Viewed Book', personId: 'p14', name: 'Tim Jacobs', visitor: false, out: '2026-11-01', due: '2026-11-22', back: '', note: '' };
+  vaSeed['libraryChecks/summary'] = { checkedAt: new Date().toISOString(), duplicateCount: 2, authorCount: 1, duplicates: ['A · B'], authors: ['C Lewis · C. Lewis'] };
+  const va = await session('linda.pillay@example.com', vaSeed); await va.go('home');
+  await click(va, '[data-act="hub:viewaspick"]');
+  check(await va.page.$$eval('[data-act="hub:viewas"]', b => b.map(x => x.dataset.r).includes('librarian')), 'with the Library switched on, an Administrator can view as a librarian');
+  await click(va, '[data-act="hub:viewas"][data-r="librarian"]'); await va.page.waitForSelector('.viewas'); await va.settle(); await va.page.waitForTimeout(400);
+  check((await va.page.textContent('.viewas')).includes('Librarian') && await va.page.evaluate(() => Store.previewLibrarian() && !Hub.can('*') && Store.preview() === 'member'),
+    'the bar says Viewing as Librarian, with Church Partner access and no Administrator rights');
+  check(/2 possible duplicates/.test(await va.page.textContent('#lib-checks').catch(() => '')), 'Home shows the Library checks card a librarian sees');
+  check(await va.page.evaluate(() => Store.list('loans').some(l => l.id === 'vaL')), 'every loan is loaded, as for a librarian');
+  await va.go('library/all');
+  check((await va.text()).includes('Librarian tools'), 'the Library shows Librarian tools');
+  await va.page.evaluate(() => Store.put('books', { id: 'vaNew', kind: 'Book', title: 'Not saved', copies: 1, out: 0 }, 'x')); await va.settle();
+  docs = await va.docsNow();
+  check(!docs['books/vaNew'], 'nothing is saved while viewing as a librarian');
+  await click(va, '.viewas [data-act="hub:viewas"][data-r="admin"]'); await va.page.waitForSelector('.viewas', { state: 'detached' }); await va.settle();
+  docs = await va.docsNow();
+  check(await va.page.evaluate(() => !Store.previewLibrarian() && Hub.can('*')) &&
+    Object.values(docs).some(d => d.action && /Started viewing Church & Trellis as librarian/.test(d.action)), 'back to Administrator, and the viewing is in the audit log');
+  await finish(va);
 
   console.log('Terms of office, roles, co-opted members, messages to the Council and library reminders:');
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };

@@ -974,6 +974,30 @@ service cloud.firestore {
         && request.resource.data.pair == id && id.size() <= 200;
       allow delete: if librarian();
     }
+    // The Library checks note: one record (libraryChecks/summary) holding the counts of possible duplicates and of authors
+    // spelt more than one way, with up to 10 short example lines of each (book titles or author names joined by " - "). The
+    // librarians' apps work it out from the books they already have open in the Library and save it here, so Home reads one
+    // record instead of every book. Only librarians (and Administrators) read or write it.
+    function okCheckLine(l, i) { return l.size() <= i || (l[i] is string && l[i].size() <= 400); }
+    function okCheckLines(l) {
+      return l is list && l.size() <= 10 && okCheckLine(l, 0) && okCheckLine(l, 1) && okCheckLine(l, 2) && okCheckLine(l, 3) && okCheckLine(l, 4)
+        && okCheckLine(l, 5) && okCheckLine(l, 6) && okCheckLine(l, 7) && okCheckLine(l, 8) && okCheckLine(l, 9);
+    }
+    function okLibraryChecks(d) {
+      return d.keys().hasOnly(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors'])
+        && d.checkedAt is string && d.checkedAt.size() >= 10 && d.checkedAt.size() <= 40
+        && d.duplicateCount is int && d.duplicateCount >= 0 && d.duplicateCount <= 999
+        && d.authorCount is int && d.authorCount >= 0 && d.authorCount <= 999
+        && okCheckLines(d.duplicates) && okCheckLines(d.authors)
+        && (!('createdAt' in d) || (d.createdAt is string && d.createdAt.size() <= 40))
+        && (!('updatedAt' in d) || (d.updatedAt is string && d.updatedAt.size() <= 40));
+    }
+    match /libraryChecks/{id} {
+      allow read: if librarian();
+      allow create, update: if librarian() && id == 'summary' && okLibraryChecks(request.resource.data);
+      allow delete: if librarian() && id == 'summary';
+    }
     match /covers/{id} {
       allow read: if anyone();
       allow create, update: if librarian() && request.resource.data.keys().hasOnly(['data', 'updatedAt'])

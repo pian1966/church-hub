@@ -21,7 +21,7 @@
 var Library = (function () {
   'use strict';
   var TX = function (x) { return x; };   // translated where it is shown
-  var LOAN_DAYS = 21, REMIND_DAYS = 21, REMIND_AGAIN = 7, KEEP_DAYS = 365, LIBRARIAN_REVIEW_DAYS = 180, POLICY_MAX = 20000;
+  var CHECK_DAYS = 7, LOAN_DAYS = 21, REMIND_DAYS = 21, REMIND_AGAIN = 7, KEEP_DAYS = 365, LIBRARIAN_REVIEW_DAYS = 180, POLICY_MAX = 20000;
   var HOW = [TX('Bought'), TX('Donated'), TX('Other')];
   var REASONS = [TX('Withdrawn'), TX('Lost'), TX('Damaged'), TX('Given away'), TX('Other')];   // why an item left the library (Withdrawn: out of circulation)
   var KINDS = [TX('Book'), TX('DVD'), TX('CD'), TX('Audiobook'), TX('Magazine'), TX('Game'), TX('Other')];
@@ -37,6 +37,7 @@ var Library = (function () {
     if (b.cover) out.cover = text(b.cover, 40);
     if (b.removed) { out.removed = text(b.removed, 10); out.why = REASONS.indexOf(b.why) >= 0 ? b.why : 'Other'; if (b.whyNote) out.whyNote = text(b.whyNote, 200); }
     if (b.repairing === true) { out.repairing = true; if (b.damaged === true) out.damaged = true; }
+    if (b.mergedInto) out.mergedInto = text(b.mergedInto, 40);   // taken out because it was merged into this other item (merge())
     ['id', 'createdAt', 'updatedAt'].forEach(function (k) { if (b[k]) out[k] = b[k]; });
     return out;
   }
@@ -129,15 +130,24 @@ var Library = (function () {
       removed: books.filter(function (b) { return on(b.removed) && !(b.why === 'Lost' && lostIds[b.id]); }).sort(by('removed'))
     };
   }
-  /** The report as rows for a spreadsheet (CSV): a heading row, then one row per event. */
-  function reportRows(rep, names) {
+  /** The details of an item that reports show beside its title. */
+  function bookDetails(b) {
+    b = b || {};
+    return { author: String(b.author || ''), kind: b.kind || 'Book', cat: String(b.cat || ''), subcat: String(b.subcat || ''), isbn: String(b.isbn || ''), shelf: String(b.shelf || '') };
+  }
+  /** The report as rows for a spreadsheet (CSV): a heading row, then one row per event. `books` (all the items) adds each item's
+   *  details at the end of the row: Author, Category, Subcategory, ISBN, Shelf. */
+  function reportRows(rep, names, books) {
     names = names || {};
-    var rows = [['What', 'Date', 'Title', 'Kind', 'Who', 'Detail']], nm = function (k) { return names[k] || k; };
-    rep.lent.forEach(function (l) { rows.push([nm('On Loan'), l.out, l.title, '', l.name + (l.visitor ? ' (' + nm('Visitor') + ')' : ''), l.due ? nm('Due') + ' ' + l.due : '']); });
-    rep.returned.forEach(function (l) { rows.push([nm('Returned'), l.back, l.title, '', l.name, [nm('Lent') + ' ' + l.out, l.returnNote ? nm('Note') + ': ' + l.returnNote : ''].filter(Boolean).join(' · ')]); });
-    rep.lost.forEach(function (l) { rows.push([nm('Lost'), l.back, l.title, '', l.name + (l.mobile ? ' ' + l.mobile : ''), nm('Lent') + ' ' + l.out]); });
-    rep.acquired.forEach(function (b) { rows.push([nm('Acquired'), b.acquired, b.title, nm(b.kind || 'Book'), b.from || '', [b.how ? nm(b.how) : '', (+b.copies || 1) > 1 ? b.copies + ' ×' : ''].filter(Boolean).join(' ')]); });
-    rep.removed.forEach(function (b) { rows.push([nm('Removed'), b.removed, b.title, nm(b.kind || 'Book'), '', nm(b.why || 'Other') + (b.whyNote ? ': ' + b.whyNote : '')]); });
+    var byId = {}; (books || []).forEach(function (b) { byId[b.id] = b; });
+    var rows = [['What', 'Date', 'Title', 'Kind', 'Who', 'Detail', 'Author', 'Category', 'Subcategory', 'ISBN', 'Shelf']], nm = function (k) { return names[k] || k; };
+    var more = function (b) { var d = bookDetails(b); return [d.author, d.cat, d.subcat, d.isbn, d.shelf]; };
+    var loanKind = function (l) { return byId[l.bookId] ? nm(byId[l.bookId].kind || 'Book') : ''; };
+    rep.lent.forEach(function (l) { rows.push([nm('On Loan'), l.out, l.title, loanKind(l), l.name + (l.visitor ? ' (' + nm('Visitor') + ')' : ''), l.due ? nm('Due') + ' ' + l.due : ''].concat(more(byId[l.bookId]))); });
+    rep.returned.forEach(function (l) { rows.push([nm('Returned'), l.back, l.title, loanKind(l), l.name, [nm('Lent') + ' ' + l.out, l.returnNote ? nm('Note') + ': ' + l.returnNote : ''].filter(Boolean).join(' · ')].concat(more(byId[l.bookId]))); });
+    rep.lost.forEach(function (l) { rows.push([nm('Lost'), l.back, l.title, loanKind(l), l.name + (l.mobile ? ' ' + l.mobile : ''), nm('Lent') + ' ' + l.out].concat(more(byId[l.bookId]))); });
+    rep.acquired.forEach(function (b) { rows.push([nm('Acquired'), b.acquired, b.title, nm(b.kind || 'Book'), b.from || '', [b.how ? nm(b.how) : '', (+b.copies || 1) > 1 ? b.copies + ' ×' : ''].filter(Boolean).join(' ')].concat(more(b))); });
+    rep.removed.forEach(function (b) { rows.push([nm('Removed'), b.removed, b.title, nm(b.kind || 'Book'), '', nm(b.why || 'Other') + (b.whyNote ? ': ' + b.whyNote : '')].concat(more(b))); });
     return rows;
   }
   function csv(rows) { return rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n\r]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : '') + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n'); }
@@ -186,19 +196,54 @@ var Library = (function () {
     var k = function (x) { return (String(x.title || '') + '|' + String(x.author || '')).toLowerCase().replace(/[^a-z0-9|]/g, ''); };
     return k(a) === k(b);
   }
-  /** What importing a spreadsheet would do: { add: [items ready to save], dup: n already there, noTitle: n, cols }. */
+  function isbnOf(x) { return String(x || '').replace(/[^\dxX]/g, '').toLowerCase(); }
+  /** Is this the same item? The same ISBN (two different ISBNs are different items); otherwise the same title (small things like
+   *  "The", punctuation and capitals ignored) and an author who is the same person, written the same way or not – or not given. */
+  function sameBook(a, b) {
+    var ia = isbnOf(a.isbn), ib = isbnOf(b.isbn);
+    if (ia && ib) return ia === ib;
+    var ta = normalizedTitle(a.title);
+    if (!ta || ta !== normalizedTitle(b.title)) return false;
+    var x = String(a.author || '').trim(), y = String(b.author || '').trim();
+    return !x || !y || x.toLowerCase() === y.toLowerCase() || sameAuthor(x, y);
+  }
+  var FILL = ['author', 'cat', 'subcat', 'isbn', 'shelf', 'how', 'from', 'acquired', 'note'];   // details a later import may add to an item that lacks them
+  /** What importing a spreadsheet would do: { add: [new items], fill: [{ id, title, changes: [field…], book }] (items already there that
+   *  lack a detail the sheet has – only blanks are filled, never anything a librarian typed, and never copies), fills: { field: n },
+   *  dup: rows already in the library, complete: those with nothing to add, noTitle: n, cols }. Importing the same sheet again adds nothing. */
   function importPlan(rows, existing, today) {
-    var head = (rows || [])[0] || [], cols = columns(head), add = [], dup = 0, noTitle = 0, have = (existing || []).slice();
-    if (cols.title === undefined) return { add: [], dup: 0, noTitle: 0, cols: cols, error: 'title' };
+    var head = (rows || [])[0] || [], cols = columns(head), add = [], dup = 0, noTitle = 0, rowsFilled = 0, fills = {}, changesBy = {}, order = [];
+    if (cols.title === undefined) return { add: [], fill: [], fills: {}, dup: 0, complete: 0, noTitle: 0, cols: cols, error: 'title' };
+    var work = (existing || []).filter(function (x) { return !x.removed; }).map(function (x) { return { m: x, t: copy(x) }; }), byId = {};
+    work.forEach(function (w) { byId[w.t.id] = w; });
+    // an item taken out because it was merged into another still counts as there (the other one gets its details)
+    var gone = (existing || []).filter(function (x) { return x.removed && x.mergedInto; }).map(function (x) { return { m: x, t: (byId[x.mergedInto] || {}).t || null }; });
+    var made = [];
     (rows || []).slice(1).forEach(function (r) {
       var g = function (k) { return cols[k] === undefined ? '' : String(r[cols[k]] || '').trim(); };
       if (!g('title')) { noTitle++; return; }
       var b = book({ kind: kindOf(g('kind')), title: g('title'), author: g('author'), cat: g('cat'), subcat: g('subcat'), copies: g('copies') || 1, shelf: g('shelf'), isbn: g('isbn'),
         acquired: isoDate(g('acquired')) || today || '', how: howOf(g('how')), from: g('from'), note: g('note'), out: 0 });
-      if (have.some(function (x) { return !x.removed && sameItem(x, b); })) { dup++; return; }
-      have.push(b); add.push(b);
+      var hit = work.filter(function (w) { return sameBook(w.m, b); })[0] || gone.filter(function (w) { return sameBook(w.m, b); })[0];
+      if (!hit && made.some(function (x) { return sameBook(x, b); })) { dup++; return; }   // twice in the same sheet
+      if (!hit) { made.push(b); add.push(b); return; }
+      dup++;
+      if (!hit.t) return;
+      var sheet = { author: b.author, cat: b.cat, subcat: b.subcat, isbn: b.isbn, shelf: b.shelf, how: b.how, from: b.from, note: b.note, acquired: isoDate(g('acquired')) };
+      var did = [];
+      FILL.forEach(function (k) {
+        var v = sheet[k], have = String(hit.t[k] || '').trim();
+        if (!v || have) return;
+        if (k === 'subcat' && String(hit.t.cat || '').trim() && String(hit.t.cat || '').trim().toLowerCase() !== String(sheet.cat || '').trim().toLowerCase()) return;   // a subcategory goes with its own category
+        hit.t[k] = v; did.push(k);
+      });
+      if (!did.length) return;
+      rowsFilled++;
+      if (!changesBy[hit.t.id]) { changesBy[hit.t.id] = []; order.push(hit.t.id); }
+      did.forEach(function (k) { changesBy[hit.t.id].push(k); fills[k] = (fills[k] || 0) + 1; });
     });
-    return { add: add, dup: dup, noTitle: noTitle, cols: cols };
+    var fill = order.map(function (id) { return { id: id, title: byId[id].t.title, changes: changesBy[id], book: book(byId[id].t) }; });
+    return { add: add, fill: fill, fills: fills, dup: dup, complete: dup - rowsFilled, noTitle: noTitle, cols: cols };
   }
 
   /** The policy's words as a tidy page: headings (# or a short line in capitals), numbered and bulleted lists, **bold**,
@@ -278,17 +323,21 @@ var Library = (function () {
     });
     return all && full > 0;
   }
-  /** Authors spelt more than one way: [{ key, names: [{ name, count }] }], the most used spelling first. */
+  /** Authors spelt more than one way: [{ key, names: [{ name, count, titles: [the titles using this spelling, A–Z] }] }], the most
+   *  used spelling first. Every spelling is listed (four ways of writing one author give a group of four). Only items in the library. */
   function authorVariants(books, ignored) {
-    var count = Object.create(null);
-    (books || []).forEach(function (b) { var a = String(b.author || '').trim(); if (a) count[a] = (count[a] || 0) + 1; });
+    var count = Object.create(null), titles = Object.create(null);
+    (books || []).filter(inLibrary).forEach(function (b) {
+      var a = String(b.author || '').trim(); if (!a) return;
+      count[a] = (count[a] || 0) + 1; (titles[a] = titles[a] || []).push(String(b.title || ''));
+    });
     var groups = [];
     Object.keys(count).sort(function (a, b) { return count[b] - count[a] || a.localeCompare(b); }).forEach(function (name) {
       var g = groups.filter(function (x) { return x.every(function (other) { return sameAuthor(other, name); }); })[0];
       if (g) g.push(name); else groups.push([name]);
     });
     return groups.filter(function (g) { return g.length > 1; }).map(function (g) {
-      return { key: ('author:' + g.slice().sort().join('|')).replace(/\//g, ' ').slice(0, 200), names: g.map(function (n) { return { name: n, count: count[n] }; }) };
+      return { key: ('author:' + g.slice().sort().join('|')).replace(/\//g, ' ').slice(0, 200), names: g.map(function (n) { return { name: n, count: count[n], titles: titles[n].slice().sort(function (a, b) { return a.localeCompare(b); }) }; }) };
     }).filter(function (g) { return (ignored || []).indexOf(g.key) < 0; });
   }
   /* ---------- a short summary of a book, written by AI (only the book's own details are sent) ---------- */
@@ -367,6 +416,66 @@ var Library = (function () {
     });
     return pairs;
   }
+  /** The pairs still to be looked at: not dismissed, and a pair confirmed as the same book only while the two are filed differently
+   *  (`ignores` holds the dismissed pair keys, and 'same:' + key for a pair whose details were made to match). */
+  function openDuplicatePairs(books, ignores) {
+    ignores = ignores || [];
+    return duplicatePairs(books, ignores).filter(function (p) { return ignores.indexOf('same:' + p.key) < 0 || !filedAlike(p.first, p.second); });
+  }
+  /** How many details an item has filled in (title, author, type, category, subcategory, ISBN, shelf, cover, summary). */
+  function detailScore(b) { return ['title', 'author', 'kind', 'cat', 'subcat', 'isbn', 'shelf', 'cover', 'summary'].filter(function (k) { return !!String((b || {})[k] || '').trim(); }).length; }
+  function sameText(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+  /** Two items are one book: they become one. The one with more details is kept (a tie: the older one – earlier date acquired, then
+   *  the lower id); blanks on it are filled from the other (never anything already there); the copies and the copies out are added
+   *  together; the other one's loans move to it; the other is taken out of the library, kept for the reports with the reason
+   *  "Other: Merged into …" and mergedInto. → { keep: item to save, removed: item to save, loans: loans to save, moved: n }. */
+  function merge(a, b, loans, today) {
+    var sa = detailScore(a), sb = detailScore(b), first;
+    if (sa !== sb) first = sa > sb;
+    else { var da = a.acquired || '9999', db = b.acquired || '9999'; first = da !== db ? da < db : String(a.id || '') <= String(b.id || ''); }
+    var keep = first ? a : b, other = first ? b : a, m = copy(keep);
+    ['author', 'cat', 'subcat', 'isbn', 'shelf', 'how', 'from', 'note', 'acquired'].forEach(function (k) {
+      if (!String(m[k] || '').trim() && String(other[k] || '').trim()) {
+        if (k === 'subcat' && !sameText(m.cat, other.cat)) return;   // a subcategory goes with its own category
+        m[k] = other[k];
+      }
+    });
+    if (!String(m.summary || '').trim() && String(other.summary || '').trim()) { m.summary = other.summary; if (other.summaryAi === true) m.summaryAi = true; else delete m.summaryAi; }
+    m.copies = (Math.max(1, +keep.copies || 1)) + (Math.max(1, +other.copies || 1));
+    m.out = (Math.max(0, +keep.out || 0)) + (Math.max(0, +other.out || 0));
+    var kept = book(m), gone = removeItem(other, 'Other', 'Merged into ' + kept.title, today);
+    gone.mergedInto = kept.id; gone.out = 0;
+    var moved = (loans || []).filter(function (l) { return l.bookId === other.id; }).map(function (l) { var x = copy(l); x.bookId = kept.id; x.title = kept.title; return x; });
+    return { keep: kept, removed: gone, loans: moved, moved: moved.length };
+  }
+  /** What the Library checks note holds (libraryChecks/summary; firestore.rules limits it): the counts, and up to 10 example lines each –
+   *  the titles of a possible duplicate pair, or the spellings of one author, joined with " · ". */
+  function checkSummary(books, ignores, checkedAt) {
+    var line = function (parts) { return parts.join(' \u00b7 ').slice(0, 400); };
+    var pairs = openDuplicatePairs(books, ignores), authors = authorVariants(books, ignores);
+    return { checkedAt: checkedAt, duplicateCount: Math.min(999, pairs.length), authorCount: Math.min(999, authors.length),
+      duplicates: pairs.map(function (p) { return line([p.first.title, p.second.title]); }).sort().slice(0, 10),
+      authors: authors.map(function (g) { return line(g.names.map(function (n) { return n.name; })); }).sort().slice(0, 10) };
+  }
+  /** Is the stored note the same as a fresh one (apart from the time)? Then there is no need to save it again. */
+  function sameChecks(a, b) {
+    return !!a && !!b && a.duplicateCount === b.duplicateCount && a.authorCount === b.authorCount && JSON.stringify(a.duplicates || []) === JSON.stringify(b.duplicates || []) && JSON.stringify(a.authors || []) === JSON.stringify(b.authors || []);
+  }
+  /** Is the note missing or a week old (or more)? Then the checks are run again when a librarian opens the Library. */
+  function checksStale(note, nowIso) {
+    var at = Date.parse((note || {}).checkedAt || ''), now = nowIso == null ? Date.now() : Date.parse(nowIso);
+    return !isFinite(at) || !isFinite(now) || now - at >= CHECK_DAYS * 86400000;
+  }
+  /** The Duplicates report: the open pairs and the authors spelt more than one way. */
+  function duplicatesReport(books, ignores) { return { pairs: openDuplicatePairs(books, ignores), authors: authorVariants(books, ignores) }; }
+  /** …as rows for a spreadsheet. */
+  function duplicateRows(rep, names) {
+    names = names || {};
+    var nm = function (k) { return names[k] || k; }, rows = [['What', 'Group', 'Title', 'Author', 'Kind', 'Category', 'Subcategory', 'ISBN', 'Shelf', 'Copies']];
+    rep.pairs.forEach(function (p, i) { [p.first, p.second].forEach(function (b) { var d = bookDetails(b); rows.push([nm('Possible duplicate'), i + 1, b.title, d.author, nm(d.kind), d.cat, d.subcat, d.isbn, d.shelf, Math.max(1, +b.copies || 1)]); }); });
+    rep.authors.forEach(function (g, i) { g.names.forEach(function (n) { n.titles.forEach(function (t) { rows.push([nm('Author spelling'), i + 1, t, n.name, '', '', '', '', '', '']); }); }); });
+    return rows;
+  }
   /** Is it time for the Administrator to review the librarians? Missing or invalid dates are due. */
   function librarianReviewDue(reviewedAt, current) {
     var reviewed = Date.parse(reviewedAt || ''), now = current == null ? Date.now() : Date.parse(current);
@@ -381,6 +490,6 @@ var Library = (function () {
   }
 
   return { intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
-    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
+    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

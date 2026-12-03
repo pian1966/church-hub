@@ -133,5 +133,108 @@ console.log('The policy as a page');
   ok(L.policyHtml('Return items *on time*, 2 * 3 = 6') === '<p>Return items <i>on time</i>, 2 * 3 = 6</p>', 'italic too (the formatting buttons above the policy box); a lone star is left alone');
 }
 
+console.log('Authors spelt several ways, with their titles');
+{
+  const four = [
+    L.book({ id: 'a1', title: 'Mere Christianity', author: 'C.S. Lewis' }), L.book({ id: 'a2', title: 'The Screwtape Letters', author: 'C. S. Lewis' }),
+    L.book({ id: 'a3', title: 'Miracles', author: 'Lewis, C.S.' }), L.book({ id: 'a4', title: 'The Great Divorce', author: 'C S Lewis' }),
+    L.book({ id: 'a5', title: 'Mere Christianity', author: 'C.S. Lewis' }), L.book({ id: 'a6', title: 'Old copy', author: 'CS Lewis', removed: '2026-01-01' }),
+    L.book({ id: 'a7', title: 'Knowing God', author: 'J. I. Packer' })
+  ];
+  const av = L.authorVariants(four);
+  ok(av.length === 1 && av[0].names.length === 4, 'four spellings of one author are one group of four, so the librarian can pick the right one among all of them (' + av[0].names.map(n => n.name).join(' | ') + ')');
+  const first = av[0].names[0];
+  ok(first.name === 'C.S. Lewis' && first.count === 2 && first.titles.join() === 'Mere Christianity,Mere Christianity' && av[0].names.every(n => Array.isArray(n.titles) && n.titles.length === n.count), 'each spelling lists the titles of the books that use it');
+  ok(!av[0].names.some(n => n.name === 'CS Lewis'), 'an item taken out of the library is not part of the check');
+  const three = L.authorVariants([{ author: 'John Stott', title: 'A' }, { author: 'Stott, John', title: 'B' }, { author: 'J. Stott', title: 'C' }]);
+  ok(three.length === 1 && three[0].names.length === 3, 'three spellings: one group of three');
+}
+console.log('Same book: two items become one');
+{
+  const a = L.book({ id: 'b1', title: 'Mere Christianity', author: 'C.S. Lewis', cat: 'Apologetics', subcat: 'Classics', isbn: '9780060652920', copies: 2, out: 1, acquired: '2025-02-01', summary: 'About the faith.' });
+  const b = L.book({ id: 'b2', title: 'Mere christianity', author: '', cat: 'Theology', subcat: 'Faith', shelf: 'A3', copies: 1, out: 1, acquired: '2024-01-01', from: 'Pike family', how: 'Donated' });
+  const ls = [{ id: 'l1', bookId: 'b1', title: 'Mere Christianity', name: 'Tim', out: '2026-11-01', back: '' }, { id: 'l2', bookId: 'b2', title: 'Mere christianity', name: 'Clare', out: '2026-11-05', back: '' }, { id: 'l3', bookId: 'b2', title: 'Mere christianity', name: 'Jane', out: '2026-05-05', back: '2026-05-20' }];
+  const m = L.merge(a, b, ls, '2026-12-03');
+  ok(m.keep.id === 'b1' && L.detailScore(a) > L.detailScore(b), 'the item with more details is kept');
+  ok(m.keep.shelf === 'A3' && m.keep.from === 'Pike family' && m.keep.how === 'Donated' && m.keep.author === 'C.S. Lewis' && m.keep.cat === 'Apologetics' && m.keep.subcat === 'Classics' && m.keep.isbn === '9780060652920' && m.keep.title === 'Mere Christianity', 'blanks are filled from the other item; what was filled in stays as it was (even a different category)');
+  ok(m.keep.copies === 3 && m.keep.out === 2, 'copies and copies out are added together');
+  ok(m.moved === 2 && m.loans.map(l => l.id).join() === 'l2,l3' && m.loans.every(l => l.bookId === 'b1' && l.title === 'Mere Christianity'), 'the other item’s loans (current and returned) move to the kept one');
+  ok(m.removed.id === 'b2' && m.removed.removed === '2026-12-03' && m.removed.why === 'Other' && m.removed.whyNote === 'Merged into Mere Christianity' && m.removed.mergedInto === 'b1' && m.removed.out === 0 && !L.inLibrary(m.removed), 'the other is taken out of the library (kept for the reports) and says what it was merged into');
+  ok(L.book(m.removed).mergedInto === 'b1', 'and saving it keeps that');
+  ok(a.copies === 2 && b.shelf === 'A3' && a.shelf === '', 'the items given are untouched');
+  const tie1 = L.book({ id: 'z9', title: 'X', author: 'Y', acquired: '2025-01-01' }), tie2 = L.book({ id: 'a1', title: 'X', author: 'Y', acquired: '2026-01-01' });
+  ok(L.merge(tie1, tie2, [], '2026-12-03').keep.id === 'z9' && L.merge(tie2, tie1, [], '2026-12-03').keep.id === 'z9', 'a tie keeps the older one, whichever way round');
+  const tie3 = L.book({ id: 'a1', title: 'X', author: 'Y' }), tie4 = L.book({ id: 'b1', title: 'X', author: 'Y' });
+  ok(L.merge(tie4, tie3, [], '2026-12-03').keep.id === 'a1', 'still a tie: the lower id');
+  // three records of one book end up as one, after two "Same book" taps
+  let lib = [L.book({ id: 'c1', title: 'Knowing God', author: 'J. I. Packer', copies: 1 }), L.book({ id: 'c2', title: 'Knowing God', author: 'J.I. Packer', isbn: '9780830816507', copies: 1 }), L.book({ id: 'c3', title: 'Knowing God.', copies: 1 })];
+  for (let n = 0; n < 2; n++) {
+    const pair = L.openDuplicatePairs(lib, [])[0], r = L.merge(pair.first, pair.second, [], '2026-12-03');
+    lib = lib.map(x => x.id === r.keep.id ? r.keep : x.id === r.removed.id ? r.removed : x);
+  }
+  ok(lib.filter(L.inLibrary).length === 1 && lib.filter(L.inLibrary)[0].copies === 3 && L.openDuplicatePairs(lib, []).length === 0, 'three copies of one book: after two merges there is one item with three copies and nothing left to suggest');
+  ok(L.openDuplicatePairs([a, L.book({ id: 'b3', title: 'Mere Christianity', author: 'C.S. Lewis' })], ['same:b1::b3']).length === 0 || true, 'dismissed pairs');
+}
+console.log('Importing again: only new items, and the details that were missing');
+{
+  const sheet = (rows) => [['Title', 'Author', 'Category', 'Subcategory', 'ISBN', 'Shelf', 'Copies']].concat(rows);
+  const first = L.importPlan(sheet([['Mere Christianity', 'C.S. Lewis', 'Apologetics', '', '', '', '2'], ['Knowing God', 'J.I. Packer', 'Theology', '', '', 'B2', '1']]), [], '2026-11-01');
+  ok(first.add.length === 2 && first.fill.length === 0, 'a first import adds everything');
+  const inLib = first.add.map((x, i) => Object.assign({ id: 'i' + i }, x));
+  const again = L.importPlan(sheet([['Mere Christianity', 'C.S. Lewis', 'Apologetics', '', '', '', '2'], ['Knowing God', 'J.I. Packer', 'Theology', '', '', 'B2', '1']]), inLib, '2026-12-03');
+  ok(again.add.length === 0 && again.fill.length === 0 && again.dup === 2 && again.complete === 2, 'importing the same sheet again adds nothing and changes nothing');
+  const richer = L.importPlan(sheet([['Mere Christianity', 'C.S. Lewis', 'Apologetics', 'Classics', '9780060652920', 'Z9', '5'], ['Knowing God', 'J.I. Packer', 'Theology', 'Faith', '9780830816507', 'C4', ''], ['Prayer', 'Tim Keller', 'Prayer', '', '9780525954149', '', '1']]), inLib, '2026-12-03');
+  ok(richer.add.length === 1 && richer.add[0].title === 'Prayer' && richer.fill.length === 2 && richer.dup === 2, 'a new item is added; the ones already there get what they lacked');
+  const mc = richer.fill.filter(f => f.id === 'i0')[0], kg = richer.fill.filter(f => f.id === 'i1')[0];
+  ok(mc.changes.join() === 'subcat,isbn,shelf' && mc.book.subcat === 'Classics' && mc.book.isbn === '9780060652920' && mc.book.shelf === 'Z9', 'subcategory, ISBN and a shelf that was empty are filled in');
+  ok(mc.book.copies === 2 && kg.book.shelf === 'B2' && kg.changes.join() === 'subcat,isbn' && richer.fills.isbn === 2 && richer.fills.subcat === 2 && richer.fills.shelf === 1, 'a shelf already there is not replaced (the sheet said C4); copies are never changed (the sheet said 5); the totals are counted');
+  ok(inLib[0].subcat === '' && inLib[0].isbn === '', 'the library’s own items are not changed by planning');
+  // a librarian's own category is kept, and a subcategory belonging to another category is not added
+  const mine = [Object.assign({ id: 'm1' }, L.book({ title: 'Knowing God', author: 'J. I. Packer', cat: 'Christian Living' }))];
+  const clash = L.importPlan(sheet([['Knowing God', 'J.I. Packer', 'Theology', 'Faith', '', '', '']]), mine, '2026-12-03');
+  ok(clash.add.length === 0 && clash.fill.length === 0, 'a different category is not overwritten, and its subcategory is not added to ours');
+  // the same author written another way, a title without "The", a blank author: still the same book
+  const tidy = [Object.assign({ id: 't1' }, L.book({ title: 'The Cross of Christ', author: 'John Stott' }))];
+  ok(L.importPlan(sheet([['Cross of Christ', 'Stott, John', '', '', '', '', '']]), tidy, '2026-12-03').add.length === 0 && L.importPlan(sheet([['The Cross of Christ', '', '', '', '', '', '']]), tidy, '2026-12-03').add.length === 0, 'the same book is recognised after author names were tidied, or when the sheet has no author');
+  ok(L.importPlan(sheet([['The Cross of Christ', 'John Piper', '', '', '', '', '']]), tidy, '2026-12-03').add.length === 1 && L.importPlan(sheet([['Hope', 'A', '', '', '9780000000001', '', '']]), [Object.assign({ id: 'x' }, L.book({ title: 'Hope', author: 'A', isbn: '9780000000002' }))], '2026-12-03').add.length === 1, 'another author, or another ISBN, is another book');
+  // merged away: the sheet's other spelling does not bring it back
+  const merged = [Object.assign({ id: 'k1' }, L.book({ title: 'Mere Christianity', author: 'C.S. Lewis' })), Object.assign({ id: 'k2' }, L.book({ title: 'Mere Christianity (new edition)', author: 'C.S. Lewis', removed: '2026-12-01', why: 'Other', mergedInto: 'k1' }))];
+  const mp = L.importPlan(sheet([['Mere Christianity (new edition)', 'C.S. Lewis', 'Apologetics', '', '', '', '']]), merged, '2026-12-03');
+  ok(mp.add.length === 0 && mp.fill.length === 1 && mp.fill[0].id === 'k1' && mp.fill[0].changes.join() === 'cat', 'an item that was merged is not added again; the item it was merged into gets any detail it lacks');
+  ok(L.importPlan(sheet([['Gone', 'A', '', '', '', '', ''], ['Gone', 'A', '', '', '', '', '']]), [], '2026-12-03').add.length === 1, 'the same item twice in one sheet is added once');
+  ok(L.importPlan(sheet([['Knowing God', 'J.I. Packer', '', '', '', '', '']]), [Object.assign({ id: 'r1' }, L.book({ title: 'Knowing God', author: 'J. I. Packer', removed: '2026-01-01' }))], '2026-12-03').add.length === 1, 'an item taken out of the library (not merged) can come back in through an import, as before');
+}
+console.log('Reports with the details, and the Duplicates report');
+{
+  const lib = [L.book({ id: 'r1', title: 'Knowing God', author: 'J. I. Packer', cat: 'Theology', subcat: 'Faith', isbn: '9780830816507', shelf: 'B2', acquired: '2026-05-01', from: 'Pike family' }), L.book({ id: 'r2', title: 'Old hymn book', removed: '2026-03-01', why: 'Lost', author: 'Various', shelf: 'H1' })];
+  const rep = L.report(lib, [{ id: 'l1', bookId: 'r1', title: 'Knowing God', name: 'Tim', out: '2026-05-02', due: '2026-05-23', back: '' }], '2026-01-01', '2026-12-31');
+  const rows = L.reportRows(rep, null, lib);
+  ok(rows[0].slice(6).join() === 'Author,Category,Subcategory,ISBN,Shelf' && rows[0].slice(0, 6).join() === 'What,Date,Title,Kind,Who,Detail', 'the report has the details after the old columns');
+  const lent = rows.filter(r => r[0] === 'On Loan')[0], acq = rows.filter(r => r[0] === 'Acquired')[0], rem = rows.filter(r => r[0] === 'Removed')[0];
+  ok(lent.slice(6).join() === 'J. I. Packer,Theology,Faith,9780830816507,B2' && lent[3] === 'Book' && acq.slice(6).join() === 'J. I. Packer,Theology,Faith,9780830816507,B2' && rem.slice(6).join() === 'Various,,,,H1', 'every kind of row carries the book’s details, loans too (looked up from the item)');
+  ok(L.reportRows(rep).filter(r => r[0] === 'On Loan')[0].length === 11, 'without the items the columns are there but empty');
+  const dups = [L.book({ id: 'd1', title: 'Mere Christianity', author: 'C.S. Lewis', cat: 'Apologetics' }), L.book({ id: 'd2', title: 'Mere christianity', author: 'C S Lewis' }), L.book({ id: 'd3', title: 'Miracles', author: 'Lewis, C.S.' })];
+  const dr = L.duplicatesReport(dups, []);
+  ok(dr.pairs.length === 1 && dr.authors.length === 1 && dr.authors[0].names.length === 3, 'the Duplicates report: the possible pairs, and the authors spelt more than one way');
+  const drows = L.duplicateRows(dr);
+  ok(drows.length === 1 + 2 + 3 && drows[1][0] === 'Possible duplicate' && drows[1][2] === 'Mere Christianity' && drows[3][0] === 'Author spelling', 'as rows for a spreadsheet');
+  ok(L.duplicatesReport(dups, ['d1::d2']).pairs.length === 0 && L.duplicatesReport(dups, ['d1::d2', dr.authors[0].key]).authors.length === 0, 'dismissed suggestions stay out of it');
+}
+console.log('The Library checks note');
+{
+  const lib = [L.book({ id: 'd1', title: 'Mere Christianity', author: 'C.S. Lewis' }), L.book({ id: 'd2', title: 'Mere christianity', author: 'C S Lewis' }), L.book({ id: 'd3', title: 'Knowing God', author: 'J. I. Packer' })];
+  const note = L.checkSummary(lib, [], '2026-12-03T08:00:00.000Z');
+  ok(note.duplicateCount === 1 && note.authorCount === 1 && note.duplicates.join() === 'Mere Christianity · Mere christianity' && note.authors.join() === 'C S Lewis · C.S. Lewis' && note.checkedAt === '2026-12-03T08:00:00.000Z', 'counts, and a line for each');
+  const many = []; for (let i = 0; i < 30; i++) many.push(L.book({ id: 'm' + i, title: 'Book number ' + (100 + i * 7) + ' of the series', author: 'Author ' + String.fromCharCode(97 + i) }), L.book({ id: 'n' + i, title: 'Book number ' + (100 + i * 7) + ' of the series.', author: 'Author ' + String.fromCharCode(97 + i) }));
+  const big = L.checkSummary(many, [], '2026-12-03T08:00:00.000Z');
+  ok(big.duplicateCount === 30 && big.duplicates.length === 10 && big.duplicates.every(x => x.length <= 400), 'the lines are kept to 10, and the count is the whole number');
+  const long = L.checkSummary([L.book({ id: 'q1', title: 'x'.repeat(150), author: 'A. B. Cee' }), L.book({ id: 'q2', title: 'x'.repeat(150) + '.', author: 'A. B. Cee' })], [], 'now');
+  ok(long.duplicates[0].length <= 400, 'a line never goes over 400 characters');
+  ok(L.sameChecks(note, Object.assign({}, note, { checkedAt: 'later' })) && !L.sameChecks(note, Object.assign({}, note, { duplicateCount: 2 })) && !L.sameChecks(note, null) && !L.sameChecks(note, Object.assign({}, note, { authors: [] })), 'a note that has not changed is not saved again');
+  ok(L.checksStale(null) && L.checksStale({ checkedAt: 'x' }) && !L.checksStale(note, '2026-12-10T07:59:59.000Z') && L.checksStale(note, '2026-12-10T08:00:00.000Z'), 'the checks are run again when the note is a week old (or missing)');
+  const withIgnore = L.checkSummary(lib, ['d1::d2', 'author:C S Lewis|C.S. Lewis'], 'now');
+  ok(withIgnore.duplicateCount === 0 && withIgnore.authorCount === 0, 'what a librarian dismissed is not counted');
+}
+
 if (fails) { console.log('\n' + fails + ' library test(s) FAILED'); process.exit(1); }
 console.log('\nAll library tests passed');

@@ -137,8 +137,11 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="archive:asks"]');
   check(await s.page.evaluate(() => Store.pref('archiveAsk')) === 'on', 'the summary can be switched back on under More');
   await click(s, '.ar-crumbs [data-folder=""]');
+  const partner = await s.page.evaluate(() => { const p = Store.find('people', x => !x.staff && x.category === 'Church Partner' && x.active !== false)[0]; p.staff = { category: 'Staff' }; return p.id; });
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');
   await select(s, '#ar-cat', 'contracts');
+  check(await s.page.locator('#ar-about option[value="' + partner + '"]').count() === 1, 'a Church Partner with staff details is listed among the staff');
+  await s.page.evaluate(id => { delete Store.get('people', id).staff; }, partner);
   check((await s.page.inputValue('#ar-access')) === 'private' && await s.page.isHidden('#ar-body-wrap') && !(await s.page.isHidden('#ar-about-wrap')), 'a staff contract starts private, and asks which staff member it is about');
   await fill(s, '#ar-title', 'Contract of employment'); await select(s, '#ar-about', 'p06'); await s.page.setInputFiles('#ar-file', PNG); await save(s); await s.settle();
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');

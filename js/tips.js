@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.136';
   var NEWS = [
+    { date: '2026-12-03', who: ['admin'], app: 'archive', text: TX('Archives: the list of staff members a record can be about now includes everyone with staff details, whatever their category.') },
     { date: '2026-12-03', who: ['everyone'], app: 'library', text: TX('Library: tap a book’s title to see its details.') },
     { date: '2026-12-03', who: ['admin'], app: 'library', text: TX('Administrators can now use View as → Librarian to see the Library and Home the way a librarian does.') },
     { date: '2026-12-03', who: ['admin', 'librarian'], app: 'library', text: TX('Library: librarians now see a Library checks card on Home, “Same book” combines two items into one, the reports show each item’s details, and importing a list again only adds new items and fills in missing details.') },

@@ -361,6 +361,9 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     each category is kept, with a reminder)
   - ⬜ Archive folders (0.92 follow-ups): let Council members make sub-folders too (now Administrators only, as folders
     live in settings); a financial-year option for date-sorted folders (e.g. March–February); drag a document onto a folder
+  - ⬜ Archive: make folders easier to manage (asked 3 Dec 2026) – adding folders and sub-folders obvious from the Archive
+    page itself, and moving records between folders without opening each one to change its Folder (a "Move to…" action,
+    several records at once)
   - ⬜ Library: send the three-week reminder by BulkSMS from Church & Trellis itself
   - ⬜ Library (0.52 follow-ups): fluent speakers to check the new Library words in the 19 further languages (drafted by AI);
     a text message (BulkSMS) to a borrower whose item is overdue, using the loan's mobile number; read the ISBN with the camera.

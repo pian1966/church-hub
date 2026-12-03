@@ -144,7 +144,7 @@ Administrators and Roster coordinators always do. To add others, such as the chu
 For: Administrators, Pastors
 Also asked: It takes ages to load. Pages are slow.
 
-Straight after it was slow, open **About** and look at **Speed check**: how long opening took, how long each recent page took
+Straight after it was slow, open **About** and look at **Speed check** (tap **Speed details** to unfold it): how long opening took, how long each recent page took
 to draw, how long the browser was too busy to respond, and how many records were loaded. Send a screenshot of it to whoever
 looks after Church & Trellis. Closing other Church & Trellis tabs and using **Update now** under About can also help.
 

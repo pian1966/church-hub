@@ -19,6 +19,8 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.135';
   var NEWS = [
+    { date: '2026-12-03', who: ['everyone'], text: TX('The headings that group the apps now stand out more, and the menu on a computer shows them too.') },
+    { date: '2026-12-03', who: ['everyone'], app: 'library', text: TX('Library: a calmer layout, with one search box, separate Filter by and Sort by, and the less used filters under More filters.') },
     { date: '2026-12-03', who: ['everyone'], text: TX('The apps are now in a new order: Me first, then grouped by what they are for.') },
     { date: '2026-12-03', who: ['everyone'], app: 'library', text: TX('Library: librarians now have a Duplicates tab, and everyone can filter by ISBN.') },
     { date: '2026-12-03', who: ['everyone'], app: 'library', text: TX('Library: each filter now narrows the others, librarians can check author names spelt in different ways, and books can have a short summary under View / Info.') },

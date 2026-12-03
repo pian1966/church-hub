@@ -14,7 +14,7 @@
   var BOOKS = 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14-3.5 1z';
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
   var POLICY_FILE_MAX = 600 * 1024;   // an attached policy file: at most 600 KB (it is kept in one database document)
-  var filters = { kind: '', title: '', author: '', cat: '', subcat: '', borrower: '', borrowed: '', isbn: '' }, sortKey = 'title', sortDir = 1, catalogueTab = 'all', tidied = false;
+  var filters = { kind: '', title: '', author: '', cat: '', subcat: '', borrower: '', borrowed: '', isbn: '', q: '' }, moreFilters = false, sortKey = 'title', sortDir = 1, catalogueTab = 'all', tidied = false;
   var selectedBooks = {}, selecting = false, librarianReviewShown = false;   // selecting: tick boxes shown, to choose books for covers
   var newCover;            // the cover chosen in the form: undefined = unchanged, '' = taken away, else a picture (data: address)
   var formBook = null, formChoices = [], formSearch = 0;   // the item in the form, the covers found online for it, which search is current
@@ -252,33 +252,44 @@
     // Librarians see every status (so they know where to look); members only the ones that matter to them
     var tabs = (edit ? [['all', 'All'], ['available', 'Available'], ['onLoan', 'On loan'], ['duplicates', 'Duplicates'], ['overdue', 'Overdue'], ['damaged', 'Damaged'], ['repairing', 'Being repaired'],
       ['withdrawn', 'Withdrawn'], ['lost', 'Lost'], ['removed', 'Removed']] : [['all', 'All'], ['available', 'Available'], ['onLoan', 'On loan'], ['damaged', 'Damaged'], ['repairing', 'Being repaired']])
-      .filter(function (t) { return edit || ['all', 'available', 'onLoan'].indexOf(t[0]) >= 0 || tabCounts[t[0]] || catalogueTab === t[0]; });
+      .filter(function (t) { return t[0] === 'all' || tabCounts[t[0]] || catalogueTab === t[0]; });   // no empty tabs
     var sortFields = [['kind', 'Media type'], ['title', 'Title'], ['author', 'Author'], ['cat', 'Category'], ['subcat', 'Subcategory']];
     if (edit) sortFields.push(['borrower', 'Borrower'], ['borrowed', 'Borrowed on']);
-    var filtering = Object.keys(filters).some(function (key) { return !!filters[key]; }) || sortKey !== 'title' || sortDir < 0;
+    function field(key, label, control) { return '<div class="lib-filter"><label class="field">' + T(label) + control + '</label>' + filterCross(key, label) + '</div>'; }
+    var anyFilter = Object.keys(filters).some(function (key) { return !!filters[key]; });
+    var extra = ['subcat', 'kind', 'isbn', 'borrower', 'borrowed'].some(function (key) { return !!filters[key]; });
+    // Status tabs and one search box; then "Filter by", with the less used filters folded under "More filters"
     html += '<section class="panel lib-toolbar" id="lib-controls"><div class="lib-tabs" role="tablist" aria-label="' + esc(T('Library')) + '">' + tabs.map(function (t) {
       var active = catalogueTab === t[0];
       return '<button type="button" class="pchip' + (active ? ' on' : '') + '" data-act="library:tab" data-tab="' + t[0] + '" role="tab" aria-selected="' + active + '">' +
         esc(T(t[1])) + ' <span class="lib-n">' + tabCounts[t[0]] + '</span></button>';
     }).join('') + '</div>' +
-      '<details class="lib-more"' + (filtering ? ' open' : '') + '><summary>' + T('Search') + ' · ' + T('Sort by') + '</summary>' +
-      '<div class="lib-sort"><span class="muted small">' + T('Sort by') + '</span><div class="btns">' + sortFields.map(function (f) {
-        var active = sortKey === f[0];
-        return '<button class="btn small' + (active ? ' primary' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '" title="' + esc(T('Sort by') + ' ' + T(f[1])) + '">' + T(f[1]) + (active ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="two lib-filters">' +
-      '<div class="lib-filter"><label class="field">' + T('Media type') + '<select id="lib-filter-kind"><option value="">' + T('Media type') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' + filterCross('kind', 'Media type') + '</div>' +
-      '<div class="lib-filter"><label class="field">' + T('Title') + filterSelect('title', items) + '</label>' + filterCross('title', 'Title') + '</div>' +
-      '<div class="lib-filter"><label class="field">' + T('Author') + filterSelect('author', items) + '</label>' + filterCross('author', 'Author') + '</div>' +
-      '<div class="lib-filter"><label class="field">' + T('ISBN') + filterSelect('isbn', items) + '</label>' + filterCross('isbn', 'ISBN') + '</div>' +
-      '<div class="lib-filter"><label class="field">' + T('Category') + filterSelect('cat', items) + '</label>' + filterCross('cat', 'Category') + '</div>' +
-      '<div class="lib-filter"><label class="field">' + T('Subcategory') + filterSelect('subcat', items) + '</label>' + filterCross('subcat', 'Subcategory') + '</div>' +
-      (edit ? '<div class="lib-filter"><label class="field">' + T('Borrower') + '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off"></label>' + filterCross('borrower', 'Borrower') + '</div>' +
-        '<datalist id="lib-borrowers"><option value="' + esc(T('All Borrowers')) + '"></option>' + borrowers.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist>' +
-        '<div class="lib-filter"><label class="field">' + T('Borrowed on') + '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '"></label>' + filterCross('borrowed', 'Borrowed on') + '</div>' : '') +
-      '<button class="btn small" type="button" data-act="library:filtersclear"' + (Object.keys(filters).some(function (key) { return !!filters[key]; }) ? '' : ' hidden') + '>' + T('Clear') + '</button></div></details></section>';
+      '<input id="lib-filter-q" class="lib-q" type="search" value="' + esc(filters.q) + '" placeholder="' + esc(T('Search title, author or ISBN')) + '" aria-label="' + esc(T('Search title, author or ISBN')) + '" autocomplete="off"></section>' +
+      '<section class="panel" id="lib-filtering"><div class="row"><h2 class="lib-head grow">' + T('Filter by') + '</h2>' +
+      '<button class="link" type="button" data-act="library:filtersclear"' + (anyFilter ? '' : ' hidden') + '>' + T('Clear all') + '</button></div>' +
+      '<div class="lib-filters">' +
+        field('title', 'Title', filterSelect('title', items)) +
+        field('author', 'Author', filterSelect('author', items)) +
+        field('cat', 'Category', filterSelect('cat', items)) + '</div>' +
+      '<details class="lib-more"' + (moreFilters || extra ? ' open' : '') + '><summary>' + T('More filters') + '</summary><div class="lib-filters">' +
+        field('subcat', 'Subcategory', filterSelect('subcat', items)) +
+        field('kind', 'Media type', '<select id="lib-filter-kind"><option value="">' + T('All') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select>') +
+        field('isbn', 'ISBN', filterSelect('isbn', items)) +
+        (edit ? field('borrower', 'Borrower', '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off">') +
+          '<datalist id="lib-borrowers"><option value="' + esc(T('All Borrowers')) + '"></option>' + borrowers.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist>' +
+          field('borrowed', 'Borrowed on', '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '">') : '') +
+      '</div></details></section>';
+    // "Sort by", at the head of the list: the usual choices as buttons, the rest under More
+    function sortButton(f) {
+      var active = sortKey === f[0];
+      return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
+    }
+    var main = ['title', 'author', 'cat', 'borrowed'], first4 = sortFields.filter(function (f) { return main.indexOf(f[0]) >= 0; }),
+      rest = sortFields.filter(function (f) { return main.indexOf(f[0]) < 0; }), inRest = rest.filter(function (f) { return f[0] === sortKey; })[0];
+    var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + first4.map(sortButton).join('') + '</div>' +
+      H.menu(inRest ? T(inRest[1]) + (sortDir > 0 ? ' ▲' : ' ▼') : T('More'), rest.map(sortButton), 'lib-sort-more') + '</div>';
     // One list of items: each shows its own loans (librarians), so nothing appears twice
-    return html + '<section class="panel" id="lib-books"><div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
+    return html + '<section class="panel" id="lib-books">' + sortBar + '<div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
       (edit ? '<button class="btn small" id="lib-dup-review" data-act="library:duplicates"' + (catalogueTab === 'duplicates' ? '' : ' hidden') + '>' + T('Review duplicates') + '</button>' : '') +
       // Choosing books for covers (More → Select books missing covers): tick boxes on the rows, and these two buttons
       (edit && selecting ? '<button class="btn small primary" data-act="library:coversselected" id="lib-covers-selected">' + T('Find covers for selected') + ' (<span id="lib-selected-count">0</span>)</button>' +
@@ -328,8 +339,11 @@
   }
   function applySearch() {
     var shown = 0, borrower = borrowerQuery(), borrowed = String(filters.borrowed || '');
+    var words = String(filters.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     function matches(row, skip) {
-      return (skip === 'isbn' || !filters.isbn || row.dataset.isbn.trim().toLowerCase() === filters.isbn.toLowerCase()) &&
+      var d = row.dataset, hay = (d.title + ' ' + d.author + ' ' + d.isbn + ' ' + d.isbn.replace(/[\s-]/g, '')).toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) >= 0; }) &&
+        (skip === 'isbn' || !filters.isbn || row.dataset.isbn.trim().toLowerCase() === filters.isbn.toLowerCase()) &&
         (skip === 'kind' || !filters.kind || row.dataset.kind === filters.kind) &&
         (skip === 'title' || !filters.title || row.dataset.title.trim().toLowerCase() === filters.title.toLowerCase()) &&
         (skip === 'author' || !filters.author || row.dataset.author.trim().toLowerCase() === filters.author.toLowerCase()) &&
@@ -712,11 +726,11 @@
       return '<div class="lib-duplicate-pair">' + details(a) + details(b) +
         (a.author && b.author && !L.sameAuthor(a.author, b.author) ? '<p class="note">' + T('The authors differ.') + '</p>' : '') +
         (L.filedAlike(a, b) ? '' : '<p class="note bad">' + T('Category or subcategory don’t match.') + '</p>') +
-        '<div class="btns"><button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Standardize matched items') + '</button>' +
+        '<div class="btns"><button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Make the details match') + '</button>' +
         (confirmed(pair) ? '' : '<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>') +
         '<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button></div></div>';
     }).join('');
-    H.modal(H.dialogHead(T('Suggested Duplicates'), T('Review possible matches. Standardizing changes catalogue details only; copies and loan records stay separate.')) +
+    H.modal(H.dialogHead(T('Suggested Duplicates'), T('These pairs may be the same book. Making the details match changes only the title, author and other details; copies and loans stay separate.')) +
       '<div class="dlg-body"><div class="lib-duplicate-list">' + (rows || '<p class="empty">' + T('No possible duplicates were found.') + '</p>') + '</div></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Suggested Duplicates'), true);
   }
@@ -725,14 +739,14 @@
     var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === key; })[0];
     if (!pair) return;
     var b = Object.assign({}, pair.first, { cat: pair.first.cat || pair.second.cat, subcat: pair.first.subcat || pair.second.subcat });
-    H.modal(H.dialogHead(T('Standardize matched items'), pair.first.title + ' · ' + pair.second.title) + '<div class="dlg-body">' +
+    H.modal(H.dialogHead(T('Make the details match'), pair.first.title + ' · ' + pair.second.title) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Title') + '<input id="lib-dup-title" maxlength="150" value="' + esc(b.title) + '"></label>' +
       '<label class="field">' + T('Author') + '<input id="lib-dup-author" maxlength="150" value="' + esc(b.author) + '"></label>' +
       '<div class="two"><label class="field">' + T('Media type') + '<select id="lib-dup-kind">' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + ((b.kind || 'Book') === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">' + T('Category') + '<input id="lib-dup-cat" maxlength="60" value="' + esc(b.cat || '') + '"></label></div>' +
       '<label class="field">' + T('Subcategory') + '<input id="lib-dup-subcat" maxlength="60" value="' + esc(b.subcat || '') + '"></label>' +
       '<label class="field">' + T('ISBN / Code') + '<input id="lib-dup-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Standardize matched items'));
+      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Make the details match'));
   }
   function bookInfoDialog(book) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
@@ -945,7 +959,7 @@
 
   if (typeof document !== 'undefined') {
     document.addEventListener('input', function (ev) {
-      var field = { 'lib-filter-title': 'title', 'lib-filter-author': 'author', 'lib-filter-cat': 'cat', 'lib-filter-subcat': 'subcat', 'lib-filter-borrower': 'borrower', 'lib-filter-borrowed': 'borrowed' }[ev.target.id];
+      var field = { 'lib-filter-q': 'q', 'lib-filter-title': 'title', 'lib-filter-author': 'author', 'lib-filter-cat': 'cat', 'lib-filter-subcat': 'subcat', 'lib-filter-borrower': 'borrower', 'lib-filter-borrowed': 'borrowed' }[ev.target.id];
       if (field) {
         var value = ev.target.value;
         filters[field] = field === 'borrower' && value.trim().toLowerCase() === T('All Borrowers').toLowerCase() ? '' : value;
@@ -953,6 +967,7 @@
       }
       if (ev.target.id === 'lib-report-filter') { reportFilter = ev.target.value; applyReportSearch(); }
     });
+    document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('lib-more')) moreFilters = ev.target.open; }, true);
     document.addEventListener('change', function (ev) {
       if (ev.target.id === 'lib-filter-kind') { filters.kind = ev.target.value; applySearch(); }
       if (ev.target.id === 'lib-filter-borrowed') { filters.borrowed = ev.target.value; applySearch(); }
@@ -1312,7 +1327,7 @@
       },
       filtersclear: function () {
         Object.keys(filters).forEach(function (key) { filters[key] = ''; });
-        ['kind', 'title', 'author', 'cat', 'subcat', 'isbn', 'borrowed'].forEach(function (key) {
+        ['q', 'kind', 'title', 'author', 'cat', 'subcat', 'isbn', 'borrowed'].forEach(function (key) {
           var input = document.getElementById('lib-filter-' + key);
           if (input) input.value = '';
         });
@@ -1397,7 +1412,7 @@
           S.put('books', updated);
         });
         S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key }, 'Standardized a suggested library duplicate');
-        H.closeModal(); H.render(); H.toast(T('Catalogue details standardized'));
+        H.closeModal(); H.render(); H.toast(T('The details now match'));
       },
       duplicatesame: function (el) {
         if (!librarian()) return;

@@ -775,6 +775,13 @@
       } },
     libraryDuplicateIgnores: { read: function (c) { return librarian(c); },
       write: function (c, op, id, b, a) { return librarian(c) && (op === 'delete' || (onlyKeys(a, ['pair', 'createdAt', 'updatedAt']) && a.pair === id && id.length <= 200)); } },
+    libraryChecks: { read: function (c) { return librarian(c); },
+      write: function (c, op, id, b, a) {
+        var line = function (l) { return Array.isArray(l) && l.length <= 10 && l.every(function (x) { return typeof x === 'string' && x.length <= 400; }); };
+        var count = function (n) { return Number.isInteger(n) && n >= 0 && n <= 999; };
+        return librarian(c) && id === 'summary' && (op === 'delete' || (onlyKeys(a, ['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt']) &&
+          typeof a.checkedAt === 'string' && a.checkedAt.length >= 10 && a.checkedAt.length <= 40 && count(a.duplicateCount) && count(a.authorCount) && line(a.duplicates) && line(a.authors)));
+      } },
     covers: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return librarian(c) && (op === 'delete' || (onlyKeys(a, ['data', 'updatedAt']) && typeof a.data === 'string' && a.data.length < 200000)); } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },

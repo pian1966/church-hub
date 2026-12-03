@@ -114,6 +114,14 @@ access as part of this choice. Every librarian gets the same library tools, incl
 Administrators are reminded every six months to check the list. They can confirm that everyone is still active, or open the
 list to add or remove people.
 
+## How do I see the library as a librarian does?
+For: Administrators
+Also asked: View as librarian. What does a librarian see?
+
+Tap the eye next to your name (on a phone, **More**) → **View as…** → **Librarian (Church Partner access)**. You see Home with
+the **Library checks** card, and the Library with **Librarian tools** and every loan, as a librarian does. Nothing can be saved
+while you are viewing. Tap **Back to Administrator** to stop.
+
 ## How do I fix an author's name written in different ways?
 For: Librarians
 Also asked: The same author appears twice. Surname and first name swapped.

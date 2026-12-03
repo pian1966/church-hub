@@ -2766,6 +2766,7 @@ I18n.add('st', {
     "Which spelling is right?": "Ke mopeleto ofe o nepahetseng?",
     "Different people": "Batho ba fapaneng",
     "Check author names": "Lekola mabitso a bangodi",
+    "Administrators can now use View as → Librarian to see the Library and Home the way a librarian does.": "Batsamaisi jwale ba ka sebedisa Sheba jwaloka → Mosebetsi wa laeborari ho bona Laeborari le Lehae ka moo mosebetsi wa laeborari a di bonang.",
     "Library: librarians now see a Library checks card on Home, “Same book” combines two items into one, the reports show each item’s details, and importing a list again only adds new items and fills in missing details.": "Laeborari: basebetsi ba laeborari jwale ba bona karete ya Diphekolo tsa laeborari ho Lehae, “Same book” e kopanya dintho tse pedi e be e le nngwe, ditlaleho di bontsha dintlha tsa ntho e nngwe le e nngwe, mme ho kenya lenane hape ho eketsa dintho tse ncha feela ho tlatselletsa dintlha tse haellang.",
     "Librarian tools": "Disebediswa tsa basebetsi ba laeborari",
     "Edit library policy": "Fetola leano la laeborari",

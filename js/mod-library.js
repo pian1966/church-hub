@@ -22,7 +22,7 @@
   var policyAsked = false, coverCache = {}, coverAsked = {}, coverSeen = null;
 
   function me() { return H.user(); }
-  function librarian() { var u = me(); return !!u && L.isLibrarian(S.settings(), u.id, H.can('*')) && (H.can('*') || !S.preview()); }
+  function librarian() { var u = me(); return !!u && (S.previewLibrarian() || L.isLibrarian(S.settings(), u.id, H.can('*')) && (H.can('*') || !S.preview())); }   // "View as" a librarian counts too (read-only)
   function administrator() { return H.can('*') && !S.preview(); }
   /** The Senior Pastor (Rector), who may choose the librarians and write the policy. */
   function senior() { var u = me(); return !!u && !S.preview() && H.isSenior(S.get('people', u.id) || u); }
@@ -1589,7 +1589,7 @@
     },
     roleChip: function () {
       var u = me();
-      return u && !S.preview() && L.isLibrarian(S.settings(), u.id, H.can('*')) ?
+      return u && (S.previewLibrarian() || !S.preview() && L.isLibrarian(S.settings(), u.id, H.can('*'))) ?
         ' <span class="tag" style="--c:#2F7A78">' + T('Librarian') + '</span>' : '';
     }
   };

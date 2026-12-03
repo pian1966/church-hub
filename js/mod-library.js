@@ -188,9 +188,10 @@
     // Header: one main button ("Add to the library"); the occasional tasks wait in a More menu, so the books come first
     var policyActions = policyPanel(), more = (edit ? [
       '<button data-act="library:import">' + T('Import a list') + '</button>', '<button data-act="library:report">' + T('Reports') + '</button>',
-      '<button data-act="library:duplicates">' + T('Find duplicates') + '</button>',
+      '<button data-act="library:duplicates">' + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + T('Check author names') + '</button>',
       '<button data-act="library:coversmissing">' + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + T('Find covers for all books') + '</button>',
-      '<button data-act="library:coversselectmissing">' + T('Select books missing covers') + '</button>'] : [])
+      '<button data-act="library:coversselectmissing">' + T('Select books missing covers') + '</button>']
+      .concat(S.aiReady() ? ['<button data-act="library:summaries">' + T('Write missing summaries') + '</button>'] : []) : [])
       .concat(chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : []);
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
       (edit || more.length ? '<div class="btns">' + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
@@ -263,14 +264,14 @@
         return '<button class="btn small' + (active ? ' primary' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '" title="' + esc(T('Sort by') + ' ' + T(f[1])) + '">' + T(f[1]) + (active ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
       }).join('') + '</div></div>' +
       '<div class="two lib-filters">' +
-      '<label class="field">' + T('Media type') + '<select id="lib-filter-kind"><option value="">' + T('Media type') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="field">' + T('Title') + filterSelect('title', items) + '</label>' +
-      '<label class="field">' + T('Author') + filterSelect('author', items) + '</label>' +
-      '<label class="field">' + T('Category') + filterSelect('cat', items) + '</label>' +
-      '<label class="field">' + T('Subcategory') + filterSelect('subcat', items) + '</label>' +
-      (edit ? '<label class="field">' + T('Borrower') + '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off"></label>' +
+      '<div class="lib-filter"><label class="field">' + T('Media type') + '<select id="lib-filter-kind"><option value="">' + T('Media type') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' + filterCross('kind', 'Media type') + '</div>' +
+      '<div class="lib-filter"><label class="field">' + T('Title') + filterSelect('title', items) + '</label>' + filterCross('title', 'Title') + '</div>' +
+      '<div class="lib-filter"><label class="field">' + T('Author') + filterSelect('author', items) + '</label>' + filterCross('author', 'Author') + '</div>' +
+      '<div class="lib-filter"><label class="field">' + T('Category') + filterSelect('cat', items) + '</label>' + filterCross('cat', 'Category') + '</div>' +
+      '<div class="lib-filter"><label class="field">' + T('Subcategory') + filterSelect('subcat', items) + '</label>' + filterCross('subcat', 'Subcategory') + '</div>' +
+      (edit ? '<div class="lib-filter"><label class="field">' + T('Borrower') + '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off"></label>' + filterCross('borrower', 'Borrower') + '</div>' +
         '<datalist id="lib-borrowers"><option value="' + esc(T('All Borrowers')) + '"></option>' + borrowers.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist>' +
-        '<label class="field">' + T('Borrowed on') + '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '"></label>' : '') +
+        '<div class="lib-filter"><label class="field">' + T('Borrowed on') + '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '"></label>' + filterCross('borrowed', 'Borrowed on') + '</div>' : '') +
       '<button class="btn small" type="button" data-act="library:filtersclear"' + (Object.keys(filters).some(function (key) { return !!filters[key]; }) ? '' : ' hidden') + '>' + T('Clear') + '</button></div></details></section>';
     // One list of items: each shows its own loans (librarians), so nothing appears twice
     return html + '<section class="panel" id="lib-books"><div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
@@ -294,23 +295,55 @@
       return '<option value="' + esc(v) + '"' + (v.toLowerCase() === String(chosen).toLowerCase() ? ' selected' : '') + ' data-own-words>' + esc(v) + '</option>';
     }).join('') + '</select>';
   }
+  /** Every filter narrows the others: each drop-down offers only what the other filled-in filters (and the tab) leave. */
+  function narrowLists(rows, matches, inTab) {
+    [['kind', 'kind'], ['title', 'title'], ['author', 'author'], ['cat', 'category'], ['subcat', 'subcategory']].forEach(function (f) {
+      var sel = document.getElementById('lib-filter-' + f[0]); if (!sel) return;
+      var have = Object.create(null);
+      rows.forEach(function (r) { var v = String(r.dataset[f[1]] || '').trim(); if (v && inTab(r) && matches(r, f[0])) have[v.toLowerCase()] = v; });
+      var values = Object.keys(have).map(function (k) { return have[k]; });
+      var chosen = filters[f[0]];
+      if (chosen && !have[chosen.toLowerCase()]) values.push(chosen);
+      values.sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
+      if (f[0] === 'kind') values = L.KINDS.filter(function (k) { return values.indexOf(k) >= 0; });
+      var key = JSON.stringify(values); if (sel.dataset.offered === key) return;
+      sel.dataset.offered = key;
+      var first = sel.options[0];
+      sel.innerHTML = '';
+      sel.appendChild(first);
+      values.forEach(function (v) { var o = new Option(f[0] === 'kind' ? T(v) : v, v); if (f[0] !== 'kind') o.setAttribute('data-own-words', ''); sel.appendChild(o); });
+      var at = values.map(function (v) { return v.toLowerCase(); }).indexOf(String(chosen).toLowerCase());
+      sel.selectedIndex = chosen && at >= 0 ? at + 1 : 0;
+    });
+  }
+  /** The little cross beside a filter: clears that one only (shown when something is in it). */
+  function filterCross(key, label) {
+    var words = esc(T('Clear {name}', { name: T(label) }));
+    return '<button type="button" class="icon-btn ghost lib-x" data-act="library:filterclear" data-k="' + key + '" aria-label="' + words + '" title="' + words + '"' + (filters[key] ? '' : ' style="visibility:hidden"') + '>×</button>';
+  }
   function applySearch() {
     var shown = 0, borrower = borrowerQuery(), borrowed = String(filters.borrowed || '');
-    function matches(row) {
-      return (!filters.kind || row.dataset.kind === filters.kind) &&
-        (!filters.title || row.dataset.title.trim().toLowerCase() === filters.title.toLowerCase()) &&
-        (!filters.author || row.dataset.author.trim().toLowerCase() === filters.author.toLowerCase()) &&
-        (!filters.cat || row.dataset.category.trim().toLowerCase() === filters.cat.toLowerCase()) &&
-        (!filters.subcat || row.dataset.subcategory.trim().toLowerCase() === filters.subcat.toLowerCase()) &&
+    function matches(row, skip) {
+      return (skip === 'kind' || !filters.kind || row.dataset.kind === filters.kind) &&
+        (skip === 'title' || !filters.title || row.dataset.title.trim().toLowerCase() === filters.title.toLowerCase()) &&
+        (skip === 'author' || !filters.author || row.dataset.author.trim().toLowerCase() === filters.author.toLowerCase()) &&
+        (skip === 'cat' || !filters.cat || row.dataset.category.trim().toLowerCase() === filters.cat.toLowerCase()) &&
+        (skip === 'subcat' || !filters.subcat || row.dataset.subcategory.trim().toLowerCase() === filters.subcat.toLowerCase()) &&
         (!borrower || row.dataset.borrower.indexOf(borrower) >= 0) &&
         (!borrowed || row.dataset.borrowed.split(/\s+/).indexOf(borrowed) >= 0);
     }
-    [].forEach.call(document.querySelectorAll('.lib-book'), function (it) {
-      var d = it.dataset, status = catalogueTab === 'all' ? d.in === 'true' : catalogueTab === 'onLoan' ? d.lent === 'true' :
+    function inTab(it) {
+      var d = it.dataset;
+      return catalogueTab === 'all' ? d.in === 'true' : catalogueTab === 'onLoan' ? d.lent === 'true' :
         catalogueTab === 'overdue' ? d.late === 'true' : catalogueTab === 'available' ? d.status === 'available' : d.status === catalogueTab;
-      var hit = status && matches(it);
+    }
+    var rows = [].slice.call(document.querySelectorAll('.lib-book'));
+    rows.forEach(function (it) {
+      var hit = inTab(it) && matches(it);
       it.hidden = !hit; if (hit) shown++;
     });
+    narrowLists(rows, matches, inTab);
+    [].forEach.call(document.querySelectorAll('.lib-x'), function (x) { x.style.visibility = filters[x.dataset.k] ? '' : 'hidden'; });
     var filtersClear = document.querySelector('[data-act="library:filtersclear"]');
     if (filtersClear) filtersClear.hidden = !Object.keys(filters).some(function (key) { return !!filters[key]; });
     var recent = document.getElementById('lib-recent'); if (recent) recent.hidden = catalogueTab !== 'all' && catalogueTab !== 'onLoan';
@@ -577,19 +610,95 @@
     });
   }
 
+  function authorsFound() { return L.authorVariants(S.list('books'), S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; })); }
+  function authorsDialog() {
+    if (!librarian()) return;
+    var rows = authorsFound().map(function (g) {
+      return '<div class="lib-duplicate-pair"><p>' + T('Which spelling is right?') + '</p><div class="btns">' + g.names.map(function (n) {
+        return '<button class="btn small" data-act="library:authoruse" data-key="' + esc(g.key) + '" data-name="' + esc(n.name) + '" data-own-words>' + esc(n.name + ' (' + n.count + ')') + '</button>'; }).join('') +
+        '<button class="btn small ghost" data-act="library:authorignore" data-key="' + esc(g.key) + '">' + T('Different people') + '</button></div></div>';
+    }).join('');
+    H.modal(H.dialogHead(T('Check author names'), T('Names that look like one author written in different ways. Tap the right spelling to use it on all their items.')) +
+      '<div class="dlg-body"><div class="lib-duplicate-list">' + (rows || '<p class="empty">' + T('No author names to check.') + '</p>') + '</div></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Check author names'), true);
+  }
+
+  /* ---------- AI summaries: one for a new item (the librarian approves it), or all that are missing at once ---------- */
+  function writeSummary(book) {
+    return findBook(book).then(function (hits) { return (hits[0] || {}).description || ''; }, function () { return ''; }).then(function (description) {
+      return S.ai(L.summaryRequest(book, description), 30000);
+    }).then(function (resp) { var s = L.summaryRead(resp); if (s === null) throw new Error('unreadable'); return s; });
+  }
+  function approveDialog(book) {
+    H.modal(H.dialogHead(T('Check the summary'), book.title) + '<div class="dlg-body"><p id="lib-sum-state" class="muted" role="status">' + T('Writing a summary…') + '</p>' +
+      '<label class="field">' + T('Summary') + '<textarea id="lib-sum" rows="7" maxlength="1500"></textarea></label></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Skip') + '</button><button class="btn save" data-act="library:summaryok" data-id="' + esc(book.id) + '">' + T('Approve') + '</button></div>', T('Check the summary'));
+    var box = document.getElementById('lib-sum');
+    function done(note, words) {
+      var state = document.getElementById('lib-sum-state'); if (!state || document.getElementById('lib-sum') !== box) return;
+      state.textContent = note; if (words && !box.value) box.value = words;
+    }
+    writeSummary(book).then(function (s) {
+      done(s ? T('Written by AI. Please read it, correct anything wrong, then approve.') : T('The AI doesn’t know this one well enough. You can type a summary yourself.'), s);
+    }, function (e) { console.warn('Summary', e); done(T('Couldn’t write a summary just now. You can type one, or try later.')); });
+  }
+  var summaryRun = null;   // the once-off run: { done, total, written }
+  function summariesDialog() {
+    if (!librarian() || !S.aiReady()) return;
+    var todo = S.list('books').filter(function (b) { return L.inLibrary(b) && !b.summary; });
+    H.modal(H.dialogHead(T('Write missing summaries'), TN('{n} item has no summary', '{n} items have no summary', todo.length)) + '<div class="dlg-body"><p>' +
+      T('AI writes a short summary for each one and saves it, marked as not yet checked. Only the book’s details are sent. Keep this window open; you can stop and carry on later.') +
+      '</p><p id="lib-run" role="status"></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button>' +
+      '<button class="btn save" data-act="library:summariesgo"' + (todo.length ? '' : ' disabled') + '>' + T('Start') + '</button></div>', T('Write missing summaries'));
+  }
+  function runSummaries() {
+    if (!librarian() || !S.aiReady()) return;
+    var todo = S.list('books').filter(function (b) { return L.inLibrary(b) && !b.summary; }), at = 0, written = 0, failed = 0;
+    var box = document.getElementById('lib-run'), run = summaryRun = {};
+    var go = document.querySelector('[data-act="library:summariesgo"]'); if (go) go.disabled = true;
+    function say(note) { box.textContent = T('{n} of {total}', { n: at, total: todo.length }) + ' · ' + TN('{n} summary saved', '{n} summaries saved', written) + (note ? ' · ' + note : ''); }
+    function next() {
+      if (summaryRun !== run || !box.isConnected || !librarian()) return;   // closed or started again
+      if (at >= todo.length) { say(T('Finished')); return H.render(); }
+      var book = todo[at];
+      say();
+      writeSummary(book).then(function (s) {
+        failed = 0;
+        var now = S.get('books', book.id);
+        if (s && now && !now.summary) { S.put('books', L.book(Object.assign({}, now, { summary: s, summaryAi: true }))); written++; }
+        return true;
+      }, function (e) {
+        console.warn('Summary', e);
+        // The free allowance is used up, or the AI keeps failing: stop, so it can be carried on another day
+        return !/429/.test(String(e && e.message)) && ++failed < 3;
+      }).then(function (carryOn) {
+        if (summaryRun !== run || !box.isConnected) return;
+        if (!carryOn) { say(T('Stopped: the AI can’t be reached or its daily limit is used up. Try again tomorrow.')); return; }
+        at++; window.setTimeout(next, 4500);   // gently: the free tier allows only so many a minute
+      });
+    }
+    next();
+  }
+
   function duplicateDialog() {
     if (!librarian()) return;
     var ignored = S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; });
-    var pairs = L.duplicatePairs(S.list('books'), ignored);
+    // A pair confirmed as the same book stays away while both are filed alike, and comes back if they differ
+    function confirmed(pair) { return ignored.indexOf('same:' + pair.key) >= 0; }
+    var pairs = L.duplicatePairs(S.list('books'), ignored).filter(function (p) { return !confirmed(p) || !L.filedAlike(p.first, p.second); });
     var rows = pairs.map(function (pair) {
       function details(book) {
         var copies = Math.max(1, +book.copies || 1), available = free(book);
         return '<article class="lib-duplicate-item"><h3 data-own-words>' + esc(book.title) + '</h3><dl><dt>' + T('Author') + '</dt><dd>' + esc(book.author || '—') + '</dd>' +
-          '<dt>' + T('Media type') + '</dt><dd>' + esc(T(book.kind || 'Book')) + '</dd><dt>' + T('ISBN / Code') + '</dt><dd>' + esc(book.isbn || '—') + '</dd>' +
+          '<dt>' + T('Media type') + '</dt><dd>' + esc(T(book.kind || 'Book')) + '</dd><dt>' + T('Category') + '</dt><dd data-own-words>' + esc(book.cat || '—') + '</dd><dt>' + T('Subcategory') + '</dt><dd data-own-words>' + esc(book.subcat || '—') + '</dd><dt>' + T('ISBN / Code') + '</dt><dd>' + esc(book.isbn || '—') + '</dd>' +
           '<dt>' + T('Copies / Status') + '</dt><dd>' + esc(T('{n} of {total}', { n: available, total: copies })) + ' · ' + (book.damaged ? T('Damaged') : book.repairing ? T('Being Repaired') : available ? T('Available') : T('On loan')) + '</dd></dl></article>';
       }
-      return '<div class="lib-duplicate-pair">' + details(pair.first) + details(pair.second) +
+      var a = pair.first, b = pair.second;
+      return '<div class="lib-duplicate-pair">' + details(a) + details(b) +
+        (a.author && b.author && !L.sameAuthor(a.author, b.author) ? '<p class="note">' + T('The authors differ.') + '</p>' : '') +
+        (L.filedAlike(a, b) ? '' : '<p class="note bad">' + T('Category or subcategory don’t match.') + '</p>') +
         '<div class="btns"><button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Standardize matched items') + '</button>' +
+        (confirmed(pair) ? '' : '<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>') +
         '<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button></div></div>';
     }).join('');
     H.modal(H.dialogHead(T('Suggested Duplicates'), T('Review possible matches. Standardizing changes catalogue details only; copies and loan records stay separate.')) +
@@ -600,7 +709,7 @@
     if (!librarian()) return;
     var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === key; })[0];
     if (!pair) return;
-    var b = pair.first;
+    var b = Object.assign({}, pair.first, { cat: pair.first.cat || pair.second.cat, subcat: pair.first.subcat || pair.second.subcat });
     H.modal(H.dialogHead(T('Standardize matched items'), pair.first.title + ' · ' + pair.second.title) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Title') + '<input id="lib-dup-title" maxlength="150" value="' + esc(b.title) + '"></label>' +
       '<label class="field">' + T('Author') + '<input id="lib-dup-author" maxlength="150" value="' + esc(b.author) + '"></label>' +
@@ -613,7 +722,11 @@
   function bookInfoDialog(book) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
     var booksUrl = 'https://books.google.com/books?q=' + encoded, searchUrl = 'https://www.google.com/search?q=' + encoded;
-    H.modal(H.dialogHead(T('Book / Media Information'), book.title) + '<div class="dlg-body"><div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
+    H.modal(H.dialogHead(T('Book / Media Information'), book.title) + '<div class="dlg-body">' +
+      (book.cat ? '<p><b>' + T('Category') + ':</b> <span data-own-words>' + esc(book.cat) + '</span></p>' : '') +
+      (book.subcat ? '<p><b>' + T('Subcategory') + ':</b> <span data-own-words>' + esc(book.subcat) + '</span></p>' : '') +
+      (book.summary ? '<h3>' + T('Summary') + '</h3><p class="lib-info-summary" data-own-words>' + esc(book.summary) + '</p>' + (book.summaryAi ? '<p class="muted small">' + T('Written by AI and not yet checked by a librarian.') + '</p>' : '') : '') +
+      '<div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
       '<p class="lib-info-links">' + T('Read more') + ': <a href="' + esc(booksUrl) + '" target="_blank" rel="noopener">' + T('Google Books') + '</a> · ' +
       '<a href="' + esc(searchUrl) + '" target="_blank" rel="noopener">' + T('Google Search') + '</a></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Book / Media Information'), true);
@@ -650,6 +763,7 @@
       '<div class="two"><label class="field req">' + T('What it is') + '<select id="lib-kind">' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + ((b.kind || 'Book') === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req">' + T('Copies') + '<input id="lib-copies" type="number" min="1" max="99" value="' + esc(b.copies || 1) + '"></label></div>' +
       '<label class="field req">' + T('Title') + '<input id="lib-title" maxlength="150" value="' + esc(b.title || '') + '"></label>' +
+      '<p id="lib-similar" class="note" role="status" data-own-words hidden></p>' +
       '<label class="field">' + T('Author') + '<input id="lib-author" maxlength="150" value="' + esc(b.author || '') + '"></label>' +
       '<div class="field"><span>' + T('Cover') + '</span><div id="lib-cover-drop" class="lib-cover-drop"><div id="lib-cover-now" class="lib-cover-now"></div><div><p>' + T('Drop a cover image here, or choose a picture.') + '</p><div class="btns">' +
         '<label class="btn small">' + T('Choose a picture') + '<input id="lib-pic" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>' +
@@ -664,8 +778,19 @@
       '<label class="field">' + T('From (the donor or the shop)') + '<input id="lib-from" maxlength="150" value="' + esc(b.from || '') + '"></label>' +
       '<div class="two"><label class="field">' + T('Shelf') + '<input id="lib-shelf" maxlength="60" value="' + esc(b.shelf || '') + '"></label>' +
       '<label class="field">' + T('ISBN') + '<input id="lib-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
+      '<label class="field">' + T('Summary') + '<textarea id="lib-summary" rows="4" maxlength="1500">' + esc(b.summary || '') + '</textarea>' +
+      (b.summaryAi ? '<small class="muted">' + T('Written by AI. Saving marks it as checked.') + '</small>' : '') + '</label>' +
       '<label class="field">' + T('Note') + '<textarea id="lib-note" rows="2" maxlength="500">' + esc(b.note || '') + '</textarea></label></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:save" data-id="' + esc(b.id || '') + '">' + T('Save') + '</button></div>', T('Add to the library'));
+    // Warn the librarian, while typing, of items with a similar title
+    var titleBox = document.getElementById('lib-title'), similar = document.getElementById('lib-similar');
+    function warnSimilar() {
+      var found = L.similarTo(S.list('books'), val('lib-title'), b.id).slice(0, 3);
+      similar.hidden = !found.length;
+      similar.textContent = found.length ? T('Possible duplicate – already in the library:') + ' ' + found.map(function (x) {
+        return [x.title, x.author, [x.cat, x.subcat].filter(Boolean).join(' › ')].filter(Boolean).join(' – '); }).join('; ') : '';
+    }
+    titleBox.addEventListener('input', H.pause(warnSimilar, 250)); warnSimilar();
     // The subcategories offered follow the category typed
     var catBox = document.getElementById('lib-cat'), subList = document.getElementById('lib-subcats');
     function offerSubcats() { subList.innerHTML = L.subcats(S.list('books'), val('lib-cat')).map(function (c) { return '<option value="' + esc(c) + '">'; }).join(''); }
@@ -993,13 +1118,36 @@
         if (!librarian()) return;
         var old = el.dataset.id ? S.get('books', el.dataset.id) : null;
         if (!val('lib-title')) { H.toast(T('Give it a title'), true); return; }
-        var b = L.book({ id: old && old.id, createdAt: old && old.createdAt, cover: old && old.cover, repairing: old && old.repairing, kind: val('lib-kind'), title: val('lib-title'), author: val('lib-author'), cat: val('lib-cat'), subcat: val('lib-subcat'), copies: val('lib-copies'), how: val('lib-how'), acquired: val('lib-acq'), from: val('lib-from'), shelf: val('lib-shelf'), isbn: val('lib-isbn'), note: val('lib-note') });
+        var b = L.book({ id: old && old.id, createdAt: old && old.createdAt, cover: old && old.cover, repairing: old && old.repairing, kind: val('lib-kind'), title: val('lib-title'), author: val('lib-author'), cat: val('lib-cat'), subcat: val('lib-subcat'), copies: val('lib-copies'), how: val('lib-how'), acquired: val('lib-acq'), from: val('lib-from'), shelf: val('lib-shelf'), isbn: val('lib-isbn'), note: val('lib-note'), summary: val('lib-summary') });
         b.out = old ? L.outCount(old, loans()) : 0; if (b.copies < b.out) b.copies = b.out;   // never fewer copies than are out
         if (!b.id) delete b.id;
         var saved = S.put('books', b, old ? '' : 'Added “' + b.title + '” to the library' + (b.how ? ' (' + b.how + (b.from ? ', ' + b.from : '') + ')' : ''));
         if (newCover !== undefined && (newCover || saved.cover)) S.setCover(saved.id, newCover);
         newCover = undefined;
         H.closeModal(); H.render(); H.toast(T('Saved'));
+        if (!old && !saved.summary && S.aiReady()) approveDialog(saved);
+      },
+      summaryok: function (el) {
+        var b = S.get('books', el.dataset.id), words = val('lib-sum'); if (!b || !librarian()) return;
+        if (!words) { H.toast(T('Type a summary, or tap Skip.'), true); return; }
+        S.put('books', L.book(Object.assign({}, b, { summary: words, summaryAi: false })));
+        H.closeModal(); H.render(); H.toast(T('Saved'));
+      },
+      summaries: function () { summariesDialog(); },
+      summariesgo: function () { runSummaries(); },
+      authors: function () { authorsDialog(); },
+      authoruse: function (el) {
+        if (!librarian()) return;
+        var g = authorsFound().filter(function (x) { return x.key === el.dataset.key; })[0]; if (!g) return;
+        var wrong = g.names.map(function (n) { return n.name; }).filter(function (n) { return n !== el.dataset.name; });
+        S.list('books').forEach(function (b) { if (wrong.indexOf(String(b.author || '').trim()) >= 0) S.put('books', L.book(Object.assign({}, b, { author: el.dataset.name }))); });
+        S.audit('Standardised an author’s name in the library', 'books');
+        H.render(); authorsDialog();
+      },
+      authorignore: function (el) {
+        if (!librarian()) return;
+        S.put('libraryDuplicateIgnores', { id: el.dataset.key, pair: el.dataset.key });
+        authorsDialog();
       },
       del: function (el) {
         var b = S.get('books', el.dataset.id); if (!b || !librarian()) return;
@@ -1141,6 +1289,12 @@
         if (sortKey === el.dataset.k) sortDir *= -1; else { sortKey = el.dataset.k; sortDir = 1; }
         H.render(); applySearch();
       },
+      filterclear: function (el) {
+        var key = el.dataset.k, input = document.getElementById('lib-filter-' + key);
+        filters[key] = '';
+        if (input) input.value = key === 'borrower' ? T('All Borrowers') : '';
+        applySearch();
+      },
       filtersclear: function () {
         Object.keys(filters).forEach(function (key) { filters[key] = ''; });
         ['kind', 'title', 'author', 'cat', 'subcat', 'borrowed'].forEach(function (key) {
@@ -1227,8 +1381,14 @@
           var updated = L.book(Object.assign({}, old, { title: title, author: val('lib-dup-author'), kind: val('lib-dup-kind'), cat: val('lib-dup-cat'), subcat: val('lib-dup-subcat'), isbn: val('lib-dup-isbn') }));
           S.put('books', updated);
         });
-        S.put('libraryDuplicateIgnores', { id: pair.key, pair: pair.key }, 'Standardized a suggested library duplicate');
+        S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key }, 'Standardized a suggested library duplicate');
         H.closeModal(); H.render(); H.toast(T('Catalogue details standardized'));
+      },
+      duplicatesame: function (el) {
+        if (!librarian()) return;
+        var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) return;
+        S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key });
+        if (L.filedAlike(pair.first, pair.second)) duplicateDialog(); else duplicateEditDialog(pair.key);
       },
       bookinfo: function (el) { var b = S.get('books', el.dataset.id); if (b) bookInfoDialog(b); },
       request: function (el) { var b = S.get('books', el.dataset.id); if (b && !librarian()) requestDialog(b); },

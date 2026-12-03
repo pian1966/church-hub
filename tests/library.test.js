@@ -42,7 +42,7 @@ loans[1] = back.loan;
 ok(L.free(back.book, loans) === 1 && L.free({ id: 'b1', copies: 2, out: 1 }) === 1 && L.outCount({ id: 'b1', out: 7 }, loans) === 1, 'copies in: counted from the loans when they can be seen, else the book’s own count');
 ok(L.stale(loans, '2027-11-22').length === 0 && L.stale(loans, '2027-11-23').map(l => l.id).join() === 'l2' && L.stale([loans[0]], '2030-01-01').length === 0, 'returned loans are removed after a year; never one still out');
 const books = [b, L.book({ id: 'b2', title: 'Mere Christianity', author: 'C. S. Lewis', cat: 'Apologetics', shelf: 'B2' }), L.book({ id: 'b3', title: 'A Grief Observed', author: 'C. S. Lewis' })];
-ok(L.find(books, 'lewis').map(x => x.id).join() === 'b3,b2' && L.find(books, 'LEWIS mere').length === 1 && L.find(books, 'b2 apolog').length === 1 && L.find(books, '').length === 3 && L.cats(books).join() === 'Apologetics,Theology' && L.find([L.book({ title: 'X', cat: 'Christian Living', subcat: 'Prayer' })], 'prayer').length === 1 && L.importPlan([['Title', 'Subcategory', 'Category'], ['X', 'Prayer', 'Christian Living']], [], '2026-12-02').add[0].subcat === 'Prayer' && L.subcats([{ cat: 'A', subcat: 'x' }, { cat: 'B', subcat: 'y' }], 'A').join() === 'x', 'finding books by any words; the categories in use');
+ok(L.find(books, 'lewis').map(x => x.id).join() === 'b3,b2' && L.find(books, 'LEWIS mere').length === 1 && L.find(books, 'b2 apolog').length === 1 && L.find(books, '').length === 3 && L.cats(books).join() === 'Apologetics,Theology' && L.find([L.book({ title: 'X', cat: 'Christian Living', subcat: 'Prayer' })], 'prayer').length === 1 && L.importPlan([['Title', 'Subcategory', 'Category'], ['X', 'Prayer', 'Christian Living']], [], '2026-12-02').add[0].subcat === 'Prayer' && L.sameAuthor('John Stott', 'Stott, John') && L.sameAuthor('J. Stott', 'John Stott') && !L.sameAuthor('John Stott', 'John Piper') && !L.sameAuthor('J. S.', 'John Smith') && L.authorVariants([{ author: 'John Stott' }, { author: 'John Stott' }, { author: 'Stott John' }])[0].names[0].name === 'John Stott' && L.book({ title: 'X', summary: 'Short', summaryAi: true }).summaryAi === true && L.summaryRead({ candidates: [{ content: { parts: [{ text: '{"known":false,"summary":"guess"}' }] } }] }) === '' && L.subcats([{ cat: 'A', subcat: 'x' }, { cat: 'B', subcat: 'y' }], 'A').join() === 'x', 'finding books by any words; the categories in use');
 ok(L.isLibrarian({ librarianIds: ['p14', 'p15', 'p17', 'p19'] }, 'p19') && !L.isLibrarian({ librarianIds: ['p14'] }, 'p15') && L.isLibrarian({}, 'p15', true) && !L.isLibrarian(null, ''), 'any named librarian and Administrators have librarian permissions');
 ok(['p14', 'p15', 'p17', 'p19'].every(id => L.isLibrarian({ librarianIds: ['p14', 'p15', 'p17', 'p19'] }, id)), 'every librarian in a list longer than two has librarian permissions');
 const dupes = [
@@ -51,9 +51,10 @@ const dupes = [
   L.book({ id: 'c', title: 'Colour of Magic', author: 'Ursula Le Guin' }),
   L.book({ id: 'd', title: 'A Book', author: 'Someone', removed: '2026-01-01' })
 ];
-ok(L.duplicatePairs(dupes).map(x => x.key).join() === 'a::b' &&
-  L.duplicatePairs(dupes, ['a::b']).length === 0 &&
-  L.normalizedTitle('  The: Colour, of Magic!  ') === 'colour of magic', 'duplicate suggestions normalize punctuation and leading articles, tolerate small spelling differences, and respect dismissed pairs');
+ok(L.duplicatePairs(dupes).map(x => x.key).join() === 'a::b,a::c,b::c' &&
+  L.duplicatePairs(dupes, ['a::b', 'a::c', 'b::c']).length === 0 &&
+  L.normalizedTitle('  The: Colour, of Magic!  ') === 'colour of magic', 'duplicate suggestions (whoever the author) normalize punctuation and leading articles, tolerate small spelling differences, and respect dismissed pairs');
+ok(L.similarTitle('Knowing God', 'Knowing God: Study Guide') && L.similarTitle('The Cross of Christ', 'Cross of Christ') && !L.similarTitle('Systematic Theology Vol 1', 'Systematic Theology Vol 2') && !L.similarTitle('Hope', 'Home') && !L.filedAlike({ cat: 'A', subcat: 'x' }, { cat: 'a', subcat: 'y' }) && L.filedAlike({ cat: 'A' }, { cat: 'a ' }), 'similar titles are flagged, volumes are not, and filing is compared');
 ok(!L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-29T23:59:59.999Z') &&
   L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-30T00:00:00.000Z') &&
   L.librarianReviewDue('', '2026-01-01T00:00:00.000Z'), 'librarians are reviewed at 180 days; a missing review date is due');

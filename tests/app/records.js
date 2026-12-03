@@ -464,7 +464,7 @@ module.exports = async function (ctx) {
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   await click(covers, '#modal [data-act="library:duplicateignore"][data-key="cv-b::cv-f"]'); await covers.settle();
   docs = await covers.docsNow();
-  check(!!docs['libraryDuplicateIgnores/cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
+  check(!!docs['libraryDuplicateIgnores/same:cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
     (await covers.page.textContent('#modal')).includes('No possible duplicates were found.'),
     'a librarian can dismiss a false-positive pair so it no longer returns');
   await click(covers, '#modal [data-act="hub:close"]');
@@ -585,6 +585,9 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 5, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
   await select(s, '#lib-filter-kind', 'Book'); await select(s, '#lib-filter-title', 'Knowing God'); await select(s, '#lib-filter-author', 'J. I. Packer'); await select(s, '#lib-filter-cat', 'Theology'); await select(s, '#lib-filter-subcat', 'Doctrine of God');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"]') && await s.page.$$eval('.lib-book:not([hidden])', rows => rows.length) === 1, 'the catalogue filters on all four fields together');
+  check(await s.page.$$eval('#lib-filter-title option', o => o.every(x => !x.value || x.value === 'Knowing God')), 'each filter offers only what the other filters leave');
+  await click(s, '.lib-x[data-k="author"]');
+  check((await s.page.inputValue('#lib-filter-author')) === '' && (await s.page.inputValue('#lib-filter-title')) === 'Knowing God', 'the cross clears that filter only');
   await select(s, '#lib-filter-kind', ''); await select(s, '#lib-filter-title', ''); await select(s, '#lib-filter-author', ''); await select(s, '#lib-filter-cat', ''); await select(s, '#lib-filter-subcat', '');
   await click(s, '[data-act="library:sort"][data-k="author"]');
   check(await s.page.$$eval('#lib-books .lib-book', rows => {

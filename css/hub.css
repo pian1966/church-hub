@@ -1134,7 +1134,7 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-cover { width: 40px; height: 54px; flex: 0 0 auto; border-radius: 4px; display: inline-grid; place-items: center; color: var(--muted, #888);
   background: color-mix(in srgb, var(--muted, #888) 12%, var(--surface, #fff)); background-size: cover; background-position: center; margin-right: 4px; }
 .lib-cover.pic { color: transparent; }
-.lib-title { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.lib-title { background: var(--accent-soft); border: 0; border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 15.5px; color: var(--accent-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .lib-title:hover, .lib-title:focus-visible { text-decoration: underline; }
 .lib-cover-pick { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .lib-cover-now { width: 72px; min-height: 96px; display: grid; place-items: center; border: 1px dashed var(--line, #ccc); border-radius: 6px; text-align: center; }

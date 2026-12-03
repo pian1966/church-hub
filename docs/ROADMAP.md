@@ -365,6 +365,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     page itself, and moving records between folders without opening each one to change its Folder (a "Move to…" action,
     several records at once)
   - ⬜ Library: send the three-week reminder by BulkSMS from Church & Trellis itself
+  - ⬜ Library: a once-off AI précis of **every** book, offered as something to read when someone taps the book's title (shown only if they choose to read it, not pushed at them). Today's **Write missing summaries** (More) already writes them in a batch the librarian starts, marked "not yet checked"; to decide: run it once over the whole library by itself, tidy the wording so it reads as a précis (a few sentences, no spoilers), say plainly that it is AI-written until a librarian has checked it, and never write it twice for the same book.
   - ⬜ Library (0.52 follow-ups): fluent speakers to check the new Library words in the 19 further languages (drafted by AI);
     a text message (BulkSMS) to a borrower whose item is overdue, using the loan's mobile number; read the ISBN with the camera.
   - ⬜ Library (0.53 follow-ups): fluent speakers to check the 0.53 Library words (import, reports, lost) in the 19 further

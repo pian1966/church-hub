@@ -97,6 +97,11 @@
   function cover(b, big) {
     return '<span class="lib-cover' + (big ? ' big' : '') + '"' + (b.cover ? ' data-cover="' + esc(b.id) + '" data-v="' + esc(b.cover) + '"' : '') + ' aria-hidden="true">' + (b.cover ? '' : H.icon(BOOKS, big ? 28 : 18)) + '</span>';
   }
+  /** A title that opens the item's details when tapped; plain words if the item is no longer in the catalogue. */
+  function titleLink(title, id) {
+    if (!id || !S.get('books', id)) return '<b data-own-words>' + esc(title) + '</b>';
+    return '<b><button type="button" class="lib-title" data-act="library:bookinfo" data-id="' + esc(id) + '" data-own-words>' + esc(title) + '</button></b>';
+  }
   /** The loans of an item that are out now (not requests waiting for approval), due first. */
   function activeLoans(b, records) { return L.onLoan(records).filter(function (l) { return l.bookId === b.id && !L.isPending(l); }); }
   /** One loan, shown under its item for the librarians: who has it, since when, when it is due, and what to do. */
@@ -137,12 +142,12 @@
     return '<div class="item rec-item lib-book" data-id="' + esc(b.id) + '" data-status="' + status + '" data-in="' + !gone + '" data-free="' + (n > 0) + '" data-lent="' + (!gone && outCount > 0) + '" data-late="' + late + '"' +
       ' data-kind="' + esc(b.kind || 'Book') + '" data-title="' + esc(b.title) + '" data-author="' + esc(b.author) + '" data-isbn="' + esc(b.isbn) + '" data-category="' + esc(b.cat) + '" data-subcategory="' + esc(b.subcat) + '" data-borrower="' + esc(related.map(function (l) { return String(l.name || '').toLowerCase(); }).join(' ')) + '" data-borrowed="' + esc(related.map(function (l) { return String(l.out || ''); }).join(' ')) + '">' +
       (edit && selecting && !gone && (b.kind || 'Book') === 'Book' ? '<label class="check lib-select"><input type="checkbox" data-lib-select="' + esc(b.id) + '"' + (selectedBooks[b.id] ? ' checked' : '') + ' aria-label="' + esc(T('Select {name}', { name: b.title })) + '"></label>' : '') + cover(b) +
-      '<span class="grow"><b data-own-words>' + esc(b.title) + '</b> ' + ((b.kind || 'Book') !== 'Book' ? '<span class="tag">' + esc(T(b.kind)) + '</span> ' : '') + tag +
+      '<span class="grow">' + titleLink(b.title, b.id) + ' ' + ((b.kind || 'Book') !== 'Book' ? '<span class="tag">' + esc(T(b.kind)) + '</span> ' : '') + tag +
       (bits.length ? '<small data-own-words>' + bits.map(esc).join(' · ') + '</small>' : '') +
       (gone ? '<small class="muted">' + esc(H.fmt(b.removed, true)) + (b.whyNote ? ' · <span data-own-words>' + esc(b.whyNote) + '</span>' : '') + '</small>' : '') +
       (edit && !gone && (b.how || b.from || b.acquired) ? '<small class="muted">' + esc([b.acquired ? T('Added {date}', { date: H.fmt(b.acquired, true) }) : '', b.how ? T(b.how) : '', b.from].filter(Boolean).join(' · ')) + '</small>' : '') +
       (b.note ? '<small data-own-words>' + esc(b.note) + '</small>' : '') + '</span><span class="rec-acts">' +
-      (S.offline() ? '' : '<button class="btn small" data-act="library:bookinfo" data-id="' + esc(b.id) + '">' + T('View / Info') + '</button>') + acts + '</span>' +
+      acts + '</span>' +
       (out.length ? '<span class="lib-loans">' + out.map(loanLine).join('') + '</span>' : '') + '</div>';
   }
   function who(l) {   // the borrower, with the mobile number for the librarians to trace the item
@@ -206,7 +211,7 @@
     return pageHead() +
       sectionTabs('borrowed') + '<section class="panel" id="lib-mine"><div class="list">' + mine.map(function (l) {
       var n = L.daysOut(l, H.today()), bk = S.list('books').filter(function (x) { return x.id === l.bookId; })[0] || { id: l.bookId };
-      return '<div class="item lib-mine-item">' + cover(bk) + '<span class="grow"><b data-own-words>' + esc(l.title) + '</b>' + (L.isPending(l) ? ' <span class="tag warn">' + T('Waiting for approval') + '</span>' : '') + '<small>' + due(l) + ' · <span class="muted">' + esc(held(l)) + '</span></small>' +
+      return '<div class="item lib-mine-item">' + cover(bk) + '<span class="grow">' + titleLink(l.title, l.bookId) + (L.isPending(l) ? ' <span class="tag warn">' + T('Waiting for approval') + '</span>' : '') + '<small>' + due(l) + ' · <span class="muted">' + esc(held(l)) + '</span></small>' +
         (n >= L.REMIND_DAYS ? '<small class="note" style="margin-top:6px">' + esc(T('Friendly reminder: you have had this for {n} days. Please bring it back when you have finished with it.', { n: n })) + '</small>' : '') + '</span></div>'; }).join('') + '</div></section>';
   }
   function page(parts) {
@@ -247,7 +252,7 @@
     // Requests to borrow, waiting for a librarian: first, and only when there are some
     if (edit && pending.length) html += '<section class="panel" id="lib-pending"><div class="row"><h2 class="grow" style="margin:0">' + T('Waiting for approval') + '</h2><span class="muted small">' + TN('{n} item', '{n} items', pending.length) + '</span></div>' +
       '<div class="list" style="margin-top:8px">' + pending.map(function (l) {
-        return '<div class="item rec-item"><span class="grow"><b data-own-words>' + esc(l.title) + '</b><small>' + who(l) + ' · ' + esc(T('Requested {date}', { date: H.fmt(l.out, true) })) + '</small></span>' +
+        return '<div class="item rec-item"><span class="grow">' + titleLink(l.title, l.bookId) + '<small>' + who(l) + ' · ' + esc(T('Requested {date}', { date: H.fmt(l.out, true) })) + '</small></span>' +
           '<span class="rec-acts"><button class="btn small save" data-act="library:verify" data-id="' + esc(l.id) + '">' + T('Approve') + '</button><button class="btn small" data-act="library:reject" data-id="' + esc(l.id) + '">' + T('Reject') + '</button></span></div>';
       }).join('') + '</div></section>';
     // Search, sort and filters, under the status tabs
@@ -298,7 +303,7 @@
         '<button class="btn small" data-act="library:selectdone">' + T('Cancel') + '</button>' : '') + '</div>' +
       '<div class="list" style="margin-top:8px">' + items.map(function (b) { return dup[b.id] ? bookRow(b, edit, allLoans).replace('class="item rec-item lib-book"', 'class="item rec-item lib-book" data-dup="true"') : bookRow(b, edit, allLoans); }).join('') + '</div><p class="empty" id="lib-none" hidden>' + T('Nothing matches.') + '</p>' +
       (back.length ? '<details class="sub" id="lib-recent" style="margin-top:10px"><summary>' + T('Recently returned') + '</summary><div class="list">' + back.map(function (l) {
-        return '<div class="item"><span class="grow"><b data-own-words>' + esc(l.title) + '</b>' + (l.lost ? ' <span class="tag bad">' + T('Lost') + '</span>' : '') + '<small>' + who(l) + ' · ' + esc(H.fmt(l.out, true) + ' – ' + H.fmt(l.back, true)) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small></span>' + rowMenu(l.title, [purgeButton('loan', l.id)]) + '</div>'; }).join('') +
+        return '<div class="item"><span class="grow">' + titleLink(l.title, l.bookId) + (l.lost ? ' <span class="tag bad">' + T('Lost') + '</span>' : '') + '<small>' + who(l) + ' · ' + esc(H.fmt(l.out, true) + ' – ' + H.fmt(l.back, true)) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small></span>' + rowMenu(l.title, [purgeButton('loan', l.id)]) + '</div>'; }).join('') +
         '</div><p class="hint">' + T('Returned loans are removed after a year.') + '</p></details>' : '') + '</section>';
   }
   /** A filter's drop-down: every value the listed items have, once each (findables() in js/app.js narrows it as you type). */
@@ -780,14 +785,22 @@
   function bookInfoDialog(book) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
     var booksUrl = 'https://books.google.com/books?q=' + encoded, searchUrl = 'https://www.google.com/search?q=' + encoded;
+    var online = !S.offline();
     H.modal(H.dialogHead(T('Book / Media Information'), book.title) + '<div class="dlg-body">' +
+      (book.cover ? cover(book, true) : '') +
+      (book.author ? '<p><b>' + T('Author') + ':</b> <span data-own-words>' + esc(book.author) + '</span></p>' : '') +
+      '<p><b>' + T('Media type') + ':</b> ' + esc(T(book.kind || 'Book')) + '</p>' +
       (book.cat ? '<p><b>' + T('Category') + ':</b> <span data-own-words>' + esc(book.cat) + '</span></p>' : '') +
       (book.subcat ? '<p><b>' + T('Subcategory') + ':</b> <span data-own-words>' + esc(book.subcat) + '</span></p>' : '') +
+      (book.isbn ? '<p><b>' + T('ISBN / Code') + ':</b> <span data-own-words>' + esc(book.isbn) + '</span></p>' : '') +
+      (book.shelf ? '<p data-own-words>' + esc(T('Shelf {shelf}', { shelf: book.shelf })) + '</p>' : '') +
       (book.summary ? '<h3>' + T('Summary') + '</h3><p class="lib-info-summary" data-own-words>' + esc(book.summary) + '</p>' + (book.summaryAi ? '<p class="muted small">' + T('Written by AI and not yet checked by a librarian.') + '</p>' : '') : '') +
-      '<div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
+      (online ? '<div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
       '<p class="lib-info-links">' + T('Read more') + ': <a href="' + esc(booksUrl) + '" target="_blank" rel="noopener">' + T('Google Books') + '</a> · ' +
-      '<a href="' + esc(searchUrl) + '" target="_blank" rel="noopener">' + T('Google Search') + '</a></p></div>' +
+      '<a href="' + esc(searchUrl) + '" target="_blank" rel="noopener">' + T('Google Search') + '</a></p>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Book / Media Information'), true);
+    loadCovers();
+    if (!online) return;
     findBook(book).then(function (hits) {
       var target = document.getElementById('lib-info-results'); if (!target) return;
       var v = hits[0];

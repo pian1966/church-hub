@@ -805,7 +805,7 @@ transactions prevent two members claiming the same last copy; only the borrower 
 Librarians approve or reject it; rejection closes the loan and releases the reservation. Pending totals use the existing
 Library badge and Home to-do system. `libraryDuplicateIgnores/{pair}` stores librarian-only dismissals. Duplicate
 suggestions compare normalized titles and authors; standardizing updates title, author, type, subject and ISBN across both
-records without merging copies or loan history. View / Info sends only title, author and ISBN to Google Books and offers
+records without merging copies or loan history. Tapping a title (Book / Media Information) sends only title, author and ISBN to Google Books and offers
 direct search links. Covers dropped or selected by a librarian are reduced to JPEG before saving.
 **0.59:** Administrators and librarians can permanently purge individual loan activity records or a removed book (including
 its linked loan records), after confirmation; purging an active loan updates the book's count of copies out. Each purge is

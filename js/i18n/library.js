@@ -268,7 +268,6 @@ I18n.rows([
     ["Please review who is still a librarian", "Hersien asseblief wie steeds ’n bibliotekaris is", "Sicela ubuyekeze ukuthi ubani osengumgcini womtapo", "Nceda uhlole ukuba ngubani osengumgcini-thala"],
     ["Librarians confirmed", "Bibliotekarisse bevestig", "Abagcini bomtapo baqinisekisiwe", "Abagcini-thala baqinisekisiwe"],
     ["Librarians can manage the library. Administrators always can.", "Bibliotekarisse kan die biblioteek bestuur. Administrateurs kan dit altyd doen.", "Abagcini bomtapo bangaphatha umtapo. Abaphathi bangakwenza njalo.", "Abagcini-thala bangalawula ithala. Abalawuli banako ngalo lonke ixesha."],
-    ["View / Info", "Kyk / Inligting", "Buka / Ulwazi", "Jonga / Ulwazi"],
     ["Request to borrow", "Versoek om te leen", "Cela ukuboleka", "Cela ukuboleka"],
     ["Suggested Duplicates", "Voorgestelde duplikate", "Izinto eziphindaphindwayo eziphakanyisiwe", "Izinto eziphindiweyo ezicetyisiweyo"],
     ["Pending Verification", "Wag op bevestiging", "Ilinde ukuqinisekiswa", "Ilinde ukuqinisekiswa"],

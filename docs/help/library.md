@@ -23,7 +23,7 @@ For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
 Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author,
-category and subcategory (tap a box and type to narrow its list), and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
+category and subcategory (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear** for all), and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
 that in.
 
 ## How do I borrow a book?
@@ -113,3 +113,15 @@ Administrators always are. An Administrator or the Senior Pastor can choose any 
 access as part of this choice. Every librarian gets the same library tools, including book-cover search and saving.
 Administrators are reminded every six months to check the list. They can confirm that everyone is still active, or open the
 list to add or remove people.
+
+## How do I fix an author's name written in different ways?
+For: Librarians
+Also asked: The same author appears twice. Surname and first name swapped.
+
+On **Library**, tap **More**, then **Check author names**. Tap the right spelling to use it on all those items, or **Different people** if they are not the same author.
+
+## How do book summaries work?
+For: Librarians
+Also asked: Summary of a book. AI description. Approve a summary.
+
+When AI is switched on and you add an item, a short summary is written for you. Read it, correct it, and tap **Approve**, or tap **Skip**. For items already in the library, tap **More**, then **Write missing summaries** and **Start**. These are saved marked as not yet checked; edit an item and tap **Save** to mark its summary as checked. Everyone sees the summary under **View / Info**.

@@ -1114,6 +1114,9 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .lib-filters { margin-bottom: 12px; }
 .lib-filters .field { margin: 0; }
+.lib-filter { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
+.lib-filter .field { flex: 1; min-width: 0; }
+.lib-x { flex: none; font-size: 20px; line-height: 1; }
 .lib-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .lib-tabs .btn .muted { color: inherit; opacity: .75; }
 .lib-report-search { margin: 12px 0; }

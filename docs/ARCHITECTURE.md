@@ -129,7 +129,7 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 | `customGroups` | Administrator-managed groups: { name, description, memberIds, visibility: church\|members }; the built-in Staff group is derived from staff status, not stored here |
 | `archive` | a church record: { title, cat, date, note, access all\|body\|office\|private, bodyId, aboutId, aboutName, shownTo, displayOnApplication, link, file: { name, type, size, parts }, by }; its file is in `archive/{id}/parts/{n}` = { data: base64 } – see Archive below |
 | `applicationDocuments` | a limited public copy of documents selected for the membership application form: { title, date, link, fileName, fileType, parts, fileVersion }; versioned file parts are separate from Archive files and notes |
-| `books`, `loans` | the Library: a book { title, author, cat, subcat, copies, acquired, how, from, shelf, isbn, note, out } and a loan { bookId, title, personId, name, out, due, back } – see Library below |
+| `books`, `loans` | the Library: a book { title, author, cat, subcat, summary, summaryAi, copies, acquired, how, from, shelf, isbn, note, out } and a loan { bookId, title, personId, name, out, due, back } – see Library below |
 | `words` | approved wording, one document per language (`words/zu` = { words: { English: wording }, updatedAt, by }), used before the built-in translations |
 
 ### Roles (enforced in the screens and by the database security rules, `firestore.rules`)

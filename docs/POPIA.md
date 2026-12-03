@@ -366,6 +366,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - Don't file pastoral or medical information here: pastoral notes have their own, stricter place.
 
 ## Library
+
+- **Book summaries (AI):** a librarian may have Gemini write a short summary of an item (through the church's Firebase project, the same AI switch as above). Only the item's type, title, author, ISBN, category, subcategory and the publisher's description are sent – nothing about borrowers or donors, and not the note.
 - Purpose: looking after the church's books, DVDs, CDs and other items. Basis: legitimate interest (someone who borrows the
   church's property is recorded until it is back); for a visitor who is not on the church's list, they give their name and
   number themselves in order to borrow. Kept: which item, who borrowed it, the dates lent, due and returned, a mobile

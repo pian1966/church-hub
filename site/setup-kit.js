@@ -472,7 +472,7 @@ var SetupKit = (function () {
         'Once a month has ended, the Keeper opens ' + open(c.app('petty/month'), 'Petty cash → Month end') + ' to count the cash and close the month; an Administrator or Council member who did not close it confirms it there.']); } },
     { id: 'library', group: 'records', title: 'The church library', mods: ['library'], since: '0.1',
       what: 'Books acquired, lent and returned, with gentle reminders.',
-      how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' and add the books (or choose librarians to do it).']); } },
+      how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' and add the books (or choose librarians to do it). With AI switched on, short book summaries can be written for you.']); } },
     { id: 'archive', group: 'records', title: 'Archives', mods: ['archive'], since: '0.1',
       what: 'Minutes, building plans, contracts and appraisals, each seen only by the right people.',
       how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' → ' + ui('Archives') + '.']); } },

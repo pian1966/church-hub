@@ -655,3 +655,4 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
 - ✅ 2 Dec 2026 (0.134.7): documentation brought up to date – README, architecture, petty cash plan status, roadmap, web addresses (including
   the presentation's QR codes), and the wording on how to be left out of birthdays; the Church & Trellis Google account (task 001) created 20 Nov 2026.
 - ✅ 2 Dec 2026 (0.134.8): the slogan now reads "however big or small" everywhere (app and its translations, brochure, slides), as on the website.
+- 0.136.3: the demo starts afresh from the website's Try the demo (`?demo=fresh`), and a saved copy is replaced when the sample data changes

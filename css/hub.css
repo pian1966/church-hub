@@ -1232,6 +1232,7 @@ details.menu[open] > summary { background: var(--surface-2); }
   padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(29,27,25,.14); }
 .menu-list > button, .menu-list > a, .menu-list .btn { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-start; text-align: left; padding: 9px 12px;
   min-height: 40px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: none; }
+.menu-list > button > svg { flex: none; }
 .menu-list > button:hover, .menu-list > a:hover, .menu-list .btn:hover { background: var(--surface-2); }
 @media (max-width: 700px) { .page-head .btns details.menu .menu-list { right: auto; left: 0; } }
 /* Library: tabs under the title, one toolbar for status, search and sorting, nothing shown that's empty */

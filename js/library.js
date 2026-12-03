@@ -333,13 +333,17 @@ var Library = (function () {
   }
   /** Titles alike enough to be worth a look: small spelling differences, the same words in another order, or one with a
    *  subtitle. Different numbers (volume 1 and 2) are different books. */
-  function similarTitle(a, b) {
-    var x = normalizedTitle(a), y = normalizedTitle(b);
-    if (!x || !y || (x.match(/\d+|\b[ivx]+\b/g) || []).join() !== (y.match(/\d+|\b[ivx]+\b/g) || []).join()) return false;
-    var main = function (t) { return normalizedTitle(String(t).split(/:|\s[-\u2013\u2014]\s|\(/)[0]); }, words = function (t) { return t.split(' ').sort().join(' '); };
-    var short = Math.min(x.length, y.length) < 6;
-    return x === y || words(x) === words(y) || (!short && near(x, y)) || main(a) === y || main(b) === x;
+  function titleParts(title) {
+    var x = normalizedTitle(title);
+    return { x: x, nums: (x.match(/\d+|\b[ivx]+\b/g) || []).join(), main: normalizedTitle(String(title).split(/:|\s[-\u2013\u2014]\s|\(/)[0]), words: x.split(' ').sort().join(' ') };
   }
+  function alikeParts(a, b) {
+    var x = a.x, y = b.x;
+    if (!x || !y || a.nums !== b.nums) return false;
+    if (x === y || a.words === b.words || a.main === y || b.main === x) return true;
+    return Math.min(x.length, y.length) >= 6 && Math.abs(x.length - y.length) <= 2 && near(x, y);
+  }
+  function similarTitle(a, b) { return alikeParts(titleParts(a), titleParts(b)); }
   /** The items already in the library whose title is like this one. */
   function similarTo(books, title, id) { return (books || []).filter(function (b) { return inLibrary(b) && b.id !== id && similarTitle(b.title, title); }); }
   /** Are two copies of one book filed alike? */
@@ -350,12 +354,13 @@ var Library = (function () {
   function duplicatePairs(books, ignored) {
     ignored = ignored || [];
     var pairs = [];
+    var parts = Object.create(null), of = function (b) { return parts[b.title] || (parts[b.title] = titleParts(b.title)); };
     (books || []).filter(inLibrary).forEach(function (a, i, all) {
       all.slice(i + 1).forEach(function (b) {
         var isbnA = String(a.isbn || '').replace(/[^0-9x]/gi, '').toLowerCase();
         var isbnB = String(b.isbn || '').replace(/[^0-9x]/gi, '').toLowerCase();
         var sameIsbn = isbnA && isbnB && isbnA === isbnB;
-        var match = sameIsbn || similarTitle(a.title, b.title);
+        var match = sameIsbn || alikeParts(of(a), of(b));
         var ids = [String(a.id || ''), String(b.id || '')].sort(), key = ids.join('::');
         if (match && ids[0] && ids[1] && ignored.indexOf(key) < 0) pairs.push({ key: key, first: a, second: b });
       });

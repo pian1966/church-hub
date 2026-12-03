@@ -1327,7 +1327,7 @@ var Hub = (function () {
       Store.live.setup({ churchName: live.needChurch ? v('su-church') : '', firstName: v('su-first'), lastName: v('su-last') }, makeSampleData)
         .catch(function (e) { el.disabled = false; errEl.textContent = T('Setting up didn’t work ({code}). Check the rules were published (setup guide, step 7).', { code: (e && e.code) || 'error' }); errEl.hidden = false; });
     },
-    reset: function () { if (confirmBtn(this)) { Store.reset(makeSampleData); user = Store.get('people', user.id) || null; render(); toast(T('Demo data reset')); } },
+    reset: function () { if (confirmBtn(this)) { Store.reset(makeDemoData); user = Store.get('people', user.id) || null; render(); toast(T('Demo data reset')); } },
     mode: function (el) { Store.pref('mode', el.dataset.m || ''); applyMode(); var inMenu = !!el.closest('#modal'); if (inMenu) closeModal(); render(); if (inMenu) hubActions.menu(); },
     menu: function () {
       modal(dialogHead(T('All apps')) + '<div class="cards in-dialog">' + [{ id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' }].concat(listed()).map(function (m) {
@@ -1629,7 +1629,7 @@ var Hub = (function () {
       Store.live.boot(onLiveState);
       return;
     }
-    Store.load(makeSampleData);
+    Store.load(makeDemoData);
     try { var id = sessionStorage.getItem('hub_user'); if (id) { user = Store.get('people', id); Store.setUser(user); } } catch (e) {}
     if (user) runUpgrades();
     render();

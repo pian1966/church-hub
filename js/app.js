@@ -536,9 +536,14 @@ var Hub = (function () {
     return '<p class="improve"><a href="#/words/page">' + icon('M4 20h4L19 9l-4-4L4 16v4z', 16) + T('Help improve the {lang} wording on this page', { lang: esc(I18n.name(I18n.get())) }) + '</a></p>';
   }
   function navItems(active) {
-    var items = [{ id: 'home', name: T('Home'), icon: ICON.home }].concat(listed().map(function (m) { return { id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m) }; }));
-    return items.map(function (it) {
+    function link(it) {
       return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
+    }
+    var apps = listed(), head = -1;
+    return link({ id: 'home', name: T('Home'), icon: ICON.home }) + apps.map(function (m) {
+      var band = bandOf(m.id)[0], title = '';
+      if (band !== head) { head = band; if (APP_BANDS[band].name) title = '<h3 class="nav-head">' + esc(T(APP_BANDS[band].name)) + '</h3>'; }
+      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m) });
     }).join('');
   }
   /** A module's count (e.g. unread messages): a small number on its menu entry and phone tab. */
@@ -1319,9 +1324,13 @@ var Hub = (function () {
     reset: function () { if (confirmBtn(this)) { Store.reset(makeDemoData); user = Store.get('people', user.id) || null; render(); toast(T('Demo data reset')); } },
     mode: function (el) { Store.pref('mode', el.dataset.m || ''); applyMode(); var inMenu = !!el.closest('#modal'); if (inMenu) closeModal(); render(); if (inMenu) hubActions.menu(); },
     menu: function () {
-      modal(dialogHead(T('All apps')) + '<div class="cards in-dialog">' + [{ id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' }].concat(listed()).map(function (m) {
-        return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>';
-      }).join('') + '</div>' +
+      var home = { id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' };
+      function card(m) { return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>'; }
+      var apps = listed();
+      modal(dialogHead(T('All apps')) + APP_BANDS.map(function (b, n) {
+        var mods = (n === 0 ? [home] : []).concat(apps.filter(function (m) { return bandOf(m.id)[0] === n; }));
+        return !mods.length ? '' : '<div class="band">' + (b.name ? '<h3 class="band-head">' + esc(T(b.name)) + '</h3>' : '') + '<div class="cards in-dialog">' + mods.map(card).join('') + '</div></div>';
+      }).join('') +
         (viewAsOffered() ? '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + (Store.preview() ? '<button class="btn" data-act="hub:viewas" data-r="admin">' + icon(ICON.eye, 18) + esc(backLabel()) + '</button>' : '<button class="btn" data-act="hub:viewaspick">' + icon(ICON.eye, 18) + T('View as another role…') + '</button>') + '</div>' : '') +
         '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + modePicker() + '</div>' +
         '<div class="dlg-foot" style="justify-content:space-between">' + I18n.picker('lang-menu') + '<span>' + (shared() ? '<button class="btn" data-act="hub:switchwho">' + icon(ICON.people, 18) + T('Switch person') + '</button> ' : '') +

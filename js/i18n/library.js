@@ -2,6 +2,10 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Filter by", "Filter volgens", "Hlunga ngokuthi", "Hluza ngokwe"],
+    ["More filters", "Nog filters", "Izihlungi ezengeziwe", "Izihluzi ezongezelelweyo"],
+    ["Clear all", "Maak alles skoon", "Sula konke", "Cima konke"],
+    ["Search title, author or ISBN", "Soek titel, outeur of ISBN", "Sesha isihloko, umbhali noma i-ISBN", "Khangela isihloko, umbhali okanye i-ISBN"],
     ['Fetching the books…', 'Haal tans die boeke…', 'Iyalanda amabhuku…', 'Iyalanda iincwadi…'],
     ["No email address yet – add one on their page first, so they can sign in", "Nog geen e-posadres nie – voeg eers een op hul bladsy by, sodat hulle kan aanmeld", "Alikho ikheli le-imeyili okwamanje – qala ulifake ekhasini labo, ukuze bakwazi ukungena", "Akukabikho dilesi ye-imeyile – qala uyongeze kwiphepha labo, ukuze bakwazi ukungena"],
     ["Can’t sign in yet – choosing them gives Basic access", "Kan nog nie aanmeld nie – as jy hulle kies, kry hulle Basiese toegang", "Abakakwazi ukungena – ukubakhetha kubanika ukufinyelela okuyisisekelo", "Abakakwazi ukungena – ukubakhetha kubanika ufikelelo olusisiseko"],
@@ -237,9 +241,9 @@ I18n.rows([
     ["Borrower", "Lener", "Obolekayo", "Obolekayo"],
     ["ISBN / Code", "ISBN / Kode", "ISBN / Ikhodi", "ISBN / Ikhowudi"],
     ["Copies / Status", "Eksemplare / Status", "Amakhophi / Isimo", "Iikopi / Imeko"],
-    ["Standardize matched items", "Standaardiseer ooreenstemmende items", "Lungisa izinto ezifanayo ngendlela efanayo", "Lungisa izinto ezifanayo ngendlela efanayo"],
+    ["Make the details match", "Laat die besonderhede ooreenstem", "Yenza imininingwane ifane", "Yenza iinkcukacha zifane"],
     ["Ignore this suggestion", "Ignoreer hierdie voorstel", "Ziba lesi siphakamiso", "Ungasihoyi esi siphakamiso"],
-    ["Review possible matches. Standardizing changes catalogue details only; copies and loan records stay separate.", "Gaan moontlike ooreenstemmings na. Standaardisering verander net katalogusbesonderhede; eksemplare en uitleenrekords bly apart.", "Buyekeza okufanayo okungaba khona. Ukulungisa kushintsha imininingwane yekhathalogi kuphela; amakhophi namarekhodi okuboleka kuhlala kuhlukene.", "Hlola izinto ezinokufana. Ukulungisa kutshintsha iinkcukacha zekhathalogu kuphela; iikopi neerekhodi zokuboleka zihlala zahlukile."],
+    ["These pairs may be the same book. Making the details match changes only the title, author and other details; copies and loans stay separate.", "Hierdie pare is dalk dieselfde boek. Om die besonderhede te laat ooreenstem, verander net die titel, outeur en ander besonderhede; eksemplare en uitlenings bly apart.", "Lezi zingabhangqiwe zingaba yincwadi eyodwa. Ukwenza imininingwane ifane kushintsha isihloko, umbhali neminye imininingwane kuphela; amakhophi nokubolekwa kuhlala kuhlukene.", "Ezi zibini zisenokuba yincwadi enye. Ukwenza iinkcukacha zifane kutshintsha isihloko, umbhali nezinye iinkcukacha kuphela; iikopi nokubolekwa kuhlala kwahlukene."],
     ["No possible duplicates were found.", "Geen moontlike duplikate gevind nie.", "Akutholakalanga izinto ezingase ziphindaphindwe.", "Akufunyanwanga zinto ezinokuphindwa."],
     ["Apply to both items", "Pas op albei items toe", "Sebenzisa kuzo zombili izinto", "Sebenzisa kuzo zombini izinto"],
     ["Book / Media Information", "Boek- / Mediainligting", "Ulwazi lwencwadi / lwemidiya", "Ulwazi lwencwadi / lwemidiya"],
@@ -258,7 +262,7 @@ I18n.rows([
     ["JPEG, PNG or WebP; pictures are resized before saving.", "JPEG, PNG of WebP; prente word verklein voordat dit gestoor word.", "I-JPEG, PNG noma i-WebP; izithombe ziyancishiswa ngaphambi kokugcinwa.", "I-JPEG, PNG okanye i-WebP; imifanekiso iyancitshiswa ngaphambi kokugcinwa."],
     ["{n} checkout request needs verification", "{n} uitleenversoek moet bevestig word", "Isicelo sokuboleka esingu-{n} sidinga ukuqinisekiswa", "Isicelo sokuboleka esingu-{n} sifuna ukuqinisekiswa"],
     ["{n} checkout requests need verification", "{n} uitleenversoeke moet bevestig word", "Izicelo zokuboleka ezingu-{n} zidinga ukuqinisekiswa", "Izicelo zokuboleka ezi-{n} zifuna ukuqinisekiswa"],
-    ["Catalogue details standardized", "Katalogusbesonderhede gestandaardiseer", "Imininingwane yekhathalogi ilungisiwe", "Iinkcukacha zekhathalogu zilungisiwe"],
+    ["The details now match", "Die besonderhede stem nou ooreen", "Imininingwane manje iyafana", "Iinkcukacha ngoku ziyafana"],
     ["Checkout request sent. A librarian will verify it.", "Uitleenversoek gestuur. ’n Bibliotekaris sal dit bevestig.", "Isicelo sokuboleka sithunyelwe. Umgcini womtapo uzosiqinisekisa.", "Isicelo sokuboleka sithunyelwe. Umgcini wethala uza kusiqinisekisa."],
     ["Couldn’t send the checkout request. The item may no longer be available; please try again.", "Kon nie die uitleenversoek stuur nie. Die item is moontlik nie meer beskikbaar nie; probeer asseblief weer.", "Asikwazanga ukuthumela isicelo sokuboleka. Into ingase ingasatholakali; sicela uzame futhi.", "Asikwazanga ukuthumela isicelo sokuboleka. Into isenokungafumaneki; nceda uzame kwakhona."],
     ["Checkout approved", "Uitlening goedgekeur", "Ukuboleka kuvunyiwe", "Ukuboleka kuvunyiwe"],

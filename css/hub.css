@@ -18,7 +18,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- layout ---------- */
 .app { display: flex; min-height: 100vh; }
 .side { width: 248px; flex: 0 0 248px; background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; padding: 18px 12px; position: sticky; top: 0; height: 100vh; }
-.side nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: auto; }
+.side nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+.side nav > * { flex-shrink: 0; }
 .nav { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--side-ink); text-decoration: none; font-weight: 600; font-size: 14.5px; }
 .nav:hover { background: #2E2722; }
 .nav.on { background: var(--side-2); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
@@ -57,8 +58,9 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 32px 96px; 
 .crumb { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 600; text-decoration: none; margin-bottom: 8px; }
 .block { margin-bottom: 26px; }
 .block > h2, .panel > h2 { font-size: 18px; margin: 0 0 10px; }
-.band + .band { margin-top: 18px; }
-.band-head { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.band + .band { margin-top: 28px; }
+.band-head { margin: 0 0 12px; padding: 0 0 6px; font-size: 18px; font-weight: 700; color: var(--accent); border-bottom: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.side .nav-head { margin: 14px 0 4px; padding: 10px 12px 0; border-top: 1px solid #ffffff24; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--side-muted); }
 /* A group's name inside its card, and a heading above a run of cards: same family of sizes as the card headings (they used to fall back to the browser's 24px) */
 .cg-head h2, .my-care > .row > h2 { font-size: 18px; }
 h2.sect-h { font-size: 20px; margin: 22px 0 10px; }
@@ -918,7 +920,7 @@ html[data-mode=dark] input:not([type=checkbox]):not([type=radio]):not([type=colo
 .set-head p { margin: 4px 0 0; color: var(--muted); }
 .set-lead { margin: -6px 0 16px; }
 .set-rows { margin: 4px 0 14px; }
-.set-band { margin-top: 18px; }
+.panel .set-band { margin: 26px 0 4px; padding: 10px 14px; border-radius: 10px; border-bottom: 0; border-left: 5px solid var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--ink); }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-top: 1px solid var(--line-2); }
 .set-row:first-child { border-top: 0; padding-top: 4px; }
 label.set-row { cursor: pointer; }
@@ -1112,9 +1114,17 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .code-slip.print h1 { font-size: 20pt; margin: 4pt 0 8pt; }
 
 /* Library: cover pictures (js/mod-library.js) and the policy */
-.lib-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.lib-filters { margin-bottom: 12px; }
+.lib-q { width: 100%; margin-top: 14px; padding: 12px 14px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: inherit; }
+.lib-head { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lib-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .lib-filters .field { margin: 0; }
+.lib-more { margin-top: 14px; }
+.lib-more > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--accent); }
+.lib-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
+.lib-sortbar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 12px; background: var(--line-2); }
+.lib-sortby { border: 0; border-radius: 9px; padding: 7px 12px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.lib-sortby.on { background: var(--surface); color: inherit; box-shadow: 0 1px 3px #0002; }
+@media (max-width: 700px) { .lib-filters { grid-template-columns: 1fr; } }
 .lib-filter { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
 .lib-filter .field { flex: 1; min-width: 0; }
 .lib-x { flex: none; font-size: 20px; line-height: 1; }

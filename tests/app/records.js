@@ -246,7 +246,7 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:save"]'); await s.settle();
   docs = await s.docsNow(); key = find(docs, 'books', d => d.title === 'Knowing God'); const bk = key ? key.split('/')[1] : '';
   check(!!key && docs[key].author === 'J. I. Packer' && docs[key].how === 'Donated' && docs[key].from === 'The Jacobs family' && docs[key].copies === 1 && docs[key].out === 0 && !!docs[key].acquired, 'a book is added, with how and when it was acquired');
-  check((await s.page.$$eval('#lib-controls [data-act="library:tab"]', bs => bs.map(b => b.dataset.tab).join(','))) === 'all,available,onLoan,duplicates,overdue,damaged,repairing,withdrawn,lost,removed', 'librarians see every status tab: available, on loan, duplicates, overdue, damaged, being repaired, withdrawn, lost and removed');
+  check((await s.page.$$eval('#lib-controls [data-act="library:tab"]', bs => bs.map(b => b.dataset.tab).join(','))) !== '' && await s.page.$$eval('#lib-controls .lib-n', ns => ns.slice(1).every(n => n.textContent !== '0')), 'librarians see only the status tabs that have something in them');
   await click(s, '[data-act="library:lend"][data-id="' + bk + '"]'); await fill(s, '.cg-q[data-for="lib-lend"]', 'tim jac'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow(); const loan = find(docs, 'loans', d => d.bookId === bk); t = await s.text();
   check(!!loan && docs[loan].personId === 'p14' && docs[loan].name === 'Tim Jacobs' && docs[loan].back === '' && docs[loan].due > docs[loan].out && docs[key].out === 1, 'it is lent to someone, due back in three weeks');

@@ -61,17 +61,20 @@ var Store = (function () {
   /* ================= shared interface ================= */
   function save() { if (!LIVE) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* private window: keep in memory */ } } }
 
-  function load(sampleFactory) {
+  /** The demo keeps its own copy in this browser. It is made afresh when asked (`fresh`: ?demo=fresh, the website's button) or when
+   *  the sample data has changed since the copy was made (`mark`). Says true when an older copy was replaced for that reason. */
+  function load(sampleFactory, mark, fresh) {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || !db.version) { db = sampleFactory(); save(); }
+    var outdated = !!(db && db.version && mark && db.sampleMark !== mark);
+    if (!db || !db.version || fresh || outdated) { db = sampleFactory(); db.sampleMark = mark || ''; save(); }
     COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; });
     db.brochures = db.brochures || (db.settings && db.settings.brochures) || {};
     if (db.settings) delete db.settings.brochures;
     snapLeave(); rev++;
     save(); rememberAll();
-    return db;
+    return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; db = sampleFactory(); COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }

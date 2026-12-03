@@ -1628,10 +1628,19 @@ var Hub = (function () {
       Store.live.boot(onLiveState);
       return;
     }
-    Store.load(makeDemoData);
+    // The demo: ?demo=fresh (the website's "Try the demo") starts afresh once; a copy made from older sample data is replaced.
+    var fresh = /[?&]demo=fresh(&|$)/.test(location.search);
+    // the sample files' fingerprints in index.html: they change whenever the sample data does, so nobody has to remember a number
+    var mark = Array.prototype.map.call(document.querySelectorAll('script[src*="js/sample"]'), function (s) { return s.getAttribute('src'); }).join(' ');
+    var renewed = Store.load(makeDemoData, mark, fresh);
+    if (fresh) {
+      try { sessionStorage.removeItem('hub_user'); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search.replace(/([?&]demo)=fresh(?=&|$)/, '$1') + location.hash);   // a reload keeps what is tried now
+    }
     try { var id = sessionStorage.getItem('hub_user'); if (id) { user = Store.get('people', id); Store.setUser(user); } } catch (e) {}
     if (user) runUpgrades();
     render();
+    if (renewed) toast(T('The demo has new sample data, so it has started afresh.'));
   }
 
   return { nameChip: nameChip, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,

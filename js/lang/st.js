@@ -3737,6 +3737,7 @@ I18n.add('st', {
     "Please fill in every box.": "Ka kopo tlatsa mabokose kaofela.",
     "Setting up didn’t work ({code}). Check the rules were published (setup guide, step 7).": "Ho hlophisa ha ho a sebetsa ({code}). Hlahloba hore melao e phatlaladitswe (tataiso ya ho hlophisa, mohato wa 7).",
     "Demo data reset": "Data ya teko e kgutlisitswe",
+    "The demo has new sample data, so it has started afresh.": "Teko e na le data e ntjha ya mohlala, kahoo e qadile botjha.",
     "View as another role…": "Bona jwalo ka karolo e nngwe…",
     "See what other people see when they sign in": "Bona seo batho ba bang ba se bonang ha ba kena",
     "You stay signed in as yourself, but Church & Trellis shows only what that role may see.": "O dula o kene jwalo ka wena, empa Church & Trellis e bontsha feela seo karolo eo e dumelletsweng ho se bona.",

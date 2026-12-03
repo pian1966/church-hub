@@ -272,10 +272,26 @@ var Access = (function () {
     ['care', TX('Care Groups'), TX('Small groups that care for one another')], ['life', TX('Midweek Groups'), TX('Bible studies, life groups, Connect Groups – their leaders name them')], ['leaders', TX('Leadership'), TX('Council, elders and leaders – their roles and portfolios')], ['customgroups', TX('Church groups'), TX('The built-in Staff Group and the groups you make yourself')], ['library', TX('Library'), TX('The church’s library and Archives – books and church records in one place')],
     ['messages', TX('Messages'), TX('Messages from the church to you and your groups')], ['privacy', TX('Privacy'), TX('Privacy law tools (consent, requests, breaches)')], ['import', TX('Import'), TX('Bring data across from Elvanto')],
     ['words', TX('Translations'), TX('Members suggest better wording in their language')]];
+  /** The order of the apps everywhere: left-hand menu, Home and Settings → Apps. Me first (no heading), then by theme.
+   *  A new app is added here, under the heading it belongs to (tests/access.test.js fails until it is). */
+  var MENU = [
+    { id: 'me', name: '', apps: ['me'] },
+    { id: 'touch', name: TX('Keeping in touch'), apps: ['messages', 'events', 'board', 'market'] },
+    { id: 'faith', name: TX('Growing in faith'), apps: ['reading', 'prayer', 'library', 'archive'] },
+    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'life', 'leaders', 'customgroups', 'staffgroup', 'rosters'] },
+    { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
+    { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
+  ];
+  /** [heading, place under it] for an app; one not named sits at the end of Church family and serving. */
+  function bandOf(id) {
+    for (var b = 0; b < MENU.length; b++) { var at = MENU[b].apps.indexOf(id); if (at >= 0) return [b, at]; }
+    return [3, 1000];
+  }
   /** The list Settings → Apps shows: the built-in ones, then the new parts once built (switchable ones only). */
   function apps() {
     var have = APPS.map(function (a) { return a[0]; });
-    return APPS.concat(PARTS.filter(function (p) { return !p.soon && p.optIn && have.indexOf(p.id) < 0; }).map(function (p) { return [p.id, p.name, p.desc]; }));
+    return APPS.concat(PARTS.filter(function (p) { return !p.soon && p.optIn && have.indexOf(p.id) < 0; }).map(function (p) { return [p.id, p.name, p.desc]; }))
+      .sort(function (a, b) { var x = bandOf(a[0]), y = bandOf(b[0]); return x[0] - y[0] || x[1] - y[1]; });
   }
 
   return {
@@ -286,7 +302,7 @@ var Access = (function () {
     JOBS: JOBS, jobHolders: jobHolders,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
-    APPS: APPS, apps: apps
+    APPS: APPS, apps: apps, MENU: MENU, bandOf: bandOf
   };
 })();
 if (typeof module !== 'undefined') module.exports = Access;

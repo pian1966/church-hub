@@ -279,9 +279,12 @@
   }
   /** Apps: each part of Church & Trellis with a switch. Switching off hides it for everyone; nothing is deleted. */
   function renderApps(st) {
-    return '<section class="panel"><h2>' + T('Apps') + '</h2><p class="hint" style="margin-top:0">' + T('Switch off what you don’t use – its card disappears for everyone. Nothing is deleted.') + '</p><div class="set-rows">' + mods().map(function (m) {
-      return '<label class="set-row"><span class="set-l"><b>' + esc(T(m[1])) + '</b><small>' + esc(T(m[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-mod" value="' + m[0] + '"' + (H.isOn(m[0]) ? ' checked' : '') + ' aria-label="' + esc(T(m[1])) + '"></span></label>';
-    }).join('') + '</div><p class="hint">' + T('More apps (groups, check-in, messages, calendar) arrive in later phases.') + '</p></section>' + renderAi(st);
+    return '<section class="panel"><h2>' + T('Apps') + '</h2><p class="hint" style="margin-top:0">' + T('Switch off what you don’t use – its card disappears for everyone. Nothing is deleted.') + '</p>' + Access.MENU.map(function (band) {
+      var list = mods().filter(function (m) { return Access.MENU[Access.bandOf(m[0])[0]] === band; });
+      return !list.length ? '' : '<h3 class="band-head set-band">' + esc(T(band.name)) + '</h3><div class="set-rows">' + list.map(function (m) {
+        return '<label class="set-row"><span class="set-l"><b>' + esc(T(m[1])) + '</b><small>' + esc(T(m[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-mod" value="' + m[0] + '"' + (H.isOn(m[0]) ? ' checked' : '') + ' aria-label="' + esc(T(m[1])) + '"></span></label>';
+      }).join('') + '</div>';
+    }).join('') + '<p class="hint">' + T('More apps (groups, check-in, messages, calendar) arrive in later phases.') + '</p></section>' + renderAi(st);
   }
   /** Ask in your own words, with AI (Gemini through the church's Firebase project). In English, like other Administrator-only
    *  settings. Needs the one-time setup in docs/AI-SEARCH-SETUP.md (a reCAPTCHA key in js/firebase-config.js). */

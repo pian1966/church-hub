@@ -684,10 +684,9 @@ var Hub = (function () {
   }
   function splashHtml() {
     return '<div class="splash" role="status" aria-label="' + esc(T('Loading…')) + '"><div class="splash-in">' +
-      '<div class="mark splash-mark">' + icon('M12 3v18M6 9h12', 28) + '</div>' +
+      '<img class="splash-mark" src="assets/icons/icon-192.png" width="96" height="96" alt="">' +
       '<h1>Church <span class="amp">&amp;</span> Trellis</h1>' +
       '<div class="splash-loader" id="splash-loader">' +
-      '<svg class="busy-cross splash-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>' +
       '<div class="splash-bar"><div class="splash-fill indeterminate" id="splash-fill"></div></div>' +
       '<p class="splash-msg" id="splash-msg">' + esc(T('Loading…')) + '</p>' +
       '<p class="splash-slow" id="splash-slow" hidden></p>' +

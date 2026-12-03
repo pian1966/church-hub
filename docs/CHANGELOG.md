@@ -660,3 +660,4 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
 - 0.136.3: the demo starts afresh from the website's Try the demo (`?demo=fresh`), and a saved copy is replaced when the sample data changes
 - 3 Dec 2026 (0.136.5): Archives → "The staff member it is about" lists everyone with staff details, not only those whose category is Staff.
 - ✅ 0.136.9: About → Speed check: everything after the first paragraph is folded under Speed details, and stays unfolded if the page is drawn again
+- ✅ 3 Dec 2026 (0.136.11): splash screen has one cross only, in the website's icon (cross and coffee cup).

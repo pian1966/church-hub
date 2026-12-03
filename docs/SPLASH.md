@@ -14,8 +14,8 @@ the `loading-feedback` branch and was merged with the PR. Check the latest
 The splash is the loading screen people see while Church & Trellis starts and
 loads the church's records. It should:
 
-1. Show the app's identity straight away: the cross logo, the name "Church & Trellis", and the church's colours.
-2. Show that something is happening: a turning cross and a progress bar.
+1. Show the app's identity straight away: the logo (the website's icon: cross and coffee cup), the name "Church & Trellis", and the church's colours.
+2. Show that something is happening: a progress bar.
 3. Say what it is doing in plain words ("Loading…", "Signing you in…", "Getting the latest church records…").
 4. Never leave someone stuck. After about 7 seconds it offers a "Try again" button.
 5. Look right on Android. The app window shows the brand colour before the web page paints, so there is no white or black flash.
@@ -24,7 +24,7 @@ loads the church's records. It should:
 
 **A. Pre-app splash (`index.html`, styled in `css/hub.css`).** The browser shows
 this before any Church & Trellis JavaScript has run. It shows the menu colour,
-the logo and the turning cross. On a slow phone it is the only thing visible
+the logo. On a slow phone it is the only thing visible
 while the scripts download. The CSS comment reads: "The loading screen
 (index.html), before Church & Trellis's code has run: the menu colour, the logo
 and the cross."
@@ -36,7 +36,7 @@ by `updateSplash(st)`. It contains:
 - `.splash`: the full-screen container, with `role="status"`
 - `.splash-mark`: the logo
 - `h1`: the app name
-- `#splash-loader`: the turning cross (`.busy-cross.splash-cross`), a progress bar (`#splash-fill`), a message (`#splash-msg`), and a slow-connection notice (`#splash-slow`, hidden at first)
+- `#splash-loader`: a progress bar (`#splash-fill`), a message (`#splash-msg`), and a slow-connection notice (`#splash-slow`, hidden at first)
 - `#splash-v`: the version, from `ChurchHubVersion.version`
 
 **Android window.** `android/app/src/main/java/org/christchurchhowick/churchhub/MainActivity.java`
@@ -94,7 +94,7 @@ if (switching && st.stage === 'loading') { updateSplash(st); return; }   // stil
 
 - Every progress message keeps `stage: 'loading'`, and `ready` is still sent when loading finishes. View as depends on this.
 - `updateSplash` must not remove the splash before `ready`, and must not replace `#splash-slow` or its Try again button.
-- The turning cross uses the class `busy-cross`. The same SVG is used in the busy overlay, so changing one changes the other.
+- The splash has one cross only, in the logo. The logo is the same picture in `index.html` and `splashHtml()`, so change both together.
 - Any change to `index.html`, `js/app.js` or `js/version.js` needs `node tools/stamp-files.js` first, or `tests/versions.test.js` fails.
 - Any new visible English text (for example a new splash message) must be added to `js/i18n/` and `js/lang/`. `tests/i18n.test.js` fails otherwise. This is why PR #281 fails its Languages check.
 

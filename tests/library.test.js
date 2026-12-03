@@ -55,6 +55,8 @@ ok(L.duplicatePairs(dupes).map(x => x.key).join() === 'a::b,a::c,b::c' &&
   L.duplicatePairs(dupes, ['a::b', 'a::c', 'b::c']).length === 0 &&
   L.normalizedTitle('  The: Colour, of Magic!  ') === 'colour of magic', 'duplicate suggestions (whoever the author) normalize punctuation and leading articles, tolerate small spelling differences, and respect dismissed pairs');
 ok(L.similarTitle('Knowing God', 'Knowing God: Study Guide') && L.similarTitle('The Cross of Christ', 'Cross of Christ') && !L.similarTitle('Systematic Theology Vol 1', 'Systematic Theology Vol 2') && !L.similarTitle('Hope', 'Home') && !L.filedAlike({ cat: 'A', subcat: 'x' }, { cat: 'a', subcat: 'y' }) && L.filedAlike({ cat: 'A' }, { cat: 'a ' }), 'similar titles are flagged, volumes are not, and filing is compared');
+const demo = require('../js/sample-books.js')();
+ok(demo.books.length === 500 && L.duplicatePairs(demo.books).length === 4 && L.authorVariants(demo.books).length === 2, 'the demo library has 500 items with only the planted duplicates and author mix-ups: ' + L.duplicatePairs(demo.books).length + ' / ' + L.authorVariants(demo.books).length);
 ok(!L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-29T23:59:59.999Z') &&
   L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-30T00:00:00.000Z') &&
   L.librarianReviewDue('', '2026-01-01T00:00:00.000Z'), 'librarians are reviewed at 180 days; a missing review date is due');

@@ -22,7 +22,7 @@ who signs in can read it.
 For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
-Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author,
+Open **Library** to browse the church's books, DVDs and other media. Use the filters for media type, title, author, ISBN,
 category and subcategory (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear** for all), and choose a field to sort by. Each item shows **Available** or **On loan**, and its shelf if the church filled
 that in.
 
@@ -55,7 +55,7 @@ in the author, a **Category** and **Subcategory** (for example Christian Living,
 shelf. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
-Use **Find duplicates** (under **More**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Tap **Same book** to confirm a pair: if their category or subcategory don't match, you can put them right. Standardize catalogue details across a pair or ignore
+Use **Find duplicates** (under **More**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Tap **Same book** to confirm a pair: if their category or subcategory don't match, you can put them right. Standardize catalogue details across a pair or ignore
 a false match; copies and loan records stay separate. Each item also has **View / Info** for a Google Books preview and
 direct search links.
 

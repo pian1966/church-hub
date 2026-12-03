@@ -960,6 +960,30 @@ await t('library: covers and the policy are read by everyone signed in; libraria
   await can(db.admin.doc('libraryPolicy/policy').set(Object.assign({ name: 'Policy.pdf', type: 'application/pdf', data: 'JVBERi0x' }, pol)));
   await can(db.rosters.doc('covers/b1').delete());
 });
+await t('library: the Library checks note (libraryChecks/summary) is one small record that only librarians read and write', async () => {
+  const note = { checkedAt: '2026-12-03T08:00:00.000Z', duplicateCount: 3, authorCount: 2, duplicates: ['Mere Christianity - Mere christianity'], authors: ['C.S. Lewis - CS Lewis - C S Lewis'], updatedAt: '2026-12-03 08:00' };
+  await can(db.rosters.doc('libraryChecks/summary').set(note)); await can(read(db.rosters, 'libraryChecks/summary'));
+  await can(list(db.rosters.collection('libraryChecks')));
+  await can(db.admin.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicateCount: 0, duplicates: [] }))); await can(read(db.admin, 'libraryChecks/summary'));
+  // nobody else reads or writes it
+  await cannot(read(db.member, 'libraryChecks/summary')); await cannot(read(db.pastor, 'libraryChecks/summary')); await cannot(read(rector, 'libraryChecks/summary'));
+  await cannot(read(stranger, 'libraryChecks/summary')); await cannot(list(db.member.collection('libraryChecks')));
+  await cannot(db.member.doc('libraryChecks/summary').set(note)); await cannot(db.pastor.doc('libraryChecks/summary').set(note)); await cannot(rector.doc('libraryChecks/summary').set(note));
+  await cannot(db.member.doc('libraryChecks/summary').delete());
+  // only the one record, with only its own fields, and kept small
+  await cannot(db.rosters.doc('libraryChecks/other').set(note));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({ extra: 1 }, note)));
+  await cannot(db.rosters.doc('libraryChecks/summary').set({ checkedAt: note.checkedAt, duplicateCount: 1, authorCount: 0, duplicates: [] }));   // authors missing
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: Array(11).fill('A - B') })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authors: ['x'.repeat(401)] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 5] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: [{ titles: ['A', 'B'] }] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicateCount: -1 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authorCount: 1000 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authorCount: 1.5 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { checkedAt: 'soon' })));
+  await can(db.rosters.doc('libraryChecks/summary').delete());
+});
 await t('library: the Senior Pastor may choose any number of librarians, record the review date, and change nothing else in settings', async () => {
   // (Andile also has the "settings" tick, which allows every change: take it away for this test)
   const roleOf = async can => env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('roles/andile@example.com').update({ can }); });

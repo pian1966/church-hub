@@ -277,6 +277,11 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:filtersclear"]');
   check(await s.page.$eval('#lib-filter-borrower', el => el.value) === '' &&
     await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Clear all restores all checked-out books');
+  await click(s, '[data-act="library:timeline"]'); await s.page.waitForSelector('.lib-month');
+  await click(s, '.lib-month[data-k="' + docs[loan].out.slice(0, 7) + '"]');
+  check(await s.page.$$eval('.lib-month', m => m.length) === 12 && /Knowing God[\s\S]*Still out[\s\S]*Tim Jacobs/.test(await s.page.textContent('#lib-month-list')),
+    'Borrowing over time shows 12 months; tapping one lists what is still out, and who has it');
+  await click(s, '[data-act="hub:close"]');
   check(await s.page.isDisabled('[data-act="library:repair"][data-id="' + bk + '"]'), 'a borrowed item cannot be marked for repair');
   await click(s, '[data-act="library:libs"]'); await fill(s, '.cg-q[data-for="lib-libs"]', 'megan'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow();

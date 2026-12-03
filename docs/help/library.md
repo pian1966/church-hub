@@ -66,6 +66,14 @@ Use the **Borrower** filter in the catalogue, under **More filters**, and pick a
 **Borrowed since** (that day or later), **Borrowed before** (earlier than that day), or both for a range. **Borrowed before** has to be the later of the two dates. These filters are
 only shown to librarians and Administrators. They look at items still out (and, under **Lost**, at lost ones).
 
+## How much is being borrowed?
+For: Librarians
+Also asked: Graph of loans. Busiest month. Which books are still out or lost?
+
+On **Library**, tap **Librarian tools**, then **Borrowing over time**. There is a bar for each of the last 12 months, split into
+**Still out**, **Lost** and **Returned**, by the month each item was borrowed. Tap a month to list what is still out or lost
+from it, with who borrowed it. Returned loans are removed after a year.
+
 ## How do I lend a book and take it back?
 For: Librarians
 Also asked: Check out a book. Return a book. Mark a book as returned.

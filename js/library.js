@@ -97,6 +97,21 @@ var Library = (function () {
     var x = b ? copy(b) : null; if (x) x.out = Math.max(0, outCount(b, loans) - (isOut(loan) ? 1 : 0));
     return { loan: l, book: x };
   }
+  /** The last 12 months, oldest first, with the loans that started in each (requests still waiting are left out):
+   *  { month: 'YYYY-MM', returned: n, out: [still out], lost: [lost] }. */
+  function byMonth(loans, today) {
+    var y = +today.slice(0, 4), m = +today.slice(5, 7), months = [], at = {};
+    for (var i = 11; i >= 0; i--) {
+      var key = new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7);
+      months.push(at[key] = { month: key, returned: 0, out: [], lost: [] });
+    }
+    (loans || []).forEach(function (l) {
+      var x = !isPending(l) && at[String(l.out || '').slice(0, 7)];
+      if (!x) return;
+      if (l.lost) x.lost.push(l); else if (isOut(l)) x.out.push(l); else x.returned++;
+    });
+    return months;
+  }
   /** A borrowed item that won't come back: the loan is closed as lost (its mobile number is kept, to trace it), and
    *  the item has one copy fewer – the last copy lost takes the item out of the library (kept for the reports). */
   function lose(loan, b, today, loans) {
@@ -490,6 +505,6 @@ var Library = (function () {
   }
 
   return { intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
-    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
+    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

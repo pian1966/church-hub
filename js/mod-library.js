@@ -183,13 +183,55 @@
       rows.map(function (r) { return '<tr><td><code>' + esc(r[0]).replace(/\n/g, '<br>') + '</code></td><td class="lib-doc">' + L.policyHtml(r[1] || r[0]) + '</td></tr>'; }).join('') +
       '</tbody></table></details>';
   }
+  /** Borrowing over time: the last 12 months, each bar split into still out, lost and returned. Tap a month to list
+   *  what is still out or lost from it. The two colours are fixed (told apart by colour-blind readers too). */
+  var OUT_COLOUR = '#E8590C', LOST_COLOUR = '#7C5CD6', timeMonths = [];
+  function monthName(key) { return I18n.mon()[+key.slice(5) - 1] + ' ' + key.slice(0, 4); }
+  function lentIn(x) { return x.returned + x.out.length + x.lost.length; }
+  function timelineDialog() {
+    var months = timeMonths = L.byMonth(loans(), H.today());
+    var max = Math.max.apply(null, months.map(lentIn).concat(1));
+    function sum(f) { return months.reduce(function (a, x) { return a + f(x); }, 0); }
+    var busiest = months.filter(function (x) { return lentIn(x) === max; })[0];
+    function slice(n, colour) { return n ? '<span style="display:block;height:' + Math.max(3, n / max * 160) + 'px;background:' + colour + '"></span>' : ''; }
+    var cols = months.map(function (x, i) {
+      var words = T('{month}: {n} lent, {out} still out, {lost} lost', { month: monthName(x.month), n: lentIn(x), out: x.out.length, lost: x.lost.length });
+      return '<button type="button" class="lib-month" data-act="library:month" data-k="' + x.month + '" aria-pressed="false" aria-label="' + esc(words) + '" title="' + esc(words) + '">' +
+        '<span class="lib-bar"><small>' + lentIn(x) + '</small><span class="lib-stack">' + slice(x.returned, 'var(--line-strong)') + slice(x.lost.length, LOST_COLOUR) + slice(x.out.length, OUT_COLOUR) + '</span></span>' +
+        '<small class="muted lib-mname">' + esc(I18n.mon()[+x.month.slice(5) - 1]) + '<br>' + (i === 0 || x.month.slice(5) === '01' ? x.month.slice(0, 4) : '&nbsp;') + '</small>' +
+        '<small style="color:var(--ink)">' + (x.out.length || '–') + '</small><small style="color:var(--ink)">' + (x.lost.length || '–') + '</small></button>';
+    }).join('');
+    function key(colour, label) { return '<span><i style="background:' + colour + '"></i>' + T(label) + '</span>'; }
+    H.modal(H.dialogHead(T('Borrowing over time'), T('Last 12 months')) + '<div class="dlg-body">' +
+      '<p style="margin-top:0"><b>' + esc(TN('{n} loan', '{n} loans', sum(lentIn))) + '</b> · ' + esc(T('{n} still out', { n: sum(function (x) { return x.out.length; }) })) + ' · ' +
+        esc(T('{n} lost', { n: sum(function (x) { return x.lost.length; }) })) + (sum(lentIn) ? ' · ' + esc(T('Busiest month: {month}', { month: monthName(busiest.month) })) : '') + '</p>' +
+      '<div class="small lib-key">' + key(OUT_COLOUR, 'Still out') + key(LOST_COLOUR, 'Lost') + key('var(--line-strong)', 'Returned') + '</div>' +
+      '<div class="lib-months">' + cols + '</div>' +
+      '<p class="hint">' + T('The two rows of numbers under the months are the items still out and lost. Tap a month to list them.') + '</p>' +
+      '<div id="lib-month-list" aria-live="polite"></div>' +
+      '<p class="hint">' + T('Counts every item lent, by the date it was borrowed. Returned loans are removed after a year.') + '</p></div>', T('Borrowing over time'));
+  }
+  function monthList(key) {
+    var x = timeMonths.filter(function (m) { return m.month === key; })[0], box = document.getElementById('lib-month-list');
+    if (!x || !box) return;
+    [].forEach.call(document.querySelectorAll('.lib-month'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === key)); });
+    function rows(list, colour, label) {
+      return list.slice().sort(function (a, b) { return String(a.out).localeCompare(String(b.out)); }).map(function (l) {
+        return '<div class="item lib-month-item" style="border-left:4px solid ' + colour + ';padding-left:10px"><span class="grow"><span data-own-words>' + esc(l.title) + '</span> <span class="tag">' + T(label) + '</span><small>' + who(l) + ' · ' + esc(H.fmt(l.out, true)) + '</small></span></div>';
+      }).join('');
+    }
+    box.innerHTML = '<h3 style="margin-bottom:6px">' + esc(monthName(key)) + '</h3>' +
+      (x.out.length || x.lost.length ? '<div class="list">' + rows(x.out, OUT_COLOUR, 'Still out') + rows(x.lost, LOST_COLOUR, 'Lost') + '</div>' : '<p class="muted">' + T('Nothing from this month is still out or lost.') + '</p>');
+    box.scrollIntoView({ block: 'nearest' });
+  }
+
   /** The page's title and buttons, the same on every tab. */
   function pageHead() {
     var edit = librarian();
     // Header: one main button ("Add to the library"); the occasional tasks wait in a More menu, so the books come first
     // The librarians' own jobs are in Librarian tools; More keeps what is for the library as a whole (who the librarians are, the policy)
     var policyActions = policyPanel(), tools = edit ? [
-      '<button data-act="library:import">' + T('Import a list') + '</button>', '<button data-act="library:report">' + T('Reports') + '</button>',
+      '<button data-act="library:import">' + T('Import a list') + '</button>', '<button data-act="library:report">' + T('Reports') + '</button>', '<button data-act="library:timeline">' + T('Borrowing over time') + '</button>',
       '<button data-act="library:duplicates">' + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + T('Check author names') + '</button>',
       '<button data-act="library:coversmissing">' + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + T('Find covers for all books') + '</button>',
       '<button data-act="library:coversselectmissing">' + T('Select books missing covers') + '</button>']
@@ -1425,6 +1467,8 @@
         next();
       },
       report: function () { if (librarian()) reportDialog(); },
+      timeline: function () { if (librarian()) timelineDialog(); },
+      month: function (el) { if (librarian()) monthList(el.dataset.k); },
       reportgo: function () { if (!librarian()) return; readDates(); reportDialog(); },
       reporttab: function (el) {
         if (!librarian() || ['onLoan', 'returned', 'lost', 'acquired', 'removed', 'duplicates'].indexOf(el.dataset.tab) < 0) return;

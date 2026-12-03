@@ -54,7 +54,7 @@ var Hub = (function () {
   function attendeeCan(x) { return !attendee() || Msg.attendeeCan(Store.settings()).indexOf(x) >= 0; }
   /** Really an Administrator (also while viewing as someone else), so "View as" is offered. */
   function realAdmin() { return !!user && (Store.isLive() ? (Store.live.session() || {}).role === 'admin' : (Store.get('people', user.id) || user).appRole === 'admin'); }
-  var VIEW_AS = ['pastor', 'rosters', 'kids', 'carer', 'member', 'attendee'], switching = null;   // carer: a Member who leads a care group; attendee: Basic access, not a Church Partner
+  var VIEW_AS = ['pastor', 'rosters', 'kids', 'carer', 'librarian', 'member', 'attendee'], switching = null;   // carer: a Member who leads a care group; librarian: a Member named a librarian (Administrators, Library switched on); attendee: Basic access, not a Church Partner
   /** Really the Senior Pastor (Rector), also while viewing as someone else: they may use "View as" for the roles below theirs. */
   function realRector() {
     if (!user) return false;
@@ -66,14 +66,15 @@ var Hub = (function () {
   function canViewAs() { return !!viewHome(); }
   /** "View as" is offered online (and while already viewing, so the way back stays): it needs the internet to load the other role's information. */
   function viewAsOffered() { return canViewAs() && (!!Store.preview() || !Store.offline()); }
-  function viewChoices() { return viewHome() === 'admin' ? VIEW_AS : VIEW_AS.filter(function (r) { return r !== 'pastor'; }); }
+  function viewChoices() { var lib = libraryOn(); return VIEW_AS.filter(function (r) { return r === 'librarian' ? lib && viewHome() === 'admin' : r !== 'pastor' || viewHome() === 'admin'; }); }
+  function libraryOn() { var m = moduleById('library'); return !!m && ((Store.settings() || {}).modules || {}).library === true; }
   /** "Back to Administrator", or for the Rector "Back to Senior Pastor" (the church's own word, e.g. Rector). */
   function backLabel() {
     if (viewHome() === 'admin') return T('Back to Administrator');
     return T('Back to {role}', { role: personRole(Object.assign({}, Store.get('people', user.id) || user, { appRole: 'pastor', active: true })) });
   }
-  function viewLabel(r) { return r === 'carer' ? T('Carer') + ' (' + roleLabel('member') + ')' : r === 'member' ? partnerAccess() : r === 'attendee' ? T('Attendee') + ' (' + roleLabel('member') + ')' : roleLabel(r); }
-  function viewingAs() { var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : viewLabel(Store.preview() || myRole()); }
+  function viewLabel(r) { return r === 'carer' ? T('Carer') + ' (' + roleLabel('member') + ')' : r === 'librarian' ? T('Librarian') + ' (' + roleLabel('member') + ')' : r === 'member' ? partnerAccess() : r === 'attendee' ? T('Attendee') + ' (' + roleLabel('member') + ')' : roleLabel(r); }
+  function viewingAs() { var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : Store.previewLibrarian() ? viewLabel('librarian') : viewLabel(Store.preview() || myRole()); }
   /** What Pastors can do (Settings → What Pastors can do): the ticks and what each allows are in js/access.js (ABILITIES).
    *  The database rules check the same ticks (may('…') in firestore.rules), copied onto each Pastor's access-list entry. */
   var TX = function (x) { return x; };   // a text kept in a list, translated where it is shown (the language test checks it)
@@ -584,7 +585,7 @@ var Hub = (function () {
   function homeTags() {
     var tags = ['everyone', myRole()], me = Store.get('people', user.id) || user;
     if (can('people.basic') || can('people.view') || can('*')) tags.push('staffwork');
-    if (typeof Library !== 'undefined' && Library.isLibrarian(Store.settings(), user.id, can('*')) && (can('*') || !Store.preview())) tags.push('librarian');
+    if (Store.previewLibrarian() || typeof Library !== 'undefined' && Library.isLibrarian(Store.settings(), user.id, can('*')) && (can('*') || !Store.preview())) tags.push('librarian');
     if (Store.previewCare() || (!Store.preview() && typeof Care !== 'undefined' && Store.list('careGroups').some(function (g) { return Care.isLeader(g, user.id); }))) tags.push('carer');
     if (!Store.preview() && typeof Care !== 'undefined' && Store.list('lifeGroups').some(function (g) { return Care.isLeader(g, user.id); })) tags.push('lifelead');
     if (!Store.preview() && isSenior(me)) tags.push('senior');
@@ -1341,7 +1342,7 @@ var Hub = (function () {
     /** "View as": an Administrator sees Church & Trellis the way a Pastor, Roster coordinator, Children's ministry or a Member would. */
     viewaspick: function () {
       var home = viewHome(); if (!home) return;
-      var cur = Store.previewCare() ? 'carer' : Store.preview() || home;
+      var cur = Store.previewCare() ? 'carer' : Store.previewLibrarian() ? 'librarian' : Store.preview() || home;
       modal(dialogHead(T('View as another role'), T('See what other people see when they sign in')) + '<div class="dlg-body"><p class="muted" style="margin-top:0">' + T('You stay signed in as yourself, but Church & Trellis shows only what that role may see.') + ' ' +
         T('Nothing you do is saved while you’re viewing. Pastoral and medical notes stay hidden – only Pastors and Children’s ministry may see those.') + '</p><div class="viewas-pick">' +
         [home].concat(viewChoices()).map(function (r) {
@@ -1358,14 +1359,14 @@ var Hub = (function () {
           gs.map(function (x) { return '<button class="btn" data-act="hub:viewas" data-r="carer" data-g="' + esc(x.id) + '">' + esc(x.name) + ' <span class="muted small">(' + (x.memberIds || []).length + ')</span></button>'; }).join('') + '</div></div>', T('View as a carer'));
         return;
       }
-      var role = r === 'carer' ? 'member' : r;
-      if (role === Store.preview() && g === Store.previewCare()) { closeModal(); return; }
+      var role = r === 'carer' || r === 'librarian' ? 'member' : r, lib = r === 'librarian';
+      if (role === Store.preview() && g === Store.previewCare() && lib === Store.previewLibrarian()) { closeModal(); return; }
       closeModal();
       var label = r === 'carer' ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : viewLabel(r);
       var after = function () { location.hash = r === 'carer' ? '#/me' : '#/home'; render(); toast(r ? T('Viewing as {role} – nothing is saved', { role: label }) : backLabel()); };
-      if (!Store.isLive()) { Store.preview(role, g); after(); return; }
+      if (!Store.isLive()) { Store.preview(role, g, lib); after(); return; }
       busy(r ? T('Loading what {role} sees…', { role: label }) : backLabel() + '…', function () {
-        return new Promise(function (done) { switching = done; Store.preview(role, g); });
+        return new Promise(function (done) { switching = done; Store.preview(role, g, lib); });
       }).then(after);
     },
     stay: function () { closeModal(); try { history.pushState({ hubTop: 1 }, ''); } catch (e) {} },

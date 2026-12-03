@@ -810,6 +810,31 @@ module.exports = async function (ctx) {
   check(!(await reviewer.text()).includes('Please review who is still a librarian'), 'the review reminder is cleared after confirmation');
   await finish(reviewer);
 
+  console.log('View as a librarian (Administrator):');
+  const vaSeed = on(seedDocs());
+  vaSeed['settings/church'].librarianIds = ['p17'];
+  vaSeed['books/vaB'] = { kind: 'Book', title: 'Viewed Book', author: 'A Writer', copies: 1, out: 1 };
+  vaSeed['loans/vaL'] = { bookId: 'vaB', title: 'Viewed Book', personId: 'p14', name: 'Tim Jacobs', visitor: false, out: '2026-11-01', due: '2026-11-22', back: '', note: '' };
+  vaSeed['libraryChecks/summary'] = { checkedAt: new Date().toISOString(), duplicateCount: 2, authorCount: 1, duplicates: ['A · B'], authors: ['C Lewis · C. Lewis'] };
+  const va = await session('linda.pillay@example.com', vaSeed); await va.go('home');
+  await click(va, '[data-act="hub:viewaspick"]');
+  check(await va.page.$$eval('[data-act="hub:viewas"]', b => b.map(x => x.dataset.r).includes('librarian')), 'with the Library switched on, an Administrator can view as a librarian');
+  await click(va, '[data-act="hub:viewas"][data-r="librarian"]'); await va.page.waitForSelector('.viewas'); await va.settle(); await va.page.waitForTimeout(400);
+  check((await va.page.textContent('.viewas')).includes('Librarian') && await va.page.evaluate(() => Store.previewLibrarian() && !Hub.can('*') && Store.preview() === 'member'),
+    'the bar says Viewing as Librarian, with Church Partner access and no Administrator rights');
+  check(/2 possible duplicates/.test(await va.page.textContent('#lib-checks').catch(() => '')), 'Home shows the Library checks card a librarian sees');
+  check(await va.page.evaluate(() => Store.list('loans').some(l => l.id === 'vaL')), 'every loan is loaded, as for a librarian');
+  await va.go('library/all');
+  check((await va.text()).includes('Librarian tools'), 'the Library shows Librarian tools');
+  await va.page.evaluate(() => Store.put('books', { id: 'vaNew', kind: 'Book', title: 'Not saved', copies: 1, out: 0 }, 'x')); await va.settle();
+  docs = await va.docsNow();
+  check(!docs['books/vaNew'], 'nothing is saved while viewing as a librarian');
+  await click(va, '.viewas [data-act="hub:viewas"][data-r="admin"]'); await va.page.waitForSelector('.viewas', { state: 'detached' }); await va.settle();
+  docs = await va.docsNow();
+  check(await va.page.evaluate(() => !Store.previewLibrarian() && Hub.can('*')) &&
+    Object.values(docs).some(d => d.action && /Started viewing Church & Trellis as librarian/.test(d.action)), 'back to Administrator, and the viewing is in the audit log');
+  await finish(va);
+
   console.log('Terms of office, roles, co-opted members, messages to the Council and library reminders:');
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const yearsAgo = (y, plusDays) => { const d = new Date(); d.setFullYear(d.getFullYear() - y); d.setDate(d.getDate() + plusDays); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };

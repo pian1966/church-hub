@@ -85,10 +85,10 @@ they open Church & Trellis. Medical notes always stay with Children's ministry.
 
 ## How do I see Church & Trellis as another role sees it?
 For: Administrators, the Senior Pastor
-Also asked: View as a member. Test what a roster coordinator sees.
+Also asked: View as a member. Test what a roster coordinator sees. View as a librarian.
 
 Tap the eye next to your name (on a phone, **More**) → **View as…** and choose a role, or **View as a carer** to see a care
-group the way its carer does. You stay signed in as yourself, but see only what that role may see, and nothing can be saved.
+group the way its carer does. When the Library is switched on, Administrators can also choose **Librarian (Church Partner access)**. You stay signed in as yourself, but see only what that role may see, and nothing can be saved.
 Tap **Back to Administrator** to stop.
 
 ## How do I set up services and venues?

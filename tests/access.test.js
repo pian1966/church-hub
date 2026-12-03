@@ -4,6 +4,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const A = require('../js/access.js');
+const appIds = fs.readdirSync(path.join(__dirname, '../js')).filter(f => /^mod-.*\.js$/.test(f)).map(f => path.join(__dirname, '../js', f))
+  .reduce((out, f) => out.concat((fs.readFileSync(f, 'utf8').match(/register\(\{\s*id: '[a-z]+'/g) || []).map(m => m.split("'")[1])), ['people']);
 let fails = 0;
 function ok(c, what) { if (!c) { fails++; console.log('  ✗ ' + what); } else console.log('  ✓ ' + what); }
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -11,6 +13,9 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 console.log('Kinds of access');
 ok(A.ROLE_IDS.every(r => A.ROLES[r]) && A.ROLES.none && A.ROLES.admin.perms[0] === '*', 'every role has its entry');
 ok(Object.keys(A.ROLES).every(r => A.ROLES[r].label && A.ROLES[r].can), 'each with a label and a line saying what it can do');
+const placed = A.MENU.reduce((out, b) => out.concat(b.apps), []);
+ok(appIds.length > 20 && appIds.concat(A.apps().map(a => a[0])).every(id => placed.includes(id)), 'every app has its place in the menu order (Access.MENU)');
+ok(A.MENU[0].apps.join() === 'me' && new Set(placed).size === placed.length, 'Me comes first, and no app is listed twice');
 ok(A.RESTRICTED.join() === 'medical,notes', 'medical and pastoral notes stay restricted (not even Administrators)');
 ok(A.kindOf('member', false) === 'partner' && A.kindOf('member', true) === 'attendee' && A.kindOf('pastor') === 'pastor' && A.kindOf('carer', false) === 'partner',
   'Basic access is a Church Partner or an attendee; "View as Carer" counts as Basic access');

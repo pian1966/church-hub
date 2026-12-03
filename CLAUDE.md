@@ -76,6 +76,8 @@ Choosing an AI for a task: `docs/architecture/MODELS.md` (which tier does what).
 A session should say which tier it is running at, and stop and ask if the task's tier is stronger than the session's.
 
 ## Rules
+- **App order** (left menu, Home, Settings → Apps) is `Access.MENU` in `js/access.js`: Me first, then by theme. Put a new app under the
+  heading it belongs to, and confirm its place with the church before coding it.
 - New features are modules (`js/mod-*.js`) registered with `Hub.register`; a big module can be split like People
   (`js/people/*.js` share helpers through `PeopleParts`; add a new file to `index.html` before `js/mod-people.js`).
   Data goes through `Store` only, never localStorage directly.

@@ -14,7 +14,7 @@ a file, tap **Open** (a PDF or picture) or **Download**.
 ## How do I add or change the library's policy?
 For: Librarians, the Senior Pastor
 
-On **Library**, tap **Add the policy** (or **Edit** under **Library policy**). Paste the words in, or tap **Choose a file**
+On **Library**, tap **Add the policy** (or **Edit library policy** under **More**). Paste the words in, or tap **Choose a file**
 to attach a PDF, a Word document or a picture (at most 600 KB). A plain text file is put straight into the box. Everyone
 who signs in can read it.
 
@@ -55,8 +55,8 @@ in the author, a **Category** and **Subcategory** (for example Christian Living,
 shelf. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
-Use **Find duplicates** (under **More**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Tap **Same book** to confirm a pair: if their category or subcategory don't match, you can put them right. Use **Make the details match** to give both the same title, author and other details, or ignore
-a false match; copies and loan records stay separate. Each item also has **View / Info** for a Google Books preview and
+Librarians see a **Library checks** card on Home that says how many possible duplicates and author names spelt more than one way were found; it is kept up to date by itself, about once a week and after a new item is added. Tap a line to open it.
+Use **Find duplicates** (under **Librarian tools**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Point at a button to see what it does. **Same book** combines the two into one item: the one with more details is kept, the copies are added together, any loans move across, and the other leaves the library but stays in the reports. **Make the details match** gives both the same title, author and other details but keeps them as two items. **Ignore this suggestion** hides a false match. The **Reports** also have a **Duplicates** tab, and every report shows each item's author, category, subcategory, ISBN and shelf as well as its title. Each item also has **View / Info** for a Google Books preview and
 direct search links.
 
 ## Can I search for someone who borrowed a book?
@@ -81,8 +81,8 @@ Also asked: Upload books from a spreadsheet. Bring in a book list. CSV.
 Save the list from Excel or Google Sheets as **CSV**. The first row must hold the headings, one of them **Title**; any of
 **Author**, **Type** (book, DVD, CD…), **Category**, **Subcategory**, **Copies**, **Shelf**, **ISBN**, **Date acquired**, **How acquired**
 (bought or donated), **Donated by** and **Note** are used too. On **Library**, tap **Import a list** and choose the file.
-Church & Trellis shows how many items it will add, and leaves out rows without a title and items already in the library (the same
-ISBN, or the same title and author). Tap **Import**. You can change any item afterwards with the pencil.
+A list you have imported before can be imported again: Church & Trellis shows how many items it will add, leaves out rows without a title and items already in the library (the same
+ISBN, or the same title and author), and fills in details an item was missing (such as a subcategory or ISBN) without changing anything already filled in. Tap **Import**. You can change any item afterwards with the pencil.
 
 ## What if an item is lost, damaged or given away?
 For: Librarians
@@ -118,7 +118,7 @@ list to add or remove people.
 For: Librarians
 Also asked: The same author appears twice. Surname and first name swapped.
 
-On **Library**, tap **More**, then **Check author names**. Tap the right spelling to use it on all those items, or **Different people** if they are not the same author.
+On **Library**, tap **Librarian tools**, then **Check author names**. Every spelling is listed with the titles that use it, so you can see which books are affected. Tap the right spelling to use it on all those items, or **Different people** if they are not the same author. Church & Trellis also checks by itself and tells you on Home when there is something to look at.
 
 ## How do book summaries work?
 For: Librarians

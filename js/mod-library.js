@@ -155,7 +155,7 @@
     return (p.text ? '<button class="btn small" data-act="library:policyread">' + T('Library policy') + '</button>' : '') +
       (p.name && p.data && viewable(p.type) ? '<button class="btn small" data-act="library:policyopen">' + esc(T('Open {name}', { name: p.name })) + '</button>' : '') +
       (p.name && p.data ? '<button class="btn small" data-act="library:policyfile">' + H.icon(H.ICON.download || H.ICON.check, 16) + esc(T('Download {name}', { name: p.name })) + '</button>' : '') +
-      (edit ? '<button class="btn small" data-act="library:policy">' + H.icon(PEN, 16) + T('Edit') + '</button>' : '');
+      (edit ? '<button class="btn small" data-act="library:policy">' + H.icon(PEN, 16) + T('Edit library policy') + '</button>' : '');
   }
   function libraryOn() { return H.isOn('library'); }
   /** What this person has borrowed (waiting for approval too). */
@@ -186,15 +186,17 @@
   function pageHead() {
     var edit = librarian();
     // Header: one main button ("Add to the library"); the occasional tasks wait in a More menu, so the books come first
-    var policyActions = policyPanel(), more = (edit ? [
+    // The librarians' own jobs are in Librarian tools; More keeps what is for the library as a whole (who the librarians are, the policy)
+    var policyActions = policyPanel(), tools = edit ? [
       '<button data-act="library:import">' + T('Import a list') + '</button>', '<button data-act="library:report">' + T('Reports') + '</button>',
       '<button data-act="library:duplicates">' + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + T('Check author names') + '</button>',
       '<button data-act="library:coversmissing">' + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + T('Find covers for all books') + '</button>',
       '<button data-act="library:coversselectmissing">' + T('Select books missing covers') + '</button>']
-      .concat(S.aiReady() ? ['<button data-act="library:summaries">' + T('Write missing summaries') + '</button>'] : []) : [])
-      .concat(chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : []);
+      .concat(S.aiReady() ? ['<button data-act="library:summaries">' + T('Write missing summaries') + '</button>'] : []) : [],
+      more = (chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : []);
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
       (edit || more.length ? '<div class="btns">' + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
+        (tools.length ? H.menu(T('Librarian tools'), tools) : '') +
         // Members only have the policy: a plain button rather than a menu with one thing in it
         (edit || chooses() ? (more.length ? H.menu(T('More'), more) : '') : policyActions) + '</div>' : '') + '</div>';
   }
@@ -632,14 +634,21 @@
   }
 
   function authorsFound() { return L.authorVariants(S.list('books'), S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; })); }
+  /** The titles of the books that use one spelling of an author's name: the first 8, the rest folded under "+n more". */
+  function titleList(titles) {
+    var li = function (t) { return '<li data-own-words>' + esc(t) + '</li>'; };
+    return '<ul class="lib-author-titles small">' + titles.slice(0, 8).map(li).join('') + '</ul>' +
+      (titles.length > 8 ? '<details class="small"><summary>' + esc(T('+{n} more', { n: titles.length - 8 })) + '</summary><ul class="lib-author-titles">' + titles.slice(8).map(li).join('') + '</ul></details>' : '');
+  }
   function authorsDialog() {
     if (!librarian()) return;
     var rows = authorsFound().map(function (g) {
-      return '<div class="lib-duplicate-pair"><p>' + T('Which spelling is right?') + '</p><div class="btns">' + g.names.map(function (n) {
-        return '<button class="btn small" data-act="library:authoruse" data-key="' + esc(g.key) + '" data-name="' + esc(n.name) + '" data-own-words>' + esc(n.name + ' (' + n.count + ')') + '</button>'; }).join('') +
-        '<button class="btn small ghost" data-act="library:authorignore" data-key="' + esc(g.key) + '">' + T('Different people') + '</button></div></div>';
+      // every spelling found (two, three, four…) with the titles using it, so the right one can be chosen knowing which books it is on
+      return '<div class="lib-author-group"><p>' + T('Which spelling is right?') + '</p>' + g.names.map(function (n) {
+        return '<div class="lib-author-name"><button class="btn small" data-act="library:authoruse" data-key="' + esc(g.key) + '" data-name="' + esc(n.name) + '" data-own-words>' + esc(n.name + ' (' + n.count + ')') + '</button>' + titleList(n.titles || []) + '</div>'; }).join('') +
+        '<div class="btns"><button class="btn small ghost" data-act="library:authorignore" data-key="' + esc(g.key) + '">' + T('Different people') + '</button></div></div>';
     }).join('');
-    H.modal(H.dialogHead(T('Check author names'), T('Names that look like one author written in different ways. Tap the right spelling to use it on all their items.')) +
+    H.modal(H.dialogHead(T('Check author names'), T('Names that look like one author written in different ways. The titles under each spelling show which books use it. Tap the right spelling to use it on all their items.')) +
       '<div class="dlg-body"><div class="lib-duplicate-list">' + (rows || '<p class="empty">' + T('No author names to check.') + '</p>') + '</div></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Check author names'), true);
   }
@@ -712,8 +721,6 @@
   function duplicateDialog() {
     if (!librarian()) return;
     var ignored = S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; });
-    // A pair confirmed as the same book stays away while both are filed alike, and comes back if they differ
-    function confirmed(pair) { return ignored.indexOf('same:' + pair.key) >= 0; }
     var pairs = openPairs();
     var rows = pairs.map(function (pair) {
       function details(book) {
@@ -726,13 +733,35 @@
       return '<div class="lib-duplicate-pair">' + details(a) + details(b) +
         (a.author && b.author && !L.sameAuthor(a.author, b.author) ? '<p class="note">' + T('The authors differ.') + '</p>' : '') +
         (L.filedAlike(a, b) ? '' : '<p class="note bad">' + T('Category or subcategory don’t match.') + '</p>') +
-        '<div class="btns"><button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Make the details match') + '</button>' +
-        (confirmed(pair) ? '' : '<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>') +
-        '<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button></div></div>';
+        '<div class="btns">' + btnTip('<button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Make the details match') + '</button>',
+          T('Makes the details (title, author, category…) the same on both items. They stay two separate items, each with its own copies and loans, and this pair won’t be suggested again.')) +
+        btnTip('<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>',
+          T('These are the same book. Combines them into one item: keeps the one with more details, adds the copies together and moves any loans across. The other one leaves the library but stays in the reports.')) +
+        btnTip('<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button>',
+          T('These are different items. This pair won’t be suggested again.')) + '</div></div>';
     }).join('');
-    H.modal(H.dialogHead(T('Suggested Duplicates'), T('These pairs may be the same book. Making the details match changes only the title, author and other details; copies and loans stay separate.')) +
+    H.modal(H.dialogHead(T('Suggested Duplicates'), T('These pairs may be the same book. “Same book” combines the two into one item; “Make the details match” keeps them as two items.')) +
       '<div class="dlg-body"><div class="lib-duplicate-list">' + (rows || '<p class="empty">' + T('No possible duplicates were found.') + '</p>') + '</div></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Suggested Duplicates'), true);
+  }
+  /** A button with its explanation beside it (the "i" tip), and as its hover text. */
+  function btnTip(button, text) { return '<span class="lib-btn-tip">' + button.replace('<button ', '<button title="' + esc(text) + '" ') + H.tip(text) + '</span>'; }
+  var MERGE_FIELDS = [['author', 'Author'], ['cat', 'Category'], ['subcat', 'Subcategory'], ['isbn', 'ISBN'], ['shelf', 'Shelf'], ['how', 'How it was acquired'], ['from', 'From (the donor or the shop)'], ['note', 'Note'], ['acquired', 'Date acquired'], ['summary', 'Summary']];
+  /** "Same book": what combining the two would do, to be confirmed before anything changes. */
+  function mergeDialog(key) {
+    if (!librarian()) return;
+    var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === key; })[0];
+    if (!pair) { duplicateDialog(); return; }
+    var m = L.merge(pair.first, pair.second, loans(), H.today()), was = m.keep.id === pair.first.id ? pair.first : pair.second;
+    var filled = MERGE_FIELDS.filter(function (f) { return String(m.keep[f[0]] || '').trim() && !String(was[f[0]] || '').trim(); }).map(function (f) { return T(f[1]); });
+    var line = [m.keep.author, [m.keep.cat, m.keep.subcat].filter(Boolean).join(' › ')].filter(Boolean).join(' · ');
+    H.modal(H.dialogHead(T('Combine into one item'), m.keep.title) + '<div class="dlg-body lib-merge">' +
+      '<p>' + T('Keeps “{title}”, the one with more details.', { title: '<b data-own-words>' + esc(m.keep.title) + '</b>' }) + (line ? '<br><span class="muted" data-own-words>' + esc(line) + '</span>' : '') + '</p><ul>' +
+      '<li>' + esc(TN('{n} copy in all (the two added together)', '{n} copies in all (the two added together)', m.keep.copies)) + '</li>' +
+      '<li>' + esc(m.moved ? TN('{n} loan moves to it', '{n} loans move to it', m.moved) : T('There are no loans to move.')) + '</li>' +
+      (filled.length ? '<li>' + esc(T('Filled in from the other item: {what}', { what: filled.join(', ') })) + '</li>' : '') +
+      '<li>' + esc(T('The other item is taken out of the library. It stays in the reports and can be put back.')) + '</li></ul></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatemerge" data-key="' + esc(key) + '">' + T('Combine into one item') + '</button></div>', T('Combine into one item'));
   }
   function duplicateEditDialog(key) {
     if (!librarian()) return;
@@ -994,7 +1023,7 @@
   var importDraft = null;
   function importDialog() {
     importDraft = null;
-    H.modal(H.dialogHead(T('Import a list'), T('A spreadsheet saved as CSV, with a heading on each column: Title (needed), and any of Author, Type, Category, Subcategory, Copies, Shelf, ISBN, Date acquired, How acquired, Donated by, Note.')) + '<div class="dlg-body">' +
+    H.modal(H.dialogHead(T('Import a list'), T('A spreadsheet saved as CSV, with a heading on each column: Title (needed), and any of Author, Type, Category, Subcategory, Copies, Shelf, ISBN, Date acquired, How acquired, Donated by, Note. A list you have imported before can be imported again: only new items are added, and details an item was missing (such as a subcategory or ISBN) are filled in. Nothing already filled in is changed.')) + '<div class="dlg-body">' +
       '<div class="btns"><label class="btn">' + T('Choose a file') + '<input id="lib-csv" type="file" accept=".csv,text/csv,text/plain" hidden></label><span id="lib-csv-name" class="muted small"></span></div>' +
       '<div id="lib-csv-plan" class="note" hidden></div><p id="lib-csv-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" id="lib-csv-go" data-act="library:importgo" disabled>' + T('Import') + '</button></div>', T('Import a list'));
@@ -1007,32 +1036,70 @@
         err.hidden = true; box.hidden = true; go.disabled = true; importDraft = null;
         if (plan.error) { err.textContent = T('Church & Trellis couldn’t find a Title column. The first row must hold the headings, one of them Title.'); err.hidden = false; return; }
         importDraft = plan;
+        var labels = {}; MERGE_FIELDS.forEach(function (f) { labels[f[0]] = T(f[1]); });
+        var counts = Object.keys(plan.fills).map(function (k) { return labels[k] + ' × ' + plan.fills[k]; }).join(', ');
         box.innerHTML = '<b>' + esc(TN('{n} new item will be added', '{n} new items will be added', plan.add.length)) + '</b>' +
-          (plan.dup ? '<br>' + esc(TN('{n} is already in the library and will be left out', '{n} are already in the library and will be left out', plan.dup)) : '') +
+          (plan.fill.length ? '<br><b>' + esc(TN('{n} item already in the library gets details it was missing', '{n} items already in the library get details they were missing', plan.fill.length)) + '</b><br><span class="small">' + esc(T('Details added: {list}', { list: counts })) + '</span>' +
+            '<details class="small"><summary>' + esc(T('See what will be added')) + '</summary><ul>' + plan.fill.map(function (f) { return '<li data-own-words>' + esc(f.title) + ' – ' + esc(f.changes.map(function (k) { return labels[k]; }).join(', ')) + '</li>'; }).join('') + '</ul></details>' : '') +
+          (plan.complete ? '<br>' + esc(TN('{n} is already in the library, complete, and will be left out', '{n} are already in the library, complete, and will be left out', plan.complete)) : '') +
           (plan.noTitle ? '<br>' + esc(TN('{n} row has no title and will be left out', '{n} rows have no title and will be left out', plan.noTitle)) : '') +
           (plan.add.length ? '<ul class="small">' + plan.add.slice(0, 5).map(function (b) { return '<li data-own-words>' + esc(b.title + (b.author ? ' – ' + b.author : '') + (b.kind !== 'Book' ? ' (' + T(b.kind) + ')' : '')) + '</li>'; }).join('') + (plan.add.length > 5 ? '<li>…</li>' : '') + '</ul>' : '');
-        box.hidden = false; go.disabled = !plan.add.length;
+        box.hidden = false; go.disabled = !plan.add.length && !plan.fill.length;
       });
     });
   }
+  /* ---------- Library checks: possible duplicates and author names, worked out on this phone from the books the Library has open
+   * and saved as one small note (libraryChecks/summary) that Home reads – so Home never fetches the books. Run when the Library
+   * is shown after anything changed (an item added, edited, imported, combined, a suggestion dismissed…) and when the note is a week old. ---------- */
+  var checkTimer = null;
+  function runChecks() {
+    checkTimer = null;
+    if (!libraryOn() || !librarian() || S.preview() || S.offline() || !S.needed('books')) return;
+    var note = S.get('libraryChecks', 'summary'), fresh = L.checkSummary(S.list('books'), ignoredPairs(), new Date().toISOString());
+    if (note && L.sameChecks(note, fresh) && !L.checksStale(note)) return;   // nothing changed, and checked this week: nothing to save
+    S.put('libraryChecks', Object.assign({ id: 'summary' }, fresh));
+  }
+  function runChecksSoon() { if (checkTimer) clearTimeout(checkTimer); checkTimer = setTimeout(runChecks, 1500); }
+  /** Home's card for librarians: what the last check found, with a tap to the right screen. Reads only the note. */
+  function checksCard() {
+    if (!libraryOn() || !librarian()) return '';
+    var note = S.get('libraryChecks', 'summary'); if (!note) return '';
+    var dups = note.duplicateCount || 0, authors = note.authorCount || 0, when = note.checkedAt ? H.fmt(String(note.checkedAt).slice(0, 10), true) : '';
+    var rows = (dups ? '<li><a href="#/library/all" data-act="library:openchecks" data-w="duplicates"><span class="dot" style="--c:#2F7A78"></span><span class="grow">' + esc(TN('{n} possible duplicate', '{n} possible duplicates', dups)) + '<small data-own-words>' + esc((note.duplicates || []).slice(0, 2).join('; ')) + '</small></span></a></li>' : '') +
+      (authors ? '<li><a href="#/library/all" data-act="library:openchecks" data-w="authors"><span class="dot" style="--c:#2F7A78"></span><span class="grow">' + esc(TN('{n} author spelt more than one way', '{n} authors spelt more than one way', authors)) + '<small data-own-words>' + esc((note.authors || []).slice(0, 2).join('; ')) + '</small></span></a></li>' : '');
+    return '<section class="panel lib-checks" id="lib-checks"><h2>' + T('Library checks') + '</h2>' +
+      (rows ? '<ul class="todo">' + rows + '</ul>' : '<p class="empty" style="margin:0">' + T('All tidy – no possible duplicates or author names to look at.') + '</p>') +
+      '<p class="hint" style="margin:8px 0 0">' + (when ? esc(T('Last checked {date}', { date: when })) + ' · ' : '') + T('Only librarians see this.') + '</p></section>';
+  }
+  var openAfter = '';   // a screen to open once the books have arrived (from Home's Library checks card)
+
   /* ---------- reports ---------- */
   var repFrom = '', repTo = '', reportTab = 'onLoan', reportFilter = '';
   function reportDialog() {
     var today = H.today(); repFrom = repFrom || today.slice(0, 4) + '-01-01'; repTo = repTo || today;
-    var rep = L.report(S.list('books'), loans(), repFrom, repTo);
-    var t = function (x) { return '<b data-own-words>' + esc(x.title) + '</b>'; };
+    var allBooks = S.list('books'), rep = L.report(allBooks, loans(), repFrom, repTo), byId = {};
+    allBooks.forEach(function (b) { byId[b.id] = b; });
+    // The book's details under every row (for a loan: the book it is about), not just its title
+    var t = function (x) {
+      var d = L.bookDetails(x.bookId ? byId[x.bookId] : x), bits = [d.author, d.kind !== 'Book' ? T(d.kind) : '', [d.cat, d.subcat].filter(Boolean).join(' › '), d.isbn ? T('ISBN') + ' ' + d.isbn : '', d.shelf ? T('Shelf {shelf}', { shelf: d.shelf }) : ''].filter(Boolean);
+      return '<b data-own-words>' + esc(x.title) + '</b>' + (bits.length ? '<small class="lib-report-detail" data-own-words>' + esc(bits.join(' · ')) + '</small>' : '');
+    };
+    var dups = L.duplicatesReport(allBooks, ignoredPairs());
     var sections = [
       ['onLoan', 'On Loan', rep.lent, function (l) { return t(l) + '<small>' + esc(H.fmt(l.out, true)) + ' · ' + who(l) + '</small>'; }],
       ['returned', 'Returned', rep.returned, function (l) { return t(l) + '<small>' + esc(H.fmt(l.back, true)) + ' · ' + esc(l.name) + (l.returnNote ? ' · ' + esc(l.returnNote) : '') + '</small>'; }],
       ['lost', 'Lost', rep.lost, function (l) { return t(l) + '<small>' + esc(H.fmt(l.back, true)) + ' · ' + who(l) + '</small>'; }],
       ['acquired', 'Acquired', rep.acquired, function (b) { return t(b) + '<small>' + esc([H.fmt(b.acquired, true), b.how ? T(b.how) : '', b.from].filter(Boolean).join(' · ')) + '</small>'; }],
-      ['removed', 'Removed from Library by Librarian', rep.removed, function (b) { return t(b) + '<small>' + esc(H.fmt(b.removed, true) + ' · ' + T(b.why || 'Other') + (b.whyNote ? ' – ' + b.whyNote : '')) + '</small>'; }]
+      ['removed', 'Removed from Library by Librarian', rep.removed, function (b) { return t(b) + '<small>' + esc(H.fmt(b.removed, true) + ' · ' + T(b.why || 'Other') + (b.whyNote ? ' – ' + b.whyNote : '')) + '</small>'; }],
+      ['duplicates', 'Duplicates', dups.pairs.map(function (p) { return { pair: p }; }).concat(dups.authors.map(function (g) { return { group: g }; })), duplicateRow]
     ];
     var selected = sections.filter(function (s) { return s[0] === reportTab; })[0] || sections[0];
     reportTab = selected[0];
     var items = selected[2].map(function (x) {
-      var searchable = [x.title, x.author, x.name, x.mobile, x.from, x.how, x.why, x.whyNote, x.returnNote, x.out, x.back, x.acquired, x.removed].filter(Boolean).join(' ').toLowerCase();
-      var type = selected[0] === 'removed' ? 'book' : selected[0] === 'acquired' ? '' : 'loan';
+      var book = x.bookId ? byId[x.bookId] || {} : x.pair || x.group ? {} : x;
+      var searchable = [x.title, x.author, x.name, x.mobile, x.from, x.how, x.why, x.whyNote, x.returnNote, x.out, x.back, x.acquired, x.removed, book.author, book.cat, book.subcat, book.isbn, book.shelf]
+        .concat(x.pair ? [x.pair.first.title, x.pair.first.author, x.pair.first.isbn, x.pair.second.title, x.pair.second.author, x.pair.second.isbn] : [], x.group ? [].concat.apply([], x.group.names.map(function (n) { return [n.name].concat(n.titles); })) : []).filter(Boolean).join(' ').toLowerCase();
+      var type = selected[0] === 'removed' ? 'book' : selected[0] === 'acquired' || selected[0] === 'duplicates' ? '' : 'loan';
       return '<div class="item lib-report-row" data-search="' + esc(searchable) + '"><span class="grow">' + selected[3](x) + '</span>' + (type ? rowMenu(x.title || '', [purgeButton(type, x.id)]) : '') + '</div>';
     }).join('');
     H.modal(H.dialogHead(T('Reports'), T('Show library activity between two dates')) + '<div class="dlg-body">' +
@@ -1043,10 +1110,23 @@
         return '<button type="button" class="btn small' + (active ? ' primary' : '') + '" data-act="library:reporttab" data-tab="' + s[0] + '" role="tab" aria-selected="' + active + '">' +
           esc(T(s[1])) + ' <span class="muted small">' + s[2].length + '</span></button>';
       }).join('') + '</div><label class="field lib-report-search">' + T('Search') + '<input id="lib-report-filter" type="search" value="' + esc(reportFilter) + '" autocomplete="off"></label>' +
-      '<h3 id="lib-report-heading">' + esc(T(selected[1])) + '</h3><div id="lib-report-items" class="list">' + items + '</div><p class="muted small" id="lib-report-none"' + (items ? ' hidden' : '') + '>' + T('None') + '</p>' +
+      '<h3 id="lib-report-heading">' + esc(T(selected[1])) + '</h3>' +
+      (selected[0] === 'duplicates' ? '<p class="muted small">' + T('These are not limited by the dates above.') + '</p><div class="btns"><button class="btn small" data-act="library:duplicates">' + T('Find duplicates') + '</button><button class="btn small" data-act="library:authors">' + T('Check author names') + '</button></div>' : '') +
+      '<div id="lib-report-items" class="list">' + items + '</div><p class="muted small" id="lib-report-none"' + (items ? ' hidden' : '') + '>' + T('None') + '</p>' +
       '</div></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Reports'), true);
     applyReportSearch();
   }
+  /** One row of the Duplicates report: a possible pair (both items with their details), or an author spelt several ways (with the titles). */
+  function duplicateRow(x) {
+    var one = function (b) {
+      var d = L.bookDetails(b), bits = [d.author, [d.cat, d.subcat].filter(Boolean).join(' › '), d.isbn ? T('ISBN') + ' ' + d.isbn : '', d.shelf ? T('Shelf {shelf}', { shelf: d.shelf }) : '', TN('{n} copy', '{n} copies', Math.max(1, +b.copies || 1))].filter(Boolean);
+      return '<b data-own-words>' + esc(b.title) + '</b><small class="lib-report-detail" data-own-words>' + esc(bits.join(' · ')) + '</small>';
+    };
+    if (x.pair) return '<span class="lib-dup-row"><span>' + one(x.pair.first) + '</span><span class="muted" aria-hidden="true">≈</span><span>' + one(x.pair.second) + '</span></span>';
+    return '<b>' + esc(T('Authors spelt more than one way')) + '</b>' + x.group.names.map(function (n) {
+      return '<small data-own-words><b>' + esc(n.name) + '</b> (' + n.count + '): ' + esc(n.titles.slice(0, 5).join('; ') + (n.titles.length > 5 ? '; …' : '')) + '</small>'; }).join('');
+  }
+  function ignoredPairs() { return S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; }); }
   function readDates() { var f = val('lib-rfrom'), t = val('lib-rto'); if (f) repFrom = f; if (t) repTo = t; if (repFrom > repTo) { var x = repFrom; repFrom = repTo; repTo = x; } }
   function applyReportSearch() {
     var shown = 0, q = reportFilter.trim().toLowerCase();
@@ -1114,11 +1194,14 @@
       if ((parts || [])[0] === 'archives' || !libraryOn()) { ArchiveUI.after(); return; }
       if (!librarian()) filters.borrower = '';
       applySearch(); updateCoverControls(); loadCovers(); loadPolicy();
+      if (openAfter && librarian() && S.needed('books')) { var go = openAfter; openAfter = ''; if (go === 'duplicates') duplicateDialog(); else authorsDialog(); }
+      runChecksSoon();
       if (administrator() && needsLibrarianReview() && !librarianReviewShown) {
         librarianReviewShown = true; librarianReviewDialog();
       }
       if (!tidied && librarian() && !S.preview() && !S.offline()) { tidied = true; L.stale(loans(), H.today()).forEach(function (l) { S.remove('loans', l.id); }); }   // returned more than a year ago
     },
+    homeCard: checksCard,
     badge: function () { return librarian() ? loans().filter(L.isPending).length : 0; },
     stat: function () { var u = me(); return librarian() ? TN('{n} on loan', '{n} on loan', L.onLoan(loans()).length) : u && L.mine(loans(), u.id).length ? TN('{n} item', '{n} items', L.mine(loans(), u.id).length) : ''; },
     todos: function (u) {
@@ -1258,11 +1341,13 @@
       },
       import: function () { if (librarian()) importDialog(); },
       importgo: function () {
-        if (!librarian() || !importDraft || !importDraft.add.length) return;
-        var n = importDraft.add.length;
+        if (!librarian() || !importDraft || (!importDraft.add.length && !importDraft.fill.length)) return;
+        var n = importDraft.add.length, f = importDraft.fill.length;
         importDraft.add.forEach(function (b) { S.put('books', b); });
-        S.audit('Imported ' + n + ' items into the library from a spreadsheet', 'books');
-        importDraft = null; H.closeModal(); H.render(); H.toast(TN('{n} item added', '{n} items added', n));
+        importDraft.fill.forEach(function (x) { var now = S.get('books', x.id); if (now) S.put('books', L.book(Object.assign({}, now, x.changes.reduce(function (o, k) { if (!String(now[k] || '').trim()) o[k] = x.book[k]; return o; }, {})))); });   // only what is still blank
+        S.audit('Imported ' + n + ' items into the library from a spreadsheet' + (f ? ' and added missing details to ' + f + ' items' : ''), 'books');
+        importDraft = null; H.closeModal(); H.render();
+        H.toast(n && f ? T('{a} added, {b} updated', { a: n, b: f }) : n ? TN('{n} item added', '{n} items added', n) : TN('{n} item updated', '{n} items updated', f));
       },
       coversselected: function () { runCoverBatch('selected'); },
       coversall: function () { runCoverBatch('all'); },
@@ -1293,17 +1378,26 @@
       report: function () { if (librarian()) reportDialog(); },
       reportgo: function () { if (!librarian()) return; readDates(); reportDialog(); },
       reporttab: function (el) {
-        if (!librarian() || ['onLoan', 'returned', 'lost', 'acquired', 'removed'].indexOf(el.dataset.tab) < 0) return;
+        if (!librarian() || ['onLoan', 'returned', 'lost', 'acquired', 'removed', 'duplicates'].indexOf(el.dataset.tab) < 0) return;
         reportTab = el.dataset.tab; reportDialog();
       },
       reportprint: function () { if (librarian()) printReport(); },
       reportcsv: function () {
         if (!librarian()) return; readDates();
         var names = {}; ['Lent', 'Returned', 'Lost', 'Acquired', 'Removed', 'On Loan', 'Visitor', 'Due', 'Book', 'Other', 'Note'].concat(L.KINDS, L.HOW, L.REASONS).forEach(function (k) { names[k] = T(k); });
-        var rep = L.report(S.list('books'), loans(), repFrom, repTo), rows = L.reportRows(rep, names);
-        var section = { onLoan: 'On Loan', returned: 'Returned', lost: 'Lost', acquired: 'Acquired', removed: 'Removed' }[reportTab], q = reportFilter.trim().toLowerCase();
+        var q = reportFilter.trim().toLowerCase(), rows;
+        if (reportTab === 'duplicates') {   // not by date: what is still to be looked at now
+          ['Possible duplicate', 'Author spelling'].forEach(function (k) { names[k] = T(k); });
+          rows = L.duplicateRows(L.duplicatesReport(S.list('books'), ignoredPairs()), names);
+          rows = [rows[0]].concat(rows.slice(1).filter(function (row) { return !q || row.join(' ').toLowerCase().indexOf(q) >= 0; }));
+          rows[0] = [T('What'), T('Group'), T('Title'), T('Author'), T('What it is'), T('Category'), T('Subcategory'), T('ISBN'), T('Shelf'), T('Copies')];
+          H.download('library-duplicates-' + H.today() + '.csv', '\uFEFF' + L.csv(rows), 'text/csv');
+          return;
+        }
+        var rep = L.report(S.list('books'), loans(), repFrom, repTo); rows = L.reportRows(rep, names, S.list('books'));
+        var section = { onLoan: 'On Loan', returned: 'Returned', lost: 'Lost', acquired: 'Acquired', removed: 'Removed' }[reportTab];
         rows = [rows[0]].concat(rows.slice(1).filter(function (row) { return row[0] === T(section) && (!q || row.join(' ').toLowerCase().indexOf(q) >= 0); }));
-        rows[0] = [T('What'), T('Date'), T('Title'), T('What it is'), T('Who'), T('Detail')];
+        rows[0] = [T('What'), T('Date'), T('Title'), T('What it is'), T('Who'), T('Detail'), T('Author'), T('Category'), T('Subcategory'), T('ISBN'), T('Shelf')];
         H.download('library-' + reportTab + '-' + repFrom + '-to-' + repTo + '.csv', '\uFEFF' + L.csv(rows), 'text/csv');
         S.audit('Downloaded the library ' + reportTab + ' report ' + repFrom + ' to ' + repTo, 'loans');
       },
@@ -1395,6 +1489,7 @@
       },
       policyfile: function () { if (policy && policy.data) saveAs(policy.name, policy.type, policy.data); },
       duplicates: function () { if (librarian()) duplicateDialog(); },
+      openchecks: function (el) { if (librarian() && (el.dataset.w === 'duplicates' || el.dataset.w === 'authors')) openAfter = el.dataset.w; },   // from Home's Library checks card: the link goes to the Library; this opens the screen once the books are there
       duplicateedit: function (el) { if (librarian()) duplicateEditDialog(el.dataset.key); },
       duplicateignore: function (el) {
         if (!librarian()) return;
@@ -1414,11 +1509,15 @@
         S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key }, 'Standardized a suggested library duplicate');
         H.closeModal(); H.render(); H.toast(T('The details now match'));
       },
-      duplicatesame: function (el) {
-        if (!librarian()) return;
-        var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) return;
-        S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key });
-        if (L.filedAlike(pair.first, pair.second)) duplicateDialog(); else duplicateEditDialog(pair.key);
+      duplicatesame: function (el) { mergeDialog(el.dataset.key); },
+      duplicatemerge: function (el) {
+        if (!librarian() || S.preview()) return;
+        var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) { duplicateDialog(); return; }
+        var m = L.merge(pair.first, pair.second, loans(), H.today());
+        S.put('books', m.keep);                                                            // the kept item first, so nothing is ever missing
+        m.loans.forEach(function (l) { S.put('loans', l); });
+        S.put('books', L.book(m.removed), 'Combined two library items into one: “' + m.keep.title + '”');
+        H.render(); H.toast(T('Combined into one item')); duplicateDialog();
       },
       bookinfo: function (el) { var b = S.get('books', el.dataset.id); if (b) bookInfoDialog(b); },
       request: function (el) { var b = S.get('books', el.dataset.id); if (b && !librarian()) requestDialog(b); },

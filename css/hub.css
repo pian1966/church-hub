@@ -1154,6 +1154,19 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-duplicate-item dl { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 4px 10px; margin: 0; font-size: .9em; }
 .lib-duplicate-item dd { margin: 0; overflow-wrap: anywhere; }
 .lib-duplicate-pair > .btns { grid-column: 1 / -1; }
+/* a button with its "i" explanation beside it (Find duplicates) */
+.lib-btn-tip { display: inline-flex; align-items: center; gap: 5px; }
+/* Check author names: every spelling, with the titles that use it */
+.lib-author-group { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line, #ddd); border-radius: 8px; }
+.lib-author-group > p { margin: 0; font-weight: 600; }
+.lib-author-name { min-width: 0; display: grid; gap: 4px; justify-items: start; }
+.lib-author-titles { margin: 0; padding-left: 18px; color: var(--muted, #666); overflow-wrap: anywhere; }
+.lib-author-name details summary { cursor: pointer; color: var(--muted, #666); }
+.lib-merge ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+/* reports: the book's details under its title; a possible pair side by side */
+.lib-report-detail { display: block; overflow-wrap: anywhere; }
+.lib-dup-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.lib-checks .todo small { display: block; color: var(--muted, #666); overflow-wrap: anywhere; }
 .lib-info-results { display: flex; align-items: flex-start; gap: 14px; }
 .lib-info-cover { width: 96px; max-height: 144px; object-fit: contain; flex: 0 0 auto; border-radius: 4px; }
 .lib-info-description { max-height: 32vh; overflow: auto; white-space: pre-line; }
@@ -1165,6 +1178,8 @@ a.tag.tag-link:hover, a.tag.tag-link:focus-visible { outline: 2px solid color-mi
 @media (max-width: 600px) {
   .lib-duplicate-pair { grid-template-columns: 1fr; }
   .lib-duplicate-pair > .btns { grid-column: 1; }
+  .lib-dup-row { grid-template-columns: 1fr; }
+  .lib-dup-row > .muted { display: none; }
   .lib-cover-drop { align-items: flex-start; }
 }
 /* Leadership: where someone is in their term of office */

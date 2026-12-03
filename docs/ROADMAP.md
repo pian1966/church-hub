@@ -36,6 +36,7 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Decide what "Ministry roles the church uses" (Settings → Terminology) should do – it is saved but nothing uses it yet
   (e.g. offer those names as staff job titles, or remove it)
 - ⬜ Later: choose keepers, librarians and the church secretary on the Access and roles page itself (today: each where the job is done)
+- ⬜ Library: **View as librarian** in View as (Opus – needs `js/store.js`; `docs/architecture/handover/view-as-librarian-opus.md`)
 
 - 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
   when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;

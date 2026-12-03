@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.135';
+  var NEWS_FOR = '0.136';
   var NEWS = [
+    { date: '2026-12-03', who: ['admin', 'librarian'], app: 'library', text: TX('Library: librarians now see a Library checks card on Home, “Same book” combines two items into one, the reports show each item’s details, and importing a list again only adds new items and fills in missing details.') },
     { date: '2026-12-03', who: ['everyone'], text: TX('The headings that group the apps now stand out more, and the menu on a computer shows them too.') },
     { date: '2026-12-03', who: ['everyone'], app: 'library', text: TX('Library: a calmer layout, with one search box, separate Filter by and Sort by, and the less used filters under More filters.') },
     { date: '2026-12-03', who: ['everyone'], text: TX('The apps are now in a new order: Me first, then grouped by what they are for.') },

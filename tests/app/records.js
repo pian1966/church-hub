@@ -468,6 +468,22 @@ module.exports = async function (ctx) {
     (await covers.page.textContent('#modal')).includes('No possible duplicates were found.'),
     'a librarian can dismiss a false-positive pair so it no longer returns');
   await click(covers, '#modal [data-act="hub:close"]');
+  await covers.page.evaluate(() => {
+    Store.put('books', { id: 'mg-a', kind: 'Book', title: 'Merge Me', author: 'Q Author', copies: 1, out: 0, acquired: '2020-01-01' }, 'test');
+    Store.put('books', { id: 'mg-b', kind: 'Book', title: 'Merge Me', author: 'Q Author', cat: 'History', subcat: 'Church', isbn: '9780000000999', shelf: 'H2', copies: 2, out: 0, acquired: '2021-01-01' }, 'test');
+  }); await covers.settle();
+  await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
+  const mergeTip = await covers.page.$eval('#modal [data-act="library:duplicatesame"]', b => (b.closest('.lib-btn-tip') || b.parentElement).outerHTML);
+  check(/same book|one item/i.test(mergeTip), 'the Same book button explains what it does');
+  await click(covers, '#modal [data-act="library:duplicatesame"]'); await covers.page.waitForSelector('#modal [data-act="library:duplicatemerge"]');
+  check(/Keeps “Merge Me”/.test(await covers.page.textContent('#modal')) && /3 copies in all/.test(await covers.page.textContent('#modal')),
+    'Same book shows which item is kept and the copies added together before anything changes');
+  await click(covers, '#modal [data-act="library:duplicatemerge"]'); await covers.settle(); docs = await covers.docsNow();
+  check(docs['books/mg-b'].copies === 3 && docs['books/mg-b'].shelf === 'H2' && docs['books/mg-a'].mergedInto === 'mg-b' && docs['books/mg-a'].removed !== undefined && !(docs['books/mg-a'].copies > 0 && !docs['books/mg-a'].removed),
+    'Same book combines the two items: the one with more details is kept, copies added, the other taken out but kept');
+  check(await covers.page.evaluate(() => /Librarian tools/.test(document.body.textContent) && !!document.querySelector('[data-act="library:duplicates"]')),
+    'the librarian tools have their own button, with Find duplicates in it');
+  await click(covers, '#modal [data-act="hub:close"]');
   await covers.page.route('https://www.googleapis.com/books/v1/volumes**', route => {
     const q = new URL(route.request().url()).searchParams.get('q') || '';
     if (q.includes('9780000000003')) return route.fulfill({

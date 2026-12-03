@@ -145,8 +145,9 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 Leave approval follows Leave Manager: Administrators approve.
 
 ### View as another role (Administrators and the Senior Pastor)
-The **Senior Pastor** (Rector; Settings → What Pastors can do) can also use it, for the roles below their own: Roster coordinator,
-Children's ministry, a carer or a Member (`viewHome()`/`viewChoices()` in `js/app.js`; `Store.preview` checks their sign-in is the
+The **Senior Pastor** (Rector; Settings → What Pastors can do) can also use it, with the same choices except Administrator:
+Assistant Pastor, Roster coordinator, Children's ministry, a carer, a Member, an attendee, and a librarian once they are on the
+librarian list, since the rules check their own sign-in (`viewHome()`/`viewChoices()` in `js/app.js`; `Store.preview` checks their sign-in is the
 Senior Pastor's). Offers to serve are only loaded for all if they may answer them themselves (the rules check their own sign-in).
 An Administrator can switch to **View as** Pastor, Roster coordinator, Children's ministry or Member (the eye next to their name,
 or More on a phone) to see what that role sees. `Store.preview(role)` makes `role()` in `js/store.js` the viewed role, so `plan()`

@@ -66,7 +66,8 @@ var Hub = (function () {
   function canViewAs() { return !!viewHome(); }
   /** "View as" is offered online (and while already viewing, so the way back stays): it needs the internet to load the other role's information. */
   function viewAsOffered() { return canViewAs() && (!!Store.preview() || !Store.offline()); }
-  function viewChoices() { var lib = libraryOn(); return VIEW_AS.filter(function (r) { return r === 'librarian' ? lib && viewHome() === 'admin' : r !== 'pastor' || viewHome() === 'admin'; }); }
+  // The Rector has the Administrator's choices. Librarian only if their own sign-in may read the loans (they are on the librarian list).
+  function viewChoices() { var lib = libraryOn() && (viewHome() === 'admin' || ((Store.settings() || {}).librarianIds || []).indexOf(user.id) >= 0); return VIEW_AS.filter(function (r) { return r !== 'librarian' || lib; }); }
   function libraryOn() { var m = moduleById('library'); return !!m && ((Store.settings() || {}).modules || {}).library === true; }
   /** "Back to Administrator", or for the Rector "Back to Senior Pastor" (the church's own word, e.g. Rector). */
   function backLabel() {
@@ -74,7 +75,7 @@ var Hub = (function () {
     return T('Back to {role}', { role: personRole(Object.assign({}, Store.get('people', user.id) || user, { appRole: 'pastor', active: true })) });
   }
   function viewLabel(r) { return r === 'carer' ? T('Carer') + ' (' + roleLabel('member') + ')' : r === 'librarian' ? T('Librarian') + ' (' + roleLabel('member') + ')' : r === 'member' ? partnerAccess() : r === 'attendee' ? T('Attendee') + ' (' + roleLabel('member') + ')' : roleLabel(r); }
-  function viewingAs() { var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : Store.previewLibrarian() ? viewLabel('librarian') : viewLabel(Store.preview() || myRole()); }
+  function viewingAs() { if (Store.preview() === 'pastor' && viewHome() === 'pastor') return T('Assistant Pastor'); var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : Store.previewLibrarian() ? viewLabel('librarian') : viewLabel(Store.preview() || myRole()); }
   /** What Pastors can do (Settings → What Pastors can do): the ticks and what each allows are in js/access.js (ABILITIES).
    *  The database rules check the same ticks (may('…') in firestore.rules), copied onto each Pastor's access-list entry. */
   var TX = function (x) { return x; };   // a text kept in a list, translated where it is shown (the language test checks it)
@@ -1342,11 +1343,12 @@ var Hub = (function () {
     /** "View as": an Administrator sees Church & Trellis the way a Pastor, Roster coordinator, Children's ministry or a Member would. */
     viewaspick: function () {
       var home = viewHome(); if (!home) return;
-      var cur = Store.previewCare() ? 'carer' : Store.previewLibrarian() ? 'librarian' : Store.preview() || home;
+      var cur = Store.previewCare() ? 'carer' : Store.previewLibrarian() ? 'librarian' : Store.preview();   // '': yourself
       modal(dialogHead(T('View as another role'), T('See what other people see when they sign in')) + '<div class="dlg-body"><p class="muted" style="margin-top:0">' + T('You stay signed in as yourself, but Church & Trellis shows only what that role may see.') + ' ' +
         T('Nothing you do is saved while you’re viewing. Pastoral and medical notes stay hidden – only Pastors and Children’s ministry may see those.') + '</p><div class="viewas-pick">' +
-        [home].concat(viewChoices()).map(function (r) {
-          return '<button class="btn' + (r === cur ? ' primary' : '') + '" data-act="hub:viewas" data-r="' + (r === home ? 'admin' : r) + '"' + (r === cur ? ' aria-current="true"' : '') + '>' + esc(viewLabel(r)) + (r === home ? ' (' + T('you') + ')' : '') + '</button>';
+        [''].concat(viewChoices()).map(function (r) {   // '' is yourself; the Rector also has "Pastor" (the other Pastors)
+          var name = r ? (r === 'pastor' && home === 'pastor' ? T('Assistant Pastor') : viewLabel(r)) : home === 'admin' ? viewLabel(home) : personRole(Object.assign({}, Store.get('people', user.id) || user, { appRole: 'pastor', active: true }));
+          return '<button class="btn' + (r === cur ? ' primary' : '') + '" data-act="hub:viewas" data-r="' + (r || 'admin') + '"' + (r === cur ? ' aria-current="true"' : '') + '>' + esc(name) + (r ? '' : ' (' + T('you') + ')') + '</button>';
         }).join('') + '</div></div>', T('View as another role'));
     },
     viewas: function (el) {

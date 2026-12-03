@@ -66,6 +66,11 @@ ok(L.book({ title: 'The Chosen', kind: 'DVD' }).kind === 'DVD' && L.book({ title
 ok(L.book({ title: 'X', cover: '2026-11-11 10:00 ab12' }).cover === '2026-11-11 10:00 ab12' && L.book({ title: 'X' }).cover === undefined, 'a cover picture’s version is kept with the item');
 ok(L.find([L.book({ id: 'd1', title: 'The Chosen', kind: 'DVD' }), L.book({ id: 'b1', title: 'Chosen by God' })], 'dvd').map(x => x.id).join() === 'd1', 'items can be found by their kind');
 
+const bm = L.byMonth([{ out: '2026-11-02', back: '' }, { out: '2026-11-03', back: '2026-11-09' }, { out: '2026-01-05', back: '2026-02-01', lost: true },
+  { out: '2026-11-04', back: '', status: 'pending' }, { out: '2025-12-31', back: '' }], '2026-12-03');
+ok(bm.length === 12 && bm[0].month === '2026-01' && bm[11].month === '2026-12' && bm[10].out.length === 1 && bm[10].returned === 1 && bm[0].lost.length === 1 && bm[0].returned === 0 &&
+  bm.reduce((n, x) => n + x.returned + x.out.length + x.lost.length, 0) === 3, 'borrowing by month: the last 12 months, split into still out, lost and returned; requests are not counted');
+
 // Mobile numbers: every borrower needs one, so a book can be traced
 ok(L.phone(' 082 000 1234 ') === '082 000 1234' && L.phone('+27 (82) 000-1234') === '+27 (82) 000-1234' && L.phone('12345') === '' && L.phone('call me') === '' && L.phone('1234567890123456') === '', 'a mobile number has 7 to 15 digits');
 let w = L.borrower(tim);

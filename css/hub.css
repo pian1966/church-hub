@@ -1867,3 +1867,13 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .quiet-load p { margin: 6px 0 0; font-weight: 600; color: var(--ink, #1C1814); }
 .quiet-load p.muted { font-weight: 400; color: var(--muted, #6B625A); margin-top: 0; }
 .btn.is-busy { opacity: .7; cursor: progress; }
+
+/* Library: Borrowing over time */
+.lib-key { display: flex; flex-wrap: wrap; gap: 14px; }
+.lib-key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
+.lib-months { display: flex; gap: 2px; margin-top: 8px; }
+.lib-month { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; background: none; border: 0; border-radius: 8px; color: var(--ink); font: inherit; cursor: pointer; }
+.lib-month:hover, .lib-month[aria-pressed="true"] { background: var(--line-2); }
+.lib-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 190px; border-bottom: 1px solid var(--line-strong); }
+.lib-stack { display: flex; flex-direction: column; gap: 2px; width: 80%; max-width: 28px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.lib-mname { font-size: 11px; line-height: 1.3; }

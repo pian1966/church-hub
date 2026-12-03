@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.136';
+  var NEWS_FOR = '0.137';
   var NEWS = [
+    { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: librarians now have Borrowing over time under Librarian tools, showing what was borrowed each month and what is still out or lost.') },
     { date: '2026-12-03', who: ['everyone'], text: TX('The loading screen now shows one cross only, in a new logo with a coffee cup.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: Borrowed before can no longer be set to a date earlier than Borrowed since.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: the Borrower filter now opens its full list again after a name is chosen, and librarians can find loans by a range of dates.') },

@@ -88,7 +88,7 @@
     // Set in code (e.g. a South African ID number fills in the birthday) or by the calendar: show it in the box.
     Object.defineProperty(cal, 'value', { configurable: true,
       get: function () { return proto.get.call(cal); },
-      set: function (v) { proto.set.call(cal, v); if (document.activeElement !== box) box.value = shown(proto.get.call(cal)); } });
+      set: function (v) { proto.set.call(cal, v); if (document.activeElement !== box) { box.value = shown(proto.get.call(cal)); wrong(false); } } });
     cal.addEventListener('input', function () { box.value = shown(proto.get.call(cal)); wrong(false); });
     cal.addEventListener('change', function () { box.value = shown(proto.get.call(cal)); wrong(false); });
     cal.addEventListener('click', function () { try { cal.showPicker(); } catch (e) { /* older browsers open it themselves */ } });
@@ -100,9 +100,9 @@
       cal.dispatchEvent(new Event('input', { bubbles: true }));
       cal.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    function wrong(on) {
+    function wrong(on, why) {   // why: said instead when it is a date, but outside min/max (data-outside on the date box)
       box.classList.toggle('bad', on);
-      box.setCustomValidity(on ? T('Type the date like 12 Aug 1990, or pick it from the calendar.') : '');
+      box.setCustomValidity(on ? why || T('Type the date like 12 Aug 1990, or pick it from the calendar.') : '');
       if (on) box.reportValidity();
     }
     box.addEventListener('input', function () {
@@ -114,7 +114,7 @@
       var iso = parse(box.value, { months: monNames() });
       if (iso === '') { put(''); wrong(false); return; }
       if (iso && fits(iso)) { put(iso); box.value = shown(iso); wrong(false); }
-      else { put(''); wrong(true); }
+      else { put(''); wrong(true, iso && cal.dataset.outside); }
     });
   }
 

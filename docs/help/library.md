@@ -63,7 +63,7 @@ direct search links.
 For: Librarians
 
 Use the **Borrower** filter in the catalogue, under **More filters**, and pick a name. To find loans by date, fill in
-**Borrowed since** (that day or later), **Borrowed before** (earlier than that day), or both for a range. These filters are
+**Borrowed since** (that day or later), **Borrowed before** (earlier than that day), or both for a range. **Borrowed before** has to be the later of the two dates. These filters are
 only shown to librarians and Administrators. They look at items still out (and, under **Lost**, at lost ones).
 
 ## How do I lend a book and take it back?

@@ -40,6 +40,7 @@ I18n.rows([
     ["Librarian", "Bibliotekaris", "Umgcini womtapo", "Umgcini wethala"],
     ["Lent {date}", "Uitgeleen {date}", "Ibolekwe ngomhla ka-{date}", "Ibolekwe nge-{date}"],
     ["Borrowed on", "Datum geleen", "Usuku olubolekiwe", "Umhla woboleko"],
+    ["Borrowed before must be a later date than Borrowed since.", "Geleen voor moet 'n later datum as Geleen sedert wees.", "Okubolekwe ngaphambi kuka kumelwe kube usuku olulandela Kubolekwe kusukela.", "Ibolekwe phambi ko kufuneka ibe ngumhla olandela u-Ibolekwe ukususela."],
     ["Borrowed since", "Geleen sedert", "Kubolekwe kusukela", "Ibolekwe ukususela"],
     ["Borrowed before", "Geleen voor", "Kubolekwe ngaphambi kuka", "Ibolekwe phambi ko"],
     ["Returned", "Terugbesorg", "Ibuyisiwe", "Ibuyisiwe"],

@@ -266,6 +266,11 @@ module.exports = async function (ctx) {
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Borrowed since includes that day');
   await fill(s, '#lib-filter-before', docs[loan].out);
   check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'), 'Borrowed before leaves that day out');
+  await fill(s, '#lib-filter-since', '2020-03-01');
+  await s.page.fill('#lib-filter-before-text', '1 Feb 2020'); await s.page.press('#lib-filter-before-text', 'Tab');
+  check(await s.page.$eval('#lib-filter-before-text', el => /later date than Borrowed since/.test(el.validationMessage)) &&
+    await s.page.$eval('#lib-filter-before', el => el.value === '' && el.min === '2020-03-02'), 'Borrowed before can’t be earlier than Borrowed since, and says why');
+  await click(s, '[data-act="library:filtersclear"]');
   await fill(s, '#lib-filter-since', '2020-01-01');
   await fill(s, '#lib-filter-before', '2020-02-01');
   check(await s.page.isHidden('.lib-book[data-title="Knowing God"]'), 'a range with no loans in it hides those records');

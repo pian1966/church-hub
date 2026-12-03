@@ -352,6 +352,14 @@
     var at = values.map(function (v) { return v.toLowerCase(); }).indexOf(chosen.toLowerCase());
     sel.selectedIndex = chosen && at >= 0 ? at + 1 : 0;
   }
+  /** Borrowed before has to be later than Borrowed since: each calendar greys out the days that can't work. */
+  function keepDatesInOrder() {
+    var since = document.getElementById('lib-filter-since'), before = document.getElementById('lib-filter-before');
+    if (!since || !before) return;
+    since.max = filters.before ? L.addDays(filters.before, -1) : '';
+    before.min = filters.since ? L.addDays(filters.since, 1) : '';
+    since.dataset.outside = before.dataset.outside = T('Borrowed before must be a later date than Borrowed since.');
+  }
   /** The little cross beside a filter: clears that one only (shown when something is in it). */
   function filterCross(key, label) {
     var words = esc(T('Clear {name}', { name: T(label) }));
@@ -398,6 +406,7 @@
       r.dataset.borrower.split('|').forEach(function (name, i) { if ((!since || days[i] >= since) && (!before || days[i] < before)) offered.push(name); });
     });
     narrowBorrowers(offered);
+    keepDatesInOrder();
     [].forEach.call(document.querySelectorAll('.lib-x'), function (x) { x.style.visibility = filters[x.dataset.k] ? '' : 'hidden'; });
     var filtersClear = document.querySelector('[data-act="library:filtersclear"]');
     if (filtersClear) filtersClear.hidden = !Object.keys(filters).some(function (key) { return !!filters[key]; });

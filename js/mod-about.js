@@ -89,6 +89,10 @@
       '</div></section>' + brochures() + speedPanel() + '</div>';
   }
 
+  // Speed details stay unfolded when About is drawn again (toggle doesn't bubble, so listen while it is captured)
+  var speedOpen = false;
+  document.addEventListener('toggle', function (e) { if (e.target.id === 'about-speed') speedOpen = e.target.open; }, true);
+
   /** Administrators: how fast Church & Trellis is on this computer or phone – to send to whoever looks after Church & Trellis when it
    *  feels slow. In English, like the other Administrator-only screens. Nothing here is personal information. */
   function speedPanel() {
@@ -118,9 +122,10 @@
     rows.push(['Open for', sec(Date.now() - sp.opened)]);
     var c = st.counts || {}, big = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 8).map(function (k) { return k + ' ' + c[k]; }).join(' · ');
     var pages = sp.pages.filter(function (x) { return x.page !== '#/about'; }).map(function (x) { return '<tr><td>' + esc(x.page) + '</td><td style="text-align:right">' + x.ms + ' ms</td></tr>'; }).join('');
-    return '<section class="panel"><h2>Speed check</h2><p class="hint" style="margin-top:0">If Church & Trellis feels slow, open this page straight afterwards and send a screenshot to whoever looks after Church & Trellis.</p>' +
+    return '<section class="panel"><h2>Speed check</h2><p class="hint" style="margin-top:0">If Church & Trellis feels slow, open this page straight afterwards, tap <b>Speed details</b> below to unfold them, and send a screenshot to whoever looks after Church & Trellis.</p>' +
+      '<details class="sub" id="about-speed"' + (speedOpen ? ' open' : '') + '><summary>Speed details</summary>' +
       '<dl class="kv">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '<dt>Records</dt><dd>' + esc(big) + '</dd></dl>' +
-      (pages ? '<h3 style="margin:14px 0 6px">Last pages drawn</h3><table class="table small"><tbody>' + pages + '</tbody></table>' : '') + '</section>';
+      (pages ? '<h3 style="margin:14px 0 6px">Last pages drawn</h3><table class="table small"><tbody>' + pages + '</tbody></table>' : '') + '</details></section>';
   }
 
   /** Administrators and the Rector: the two printable brochures (brochure.html), filled in with the church's name and this

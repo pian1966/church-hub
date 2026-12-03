@@ -254,27 +254,24 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); const loan = find(docs, 'loans', d => d.bookId === bk); t = await s.text();
   check(!!loan && docs[loan].personId === 'p14' && docs[loan].name === 'Tim Jacobs' && docs[loan].back === '' && docs[loan].due > docs[loan].out && docs[key].out === 1, 'it is lent to someone, due back in three weeks');
   check(await s.page.$$eval('.lib-book[data-title="Knowing God"]', rows => rows.length) === 1 && /Tim Jacobs/.test(await s.page.textContent('.lib-book[data-title="Knowing God"] .lib-loan')) && await s.page.isDisabled('[data-act="library:lend"][data-id="' + bk + '"]'), 'the librarian sees who has it on the item’s own row (listed once, not twice); the only copy can’t be lent again');
-  check(await s.page.$eval('#lib-filter-borrower', el => el.value === '' && el.placeholder === 'All Borrowers') &&
-    !!(await s.page.$('#lib-borrowers option[value="Tim Jacobs"]')), 'the borrower filter defaults to All Borrowers and suggests names with books checked out');
-  await fill(s, '#lib-filter-borrower', 'JAC');
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan') && await s.page.isVisible('[data-act="library:filtersclear"]'),
-    'typing part of a surname, in any case, keeps that borrower’s checkout visible and offers a clear button');
-  await fill(s, '#lib-filter-borrower', 'TIM');
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'a partial first-name search also finds the checked-out book');
-  await fill(s, '#lib-filter-borrower', 'not a borrower');
-  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'),
-    'a borrower search with no match hides checked-out books and updates the count');
-  check(!!(await s.page.$('#lib-filter-borrowed')) && (await s.page.$$('[data-act="library:sort"]')).length === 7,
-    'librarians can filter by date borrowed and sort by borrower or date borrowed as well as catalogue details');
+  check(await s.page.$eval('#lib-filter-borrower', el => el.value === '' && el.options[0].text === 'All Borrowers' && [...el.options].some(o => o.value === 'Tim Jacobs')),
+    'the borrower filter defaults to All Borrowers and offers names with books checked out');
+  await select(s, '#lib-filter-borrower', 'Tim Jacobs');
+  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan') && await s.page.isVisible('[data-act="library:filtersclear"]') &&
+    await s.page.$eval('#lib-filter-borrower', el => el.options.length > 1), 'choosing a borrower keeps their checkout visible, with the list still there to choose from');
+  check(!!(await s.page.$('#lib-filter-since')) && !!(await s.page.$('#lib-filter-before')) && (await s.page.$$('[data-act="library:sort"]')).length === 7,
+    'librarians can filter by a range of dates borrowed and sort by borrower or date borrowed as well as catalogue details');
   await click(s, '[data-act="library:filtersclear"]');
-  await fill(s, '#lib-filter-borrowed', docs[loan].out);
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'the borrowed date filters the checkout and its item');
-  await fill(s, '#lib-filter-borrowed', '2020-01-01');
-  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]'),
-    'a borrowed date with no match hides those records');
+  await fill(s, '#lib-filter-since', docs[loan].out);
+  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Borrowed since includes that day');
+  await fill(s, '#lib-filter-before', docs[loan].out);
+  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'), 'Borrowed before leaves that day out');
+  await fill(s, '#lib-filter-since', '2020-01-01');
+  await fill(s, '#lib-filter-before', '2020-02-01');
+  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]'), 'a range with no loans in it hides those records');
   await click(s, '[data-act="library:filtersclear"]');
-  check(await s.page.$eval('#lib-filter-borrower', el => el.value) === 'All Borrowers' &&
-    await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'clearing the borrower filter restores all checked-out books');
+  check(await s.page.$eval('#lib-filter-borrower', el => el.value) === '' &&
+    await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Clear all restores all checked-out books');
   check(await s.page.isDisabled('[data-act="library:repair"][data-id="' + bk + '"]'), 'a borrowed item cannot be marked for repair');
   await click(s, '[data-act="library:libs"]'); await fill(s, '.cg-q[data-for="lib-libs"]', 'megan'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow();
@@ -346,8 +343,8 @@ module.exports = async function (ctx) {
   check(docs[loan].lost === true && !!docs[loan].back && !!docs[loan].mobile && docs[key].removed && docs[key].why === 'Lost' && !/Knowing God\s*(Available|On loan)/.test(await s.text()), 'the only copy marked lost: kept on the loan with the mobile number, and the item leaves the shelf');
   await click(s, '[data-act="library:tab"][data-tab="lost"]');
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab shows lost items');
-  await fill(s, '#lib-filter-borrower', 'tim');
-  await fill(s, '#lib-filter-borrowed', docs[loan].out);
+  await select(s, '#lib-filter-borrower', 'Tim Jacobs');
+  await fill(s, '#lib-filter-since', docs[loan].out);
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab filters by the borrower and original date borrowed');
   await click(s, '[data-act="library:filtersclear"]');
   await click(s, '[data-act="library:putback"][data-id="' + bk + '"]'); await s.settle(); docs = await s.docsNow();
@@ -701,7 +698,7 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('[data-act="archive:preview"]')) && await deniedPreview(s, ar) && await deniedArchive(s, ar),
   'a standard member cannot preview, query, or download archive contents directly');
   await s.go('library/all');
-  check(!(await s.page.$('#lib-filter-borrower')) && !(await s.page.$('#lib-filter-borrowed')) && !(await s.page.$('#lib-borrowers')),
+  check(!(await s.page.$('#lib-filter-borrower')) && !(await s.page.$('#lib-filter-since')) && !(await s.page.$('#lib-filter-before')),
     'a regular member does not see borrower or borrowed-date filters or borrower suggestions');
   await s.go('leaders'); t = await s.text();
   check(!t.includes('Church Council') && t.includes('No leadership groups yet.'), 'a members-only leadership group is hidden from everyone else');
@@ -713,7 +710,7 @@ module.exports = async function (ctx) {
     'a librarian cannot query, preview, or download archive contents directly');
   await s.go('library/all'); await s.page.waitForTimeout(400); t = await s.text();
   check(/On loan[\s\S]*Knowing God[\s\S]*Tim Jacobs/.test(t) && !!(await s.page.$('[data-act="library:add"]')) && !(await s.page.$('[data-act="library:libs"]')), 'as a librarian sees who has which book and can add books (but not name librarians)');
-  check(!!(await s.page.$('#lib-filter-borrower')) && !!(await s.page.$('#lib-filter-borrowed')),
+  check(!!(await s.page.$('#lib-filter-borrower')) && !!(await s.page.$('#lib-filter-since')),
     'a librarian can search the current borrowers and filter by date borrowed');
   await s.go('me'); t = await s.page.textContent('.me-chips');
   check(t.includes('Librarian'), 'a librarian has a Librarian chip on the Me page');

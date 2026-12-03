@@ -14,7 +14,7 @@
   var BOOKS = 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14-3.5 1z';
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
   var POLICY_FILE_MAX = 600 * 1024;   // an attached policy file: at most 600 KB (it is kept in one database document)
-  var filters = { kind: '', title: '', author: '', cat: '', subcat: '', borrower: '', borrowed: '', isbn: '', q: '' }, moreFilters = false, sortKey = 'title', sortDir = 1, catalogueTab = 'all', tidied = false;
+  var filters = { kind: '', title: '', author: '', cat: '', subcat: '', borrower: '', since: '', before: '', isbn: '', q: '' }, moreFilters = false, sortKey = 'title', sortDir = 1, catalogueTab = 'all', tidied = false;
   var selectedBooks = {}, selecting = false, librarianReviewShown = false;   // selecting: tick boxes shown, to choose books for covers
   var newCover;            // the cover chosen in the form: undefined = unchanged, '' = taken away, else a picture (data: address)
   var formBook = null, formChoices = [], formSearch = 0;   // the item in the form, the covers found online for it, which search is current
@@ -38,10 +38,6 @@
     });
     return Object.keys(names).map(function (key) { return names[key]; })
       .sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
-  }
-  function borrowerQuery() {
-    var query = String(filters.borrower || '').trim();
-    return !query || query.toLowerCase() === T('All Borrowers').toLowerCase() ? '' : query.toLowerCase();
   }
   function itemLoans(b, records) {
     return records.filter(function (l) {
@@ -140,7 +136,7 @@
           '<button data-act="library:withdraw" data-id="' + esc(b.id) + '"' + busy + '>' + T('Withdraw from circulation') + '</button>', takeOut]);
     }
     return '<div class="item rec-item lib-book" data-id="' + esc(b.id) + '" data-status="' + status + '" data-in="' + !gone + '" data-free="' + (n > 0) + '" data-lent="' + (!gone && outCount > 0) + '" data-late="' + late + '"' +
-      ' data-kind="' + esc(b.kind || 'Book') + '" data-title="' + esc(b.title) + '" data-author="' + esc(b.author) + '" data-isbn="' + esc(b.isbn) + '" data-category="' + esc(b.cat) + '" data-subcategory="' + esc(b.subcat) + '" data-borrower="' + esc(related.map(function (l) { return String(l.name || '').toLowerCase(); }).join(' ')) + '" data-borrowed="' + esc(related.map(function (l) { return String(l.out || ''); }).join(' ')) + '">' +
+      ' data-kind="' + esc(b.kind || 'Book') + '" data-title="' + esc(b.title) + '" data-author="' + esc(b.author) + '" data-isbn="' + esc(b.isbn) + '" data-category="' + esc(b.cat) + '" data-subcategory="' + esc(b.subcat) + '" data-borrower="' + esc(related.map(function (l) { return String(l.name || '').trim(); }).join('|')) + '" data-borrowed="' + esc(related.map(function (l) { return String(l.out || ''); }).join(' ')) + '">' +
       (edit && selecting && !gone && (b.kind || 'Book') === 'Book' ? '<label class="check lib-select"><input type="checkbox" data-lib-select="' + esc(b.id) + '"' + (selectedBooks[b.id] ? ' checked' : '') + ' aria-label="' + esc(T('Select {name}', { name: b.title })) + '"></label>' : '') + cover(b) +
       '<span class="grow">' + titleLink(b.title, b.id) + ' ' + ((b.kind || 'Book') !== 'Book' ? '<span class="tag">' + esc(T(b.kind)) + '</span> ' : '') + tag +
       (bits.length ? '<small data-own-words>' + bits.map(esc).join(' · ') + '</small>' : '') +
@@ -227,7 +223,7 @@
     var u = me(), edit = librarian(), all = L.find(S.list('books'), ''), allLoans = edit ? loans() : [], books = all.filter(L.inLibrary), gone = edit ? all.filter(function (b) { return !L.inLibrary(b); }) : [], mine = u ? L.mine(loans(), u.id) : [], pending = edit ? allLoans.filter(L.isPending) : mine.filter(L.isPending), out = edit ? L.onLoan(allLoans).filter(function (l) { return !L.isPending(l); }) : [], items = books.concat(gone);
     var borrowers = edit ? borrowerNames(out) : [];
     if (!edit) {
-      filters.borrower = ''; filters.borrowed = '';
+      filters.borrower = filters.since = filters.before = '';
       if (sortKey === 'borrower' || sortKey === 'borrowed') sortKey = 'title';
     }
     function compare(a, b, value) {
@@ -264,7 +260,7 @@
     if (edit) sortFields.push(['borrower', 'Borrower'], ['borrowed', 'Borrowed on']);
     function field(key, label, control) { return '<div class="lib-filter"><label class="field">' + T(label) + control + '</label>' + filterCross(key, label) + '</div>'; }
     var anyFilter = Object.keys(filters).some(function (key) { return !!filters[key]; });
-    var extra = ['subcat', 'kind', 'isbn', 'borrower', 'borrowed'].some(function (key) { return !!filters[key]; });
+    var extra = ['subcat', 'kind', 'isbn', 'borrower', 'since', 'before'].some(function (key) { return !!filters[key]; });
     // Status tabs and one search box; then "Filter by", with the less used filters folded under "More filters"
     html += '<section class="panel lib-toolbar" id="lib-controls"><div class="lib-tabs" role="tablist" aria-label="' + esc(T('Library')) + '">' + tabs.map(function (t) {
       var active = catalogueTab === t[0];
@@ -282,9 +278,11 @@
         field('subcat', 'Subcategory', filterSelect('subcat', items)) +
         field('kind', 'Media type', '<select id="lib-filter-kind"><option value="">' + T('All') + '</option>' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + (filters.kind === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select>') +
         field('isbn', 'ISBN', filterSelect('isbn', items)) +
-        (edit ? field('borrower', 'Borrower', '<input id="lib-filter-borrower" type="search" list="lib-borrowers" value="' + esc(filters.borrower) + '" placeholder="' + esc(T('All Borrowers')) + '" autocomplete="off">') +
-          '<datalist id="lib-borrowers"><option value="' + esc(T('All Borrowers')) + '"></option>' + borrowers.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join('') + '</datalist>' +
-          field('borrowed', 'Borrowed on', '<input id="lib-filter-borrowed" type="date" value="' + esc(filters.borrowed) + '">') : '') +
+        (edit ? field('borrower', 'Borrower', '<select id="lib-filter-borrower" class="findable"><option value="">' + T('All Borrowers') + '</option>' + borrowers.concat(filters.borrower && borrowers.indexOf(filters.borrower) < 0 ? [filters.borrower] : []).map(function (name) {
+            return '<option value="' + esc(name) + '"' + (filters.borrower === name ? ' selected' : '') + ' data-own-words>' + esc(name) + '</option>';
+          }).join('') + '</select>') +
+          field('since', 'Borrowed since', '<input id="lib-filter-since" type="date" value="' + esc(filters.since) + '">') +
+          field('before', 'Borrowed before', '<input id="lib-filter-before" type="date" value="' + esc(filters.before) + '">') : '') +
       '</div></details></section>';
     // "Sort by", at the head of the list: the usual choices as buttons, the rest under More
     function sortButton(f) {
@@ -339,13 +337,28 @@
       sel.selectedIndex = chosen && at >= 0 ? at + 1 : 0;
     });
   }
+  /** Borrower offers only those with a loan on a listed item that the other filters (and the dates) leave. */
+  function narrowBorrowers(offered) {
+    var sel = document.getElementById('lib-filter-borrower'); if (!sel) return;
+    var have = Object.create(null), chosen = filters.borrower;
+    offered.concat(chosen ? [chosen] : []).forEach(function (name) { if (name && !have[name.toLowerCase()]) have[name.toLowerCase()] = name; });
+    var values = Object.keys(have).map(function (k) { return have[k]; }).sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
+    var key = JSON.stringify(values); if (sel.dataset.offered === key) return;
+    sel.dataset.offered = key;
+    var first = sel.options[0];
+    sel.innerHTML = '';
+    sel.appendChild(first);
+    values.forEach(function (v) { var o = new Option(v, v); o.setAttribute('data-own-words', ''); sel.appendChild(o); });
+    var at = values.map(function (v) { return v.toLowerCase(); }).indexOf(chosen.toLowerCase());
+    sel.selectedIndex = chosen && at >= 0 ? at + 1 : 0;
+  }
   /** The little cross beside a filter: clears that one only (shown when something is in it). */
   function filterCross(key, label) {
     var words = esc(T('Clear {name}', { name: T(label) }));
     return '<button type="button" class="icon-btn ghost lib-x" data-act="library:filterclear" data-k="' + key + '" aria-label="' + words + '" title="' + words + '"' + (filters[key] ? '' : ' style="visibility:hidden"') + '>×</button>';
   }
   function applySearch() {
-    var shown = 0, borrower = borrowerQuery(), borrowed = String(filters.borrowed || '');
+    var shown = 0, borrower = String(filters.borrower || '').toLowerCase(), since = filters.since, before = filters.before;
     var words = String(filters.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     function matches(row, skip) {
       var d = row.dataset, hay = (d.title + ' ' + d.author + ' ' + d.isbn + ' ' + d.isbn.replace(/[\s-]/g, '')).toLowerCase();
@@ -356,8 +369,15 @@
         (skip === 'author' || !filters.author || row.dataset.author.trim().toLowerCase() === filters.author.toLowerCase()) &&
         (skip === 'cat' || !filters.cat || row.dataset.category.trim().toLowerCase() === filters.cat.toLowerCase()) &&
         (skip === 'subcat' || !filters.subcat || row.dataset.subcategory.trim().toLowerCase() === filters.subcat.toLowerCase()) &&
-        (!borrower || row.dataset.borrower.indexOf(borrower) >= 0) &&
-        (!borrowed || row.dataset.borrowed.split(/\s+/).indexOf(borrowed) >= 0);
+        (skip === 'borrower' ? lentWithin(d) : lentWithin(d, borrower));
+    }
+    /** One and the same loan has to fit the borrower and both dates: since includes that day, before does not. */
+    function lentWithin(d, name) {
+      if (!name && !since && !before) return true;
+      var names = d.borrower.toLowerCase().split('|');
+      return d.borrowed.split(' ').some(function (day, i) {
+        return (!name || names[i] === name) && (!since || day >= since) && (!before || (!!day && day < before));
+      });
     }
     function inTab(it) {
       var d = it.dataset;
@@ -371,6 +391,13 @@
     });
     var review = document.getElementById('lib-dup-review'); if (review) review.hidden = catalogueTab !== 'duplicates';
     narrowLists(rows, matches, inTab);
+    var offered = [];
+    rows.forEach(function (r) {
+      if (!inTab(r) || !matches(r, 'borrower')) return;
+      var days = r.dataset.borrowed.split(' ');
+      r.dataset.borrower.split('|').forEach(function (name, i) { if ((!since || days[i] >= since) && (!before || days[i] < before)) offered.push(name); });
+    });
+    narrowBorrowers(offered);
     [].forEach.call(document.querySelectorAll('.lib-x'), function (x) { x.style.visibility = filters[x.dataset.k] ? '' : 'hidden'; });
     var filtersClear = document.querySelector('[data-act="library:filtersclear"]');
     if (filtersClear) filtersClear.hidden = !Object.keys(filters).some(function (key) { return !!filters[key]; });
@@ -1001,10 +1028,9 @@
 
   if (typeof document !== 'undefined') {
     document.addEventListener('input', function (ev) {
-      var field = { 'lib-filter-q': 'q', 'lib-filter-title': 'title', 'lib-filter-author': 'author', 'lib-filter-cat': 'cat', 'lib-filter-subcat': 'subcat', 'lib-filter-borrower': 'borrower', 'lib-filter-borrowed': 'borrowed' }[ev.target.id];
+      var field = { 'lib-filter-q': 'q', 'lib-filter-title': 'title', 'lib-filter-author': 'author', 'lib-filter-cat': 'cat', 'lib-filter-subcat': 'subcat', 'lib-filter-since': 'since', 'lib-filter-before': 'before' }[ev.target.id];
       if (field) {
-        var value = ev.target.value;
-        filters[field] = field === 'borrower' && value.trim().toLowerCase() === T('All Borrowers').toLowerCase() ? '' : value;
+        filters[field] = ev.target.value;
         applySearch();
       }
       if (ev.target.id === 'lib-report-filter') { reportFilter = ev.target.value; applyReportSearch(); }
@@ -1012,7 +1038,8 @@
     document.addEventListener('toggle', function (ev) { if (ev.target.classList && ev.target.classList.contains('lib-more')) moreFilters = ev.target.open; }, true);
     document.addEventListener('change', function (ev) {
       if (ev.target.id === 'lib-filter-kind') { filters.kind = ev.target.value; applySearch(); }
-      if (ev.target.id === 'lib-filter-borrowed') { filters.borrowed = ev.target.value; applySearch(); }
+      if (ev.target.id === 'lib-filter-borrower') { filters.borrower = ev.target.value; applySearch(); }
+      if (ev.target.id === 'lib-filter-since' || ev.target.id === 'lib-filter-before') { filters[ev.target.id.slice(11)] = ev.target.value; applySearch(); }
       if (ev.target.matches && ev.target.matches('[data-lib-select]')) {
         var id = ev.target.getAttribute('data-lib-select');
         if (ev.target.checked) selectedBooks[id] = true; else delete selectedBooks[id];
@@ -1429,17 +1456,15 @@
       filterclear: function (el) {
         var key = el.dataset.k, input = document.getElementById('lib-filter-' + key);
         filters[key] = '';
-        if (input) input.value = key === 'borrower' ? T('All Borrowers') : '';
+        if (input) input.value = '';
         applySearch();
       },
       filtersclear: function () {
         Object.keys(filters).forEach(function (key) { filters[key] = ''; });
-        ['q', 'kind', 'title', 'author', 'cat', 'subcat', 'isbn', 'borrowed'].forEach(function (key) {
+        ['q', 'kind', 'title', 'author', 'cat', 'subcat', 'isbn', 'borrower', 'since', 'before'].forEach(function (key) {
           var input = document.getElementById('lib-filter-' + key);
           if (input) input.value = '';
         });
-        var borrower = document.getElementById('lib-filter-borrower');
-        if (borrower) borrower.value = T('All Borrowers');
         applySearch();
       },
       remind: function (el) {

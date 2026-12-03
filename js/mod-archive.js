@@ -182,7 +182,7 @@
   }
 
   /* ---------- adding and changing a record ---------- */
-  function staff(keep) { return S.find('people', function (p) { return p.id === keep || (p.category === 'Staff' && p.active !== false && !p.binnedAt && !p.mergedInto); }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); }); }
+  function staff(keep) { return S.find('people', function (p) { return p.id === keep || ((p.staff || p.category === 'Staff') && p.category !== 'Deceased' && p.active !== false && !p.binnedAt && !p.mergedInto); }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); }); }
   function showParts() {
     var c = A.cat(S.settings(), val('ar-cat')), body = document.getElementById('ar-body-wrap'), about = document.getElementById('ar-about-wrap'); if (!body) return;
     body.hidden = val('ar-access') !== 'body';

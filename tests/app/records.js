@@ -455,6 +455,9 @@ module.exports = async function (ctx) {
   await click(covers, '#modal [data-act="library:save"]'); await covers.settle(); docs = await covers.docsNow();
   const dropped = find(docs, 'books', d => d.title === 'Dropped cover test');
   check(!!dropped && /^data:image\/jpeg;base64,/.test(docs['covers/' + dropped.split('/')[1]].data), 'a dropped PNG cover is resized and stored with the new catalogue item');
+  await click(covers, '[data-act="library:tab"][data-tab="duplicates"]');
+  check(await covers.page.evaluate(() => { const rows = [...document.querySelectorAll('.lib-book')].filter(r => !r.hidden); return rows.length >= 2 && rows.every(r => r.dataset.dup === 'true'); }), 'the Duplicates tab shows only the items that may be duplicates');
+  await click(covers, '[data-act="library:tab"][data-tab="all"]');
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   check((await covers.page.textContent('#modal')).includes('The Alpha-Cover!') && (await covers.page.textContent('#modal')).includes('Alpha Cover'),
     'Suggested Duplicates groups titles that differ by an article, punctuation and whitespace');

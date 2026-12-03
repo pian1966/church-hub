@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.137';
   var NEWS = [
+    { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: each choice under Librarian tools now has its own icon, so it is quicker to find.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: librarians now have Borrowing over time under Librarian tools, showing what was borrowed each month and what is still out or lost.') },
     { date: '2026-12-03', who: ['everyone'], text: TX('The loading screen now shows one cross only, in a new logo with a coffee cup.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: Borrowed before can no longer be set to a date earlier than Borrowed since.') },

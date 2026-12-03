@@ -231,11 +231,11 @@
     // Header: one main button ("Add to the library"); the occasional tasks wait in a More menu, so the books come first
     // The librarians' own jobs are in Librarian tools; More keeps what is for the library as a whole (who the librarians are, the policy)
     var policyActions = policyPanel(), tools = edit ? [
-      '<button data-act="library:import">' + T('Import a list') + '</button>', '<button data-act="library:report">' + T('Reports') + '</button>', '<button data-act="library:timeline">' + T('Borrowing over time') + '</button>',
-      '<button data-act="library:duplicates">' + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + T('Check author names') + '</button>',
-      '<button data-act="library:coversmissing">' + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + T('Find covers for all books') + '</button>',
-      '<button data-act="library:coversselectmissing">' + T('Select books missing covers') + '</button>']
-      .concat(S.aiReady() ? ['<button data-act="library:summaries">' + T('Write missing summaries') + '</button>'] : []) : [],
+      '<button data-act="library:import">' + H.icon(H.ICON.import, 16) + T('Import a list') + '</button>', '<button data-act="library:report">' + H.icon('M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3', 16) + T('Reports') + '</button>', '<button data-act="library:timeline">' + H.icon('M4 4v16h16M8 16v-4M12 16V8M16 16v-6', 16) + T('Borrowing over time') + '</button>',
+      '<button data-act="library:duplicates">' + H.icon('M9 9h11v11H9zM5 15H4V4h11v1', 16) + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + H.icon('M11 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c1-4 4-6 8-6M14 18l2 2 5-5', 16) + T('Check author names') + '</button>',
+      '<button data-act="library:coversmissing">' + H.icon('M4 5h16v14H4zM4 16l5-5 5 5M13 14l3-3 4 4M15 8.5h.01', 16) + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + H.icon('M7 7h14v12H7zM3 16V3h14M7 17l4-4 4 4 2-2 4 3', 16) + T('Find covers for all books') + '</button>',
+      '<button data-act="library:coversselectmissing">' + H.icon('M4 4h16v16H4zM8 12l3 3 5-6', 16) + T('Select books missing covers') + '</button>']
+      .concat(S.aiReady() ? ['<button data-act="library:summaries">' + H.icon(H.ICON.sparkle, 16) + T('Write missing summaries') + '</button>'] : []) : [],
       more = (chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : []);
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
       (edit || more.length ? '<div class="btns">' + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +

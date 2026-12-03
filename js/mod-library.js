@@ -1341,8 +1341,8 @@
         removeDialog(b, 'Withdrawn');
       },
       tab: function (el) {
-        if (['all', 'onLoan', 'overdue', 'available', 'damaged', 'repairing', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) < 0) return;
-        if (!librarian() && ['overdue', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) >= 0) return;
+        if (['all', 'onLoan', 'overdue', 'duplicates', 'available', 'damaged', 'repairing', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) < 0) return;
+        if (!librarian() && ['overdue', 'duplicates', 'withdrawn', 'lost', 'removed'].indexOf(el.dataset.tab) >= 0) return;
         catalogueTab = el.dataset.tab; H.render(); applySearch();
       },
       lost: function (el) {

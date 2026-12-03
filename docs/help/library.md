@@ -62,7 +62,9 @@ direct search links.
 ## Can I search for someone who borrowed a book?
 For: Librarians
 
-Use the **Borrower** filter in the catalogue, under **More filters**. It is only shown to librarians and Administrators.
+Use the **Borrower** filter in the catalogue, under **More filters**, and pick a name. To find loans by date, fill in
+**Borrowed since** (that day or later), **Borrowed before** (earlier than that day), or both for a range. These filters are
+only shown to librarians and Administrators. They look at items still out (and, under **Lost**, at lost ones).
 
 ## How do I lend a book and take it back?
 For: Librarians

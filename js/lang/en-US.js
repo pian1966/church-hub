@@ -2954,7 +2954,6 @@ I18n.add('en-US', {
     "Maximum consecutive terms of office permissible before a mandatory break": "Maximum consecutive terms of office permissible before a mandatory break",
     "Enter 0 for no limit.": "Enter 0 for no limit.",
     "The term of {name} on {group} expires {date}.": "The term of {name} on {group} expires {date}.",
-    "View / Info": "View / Info",
     "Request to borrow": "Request to borrow",
     "Suggested Duplicates": "Suggested Duplicates",
     "Pending Verification": "Pending Verification",

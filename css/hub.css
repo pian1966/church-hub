@@ -752,7 +752,7 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* so the line
 .item.svc-tint small { color: var(--svc-ink); }
 /* How many a position needs: a small − + beside "2 per service" (Rosters → Teams) */
 .need-step { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; }
-.need-step button { width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; line-height: 1; cursor: pointer; }
+.need-step button { width: 26px; height: 26px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; line-height: 1; cursor: pointer; }
 .need-step button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
 .need-step button:disabled { opacity: .35; cursor: default; }
 .svc-card.on { background: var(--svc-soft); border: 2px solid var(--svc-line); border-top-width: 4px; }
@@ -1134,6 +1134,8 @@ html[data-mode=dark] .set-link:hover { background: var(--side-2); }
 .lib-cover { width: 40px; height: 54px; flex: 0 0 auto; border-radius: 4px; display: inline-grid; place-items: center; color: var(--muted, #888);
   background: color-mix(in srgb, var(--muted, #888) 12%, var(--surface, #fff)); background-size: cover; background-position: center; margin-right: 4px; }
 .lib-cover.pic { color: transparent; }
+.lib-title { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.lib-title:hover, .lib-title:focus-visible { text-decoration: underline; }
 .lib-cover-pick { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .lib-cover-now { width: 72px; min-height: 96px; display: grid; place-items: center; border: 1px dashed var(--line, #ccc); border-radius: 6px; text-align: center; }
 .lib-cover-now img { max-width: 72px; max-height: 110px; border-radius: 4px; display: block; }

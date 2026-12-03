@@ -616,18 +616,22 @@ module.exports = async function (ctx) {
     body: JSON.stringify({ items: [{ volumeInfo: { title: 'Knowing God', authors: ['J. I. Packer'], publisher: 'Test Publisher',
       publishedDate: '1973', description: 'A book information preview.' } }] })
   }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
+  await s.page.waitForSelector('#modal .dlg-body');
+  check((await s.page.textContent('#modal')).includes('J. I. Packer') && (await s.page.textContent('#modal')).includes('Doctrine of God'), 'tapping a title shows the item’s details');
+  await click(s, '#modal [data-act="hub:close"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Test Publisher'));
-  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'View / Info shows Google Books details with exact-title search fallbacks');
+  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'tapping a title shows Google Books details with exact-title search fallbacks');
   await click(s, '#modal [data-act="hub:close"]');
   // Google Books busy (its shared quota used up): the details come from Open Library instead
   await s.page.unroute('https://www.googleapis.com/books/v1/volumes**');
   await s.page.route('https://www.googleapis.com/books/v1/volumes**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Daily Limit Exceeded', errors: [{ reason: 'dailyLimitExceeded' }] } }) }));
   await s.page.route('https://openlibrary.org/search.json**', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
     body: JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'Knowing God', author_name: ['J. I. Packer'], publisher: ['Open Publisher'], first_publish_year: 1973 }] }) }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Open Publisher'));
-  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, View / Info shows the details from Open Library');
+  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, tapping a title shows the details from Open Library');
   await click(s, '#modal [data-act="hub:close"]');
   await click(s, '[data-act="library:policyread"]'); await s.page.waitForSelector('#modal article.lib-doc');
   check((await s.page.textContent('#modal')).includes('Items are lent for three weeks.'), 'the compact policy action opens the complete policy');

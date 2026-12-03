@@ -464,7 +464,7 @@ module.exports = async function (ctx) {
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   await click(covers, '#modal [data-act="library:duplicateignore"][data-key="cv-b::cv-f"]'); await covers.settle();
   docs = await covers.docsNow();
-  check(!!docs['libraryDuplicateIgnores/cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
+  check(!!docs['libraryDuplicateIgnores/same:cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
     (await covers.page.textContent('#modal')).includes('No possible duplicates were found.'),
     'a librarian can dismiss a false-positive pair so it no longer returns');
   await click(covers, '#modal [data-act="hub:close"]');

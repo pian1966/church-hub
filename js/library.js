@@ -331,7 +331,22 @@ var Library = (function () {
     var longest = Math.max(a.length, b.length), tolerance = Math.min(2, Math.max(1, Math.floor(longest * 0.12)));
     return editDistance(a, b) <= tolerance;
   }
-  /** Suggested duplicate pairs: normalized titles/authors allow punctuation, articles and small spelling differences. */
+  /** Titles alike enough to be worth a look: small spelling differences, the same words in another order, or one with a
+   *  subtitle. Different numbers (volume 1 and 2) are different books. */
+  function similarTitle(a, b) {
+    var x = normalizedTitle(a), y = normalizedTitle(b);
+    if (!x || !y || (x.match(/\d+|\b[ivx]+\b/g) || []).join() !== (y.match(/\d+|\b[ivx]+\b/g) || []).join()) return false;
+    var main = function (t) { return normalizedTitle(String(t).split(/:|\s[-\u2013\u2014]\s|\(/)[0]); }, words = function (t) { return t.split(' ').sort().join(' '); };
+    var short = Math.min(x.length, y.length) < 6;
+    return x === y || words(x) === words(y) || (!short && near(x, y)) || main(a) === y || main(b) === x;
+  }
+  /** The items already in the library whose title is like this one. */
+  function similarTo(books, title, id) { return (books || []).filter(function (b) { return inLibrary(b) && b.id !== id && similarTitle(b.title, title); }); }
+  /** Are two copies of one book filed alike? */
+  function filedAlike(a, b) {
+    return ['cat', 'subcat'].every(function (k) { return String(a[k] || '').trim().toLowerCase() === String(b[k] || '').trim().toLowerCase(); });
+  }
+  /** Suggested duplicate pairs: the same ISBN, or similar titles (whoever the author is said to be). */
   function duplicatePairs(books, ignored) {
     ignored = ignored || [];
     var pairs = [];
@@ -340,9 +355,7 @@ var Library = (function () {
         var isbnA = String(a.isbn || '').replace(/[^0-9x]/gi, '').toLowerCase();
         var isbnB = String(b.isbn || '').replace(/[^0-9x]/gi, '').toLowerCase();
         var sameIsbn = isbnA && isbnB && isbnA === isbnB;
-        var titleA = normalizedTitle(a.title), titleB = normalizedTitle(b.title);
-        var authorA = normalizedTitle(a.author), authorB = normalizedTitle(b.author);
-        var match = sameIsbn || (near(titleA, titleB) && authorA && authorB && near(authorA, authorB));
+        var match = sameIsbn || similarTitle(a.title, b.title);
         var ids = [String(a.id || ''), String(b.id || '')].sort(), key = ids.join('::');
         if (match && ids[0] && ids[1] && ignored.indexOf(key) < 0) pairs.push({ key: key, first: a, second: b });
       });
@@ -363,6 +376,6 @@ var Library = (function () {
   }
 
   return { intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
-    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
+    parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

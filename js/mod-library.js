@@ -683,16 +683,22 @@
   function duplicateDialog() {
     if (!librarian()) return;
     var ignored = S.list('libraryDuplicateIgnores').map(function (x) { return x.pair; });
-    var pairs = L.duplicatePairs(S.list('books'), ignored);
+    // A pair confirmed as the same book stays away while both are filed alike, and comes back if they differ
+    function confirmed(pair) { return ignored.indexOf('same:' + pair.key) >= 0; }
+    var pairs = L.duplicatePairs(S.list('books'), ignored).filter(function (p) { return !confirmed(p) || !L.filedAlike(p.first, p.second); });
     var rows = pairs.map(function (pair) {
       function details(book) {
         var copies = Math.max(1, +book.copies || 1), available = free(book);
         return '<article class="lib-duplicate-item"><h3 data-own-words>' + esc(book.title) + '</h3><dl><dt>' + T('Author') + '</dt><dd>' + esc(book.author || '—') + '</dd>' +
-          '<dt>' + T('Media type') + '</dt><dd>' + esc(T(book.kind || 'Book')) + '</dd><dt>' + T('ISBN / Code') + '</dt><dd>' + esc(book.isbn || '—') + '</dd>' +
+          '<dt>' + T('Media type') + '</dt><dd>' + esc(T(book.kind || 'Book')) + '</dd><dt>' + T('Category') + '</dt><dd data-own-words>' + esc(book.cat || '—') + '</dd><dt>' + T('Subcategory') + '</dt><dd data-own-words>' + esc(book.subcat || '—') + '</dd><dt>' + T('ISBN / Code') + '</dt><dd>' + esc(book.isbn || '—') + '</dd>' +
           '<dt>' + T('Copies / Status') + '</dt><dd>' + esc(T('{n} of {total}', { n: available, total: copies })) + ' · ' + (book.damaged ? T('Damaged') : book.repairing ? T('Being Repaired') : available ? T('Available') : T('On loan')) + '</dd></dl></article>';
       }
-      return '<div class="lib-duplicate-pair">' + details(pair.first) + details(pair.second) +
+      var a = pair.first, b = pair.second;
+      return '<div class="lib-duplicate-pair">' + details(a) + details(b) +
+        (a.author && b.author && !L.sameAuthor(a.author, b.author) ? '<p class="note">' + T('The authors differ.') + '</p>' : '') +
+        (L.filedAlike(a, b) ? '' : '<p class="note bad">' + T('Category or subcategory don’t match.') + '</p>') +
         '<div class="btns"><button class="btn small" data-act="library:duplicateedit" data-key="' + esc(pair.key) + '">' + T('Standardize matched items') + '</button>' +
+        (confirmed(pair) ? '' : '<button class="btn small" data-act="library:duplicatesame" data-key="' + esc(pair.key) + '">' + T('Same book') + '</button>') +
         '<button class="btn small ghost" data-act="library:duplicateignore" data-key="' + esc(pair.key) + '">' + T('Ignore this suggestion') + '</button></div></div>';
     }).join('');
     H.modal(H.dialogHead(T('Suggested Duplicates'), T('Review possible matches. Standardizing changes catalogue details only; copies and loan records stay separate.')) +
@@ -703,7 +709,7 @@
     if (!librarian()) return;
     var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === key; })[0];
     if (!pair) return;
-    var b = pair.first;
+    var b = Object.assign({}, pair.first, { cat: pair.first.cat || pair.second.cat, subcat: pair.first.subcat || pair.second.subcat });
     H.modal(H.dialogHead(T('Standardize matched items'), pair.first.title + ' · ' + pair.second.title) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Title') + '<input id="lib-dup-title" maxlength="150" value="' + esc(b.title) + '"></label>' +
       '<label class="field">' + T('Author') + '<input id="lib-dup-author" maxlength="150" value="' + esc(b.author) + '"></label>' +
@@ -757,6 +763,7 @@
       '<div class="two"><label class="field req">' + T('What it is') + '<select id="lib-kind">' + L.KINDS.map(function (k) { return '<option value="' + esc(k) + '"' + ((b.kind || 'Book') === k ? ' selected' : '') + '>' + esc(T(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req">' + T('Copies') + '<input id="lib-copies" type="number" min="1" max="99" value="' + esc(b.copies || 1) + '"></label></div>' +
       '<label class="field req">' + T('Title') + '<input id="lib-title" maxlength="150" value="' + esc(b.title || '') + '"></label>' +
+      '<p id="lib-similar" class="note" role="status" data-own-words hidden></p>' +
       '<label class="field">' + T('Author') + '<input id="lib-author" maxlength="150" value="' + esc(b.author || '') + '"></label>' +
       '<div class="field"><span>' + T('Cover') + '</span><div id="lib-cover-drop" class="lib-cover-drop"><div id="lib-cover-now" class="lib-cover-now"></div><div><p>' + T('Drop a cover image here, or choose a picture.') + '</p><div class="btns">' +
         '<label class="btn small">' + T('Choose a picture') + '<input id="lib-pic" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>' +
@@ -775,6 +782,15 @@
       (b.summaryAi ? '<small class="muted">' + T('Written by AI. Saving marks it as checked.') + '</small>' : '') + '</label>' +
       '<label class="field">' + T('Note') + '<textarea id="lib-note" rows="2" maxlength="500">' + esc(b.note || '') + '</textarea></label></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="library:save" data-id="' + esc(b.id || '') + '">' + T('Save') + '</button></div>', T('Add to the library'));
+    // Warn the librarian, while typing, of items with a similar title
+    var titleBox = document.getElementById('lib-title'), similar = document.getElementById('lib-similar');
+    function warnSimilar() {
+      var found = L.similarTo(S.list('books'), val('lib-title'), b.id).slice(0, 3);
+      similar.hidden = !found.length;
+      similar.textContent = found.length ? T('Possible duplicate – already in the library:') + ' ' + found.map(function (x) {
+        return [x.title, x.author, [x.cat, x.subcat].filter(Boolean).join(' › ')].filter(Boolean).join(' – '); }).join('; ') : '';
+    }
+    titleBox.addEventListener('input', H.pause(warnSimilar, 250)); warnSimilar();
     // The subcategories offered follow the category typed
     var catBox = document.getElementById('lib-cat'), subList = document.getElementById('lib-subcats');
     function offerSubcats() { subList.innerHTML = L.subcats(S.list('books'), val('lib-cat')).map(function (c) { return '<option value="' + esc(c) + '">'; }).join(''); }
@@ -1365,8 +1381,14 @@
           var updated = L.book(Object.assign({}, old, { title: title, author: val('lib-dup-author'), kind: val('lib-dup-kind'), cat: val('lib-dup-cat'), subcat: val('lib-dup-subcat'), isbn: val('lib-dup-isbn') }));
           S.put('books', updated);
         });
-        S.put('libraryDuplicateIgnores', { id: pair.key, pair: pair.key }, 'Standardized a suggested library duplicate');
+        S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key }, 'Standardized a suggested library duplicate');
         H.closeModal(); H.render(); H.toast(T('Catalogue details standardized'));
+      },
+      duplicatesame: function (el) {
+        if (!librarian()) return;
+        var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) return;
+        S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key });
+        if (L.filedAlike(pair.first, pair.second)) duplicateDialog(); else duplicateEditDialog(pair.key);
       },
       bookinfo: function (el) { var b = S.get('books', el.dataset.id); if (b) bookInfoDialog(b); },
       request: function (el) { var b = S.get('books', el.dataset.id); if (b && !librarian()) requestDialog(b); },

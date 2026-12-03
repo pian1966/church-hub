@@ -51,9 +51,10 @@ const dupes = [
   L.book({ id: 'c', title: 'Colour of Magic', author: 'Ursula Le Guin' }),
   L.book({ id: 'd', title: 'A Book', author: 'Someone', removed: '2026-01-01' })
 ];
-ok(L.duplicatePairs(dupes).map(x => x.key).join() === 'a::b' &&
-  L.duplicatePairs(dupes, ['a::b']).length === 0 &&
-  L.normalizedTitle('  The: Colour, of Magic!  ') === 'colour of magic', 'duplicate suggestions normalize punctuation and leading articles, tolerate small spelling differences, and respect dismissed pairs');
+ok(L.duplicatePairs(dupes).map(x => x.key).join() === 'a::b,a::c,b::c' &&
+  L.duplicatePairs(dupes, ['a::b', 'a::c', 'b::c']).length === 0 &&
+  L.normalizedTitle('  The: Colour, of Magic!  ') === 'colour of magic', 'duplicate suggestions (whoever the author) normalize punctuation and leading articles, tolerate small spelling differences, and respect dismissed pairs');
+ok(L.similarTitle('Knowing God', 'Knowing God: Study Guide') && L.similarTitle('The Cross of Christ', 'Cross of Christ') && !L.similarTitle('Systematic Theology Vol 1', 'Systematic Theology Vol 2') && !L.similarTitle('Hope', 'Home') && !L.filedAlike({ cat: 'A', subcat: 'x' }, { cat: 'a', subcat: 'y' }) && L.filedAlike({ cat: 'A' }, { cat: 'a ' }), 'similar titles are flagged, volumes are not, and filing is compared');
 ok(!L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-29T23:59:59.999Z') &&
   L.librarianReviewDue('2026-01-01T00:00:00.000Z', '2026-06-30T00:00:00.000Z') &&
   L.librarianReviewDue('', '2026-01-01T00:00:00.000Z'), 'librarians are reviewed at 180 days; a missing review date is due');

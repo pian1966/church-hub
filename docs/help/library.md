@@ -55,7 +55,7 @@ in the author, a **Category** and **Subcategory** (for example Christian Living,
 shelf. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
-Use **Suggested Duplicates** to review likely title/author matches. Standardize catalogue details across a pair or ignore
+Use **Find duplicates** (under **More**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Tap **Same book** to confirm a pair: if their category or subcategory don't match, you can put them right. Standardize catalogue details across a pair or ignore
 a false match; copies and loan records stay separate. Each item also has **View / Info** for a Google Books preview and
 direct search links.
 

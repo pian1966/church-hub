@@ -2559,11 +2559,11 @@ var Store = (function () {
       if (arguments.length) {
         var was = previewRole, wasCare = previewCare, wasLib = previewLib; r = r === 'admin' ? '' : r || ''; careGroup = r ? careGroup || '' : '';
         librarian = !!r && !!librarian && !careGroup;
-        // Administrators, and the Senior Pastor (Rector, Settings → What Pastors can do) – only for roles below their own
+        // Administrators, and the Senior Pastor (Rector, Settings → What Pastors can do) – never as an Administrator
         var real = LIVE ? Live.session() || {} : {}, rector = real.role === 'pastor' && !!real.personId && real.personId === ((db.settings || {}).seniorPastorId || '');
-        if (r && LIVE && real.role !== 'admin' && !(rector && r !== 'pastor')) return previewRole;
-        // a librarian sees every loan and the library checks: only an Administrator may look through their eyes (firestore.rules lets them read those)
-        if (librarian && LIVE && real.role !== 'admin') return previewRole;
+        if (r && LIVE && real.role !== 'admin' && !rector) return previewRole;
+        // a librarian sees every loan and the library checks: only someone whose own sign-in may read those (firestore.rules librarian())
+        if (librarian && LIVE && real.role !== 'admin' && ((db.settings || {}).librarianIds || []).indexOf(real.personId) < 0) return previewRole;
         if (r !== was || careGroup !== wasCare || librarian !== wasLib) {
           var who = function (x, g, lib) { return g ? 'carer of the care group ' + ((get('careGroups', g) || {}).name || g) : lib ? 'librarian (' + x + ')' : x; };
           if (was) audit('Stopped viewing as ' + who(was, wasCare, wasLib), 'settings');

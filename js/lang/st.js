@@ -1535,6 +1535,7 @@ I18n.add('st', {
     "More filters": "Disefi tse ding",
     "Clear all": "Hlakola tsohle",
     "Search title, author or ISBN": "Batla sehlooho, mongodi kapa ISBN",
+    "View as: the Senior Pastor now has the same choices as an Administrator, apart from Administrator itself.": "Sheba jwaloka: Moruti e Moholo jwale o na le dikgetho tse tshwanang le tsa Motsamaisi, ntle le Motsamaisi ka boyena.",
     "Archives: the list of staff members a record can be about now includes everyone with staff details, whatever their category.": "Li-Archive: lenane la basebetsi bao rekoto e ka bang ka bona joale le kenyelletsa bohle ba nang le lintlha tsa mosebetsi, ho sa tsotellehe sehlopha sa bona.",
     "Library: a calmer layout, with one search box, separate Filter by and Sort by, and the less used filters under More filters.": "Laeborari: tlhophiso e bonolo, ka lebokose le le leng la ho batla, ho sefa le ho hlophisa ho arohaneng, le disefi tse sa sebediswang haholo ka tlas’a Disefi tse ding.",
     "The headings that group the apps now stand out more, and the menu on a computer shows them too.": "Dihlooho tse hlophisang dikarolo jwale di bonahala haholo, mme menyu khomputeng le yona e a di bontsha.",

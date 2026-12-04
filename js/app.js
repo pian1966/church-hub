@@ -569,7 +569,7 @@ var Hub = (function () {
       '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
       '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon(ICON.menu) + '</button></span></header>' +
       (s.demo ? '<div class="demo">' + T('Demo with made-up people. Changes stay in this browser.') + ' <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></div>' : '') +
-      '<div id="offline-slot">' + offlineBar() + '</div>' +
+      '<div id="offline-slot">' + updateBar() + offlineBar() + '</div>' +
       (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
         '<button class="btn small" data-act="hub:viewas" data-r="admin">' + esc(backLabel()) + '</button></div>' : '') +
       '<main id="main" tabindex="-1"><div class="page-body">' + body + '</div>' + improveLink(mod) + '</main></div>' +
@@ -1182,6 +1182,12 @@ var Hub = (function () {
 
   /* ---------- events ---------- */
   var hubActions = {
+    update: function () {
+      // Reload the same page (keeping ?demo, ?c=… and the rest) with a new address, so the browser fetches the new files
+      var q = location.search.replace(/([?&])u=\d+&?/, '$1').replace(/[?&]$/, '');
+      location.replace(location.pathname + (q ? q + '&' : '?') + 'u=' + Date.now() + location.hash);
+    },
+    updatelater: function () { updateHidden = true; barRefresh(); },
     signin: function (el) { var p = Store.get('people', el.dataset.id); user = p; Store.setUser(p); try { sessionStorage.setItem('hub_user', p.id); } catch (e) {} Store.audit('Signed in (demo)', 'people/' + p.id); runUpgrades(); go('home'); render(); },
     signinany: function () { hubActions.signin({ dataset: { id: document.getElementById('si-any').value } }); },
     clashdone: function () {
@@ -1517,7 +1523,31 @@ var Hub = (function () {
       (old ? ' ' + T('Some have waited more than a week – please connect to the internet to send them.') : '') +
       (bad ? ' <button class="link" data-act="hub:unsent">' + esc(T('{n} couldn’t be sent', { n: bad })) + '</button>' : '') + '</span></div>';
   }
-  function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = offlineBar(); }
+  function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = updateBar() + offlineBar(); }
+  /* ---------- a new version is ready (once a day, when the app opens; js/version.js on the website) ---------- */
+  var updateWeb = '', updateHidden = false;
+  function cmpVersion(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; }
+    return 0;
+  }
+  /** One small fetch per day at most (data use stays low): when the website's version is newer, the bar shows at the top of every page. */
+  function checkUpdate() {
+    if (!/^https?:$/.test(location.protocol) || Store.doneToday('updateCheck')) return;
+    var mine = (window.ChurchHubVersion || {}).version || '';
+    fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+      var m = /version:\s*'(\d+(?:\.\d+)*)'/.exec(t || '');
+      if (!m) throw new Error('no version');
+      Store.markToday('updateCheck');   // only once it worked: with no signal, the next opening tries again
+      if (mine && cmpVersion(m[1], mine) > 0) { updateWeb = m[1]; barRefresh(); }
+    }).catch(function () {});
+  }
+  function updateBar() {
+    if (!updateWeb || updateHidden) return '';
+    return '<div class="update-bar" role="status"><span class="update-dot" aria-hidden="true">↑</span><span class="update-txt"><b>' + esc(T('Version {v} is ready.', { v: updateWeb })) + '</b></span>' +
+      '<button class="btn small primary" data-act="hub:update">' + esc(T('Update now')) + '</button>' +
+      '<button class="update-x" data-act="hub:updatelater" aria-label="' + esc(T('Close')) + '">×</button></div>';
+  }
   var waitingWas = 0;
   function waitingChanged(n) {
     if (waitingWas && !n && !Store.offline()) toast(T('All your changes have been sent.'));
@@ -1614,6 +1644,7 @@ var Hub = (function () {
     });
     if (Store.isLive()) { Store.onWaiting(waitingChanged); Store.onClash(clashAsk); }
     workOffline();
+    checkUpdate();
     if (Store.isLive()) {
       // Someone else changed something: refresh the screen, unless this person is typing or has a dialog open.
       Store.onRemoteChange(function () {

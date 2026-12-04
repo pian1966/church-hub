@@ -10,6 +10,7 @@ I18n.add('st', {
     "Every Care Group and who is in it": "Sehlopha se seng le se seng sa Tlhokomelo le ba leng ho sona",
     "Everyone’s leave": "Phomolo ya bohle",
     "Leave is now private: everyone’s leave is seen only by Administrators and the Senior Pastor. Other staff see only their own, and roster makers see just “Away”.": "Phomolo jwale ke lekunutu: phomolo ya bohle e bonwa ke Batsamaisi le Moruti e Moholo feela. Basebetsi ba bang ba bona ya bona feela, mme ba etsang lenane la ditshebeletso ba bona feela “Ha a eo”.",
+    "A new version is now shown at the top of every page, once a day, with Update now.": "Phetolelo e ncha e bonahala joale holim’a leqephe ka leng, hang ka letsatsi, ka Ntlafatsa hona jwale.",
     "Who is away, on the roster (not why)": "Ke mang ya seng teng, lenaneng la ditshebeletso (eseng hore na hobaneng)",
     "Approving leave can be ticked for the Senior Pastor only: everyone’s leave is seen only by Administrators and the Senior Pastor.": "Ho dumella phomolo ho ka tshwaelwa Moruti e Moholo feela: phomolo ya bohle e bonwa ke Batsamaisi le Moruti e Moholo feela.",
     "Everyone’s details and every part of Church & Trellis": "Dintlha tsa bohle le karolo e nngwe le e nngwe ya Church & Trellis",

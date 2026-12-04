@@ -350,6 +350,8 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ A thumbs up/down under each answer, and a list for Administrators of questions that found no answer, so they know which help pages to write (needs a decision on keeping questions: POPIA – today nothing is kept)
   - ⬜ Help pages in the member's own language (today the AI translates the answer; the pages themselves are English)
   - ⬜ A "Help" button on each page that opens Help already asking about that page
+  - ⬜ Check PR 321 (help and chips): whether its functionality is already in the app; if not, decide whether it is still wanted (checked 4 Dec 2026: no merged commit or changelog entry in the history refers to #321)
+  - ⬜ When someone is in Help and clicks a chip that takes them to a page of the app, the rest of the help opens in a little window, so they can read what it says while they do the task on that page (noted 4 Dec 2026; the phone layout is still open)
 - 🟡 **Leadership, Archive and Library** (built in 0.51, off until switched on in Settings → Apps). Church to do: switch them on,
   set up the Council under Leadership, name the librarians, and – if GitHub doesn't publish the database rules by itself yet –
   re-publish them (FIREBASE-SETUP.md step 7), or the three pages stay empty. Archives are now a Library tab; only
@@ -374,6 +376,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     the 19 further languages (drafted by AI).
   - ⬜ Library (0.67): fluent speakers to check the new borrower-date label in the 19 further languages.
   - ⬜ Library: the church's own loan period
+  - ⬜ Library: people can message the librarians from the Library page (noted 4 Dec 2026). Options: (A) reuse a message group "Librarians" – quick, but kept in step with the librarian list by hand; (B) a new "Librarians" audience in js/messages.js that reads the librarian list directly – needs a database-rules change for the new message kind, tests, the 19 further languages, a Library page button and a help page update. Leaning to B, so the list cannot drift; decide when picked up
   - ⬜ Church Words (Terminology) for "Council", "Leadership" and "Library", and demo data for the three pages
   - ⬜ Fluent speakers to check the new wording in every language (drafted by Claude), including the 0.54 words (terms of
     office, library reminders, formatting buttons)

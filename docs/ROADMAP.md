@@ -59,6 +59,8 @@ Members see their own family (and give consent for their children), smart lists 
   Children's ministry may add someone new to People when registering them for an event (the rules allow Administrators and
   Pastors only); try the same reading for attendance registers and Midweek Group sign-up sheets; share a photo straight from
   Google Photos to Church & Trellis (Share → Church & Trellis: a web share target, and an intent filter in the Android app).
+- ⬜ **Drag and drop a photo onto a person's profile** (noted 4 Dec 2026): drag a photo from the computer, or drop it, to set someone's photo, instead of only using the upload button. Check first how the current photo upload on a person's page works (`js/people/profile.js`) and who may change a photo under the people rules.
+- ⬜ **Pastoral notes label** (noted 4 Dec 2026): on a person's page, "Ministers only · views are logged" sits beside the Pastoral notes heading and wraps awkwardly on a phone. Move it below the heading, as "Administrators and Ministers" sits under Church office notes. Check other sections with a lock label too.
 - ⬜ Save searches as smart lists; use them for emails and SMS
 - ⬜ Partnership applications: an email to Administrators and Pastors when one arrives, as well as the message in Messages (needs a Firebase function); apply without an account yet (email link first); print badges from the Android app
 - ⬜ Ask in your own words: more kinds of questions (leave, care and midweek groups, messages), and save an asked question as a smart list

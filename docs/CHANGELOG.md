@@ -662,3 +662,4 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
 - 3 Dec 2026 (0.136.5): Archives → "The staff member it is about" lists everyone with staff details, not only those whose category is Staff.
 - ✅ 0.136.9: About → Speed check: everything after the first paragraph is folded under Speed details, and stays unfolded if the page is drawn again
 - ✅ 3 Dec 2026 (0.136.11): splash screen has one cross only, in the website's icon (cross and coffee cup).
+- ✅ Update notice: a new version is shown at the top of every page, checked once a day when the app opens (`js/app.js`: `checkUpdate`, `updateBar`)

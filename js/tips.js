@@ -17,7 +17,7 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.137';
+  var NEWS_FOR = '0.138';
   var NEWS = [
     { date: '2026-12-04', who: ['everyone'], app: 'leave', text: TX('Leave is now private: everyone’s leave is seen only by Administrators and the Senior Pastor. Other staff see only their own, and roster makers see just “Away”.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: each choice under Librarian tools now has its own icon, so it is quicker to find.') },

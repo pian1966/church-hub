@@ -10,6 +10,23 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seedDocs());
   check(await s.page.evaluate(() => window.__fake.kept === 1), 'keeps a copy on this device for offline use');
   check(!(await s.page.$('.offline-bar')), 'online: no offline notice');
+  // A new version is ready: checked once a day, when the app opens (js/app.js checkUpdate, updateBar)
+  {
+    const KEY = 'church_hub_pref_updateCheck', bar = () => s.page.waitForSelector('.update-bar', { timeout: 8000 }).then(() => true, () => false);
+    let hits = 0, mode = 'newer';
+    await s.page.route('**/js/version.js?t=*', r => { hits++; mode === 'fail' ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: "var ChurchHubVersion = { version: '" + (mode === 'newer' ? '99.0.0' : '0.0.1') + "' };" }); });
+    check(!(await s.page.$('.update-bar')), 'no update notice when this is the newest version');
+    mode = 'fail'; await s.page.evaluate(k => localStorage.removeItem(k), KEY); await s.page.reload(); await s.settle();
+    check(!(await s.page.$('.update-bar')) && await s.page.evaluate(k => !localStorage.getItem(k), KEY), 'a check that could not reach the website is tried again next time');
+    mode = 'newer'; hits = 0; await s.page.reload();
+    check(await bar(), 'a newer version shows the notice at the top of the page');
+    check((await s.page.textContent('.update-bar')).includes('99.0.0'), 'the notice names the new version');
+    await s.go('me'); check(!!(await s.page.$('.update-bar')), 'the notice is on other pages too');
+    await s.page.click('[data-act="hub:updatelater"]'); check(!(await s.page.$('.update-bar')), 'close hides the notice');
+    hits = 0; await s.page.reload(); await s.settle();
+    check(hits === 0 && !(await s.page.$('.update-bar')), 'checked once a day: opening again the same day does not ask the website');
+    await s.page.unroute('**/js/version.js?t=*');
+  }
   await s.go('me');
   // Wait for what the person would see, never a fixed pause: a busy test computer can take longer than any guess
   const shows = (fn, arg) => s.page.waitForFunction(fn, arg, { timeout: 8000, polling: 50 }).then(() => true, () => false);

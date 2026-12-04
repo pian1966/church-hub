@@ -1525,7 +1525,7 @@ var Hub = (function () {
   }
   function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = updateBar() + offlineBar(); }
   /* ---------- a new version is ready (once a day, when the app opens; js/version.js on the website) ---------- */
-  var updateWeb = '', updateHidden = false, UPDATE_DAY_KEY = 'ch-update-day';
+  var updateWeb = '', updateHidden = false;
   function cmpVersion(a, b) {
     var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
     for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; }
@@ -1533,15 +1533,13 @@ var Hub = (function () {
   }
   /** One small fetch per day at most (data use stays low): when the website's version is newer, the bar shows at the top of every page. */
   function checkUpdate() {
-    if (!/^https?:$/.test(location.protocol)) return;
-    var day = new Date().toISOString().slice(0, 10), was = '';
-    try { was = localStorage.getItem(UPDATE_DAY_KEY) || ''; } catch (e) {}
-    if (was === day) return;
-    try { localStorage.setItem(UPDATE_DAY_KEY, day); } catch (e) {}
+    if (!/^https?:$/.test(location.protocol) || Store.doneToday('updateCheck')) return;
     var mine = (window.ChurchHubVersion || {}).version || '';
-    fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
       var m = /version:\s*'(\d+(?:\.\d+)*)'/.exec(t || '');
-      if (m && mine && cmpVersion(m[1], mine) > 0) { updateWeb = m[1]; barRefresh(); }
+      if (!m) throw new Error('no version');
+      Store.markToday('updateCheck');   // only once it worked: with no signal, the next opening tries again
+      if (mine && cmpVersion(m[1], mine) > 0) { updateWeb = m[1]; barRefresh(); }
     }).catch(function () {});
   }
   function updateBar() {

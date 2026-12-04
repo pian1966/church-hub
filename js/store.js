@@ -211,6 +211,10 @@ var Store = (function () {
   }
   /** Changes made inside fn are marked "Put back" in the history (Undo, Version history). */
   function asRestore(fn) { restoring = true; try { return fn(); } finally { restoring = false; } }
+  /** A once-a-day job on this device (e.g. the "new version?" check): has it been done today, and note that it was. Not personal; kept per device. */
+  function doneToday(name) { try { return localStorage.getItem('church_hub_pref_' + name) === todaySA(); } catch (e) { return false; } }
+  function markToday(name) { try { localStorage.setItem('church_hub_pref_' + name, todaySA()); } catch (e) { /* private window */ } }
+  function todaySA() { return new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); }   // the day in South African time
   /** Clearing out versions older than 90 days: once a day, by an Administrator's app (live), quietly. */
   function historyTidy() {
     if (!LIVE || !isAdmin() || previewRole || offline() || typeof History === 'undefined') return Promise.resolve(0);
@@ -2486,7 +2490,7 @@ var Store = (function () {
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */
-    onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy,
+    onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,
     usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
     usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
     /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be

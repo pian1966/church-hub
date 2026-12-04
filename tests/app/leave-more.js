@@ -51,7 +51,7 @@ module.exports = async function (ctx) {
   check((await s.text()).includes('Your leave in'), 'a staff member sees what leave they have left on their Me page');
   await finish(s);
 
-  // Dates away: the person themselves and church staff only – a member who isn't on the staff sees only their own
+  // Dates away: the person themselves, Administrators, the Rector and the people who make rosters – a member who isn't on the staff sees only their own
   const awaySeed = seedDocs(); awaySeed['away/xTim'] = { personId: 'p14', from: '2027-02-01', to: '2027-02-02' };
   s = await session('tim.jacobs@example.com', awaySeed); await s.page.waitForSelector('main h1');
   const timAway = await s.page.evaluate(async () => {
@@ -62,7 +62,11 @@ module.exports = async function (ctx) {
   check(timAway === 'permission-denied,saved:1', 'a member who isn’t on the staff can’t read others’ dates away, only their own');
   await finish(s);
   s = await session('lerato.khumalo@example.com', awaySeed); await s.page.waitForSelector('main h1');
-  const lerAway = await s.page.evaluate(() => firebase.firestore().collection('away').get().then(q => q.docs.length, e => e.code));
-  check(lerAway > 1, 'a staff member (with Member access) still sees who’s away');
+  const lerAway = await s.page.evaluate(async () => {
+    const fs = firebase.firestore(), r = p => p.then(q => 'saved:' + q.docs.length, e => e.code);
+    const out = [await r(fs.collection('away').get()), await r(fs.collection('away').where('personId', '==', 'p06').get())];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(/^permission-denied,saved:/.test(lerAway), 'a staff member (with Member access) no longer sees who’s away – only their own (decided 4 Dec 2026)');
   await finish(s);
 };

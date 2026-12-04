@@ -495,14 +495,32 @@ await t('leave requests: Administrators see all; staff only their own (sick leav
   await can(read(db.admin, 'leaveRequests/L2')); await cannot(read(db.rosters, 'leaveRequests/L2')); await can(read(db.rosters, 'leaveRequests/L1'));
   await cannot(list(db.rosters.collection('leaveRequests'))); await can(list(db.rosters.collection('leaveRequests').where('staffId', '==', 'p05')));
 });
-await t('approved dates away (no type or reason): the person, staff and the church\u2019s employees – not other members', async () => {
-  for (const r of ['admin', 'pastor', 'kids', 'rosters']) await can(read(db[r], 'away/L2'));
+// Decided 4 Dec 2026: everyone's leave is seen only by Administrators and the Rector (Senior Pastor)
+const andileLv = env.authenticatedContext('uid-andile', { email: 'andile@example.com', email_verified: true }).firestore();
+await t('everyone\u2019s leave: Administrators and the Rector only – not other Pastors, even with every tick', async () => {
+  await cannot(read(db.pastor, 'leaveRequests/L1')); await cannot(list(db.pastor.collection('leaveRequests')));
+  await cannot(read(andileLv, 'leaveRequests/L1')); await cannot(list(andileLv.collection('leaveRequests')));     // an old "leave" tick counts for nothing
+  await cannot(andileLv.doc('leaveRequests/L1').update({ status: 'Declined' })); await cannot(andileLv.doc('leave/config').update({ note: 'x' }));
+  await cannot(read(andileLv, 'leaveAdjustments/none'));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').set({ seniorPastorId: 'p02' }, { merge: true }));
+  await can(read(db.pastor, 'leaveRequests/L1')); await can(list(db.pastor.collection('leaveRequests')));        // the Rector sees everyone's
+  await can(list(db.pastor.collection('leaveAdjustments'))); await can(list(db.pastor.collection('away')));
+  await cannot(db.pastor.doc('leaveRequests/L1').update({ status: 'Declined' }));                               // but manages it only with the leave tick
+  await cannot(db.pastor.doc('leave/config').update({ note: 'x' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
+  await cannot(read(db.pastor, 'leaveRequests/L1'));
+});
+await t('approved dates away (no type or reason): the person, Administrators, the Rector and the people who make rosters – not other Pastors, employees or members', async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('away/L5').set({ personId: 'p05', from: '2027-01-07', to: '2027-01-07' }); });
+  for (const r of ['admin', 'kids', 'rosters']) { await can(read(db[r], 'away/L5')); await can(list(db[r].collection('away'))); }
+  await can(read(andileLv, 'away/L5'));                                                                          // a Pastor with the rosters tick makes rosters
+  await cannot(read(db.pastor, 'away/L5')); await cannot(list(db.pastor.collection('away'))); await can(read(db.pastor, 'away/L2'));   // a Pastor: only their own
   await cannot(read(db.member, 'away/L2')); await cannot(read(db.attendee, 'away/L2')); await cannot(list(db.member.collection('away')));
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('away/L14').set({ personId: 'p14', from: '2027-01-08', to: '2027-01-08' }); });
   await can(read(db.member, 'away/L14')); await can(list(db.member.collection('away').where('personId', '==', 'p14')));   // their own
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: { category: 'Admin', start: '2020-02-01' } }); });
-  await can(read(db.member, 'away/L2')); await can(list(db.member.collection('away')));                                  // an employee sees who's away
-  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: firebase.firestore.FieldValue.delete() }); await ctx.firestore().doc('away/L14').delete(); });
+  await cannot(read(db.member, 'away/L2')); await cannot(list(db.member.collection('away')));                            // an employee: not others' dates away
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: firebase.firestore.FieldValue.delete() }); await ctx.firestore().doc('away/L14').delete(); await ctx.firestore().doc('away/L5').delete(); });
   await cannot(db.member.doc('away/X').set({ personId: 'p14', from: '2027-01-01', to: '2027-01-01', type: 'SL' }));
 });
 await t('staff request leave for themselves as waiting; only Administrators approve', async () => {
@@ -1055,7 +1073,10 @@ await t('a Pastor with every tick can do what an Administrator does', async () =
   await can(andile.doc('settings/church').update({ churchName: 'Renamed' }));
   await can(read(andile, 'idNumbers/p15')); await can(andile.doc('idNumbers/p15').set({ value: '8001015009088' }));
   await can(read(andile, 'dsr/d1')); await can(read(andile, 'audit/a1')); await can(read(andile, 'emailPrompts/p15_birthday_2026-11-05'));
-  await can(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await can(andile.doc('leave/config').update({ note: 'x' }));
+  await cannot(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await cannot(andile.doc('leave/config').update({ note: 'x' }));   // leave: only the Rector's tick counts
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
+  await can(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await can(andile.doc('leave/config').update({ note: 'x' }));      // as the Rector, with the tick
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await can(andile.doc('teams/t9').set({ name: 'Sound' })); await can(read(andile, 'serveOffers/o15'));
   await can(read(andile, 'detailChanges/d15')); await can(read(andile, 'elvantoSync/L1')); await can(read(andile, 'wordIdeas/w16'));
   await can(andile.doc('people/p40').delete());
@@ -1098,7 +1119,10 @@ await t('stand-in: after the last day, no reading others’ leave', async () => 
 await t('stand-in: after the last day, no decisions', async () => { await cannot(db.rosters.doc('leaveRequests/S3').update({ status: 'Approved', decidedBy: 'Sipho', decidedOn: '2026-11-05' })); });
 await t('a leave manager sets the stand-in’s dates, and nothing else on their access entry', async () => {
   await can(db.admin.doc('roles/sipho@example.com').update({ standInFrom: 1, standInTo: 2 }));
+  await cannot(andile.doc('roles/sipho@example.com').update({ standInFrom: 3, standInTo: 4 }));                  // not the Rector
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
   await can(andile.doc('roles/sipho@example.com').update({ standInFrom: 3, standInTo: 4 }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await cannot(db.pastor.doc('roles/sipho@example.com').update({ standInFrom: 5, standInTo: 6 }));
   await cannot(andile.doc('roles/sipho@example.com').update({ standInFrom: 5, standInTo: 6, role: 'admin' }));
 });

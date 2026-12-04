@@ -194,8 +194,9 @@ service, with their short names and jobs (no contact details), only to people se
 For: Roster coordinators, Administrators
 Also asked: Unavailable volunteers. Blockout dates.
 
-Open **Rosters → Away dates**. It lists the dates people can't serve. Approved leave from the Leave app is included
-automatically (**From Leave**). You can **Add away dates** for someone who told you in person.
+Open **Rosters → Away dates**. It lists the dates people can't serve. Approved staff leave is included automatically:
+Administrators and the Senior Pastor see it marked **From Leave**; everyone else who makes rosters sees only **Away**, never
+that it is leave or why. You can **Add away dates** for someone who told you in person.
 
 ## How do I change which positions run at each service?
 For: Roster coordinators, Administrators

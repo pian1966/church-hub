@@ -74,6 +74,9 @@
     return is(c, ANY) && (!attendee(c) || on.indexOf(x) >= 0);
   }
   function rector(c) { return is(c, ['pastor']) && isMe(c, (docs['settings/church'] || {}).seniorPastorId || ''); }
+  /** Everyone's leave: Administrators and the Rector; managing it: Administrators and the Rector with the "leave" tick (firestore.rules leaveAll, leaveMay). */
+  function leaveAll(c) { return is(c, ['admin']) || rector(c); }
+  function leaveMay(c) { return is(c, ['admin']) || (rector(c) && c.can.indexOf('leave') >= 0); }
   // messages: the sender's own name – first or known-as name and surname (spaces and capitals aside), or anything on a note only to yourself
   function squash(x) { return String(x).toLowerCase().replace(/ /g, ''); }
   function senderNamed(m) {
@@ -441,7 +444,7 @@
       write: function (c, op, id, b, a, after) {
         if (op === 'create' && pinClaim(c, id, a, after)) return true;
         if (is(c, ['admin'])) return op === 'delete' || (ANY.concat(['robot']).indexOf(a.role) >= 0 && okRoles(a));
-        if (op === 'update' && may(c, 'leave') && onlyChanges(b, a, ['standInFrom', 'standInTo'])) return true;   // the stand-in approver's dates
+        if (op === 'update' && leaveMay(c) && onlyChanges(b, a, ['standInFrom', 'standInTo'])) return true;   // the stand-in approver's dates
         if (!may(c, 'access')) return false;
         if (op === 'delete') return smallRoles(b);
         var notLeader = function (pid) { var p = (after || docs)['people/' + pid]; return !p || ['admin', 'pastor'].indexOf(p.appRole || '') < 0; };   // firestore.rules linksOk
@@ -607,20 +610,18 @@
       } },
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) { return rosterer(c) || mine(c, op === 'delete' ? b.personId : a.personId); } },
-    away: { read: function (c, id, d) {   // the person, staff, leave approvers and the church's employees (firestore.rules employee())
-        var det = docs['details/' + (c.ids || [])[0]];
-        return is(c, STAFF) || may(c, 'leave') || !!c.standIn || (!!d && mine(c, d.personId))
-          || (is(c, ANY) && !!det && !!det.staff && typeof det.staff === 'object' && !Array.isArray(det.staff)); },
-      write: function (c, op, id, b, a) { return may(c, 'leave') || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
-    leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return may(c, 'leave'); } },
-    leaveRequests: { read: function (c, id, d) { return may(c, 'leave') || c.standIn || (!!d && mine(c, d.staffId)); },
+    away: { read: function (c, id, d) {   // the person, Administrators and the Rector, the people who make rosters, the stand-in approver
+        return leaveAll(c) || rosterer(c) || is(c, ['kids']) || !!c.standIn || (!!d && mine(c, d.personId)); },
+      write: function (c, op, id, b, a) { return leaveMay(c) || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
+    leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return leaveMay(c); } },
+    leaveRequests: { read: function (c, id, d) { return leaveAll(c) || c.standIn || (!!d && mine(c, d.staffId)); },
       write: function (c, op, id, b, a) {
-        if (may(c, 'leave')) return true;
+        if (leaveMay(c)) return true;
         if (op === 'create') return mine(c, a.staffId) && (a.status === 'Pending' || (a.status === 'Approved' && ((docs['leave/config'] || {}).autoApprove || []).indexOf(a.type) >= 0));
         if (op === 'update' && c.standIn && !isMe(c, b.staffId) && b.status === 'Pending' && ['Approved', 'Declined'].indexOf(a.status) >= 0 && onlyChanges(b, a, ['status', 'decidedBy', 'decidedOn'])) return true;
         return op === 'update' && mine(c, b.staffId) && a.status === 'Cancelled' && onlyChanges(b, a, ['status', 'cancelledBy']);
       } },
-    leaveAdjustments: { read: function (c, id, d) { return may(c, 'leave') || (!!d && mine(c, d.staffId)); }, write: function (c) { return may(c, 'leave'); } },
+    leaveAdjustments: { read: function (c, id, d) { return leaveAll(c) || (!!d && mine(c, d.staffId)); }, write: function (c) { return leaveMay(c); } },
     careGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || seesCare(c) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;

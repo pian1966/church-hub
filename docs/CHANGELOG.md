@@ -652,6 +652,7 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
 - ✅ 3 Dec 2026 (0.136.6): **Fix: the Library's Duplicates tab did nothing when tapped** (the tab was missing from the list of tabs the page accepts; it is also for librarians only).
 - ✅ 3 Dec 2026 (0.136.2): **Library: tap a title for details** – titles on the Library page open Book / Media Information, which now also shows author, type, ISBN, shelf and cover; offline it shows the church’s own details only; the **View / Info** button is gone
 - ✅ 3 Dec 2026 (0.136.4): **Library titles stand out more** – slightly larger, in the theme colour on a soft highlight in the theme's colour
+- ✅ 4 Dec 2026 (0.137.2): leave is private – everyone's leave (Leave → Team balances, Who's away, a person's leave) only for Administrators and the Rector (Senior Pastor), and the stand-in approver between their dates; the leave tick only for the Rector (`Access.SENIOR_ONLY`; `firestore.rules` `leaveAll`/`leaveMay`); dates away only for Administrators, the Rector, the stand-in and the people who make rosters, who see others' leave only as "Away"; employees no longer see who's away.
 
 ## Documentation
 - ✅ 2 Dec 2026 (0.134.7): documentation brought up to date – README, architecture, petty cash plan status, roadmap, web addresses (including

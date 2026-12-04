@@ -62,10 +62,14 @@ var Access = (function () {
     ['words', TX('Approve better wording in every language'), ['words.manage']]
   ];
   function abilityIds() { return ABILITIES.map(function (a) { return a[0]; }); }
-  /** The ticks of one Pastor: the Senior Pastor's own (seniorCan) once one is chosen, otherwise the other Pastors' (pastorCan). Sorted. */
+  /** Ticks only the Senior Pastor (Rector) may have. Leave (decided 4 Dec 2026): everyone's leave is for Administrators and the
+   *  Rector only, so other Pastors never manage it, even if the tick was saved for them before (firestore.rules leaveMay). */
+  var SENIOR_ONLY = ['leave'];
+  /** The ticks of one Pastor: the Senior Pastor's own (seniorCan) once one is chosen, otherwise the other Pastors' (pastorCan,
+   *  without the Senior Pastor's own ticks). Sorted. */
   function pastorTicks(settings, pid) {
     var st = settings || {}, senior = !!pid && !!st.seniorPastorId && st.seniorPastorId === pid;
-    return ((senior ? st.seniorCan : st.pastorCan) || []).slice().sort();
+    return ((senior ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return senior || SENIOR_ONLY.indexOf(x) < 0; }).sort();
   }
   /** The screen permissions those ticks give. */
   function abilityPerms(ticks) {
@@ -232,17 +236,20 @@ var Access = (function () {
     } else if (kind === 'pastor' || kind === 'senior') {
       see.push(line(TX('Everyone’s details, households and children')), line(TX('Pastoral notes')));
       can.push(line(TX('Change people’s details and households')));
-      var ticks = kind === 'senior' ? st.seniorCan : st.pastorCan;
+      var ticks = ((kind === 'senior' ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return kind === 'senior' || SENIOR_ONLY.indexOf(x) < 0; });
+      if (kind === 'senior') see.push(line(TX('Everyone’s leave')));
       can = can.concat(abilityLines(ticks));
       if (kind === 'senior') can.push(line(TX('See Church & Trellis as the roles below theirs (View as)')), line(TX('Choose what attendees may do and write the membership application')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
       if (kind !== 'senior' && !(ticks || []).length) can.push(line(TX('Nothing more – tick what else below')));
     } else if (kind === 'rosters') {
       see.push(contacts(st, 'rosters', share)); careSee('rosters');
+      see.push(line(TX('Who is away, on the roster (not why)')));
       can.push(line(TX('Rosters, teams and services')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
     } else if (kind === 'kids') {
       see.push(line(TX('Children, their guardians and medical notes')), contacts(st, 'kids', share)); careSee('kids');
+      see.push(line(TX('Who is away, on the roster (not why)')));
       can.push(line(TX('Children’s medical notes (with a guardian’s consent)')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
     } else if (kind === 'partner') {
@@ -296,7 +303,7 @@ var Access = (function () {
 
   return {
     ROLES: ROLES, ROLE_IDS: ROLE_IDS, STAFF_ROLES: STAFF_ROLES, RESTRICTED: RESTRICTED, KINDS: KINDS, NOT_ATTENDEES: NOT_ATTENDEES, EVERYONE: EVERYONE, kindOf: kindOf,
-    ABILITIES: ABILITIES, abilityIds: abilityIds, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
+    ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare,
     JOBS: JOBS, jobHolders: jobHolders,

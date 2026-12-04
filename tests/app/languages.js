@@ -13,7 +13,8 @@ module.exports = async function (ctx) {
     await finish(s);
     s = await session('sipho.dlamini@example.com', seedDocs()); await s.go('rosters/away');
     const ts = await s.text();
-    check(ts.includes('On leave') && !ts.includes(lr.reason), 'a Roster coordinator sees only “On leave” – never the reason');
+    const who = docs0['people/' + lr.staffId] || {};
+    check(ts.includes(who.firstName) && !ts.includes('On leave') && !ts.includes('From Leave') && !ts.includes(lr.reason), 'a Roster coordinator sees only “Away” – not that it is leave, nor the reason');
     await finish(s);
   }
 

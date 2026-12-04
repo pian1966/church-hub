@@ -231,11 +231,16 @@
   function awayList() {
     var out = S.list('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: b.reason || 'Away', id: b.id, kind: 'blockout' }; });
     var lv = S.leave();
-    // The kind of leave and its reason only for the person themselves and Administrators (reasons can be about health – POPIA);
-    // everyone else sees "On leave". (Live, other roles don't even receive them: see Store.rebuildLeave.)
-    var me = H.user(), full = function (r) { return H.can('*') || (me && r.staffId === me.id); };
+    // Leave (decided 4 Dec 2026): someone else's leave is seen as leave only by Administrators and the Rector; the kind of leave
+    // and its reason only by the person themselves and Administrators (reasons can be about health – POPIA). The people who
+    // make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) see only "Away", so nobody is
+    // rostered while away; everyone else doesn't see others' leave at all. (Live, they don't even receive it: see
+    // Store.rebuildLeave and firestore.rules away.)
+    var me = H.user(), mine = function (r) { return !!me && r.staffId === me.id; }, full = function (r) { return H.can('*') || mine(r); };
+    var seesLeave = H.can('*') || H.isRector(), seesAway = seesLeave || H.can('rosters.manage') || H.can('medical');
     if (lv) lv.requests.forEach(function (r) {
-      if (r.status !== 'Approved') return;
+      if (r.status !== 'Approved' || !(mine(r) || seesAway)) return;
+      if (!mine(r) && !seesLeave) { out.push({ personId: r.staffId, from: r.start, to: r.end, reason: 'Away', kind: 'leave', hideLeave: true }); return; }
       var t = full(r) && r.type ? (lv.types.filter(function (x) { return x.code === r.type; })[0] || { name: r.type }).name : '';
       var why = full(r) ? String(r.reason || '').trim() : '';
       out.push({ personId: r.staffId, from: r.start, to: r.end, reason: 'On leave' + (t || why ? ': ' + [t, why].filter(Boolean).join(' – ') : ''), kind: 'leave' });
@@ -1029,7 +1034,7 @@
       (list.length ? '<div class="list">' + list.map(function (a) {
         var p = person(a.personId);
         return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p)) + '</b><small>' + esc(H.fmt(a.from) + (a.to !== a.from ? ' – ' + H.fmt(a.to, true) : '') + ' · ' + reasonText(a.reason)) + '</small></span>' +
-          (a.kind === 'leave' ? '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>' : (manager() || a.personId === me.id ? '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + a.id + '" aria-label="' + T('Remove away dates') + '">' + H.icon(H.ICON.trash, 18) + '</button>' : '')) + '</div>';
+          (a.kind === 'leave' ? (a.hideLeave ? '' : '<span class="tag" style="--c:#E8590C">' + T('From Leave') + '</span>') : (manager() || a.personId === me.id ? '<button class="icon-btn ghost" data-act="rosters:delaway" data-id="' + a.id + '" aria-label="' + T('Remove away dates') + '">' + H.icon(H.ICON.trash, 18) + '</button>' : '')) + '</div>';
       }).join('') + '</div>' : '<p class="empty">' + T('No one is away soon.') + '</p>');
   }
   /** "Away: holiday" → the word Away in the chosen language; what people typed stays as typed. */

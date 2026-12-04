@@ -30,8 +30,10 @@
     return a;
   }
   function isLeaveAdmin() { return H.can('leave.manage'); }
+  /** Everyone's leave (decided 4 Dec 2026): Administrators and the Rector only (firestore.rules leaveAll). Everyone else sees
+   *  their own leave; the stand-in approver also sees the requests waiting while standing in. */
+  function seesAll() { return isLeaveAdmin() || H.can('*') || H.isRector(); }
   /** A Church Partner (Member access) who isn't on the staff: leave isn't theirs to see. */
-  function partner() { return !H.can('*') && !H.can('people.view') && !H.can('people.basic') && !H.can('children'); }
   function takesLeave(d) { var st = C.staffById(d, H.user().id); return st && C.tracksLeave(st); }
   function typeOf(d, code) { return C.type(d, code) || { name: code, colour: '#64748B' }; }
   function pill(st) { return '<span class="tag ' + ({ Approved: 'ok', Pending: 'warn', Declined: 'bad', Cancelled: 'grey' }[st] || 'grey') + '">' + esc(T(st === 'Pending' ? 'Waiting' : st)) + '</span>'; }
@@ -42,8 +44,8 @@
     if (isLeaveAdmin()) t.push(['dashboard', T('Dashboard')]);
     if (takesLeave(d)) t.push(['', T('My leave')]);
     if (isLeaveAdmin() || amStandIn(d)) t.push(['approvals', T('Approvals')]);
-    if (isLeaveAdmin()) t.push(['team', T('Team balances')]);
-    t.push(['away', T('Who’s away')]);
+    if (seesAll()) t.push(['team', T('Team balances')]);
+    if (seesAll() || amStandIn(d)) t.push(['away', T('Who’s away')]);
     if (isLeaveAdmin()) { t.push(['settings', T('Settings')]); t.push(['elvanto', 'Elvanto']); }
     return t.length > 1 ? '<nav class="seg" aria-label="' + esc(T('Leave')) + '" style="margin-bottom:18px">' + t.map(function (x) { return '<a href="#/leave' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '">' + x[1] + '</a>'; }).join('') + '</nav>' : '';
   }
@@ -110,7 +112,7 @@
 
   /** Who's away: the wallchart (everyone on one month), a month calendar, or the list of the next 6 weeks. */
   function renderAway(d) {
-    var ym = state.month || H.today().slice(0, 7), opts = { pending: isLeaveAdmin() || amStandIn(d) };
+    var ym = state.month || H.today().slice(0, 7), opts = { pending: seesAll() || amStandIn(d) };
     var views = [['wall', T('Wallchart')], ['cal', T('Calendar')], ['list', T('List')]];
     var sw = '<div></div><nav class="seg lv-views" aria-label="' + esc(T('Who’s away')) + '" style="margin-bottom:12px">' + views.map(function (v) { return '<button data-act="leave:awayview" data-v="' + v[0] + '" class="' + (state.away === v[0] ? 'on' : '') + '" aria-pressed="' + (state.away === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</nav>';
     if (state.away === 'wall') return sw + '<section class="block">' + LeaveViews.wallchart(d, ym, opts) + '</section>';
@@ -119,10 +121,10 @@
   }
   function renderAwayList(d) {
     var t = H.today(), end = C.iso(C.addDays(C.parse(t), 42));
-    var list = d.requests.filter(function (r) { return (r.status === 'Approved' || (isLeaveAdmin() && r.status === 'Pending')) && r.end >= t && r.start <= end; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    var list = d.requests.filter(function (r) { return (r.status === 'Approved' || (seesAll() && r.status === 'Pending')) && r.end >= t && r.start <= end; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
     return '<section class="block"><h2>' + T('Away in the next 6 weeks') + '</h2>' + (list.length ? '<div class="list">' + list.map(function (r) {
       var st = C.staffById(d, r.staffId), tp = typeOf(d, r.type);
-      return '<div class="item"><span class="dot" style="--c:' + esc(tp.colour) + '"></span><span class="grow"><b>' + esc(st ? st.name : (H.name(S.get('people', r.staffId)) || T('A staff member'))) + '</b><small>' + esc(range(r)) + (isLeaveAdmin() ? ' · ' + esc(tp.name) : '') + '</small></span>' + (r.status === 'Pending' ? pill('Pending') : '') + '</div>';
+      return '<div class="item"><span class="dot" style="--c:' + esc(tp.colour) + '"></span><span class="grow"><b>' + esc(st ? st.name : (H.name(S.get('people', r.staffId)) || T('A staff member'))) + '</b><small>' + esc(range(r)) + (seesAll() ? ' · ' + esc(tp.name) : '') + '</small></span>' + (r.status === 'Pending' ? pill('Pending') : '') + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('No one is away.') + '</p>') + '<p class="hint">' + T('Approved leave also stops people being rostered on those days.') + '</p></section>';
   }
 
@@ -182,7 +184,7 @@
     var adj = (d.adjustments || []).filter(function (a) { return a.staffId === id && Number(a.year) === y; });
     var h = back + '<div class="page-head"><div class="row">' + H.avatar(p || { id: id, firstName: st.name }, 56) + '<div><h1>' + esc(st.name) + '</h1><p class="lead" style="margin-top:2px">' + esc(st.level) +
       (st.start ? ' · ' + esc(T('started {date}', { date: H.fmt(st.start, true) })) : '') + ' · ' + T('Working days') + ': ' + esc(C.daysLabel ? dayNames(C.daysLabel(ctx.swd[id] || ctx.open)) : (st.workDays || (lv && lv.workDays) || '')) + '</p></div></div>' +
-      '<div class="btns"><button class="btn primary" data-act="leave:request" data-who="' + id + '">' + H.icon(H.ICON.plus, 18) + T('Book leave') + '</button>' +
+      '<div class="btns">' + (isLeaveAdmin() ? '<button class="btn primary" data-act="leave:request" data-who="' + id + '">' + H.icon(H.ICON.plus, 18) + T('Book leave') + '</button>' : '') +
       '<button class="btn" data-act="leave:print" data-id="' + id + '" data-y="' + y + '">' + T('Print report') + '</button>' +
       '<button class="btn" data-act="leave:staffcsv" data-id="' + id + '">' + H.icon(H.ICON.download, 18) + T('Download report') + '</button>' + (p ? '<a class="btn" href="#/people/p/' + id + '">' + T('Profile') + '</a>' : '') + '</div></div>';
     h += '<nav class="seg" aria-label="' + esc(T('Leave year')) + '" style="margin-bottom:16px">' + Object.keys(years).map(Number).sort().map(function (x) {
@@ -208,16 +210,16 @@
         esc(t.name + ' · ' + amt(t, n) + (r.reason ? ' · “' + r.reason + '”' : '')) + '</small><small>' +
         esc([r.submitted ? T('Asked {date}', { date: String(r.submitted).slice(0, 10) }) : '', r.decidedBy ? T(r.status === 'Declined' ? 'Declined by {name}' : 'Approved by {name}', { name: r.decidedBy }) + (r.decidedOn ? ' ' + T('on {date}', { date: String(r.decidedOn).slice(0, 10) }) : '') : '',
           r.cancelledBy ? T('Cancelled by {name}', { name: r.cancelledBy }) : '', r.source === 'Leave Manager' ? T('from Leave Manager') : ''].filter(Boolean).join(' · ')) + '</small></span>' + pill(r.status) +
-        (r.status === 'Pending' ? '<span class="btns"><button class="btn small" data-act="leave:decide" data-id="' + r.id + '" data-d="Declined">' + T('Decline') + '</button><button class="btn small ok" data-act="leave:decide" data-id="' + r.id + '" data-d="Approved">' + T('Approve') + '</button></span>' : '') +
-        (r.status === 'Approved' || r.status === 'Pending' ? '<button class="btn small" data-act="leave:change" data-id="' + r.id + '">' + T('Change') + '</button>' : '') +
-        ((r.status === 'Approved' || r.status === 'Pending') && r.end >= H.today() ? '<button class="btn small" data-act="leave:cancel" data-id="' + r.id + '">' + T('Cancel') + '</button>' : '') + '</div>';
+        (!isLeaveAdmin() ? '' : r.status === 'Pending' ? '<span class="btns"><button class="btn small" data-act="leave:decide" data-id="' + r.id + '" data-d="Declined">' + T('Decline') + '</button><button class="btn small ok" data-act="leave:decide" data-id="' + r.id + '" data-d="Approved">' + T('Approve') + '</button></span>' : '') +
+        (isLeaveAdmin() && (r.status === 'Approved' || r.status === 'Pending') ? '<button class="btn small" data-act="leave:change" data-id="' + r.id + '">' + T('Change') + '</button>' : '') +
+        (isLeaveAdmin() && (r.status === 'Approved' || r.status === 'Pending') && r.end >= H.today() ? '<button class="btn small" data-act="leave:cancel" data-id="' + r.id + '">' + T('Cancel') + '</button>' : '') + '</div>';
     }).join('') + '</div>' : '<p class="empty">' + T('No leave in this leave year.') + '</p>') + '</section>';
     // Adjustments
     h += '<section class="block"><h2>' + esc(T('Adjustments in {year}', { year: C.lyLabel(y, S) })) + '</h2><p class="muted" style="margin-top:0">' + T('Extra days or corrections (e.g. days carried over by agreement, or a public holiday worked).') + '</p>' +
       (adj.length ? '<div class="list">' + adj.map(function (a) { var t = typeOf(d, a.type); return '<div class="item"><span class="grow"><b>' + (a.days > 0 ? '+' : '') + C.fmtDays(a.days) + ' ' + esc(t.name) + '</b><small>' + esc(a.note || '') + '</small></span></div>'; }).join('') + '</div>' : '') +
-      '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px"><label class="field" style="margin:0">' + T('Kind of leave') + '<select id="adj-t">' + d.types.filter(function (t) { return t.deducts && C.offered(d, st, t); }).map(function (t) { return '<option value="' + t.code + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
+      (!isLeaveAdmin() ? '' : '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px"><label class="field" style="margin:0">' + T('Kind of leave') + '<select id="adj-t">' + d.types.filter(function (t) { return t.deducts && C.offered(d, st, t); }).map(function (t) { return '<option value="' + t.code + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req" style="margin:0">' + T('Days (+ or −)') + '<input id="adj-d" type="number" step="0.5" style="width:100px"></label><label class="field grow" style="margin:0">' + T('Why') + '<input id="adj-n" placeholder="' + esc(T('e.g. Carried over by agreement')) + '"></label>' +
-      '<button class="btn" data-act="leave:addadj" data-id="' + id + '" data-y="' + y + '">' + T('Add adjustment') + '</button></div></section>';
+      '<button class="btn" data-act="leave:addadj" data-id="' + id + '" data-y="' + y + '">' + T('Add adjustment') + '</button></div>') + '</section>';
     return h;
   }
   function csv(rows) { return rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n'); }
@@ -436,11 +438,12 @@
   H.register({
     id: 'leave', name: 'Leave', desc: 'Staff leave – Leave Manager built in', icon: H.ICON.leave, tint: '#E8590C',
     roles: ['admin', 'pastor', 'rosters', 'kids', 'member'],
-    show: function () { return !partner() || !!takesLeave(data()); },   // Church Partners only if they're staff who take leave
+    // Only people with leave of their own, Administrators, the Rector and the stand-in approver (everyone's leave is theirs alone)
+    show: function () { var d = data(); return seesAll() || !!takesLeave(d) || amStandIn(d); },
     stat: function (u) {
       var d = data();
       if (isLeaveAdmin()) { var n = d.requests.filter(function (r) { return r.status === 'Pending'; }).length; return n ? T('{n} waiting for approval', { n: n }) : T('Nothing waiting'); }
-      return T(takesLeave(d) ? 'Your balances and requests' : 'Who’s away');
+      return T(takesLeave(d) ? 'Your balances and requests' : seesAll() ? 'Who’s away' : 'Waiting for your decision');
     },
     todos: function () {
       var d = data(); if (!isLeaveAdmin()) return [];
@@ -453,9 +456,12 @@
       return out;
     },
     render: function (p) {
-      if (partner() && !takesLeave(data())) return '<h1>' + T('Leave') + '</h1><p class="empty">' + T('Leave is for church staff.') + '</p>';
-      var d = data(), v = p[0] || (takesLeave(d) ? '' : isLeaveAdmin() ? 'dashboard' : 'away');
-      if (v === 'staff' && isLeaveAdmin()) return renderStaff(d, p[1], p[2]);
+      var d = data();
+      if (!seesAll() && !takesLeave(d) && !amStandIn(d)) return '<h1>' + T('Leave') + '</h1><p class="empty">' + T('Leave is for church staff.') + '</p>';
+      var v = p[0] || (takesLeave(d) ? '' : isLeaveAdmin() ? 'dashboard' : seesAll() ? 'away' : 'approvals');
+      // Someone else's leave, a tab not theirs: only Administrators and the Rector see everyone's leave
+      if (!seesAll() && (v === 'team' || v === 'staff' || (v === 'away' && !amStandIn(d)))) v = takesLeave(d) ? '' : 'approvals';
+      if (v === 'staff') return renderStaff(d, p[1], p[2]);
       if (v === 'weekly' && isLeaveAdmin()) {
         setTimeout(function () {
           var to = d.staff.filter(function (s) { return s.active && C.tracksLeave(s); }).map(function (s) { return personEmail(s.id); }).filter(Boolean).join(', ');
@@ -465,7 +471,7 @@
       }
       if (v === 'reminders' && isLeaveAdmin()) return renderReminders(d);
       if (v === 'dashboard' && isLeaveAdmin() && !auditedDash) { auditedDash = true; S2.audit('Opened the leave Dashboard (includes sick leave)', 'leave'); }
-      var body = v === 'dashboard' && isLeaveAdmin() ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : v === 'elvanto' && isLeaveAdmin() ? renderElvanto(d) : v === 'settings' && isLeaveAdmin() ? renderSettings(d) : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? renderApprovals(d) : v === 'team' && isLeaveAdmin() ? renderTeam(d) : v === 'away' ? renderAway(d) : takesLeave(d) ? renderMine(d) : renderAway(d);
+      var body = v === 'dashboard' && isLeaveAdmin() ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : v === 'elvanto' && isLeaveAdmin() ? renderElvanto(d) : v === 'settings' && isLeaveAdmin() ? renderSettings(d) : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? renderApprovals(d) : v === 'team' && seesAll() ? renderTeam(d) : v === 'away' ? renderAway(d) : takesLeave(d) ? renderMine(d) : renderAway(d);
       return '<div class="page-head"><div><h1>' + T('Leave') + '</h1><p class="lead">' + T('Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.') + '</p></div>' +
         (takesLeave(d) || isLeaveAdmin() ? '<button class="btn primary" data-act="leave:request">' + H.icon(H.ICON.plus, 18) + (takesLeave(d) ? T('Request leave') : T('Book leave')) + '</button>' : '') + '</div>' + tabs(d, v) + body;
     },

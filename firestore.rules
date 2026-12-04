@@ -83,12 +83,17 @@ service cloud.firestore {
     // Administrators' apps add _at to records saved before it existed (once): nothing else may change
     function stampOnly() { return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['_at']) && request.resource.data._at == request.time; }
     // What Pastors can do (Settings): an Administrator ticks abilities, which Church & Trellis copies onto each Pastor's
-    // access-list entry as "can". The Senior Pastor (Rector), if one is chosen, gets their own ticks (seniorCan). may('leave') is true for Administrators, and for Pastors with that tick.
+    // access-list entry as "can". The Senior Pastor (Rector), if one is chosen, gets their own ticks (seniorCan). (Leave uses leaveAll() and leaveMay() below: only the Rector's "leave" tick counts.)
     // Abilities: settings, access, people, idnumbers, leave, rosters, privacy, import, words.
     // (These lists - the abilities, the roles and what attendees may do - are kept in js/access.js;
     // tests/access.test.js checks that this file still matches it.)
     function may(x) { return admin() || (isRole(['pastor']) && x in access().get('can', [])); }
     function rosterer() { return isRole(['admin', 'rosters']) || may('rosters'); }
+    // Leave (decided 4 Dec 2026): everyone's leave is seen only by Administrators and the Rector (Senior Pastor). Managing it
+    // (approving, booking for others, the leave settings) is for Administrators, and for the Rector with the "leave" tick -
+    // never for other Pastors, even if an old "leave" tick is still on their access-list entry.
+    function leaveAll() { return admin() || rector(); }
+    function leaveMay() { return admin() || (rector() && 'leave' in access().get('can', [])); }
     // The stand-in leave approver, between the dates on their access-list entry (Leave > Approvals > Stand-in approver)
     function standIn() { return anyone() && access().get('standInFrom', 0) <= request.time.toMillis() && request.time.toMillis() <= access().get('standInTo', 0); }
     // The roles a Pastor with "access" may give or take away (never Administrator or Pastor, never abilities)
@@ -123,7 +128,7 @@ service cloud.firestore {
       allow update: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
         || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
           && linksOk(request.resource.data))
-        || (may('leave') && onlyChanges(['standInFrom', 'standInTo']) && request.resource.data.standInFrom is int && request.resource.data.standInTo is int);
+        || (leaveMay() && onlyChanges(['standInFrom', 'standInTo']) && request.resource.data.standInFrom is int && request.resource.data.standInTo is int);
       allow delete: if admin() || (may('access') && smallRoles(resource.data));
     }
 
@@ -680,15 +685,14 @@ service cloud.firestore {
       allow delete: if rosterer() || mine(resource.data.personId);
     }
     // Approved leave as plain dates (no leave type or reason), so rosters can skip people who are away.
-    // Dates away (approved leave, dates only): the person themselves, staff (Administrators, Pastors, Roster coordinators,
-    // Children's ministry), whoever approves leave, and the church's employees (their own record has staff details), who see
-    // who's away. Not other members or attendees.
-    function employee() { return anyone() && get(/databases/$(database)/documents/details/$(me())).data.get('staff', null) is map; }
+    // Dates away (decided 4 Dec 2026): the person themselves, Administrators and the Rector, the stand-in approver while
+    // standing in, and the people who make rosters (Roster coordinators, Pastors with the "rosters" tick, Children's
+    // ministry) - who see them on the roster only as "Away". Not other Pastors, other staff, members or attendees.
     match /away/{id} {
-      allow read: if staff() || may('leave') || standIn() || mine(resource.data.personId) || employee();
-      allow create, update: if (may('leave')
+      allow read: if leaveAll() || rosterer() || isRole(['kids']) || standIn() || mine(resource.data.personId);
+      allow create, update: if (leaveMay()
         || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
-      allow delete: if may('leave') || mine(resource.data.personId);
+      allow delete: if leaveMay() || mine(resource.data.personId);
     }
 
     // ---------- "download only what changed" (roadmap 032) ----------
@@ -697,7 +701,8 @@ service cloud.firestore {
     // them (an id says nothing). Administrators' apps clear them after 90 days.
     // Three places, so a note is read only by people who may read that whole list (rules review G1, 2 Dec 2026): a note about a
     // person-keyed record (officeNotes~p14) must not tell an attendee that Thandi had office notes.
-    //   gone       - lists anyone may read whole: teams, positions, services, away, groups, directory, names
+    //   gone       - lists anyone may read whole: teams, positions, services, groups, directory, names; and away, whose ids are
+    //                leave request ids (they say nothing about the person or the leave)
     //   goneStaff  - lists the staff read whole: people, families, consents, skills, assignments, guardians, messages, blockouts,
     //                pickNames, contacts
     //   goneOffice - lists only Administrators and Pastors read whole, keyed by person: details, officeNotes
@@ -729,25 +734,26 @@ service cloud.firestore {
     // ---------- leave (same rules as Leave Manager) ----------
     match /leave/{doc} {
       allow read: if anyone();
-      allow write: if may('leave');
+      allow write: if leaveMay();
     }
-    // Staff see and request their own leave; only Administrators approve.
+    // Staff see and request their own leave; everyone's is seen only by Administrators and the Rector (and the stand-in
+    // approver while standing in); Administrators (and the Rector with the "leave" tick) approve.
     match /leaveRequests/{id} {
-      allow read: if may('leave') || standIn() || mine(resource.data.staffId);
-      allow create: if may('leave') || (mine(request.resource.data.staffId) && (
+      allow read: if leaveAll() || standIn() || mine(resource.data.staffId);
+      allow create: if leaveMay() || (mine(request.resource.data.staffId) && (
         request.resource.data.status == 'Pending'
         || (request.resource.data.status == 'Approved'
             && request.resource.data.type in get(/databases/$(database)/documents/leave/config).data.autoApprove)));
-      allow update: if may('leave')
+      allow update: if leaveMay()
         || (mine(resource.data.staffId) && request.resource.data.status == 'Cancelled'
             && onlyChanges(['status', 'cancelledBy']))
         || (standIn() && !isMe(resource.data.staffId) && resource.data.status == 'Pending'
             && request.resource.data.status in ['Approved', 'Declined'] && onlyChanges(['status', 'decidedBy', 'decidedOn']));
-      allow delete: if may('leave');
+      allow delete: if leaveMay();
     }
     match /leaveAdjustments/{id} {
-      allow read: if may('leave') || mine(resource.data.staffId);
-      allow write: if may('leave');
+      allow read: if leaveAll() || mine(resource.data.staffId);
+      allow write: if leaveMay();
     }
 
     // ---------- Elvanto: approved leave as Unavailable Volunteers (names and dates only) ----------

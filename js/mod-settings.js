@@ -562,9 +562,9 @@
     var ticks = senior
       ? '<div class="table-wrap"><table class="simple"><thead><tr><th></th><th>' + T('Senior Pastor') + '</th><th>' + T('Assistant Pastors') + '</th></tr></thead><tbody>' +
         H.PASTOR_CAN.map(function (a) {
-          return '<tr><td>' + esc(T(a[1])) + '</td><td>' + box('st-sc', a, son, T('Senior Pastor')) + '</td><td>' + box('st-pc', a, on, T('Assistant Pastors')) + '</td></tr>';
+          return '<tr><td>' + esc(T(a[1])) + '</td><td>' + box('st-sc', a, son, T('Senior Pastor')) + '</td><td>' + (Access.SENIOR_ONLY.indexOf(a[0]) >= 0 ? '<span class="muted">–</span>' : box('st-pc', a, on, T('Assistant Pastors'))) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
-      : '<div class="pc-list">' + H.PASTOR_CAN.map(function (a) {
+      : '<div class="pc-list">' + H.PASTOR_CAN.filter(function (a) { return Access.SENIOR_ONLY.indexOf(a[0]) < 0; }).map(function (a) {
         return '<label class="check"><input type="checkbox" class="st-pc" value="' + a[0] + '"' + (on.indexOf(a[0]) >= 0 ? ' checked' : '') + dis + '><span>' + esc(T(a[1])) + '</span></label>';
       }).join('') + '</div>';
     return '<section class="panel" id="pastor-can"><h2>' + T('What Pastors can do') + '</h2>' +
@@ -572,7 +572,7 @@
       '<label class="field" style="max-width:420px">' + T('Senior Pastor') + '<select id="st-senior"' + dis + '><option value="">' + T('Nobody – all Pastors the same') + '</option>' +
         pastors.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === senior ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select>' +
         '<small>' + T('The Pastor who leads the church can have more than the others. The other Pastors are then called Assistant Pastors.') + '</small></label>' +
-      ticks +
+      ticks + '<p class="hint">' + T('Approving leave can be ticked for the Senior Pastor only: everyone’s leave is seen only by Administrators and the Senior Pastor.') + '</p>' +
       (admin ? '<div class="btns"><button class="btn small" data-autosave data-act="settings:pastorcan">' + T('Save') + '</button><button class="btn small ghost" data-act="settings:pastorall">' + T('Tick everything') + '</button></div>' +
         '<p class="hint">' + T('Pastors get the change the next time they open Church & Trellis.') + (Store.isLive() ? ' ' + T('If you have changed the database rules file, publish it again first (FIREBASE-SETUP step 7).') : '') + '</p>'
         : '<p class="hint">' + T('Only an Administrator can change this.') + '</p>') + '</section>';

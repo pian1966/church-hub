@@ -558,6 +558,11 @@ var Store = (function () {
     function may(x) { var r = role(); return r === 'admin' || (r === 'pastor' && !previewRole && (session.can || []).indexOf(x) >= 0); }
     /** The stand-in leave approver, between their dates (on their access-list entry, as the rules see it). */
     function standingIn() { var t = Date.now(); return !previewRole && session.standInFrom <= t && t <= session.standInTo; }
+    /** The Rector (Senior Pastor), as the rules see it (firestore.rules rector()); known once the settings are. */
+    function rectorNow() { var st = (raw.settings && raw.settings.church) || {}; return is('pastor') && !previewRole && !!session.personId && st.seniorPastorId === session.personId; }
+    /** Leave (decided 4 Dec 2026, firestore.rules leaveAll/leaveMay): everyone's leave is seen by Administrators and the Rector;
+     *  it is managed by Administrators and by the Rector with the "leave" tick – never by other Pastors. */
+    function leaveMay() { return is('admin') || (rectorNow() && may('leave')); }
     /** Midnight at the start of a date, and the last moment of a date, in this computer's time (milliseconds). */
     function dayMs(ds, end) { var p = String(ds).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0).getTime(); }
     /** A stand-in approver's dates go on their access-list entry, for the rules; empty dates take them off. */
@@ -1110,8 +1115,9 @@ var Store = (function () {
       add('applicationDocuments', coll('applicationDocuments'));
       if (staff) add('contacts', coll('contacts'));   // staff and leaders: home address and spouse of people who agreed to share them
       ['teams', 'positions', 'services'].forEach(function (c) { add(c, coll(c)); });
-      // Dates away: staff and leave approvers see everyone's; others their own – and the church's employees everyone's (extras())
-      add('away', staff || may('leave') || standingIn() ? coll('away') : own('away'));
+      // Dates away (approved leave, dates only): Administrators, the people who make rosters (shown there only as "Away") and the
+      // stand-in approver see everyone's; the Rector too, once the settings are known (extras()); everyone else only their own
+      add('away', is('admin', 'rosters', 'kids') || may('rosters') || standingIn() ? coll('away') : own('away'));
       if (staff) {
         add('people', coll('people'));
         add('families', coll('families'));
@@ -1179,7 +1185,8 @@ var Store = (function () {
       else add('elvantoSync', own('elvantoSync'));
       if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log: only when Privacy → Audit log opens, a page at a time (auditPage())
       if (may('settings')) add('emailPrompts', coll('emailPrompts'));
-      if (may('leave')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
+      // Everyone's leave: Administrators; the Rector once the settings are known (extras()); the stand-in approver while standing in
+      if (is('admin')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
       else if (standingIn()) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       else { add('leaveRequests', own('leaveRequests', 'staffId')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       return p;
@@ -1503,9 +1510,8 @@ var Store = (function () {
           if (st.crewView !== false) want['assignments:all'] = c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
-      // The church's employees (Member access, their own record has staff details): everyone's dates away, to see who's away
-      var myDet = (raw.details || {})[me] || (raw.detailsMe || {})[me];
-      if (!is('admin', 'pastor', 'rosters', 'kids') && me && myDet && myDet.staff && typeof myDet.staff === 'object') want['away:all'] = c('away');
+      // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
+      if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); }
       // A Midweek Group's leader (not an Administrator or Pastor): every adult's name, to add people to their group
       var cgRaw = raw.careGroups || {};
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))
@@ -1889,7 +1895,8 @@ var Store = (function () {
     function rebuildLeave() {
       var cfgDoc = raw.leaveConfig && raw.leaveConfig.config ? copy(raw.leaveConfig.config) : { settings: {}, rules: [], terms: [], types: [], levels: [], holidays: [] };
       delete cfgDoc.autoApprove;
-      var requests = arr('leaveRequests'), adjustments = arr('leaveAdjustments');
+      var asList = function (m) { return Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; }); };
+      var requests = asList(merged('leaveRequests', 'leaveRequests:all')), adjustments = asList(merged('leaveAdjustments', 'leaveAdjustments:all'));
       savedLeave = { requests: {}, adjustments: {}, config: JSON.stringify(cfgDoc) };
       requests.forEach(function (r) { savedLeave.requests[r.id] = JSON.stringify(r); });
       adjustments.forEach(function (a) { savedLeave.adjustments[a.id] = JSON.stringify(a); });
@@ -2356,7 +2363,7 @@ var Store = (function () {
         if (r.status === 'Approved') write('away/' + r.id, { personId: r.staffId, from: r.start, to: r.end });
         else if (wasApproved) del('away/' + r.id);
       });
-      if (may('leave')) {   // Administrators, and Pastors with the leave tick
+      if (leaveMay()) {   // Administrators, and the Rector with the leave tick
         (lv.adjustments || []).forEach(function (a) { var j = JSON.stringify(a); if (j !== savedLeave.adjustments[a.id]) { savedLeave.adjustments[a.id] = j; write('leaveAdjustments/' + a.id, a); } });
         var conf = leaveConfig(lv);
         if (JSON.stringify(conf) !== savedLeave.config) { savedLeave.config = JSON.stringify(conf); write('leave/config', withAutoApprove(conf)); }

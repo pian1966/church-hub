@@ -21,9 +21,12 @@ ok(A.kindOf('member', false) === 'partner' && A.kindOf('member', true) === 'atte
   'Basic access is a Church Partner or an attendee; "View as Carer" counts as Basic access');
 
 console.log('What Pastors can do');
-ok(A.pastorTicks({ pastorCan: ['leave', 'settings'] }, 'p1').join() === 'leave,settings', 'the Pastors’ ticks, sorted');
+ok(A.pastorTicks({ pastorCan: ['words', 'settings'] }, 'p1').join() === 'settings,words', 'the Pastors’ ticks, sorted');
+// Leave (decided 4 Dec 2026): everyone's leave is for Administrators and the Rector, so only the Senior Pastor may have the leave tick
+ok(A.pastorTicks({ pastorCan: ['leave', 'settings'] }, 'p1').join() === 'settings', 'leave is never a tick of the Pastors (only of the Senior Pastor)');
+ok(A.pastorTicks({ seniorCan: ['leave'], seniorPastorId: 'p1' }, 'p1').join() === 'leave', '…the Senior Pastor may have it');
 ok(A.pastorTicks({ pastorCan: ['leave'], seniorCan: ['settings', 'words'], seniorPastorId: 'p1' }, 'p1').join() === 'settings,words', 'the Senior Pastor gets their own ticks');
-ok(A.pastorTicks({ pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p1' }, 'p2').join() === 'leave', '…and the other Pastors theirs');
+ok(A.pastorTicks({ pastorCan: ['words'], seniorCan: ['settings'], seniorPastorId: 'p1' }, 'p2').join() === 'words', '…and the other Pastors theirs');
 ok(A.pastorTicks({}, 'p1').length === 0 && A.pastorTicks(null, '').length === 0, 'nothing ticked: nothing extra');
 ok(A.abilityPerms(['people', 'leave']).join() === 'people.delete,people.changes,leave.manage', 'each tick gives its screen permissions');
 
@@ -38,11 +41,14 @@ console.log('Access and roles, in plain words');
   const words = l => l.map(x => x.t + (x.list ? ':' + x.list.join('+') : '')).join(' | ');
   ok(A.overviewKinds({}).join() === 'admin,pastor,rosters,kids,partner,attendee' && A.overviewKinds({ seniorPastorId: 'p2' })[1] === 'senior', 'one card per kind of person; the Senior Pastor only once one is chosen');
   ok(/Not pastoral notes/.test(words(A.summary('admin', {}).see)), 'Administrators: everything except pastoral and medical notes');
-  const pa = A.summary('pastor', { pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p2' });
-  ok(/Approve leave/.test(words(pa.can)) && !/Change the church/.test(words(pa.can)), 'Pastors: what they always may, and only their own ticks');
+  const pa = A.summary('pastor', { pastorCan: ['words', 'leave'], seniorCan: ['settings'], seniorPastorId: 'p2' });
+  ok(/Approve better wording/.test(words(pa.can)) && !/Change the church/.test(words(pa.can)), 'Pastors: what they always may, and only their own ticks');
+  ok(!/leave/i.test(words(pa.can)) && !/leave/i.test(words(pa.see)), '…never everyone’s leave, even with an old leave tick (decided 4 Dec 2026)');
+  ok(/Everyone’s leave/.test(words(A.summary('senior', { seniorPastorId: 'p2' }).see)), '…the Senior Pastor sees everyone’s leave');
+  ok(/not why/.test(words(A.summary('rosters', {}).see)) && /not why/.test(words(A.summary('kids', {}).see)), '…roster makers see who is away on the roster, not why');
   ok(/Change the church/.test(words(A.summary('senior', { pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p2' }).can)) && /View as/.test(words(A.summary('senior', { seniorPastorId: 'p2' }).can)), '…the Senior Pastor theirs, and View as');
   ok(/Nothing more/.test(words(A.summary('pastor', {}).can)), 'no ticks: says so');
-  ok(words(A.summary('rosters', { seeOthers: { rosters: ['mobile', 'email'] } }, share).see) === 'In the church directory: their name, photo and {list}:Mobile+Email', 'contact details follow Settings (Roster coordinators)');
+  ok(words(A.summary('rosters', { seeOthers: { rosters: ['mobile', 'email'] } }, share).see) === 'In the church directory: their name, photo and {list}:Mobile+Email | Who is away, on the roster (not why)', 'contact details follow Settings (Roster coordinators)');
   ok(/names and photos only/.test(words(A.summary('partner', {}, share).see)) && /Everyone in their own Care Group/.test(words(A.summary('partner', {}).see)) && /carers of their own/.test(words(A.summary('partner', { seeCareOwn: false }).see)), 'Church Partners: the directory and their own Care Group, as set');
   ok(/Every Care Group/.test(words(A.summary('kids', { seeCare: ['kids'] }).see)) && !/Every Care Group/.test(words(A.summary('kids', {}).see)), 'all Care Groups only when ticked');
   ok(/Community board/.test(words(A.summary('partner', { modules: { board: true } }).can)) && !/Community board/.test(words(A.summary('partner', {}).can)), 'the Community board only when it is on');

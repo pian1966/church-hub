@@ -54,6 +54,13 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 
 ## Phase 2 – People and pastoral care
 Members see their own family (and give consent for their children), smart lists (leave out people who have died), follow-up workflows (newcomer "connect" form starts them), birthdays and key-date reminders, background-check tracking, forms, members updating their own details (with approval).
+- ⬜ **Fix: a membership applicant should not see "withdraw"** (noted 5 Dec 2026): someone applying for membership should not be offered an option to withdraw their application. Check first what the membership application screen offers and who may change an application's status.
+- ⬜ **Fix: Pastoral notes label** (noted 4 Dec 2026): on a person's page, "Ministers only · views are logged" sits beside the Pastoral notes heading and wraps awkwardly on a phone. Move it below the heading, as "Administrators and Ministers" sits under Church office notes. Check other sections with a lock label too.
+- ⬜ **Drag and drop a photo onto a person's profile** (noted 4 Dec 2026): drag a photo from the computer, or drop it, to set someone's photo, instead of only using the upload button. Check first how the current photo upload on a person's page works (`js/people/profile.js`) and who may change a photo under the people rules.
+- ⬜ **Membership application: a form at their own pace** (noted 5 Dec 2026): when someone applies for membership, they are prompted to fill in a form at their leisure, with a note that the application is only considered once the form is submitted. They are reminded until the form is done; once it is submitted, the pastors, the secretary and the council are told about the application. Check first how the membership application and its form are stored today.
+- ⬜ **Membership: accepted into membership** (noted 5 Dec 2026): when someone is accepted, they are notified on their profile, and a reminder goes to the Rector and the Council until they have received their certificate. Check first how acceptance and certificates are recorded.
+- ⬜ **Templates in Settings** (noted 5 Dec 2026): one place in Settings that shows every template – certificates, membership forms and membership update letters – and lets an Administrator edit each one. Check first where these templates are kept today.
+- ⬜ **January renewal reminder** (noted 5 Dec 2026): an Administrator can send a reminder in January to all Church Partners asking them to renew their membership and check their personal details. Check first how membership renewal is recorded.
 - ⬜ **Names from a photo – follow-ups** (0.106.0 built Events → From a sheet, People → From a photo and the microphone):
   record consent from a visitor card in the same step (Consent → Paper connect card); decide whether Roster coordinators and
   Children's ministry may add someone new to People when registering them for an event (the rules allow Administrators and
@@ -90,6 +97,14 @@ Members see their own family (and give consent for their children), smart lists 
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).
+- ⬜ **Fix: a basic attendee should not see "Leave"** (reported 5 Dec 2026): a basic attendee currently sees a "Leave" option, and should not. Check first which roles see "Leave" and where it is shown.
+- ⬜ **Serving on Me and Church Family and serving** (noted 5 Dec 2026): today all the serving options appear under Me, and none under Church Family and serving. Change it so that:
+  - Me shows only the person's serving status (what they serve in and when), with a link that opens the serving options under Church Family and serving;
+  - Church Family and serving holds the options to change serving; volunteers are told they can change when, where and how they serve;
+  - a church member or partner who does not serve yet is encouraged to sign up to serve;
+  - a **Volunteer** chip under Me is shown where it applies (what counts as applying is not decided yet, for example someone on a serving team or with an accepted offer to serve) and opens the Serving tab when clicked.
+  Check first how the Me and Church Family and serving screens are built.
+- ⬜ **Tell someone when their offer to serve is declined** (noted 5 Dec 2026): the person who offered is told how, so they are not left waiting – an in-app message, an email, or both (not decided). Open: whether a reason is given, who else is told (for example the team leader), and whether they are offered another team. Check first how an offer to serve is recorded and which notices the app already sends.
 - ⬜ Church: Rosters → Services – check each service's look, mood and positions (Teens/Children/Creche are 8am only, as in Elvanto); rename "Operational" to Service Leading if it was added before 0.29.0 (teams can't be renamed yet)
 - ⬜ Decide: rename "Extra Slot" (e.g. Special Items, or Communion on its own and Features for Interview, Missions, Doctrine)
 - ⬜ Later: rename a team, and rename a special service
@@ -309,6 +324,8 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
 
 ## Phase 4 – Groups, attendance and check-in
 Groups and attendance, kids check-in on a tablet with medical alerts and leader ratios, headcounts, volunteer check-in.
+- ⬜ **Volunteer groups** (noted 5 Dec 2026): decide how volunteers are grouped, so an Administrator can contact or send material to everyone in a set – all volunteers together, by department, or by position (for example reader, usher, sound). Open: who may send to each group; whether a person can be in more than one group (a department and a position, say); whether a group follows the roster automatically or is set by hand. Ties to group email (Phase 5).
+- ⬜ **Should an adopted serving team appear under Groups?** (noted 5 Dec 2026): not decided. It would let the team be messaged or emailed as a group. Check how Groups and serving teams are stored today before deciding.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:
   Step 1 is built (0.40.0); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
   groups meet; 5. a to-do so every Church Partner is in a group
@@ -335,6 +352,8 @@ Messages inside the app done (0.21.0, Messages page). Next for messages:
   receive them (a switch on Me, like an opt-in, and changeable at any time) – in the app's Messages, and later by email for
   those who prefer it (consent-aware, with an easy opt-out, never to people who have died or left). Attendees as well as Church
   Partners can sign up; a past-notices list so anyone can read last week's again
+- ⬜ **Weekly notices from a template** (noted 5 Dec 2026): an Administrator creates each week's notices from a saved template, so the layout and standing text are not rebuilt each week – only the week's items change. Check first how notices are created today.
+- ⬜ **Group email with attachments** (asked 4 Dec 2026; not possible yet): email a newsletter or other PDF to a whole group – all official members, Church Partners, a care group, a team – in one go. Today the app can only open one email at a time in the church's email program (`js/emails.js`), and the email robot sends only the fixed event reminders with no attachments (`robot/event-mail.js`). To build: choose the group and preview who will get it; attach a PDF from the Archive or the Library; send only to people who agreed to email, with an easy opt-out and never to people who have died or left (POPIA, `docs/POPIA.md`); log who sent what to whom as counts; one email per person, not a shared list; respect Gmail's daily limit (about 500, `docs/EVENT-EMAILS.md`) and check its attachment size limit; in each person's language where it is translated.
 - ⬜ **Events – the rest** (plan: `docs/COMMUNITY-PLAN.md` part 1; Events, sign-up and reminders 3 days and 1 day before were
   built in 0.102.0): a picture or poster on each event; places with a waiting list that moves people up; the organiser's own
   questions (dietary/medical as a ready-made choice with a POPIA note); an event naming its own organisers; repeating and
@@ -350,6 +369,8 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ A thumbs up/down under each answer, and a list for Administrators of questions that found no answer, so they know which help pages to write (needs a decision on keeping questions: POPIA – today nothing is kept)
   - ⬜ Help pages in the member's own language (today the AI translates the answer; the pages themselves are English)
   - ⬜ A "Help" button on each page that opens Help already asking about that page
+  - ⬜ Keep the rest of the help open in a small window while following a chip (noted 4 Dec 2026): when someone is in Help and clicks a chip that takes them to a page of the app, the rest of the help opens in a little window, so they can read what it says while they do the task on that page. Open: how it looks and behaves on a phone.
+  - ⬜ Check PR 321 (help and chips) (noted 4 Dec 2026): whether its functionality is already in the app; if not, decide whether it is still wanted. Checked 4 Dec 2026: no merged commit or changelog entry in the history refers to #321.
 - 🟡 **Leadership, Archive and Library** (built in 0.51, off until switched on in Settings → Apps). Church to do: switch them on,
   set up the Council under Leadership, name the librarians, and – if GitHub doesn't publish the database rules by itself yet –
   re-publish them (FIREBASE-SETUP.md step 7), or the three pages stay empty. Archives are now a Library tab; only
@@ -364,7 +385,13 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ Archive: make folders easier to manage (asked 3 Dec 2026) – adding folders and sub-folders obvious from the Archive
     page itself, and moving records between folders without opening each one to change its Folder (a "Move to…" action,
     several records at once)
+  - ⬜ Archive: fix the delete confirmation (noted 5 Dec 2026): deleting a record shows an unusual confirmation. Use the usual pattern elsewhere in the app – a clear question naming the record, with a plain "Delete" and "Cancel". Check first what the Archive delete screen shows now and whether other delete confirmations already follow the usual pattern.
+  - ⬜ Archive: remove an attachment and, where the item still needs the file, replace it with a link to the file so it is kept in one place (noted 5 Dec 2026). Open: who may remove attachments, whether removals are logged, and how an item with only a link is shown.
   - ⬜ Library: send the three-week reminder by BulkSMS from Church & Trellis itself
+  - ⬜ Library: people can message the librarians from the Library page (noted 4 Dec 2026). Options: (A) reuse a message group "Librarians" – quick, but kept in step with the librarian list by hand; (B) a new "Librarians" audience in `js/messages.js` that reads the librarian list directly – needs a database-rules change for the new message kind, tests, the 19 further languages, a Library page button and a help page update. Leaning to B, so the list cannot drift; decide when picked up.
+  - ⬜ Library: librarians see the borrowing history of a book (noted 5 Dec 2026): when it was borrowed and returned, from the book's page. Open: whether borrowers' names are shown or only dates; check who may see borrowing records.
+  - ⬜ Library: rank books by popularity (noted 5 Dec 2026): by how often they have been borrowed, so the most popular books are at the top of the list. Likely uses the same borrowing records as the history item above.
+  - ⬜ Library: hide "Archives" from the Library menu when Archives are restricted for someone (noted 5 Dec 2026). Check first how the Library menu decides what to show and how the Archive restriction is set.
   - ⬜ Library: a once-off AI précis of **every** book, offered as something to read when someone taps the book's title (shown only if they choose to read it, not pushed at them). Today's **Write missing summaries** (More) already writes them in a batch the librarian starts, marked "not yet checked"; to decide: run it once over the whole library by itself, tidy the wording so it reads as a précis (a few sentences, no spoilers), say plainly that it is AI-written until a librarian has checked it, and never write it twice for the same book.
   - ⬜ Library (0.52 follow-ups): fluent speakers to check the new Library words in the 19 further languages (drafted by AI);
     a text message (BulkSMS) to a borrower whose item is overdue, using the loan's mobile number; read the ISBN with the camera.
@@ -396,10 +423,12 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
   - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
   - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
+  - ⬜ **"Tin" becomes a church-chosen word** (noted 4 Dec 2026; start Monday 7 Dec 2026, after 17:00, South African time): add "tin" to the church's own words (`js/wording.js`, Settings → Terminology (Church Words)), default "Tin" / "Tins", so an Administrator can rename it (for example "Wallet"). Afrikaans for "wallet" is "Beursie" (`js/i18n/petty.js`, `js/lang/st.js` / `js/lang/ts.js`). First confirm the petty cash screens (`js/mod-petty.js`, `js/petty.js`) go through the church-words renaming, which applies only in English (`js/app.js`). Leave internal names (`pettyTins`, the `tin` field, `tinId`) and stored data as they are. Add a test in `tests/wording.test.js`. isiZulu, isiXhosa and Sesotho need a fluent speaker to check.
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?
 - ⬜ Keep `docs/help/` up to date: when a screen or button changes, change its answer in the same pull request – Help now reads these pages
   and answers from them Church to read through the help pages and correct anything that doesn't match how they work.
+- ⬜ **Usage: see who is on which app version** (noted 5 Dec 2026; the Usage page is built): in the usage view, an Administrator clicks an app version to see who is using it, and the people on older versions are listed so they can be followed up. Check first what version information the app records per person, and who may see it.
 
 ## Phase 7 – Church & Trellis for every church ⬜
 **Decided (11 Nov 2026):** every church keeps its own database in its **own Google account**, and Church & Trellis creates it

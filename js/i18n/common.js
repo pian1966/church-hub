@@ -39,6 +39,7 @@ I18n.rows([
     ['Click again to confirm', 'Klik weer om te bevestig', 'Chofoza futhi ukuze uqinisekise', 'Cofa kwakhona ukuqinisekisa'],
     ['Click again to delete', 'Klik weer om te skrap', 'Chofoza futhi ukuze ususe', 'Cofa kwakhona ukucima'],
     ['Demo with made-up people. Changes stay in this browser.', 'Demonstrasie met opgemaakte mense. Veranderinge bly in hierdie blaaier.', 'Umboniso onabantu abaqanjiwe. Izinguquko zihlala kulesi siphequluli.', 'Umboniso onabantu abayilwayo. Iinguqu zihlala kwesi sikhangeli.'],
+    ['Demo mode — any changes will not be saved.', 'Demonstrasiemodus — enige veranderinge word nie gestoor nie.', 'Imodi yokubonisa — noma yiziphi izinguquko ngeke zilondolozwe.', 'Imowudi yomboniso — naziphi na iinguqu azisayi kugcinwa.'],
     ['Reset demo', 'Begin demonstrasie oor', 'Qala umboniso kabusha', 'Qala umboniso kwakhona'],
     ['Switch person', 'Ruil persoon', 'Shintsha umuntu', 'Tshintsha umntu'],
     ['Who is using Church & Trellis?', 'Wie gebruik Church & Trellis?', 'Ubani osebenzisa i-Church & Trellis?', 'Ngubani osebenzisa iChurch & Trellis?'],

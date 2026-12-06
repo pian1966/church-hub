@@ -1523,6 +1523,7 @@ I18n.add('st', {
     "Click again to delete": "Tobetsa hape ho hlakola",
     "Click again to cancel": "Tobetsa hape ho emisa",
     "Demo with made-up people. Changes stay in this browser.": "Pontsho e nang le batho ba iqapetsweng. Diphetoho di dula sebading sena.",
+    "Demo mode — any changes will not be saved.": "Mokgwa wa pontsho — diphetoho dipe ha di bolokwe.",
     "Reset demo": "Qala pontsho bocha",
     "Switch person": "Fetola motho",
     "Who is using Church & Trellis?": "Ke mang ya sebedisang Church & Trellis?",

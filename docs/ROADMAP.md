@@ -3,7 +3,6 @@
 Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed here; finished work moves to `docs/CHANGELOG.md` (no need to read it).
 
 ## Urgent
-- ⬜ **Demo mode warning banner** (noted 5 Dec 2026, urgent): show a construction-themed warning banner at the top or bottom of the screen while the app is in demo mode, reminding people that this is demo mode and any changes will not be saved. Check first how demo mode is switched on (`?demo`, `js/sample.js`) and where a shared banner or notice can sit on every page.
 
 ## Phase 1 – Foundation 🟡 – built and live (pre-release v0.1.0, 25 Oct 2026); church trial and Leave Manager import next
 

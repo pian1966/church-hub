@@ -192,6 +192,31 @@
    - **Rough effort:** Medium–Large logic + UI change (Option A) or Medium UI-only change (Option B).
    - **Roadmap:** Directly expands `docs/ROADMAP.md` Phase 3 line 161 (*"Rotating teams (A team / B team, bands taking turns): roster a whole team at once"*) by making it a **per-department choice** alongside individual rostering.
 
+6. **Position clashes vs. permissible double-ups at the same service**
+   - **Current code behaviour (checked):** There is **no** option today for an administrator to say which positions clash or which can be combined at one service. Currently **every** second position at the same service is treated as a hard block:
+     - `autoFill()` (`js/roster.js:114`) blocks anyone already assigned to that `serviceId` (`'already serving at this service'`).
+     - Manual **+ Add someone** (`assignDialog()` in `js/mod-rosters.js:690`) hard-disables (`disabled`) anyone already serving at that service (`'Already serving that day'`), so a coordinator cannot even assign a compatible second role manually on a thin Sunday.
+     - `coverFor()` (`js/roster.js:428`) excludes anyone already on that service, and `overcommitted()` (`js/roster.js:232`) flags any non-staff volunteer with > 1 job at the same service (`'Rostered for two jobs at the same service'`).
+     - `docs/ROADMAP.md` (lines 134–135 and 163) mentions flagging *"a clashing pair of positions"* and notes *"questions still to ask the owner"*, without a design yet.
+   - **How this could work (suggestions for Claude):**
+     1. **Avoid an $N \times N$ pair grid:** A church with 20 positions has 190 pairs. Instead of forcing coordinators to configure 190 combinations, offer one of two simple models:
+        - **Time/place tags per position (zero-grid approach):** Each position gets a simple tag in **Rosters → Teams** (e.g. *Before service* like Welcomer, *Whole service in sanctuary* like Sound or Music, *One slot during service* like Reader or Prayers, *Communion*, *After service* like Tea, *Separate room* like Creche or Kids). Two positions automatically **clash** if both occupy the whole service, one is in a separate room during the service, or both happen in the same exclusive window (e.g. two separate *Whole service* jobs) — while *Before* + *Reader* + *Communion* + *Tea* are automatically compatible. Keep an optional *"Also clashes with…"* override per position for edge cases (e.g. *Music* clashing with *Sound* even if tagged differently).
+        - **Explicit "Clashes with…" / "Can double up" lists per position (symmetric):** Under each position's settings on **Rosters → Teams**, let the coordinator pick either *"Can't do at the same service as…"* (e.g. tick *Sound* ↔ *Creche*, or whole departments like *Children*), or choose a church-wide default (*"One job per service unless allowed"* vs *"Allow compatible pairs except where marked as clashing"*). Keep a sensible cap (e.g. max 2 jobs per service) so no one gets overloaded.
+     2. **One-off Sunday / service exceptions (manual override in `assignDialog()`):** Even when a church normally keeps people to 1 job per service, a thin holiday Sunday or special service often requires someone to read *and* make tea (or cover two compatible spots). In `assignDialog()` (`js/mod-rosters.js:690`), stop hard-disabling people who are already serving there; instead split candidates cleanly (matching `docs/ROADMAP.md:159`'s green / amber / red list):
+        - **Green:** Free that service.
+        - **Amber (selectable):** Already serving in a **compatible** role (e.g. *"Serving as Reader — compatible"*), or already serving when no clash rule forbids it — coordinator can tap to assign for that particular Sunday.
+        - **Red (blocked or requires explicit confirm):** Clashing role (e.g. *"Clashes with Sound Desk"*), away, or kept apart.
+     3. **`autoFill()` two-pass priority (`js/roster.js`):** Always place completely **free** volunteers first (by giving anyone already holding 1 job at `svc.id` a score penalty or running compatible double-ups in a second pass only when a slot would otherwise stay empty). That way `autoFill()` never doubles someone up unnecessarily, yet still fills compatible gaps on small-church Sundays.
+     4. **`overcommitted()` & `R.check()` (`js/roster.js`):** Update `overcommitted()` (`js/roster.js:232`) so two **compatible** jobs at one service do not flash as overcommitted (unless exceeding the cap, e.g. > 2 jobs), while `R.check()` (`js/roster.js:255`) raises a clear red warning if a manual edit puts someone on two **clashing** positions.
+     5. **Volunteer opt-out (`Me → Serving`):** Optional small preference on a volunteer's profile/serving page (*"Prefer at most 1 job per Sunday"*), so someone who finds double-duty stressful isn't auto-filled into two roles even if compatible.
+   - **Options & trade-offs:**
+     - *Option A (Immediate small step — manual override only):* Change `assignDialog()` (`js/mod-rosters.js:690`) so already-serving volunteers are shown with an amber warning instead of `disabled`, and let `overcommitted()` distinguish > 2 jobs or keep the subtle warning. Zero new setup screens, immediately unblocks particular-Sunday exceptions, while `autoFill()` stays 1 job per service.
+     - *Option B (Time/place tags + optional clash overrides):* Very fast setup (1 tag per position instead of 190 pairs), lets `autoFill()` safely fill compatible pairs when needed, and powers green/amber/red warnings in `assignDialog()`. Trade-off: adds one tag field on positions and clash logic in `js/roster.js`.
+     - *Option C (Explicit symmetric clash/compatible picker per position):* Maximum control for churches with unusual overlaps, at the cost of more clicks during setup.
+   - **Affects:** `js/roster.js` (`autoFill()`, `blocker()`, `overcommitted()`, `check()`, `coverFor()`), `js/mod-rosters.js` (`assignDialog()`, `renderTeams()`, `newpos()`, position edit modal), optionally `js/mod-me.js` (volunteer preference).
+   - **Rough effort:** Tiny UI/logic change (Option A) or Medium logic + UI change (Options B/C).
+   - **Roadmap:** Directly answers and extends `docs/ROADMAP.md` Phase 3 lines 134–135, 159, and 163 (*"Position clashes – already noted above; questions still to ask the owner"*).
+
 ---
 
 ## Needs checking

@@ -2,6 +2,9 @@
 
 Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed here; finished work moves to `docs/CHANGELOG.md` (no need to read it).
 
+## Urgent
+- ⬜ **Demo mode warning banner** (noted 5 Dec 2026, urgent): show a construction-themed warning banner at the top or bottom of the screen while the app is in demo mode, reminding people that this is demo mode and any changes will not be saved. Check first how demo mode is switched on (`?demo`, `js/sample.js`) and where a shared banner or notice can sit on every page.
+
 ## Phase 1 – Foundation 🟡 – built and live (pre-release v0.1.0, 25 Oct 2026); church trial and Leave Manager import next
 
 **Church to do – setup**
@@ -61,6 +64,8 @@ Members see their own family (and give consent for their children), smart lists 
 - ⬜ **Membership: accepted into membership** (noted 5 Dec 2026): when someone is accepted, they are notified on their profile, and a reminder goes to the Rector and the Council until they have received their certificate. Check first how acceptance and certificates are recorded.
 - ⬜ **Templates in Settings** (noted 5 Dec 2026): one place in Settings that shows every template – certificates, membership forms and membership update letters – and lets an Administrator edit each one. Check first where these templates are kept today.
 - ⬜ **January renewal reminder** (noted 5 Dec 2026): an Administrator can send a reminder in January to all Church Partners asking them to renew their membership and check their personal details. Check first how membership renewal is recorded.
+- ⬜ **Add a person: ask about another family member** (noted 5 Dec 2026): after someone is added, ask whether there is another family member to add. If yes, default the relevant fields from the person just added, such as surname and address, so the second person takes little typing. Check first how Add / Edit details and households work today (`js/people/edit.js`, `js/people/households.js`).
+- ⬜ **Households: switch the names around** (noted 5 Dec 2026): in a household, an option to swap the order of the names, so it can read either "Jack and Ann" or "Ann and Jack". Check first how a household's name is built and whether the order is stored anywhere.
 - ⬜ **Names from a photo – follow-ups** (0.106.0 built Events → From a sheet, People → From a photo and the microphone):
   record consent from a visitor card in the same step (Consent → Paper connect card); decide whether Roster coordinators and
   Children's ministry may add someone new to People when registering them for an event (the rules allow Administrators and

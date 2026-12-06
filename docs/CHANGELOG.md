@@ -4,6 +4,7 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
+- ✅ **Demo mode warning banner** (0.138.1): construction-themed sticky warning banner at the top of every page in demo mode, reminding people that changes are not saved.
 - ✅ Architecture, data model, POPIA design (`ARCHITECTURE.md`, `POPIA.md`)
 - ✅ Rostering engine: together (must/prefer), keep apart, away dates and leave, fair turns, reasons (`js/roster.js`, tested)
 - ✅ App shell: sign-in as a role, Home with app cards and to-do list, modules on/off

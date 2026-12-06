@@ -219,6 +219,18 @@
 
 ---
 
+## Red flags and traps to watch for
+
+1. **Frequency choices disagree across three screens:** `Me → Serving` (`js/mod-me.js:12`) and `Rosters → Teams` (`js/mod-rosters.js:7`) offer `['weekly', 'monthly', 'quarterly', 'emergency']` (default `weekly`, missing `fortnightly`), even though `offeryes` (`js/mod-rosters.js:1405`) falls back to `'fortnightly'` and `js/roster.js:32` supports it. Meanwhile, `People → Edit volunteering` (`js/people/profile.js:324`) offers `['weekly', 'fortnightly', 'monthly', 'occasional']` (default `fortnightly`, missing `quarterly` and `emergency`). Align one shared list across all three dialogs.
+2. **Existing `crews` collection name collision:** `crews` is already used by *"Who's serving with you"* (`js/mod-rosters.js:143-159`, `crews/{serviceId}`). Do **not** use `crews` as a new collection name for rotating bands/sub-teams; store sub-teams on `teams` or use a distinct name.
+3. **Roster coordinators cannot create dated services:** Generating upcoming Sunday dates or special service dates lives in `Settings → Church Services` (`js/mod-settings.js:61-87`), which requires `settings.manage` (`js/mod-settings.js:659`). A `rosters`-role coordinator (`js/access.js:29`) cannot open Settings. Moving date creation into **Rosters** requires checking `firestore.rules` to ensure `rosters` can write `services`.
+4. **`unskill` removes a volunteer with no confirmation and leaves orphaned turns:** Clicking `×` on **Rosters → Teams** (`js/mod-rosters.js:1420`) deletes `skills` immediately with no confirmation and leaves upcoming `assignments` on the roster.
+5. **Cancelling a service defaults to *not* telling volunteers:** `#cx-tell` (*"Let the people serving know"*) in `cancelDialog()` (`js/mod-rosters.js:424`) starts unchecked.
+6. **Skipped non-app users and manual message bursts:** `tell()`, `tellService()`, and `awaysend()` skip anyone who can't sign in yet and only report a count (`toldText()` in `js/mod-rosters.js:70`) without naming who was missed. Manual `pick()` (`js/mod-rosters.js:1195-1200`) also sends an immediate Message per click instead of batching until **Draft → Publish** (`docs/ROADMAP.md:157`) is built.
+7. **Help vs. demo banner wording:** `docs/help/getting-started.md:249-250` still says *"Changes stay in your browser"*, whereas the `0.138.1` demo banner (`js/app.js:571`) says *"Demo mode — any changes will not be saved."*
+
+---
+
 ## Needs checking
 
 - **Firestore security rules for `services` (`firestore.rules`):** I did not read or propose changes to `firestore.rules` (per review instructions). Before implementing Administrator Suggestion 1 (allowing a `rosters`-role coordinator to add dated `services` inside **Rosters**), check whether `firestore.rules` currently restricts creating `services` documents to `admin` / `settings` only.

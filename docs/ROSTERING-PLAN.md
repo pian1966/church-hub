@@ -1,0 +1,167 @@
+# Volunteering and rostering – the plan (decided 7 December 2026)
+
+One roster engine, two ways of working: the **office** rosters everyone, or **team leaders** roster their own teams. Nobody hears anything
+until the roster is **published**. Most of the engine already exists (`js/roster.js`); Phase 1 adds the publishing steps, safe per-team leader
+permissions, a proper decline flow and a Serve page. The owner answered all eight open questions on 7 December 2026 (see "Decisions").
+Mock-up screens were reviewed with the owner; they are not kept in the repository.
+
+## Already built – reuse, never rebuild
+| Already working | Where | Use |
+|---|---|---|
+| Fair auto-fill, together/apart groups, plain-English reason | `js/roster.js` `autoFill` | The only scheduling engine; leaders and the office both call it |
+| Away dates, `check()` clashes, `overcommitted()` (staff excluded), `awayReason()`, `neededFor()`, `byPerson()` | `js/roster.js` | Also drive the green/amber/red candidate list |
+| Accept/decline, cover requests (`serveSwaps`), "Are you away?" (`awayAsks`), who is serving with you (`crews/{serviceId}`) | `js/mod-rosters.js`, rules | Kept as they are |
+| Offers to serve (`serveOffers`) | `js/mod-me.js`, `js/mod-rosters.js` | Move to a Serve page |
+| Roster messages: ask, remind, declined, covered, cover, off, awayask | `js/messages.js`, `settings.rosterTeam` | Get a draft gate and targeted updates |
+
+Three facts shape the plan:
+- **Nothing is held back today.** `+ Add someone` in `pick()` messages at once, so adding a person to four Sundays sends four notices.
+- **Any partner can read who serves where** (`crewView`). A draft kept in the same collection would be visible to every partner, so "draft" needs a
+  real rule, not just a hidden button.
+- **`crews` is taken** as a collection name; new rotating-team features must use another name.
+
+## The volunteer journey
+1 Discover (Serve page) → 2 Offer (Offer to join / Ask to join) → 3 Train (trainee flag now, workflow in Phase 3) → 4 Say when (away dates now; richer
+availability in Phase 2) → 5 Roster (leader or office; everything stays Draft) → 6 Ready (leader marks their team ready) → 7 Green light (coordinator or
+Administrator checks all teams and publishes; one message each) → 8 Answer (one-tap Yes / "I can't make it") → 9 Late changes (tell only those affected)
+→ 10 Remind (Phase 3) → 11 Sunday (Who's serving today, later) → 12 Care (counts only: over-use, late declines, thin teams).
+
+## Keeping it clean and simple (applies to every screen)
+1. One question per screen, one main button per card. 2. Defaults filled in. 3. Say what happens next ("Sipho says yes first."). 4. Three choices at most.
+5. Plain words, verbs first: Yes, I can't make it, Ask, Offer to join. Never "decline", "skill", "slot" or "safeguarding" in front of a volunteer.
+6. Colour means one thing: green yes/free, amber needs a look, red a problem. Volunteers see green and amber only. 7. Never show a volunteer another
+volunteer's reasons or fatigue. 8. Room for longer languages (Afrikaans, isiZulu, isiXhosa, Sesotho): buttons wrap, check in the longest language.
+9. Phone first for volunteers, grid for leaders.
+
+Tap budget (release targets, counted from opening Me or the message): accept a turn 1; accept a month 1; can't make it and someone takes my place 3;
+can't make it, just tell my leader 2; offer to join an open team 3; add days away 3; swap two turns 4.
+Before release, show the screens to three volunteers who are not on the roster team and ask "How would you say you can't come?" and "How would you
+offer to help with tea?". If anyone hesitates more than five seconds, rewrite the screen.
+
+## Phase 1 – one release, five pieces
+Anything touching publication state, `allowLeaderPostPublishEdits`, team leaders or trainees changes four things together: `js/access.js`,
+`firestore.rules`, `plan()` in `js/store.js` and `tests/fake-firebase.js` (with `tests/rules.test.mjs`). Nothing ships with one of the four missing.
+
+**Brief conflict, resolved.** The brief's Phase 1 has leaders edit their team and mark it ready; its Phase 3 has full per-team leader permissions.
+Marking a team ready is impossible without a per-team leader, so Phase 1 builds the foundation (leaders per team, own-team editing, mark ready,
+post-publish edits when allowed). Phase 3 adds trainee sign-off by leaders, the profile tag, the "all team leaders" group and planning deadlines.
+
+### The per-team switch: who rosters each team
+`teams/{id}.rosteredBy` = `office` (default) or `leaders`. Changed by Administrators, Pastors and Roster coordinators under **Rosters → Teams**.
+Two choices, not three (coordinators and Administrators can always edit every team, so "both" would blur who is responsible). Enforced in the rules:
+a leader can create or edit turns only in a team set to `leaders`. A team with no leader works as the office-run roster does today. Switching back to
+`office` keeps appointments but removes edit rights; nothing already marked ready changes. If a leader is appointed to a team still set to `office`,
+the screen offers to switch it.
+
+### Data model (all new fields optional so old records keep working)
+| Where | Field | Meaning |
+|---|---|---|
+| `rosterPeriods/{yyyy-mm}` (new, readable by all signed-in people) | `state` draft/ready/published; `teams` {teamId: draft or ready}; `publishedAt`, `publishedBy` | The month's life cycle. **No record = published.** |
+| `assignments/{id}` | `state` draft or published; `periodId`; `teamId`; `declinedAt`; `trainee` | Draft turns are hidden from volunteers. **The decline reason is never stored here** (every partner can read assignments) |
+| `teams/{id}` | `leaderIds` [person ids]; `rosteredBy` | Who leads the team; the per-team switch |
+| `positions/{id}` | `signup` open or approval; `requirements` [text] | Drives "Offer to join" vs "Ask to join" and the child-protection line |
+| `skills/{id}` | `trainee` true or absent | Excluded from the "needed" count until signed off |
+| `rosterConfig/main` (new; written by Administrators and Roster coordinators) | `allowLeaderPostPublishEdits` (default false) | Kept out of `settings/church` because coordinators cannot open Settings |
+
+### Backward compatibility
+A month with no `rosterPeriods` record counts as published; an assignment with no `state` counts as published. Because Firestore rules cannot filter a
+list on their own, volunteers' queries must ask for published turns only, so a **one-off backfill** (run by an Administrator from the app, covered by a
+test) writes `state: published` onto every existing assignment. Strict hiding by rule plus backfill was chosen over hiding drafts only in the app, which
+would still show drafts to anyone with `crewView`.
+
+### Rules (a sketch for Opus, not final)
+```
+function leadsTeam(teamId) { return isMe in get(teams/$(teamId)).data.get('leaderIds', []) }
+function periodState(p)    { return exists(rosterPeriods/$(p)) ? get(...).data.state : 'published' }
+allow read assignments:
+  staff() || any team leader   // leaders see all teams so clashes stay visible
+  || (mine(personId) && state == 'published')
+  || (partner names rule && state == 'published')
+allow create/update assignments:
+  rosterer()
+  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && state == 'draft')
+  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && periodState != 'draft'
+      && rosterConfig.allowLeaderPostPublishEdits)   // own team only
+allow update rosterPeriods:
+  rosterer() on any change
+  || leader: only teams.<ownTeam> draft <-> ready, never state
+```
+Volunteers keep answering their own turns exactly as today (`status` and `updatedAt` only). Leaders see names, positions and dates but not `people`,
+contacts or pastoral records; those stay staff-only and no leader rule touches them.
+
+### The notification gate
+`tell()` and `pick()` in `js/mod-rosters.js` check the period first: while draft or ready they send nothing and say so on screen. **Publish** sends one
+message per person with all their turns (`Roster.byPerson`). After publishing each edit is queued as a change; **Send updates** messages only the people
+those changes name; **Keep quiet** is there for tiny fixes; the screen shows exactly who will be told.
+
+### Declined offers and declined turns
+- When a coordinator answers a serving offer "Not now", the volunteer gets a normal in-app message **and** a prominent card on Me with the reply.
+- A declined turn offers an optional reason, kept **in the message** to the roster team and the team's leaders only. Leaders become allowed recipients of
+  `declined` roster messages (change to `mayRosterNote`). Reasons are seen by the team leader, Roster coordinators, Administrators and the church
+  secretary; Pastors see counts only.
+- Late declines (under a day) are derived from `declinedAt` and shown as counts to coordinators and Pastors. Never a volunteer scorecard.
+
+### Leaders and other teams' drafts
+Leaders see other teams' drafts (names, positions, dates, marked draft). A candidate already rostered elsewhere shows amber with who is rostering them
+and a **Message** button to that leader through in-app Messages. No phone numbers.
+
+### Me and Serve
+- **Me** keeps: my status, my turns, my answers, notifications, days away, declined-offer notes.
+- **Serve** is a new page under "Church family and serving", built from position tooltips, teams and service slots: what the role involves, services,
+  how often, who leads, child-protection check where required, trainees. Buttons: **Offer to join** (open roles) or **Ask to join** (needs approval).
+  Existing positions start as Needs approval until a coordinator opens them. Trainees never reduce the "needed" number (`neededFor()` ignores them).
+- The 5 December roadmap fixes land here: basic attendees stop seeing "Leave", and a Volunteer chip appears on Me.
+- Word for a position on screens: **role** (each church can change it in its own words, `js/wording.js`). Safety wording for volunteers:
+  **child-protection check**; leader screens keep "safeguarding".
+
+### Tests that must pass
+`roster.test.js` (trainees excluded from headcount; legacy months read as published; candidate colours match `overcommitted()` and `check()`),
+`access.test.js` (leaders per team; a leader of Sound cannot act on Welcomers), `rules.test.mjs` and `fake-firebase.js` in step (a volunteer cannot read
+a draft; a leader edits only their own team and only if it is set to leaders; a leader cannot publish; post-publish edits only when the switch is on;
+legacy records stay readable; a leader of an office team is refused), `messages.test.js` (nothing while draft or ready; publish sends one per person;
+post-publish edits message only the named people), `serving.test.js` (Serve cards, trainee counts, open vs approval buttons).
+
+## Phase 2 – availability, calendar and swaps
+Each step ships alone: 1 part-day unavailability tied to real service ids; 2 repeating patterns (every 3rd Sunday, every December); 3 recurring
+exceptions (not 8:00 in winter); 4 household-away switch through the together/apart groups; 5 automatic away from event sign-ups. Availability replaces
+date-only blockouts but must keep working with `awayReason()`, `check()` and auto-fill, so old `blockouts` stay readable and are converted on read.
+Also: a private `.ics` calendar link for published turns (prepared by the robot, not read live, to spare the daily reads); peer-to-peer swaps inside the
+same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else; a reply-by date and "18 of 24 have answered".
+
+## Phase 3 – delegation and reminders
+Leader extras: trainee sign-off workflow, a profile tag, an "all team leaders" message group, planning deadlines with gentle nudges. Reminders in the app
+and as Android push: 3 days before to people who have not confirmed, morning-of to everyone serving, each containing only that person's turn and its
+preparation notes. Roster health beyond declines (serving too often, thin teams, trainees never signed off): counts for coordinators and Pastors; names
+only behind a Review button. **Out of scope:** WhatsApp, reading volunteers' own calendars, fifth-Sunday rules, storing Bible text, lyrics or chord sheets.
+
+## Which model does which task
+Tiers follow `docs/architecture/MODELS.md`; every feature is split in two (its rule 2); each task has a handover file in `docs/architecture/handover/`.
+| Task | Model |
+|---|---|
+| P1 rules, `access.js`, `plan()`, fake-Firebase, rules tests, backfill, roster message rules | Opus (high effort) – `rostering-phase1-opus.md` |
+| P1 final read of the whole rules diff | Fable (once, at the end of Phase 1 and of Phase 3) |
+| P1 `roster.js` logic and tests, screens, notification gate | Sonnet – `rostering-phase1-sonnet.md` |
+| P1 Me and Serve pages | Sonnet – `rostering-phase1-me-serve-sonnet.md` |
+| P1 sample data, language files, What's new, help, changelog, version, brochure and website wording | Light (Haiku, Jules or Gemini free tier) |
+| P2 data model, swap rules, `.ics` robot | Opus; screens and swap logic Sonnet |
+| P3 leader tag and group, push reminders | Opus; reminder wording and health card screens Sonnet |
+
+Saving tokens: one chat per task, started from its handover file; light models grep a neighbouring line in the language files and never read a whole one;
+one pull request at a time on shared files (`js/mod-rosters.js`, language files); light models run the quick tests only; a model that fails a task twice
+moves up one tier. Wording and layout reviews: Sonnet at its highest effort, not Opus; a second Sonnet pass in a fresh chat that sees only the screens.
+
+## Decisions (7 December 2026)
+1. **Joining**: each role (position), not each team, is Open or Needs approval. Open roles (Tea) put the person on the team at once and tell the leader;
+   approval roles (Children's Ministry, soloist) wait for a leader or the office. Existing roles start as Needs approval until a coordinator opens them.
+2. **Hiding drafts**: strict, by the security rules, with a one-off backfill.
+3. **Post-publish switch**: under Rosters, in `rosterConfig/main`.
+4. **Leaders' view**: leaders see other teams' drafts, with an amber "already rostered by …" and a Message button; no phone numbers.
+5. **Decline reasons** go to the team leader, Roster coordinators, Administrators and the church secretary; Pastors see counts only.
+6. **Release**: Phase 1 all at once; Fable reads the whole rules change once.
+7. **Word for a position**: "role".
+8. **Safety wording on Serve**: "child-protection check".
+
+## Sources
+Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
+7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,
+`js/store.js`, `firestore.rules`, `tests/fake-firebase.js`.

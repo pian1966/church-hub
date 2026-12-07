@@ -28,3 +28,9 @@ simple"). A different chat from `rostering-phase1-sonnet.md` keeps each one smal
 >
 > Same release work as `rostering-phase1-sonnet.md` (NEWS, tip, help, brochure, setup tool, sample data, roadmap). Check every screen at 390px in the
 > longest language, and show the screens to three volunteers before release ("How would you say you can't come?", "How would you offer to help with tea?").
+
+## Added after Gemini's review (7 December 2026)
+- **One list of "how often"** for every screen (Me → Serving, Rosters → Teams, People → Edit volunteering, and the Serve page): Weekly, Every 2 weeks
+  (`fortnightly`), Monthly, Quarterly, Emergency only. Put it in one place in `js/serving.js`; the three screens use it and none keeps its own. Offering to
+  join defaults to the church's usual answer, not a different one per screen. Old saved values keep working; test every old value still shows.
+- Help said "Changes stay in your browser" while the demo banner says changes are not saved: make `docs/help/getting-started.md` agree with the banner.

@@ -96,3 +96,10 @@ there either); cancelled-service messages; Print for anyone but the roster team.
 > churches, administrators – keep each panel within its A4 third and run the Browser B parts); the **setup tool** (`GROW` item: switch on team-based
 > rostering, appoint team leaders, run Prepare existing rosters); the presentation if a slide changes; sample data in `js/sample.js`; the roadmap tick-off
 > (move finished lines to `docs/CHANGELOG.md`). Version: middle number up. Finish by listing the new English lines in `rostering-words.md`.
+
+## Added after Gemini's review (7 December 2026) – also part of your pull request
+- **Removing someone from a team** (the × on Rosters → Teams, `unskill`): ask first ("Take Sipho off Tea? His draft turns are cleared."). Clear that
+  person's **draft** turns for the team. For turns already **published**, send the removal through the late-changes step so the person is told; never
+  leave a ghost turn behind.
+- **Cancelling a service** (`cancelDialog()`): "Let the people serving know" starts **ticked**.
+- Service dates are a separate small job: `rostering-dates-opus.md`.

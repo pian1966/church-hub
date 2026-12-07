@@ -159,10 +159,12 @@
     });
   }
   /** What each leader needs to make their own team's roster (teamPools; R.teamPool): only for teams set to "Team leaders". Kept up to
-   *  date like the crews. Days away are only the ones people blocked out themselves – staff leave is never in it. */
+   *  date like the crews. Days away are dates only, and include approved leave of staff on that team (decided 7 Dec 2026): the leader sees
+   *  "Away" on those days, never the kind of leave, the reason or anything else about it. */
   function syncPools() {
     if (!manager() || (S.preview && S.preview()) || !H.user()) return;
-    var data = { people: S.list('people'), positions: S.list('positions'), skills: S.list('skills'), blockouts: S.list('blockouts'), groups: S.list('groups') };
+    var data = { people: S.list('people'), positions: S.list('positions'), skills: S.list('skills'), blockouts: S.list('blockouts'), groups: S.list('groups'),
+      leave: awayList().filter(function (a) { return a.kind === 'leave'; }) };
     var want = {}; S.list('teams').forEach(function (t) { if (t.rosteredBy === 'leaders' && (t.leaderIds || []).length) want[t.id] = R.teamPool(data, t.id, H.today(), shortName); });
     Object.keys(want).forEach(function (id) {
       var have = S.get('teamPools', id), w = want[id], sig = function (x) { return JSON.stringify([x.people, x.skills, x.away, x.groups]); };

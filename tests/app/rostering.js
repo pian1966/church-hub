@@ -9,7 +9,9 @@ module.exports = async function (ctx) {
   const has = async (s, id, want) => { for (let i = 0; i < 40; i++) { if ((await turns(s)).includes(id) === want) return true; await s.page.waitForTimeout(50); } return false; };
 
   /* ---------- an Administrator prepares the existing rosters, opens a month, publishes it ---------- */
-  let s = await session('linda.pillay@example.com', seedDocs());
+  const seed = seedDocs();   // Pieter (p03, staff) is on the sound desk and has approved sick leave
+  Object.assign(seed, { 'skills/kLv': { personId: 'p03', positionId: 'sound', frequency: 'monthly' }, 'leaveRequests/Lv9': { staffId: 'p03', type: 'SL', status: 'Approved', start: '2031-01-04', end: '2031-01-06', half: 'None', reason: 'An operation' }, 'away/Lv9': { personId: 'p03', from: '2031-01-04', to: '2031-01-06' } });
+  let s = await session('linda.pillay@example.com', seed);
   let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length;
   check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
   const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
@@ -29,6 +31,8 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => RosterHelpers.syncCrews()); await s.page.evaluate(() => RosterHelpers.syncPools()); await s.settle();
   docs = await s.docsNow();
   check(!docs['crews/svJan'] && !!docs['teamPools/tech'] && !docs['teamPools/welcome'], 'a draft is never in “who’s serving with you”; only a team its leaders roster gets a list for them');
+  check(docs['teamPools/tech'].away.some(a => a.personId === 'p03' && a.from === '2031-01-04' && a.to === '2031-01-06' && Object.keys(a).length === 3) && !/operation|"SL"|leave/i.test(JSON.stringify(docs['teamPools/tech'])),
+    'a leader’s list says staff on leave are away on those dates – never the kind of leave or why');
   const pub = await s.page.evaluate(() => Store.publishRosterMonth('2031-01')); await s.settle();
   docs = await s.docsNow();
   check(pub.ids.length === 1 && docs[id].state === 'published' && docs['rosterPeriods/2031-01'].state === 'published' && docs['rosterPeriods/2031-01'].publishedBy === 'p01', 'Publish: the month and its turns');

@@ -499,8 +499,8 @@ var RosterCore = (function () {
   /**
    * What a leader needs to make their own team's roster (teamPools/{teamId}, kept by the roster team's app), and no more:
    *   people [{ id, n: short name }], skills [{ personId, positionId, frequency, times, trainee }] for this team's roles,
-   *   away [{ personId, from, to }] from today on – the days people blocked out themselves, as dates only: no reason, never staff
-   *   leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
+   *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
+   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
    *   of a "keep apart" group is left out).
    */
   function teamPool(data, teamId, today, shortName) {
@@ -515,8 +515,9 @@ var RosterCore = (function () {
     return {
       people: Object.keys(on).sort().map(function (id) { return { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }; }),
       skills: skills,
-      away: (data.blockouts || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
-        .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; }),
+      away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
+        .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; })
+        .filter(function (a, i, l) { var p = l[i - 1]; return !p || p.personId !== a.personId || p.from !== a.from || p.to !== a.to; }),
       groups: (data.groups || []).map(function (g) {
         var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.kind === 'apart' ? '' : g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
         if (g.how) o.how = g.how;

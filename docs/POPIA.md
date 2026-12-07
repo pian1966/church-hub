@@ -218,7 +218,7 @@ does) and the chosen language. Android's "Sign in with Google" is handled by Goo
 from GitHub (not the Play Store). Remind people to sign out (Me → My details) before giving a phone to someone else.
 
 ## Leave reasons
-The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.
+The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. A leader who rosters their own serving team sees staff on that team as "Away" on those dates, and nothing else (7 Dec 2026). Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.
 
 ## Approved leave in Elvanto
 When switched on, the name and dates of approved leave (never the kind of leave or the reason) go to Elvanto's Unavailable
@@ -651,8 +651,10 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
   They never read people's records, contact details, pastoral notes, leave, or the reasons people are away.
 - **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
-  days they blocked out themselves from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
-  "keep apart" group). **Staff leave is not in it** (decided 4 Dec 2026: leave is for Administrators and the Rector; roster makers in the office see "Away").
+  days they are away from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
+  "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
+  leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
+  balances or the leave record, and never staff on other teams.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 

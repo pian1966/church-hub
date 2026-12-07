@@ -364,14 +364,20 @@ service cloud.firestore {
     function rosterSwitch(x) { return exists(rosterRef('main')) && get(rosterRef('main')).data.get(x, false) == true; }
     function draftsOn() { return rosterSwitch('draftsOn'); }
     function allLeaders() { return exists(rosterRef('leaders')) ? get(rosterRef('leaders')).data.by.values().join(' ').split(' ') : []; }
-    function anyTeamLeader() { return anyone() && meIn(allLeaders()); }
+    // One of us (a shared sign-in has up to four people), read from the access list once: Firestore allows only 1000 steps per
+    // request. Only after anyone(), which checks the sign-in itself.
+    function weAreIn(list) { return list.removeAll(['']).hasAny(myIds()); }
+    function anyTeamLeader() { return anyone() && weAreIn(allLeaders()); }
     function ledAfter(id) { return existsAfter(rosterRef('leaders')) ? getAfter(rosterRef('leaders')).data.by.get(id, '') : ''; }
     function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
     function teamData(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
     function positionData(id) { return get(/databases/$(database)/documents/positions/$(id)).data; }
-    // Leads this team (id is never ''), and may make its roster: only while the team is set to "Team leaders"
-    function leadsTeam(id) { return anyone() && meIn(teamData(id).get('leaderIds', [])); }
-    function rostersTeam(id) { return leadsTeam(id) && teamData(id).get('rosteredBy', 'office') == 'leaders'; }
+    // Leads this team (id is never ''), and may make its roster: only while the team is set to "Team leaders". Only after anyone().
+    function leadsTeam(id) { return weAreIn(teamData(id).get('leaderIds', [])); }
+    function rostersTeam(id) {
+      let t = teamData(id);
+      return t.get('rosteredBy', 'office') == 'leaders' && weAreIn(t.get('leaderIds', []));
+    }
     match /rosterConfig/{doc} {
       allow read: if anyone();
       allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? false : resource.data.get('draftsOn', false)))
@@ -405,9 +411,10 @@ service cloud.firestore {
       allow update: if (rosterer() && okPeriod(ym, request.resource.data)) || (anyone() && marksOwnTeam(resource.data, request.resource.data));
     }
     // What a leader needs to make their own team's roster (id = the team): who is on it (id, short name, roles, how often), their
-    // days away as dates only (never a reason, never staff leave) and who serves together or apart. Kept by the roster team's app.
+    // days away as dates only (approved leave of staff on that team too, but only as "away": never a reason or the kind of leave)
+    // and who serves together or apart. Kept by the roster team's app. Leaders never read leaveRequests, away or blockouts.
     match /teamPools/{id} {
-      allow read: if rosterer() || (resource != null && rostersTeam(id));
+      allow read: if rosterer() || (anyone() && resource != null && rostersTeam(id));
       allow write: if rosterer();
     }
     // Who leads a team (leaderIds) and who makes its roster (rosteredBy: office or leaders): Administrators, Pastors and Roster
@@ -444,19 +451,16 @@ service cloud.firestore {
       let pos = positionData(d.positionId);
       return d.keys().hasOnly(['personId', 'positionId', 'frequency', 'times', 'trainee', 'createdAt', 'updatedAt', '_at'])
         && d.personId is string && d.personId != '' && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
-        && ((isMe(d.personId) && pos.get('signup', 'approval') == 'open') || leadsTeam(pos.teamId));
+        && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || leadsTeam(pos.teamId));
     }
     // Members can accept or decline their own turns, nothing else (declinedAt: when they said no, for counting late ones; the
     // reason is never kept on a turn) - and someone asked to take another's place (serveSwaps, same id) may take that turn
     // over: it becomes theirs, accepted. toIds: the whole team was asked, and the first to say yes gets it.
     function swapPath(id) { return /databases/$(database)/documents/serveSwaps/$(id); }
-    function askedToCover(s) { return s.get('toIds', []).size() > 0 ? meIn(s.toIds) : isMe(s.toId); }
-    function takesOver(id) {
+    function takesOver(id, was, now) {
       let s = get(swapPath(id)).data;
-      let now = request.resource.data;
-      return askedToCover(s) && isMe(now.personId) && (now.personId == s.toId || now.personId in s.get('toIds', []))
-        && s.status in ['asked', 'taken'] && resource.data.personId == s.fromId
-        && now.status == 'accepted' && shownTurn(resource.data)
+      return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
+        && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
         && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']);   // createdAt: a turn saved before it was noted
     }
     // A turn is a draft or published; one with no state (from before drafts) counts as published
@@ -470,6 +474,26 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/services/$(d.serviceId)).data.date[0:7] == d.periodId
         && (st == 'published' ? d.state == 'published' && rosterSwitch('allowLeaderPostPublishEdits') : d.state == 'draft' && d.status == 'pending');
     }
+    function seesTurn(d) {
+      return mine(d.personId) || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true);
+    }
+    // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
+    function changesTurn(id, was, now) {
+      return rosterer() ? okTurnState(now)
+        : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
+          || (hasTeam(was) && leaderChanges(was, now))
+          || (exists(swapPath(id)) && takesOver(id, was, now)));
+    }
+    function answersTurn(was, now) {
+      return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
+        && now.get('declinedAt', '') is string && now.get('declinedAt', '').size() <= 40;
+    }
+    // A leader changes who serves (or the state of their answer), never which role or service the turn is for
+    function leaderChanges(was, now) {
+      return rostersTeam(was.teamId) && okLeaderTurn(now)
+        && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
+        && (now.state == 'published' || now.status == 'pending') && leaderTurn(was);
+    }
     function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
     function okLeaderTurn(d) {
       return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'createdAt', 'updatedAt', '_at'])
@@ -480,55 +504,46 @@ service cloud.firestore {
     // roster), unless the church switched that off (settings crewView, as for crews); the names themselves come from
     // names/. No contact details are in an assignment.
     match /assignments/{id} {
-      // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else asks
-      // for published turns (where state == published), their own included.
-      allow read: if staff() || anyTeamLeader()
-        || ((!draftsOn() || shownTurn(resource.data)) && (mine(resource.data.personId)
-          || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true)));
-      allow create: if okAt() && okTurnState(request.resource.data)
-        && (rosterer() || (anyone() && hasTeam(request.resource.data) && okLeaderTurn(request.resource.data) && leaderTurn(request.resource.data)));
+      // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else must ask
+      // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
+      // nobody asked about counts as missing - so a list needs state itself, never a default (which would let drafts through).
+      allow get: if staff() || anyTeamLeader() || (shownTurn(resource.data) && seesTurn(resource.data));
+      allow list: if staff() || anyTeamLeader() || ((!draftsOn() || resource.data.state == 'published') && seesTurn(resource.data));
+      allow create: if anyone() && okAt() && okTurnState(request.resource.data)
+        && (rosterer() || (hasTeam(request.resource.data) && okLeaderTurn(request.resource.data) && leaderTurn(request.resource.data)));
       allow delete: if rosterer() || (anyone() && hasTeam(resource.data) && leaderTurn(resource.data));
-      allow update: if ((rosterer() && okTurnState(request.resource.data))
-        || (mine(resource.data.personId) && shownTurn(resource.data) && onlyChanges(['status', 'declinedAt', 'updatedAt'])
-            && request.resource.data.status in ['accepted', 'declined']
-            && request.resource.data.get('declinedAt', '') is string && request.resource.data.get('declinedAt', '').size() <= 40)
-        || (anyone() && exists(swapPath(id)) && takesOver(id))) && okAt();
-      // A leader changes who serves (or the state of their answer), never which role or service the turn is for
-      allow update: if okAt() && anyone() && hasTeam(resource.data) && okLeaderTurn(request.resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
-        && leaderTurn(resource.data) && (request.resource.data.state == 'published' || request.resource.data.status == 'pending');
+      allow update: if anyone() && okAt() && changesTurn(id, resource.data, request.resource.data);
       allow update: if stampOnly();
     }
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
     // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {
       allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))));
-      allow create, update: if rosterer()
-        || (mine(request.resource.data.fromId) && request.resource.data.status == 'asked'
-            && request.resource.data.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-            && request.resource.data.get('fromName', '') is string && request.resource.data.get('fromName', '').size() <= 120
-            && request.resource.data.get('toName', '') is string && request.resource.data.get('toName', '').size() <= 120
-            && (resource == null || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined']))
-            && coverAsk(request.resource.data, get(/databases/$(database)/documents/assignments/$(id)).data))
-        || (resource != null && mine(resource.data.toId) && resource.data.status == 'asked'
-            && onlyChanges(['status', 'updatedAt']) && request.resource.data.status in ['taken', 'declined'])
-        || (resource != null && anyone() && resource.data.status == 'asked' && meIn(resource.data.get('toIds', [])) && answersTeamAsk(id, resource.data, request.resource.data));
+      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data));
+      allow update: if anyone() && (rosterer() || answersAsk(id, resource.data, request.resource.data)
+        || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data)));
       allow delete: if rosterer() || mine(resource.data.fromId);
     }
-    // One person (toId), or the whole team (toIds, toId empty): only people listed as free for that turn, which is published
-    function coverAsk(d, turn) {
+    // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it
+    function asksCover(id, d) {
+      let turn = turnData(id);
       let team = d.get('toIds', []);
-      return turn.personId == d.fromId && shownTurn(turn) && d.get('nos', []) == []
-        && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
+      return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
+        && d.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+        && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+        && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
     }
-    // The whole team was asked: the one who took the turn is named (toId; the turn is theirs already), or someone adds only
-    // themselves to those who can't (nos)
-    function answersTeamAsk(id, was, now) {
-      return (onlyChanges(['status', 'toId', 'toName', 'updatedAt']) && now.status == 'taken' && isMe(now.toId)
-            && get(/databases/$(database)/documents/assignments/$(id)).data.personId == now.toId
-            && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
-        || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
-            && now.nos.removeAll(was.get('nos', [])).hasOnly(myIds()));
+    // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
+    // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).
+    function answersAsk(id, was, now) {
+      let ids = myIds();
+      return was.status == 'asked' && (was.get('toIds', []).size() == 0
+        ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && now.status in ['taken', 'declined']
+        : weAreIn(was.toIds)
+          && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+              && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
+            || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
+              && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
     }
     // Who's serving at each service (id = the service's id): names and positions only, published turns only,
     // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).
@@ -650,8 +665,9 @@ service cloud.firestore {
     // Taking someone's place: the one who asks writes to the one asked, and the answer goes back (the turn's swap says who)
     function swapNote(m) {
       let s = get(swapPath(m.turns[0])).data;
-      return (m.to.size() == 1 && ((isMe(s.fromId) && m.to[0] == s.toId) || (isMe(s.toId) && m.to[0] == s.fromId)))
-        || (isMe(s.fromId) && m.to.hasOnly(s.get('toIds', [])));
+      let ids = myIds();
+      return (m.to.size() == 1 && ((s.fromId in ids && m.to[0] == s.toId) || (s.toId != '' && s.toId in ids && m.to[0] == s.fromId)))
+        || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])));
     }
     function turnData(id) { return get(/databases/$(database)/documents/assignments/$(id)).data; }
     // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
@@ -676,19 +692,19 @@ service cloud.firestore {
     function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
     function skillNote(m, k, s) {
       let tid = positionData(s.positionId).teamId;
-      return k == 'joined' ? isMe(s.personId) && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
+      return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
         : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
     }
     // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
     function mayRosterNote(m) {
-      return m.get('turns', []) is list && m.get('turns', []).size() > 0 && m.get('turns', []).size() <= 100
-        && ((m.get('roster', '') in ['ask', 'remind', 'off', 'awayask', 'cancelled', 'back'] && rosterer())
-          || (m.get('roster', '') in ['declined', 'covered'] && m.to.hasOnly(hearsTurn(m.turns[0]))
-              && (rosterer() || (m.turns.size() == 1 && (m.roster == 'declined'
-                ? isMe(get(/databases/$(database)/documents/assignments/$(m.turns[0])).data.get('personId', ''))
-                : isMe(get(/databases/$(database)/documents/serveSwaps/$(m.turns[0])).data.get('toId', ''))))))
-          || (m.get('roster', '') == 'cover' && swapNote(m))
-          || (m.get('roster', '') in ['ask', 'off', 'lead', 'offer', 'welcome', 'joined'] && leaderNote(m, m.roster)));
+      let k = m.get('roster', '');
+      let tn = m.get('turns', []);
+      return tn is list && tn.size() > 0 && tn.size() <= 100
+        && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0]))
+            && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
+        : (k == 'cover' ? swapNote(m)
+        : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k)
+        : (k in ['remind', 'awayask', 'cancelled', 'back'] ? rosterer() : leaderNote(m, k)))));
     }
     function mayWriteTo(m) {
       return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
@@ -814,7 +830,7 @@ service cloud.firestore {
     match /serveOffers/{id} {
       // teamId (offers to join only): that team's leaders see the offer too, say "not now" (with a reply), or say yes - they
       // add the person to the team (skills) and the offer goes
-      allow read: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId));
+      allow read: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId));
       allow create: if rosterer()
         || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
             && request.resource.data.kind in ['join', 'change', 'stop']
@@ -822,9 +838,9 @@ service cloud.firestore {
             && (request.resource.data.get('teamId', '') == ''
               || (request.resource.data.kind == 'join' && request.resource.data.teamId == positionData(request.resource.data.positionId).teamId)));
       allow update: if rosterer()
-        || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId) && onlyChanges(['status', 'reply', 'updatedAt'])
+        || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId) && onlyChanges(['status', 'reply', 'updatedAt'])
             && request.resource.data.status == 'declined' && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 500);
-      allow delete: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId));
+      allow delete: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId));
     }
     // Family details people ask the church office to change (marital status, wedding anniversary, spouse, children).
     // Nothing changes until an Administrator checks the request and makes the changes.

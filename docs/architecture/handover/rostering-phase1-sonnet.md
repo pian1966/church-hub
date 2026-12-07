@@ -58,7 +58,8 @@ there either); cancelled-service messages; Print for anyone but the roster team.
 - `leaderIds` is on the team; the rules also keep one list of all leaders (`rosterConfig/leaders`) so "is this a leader?" is one look-up.
 - A turn with no `teamId` (from before) is the office's. The preparation sets only `state`.
 - `rosterPeriods` has no Version history: putting back "draft" wouldn't take back messages already sent.
-- A leader's list has no staff leave in it (decided 4 Dec 2026). The owner may decide otherwise.
+- A leader sees staff on their own team as **Away** on the days of approved leave (the owner, 7 Dec 2026), as dates only and mixed with ordinary days away – never the
+  kind of leave, the reason or the leave record. Always show just "Away".
 
 ## Paste this to Sonnet
 > You are working on Church & Trellis (read `CLAUDE.md`, `docs/ROSTERING-PLAN.md`, `docs/architecture/handover/rostering-phase1-sonnet.md`). Say which tier

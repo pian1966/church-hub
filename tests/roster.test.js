@@ -339,10 +339,12 @@ console.log('Drafts and team leaders');
   const church = { people: [{ id: 'tim', firstName: 'Tim', lastName: 'J' }, { id: 'sam', firstName: 'Sam', lastName: 'P' }, { id: 'ann', firstName: 'Ann', lastName: 'Q' }], positions: [{ id: 'desk', teamId: 'sound' }, { id: 'cup', teamId: 'tea' }],
     skills: [{ id: 'k1', personId: 'tim', positionId: 'desk', frequency: 'weekly' }, { id: 'k2', personId: 'sam', positionId: 'desk', frequency: 'weekly', trainee: true }, { id: 'k3', personId: 'ann', positionId: 'cup', frequency: 'weekly' }],
     blockouts: [{ personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'Away: operation' }, { personId: 'sam', from: '2026-01-01', to: '2026-01-02' }, { personId: 'ann', from: '2027-01-10' }],
+    leave: [{ personId: 'sam', from: '2027-02-07', to: '2027-02-09', reason: 'On leave: Sick leave – flu', kind: 'leave' }, { personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'On leave', kind: 'leave' }, { personId: 'ann', from: '2027-02-07', to: '2027-02-09', kind: 'leave' }],
     groups: [{ id: 'g1', kind: 'apart', name: 'Not together, please', note: 'private', memberIds: ['tim', 'sam'] }, { id: 'g2', kind: 'together', name: 'Tim & Ann', memberIds: ['tim', 'ann'] }] };
   const pool = R.teamPool(church, 'sound', '2026-12-07');
-  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 1 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
-  ok(!/operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
+  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 2 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
+  ok(JSON.stringify(pool.away) === '[{"personId":"sam","from":"2027-02-07","to":"2027-02-09"},{"personId":"tim","from":"2027-01-10","to":"2027-01-10"}]', '…staff on the team who are on leave are simply away: dates only, and the same day twice is there once');
+  ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
   const fill = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's1', date: '2027-01-10', time: '10:00' }], assignments: [] }), ['s1']);
   ok(fill.assignments.length === 1 && fill.assignments[0].personId === 'sam', 'auto-fill works from that list, and leaves out who is away');
 }

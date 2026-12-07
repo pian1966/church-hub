@@ -19,13 +19,15 @@ export default async function (x) {
     'roles/lead2@example.com': { role: 'member', personId: 'p52' },      // leads Welcomers, which the office rosters
     'roles/visitor@example.com': { role: 'member', personId: 'p53' },    // an attendee who serves
     'roles/mate@example.com': { role: 'member', personId: 'p54' },       // another volunteer
+    'people/p55': person('p55', 'Attender'), 'people/p56': person('p56', 'Attender'), 'people/p57': person('p57', 'Attender'),
+    'roles/home@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p50'] },   // a household on one email address: the leader of Sound is the fourth
     'teams/rsound': { name: 'Sound' }, 'teams/rwel': { name: 'Welcomers' }, 'teams/rtea': { name: 'Tea' },
     'positions/rdesk': { teamId: 'rsound', name: 'Sound desk' }, 'positions/rdoor': { teamId: 'rwel', name: 'Door' }, 'positions/rcup': { teamId: 'rtea', name: 'Tea', signup: 'open' },
     'services/rjan': { date: '2027-01-10', time: '10:00', name: 'Morning' }, 'services/rfeb': { date: '2027-02-07', time: '10:00', name: 'Morning' },
     'assignments/old51': { serviceId: 'rfeb', positionId: 'rdesk', personId: 'p51', status: 'pending' },   // from before drafts: no state
     'assignments/old52': { serviceId: 'rfeb', positionId: 'rdoor', personId: 'p52', status: 'accepted' }
   });
-  const lead = user('lead@example.com'), vol = user('vol@example.com'), lead2 = user('lead2@example.com'), visitor = user('visitor@example.com'), mate = user('mate@example.com');
+  const lead = user('lead@example.com'), vol = user('vol@example.com'), lead2 = user('lead2@example.com'), visitor = user('visitor@example.com'), mate = user('mate@example.com'), home = user('home@example.com');
   const published = (db) => db.collection('assignments').where('state', '==', 'published');
 
   await t('rosters: before the existing rosters are prepared everything works as it did, and nothing can be a draft', async () => {
@@ -108,6 +110,9 @@ export default async function (x) {
     await cannot(lead2.doc('assignments/d54').update({ personId: 'p52' })); await cannot(lead2.doc('assignments/d54').delete());
     await cannot(vol.doc('assignments/L9').set(turn())); await cannot(pastor.doc('assignments/L9').set(turn()));
     await can(lead.doc('assignments/L1').delete());
+    // The same on a shared sign-in (four people): the checks must stay within Firestore's 1000 steps
+    await can(home.doc('assignments/H1').set(turn())); await can(home.doc('assignments/H1').update({ personId: 'p57', updatedAt: 'x' })); await can(home.doc('assignments/H1').delete());
+    await cannot(home.doc('assignments/H2').set(turn({ positionId: 'rdoor', teamId: 'rwel' })));
   });
 
   await t('rosters: a leader marks their own team ready, and never changes the month itself', async () => {
@@ -197,6 +202,15 @@ export default async function (x) {
     await cannot(mate.doc('assignments/d51').update({ personId: 'p50', status: 'accepted' }));
     await can(mate.doc('assignments/d51').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' })); await can(mate.doc('serveSwaps/d51').update({ status: 'taken', toId: 'p54', toName: 'A' }));
     await cannot(vol.doc('assignments/d51').update({ status: 'accepted', updatedAt: 'z' }));         // it is theirs now
+    // A shared sign-in: says no, tells the roster team and the leader with a reason, asks the team; another on it takes a turn over, joins an open role
+    await can(rosters.doc('assignments/h50').set(turn({ personId: 'p50', state: 'published', cover: ['p54', 'p57'] }))); await can(home.doc('assignments/h50').update({ status: 'declined', declinedAt: '2027-01-08 09:00', updatedAt: 'x' }));
+    await can(home.doc('messages/h1').set(cover({ roster: 'declined', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p01', 'p05', 'p50'] })));
+    await can(home.doc('declineNotes/h1').set({ fromId: 'p50', to: ['p01', 'p05', 'p50'], text: 'Away', createdAt: 'x' }));
+    await can(home.doc('serveSwaps/h50').set(ask({ fromId: 'p50', toIds: ['p54', 'p57'] }))); await can(home.doc('messages/h2').set(cover({ turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p54', 'p57'] })));
+    await can(home.doc('assignments/h50').update({ personId: 'p57', status: 'accepted', updatedAt: 'y' })); await can(home.doc('serveSwaps/h50').update({ status: 'taken', toId: 'p57', toName: 'A' }));
+    await can(home.doc('skills/h3').set({ personId: 'p57', positionId: 'rcup', frequency: 'monthly', times: [] })); await can(home.doc('messages/h3').set(cover({ roster: 'joined', turns: ['h3'], fromId: 'p57', fromName: 'A p57', to: ['p05', 'p50'] })));
+    await can(home.doc('messages/h4').set(cover({ roster: 'lead', turns: ['rjan'], fromId: 'p50', fromName: 'A p50', to: ['p52'] })));
+    await can(home.doc('messages/h5').set(cover({ roster: 'ask', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p57'] })));
   });
 
   await t('rosters: a leader never reads people, contacts or pastoral records, and only their own team’s list', async () => {

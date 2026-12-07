@@ -32,7 +32,7 @@
   function service(id) { return S.get('services', id); }
   function upcomingTurns() {
     var u = me(), t = H.today();
-    return S.find('assignments', function (a) { var s = service(a.serviceId); return a.personId === u.id && s && s.date >= t; })
+    return S.find('assignments', function (a) { var s = service(a.serviceId); return a.personId === u.id && s && s.date >= t && !RosterCore.isDraft(a); })
       .sort(function (a, b) { return Serving.byWhen(service(a.serviceId), service(b.serviceId)); });
   }
   function myAway() {
@@ -157,7 +157,7 @@
       : T('You’re not on the roster in the coming weeks.');
     // Before the roster is made: "Are you away?"; and anyone asking me to take their place
     var RH = window.RosterHelpers, u = me(), td = H.today();
-    var asksMe = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return x.toId === u.id && (x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
+    var asksMe = S.find('serveSwaps', function (x) { var sv = service(x.serviceId); return RH && RH.swapFor(x) && (x.status === 'asked' || x.status === 'taken') && sv && sv.date >= td; })
       .sort(function (a, b) { return Serving.byWhen(service(a.serviceId), service(b.serviceId)); });
     waiting += asksMe.filter(function (x) { return x.status === 'asked'; }).length;
     if (RH) html += RH.myAsks().map(RH.askCard).join('');
@@ -288,7 +288,7 @@
   H.register({
     id: 'me', name: 'Me', desc: 'Your details, days away and serving', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', tint: '#0F766E',
     stat: function (u) {
-      var t = H.today(), next = S.find('assignments', function (a) { var s = service(a.serviceId); return a.personId === u.id && a.status !== 'declined' && s && s.date >= t && !RosterCore.isCancelled(s); })
+      var t = H.today(), next = S.find('assignments', function (a) { var s = service(a.serviceId); return a.personId === u.id && a.status !== 'declined' && !RosterCore.isDraft(a) && s && s.date >= t && !RosterCore.isCancelled(s); })
         .map(function (a) { return service(a.serviceId).date; }).sort()[0];
       return next ? T('Serving next on {date}', { date: H.fmt(next) }) : T('Your details, days away and serving');
     },

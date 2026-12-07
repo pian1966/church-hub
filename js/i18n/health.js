@@ -45,4 +45,10 @@ I18n.rows([
     ["{n} cash count difference has been approved", "{n} verskil uit ’n kontanttelling is goedgekeur", "Umehluko wokubalwa kwemali ongu-{n} uvunyiwe", "Umahluko wokubalwa kwemali o-{n} uvunyiwe"],
     ["{n} cash count differences have been approved", "{n} verskille uit kontanttellings is goedgekeur", "Umehluko wokubalwa kwemali ongu-{n} uvunyiwe", "Umahluko wokubalwa kwemali o-{n} uvunyiwe"],
     ["this financial year", "hierdie boekjaar", "kulo nyaka wezimali", "kulo nyaka-mali"],
+    ["{n} turn was given up on the day or the day before", "{n} beurt is op die dag self of die dag voor die diens opgegee", "Ithuba elingu-{n} lishiywe ngosuku lwenkonzo noma ngosuku olwandulela", "Ithuba eli-{n} lishiyiwe ngosuku lwenkonzo okanye ngosuku olandulelayo"],
+    ["{n} turns were given up on the day or the day before", "{n} beurte is op die dag self of die dag voor die diens opgegee", "Amathuba ayi-{n} ashiywe ngosuku lwenkonzo noma ngosuku olwandulela", "Amathuba ali-{n} ashiyiwe ngosuku lwenkonzo okanye ngosuku olandulelayo"],
+    ["{n} role has few regular volunteers for what it needs", "{n} rol het min gereelde vrywilligers vir wat dit nodig het", "Indima engu-{n} inabavolontiya abambalwa abajwayelekile kunalokho eyikudingayo", "Indima e-{n} ineevolontiya ezimbalwa eziqhelekileyo kunokuba iyidinga"],
+    ["{n} roles have few regular volunteers for what they need", "{n} rolle het min gereelde vrywilligers vir wat hulle nodig het", "Izindima ezingu-{n} zinabavolontiya abambalwa abajwayelekile kunalokho ezikudingayo", "Iindima ezi-{n} zineevolontiya ezimbalwa eziqhelekileyo kunokuba ziyidinga"],
+    ["{n} person is still learning a role and waiting to be signed off", "{n} persoon leer nog ’n rol en wag om goedgekeur te word", "Umuntu oyi-{n} usafunda indima ulindele ukuvunyelwa", "Umntu o-{n} usafunda indima ulindele ukuvunywa"],
+    ["{n} people are still learning a role and waiting to be signed off", "{n} mense leer nog ’n rol en wag om goedgekeur te word", "Abantu aba-{n} basafunda indima balindele ukuvunyelwa", "Abantu aba-{n} basafunda indima balindele ukuvunywa"],
 ]);

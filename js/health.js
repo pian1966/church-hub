@@ -6,7 +6,7 @@
  * for people (an Administrator is looking at it, and may open anyone anyway).
  *
  * run(data) → [{ id, cadence: 'weekly' | 'fortnightly' | 'monthly', count, first, href }], in the order they are shown.
- *   data = { today: 'YYYY-MM-DD', people, services, assignments, careGroups, retentionMonths, addressMismatches (a number), location,
+ *   data = { today: 'YYYY-MM-DD', people, services, assignments, positions, skills, careGroups, retentionMonths, addressMismatches (a number), location,
  *            petty (the counts from Petty.health, only when Petty cash is on and every entry is here; no petty lines without it) }
  *
  *   rosterGone   (weekly)      turns in the next 3 weeks held by someone who has left, has died or is no longer on the records
@@ -17,6 +17,11 @@
  *                              a spouse link that goes one way only
  *   unreachable  (fortnightly) active adults with no email address and no mobile number
  *   noLeader     (fortnightly) Care Groups and Midweek Groups with no leader
+ *   lateDeclines (fortnightly) turns in the last 8 weeks that someone said they couldn't make on the day of the service or the day before
+ *                              (from `declinedAt`; a count, never a name – never a scorecard for a volunteer)
+ *   thinTeams    (monthly)     roles with turns in the next 4 weeks that have fewer regular volunteers (not on a break, not an emergency
+ *                              helper, not a trainee) than twice the number they need
+ *   trainees     (monthly)     people still being trained in a role (`skills.trainee`), waiting to be signed off
  *   retention    (monthly)     people who left longer ago than the retention period and are waiting under Privacy → Retention
  *   petty…       with d.petty: weekly – waiting over a week (transfers are already inside Petty's waitingLong), money owed over a week,
  *                              slips to add, a tin's total not matching its entries; every 2 weeks – possible split spends, lost slips,
@@ -66,6 +71,29 @@ var Health = (function () {
     });
   }
 
+  /** Turns in the last 8 weeks given up on the day of the service or the day before (declinedAt: 'yyyy-mm-dd hh:mm', kept when someone said no). */
+  function lateDeclines(d) {
+    var from = addDays(d.today, -56), sv = {};
+    (d.services || []).forEach(function (s) { if (s.date >= from && s.date <= d.today && !s.cancelled) sv[s.id] = s; });
+    return (d.assignments || []).filter(function (a) {
+      var s = sv[a.serviceId]; return s && a.status === 'declined' && a.declinedAt && String(a.declinedAt).slice(0, 10) >= addDays(s.date, -1);
+    });
+  }
+  /** Roles with turns in the next 4 weeks and fewer than twice as many regular volunteers as they need. */
+  function thinTeams(d) {
+    var byId = {}; (d.people || []).forEach(function (p) { byId[p.id] = p; });
+    var until = addDays(d.today, 28), sv = {}, used = {}, regular = {};
+    (d.services || []).forEach(function (s) { if (s.date >= d.today && s.date <= until && !s.cancelled) sv[s.id] = 1; });
+    (d.assignments || []).forEach(function (a) { if (sv[a.serviceId]) used[a.positionId] = 1; });
+    (d.skills || []).forEach(function (k) {
+      var p = byId[k.personId]; if (!p || isGone(p) || k.trainee === true || k.frequency === 'break' || k.frequency === 'emergency') return;
+      regular[k.positionId] = (regular[k.positionId] || 0) + 1;
+    });
+    return (d.positions || []).filter(function (p) { return used[p.id] && (regular[p.id] || 0) < 2 * (p.needed || 1); });
+  }
+  /** People still being trained in a role, waiting to be signed off. */
+  function trainees(d) { return (d.skills || []).filter(function (k) { return k.trainee === true; }); }
+
   function noLeader(d) { return (d.careGroups || []).filter(function (g) { return !(g.leaderIds || []).length; }); }
 
   /** People who left more than the church's retention period ago (Settings: 12, 24, … months; 24 if not chosen) and are not yet deleted –
@@ -95,12 +123,15 @@ var Health = (function () {
     put('noLeader', 'fortnightly', noLeader(d), '#/groups');
     petty('fortnightly', [['pettySplits', 'splits', '#/petty/spends'], ['pettyLost', 'slipLost', '#/petty/spends'], ['pettyOwn', 'ownApprovals', '#/petty/spends'],
       ['pettySelfTins', 'selfOnTins', '#/petty'], ['pettyAdjustWaiting', 'adjustWaiting', '#/petty/waiting']]);
+    put('lateDeclines', 'fortnightly', lateDeclines(d), '#/rosters');
+    put('thinTeams', 'monthly', thinTeams(d), '#/rosters/teams');
+    put('trainees', 'monthly', trainees(d), '#/rosters/teams');
     put('retention', 'monthly', retention(d), '#/privacy/retention');
     petty('monthly', [['pettyNotClosed', 'notClosed', '#/petty/month'], ['pettyNotConfirmed', 'notConfirmed', '#/petty/month'], ['pettyAdjusted', 'adjustments', '#/petty/month']]);
     return out;
   }
 
-  var Health = { run: run, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, retention: retention, isGone: isGone };
+  var Health = { run: run, rosterGone: rosterGone, marriage: marriage, unreachable: unreachable, noLeader: noLeader, lateDeclines: lateDeclines, thinTeams: thinTeams, trainees: trainees, retention: retention, isGone: isGone };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Health; }
   return Health;
 })();

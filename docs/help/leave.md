@@ -3,6 +3,8 @@
 Leave is for church staff (people marked as staff on their record). It works like the old Leave Manager: the same
 allowances, pro-rata for new staff, carry-over rules, public holidays and church closures. Only your working days are
 counted. Approved leave automatically stops you being put on the roster on those days.
+Other people see your leave only as **Away**: Roster coordinators and Pastors who make rosters see just the dates, and a team leader
+who makes their own team's roster sees staff on their own team only as **Away** on those dates – never the kind of leave or why.
 
 ## How do I apply for leave?
 For: Staff

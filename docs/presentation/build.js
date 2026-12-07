@@ -273,10 +273,10 @@ async function icon(Comp, color, px = 256) {
     { text: 'Families and friends serve together', options: { bullet: true, breakLine: true } },
     { text: 'Ask who’s away before each term – days away and leave are skipped', options: { bullet: true, breakLine: true } },
     { text: 'Communion roles only on communion Sundays', options: { bullet: true, breakLine: true } },
-    { text: 'Change a name in one tap – they’re told', options: { bullet: true, breakLine: true } },
+    { text: 'Draft the month first – nobody hears until you publish', options: { bullet: true, breakLine: true } },
     { text: 'Print or download it – cancelled services stay marked', options: { bullet: true } }
   ], { x: 0.6, y: 1.6, w: 3.2, h: 4.8, fontSize: 16, paraSpaceAfter: 10 });
-  s.addNotes('[Clip plays] Fill the gaps for me. Church & Trellis suggests who serves where, shares the turns fairly, keeps families together, skips people who are away (before planning a term, one tap asks every volunteer whether they’ll be away), and only asks for communion roles when there is communion. Keep the suggestions, and everyone is asked in Messages. For the noticeboard, anyone can print or download the roster as a PDF – a month up to a year, portrait or landscape, every Sunday across the top in each service’s colours, and a Sunday with no service – or a cancelled one – stays as a narrow column that says so instead of disappearing.');
+  s.addNotes('[Clip plays] Fill the gaps for me. Church & Trellis suggests who serves where, shares the turns fairly, keeps families together, skips people who are away (before planning a term, one tap asks every volunteer whether they’ll be away), and only asks for communion roles when there is communion. Keep the suggestions, and they stay a draft – nobody sees them or is asked – until you check the month and publish it; each person then gets one message. A team can also be rostered by its own leaders, who see only their own team. For the noticeboard, anyone can print or download the roster as a PDF – a month up to a year, portrait or landscape, every Sunday across the top in each service’s colours, and a Sunday with no service – or a cancelled one – stays as a narrow column that says so instead of disappearing.');
 
   // ========== 12. Volunteers reply (clip) ==========
   s = content('What it does', 'Volunteers reply from their phone');
@@ -291,7 +291,7 @@ async function icon(Comp, color, px = 256) {
       { text: 'See who’s serving with you that Sunday', options: { bullet: true } }
     ], { x: 0.6, y: 2.5, w: 4.8, h: 3.5, fontSize: 17, color: HEX.ink, paraSpaceAfter: 12 });
   }
-  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept. If they can’t make it, they can ask someone on the same team who is free that day to take their place – that person says yes with one tap and the turn is theirs – and the roster team hears about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied.');
+  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept. If they can’t make it, a short sheet lets them ask one person who is free that day, ask the whole team (the first yes takes the turn), or just tell their leader – and the leader and roster team hear about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied.');
 
   // ========== 13. Members help themselves ==========
   s = content('What it does', 'Members help themselves', true);

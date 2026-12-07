@@ -53,13 +53,34 @@ console.log('Retention');
 console.log('The whole list');
 {
   const r = Health.run({ today, people: [P('a')], services: [], assignments: [], careGroups: [], addressMismatches: 2 });
-  ok(r.map(x => x.id).join() === 'rosterGone,addresses,location,marriage,unreachable,noLeader,retention', 'always the same checks in the same order');
+  ok(r.map(x => x.id).join() === 'rosterGone,addresses,location,marriage,unreachable,noLeader,lateDeclines,thinTeams,trainees,retention', 'always the same checks in the same order');
   ok(r.find(x => x.id === 'location').count === 0 && Health.run({ today, people: [], location: 'missing' }).find(x => x.id === 'location').count === 1 && Health.run({ today, people: [], location: 'review' }).find(x => x.id === 'location').kind === 'review', 'the church’s location: nothing to look at unless it is missing or a hidden one is due for review');
   ok(r.find(x => x.id === 'addresses').count === 2 && r.every(x => ['weekly', 'fortnightly', 'monthly'].includes(x.cadence)), 'each has a count and how often to look');
   const q = Health.run({ today, people: [P('n1', { email: '', mobile: '' }), P('n2', { email: '', mobile: '' })] });
   const u = q.find(x => x.id === 'unreachable');
   ok(u.count === 2 && u.first === 'n1' && !JSON.stringify(u).includes('firstName'), 'it gives a count and the first person to open, not names');
   ok(Health.run().every(x => x.count === 0), 'no data: nothing flagged, no errors');
+}
+
+
+console.log('Roster health: late declines, thin teams, trainees');
+{
+  const svc = [{ id: 'old', date: '2026-11-22' }, { id: 'older', date: '2026-09-01' }, { id: 'next', date: '2026-12-13' }, { id: 'far', date: '2027-03-01' }, { id: 'cx', date: '2026-11-29', cancelled: true }];
+  const dec = (id, serviceId, at) => ({ id, serviceId, status: 'declined', declinedAt: at });
+  const a = [dec('l1', 'old', '2026-11-21 18:00'), dec('l2', 'old', '2026-11-22 07:00'), dec('e1', 'old', '2026-11-10 09:00'), dec('o1', 'older', '2026-08-31 09:00'),
+    dec('c1', 'cx', '2026-11-28 09:00'), { id: 'n', serviceId: 'old', status: 'pending' }, { id: 'f', serviceId: 'next', status: 'declined', declinedAt: '2026-12-07 09:00' }];
+  ok(Health.lateDeclines({ today, services: svc, assignments: a }).map(x => x.id).join() === 'l1,l2', 'late: the day before or the day of; not an early one, one older than 8 weeks, a cancelled service, a coming one, or a turn nobody gave up');
+  const people = [P('a'), P('b'), P('c'), P('d', { active: false })];
+  const pos = [{ id: 'door', needed: 1 }, { id: 'sound', needed: 2 }, { id: 'tea', needed: 1 }, { id: 'unused', needed: 1 }];
+  const sk = (p, k, f, t) => ({ personId: p, positionId: k, frequency: f || 'weekly', trainee: t });
+  const skills = [sk('a', 'door'), sk('b', 'door'), sk('a', 'sound'), sk('b', 'sound'), sk('c', 'sound', 'break'), sk('d', 'sound'), sk('a', 'tea', 'weekly', true), sk('b', 'tea', 'emergency')];
+  const as = ['door', 'sound', 'tea'].map((positionId, i) => ({ id: 'x' + i, serviceId: 'next', positionId, status: 'pending' }));
+  ok(Health.thinTeams({ today, services: svc, assignments: as, positions: pos, skills, people }).map(x => x.id).join() === 'sound,tea', 'thin: fewer regular volunteers than twice what it needs (a break, an emergency helper, a trainee or someone who left does not count); a role with no turns soon is left out');
+  ok(Health.thinTeams({ today, services: svc, assignments: [{ id: 'z', serviceId: 'far', positionId: 'sound' }], positions: pos, skills, people }).length === 0, '…and turns more than 4 weeks away do not count');
+  ok(Health.trainees({ skills }).length === 1, 'people still training are counted');
+  const r = Health.run({ today, people, services: svc, assignments: a.concat(as), positions: pos, skills });
+  ok(r.find(x => x.id === 'lateDeclines').count === 2 && r.find(x => x.id === 'lateDeclines').href === '#/rosters' && r.find(x => x.id === 'thinTeams').count === 2 && r.find(x => x.id === 'trainees').count === 1, 'the three lines are on the list with how many, and where to look');
+  ok(!/"(a|b|c)"/.test(JSON.stringify(r.filter(x => /late|thin|trainees/.test(x.id)))), '…counts only, never a name');
 }
 
 console.log('Petty cash lines');

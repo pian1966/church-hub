@@ -122,16 +122,18 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 **The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
 (`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release.
 **Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
-Still to do before it ships: Fable's one read of the whole rules change; the leader's late-changes list is kept in memory only (closing the page forgets it – nobody
-is told); the leader's roster, green-light and decline screens want a try with real leaders on a phone.
+Still to do before it ships: Fable's one read of the whole rules change; the leader's roster, green-light and decline screens want a try with real leaders on a phone.
 - ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
 - ⬜ Service dates are set under Rosters by Roster coordinators, the church secretary and Pastors only (Administrators too): `docs/architecture/handover/rostering-dates-opus.md`
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
 The detailed items below stay as the long list; tick them off as each phase lands.
 
-**Found 7 Dec 2026 while building 0.139.1 (Senior check – touches the rules or who sees what):**
-- ⬜ A team leader's “no longer needed” after publishing is refused by the rules (`leaderNote` reads the turn, which is already removed), so nobody is told.
-- ⬜ A Roster coordinator who didn't send the original message can't see it, so `untell()` thinks the person was never asked and sends no “no longer needed” note.
+**Found 7 Dec 2026 while reviewing 0.139.1's late changes (`Store.rosterLate`):**
+- ⬜ A second Roster coordinator who publishes a month again (after it was put back to draft) asks everyone a second time, even people who said yes: `publishgo`
+  leaves out only people whose message this coordinator can see (`toldAlready`). Administrators and Pastors see them all, so it is right for them.
+- ⬜ **Send updates** clears its list and says "told" before the database has answered; if the message is refused, it is forgotten (an error shows). Clear each one once saved.
+- ⬜ Before a second church: what waits on a device (`church_hub_late:`, `church_hub_waiting:`) is kept per sign-in, not per church. Someone using two churches with
+  one email address on one device could see one church's waiting changes in the other. Add the church's project id to both keys.
 
 From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
 what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and

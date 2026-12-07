@@ -1985,7 +1985,7 @@ await t('a change time must be the server’s also where only some fields may ch
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-await rostering({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+await rostering({ t, can, cannot, at: stampNow, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
 

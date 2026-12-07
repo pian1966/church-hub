@@ -32,6 +32,8 @@
   function notesAbout(a, kinds) {
     return S.find('messages', function (m) { return m.kind === 'roster' && kinds.indexOf(m.roster) >= 0 && (m.turns || []).indexOf(a.id) >= 0 && (m.to || []).indexOf(a.personId) >= 0; });
   }
+  /** Administrators and Pastors see every roster message; a Roster coordinator or a team leader only those they sent or were sent. */
+  function seesAllNotes() { var u = H.user(); return H.can('*') || (!!u && u.appRole === 'pastor'); }
   function toldAlready(a) { return notesAbout(a, ['ask', 'remind']).length > 0; }
   /** Is there still something to tell? Not once the day has passed, nor an 'ask' they were told about or answered, or whose turn or
    *  service is gone, nor an 'off' when they are back on the turn, already have that note, or were never sent anything about it (only
@@ -41,8 +43,7 @@
     var cur = S.get('assignments', q.id), same = !!cur && cur.personId === q.a.personId, s = S.get('services', q.a.serviceId);
     if (q.kind === 'ask') return same && cur.status === 'pending' && !!s && !R.isCancelled(s) && !toldAlready(cur);
     if ((same && cur.status !== 'declined') || notesAbout(q.a, ['off']).length) return false;
-    var me = H.user(), seesAll = H.can('*') || (!!me && me.appRole === 'pastor');
-    return !seesAll || !signsIn(q.a.personId) || toldAlready(q.a);
+    return !seesAllNotes() || !signsIn(q.a.personId) || toldAlready(q.a);
   }
   /** What the bar shows and Send updates sends: still due, in a month that is published, and this person's to change. */
   function lateShown() {
@@ -100,7 +101,9 @@
     return s && po ? po.name + ' · ' + H.fmt(s.date, true) + ', ' + s.time + ' · ' + s.name : '';
   }
   /** Who can open Church & Trellis to read it (the others are reached by email, WhatsApp or SMS as before). */
-  function signsIn(pid) { return Msg.inApp([pid], S.list('people')).length > 0; }
+  function signsIn(pid) { return !knowsSignIns() || Msg.inApp([pid], S.list('people')).length > 0; }
+  /** Only the staff have people's sign-in details. A team leader on Basic access can't know, so their messages are simply sent. */
+  function knowsSignIns() { return H.can('*') || H.can('people.view') || H.can('people.basic'); }
   /** Send each person one message about their turns: note 'ask' (just put on the roster) or 'remind' (still waiting
    *  for their reply). Returns { sent, missed } – missed: people who can't sign in to Church & Trellis yet. */
   function tell(list, note, now) {
@@ -131,13 +134,15 @@
   /** Someone is taken off a turn (a mistake, or changed for someone else). A "You're on the roster" message they haven't
    *  opened yet is taken back quietly (if it is about other turns too, this one just drops out of it); if they have read it,
    *  or it can't be taken back, they get a short note that they're no longer needed. Nothing is sent if they had said no.
+   *  Someone who doesn't see every message (a Roster coordinator, a team leader) may not see the one another person sent: with no
+   *  "You're on the roster" of their own to take back, they send the note.
    *  Call before the turn is removed. Returns 'back', 'told' or ''. */
   function untell(a) {
     var me = H.user(); if (!me || !H.isOn('messages') || !a || a.status === 'declined' || a.personId === me.id || held(a)) return '';   // a draft: nobody was told
     if (lateMode(a) && !a.__now) return lateAdd('off', a) ? 'queued' : '';
     var asks = S.find('messages', function (m) { return m.kind === 'roster' && (m.roster === 'ask' || m.roster === 'remind') && (m.turns || []).indexOf(a.id) >= 0 && (m.to || []).indexOf(a.personId) >= 0; });
-    if (!asks.length) return '';   // never told (they can't sign in to Church & Trellis, or the message was already deleted)
-    var mgr = H.can('*') || H.can('people.edit') || me.appRole === 'pastor', seen = false;
+    var mgr = seesAllNotes(), seen = !mgr && signsIn(a.personId) && !asks.some(function (m) { return m.roster === 'ask'; });
+    if (!asks.length && !seen) return '';   // never told (they can't sign in to Church & Trellis, or the message was already deleted)
     asks.forEach(function (m) {
       if ((m.readBy || []).indexOf(a.personId) >= 0) { seen = true; return; }
       if ((m.turns || []).some(function (id) { return id !== a.id && S.get('assignments', id); })) return;   // still about other turns

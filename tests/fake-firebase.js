@@ -79,6 +79,7 @@
   function hearsTurn(id) { var t = docs['assignments/' + id]; return ((docs['settings/church'] || {}).rosterTeam || []).concat((t.teamId && (docs['teams/' + t.teamId] || {}).leaderIds) || []); }
   function leaderNote(c, a) {
     var k = a.roster, id = a.turns[0], one = a.to.length === 1, team = (docs['settings/church'] || {}).rosterTeam || [];
+    if (k === 'off' && !docs['assignments/' + id]) { var g = docs['goneStaff/assignments~' + id]; return one && a.turns.length === 1 && !!g.teamId && g.personId === a.to[0] && rostersTeam(c, g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
     if (k === 'ask' || k === 'off') { var t = docs['assignments/' + id]; return one && a.turns.length === 1 && t.personId === a.to[0] && shownTurn(t) && !!t.teamId && rostersTeam(c, t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
     if (k === 'lead') return one && (rosterer(c) || anyTeamLeader(c)) && allLeaders().concat(team).indexOf(a.to[0]) >= 0;
     if (k === 'offer') { var o = docs['serveOffers/' + id]; return one && o.personId === a.to[0] && (rosterer(c) || (!!o.teamId && leadsTeam(c, o.teamId))); }
@@ -415,11 +416,17 @@
     return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && lists.indexOf(a.c) >= 0
       && typeof a.id === 'string' && id === a.c + '~' + a.id && !!docs[a.c + '/' + a.id] && !(after || {})[a.c + '/' + a.id];
   }
+  /** A leader's delete also says who was on the published turn (firestore.rules goneStaff takenOff). */
+  function takenOff(c, op, id, a, after) {
+    if (op === 'delete' || !is(c, ANY) || a.c !== 'assignments' || id !== 'assignments~' + a.id || (after || {})['assignments/' + a.id]) return false;
+    var was = docs['assignments/' + a.id];
+    return onlyKeys(a, ['c', 'id', '_at', 'personId', 'teamId']) && !!(a._at && a._at.__serverTs) && shownTurn(was) && was.status !== 'declined' && !!a.personId && a.personId === was.personId && !!a.teamId && a.teamId === was.teamId;
+  }
   function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
     // Three places by who may read the whole list (firestore.rules goneNote; rules review G1, G2), written only with a real delete
     gone: { read: function (c) { return is(c, ANY); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.gone); } },
-    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff); } },
+    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff) || takenOff(c, op, id, a, after); } },
     goneOffice: { read: function (c) { return is(c, ['admin', 'pastor']); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneOffice); } },
     events: { read: function (c, id, d) { return c.robot || seesEvent(c, d); },
       write: function (c, op, id, b, a) { return organises(c) && (op === 'delete' || okEvent(a)); } },

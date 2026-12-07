@@ -461,7 +461,8 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   contacts, families, consents, skills, assignments, guardians, officeNotes, teams, positions, services, groups, messages, blockouts,
   away) carries `_at`, the server's time of its last change (`stamped()`; `firestore.rules okAt()` accepts only `request.time`).
   The screens never see it (`plain()`, `fromSnap()`). Deleting such a record also writes `gone/{list}~{id}` = `{ c, id, _at }` in
-  the same batch (`delDoc()`; the rules accept it only once the record no longer exists). Administrators' apps give older records
+  the same batch (`delDoc()`; the rules accept it only once the record no longer exists). A team leader's delete of a published turn adds
+  `personId` and `teamId` (`takenOff()`), which the rules check when the leader's "no longer needed" message follows (`leaderTold`). Administrators' apps give older records
   their `_at` (`stampOld`, at most 2,500 a day) and clear `gone/` after 90 days (`goneTidy`).
 - **Opening:** a whole list (`plan()` marks it `whole`) that this device loaded before – same sign-in, person, role and Pastor
   ticks, within 3 days, not "View as", not a shared computer, online – comes from Firestore's own copy on the device

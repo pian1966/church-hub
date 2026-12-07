@@ -5397,6 +5397,7 @@ I18n.add('st', {
     "Nobody needed telling": "Ha ho motho ya neng a hloka ho tsebiswa",
     "Kept quiet – nobody was told": "Ho bile homme – ha ho motho ya tsebisitsoeng",
     "Thanks – we’ve asked the whole team": "Rea leboha – re kopile sehlopha sohle",
+    "Rosters: someone taken off a published roster is now told they are no longer needed, whoever sent the first message.": "Manane: motho ya tlositsweng lenaneng le phatlaladitsweng jwale o a bolellwa hore ha a sa hlokeha, ho sa tsotellehe hore na ke mang ya rometseng molaetsa wa pele.",
     "Rosters: changes made after publishing are now kept until you choose Send updates or Keep quiet, even if you close the page.": "Manane: diphetoho tse entsweng kamora ho phatlalatsa jwale di a bolokwa ho fihlela o kgetha Romela lintlafatso kapa Ba homme, leha o kwala leqephe.",
     "Rosters: make a month’s roster as a draft – nobody is told until you check it and publish.": "Mananeng: etsa lenane la khoeli e le moralo – ha ho motho ya tsebiswang ho fihlela u le hlahloba mme u le phatlalatsa.",
     "Rosters: each team can now be rostered by its own leaders. Choose who under Rosters → Teams.": "Mananeng: sehlopha ka seng se ka etsoa ke baetapele ba sona. Khetha hore ke bomang tlasa Mananeng → Lihlopha.",

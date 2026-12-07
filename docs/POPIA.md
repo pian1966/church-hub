@@ -588,7 +588,8 @@ This document describes POPIA; churches elsewhere should check the same points a
   (their parent or guardian answers). Every record is in the audit log, and it can be undone straight away.
 - **Download only what changed (from 0.128.2):** the big lists' records carry the server's time of their last change (`_at`), and a
   deleted record leaves `gone/{list}~{id}` with only the list's name, the record's id and the time – nothing about the person, so
-  any signed-in person may read it; cleared after 90 days. Each device notes per list the newest change time it has seen, how many
+  any signed-in person may read it (turns, people and the like: the staff only); cleared after 90 days. One exception (0.139.2): a turn a team leader takes
+  someone off, see "Rostering" below. Each device notes per list the newest change time it has seen, how many
   records it had and which ids were deleted (no content), next to the offline copy and wiped with it. Who may see what is unchanged.
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
@@ -656,6 +657,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
   leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
   balances or the leave record, and never staff on other teams.
+- **Taken off a published turn by a team leader** (0.139.2; `goneStaff/assignments~{turn}`): the note that a turn was deleted also holds the person's and the team's record
+  numbers, so the database can check that "no longer needed" goes only to the person who was on it. Written only with the delete itself, never for a draft or
+  for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 

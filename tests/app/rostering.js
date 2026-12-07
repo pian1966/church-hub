@@ -263,6 +263,42 @@ module.exports = async function (ctx) {
   check(docs['rosterPeriods/2031-01'].teams.tech === 'ready' && !!(await s.page.$('[data-act="rosters:lunready"]')), 'Mark my team ready');
   await finish(s);
 
+  /* ---------- “no longer needed” from someone who didn't send the first message (they can't see it) ---------- */
+  const offTo = async (s, pid, id) => { const l = await notes(s, 'off'); return l.length === 1 && l[0].to.join() === pid && l[0].turns.join() === id; };
+  const asked = (d, more) => { published(d); Object.assign(d['messages/mTimAsk'], more); };
+  for (const [more, what] of [[{}, 'they had opened it'], [{ readBy: ['p01'] }, 'not opened yet, and not theirs to take back']]) {
+    s = await session('sipho.dlamini@example.com', drafts(d => asked(d, more)));
+    await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+    check(await offTo(s, 'p14', 'dTim'), 'a Roster coordinator takes someone off whom another person asked: they are told (' + what + ')');
+    await finish(s);
+  }
+  s = await session('sipho.dlamini@example.com', drafts(d => { published(d); d['messages/mTimRem'] = Object.assign({}, d['messages/mTimAsk'], { roster: 'remind', fromId: 'p05', fromName: 'Sipho Dlamini', readBy: ['p05'], deliveredBy: ['p05'] }); }));
+  await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(await offTo(s, 'p14', 'dTim') && !(await notes(s, 'remind')).length, '…also when their own reminder is taken back, as the first message is still there');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts(d => { published(d); Object.assign(d['messages/mTimAsk'], { fromId: 'p05', fromName: 'Sipho Dlamini', readBy: ['p05'], deliveredBy: ['p05'] }); }));
+  await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(!(await notes(s, 'off')).length && !(await notes(s, 'ask')).length, '…their own unopened message is still quietly taken back');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts());
+  await goJan(s); await takeOff(s);
+  check(!(await s.docsNow())['assignments/dTim'] && !(await s.page.$('.ro-late')) && !(await notes(s, 'off')).length, '…and nobody is ever told about a draft');
+  await finish(s);
+  // A team leader, after publishing: the turn is gone from the database before they choose Send updates
+  const leads = d => { published(d); d['rosterConfig/main'].allowLeaderPostPublishEdits = true; d['teamPools/tech'].skills = [{ id: 'kp20', personId: 'p20', positionId: 'sound', frequency: 'monthly' }];
+    d['assignments/dKavi'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'accepted', state: 'published', teamId: 'tech', periodId: '2031-01' };
+    d['messages/mKaviAsk'] = Object.assign({}, d['messages/mTimAsk'], { turns: ['dKavi'], to: ['p20'], readBy: ['p01', 'p20'], deliveredBy: ['p01', 'p20'] }); };
+  const myTeam = async s => { await s.go('rosters'); await s.page.waitForSelector('.ro-month'); for (let i = 0; i < 90 && !/January 2031/.test(await s.page.textContent('.ro-month')); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); } };
+  s = await session('tim.jacobs@example.com', drafts(leads)); await myTeam(s);
+  await s.page.click('.chip[data-id="dKavi"]'); await s.page.click('#modal [data-act="rosters:lremove"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['assignments/dKavi'] && docs['goneStaff/assignments~dKavi'].personId === 'p20' && !(await notes(s, 'off')).length, 'a team leader takes someone off after publishing: the turn goes, and nobody is told yet');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(await offTo(s, 'p20', 'dKavi') && !(await s.page.$('.ro-late')), '…and Send updates tells that person, and only them');
+  await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="sound"]'); await s.page.click('#modal .cand .btn[data-act="rosters:lpickgo"]'); await s.settle();
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check((await notes(s, 'ask')).some(m => m.fromId === 'p14' && m.to.join() === 'p20'), '…and someone they add is asked');
+  await finish(s);
+
   /* ---------- why someone can't make it: the roster team, never a Pastor ---------- */
   const reason = d => { d['messages/mNo'] = { kind: 'roster', roster: 'declined', turns: ['kTim'], groupId: '', audience: '', title: '', body: 'Can’t serve', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01', 'p05'], readBy: ['p14'], deliveredBy: ['p14'], createdAt: '2031-01-01 08:00' };
     d['declineNotes/mNo'] = { fromId: 'p14', to: ['p01', 'p05'], text: 'In hospital', createdAt: '2031-01-01 08:00' }; };

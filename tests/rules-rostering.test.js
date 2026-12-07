@@ -20,7 +20,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
   for (const r of Object.keys(people)) { const [email, pid] = people[r]; F.seed({ ['roles/' + email]: { role: r, personId: pid }, ['people/' + pid]: { firstName: 'A', lastName: pid, category: 'Staff' } }); as[r] = user(email); }
   const t = async (name, fn) => { const was = fails; here = 0; await fn(); console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };
-  await (await import('./rules-rostering.mjs')).default({ t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), as });
+  await (await import('./rules-rostering.mjs')).default({ t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), as });
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

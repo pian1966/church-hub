@@ -88,6 +88,8 @@
     if (k === 'joined') return isMe(c, s.personId) && a.to.every(function (x) { return team.concat(docs['teams/' + tid].leaderIds || []).indexOf(x) >= 0; });
     return one && s.personId === a.to[0] && (rosterer(c) || leadsTeam(c, tid));
   }
+  /** Service dates: Administrators, Roster coordinators, Pastors and the church secretary, never an attendee (firestore.rules services setsDates). */
+  function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).rosterExtra || []) && !attendee(c)); }
   var SMALL = ['rosters', 'kids', 'member'];
   function smallRoles(d) { return SMALL.indexOf(d.role) >= 0 && (d.roles || [d.role]).every(function (x) { return SMALL.indexOf(x) >= 0; }); }
   function okRoles(d) { return (d.roles || []).every(function (x) { return ANY.indexOf(x) >= 0; }) && Array.isArray(d.also || []) && (d.also || []).length <= 3; }
@@ -595,7 +597,8 @@
         if (is(c, ['admin', 'pastor'])) return true;
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
-    services: 'catalogue',
+    services: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id) { return op === 'delete' ? rosterer(c) || (setsDates(c) && !docs['crews/' + id]) : setsDates(c); } },
     rosterConfig: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return false;

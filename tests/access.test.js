@@ -139,6 +139,10 @@ console.log('Team leaders');
   ok(!A.teamAllows('rosters.leaderEdit', kavi, [sound], () => false) && A.teamAllows('rosters.leaderEdit', { kind: 'rosters', ids: ['sipho'] }, [sound], () => false), 'a month closed to leaders stays open to the roster team');
   ok(['rosters.publish', 'rosters.appoint'].every(p => !A.teamAllows(p, kavi, all)) && A.teamAllows('rosters.seeDrafts', kavi, all) && !A.teamAllows('rosters.seeDrafts', { kind: 'partner', ids: ['tim'] }, all), 'leaders see drafts, and never publish or appoint; a volunteer does none of it');
   ok(A.teamAllows('rosters.appoint', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.publish', { kind: 'pastor', ids: ['t'] }, all) && A.teamAllows('rosters.publish', { kind: 'pastor', ticks: ['rosters'], ids: ['t'] }, all), 'every Pastor appoints leaders; publishing needs the rosters tick');
+  const dates = (kind, ids, more) => A.teamAllows('rosters.dates', Object.assign({ kind, ids, extra: ['sec'] }, more), all);
+  ok(['admin', 'rosters', 'pastor'].every(k => dates(k, ['x'])) && dates('partner', ['sec']) && dates('kids', ['sec']), 'service dates: Administrators, Roster coordinators, Pastors and the church secretary');
+  ok(!dates('attendee', ['sec']) && !dates('partner', ['kavi']) && !dates('partner', ['x']) && !dates('kids', ['x']) && !dates('partner', []) && !dates('partner', [''], { extra: [''] }) && !dates('partner', ['sec'], { extra: undefined }), '…never a secretary who is an attendee, a team leader or anyone else');
+  ok(/function setsDates\(\) \{ return isRole\(\['admin', 'rosters', 'pastor'\]\) \|\| \(anyone\(\) && meIn\(churchSettings\(\)\.get\('rosterExtra', \[\]\)\) && !attendee\(\)\); \}/.test(rules) && /function setsDates\(c\) \{ return is\(c, \['admin', 'rosters', 'pastor'\]\)/.test(fake), '…and the rules and their copy say the same');
   ok(!A.leadsTeam({ leaderIds: [''] }, ['']) && !A.leadsTeam(null, ['kavi']) && A.isTeamPerm('rosters.lead') && !A.isTeamPerm('rosters.manage'), 'nobody leads by having no id');
 }
 

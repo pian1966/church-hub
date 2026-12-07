@@ -124,7 +124,8 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 **Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
 Still to do before it ships: Fable's one read of the whole rules change; the leader's roster, green-light and decline screens want a try with real leaders on a phone.
 - ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
-- ⬜ Service dates are set under Rosters by Roster coordinators, the church secretary and Pastors only (Administrators too): `docs/architecture/handover/rostering-dates-opus.md`
+- ⬜ Service dates are set under Rosters by Roster coordinators, the church secretary and Pastors only (Administrators too): `docs/architecture/handover/rostering-dates-opus.md`.
+  Rules and `Hub.can('rosters.dates')` built (0.139.2); the **Service dates** tab is next (Sonnet), and “Let the people serving know” needs a decision first
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
 The detailed items below stay as the long list; tick them off as each phase lands.
 

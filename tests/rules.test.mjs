@@ -336,7 +336,7 @@ await t('members record their own choices in the app, and can only withdraw', as
 });
 
 console.log('Rosters');
-await t('teams and services: everyone reads; only Admin and Roster coordinators change', async () => {
+await t('teams: everyone reads; only Admin and Roster coordinators change (service dates: tests/rules-rostering.mjs)', async () => {
   for (const r of roles) await can(read(db[r], 'teams/t1'));
   await can(db.rosters.doc('teams/t2').set({ name: 'Prayer' })); await cannot(db.member.doc('teams/t3').set({ name: 'x' })); await cannot(db.pastor.doc('teams/t3').set({ name: 'x' }));
 });

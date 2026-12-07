@@ -12,7 +12,7 @@ export default async function (x) {
   const person = (first, cat, more) => Object.assign({ firstName: 'A', lastName: first, familyRole: 'adult', category: cat || 'Church Partner' }, more);
   const turn = (o) => Object.assign({ serviceId: 'rjan', positionId: 'rdesk', personId: 'p51', status: 'pending', source: 'manual', state: 'draft', periodId: '2027-01', teamId: 'rsound' }, o);
   await seed({
-    'settings/church': { churchName: 'Test church', rosterTeam: ['p01', 'p05'], crewView: true, attendeeCan: ['names', 'write'] },
+    'settings/church': { churchName: 'Test church', rosterTeam: ['p01', 'p05'], rosterExtra: ['p58', 'p59'], crewView: true, attendeeCan: ['names', 'write'] },
     'people/p50': person('p50'), 'people/p51': person('p51'), 'people/p52': person('p52'), 'people/p53': person('p53', 'Attender'), 'people/p54': person('p54'),
     'roles/lead@example.com': { role: 'member', personId: 'p50' },       // leads Sound
     'roles/vol@example.com': { role: 'member', personId: 'p51' },        // a volunteer, a Church Partner
@@ -21,6 +21,10 @@ export default async function (x) {
     'roles/mate@example.com': { role: 'member', personId: 'p54' },       // another volunteer
     'people/p55': person('p55', 'Attender'), 'people/p56': person('p56', 'Attender'), 'people/p57': person('p57', 'Attender'),
     'roles/home@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p50'] },   // a household on one email address: the leader of Sound is the fourth
+    'people/p58': person('p58'), 'people/p59': person('p59', 'Attender'), 'people/p60': person('p60'),
+    'roles/secretary@example.com': { role: 'member', personId: 'p58' }, 'roles/helper@example.com': { role: 'member', personId: 'p59' },   // both chosen in Settings (rosterExtra); the second is an attendee
+    'roles/carer@example.com': { role: 'member', personId: 'p60' }, 'careGroups/rcare': { name: 'Hilton', leaderIds: ['p60'], memberIds: ['p60'], names: {} },
+    'roles/desk@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p58'] },     // the secretary, fourth on a shared sign-in
     'teams/rsound': { name: 'Sound' }, 'teams/rwel': { name: 'Welcomers' }, 'teams/rtea': { name: 'Tea' },
     'positions/rdesk': { teamId: 'rsound', name: 'Sound desk' }, 'positions/rdoor': { teamId: 'rwel', name: 'Door' }, 'positions/rcup': { teamId: 'rtea', name: 'Tea', signup: 'open' },
     'services/rjan': { date: '2027-01-10', time: '10:00', name: 'Morning' }, 'services/rfeb': { date: '2027-02-07', time: '10:00', name: 'Morning' },
@@ -241,6 +245,30 @@ export default async function (x) {
     await can(home.doc('skills/h3').set({ personId: 'p57', positionId: 'rcup', frequency: 'monthly', times: [] })); await can(home.doc('messages/h3').set(cover({ roster: 'joined', turns: ['h3'], fromId: 'p57', fromName: 'A p57', to: ['p05', 'p50'] })));
     await can(home.doc('messages/h4').set(cover({ roster: 'lead', turns: ['rjan'], fromId: 'p50', fromName: 'A p50', to: ['p52'] })));
     await can(home.doc('messages/h5').set(cover({ roster: 'ask', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p57'] })));
+  });
+
+  await t('rosters: service dates – Administrators, Roster coordinators, Pastors and the church secretary; nobody else', async () => {
+    const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com'), stranger = user('stranger@example.com');
+    const day = (o) => Object.assign({ date: '2027-04-02', time: '09:00', name: 'Good Friday', special: true }, o);
+    let n = 0;
+    for (const db of [admin, rosters, pastor, secretary, desk]) {
+      const id = 'services/rd' + (++n);
+      await can(db.doc(id).set(day())); await can(db.doc(id).update({ time: '10:00' })); await can(db.doc(id).update({ cancelled: true, cancelReason: 'Snow' })); await can(db.doc(id).get());
+      await can(db.doc(id).delete());
+    }
+    await seed({ 'services/rgf': day(), 'services/rbusy': day(), 'crews/rbusy': { people: ['p51'], list: [] } });
+    for (const db of [lead, lead2, carer, vol, helper, visitor, kids]) {
+      await cannot(db.doc('services/rno').set(day())); await cannot(db.doc('services/rgf').update({ time: '10:00' })); await cannot(db.doc('services/rgf').update({ cancelled: true })); await cannot(db.doc('services/rgf').delete());
+      await can(db.doc('services/rgf').get()); await can(db.collection('services').get());           // reading stays as it was
+    }
+    await cannot(stranger.doc('services/rgf').get()); await cannot(stranger.doc('services/rno').set(day()));
+    // People are serving there: the others cancel it, only the roster team deletes it
+    await cannot(pastor.doc('services/rbusy').delete()); await cannot(secretary.doc('services/rbusy').delete()); await can(secretary.doc('services/rbusy').update({ cancelled: true })); await can(rosters.doc('services/rbusy').delete());
+    // …and dates are all it gives: no roster, team, role or month
+    for (const db of [secretary, pastor]) {
+      await cannot(db.doc('assignments/rx').set(turn({ state: 'published' }))); await cannot(db.doc('rosterPeriods/2027-04').set({ state: 'draft', teams: {} })); await cannot(db.doc('positions/rdesk').update({ name: 'x' })); await cannot(db.doc('teams/rsound').update({ name: 'x' }));
+    }
+    await cannot(secretary.doc('assignments/d54').get()); await cannot(secretary.collection('assignments').get());   // nor a draft
   });
 
   await t('rosters: a leader never reads people, contacts or pastoral records, and only their own team’s list', async () => {

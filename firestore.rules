@@ -440,7 +440,16 @@ service cloud.firestore {
       // Any Pastor (the Rector and assistant ministers) may write a position's tooltip, and nothing else about it
       allow update: if isRole(['pastor']) && onlyChanges(['tooltip', 'updatedAt']) && okAt();
     }
-    match /services/{id} { allow read: if anyone(); allow create, update: if rosterer() && okAt(); allow delete: if rosterer(); }
+    match /services/{id} {
+      // Service dates (decided 7 Dec 2026; js/access.js rosters.dates): Administrators, Roster coordinators, every Pastor, and the church
+      // secretary (settings rosterExtra; never an attendee, as for Events). Nobody else: not team leaders, not Care Group leaders.
+      function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || (anyone() && meIn(churchSettings().get('rosterExtra', [])) && !attendee()); }
+      allow read: if anyone();
+      allow create, update: if setsDates() && okAt();
+      // Cancelling keeps the record (an update). Deleting one with people on it is for the roster team, who may take its turns away
+      // too; the others may delete one nobody is serving at yet (crews lists who is).
+      allow delete: if rosterer() || (setsDates() && !exists(/databases/$(database)/documents/crews/$(id)));
+    }
     match /skills/{id} {
       // Joining a team: yourself, when the role is open; or someone a leader of that team says yes to
       function joinsTeam(d) {

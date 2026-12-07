@@ -5,7 +5,18 @@ Sundays, special services, cancelling a service). Administrators keep it because
 Settings → Church Services (`settings.manage`), so a coordinator has to ask an Administrator, and the rules only let `rosterer()` write `services`
 (Administrators, Roster coordinators, `may('rosters')`), so Pastors and the secretary cannot.
 
-## Part 1 – Opus (high effort, fresh chat; do after the Phase 1 rules, before Fable's read)
+## What Opus built (Part 1, 0.139.2) – for Part 2
+- Ask **`Hub.can('rosters.dates')`** (no team, no month). True for Administrators, Roster coordinators, every Pastor, and the people in `settings.rosterExtra`
+  (the church secretary) unless they are an attendee. The rules say the same (`firestore.rules` services `setsDates`). `plan()` needed no change: everyone already reads `services`.
+- **Deleting:** the roster team as before. A Pastor or the secretary may delete only a service nobody is serving at (no `crews/{service}` record; that record is only kept while
+  "Who's serving with you" is on, so the screen must check the turns too). One with people on it is **cancelled**, which keeps its record. Don't offer them Delete for it.
+- **Not built, needs the owner's yes and a Senior change first:** "Let the people serving know". The rules let only the roster team send `cancelled` / `back` messages, so for a
+  Pastor without the rosters tick, or the secretary, the message would be refused. Suggested rule: one person per message, who is on a published turn at that service, and only
+  while the service really is cancelled (or back). Until then show that tick box only when `Hub.can('rosters.manage')`.
+- **`settings.rosterExtra` may hold more than the secretary** (Settings → Church Services: who else hears about roster replies). Everyone in it can now set dates: say so there.
+- Version history of a service is kept for the roster team and Pastors, not for the secretary's changes (`Live.historyMay`, `okHist`).
+
+## Part 1 – Opus (done 7 Dec 2026; high effort, fresh chat; do after the Phase 1 rules, before Fable's read)
 > Read `CLAUDE.md`, `docs/architecture/MODELS.md`, `docs/ROSTERING-PLAN.md`, `firestore.rules` (the `services` match and `rosterer()`), `js/access.js`,
 > `plan()` in `js/store.js`. Work on your own branch from the latest `main`. Say which tier you are running at.
 > 1. **Rules**: `services` create, update and delete allowed for Administrators, Roster coordinators (`rosterer()`), **Pastors**, and the **church

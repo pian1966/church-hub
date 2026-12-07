@@ -1578,6 +1578,7 @@ var Store = (function () {
         if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
         var gotIt = function () {
           raw[s.key] = raw[s.key] || {};
+          if (s.key === 'rosterConfig') extras();   // refused by older database rules: turns are asked for as before drafts
           if (first) { first = false; firstDone(total); }
         };
         if (!overQuota(e)) return gotIt();

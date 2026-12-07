@@ -923,8 +923,10 @@
   }
   // A rule that looks at a missing document fails (as in Firestore), hence the try/catch.
   // careGroups/{gid}/share/{pid} is checked by POLICY['careGroups/share'] with the group's id last
+  // F.olderRules: the database still has the rules from before drafts (a new app arrives before its rules do)
   function canRead(path, data) {
     var s = path.split('/');
+    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes'].indexOf(s[0]) >= 0) return false;
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);
@@ -1024,7 +1026,8 @@
       }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
-  function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, 0); return function () { l.off = true; }; }
+  function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
+    return function () { l.off = true; }; }
   function apply(ops) {
     F.pending++;
     return new Promise(function (res, rej) {

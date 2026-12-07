@@ -118,7 +118,19 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
   to the people serving and on Home. For the Scripture text itself, consider the YouVersion Platform API (check its terms and
   which translations it allows; otherwise show the reference with a link)
 
-### Rostering – making it the best (noted 2 Dec 2026) ⬜
+### Rostering – making it the best (noted 2 Dec 2026; plan agreed 7 Dec 2026) ⬜
+**The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
+(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release:
+- ⬜ Draft → Ready → Published for each month (`rosterPeriods`), drafts hidden from volunteers by the security rules, a one-off backfill, and one
+  message per person when published; late changes tell only the people they affect
+- ⬜ Team leaders per team and the switch **Who rosters this team?** (Office or Team leaders), leaders edit only their own team and mark it ready;
+  post-publish leader edits only if Administrators or coordinators switch it on (`rosterConfig/main`)
+- ⬜ Decline flow: ask a named person, ask the whole team, or just tell the leader; reasons go only to the leader, coordinators, Administrators and the
+  church secretary (Pastors see counts)
+- ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
+- ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
+The detailed items below stay as the long list; tick them off as each phase lands.
+
 From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
 what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and
 part-day away dates, 4 Serve page and onboarding, 5 team leaders, 6 Who's serving today.

@@ -108,12 +108,12 @@ module.exports = async function (ctx) {
   const cancelFirst = async (why, tell) => {
     await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"]');
     if (why !== null) await s.page.fill('#cx-why', why);
-    if (tell) await s.page.check('#cx-tell');
+    await s.page.setChecked('#cx-tell', !!tell);
     await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle();
   };
   const sv2first = await s.page.evaluate(() => document.querySelector('th.svc-col .muted').textContent);
   await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
-  check(/Let the people serving know/.test(await s.page.textContent('.dlg-body')) && !(await s.page.isChecked('#cx-tell')), 'Cancel this service: asks why, and offers to tell the people serving (not ticked until the planner ticks it)');
+  check(/Let the people serving know/.test(await s.page.textContent('.dlg-body')) && (await s.page.isChecked('#cx-tell')), 'Cancel this service: asks why, with “Let the people serving know” already ticked');
   await s.page.click('[data-act="hub:close"]');
   await cancelFirst('Public holiday', true); docs = await s.docsNow();
   check(docs['services/sv2'].cancelled === true && docs['services/sv2'].cancelReason === 'Public holiday' && docs['services/sv3'] === undefined || docs['services/sv2'].cancelled === true, 'the service is marked cancelled, with its reason – not deleted');

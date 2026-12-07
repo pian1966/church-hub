@@ -1214,12 +1214,14 @@ var Hub = (function () {
     /** Signing out asks first (not in the demo, where it means "switch person"). */
     signout: function () {
       if (!Store.isLive()) return hubActions.signoutyes();
-      var unsent = Store.waiting().length;
+      var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0;
       var pinNo = Store.live.isCodeSession();
       modal(dialogHead(T('Sign out of Church & Trellis?')) + '<div class="dlg-body"><p style="margin:0">' + (/^c\d/.test(pinNo) ? T('You’ll sign in again with your church number ({number}) and PIN.', { number: churchNumber(pinNo) }) :
         pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
         (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
-          '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') + '</div>' +
+          '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') +
+        (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Keep quiet. Signing out forgets it, and nobody is told.',
+          '{n} roster changes are still waiting for Send updates or Keep quiet. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') + '</div>' +
         '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div>', T('Sign out'));
     },
     /** Someone sharing the sign-in: choose who is using Church & Trellis now. */

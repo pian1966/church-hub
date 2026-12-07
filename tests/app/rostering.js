@@ -119,6 +119,106 @@ module.exports = async function (ctx) {
   check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')), 'Keep quiet: nobody is told');
   await finish(s);
 
+  /* ---------- waiting changes are kept on this device until someone chooses ---------- */
+  // A reload, with the database as it is now (the stand-in starts again from what it is given)
+  const reload = async (s) => {
+    await s.settle(); const now = await s.docsNow();
+    await s.page.addInitScript(d => { Object.keys(window.__fake.docs).forEach(k => delete window.__fake.docs[k]); window.__fake.seed(d); }, now);
+    await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle();
+  };
+  const notes = async (s, kind) => Object.values(await s.docsNow()).filter(d => d.roster === kind);
+  const kept = s => s.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('church_hub_late:')).map(k => localStorage.getItem(k)).join(''));
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await reload(s); await goJan(s);
+  let bar = (await s.page.$('.ro-late')) ? await s.page.textContent('.ro-late') : '';
+  check(/January 2031/.test(bar) && /Tim Jacobs/.test(bar) && !!(await s.page.$('.ro-late [data-act="rosters:sendupdates"]')) && !!(await s.page.$('.ro-late [data-act="rosters:keepquiet"]')), 'after a reload the waiting change is still at the top, with the month, who will be told and both buttons');
+  await s.go('home'); await s.go('rosters'); await s.page.waitForSelector('.ro-late');
+  check(!(await notes(s, 'off')).length, '…and nothing has been sent by itself');
+  check(!/Jacobs/.test(await kept(s)), '…and what is kept on the device holds no names');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await reload(s); await goJan(s);
+  check((await notes(s, 'off')).length === 1 && !(await s.page.$('.ro-late')) && !(await kept(s)), 'Send updates after a reload tells them once, and the list is cleared');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s); await reload(s); await goJan(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await reload(s); await goJan(s);
+  check(!(await notes(s, 'off')).length && !(await s.page.$('.ro-late')) && !(await kept(s)), 'Keep quiet after a reload: nobody is told, and the list stays cleared');
+  await finish(s);
+
+  // Someone put on after publishing: never told twice
+  const addOne = async (s) => {
+    await s.page.click('[data-act="rosters:assign"][data-s="svJan"]'); await s.page.waitForSelector('#modal [data-act="rosters:pick"]');
+    const who = await s.page.getAttribute('#modal [data-act="rosters:pick"]', 'data-person');
+    await s.page.click('#modal [data-act="rosters:pick"]'); await s.settle();
+    const d = await s.docsNow(), id = Object.keys(d).find(k => /^assignments\//.test(k) && d[k].serviceId === 'svJan' && d[k].personId === who && k !== 'assignments/dTim').split('/')[1];
+    return { who, id };
+  };
+  const asksFor = async (s, x) => (await notes(s, 'ask')).concat(await notes(s, 'remind')).filter(m => m.turns.includes(x.id)).length;
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); let x = await addOne(s);
+  await reload(s); await goJan(s);
+  check(!!(await s.page.$('.ro-late')) && !(await asksFor(s, x)), 'someone added after publishing waits too, through a reload');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:remind"]');
+  await s.page.waitForTimeout(200);
+  if (await s.page.$('#modal [data-act="rosters:remindnow"]')) await s.page.click('#modal [data-act="rosters:remindnow"]');
+  await s.settle();
+  check(!(await asksFor(s, x)), 'Remind leaves out someone who hasn’t been asked yet');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await reload(s); await goJan(s);
+  check((await asksFor(s, x)) === 1 && !(await s.page.$('.ro-late')), 'Send updates asks them once');
+  await s.page.click('[data-act="rosters:startdraft"]').catch(() => {});
+  await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s);
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle();
+  check((await asksFor(s, x)) === 1, 'publishing the month again doesn’t ask them a second time');
+  await finish(s);
+  // Already told by the time they come back (here: a message is there): not listed, not sent again
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); x = await addOne(s);
+  await s.page.evaluate(v => { Store.put('messages', Msg.rosterNote('ask', [v.who], [v.id], Hub.user(), 'x', 'y')); }, x);
+  await reload(s); await goJan(s);
+  check(!(await s.page.$('.ro-late')) && (await asksFor(s, x)) === 1, 'someone who already has the message is not listed again');
+  await finish(s);
+
+  // Signing out warns, and forgets; a shared or public computer keeps nothing
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'hub:signout'; b.id = 't-out'; document.querySelector('main').appendChild(b); b.click(); });
+  await s.page.waitForSelector('#modal [data-act="hub:signoutyes"]');
+  check(/1 roster change is still waiting/.test(await s.page.textContent('#modal')), 'signing out says a roster change is still waiting');
+  await s.page.click('#modal [data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card h1');
+  check(!(await kept(s)), '…and forgets it');
+  await s.close();
+  s = await session('linda.pillay@example.com', drafts(published));
+  await s.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1'));
+  await goJan(s); await takeOff(s);
+  check(/shared or public computer/.test(await s.page.textContent('.ro-late')) && !(await kept(s)), 'on a shared or public computer nothing is kept, and the bar says to choose now');
+  await finish(s);
+
+  /* ---------- taking someone off a role (Gemini’s review) ---------- */
+  const onDoor = d => { published(d); d['skills/kDoorTim'] = { personId: 'p14', positionId: 'door', frequency: 'monthly' };
+    d['services/svFeb'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' }; d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} };
+    d['assignments/dFeb'] = { serviceId: 'svFeb', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-02' }; };
+  s = await session('linda.pillay@example.com', drafts(onDoor));
+  await s.go('rosters/teams'); await s.page.waitForSelector('.pos-names');
+  const openX = async () => { await s.page.evaluate(() => document.querySelectorAll('.pos-names').forEach(d => { d.open = true; })); await s.page.click('[data-act="rosters:unskill"][data-id="kDoorTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:unskillgo"]'); };
+  await openX();
+  let said = await s.page.textContent('#modal'); docs = await s.docsNow();
+  check(/Take Tim Jacobs off/.test(said) && /1 turn not yet published/.test(said) && /Send updates/.test(said) && !!docs['skills/kDoorTim'] && !!docs['assignments/dFeb'], 'taking someone off a role asks first, and says what happens to their turns');
+  await s.page.click('#modal [data-act="rosters:unskillgo"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['skills/kDoorTim'] && !docs['assignments/dFeb'] && !docs['assignments/dTim'] && !(await notes(s, 'off')).length, 'their draft and published turns for the role go, and nobody is told yet');
+  await goJan(s);
+  check(/Tim Jacobs/.test(await s.page.textContent('.ro-late')), '…the published one waits for Send updates');
+  check((await s.page.$$('.ro-late')).length === 1, '…and a turn nobody was ever sent a message about is not listed as someone who will be told');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  const off = await notes(s, 'off');
+  check(off.length === 1 && off[0].turns.join() === 'dTim', '…and only that one is told about');
+  await finish(s);
+  // Cancelling a service in a month not yet published tells nobody
+  s = await session('linda.pillay@example.com', drafts());
+  await goJan(s);
+  await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  check(!(await s.page.$('#cx-tell')), 'cancelling a service nobody has been told about offers no message');
+  await finish(s);
+
   // Per-team switch and roster settings
   s = await session('linda.pillay@example.com', drafts());
   await s.go('rosters/teams'); await s.page.waitForSelector('.team-who');

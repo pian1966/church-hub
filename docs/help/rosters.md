@@ -100,8 +100,17 @@ For: Roster coordinators, Administrators
 Also asked: Send updates. Keep quiet. Late changes. Don't tell people about a small change.
 
 After a month is published, changes wait instead of going out at once. A bar above the roster says **{n} changes since publishing** and lists exactly
-who will hear what. Tap **Send updates** to tell only those people, or **Keep quiet** to tell nobody. The waiting list is kept on this page
-only: if you close the page before choosing, nobody is told (the roster itself is already saved).
+who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Keep quiet** to tell nobody. Nothing is sent until you
+choose. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
+**Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
+computer** they are lost if you close the page. A change for a day that has passed drops off the list.
+
+## How do I take someone off a role?
+For: Roster coordinators, Administrators
+Also asked: Remove someone from a team. Someone has stopped serving. Take a person off Tea.
+
+On **Rosters → Teams**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming turns
+for that role will be removed. Tap **Yes, take them off**. In a published month, nobody is told until you choose **Send updates**.
 
 ## Can a team's leaders make their own roster?
 For: Roster coordinators, Administrators, Pastors

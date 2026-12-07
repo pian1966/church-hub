@@ -10,6 +10,12 @@ needs a line in `js/i18n/rosters.js` and `js/lang/st.js` when the screens are bu
 - This month is not a draft.
 - Only this team’s leaders or the roster team can do this.
 
+## 0.139.1: late changes kept, taking someone off a role (all five languages added)
+- This is a shared or public computer, so choose before you close this page.
+- Take {name} off {position}? · They won’t be rostered for it any more. · {n} turn(s) not yet published will be cleared. · Nobody is told until you choose Send updates. · If they have already been asked, they are told or the message is taken back. · Yes, take them off · Take off the team
+- {n} roster change(s) still waiting for Send updates or Keep quiet. Signing out forgets them, and nobody is told. (js/i18n/common.js)
+- What’s new: Rosters: changes made after publishing are now kept until you choose Send updates or Keep quiet, even if you close the page.
+
 ## Phase 1, screens (Sonnet adds its lines here)
 The screens' new English lines (all four languages and Sesotho are in `js/i18n/rosters.js`, `messages.js`, `health.js`, `tips.js` and `js/lang/st.js`; the store's messages above are in rosters.js):
 - Month steps: Draft · Ready · Published · Start a draft for {month} · Mark {month} ready · Check and publish · Publish · Not yet · Teams that aren’t ready yet · People on two teams at the same time · Places still empty

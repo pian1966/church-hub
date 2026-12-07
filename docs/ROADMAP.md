@@ -129,6 +129,10 @@ is told); the leader's roster, green-light and decline screens want a try with r
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
 The detailed items below stay as the long list; tick them off as each phase lands.
 
+**Found 7 Dec 2026 while building 0.139.1 (Senior check – touches the rules or who sees what):**
+- ⬜ A team leader's “no longer needed” after publishing is refused by the rules (`leaderNote` reads the turn, which is already removed), so nobody is told.
+- ⬜ A Roster coordinator who didn't send the original message can't see it, so `untell()` thinks the person was never asked and sends no “no longer needed” note.
+
 From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
 what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and
 part-day away dates, 4 Serve page and onboarding, 5 team leaders, 6 Who's serving today.

@@ -584,4 +584,13 @@ I18n.rows([
     ["Nobody needed telling", "Niemand hoef ingelig te word nie", "Akekho owayedinga ukuzaziswa", "Akukho mntu wayefuna ukuzaziswa"],
     ["Kept quiet – nobody was told", "Stil gehou – niemand is ingelig nie", "Kuthuliwe – akekho ozisiwe", "Kuthuliwe – akukho mntu uzisiweyo"],
     ["Thanks – we’ve asked the whole team", "Dankie – ons het die hele span gevra", "Siyabonga – sicele wonke ithimba", "Enkosi – sicele lonke iqela"],
+    ["This is a shared or public computer, so choose before you close this page.", "Dit is ’n gedeelde of openbare rekenaar, so kies voordat jy hierdie bladsy toemaak.", "Le yikhompyutha esetshenziswa abaningi, ngakho khetha ngaphambi kokuvala leli khasi.", "Le yikhompyutha esetyenziswa ngabantu abaninzi, ngoko khetha phambi kokuvala eli phepha."],
+    ["Take {name} off {position}?", "Haal {name} van {position} af?", "Susa u-{name} ku-{position}?", "Susa u-{name} ku-{position}?"],
+    ["They won’t be rostered for it any more.", "Hulle sal nie meer daarvoor op die rooster geplaas word nie.", "Ngeke besafakwa ohlelweni lwalo msebenzi.", "Abasayi kufakwa kuludwe lwalo msebenzi kwakhona."],
+    ["{n} turn not yet published will be cleared.", "{n} beurt wat nog nie gepubliseer is nie, sal uitgevee word.", "Isikhathi esi-{n} esingakashicilelwa sizosulwa.", "Ixesha eli-{n} elingekapapashwa liza kucinywa."],
+    ["{n} turns not yet published will be cleared.", "{n} beurte wat nog nie gepubliseer is nie, sal uitgevee word.", "Izikhathi ezingu-{n} ezingakashicilelwa zizosulwa.", "Amaxesha angu-{n} angekapapashwa aza kucinywa."],
+    ["Nobody is told until you choose Send updates.", "Niemand word ingelig voordat jy Stuur opdaterings kies nie.", "Akekho ozaziswayo uze ukhethe u-Thumela izibuyekezo.", "Akukho mntu uzaziswayo ude ukhethe u-Thumela uhlaziyo."],
+    ["If they have already been asked, they are told or the message is taken back.", "As hulle reeds gevra is, word hulle ingelig of die boodskap word teruggetrek.", "Uma sebecelwe kakade, bayaziswa noma umlayezo uyahoxiswa.", "Ukuba sele beceliwe, bayaziswa okanye umyalezo uyarhoxiswa."],
+    ["Yes, take them off", "Ja, haal hulle af", "Yebo, basuse", "Ewe, basuse"],
+    ["Take off the team", "Haal uit die span", "Susa ethimbeni", "Susa eqeleni"],
 ]);

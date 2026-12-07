@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.139';
   var NEWS = [
+    { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: changes made after publishing are now kept until you choose Send updates or Keep quiet, even if you close the page.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: make a month’s roster as a draft – nobody is told until you check it and publish.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Teams'], text: TX('Rosters: each team can now be rostered by its own leaders. Choose who under Rosters → Teams.') },
     { date: '2026-12-07', who: ['everyone'], app: 'me', text: TX('Can’t make it? You can now ask a person, ask the whole team, or just tell your leader.') },

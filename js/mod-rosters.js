@@ -23,20 +23,74 @@
   /** Once drafts are on and a month is published, each edit waits in the queue until Send updates (or Keep quiet). */
   function lateMode(a) { return draftsOn() && !held(a); }
 
-  /** Changes to a published month wait here until Send updates (or Keep quiet): { kind: 'ask' | 'off', a: a copy of the turn }.
-   *  Kept in memory only, so closing the page forgets it (nobody is told – the roster itself is already saved). */
-  var late = [];
-  function lateAdd(kind, a) {
-    var same = late.filter(function (q) { return q.a.id === a.id; });
-    if (kind === 'off' && same.some(function (q) { return q.kind === 'ask'; })) { late = late.filter(function (q) { return q.a.id !== a.id; }); return; }   // added and taken off before anyone heard: nothing to say
-    if (same.length) return;
-    late.push({ kind: kind, a: JSON.parse(JSON.stringify(a)) });
+  /* ---------- changes to a published month, waiting for Send updates or Keep quiet ----------
+   * Kept on this device (S.rosterLate), so a reload, a lost signal or coming back later doesn't forget them. Nothing here ever
+   * sends: only the two buttons do. Each: { id: the turn's, kind: 'ask' | 'off', month, date, a: what is needed of the turn }. */
+  function lateList() { return S.rosterLate(); }
+  function lateTeam(a) { return a.teamId || (pos(a.positionId) || {}).teamId || ''; }
+  /** The messages of these kinds this person already has about this turn. */
+  function notesAbout(a, kinds) {
+    return S.find('messages', function (m) { return m.kind === 'roster' && kinds.indexOf(m.roster) >= 0 && (m.turns || []).indexOf(a.id) >= 0 && (m.to || []).indexOf(a.personId) >= 0; });
   }
-  function lateLines() {
-    return late.map(function (q) {
-      var p = person(q.a.personId), s = S.get('services', q.a.serviceId), pos = S.get('positions', q.a.positionId);
-      return { kind: q.kind, who: p ? H.name(p) : '', what: (pos ? pos.name : '') + (s ? ' · ' + H.fmt(s.date) : '') };
+  function toldAlready(a) { return notesAbout(a, ['ask', 'remind']).length > 0; }
+  /** Is there still something to tell? Not once the day has passed, nor an 'ask' they were told about or answered, or whose turn or
+   *  service is gone, nor an 'off' when they are back on the turn, already have that note, or were never sent anything about it (only
+   *  Administrators and Pastors see every message, so only they can know that; someone who can't sign in stays listed, to be reached). */
+  function lateDue(q) {
+    if (q.date && q.date < H.today()) return false;
+    var cur = S.get('assignments', q.id), same = !!cur && cur.personId === q.a.personId, s = S.get('services', q.a.serviceId);
+    if (q.kind === 'ask') return same && cur.status === 'pending' && !!s && !R.isCancelled(s) && !toldAlready(cur);
+    if ((same && cur.status !== 'declined') || notesAbout(q.a, ['off']).length) return false;
+    var me = H.user(), seesAll = H.can('*') || (!!me && me.appRole === 'pastor');
+    return !seesAll || !signsIn(q.a.personId) || toldAlready(q.a);
+  }
+  /** What the bar shows and Send updates sends: still due, in a month that is published, and this person's to change. */
+  function lateShown() {
+    if (!draftsOn() || !H.isOn('messages')) return [];
+    return lateList().filter(function (q) {
+      return lateDue(q) && R.periodState(periods(), q.month) === 'published' && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), q.month));
     });
+  }
+  function lateWaiting(a) { return lateList().some(function (q) { return q.kind === 'ask' && q.id === a.id; }) && !toldAlready(a); }
+  function lateDrop(ids) {
+    if (!ids.length) return;
+    S.rosterLate(lateList().filter(function (q) { return ids.indexOf(q.id) < 0 && !(q.date && q.date < H.today()); }));
+  }
+  /** Returns true when there is now something waiting for this turn. */
+  function lateAdd(kind, a) {
+    if (!a.id) return false;   // it wasn't saved (view only)
+    var list = lateList().filter(function (q) { return !(q.date && q.date < H.today()); }), was = list.filter(function (q) { return q.id === a.id; })[0];
+    var rest = list.filter(function (q) { return q.id !== a.id; });
+    if (was && was.kind === kind) return true;
+    // Added and taken off before anyone heard: nothing to say
+    if (was && was.kind === 'ask' && !toldAlready(a)) { S.rosterLate(rest); return false; }
+    var s = S.get('services', a.serviceId), keep = {};
+    ['id', 'serviceId', 'positionId', 'personId', 'teamId', 'status', 'state'].forEach(function (k) { if (a[k] !== undefined) keep[k] = a[k]; });
+    S.rosterLate(rest.concat([{ id: a.id, kind: kind, month: monthOfTurn(a), date: s ? s.date : '', a: keep }]));
+    return true;
+  }
+  function lateName(q) {
+    var p = person(q.a.personId); if (p) return H.name(p);
+    var pl = S.get('teamPools', lateTeam(q.a)), x = pl && (pl.people || []).filter(function (y) { return y.id === q.a.personId; })[0];
+    return x ? x.n : '';
+  }
+  /** Send updates, for one month: one message per person (a leader's are one per turn), then forget what was dealt with. */
+  function lateSend(ym) {
+    var me = H.user(); if (!me) return;
+    // Messages may wait on the device while offline; where they may not, keep everything for later
+    if (S.quotaView()) { H.toast(T(S.QUOTA_MSG, { time: S.quotaReset() })); return; }
+    if (S.offline() && !S.savesOffline()) { H.toast(T('You’re offline – Church & Trellis is view-only until you’re back online.')); return; }
+    var q = lateShown().filter(function (x) { return x.month === ym; }); if (!q.length) return;
+    var asks = q.filter(function (x) { return x.kind === 'ask'; }), r = tell(asks.map(function (x) { return S.get('assignments', x.id); }), 'ask', true);
+    lateDrop(asks.map(function (x) { return x.id; }));
+    var away = {};   // can't sign in: counted so they are reached another way
+    q.filter(function (x) { return x.kind === 'off'; }).forEach(function (x) {
+      if (!signsIn(x.a.personId) && !away[x.a.personId]) { away[x.a.personId] = 1; r.missed++; }
+      var snap = JSON.parse(JSON.stringify(x.a)); snap.__now = true; if (untell(snap) === 'told') r.sent++;
+      lateDrop([x.id]);
+    });
+    H.closeModal(); H.render();
+    H.toast(toldText(r) || T('Nobody needed telling'));
   }
 
   /* ---------- telling people (Messages, js/messages.js kind 'roster') ---------- */
@@ -54,7 +108,7 @@
     if (!me || !H.isOn('messages')) return out;
     list = (list || []).filter(function (a) {
       if (held(a)) { out.held++; return false; }   // a draft, or a month not published: nobody is told
-      if (!now && note === 'ask' && lateMode(a) && a.personId !== me.id) { lateAdd('ask', a); out.queued++; return false; }   // a published month: wait for Send updates
+      if (!now && note === 'ask' && lateMode(a) && a.personId !== me.id) { if (lateAdd('ask', a)) out.queued++; return false; }   // a published month: wait for Send updates
       return true;
     });
     R.byPerson(list, S.list('services')).forEach(function (x) {
@@ -80,7 +134,7 @@
    *  Call before the turn is removed. Returns 'back', 'told' or ''. */
   function untell(a) {
     var me = H.user(); if (!me || !H.isOn('messages') || !a || a.status === 'declined' || a.personId === me.id || held(a)) return '';   // a draft: nobody was told
-    if (lateMode(a) && !a.__now) { var before = late.length; lateAdd('off', a); return late.length === before && !late.some(function (q) { return q.a.id === a.id; }) ? '' : 'queued'; }
+    if (lateMode(a) && !a.__now) return lateAdd('off', a) ? 'queued' : '';
     var asks = S.find('messages', function (m) { return m.kind === 'roster' && (m.roster === 'ask' || m.roster === 'remind') && (m.turns || []).indexOf(a.id) >= 0 && (m.to || []).indexOf(a.personId) >= 0; });
     if (!asks.length) return '';   // never told (they can't sign in to Church & Trellis, or the message was already deleted)
     var mgr = H.can('*') || H.can('people.edit') || me.appRole === 'pastor', seen = false;
@@ -458,11 +512,17 @@
     H.closeModal(); H.render(); H.toast(T('Saved'));
   }
 
+  /** A person's turns still to come in the role a skill is for. */
+  function comingTurns(k) {
+    return S.find('assignments', function (a) { var s = S.get('services', a.serviceId); return a.personId === k.personId && a.positionId === k.positionId && !!s && s.date >= H.today(); });
+  }
+
   /* ---------- cancelling a service (the ⋯ under a service's date on the roster) ---------- */
-  /** Who is on a service and still coming (said yes or not replied yet), by person: { personId: [assignment ids] }. */
+  /** Who is on a service, still coming (said yes or not replied yet) and has been told they are on it (not a draft, nor waiting
+   *  for Send updates), by person: { personId: [assignment ids] }. */
   function crewByPerson(s) {
     var by = {};
-    S.find('assignments', function (a) { return a.serviceId === s.id && a.status !== 'declined' && person(a.personId); }).forEach(function (a) { (by[a.personId] = by[a.personId] || []).push(a.id); });
+    S.find('assignments', function (a) { return a.serviceId === s.id && a.status !== 'declined' && person(a.personId) && !held(a) && !lateWaiting(a); }).forEach(function (a) { (by[a.personId] = by[a.personId] || []).push(a.id); });
     return by;
   }
   /** The warm message to someone on a service that was cancelled (note 'cancelled') or put back (note 'back'): { title, body }, in this device's language. */
@@ -502,7 +562,7 @@
       (mates ? '<div class="field" role="radiogroup" aria-label="' + esc(T('Which services')) + '">' +
         '<label class="check"><input type="radio" name="cx-scope" value="one" checked><span>' + esc(T('Only the {service}', { service: s.name })) + '</span></label>' +
         '<label class="check"><input type="radio" name="cx-scope" value="day"><span>' + esc(T('All {n} services on {date}', { n: mates + 1, date: H.fmt(s.date) })) + '</span></label></div>' : '') +
-      (canTell ? '<label class="check"><input type="checkbox" id="cx-tell"><span><b>' + T('Let the people serving know') + '</b><small class="muted" style="display:block;font-weight:400">' +
+      (canTell ? '<label class="check"><input type="checkbox" id="cx-tell"' + (back ? '' : ' checked') + '><span><b>' + T('Let the people serving know') + '</b><small class="muted" style="display:block;font-weight:400">' +
         esc(TN('{n} person is on the roster. They get a friendly message in Church & Trellis.', '{n} people are on the roster. They get a friendly message in Church & Trellis.', n)) + '</small></span></label>' : '') +
       '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not now') + '</button><button class="btn primary" data-act="rosters:cancelsave" data-s="' + esc(s.id) + '" data-back="' + (back ? 1 : 0) + '">' + (back ? T('Put it back') : T('Yes, cancel it')) + '</button></div>',
       back ? T('Put this service back') : T('Cancel this service'));
@@ -553,12 +613,21 @@
     return '<div class="ro-month" role="group" aria-label="' + esc(monthName(ym)) + '"><div class="ro-month-top"><b>' + esc(monthName(ym)) + '</b><ol class="ro-steps">' + steps + '</ol>' + main + '</div>' +
       (ts ? '<div class="ro-month-teams">' + ts + '</div>' : '') + note + '</div>';
   }
-  /** Changes made after publishing: exactly who will be told, and two choices. */
+  /** Changes made after publishing, a bar for each month that has some: exactly who will be told, and two choices. */
   function lateBar() {
-    if (!late.length) return '';
-    var lines = lateLines().map(function (l) { return '<li>' + esc(l.who) + ' – ' + (l.kind === 'off' ? T('no longer needed for') : T('asked to serve:')) + ' ' + esc(l.what) + '</li>'; }).join('');
-    return '<div class="note info ro-late"><b>' + TN('{n} change since publishing', '{n} changes since publishing', late.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lines + '</ul>' +
-      '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates">' + T('Send updates') + '</button><button class="btn small" data-act="rosters:keepquiet">' + T('Keep quiet') + '</button></div></div>';
+    var shown = lateShown();
+    return shown.map(function (q) { return q.month; }).filter(function (m, i, l) { return l.indexOf(m) === i; }).sort().map(function (ym) {
+      var q = shown.filter(function (x) { return x.month === ym; });
+      var lines = q.map(function (x) {
+        var po = pos(x.a.positionId);
+        return '<li>' + esc(lateName(x)) + ' – ' + (x.kind === 'off' ? T('no longer needed for') : T('asked to serve:')) + ' ' + esc((po ? po.name : '') + (x.date ? ' · ' + H.fmt(x.date) : '')) + '</li>';
+      }).join('');
+      var cant = q.map(function (x) { return x.a.personId; }).filter(function (id, i, l) { return l.indexOf(id) === i && person(id) && !signsIn(id); }).length;
+      return '<div class="note info ro-late" data-m="' + esc(ym) + '"><b>' + esc(monthName(ym)) + ' · ' + TN('{n} change since publishing', '{n} changes since publishing', q.length) + '</b> ' + T('Nobody has been told yet. These people will hear from you:') + '<ul>' + lines + '</ul>' +
+        (cant ? '<p class="small">' + esc(TN('{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', '{n} can’t sign in to Church & Trellis yet – reach them by email, WhatsApp or SMS', cant)) + '</p>' : '') +
+        (S.rosterLateKept() ? '' : '<p class="small">' + T('This is a shared or public computer, so choose before you close this page.') + '</p>') +
+        '<div class="btns"><button class="btn primary small" data-act="rosters:sendupdates" data-m="' + esc(ym) + '">' + T('Send updates') + '</button><button class="btn small" data-act="rosters:keepquiet" data-m="' + esc(ym) + '">' + T('Keep quiet') + '</button></div></div>';
+    }).join('');
   }
 
   /** Roster settings: may leaders change their roster after it is published; and (Administrators, once) get the existing rosters ready for drafts. */
@@ -1494,22 +1563,19 @@
       publishgo: function (el) {
         var ym = el.dataset.m, ids = S.list('assignments').filter(function (a) { return monthOfTurn(a) === ym && a.status !== 'declined'; }).map(function (a) { return a.id; });
         Promise.resolve(S.publishRosterMonth(ym)).then(function () {
-          var turns = ids.map(function (id) { return S.get('assignments', id); }).filter(Boolean);
-          var told = toldText(tell(turns, 'ask', true)); H.closeModal(); H.render();
+          var turns = ids.map(function (id) { return S.get('assignments', id); }).filter(function (a) { return a && !toldAlready(a); });
+          var told = toldText(tell(turns, 'ask', true));
+          lateDrop(lateList().filter(function (q) { return q.kind === 'ask' && ids.indexOf(q.id) >= 0; }).map(function (q) { return q.id; }));
+          H.closeModal(); H.render();
           H.toast(T('{month} is published', { month: monthName(ym) }) + (told ? ' · ' + told : ''));
         }, refusedToast);
       },
-      sendupdates: function () {
-        if (!late.length) return;
-        var sent = 0, q = late; late = [];
-        q.forEach(function (x) {
-          if (x.kind === 'ask') { var cur = S.get('assignments', x.a.id); if (cur) sent += tell([cur], 'ask', true).sent; }
-          else { var snap = JSON.parse(JSON.stringify(x.a)); snap.__now = true; if (untell(snap) === 'told') sent++; }
-        });
-        H.closeModal(); H.render();
-        H.toast(sent ? TN('{n} person told in Messages', '{n} people told in Messages', sent) : T('Nobody needed telling'));
+      sendupdates: function (el) { lateSend(el.dataset.m); },
+      keepquiet: function (el) {
+        var ym = el.dataset.m;
+        lateDrop(lateList().filter(function (q) { return q.month === ym && (manager() || H.can('rosters.leaderEdit', lateTeam(q.a), ym)); }).map(function (q) { return q.id; }));
+        H.closeModal(); H.render(); H.toast(T('Kept quiet – nobody was told'));
       },
-      keepquiet: function () { late = []; H.closeModal(); H.render(); H.toast(T('Kept quiet – nobody was told')); },
       keep: function () {
         var kept = [];
         state.preview.assignments.forEach(function (a) { kept.push(S.put('assignments', { serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: a.source || 'auto', reason: a.reason })); });
@@ -1613,7 +1679,7 @@
       awayfree: function (el) { var u = H.user(); if (u) markAsks(u.id, 'free'); H.render(); H.toast(T('Thank you!')); },
       remind: function () {
         var ids = inView().map(function (s) { return s.id; });
-        var people = R.byPerson(S.find('assignments', function (a) { return a.status === 'pending'; }), S.list('services').filter(function (x) { return !R.isCancelled(x); }), { waiting: true, today: H.today(), serviceIds: ids });
+        var people = R.byPerson(S.find('assignments', function (a) { return a.status === 'pending' && !lateWaiting(a); }), S.list('services').filter(function (x) { return !R.isCancelled(x); }), { waiting: true, today: H.today(), serviceIds: ids });
         if (!people.length) { H.toast(T('Everyone on these services has replied')); return; }
         state.remind = people;
         var names = people.map(function (x) { var p = person(x.personId); return p ? H.name(p) : T('Someone'); }).sort(function (a, b) { return a.localeCompare(b); });
@@ -1623,7 +1689,7 @@
       },
       remindnow: function () {
         var people = state.remind || []; state.remind = null; H.closeModal();
-        var list = []; people.forEach(function (x) { x.ids.forEach(function (id) { var a = S.get('assignments', id); if (a && a.status === 'pending') list.push(a); }); });
+        var list = []; people.forEach(function (x) { x.ids.forEach(function (id) { var a = S.get('assignments', id); if (a && a.status === 'pending' && !lateWaiting(a)) list.push(a); }); });
         var told = toldText(tell(list, 'remind')); H.render(); H.toast(told || T('Messages are switched off (Settings → Apps)'));
       },
       group: function (el) { groupDialog(el.dataset.id ? S.get('groups', el.dataset.id) : null, el.dataset.kind); },
@@ -1780,8 +1846,26 @@
         S.put('serveOffers', o, 'Said not now: ' + H.name(person(o.personId)) + ' ' + offerText(o));
         H.closeModal(); H.render(); H.toast(T('Reply sent'));
       },
-      unskill: function (el) { S.remove('skills', el.dataset.id, 'Removed from a team'); H.render(); }
+      /** Take someone off a role: ask first, saying what happens to their coming turns. */
+      unskill: function (el) {
+        var k = S.get('skills', el.dataset.id); if (!k || !manager()) return;
+        var po = pos(k.positionId), name = H.name(person(k.personId)), turns = comingTurns(k);
+        var later = turns.filter(function (a) { return !held(a); }).length, drafts = turns.length - later;
+        H.modal(H.dialogHead(T('Take {name} off {position}?', { name: name, position: po ? po.name : '' })) + '<div class="dlg-body">' +
+          (turns.length ? '' : '<p>' + T('They won’t be rostered for it any more.') + '</p>') +
+          (drafts ? '<p>' + esc(TN('{n} turn not yet published will be cleared.', '{n} turns not yet published will be cleared.', drafts)) + '</p>' : '') +
+          (later ? '<p>' + esc(TN('{n} coming turn on the roster will be removed.', '{n} coming turns on the roster will be removed.', later)) + '</p>' +
+            '<p class="hint">' + (draftsOn() ? T('Nobody is told until you choose Send updates.') : T('If they have already been asked, they are told or the message is taken back.')) + '</p>' : '') + '</div>' +
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:unskillgo" data-id="' + esc(k.id) + '">' + T('Yes, take them off') + '</button></div>', T('Take off the team'));
+      },
+      unskillgo: function (el) {
+        var k = S.get('skills', el.dataset.id); if (!k || !manager()) return H.closeModal();
+        var said = '';
+        comingTurns(k).forEach(function (a) { var r = untell(a); said = r || said; S.remove('assignments', a.id, 'Removed from roster'); });
+        S.remove('skills', k.id, 'Removed from a team');
+        H.closeModal(); H.render(); if (said) H.toast(T('Taken off the roster') + untoldText(said, person(k.personId)));
+      }
     }, serviceActions)
   });
-  window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote };
+  window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
 })();

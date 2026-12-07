@@ -74,7 +74,7 @@ var Store = (function () {
     save(); rememberAll();
     return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -122,6 +122,34 @@ var Store = (function () {
     delete byIdCache[c]; return list(c).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
   }
   function find(c, fn) { return list(c).filter(fn); }
+  /* Roster changes made after publishing that nobody has been told about yet (js/mod-rosters.js: Send updates / Keep quiet). Kept
+   * on this device the same way as the changes waiting to send: for one sign-in and person, never on a shared or public computer
+   * (in memory only there, as when the browser has no room), and wiped at sign-out (Live outClear). Ids only, never names.
+   * Nothing is kept or shown while viewing as another role. Call with a list to save it; always returns what is kept. */
+  var LATE_KEY = 'church_hub_late:', lateHere = {};
+  function lateKey() {
+    if (!user || previewRole) return '';
+    if (!LIVE) return LATE_KEY + 'demo:' + user.id;
+    return Live.session() ? LATE_KEY + Live.session().email + ':' + user.id : '';
+  }
+  function lateOnDevice() { return !(LIVE && Live.sharedComputer()); }
+  function rosterLate(list) {
+    var k = lateKey(); if (!k) return [];
+    if (arguments.length) {
+      lateHere[k] = copy(list);
+      if (lateOnDevice()) try { if (list.length) localStorage.setItem(k, JSON.stringify(list)); else localStorage.removeItem(k); delete lateHere[k]; } catch (e) { /* no room: this page keeps it */ }
+    }
+    if (lateHere[k]) return copy(lateHere[k]);
+    if (!lateOnDevice()) return [];
+    try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; }
+  }
+  /** Forget them: for one sign-in (email), or all of them. */
+  function lateWipe(email) {
+    var start = LATE_KEY + (email ? email + ':' : '');
+    Object.keys(lateHere).forEach(function (k) { if (k.indexOf(start) === 0) delete lateHere[k]; });
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(start) === 0) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
+  }
+
   /* Petty cash: told once the database has an entry's change – saved now, or sent later from a phone's waiting list – with
    * { id, prev, next, tins: { tinId: { before, after, steps, low } } }. js/mod-petty.js sends the messages from it. */
   var pettyHooks = [];
@@ -863,6 +891,7 @@ var Store = (function () {
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
     function outClear(email) {
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
+      lateWipe(email);
       outbox = []; outTell();
     }
     function queue(path, data) {
@@ -2702,7 +2731,7 @@ var Store = (function () {
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
-    publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and

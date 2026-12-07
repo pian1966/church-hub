@@ -130,6 +130,7 @@ the whole rules change.
 - ⬜ Decline flow: ask a named person, ask the whole team, or just tell the leader; reasons go only to the leader, coordinators, Administrators and the
   church secretary (Pastors see counts)
 - ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
+- ⬜ Service dates are set under Rosters by Roster coordinators, the church secretary and Pastors only (Administrators too): `docs/architecture/handover/rostering-dates-opus.md`
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
 The detailed items below stay as the long list; tick them off as each phase lands.
 

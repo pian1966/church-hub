@@ -108,7 +108,8 @@ A session should say which tier it is running at, and stop and ask if the task's
 - Changing who sees what means changing, together: `js/access.js`, `firestore.rules`, `plan()` in `js/store.js`, the POLICY copy in `tests/fake-firebase.js`,
   and `tests/rules.test.mjs` / `tests/app/*.js`. Once merged, `.github/workflows/publish-rules.yml` tests and publishes the rules (when the church has set up
   `docs/RULES-AUTOPUBLISH.md`); until then, tell the church to re-publish them (FIREBASE-SETUP.md step 7).
-  Keep `firestore.rules` to plain keyboard characters (no curly quotes or dashes): the Firebase console rejects them.
+  Keep `firestore.rules` to plain keyboard characters (no curly quotes or dashes): the Firebase console rejects them. Put a helper function that one section uses
+  inside that section's `match` block: Firebase refuses to publish a file with too many top-level functions, which no test on GitHub's emulator shows.
 - `js/leave-core.js` is a copy of `assets/core.js` in the `leave-manager` repository (also used by its Apps Script). Change both together.
 - The robot's log is public: never print names, dates or emails.
 - Privacy (POPIA): every new piece of personal information needs a purpose, a consent or lawful basis, an access rule by role,

@@ -4,6 +4,7 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
+- ✅ **Rules publish again** (0.138.3): Firebase refused 0.138.2's rules (too many top-level functions); helpers moved into the sections that use them, nothing else changed. A volunteer's turns load also while the older rules are still live.
 - ✅ **Rostering Phase 1, rules and data** (0.138.2): draft rosters hidden from volunteers by the security rules, months (Draft, Ready, Published), team leaders per team, joining open roles, asking the whole team to take a turn, reasons for not coming kept from Pastors. No screens yet. Also fixed: Pastors without the rosters tick can save a position's tooltip.
 - ✅ **Demo mode warning banner** (0.138.1): construction-themed sticky warning banner at the top of every page in demo mode, reminding people that changes are not saved.
 - ✅ Architecture, data model, POPIA design (`ARCHITECTURE.md`, `POPIA.md`)

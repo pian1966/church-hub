@@ -126,6 +126,11 @@ for (const c of ['board', 'market']) ok(new RegExp('match /' + c + '/\\{id\\} \\
 ok(/isRole\(\['admin', 'pastor'\]\) \|\| \(meIn\(st\.get\('rosterExtra', \[\]\)\)/.test(rules) && /is\(c, \['admin', 'pastor'\]\) \|\| meIn\(c, st\.rosterExtra \|\| \[\]\)/.test(fake), 'firestore.rules and its copy: the first keepers match js/access.js');
 ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) && A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.perms[p.id + '.view'].kinds.join() === A.NOT_ATTENDEES.join()), 'never attendees, in the rules as in js/access.js');
 
+{
+  // Firebase refuses to publish rules with too many functions on the database level (178 was accepted, 215 refused on 7 Dec 2026); the emulator doesn't notice
+  const top = (rules.match(/^ {4}function \w+/gm) || []).length;
+  ok(top > 50 && top <= 150, 'firestore.rules: at most 150 functions on the top level (' + top + ') – put a helper used by one section inside its match block');
+}
 console.log('Team leaders');
 {
   const sound = { id: 'sound', leaderIds: ['kavi'], rosteredBy: 'leaders' }, wel = { id: 'wel', leaderIds: ['anja'] }, all = [sound, wel], kavi = { kind: 'partner', ids: ['kavi'] }, anja = { kind: 'partner', ids: ['anja'] };

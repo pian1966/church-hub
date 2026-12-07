@@ -28,6 +28,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helpers used by one section stand inside that section (match block), not here: Firebase refuses to publish a file with too
+    // many functions on this level (it took 178 and refused 215), and only says so when publishing - the emulator doesn't.
+    // tests/access.test.js counts them.
     // ---------- who is asking ----------
     // A member signed in with their number and PIN (no email address of their own): see the top of this file. Their access
     // entry is roles/{that made-up address}, so everyone is looked up the same way, in as few steps as possible.
@@ -368,8 +371,6 @@ service cloud.firestore {
     // request. Only after anyone(), which checks the sign-in itself.
     function weAreIn(list) { return list.removeAll(['']).hasAny(myIds()); }
     function anyTeamLeader() { return anyone() && weAreIn(allLeaders()); }
-    function ledAfter(id) { return existsAfter(rosterRef('leaders')) ? getAfter(rosterRef('leaders')).data.by.get(id, '') : ''; }
-    function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
     function teamData(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
     function positionData(id) { return get(/databases/$(database)/documents/positions/$(id)).data; }
     // Leads this team (id is never ''), and may make its roster: only while the team is set to "Team leaders". Only after anyone().
@@ -379,33 +380,32 @@ service cloud.firestore {
       return t.get('rosteredBy', 'office') == 'leaders' && weAreIn(t.get('leaderIds', []));
     }
     match /rosterConfig/{doc} {
+      function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
+      function okRosterMain(d, was) {
+        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'createdAt', 'updatedAt'])
+          && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
+          && (d.get('draftsOn', false) == was || (admin() && d.draftsOn == true));
+      }
       allow read: if anyone();
       allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? false : resource.data.get('draftsOn', false)))
         || (doc == 'leaders' && appoints() && request.resource.data.keys().hasOnly(['by']) && request.resource.data.by is map
             && request.resource.data.by.values().join(' ').size() <= 20000);
     }
-    function okRosterMain(d, was) {
-      return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'createdAt', 'updatedAt'])
-        && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
-        && (d.get('draftsOn', false) == was || (admin() && d.draftsOn == true));
-    }
     // A month of the roster (id 2027-01): Draft, Ready, Published. No record = published. Only the roster team changes its state;
     // a leader may only mark their own team ready (or draft again) - lastTeam says which team the change is about. Never deleted.
-    function periodRef(ym) { return /databases/$(database)/documents/rosterPeriods/$(ym); }
-    function periodState(ym) { return exists(periodRef(ym)) ? get(periodRef(ym)).data.state : 'published'; }
-    function okPeriod(ym, d) {
-      return ym.matches('^20[0-9][0-9]-(0[1-9]|1[0-2])$')
-        && d.keys().hasOnly(['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
-        && d.state in ['draft', 'ready', 'published'] && d.get('teams', {}) is map
-        && (d.state == 'published' || draftsOn());
-    }
-    function marksOwnTeam(was, now) {
-      return onlyChanges(['teams', 'lastTeam', 'updatedAt']) && was.state in ['draft', 'ready']
-        && now.get('lastTeam', '') is string && now.get('lastTeam', '') != ''
-        && now.teams.diff(was.get('teams', {})).affectedKeys().hasOnly([now.lastTeam])
-        && now.teams.get(now.lastTeam, '') in ['draft', 'ready'] && rostersTeam(now.lastTeam);
-    }
     match /rosterPeriods/{ym} {
+      function okPeriod(ym, d) {
+        return ym.matches('^20[0-9][0-9]-(0[1-9]|1[0-2])$')
+          && d.keys().hasOnly(['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
+          && d.state in ['draft', 'ready', 'published'] && d.get('teams', {}) is map
+          && (d.state == 'published' || draftsOn());
+      }
+      function marksOwnTeam(was, now) {
+        return onlyChanges(['teams', 'lastTeam', 'updatedAt']) && was.state in ['draft', 'ready']
+          && now.get('lastTeam', '') is string && now.get('lastTeam', '') != ''
+          && now.teams.diff(was.get('teams', {})).affectedKeys().hasOnly([now.lastTeam])
+          && now.teams.get(now.lastTeam, '') in ['draft', 'ready'] && rostersTeam(now.lastTeam);
+      }
       allow read: if anyone();
       allow create: if rosterer() && okPeriod(ym, request.resource.data);
       allow update: if (rosterer() && okPeriod(ym, request.resource.data)) || (anyone() && marksOwnTeam(resource.data, request.resource.data));
@@ -417,13 +417,14 @@ service cloud.firestore {
       allow read: if rosterer() || (anyone() && resource != null && rostersTeam(id));
       allow write: if rosterer();
     }
-    // Who leads a team (leaderIds) and who makes its roster (rosteredBy: office or leaders): Administrators, Pastors and Roster
-    // coordinators. A change of leaders comes with rosterConfig/leaders in the same write.
-    function okTeam(id, d, was) {
-      return d.get('rosteredBy', 'office') in ['office', 'leaders'] && d.get('leaderIds', []) is list && d.get('leaderIds', []).size() <= 20
-        && (d.get('leaderIds', []) == was || ledAfter(id) == d.get('leaderIds', []).join(' '));
-    }
     match /teams/{id} {
+      function ledAfter(id) { return existsAfter(rosterRef('leaders')) ? getAfter(rosterRef('leaders')).data.by.get(id, '') : ''; }
+      // Who leads a team (leaderIds) and who makes its roster (rosteredBy: office or leaders): Administrators, Pastors and Roster
+      // coordinators. A change of leaders comes with rosterConfig/leaders in the same write.
+      function okTeam(id, d, was) {
+        return d.get('rosteredBy', 'office') in ['office', 'leaders'] && d.get('leaderIds', []) is list && d.get('leaderIds', []).size() <= 20
+          && (d.get('leaderIds', []) == was || ledAfter(id) == d.get('leaderIds', []).join(' '));
+      }
       allow read: if anyone();
       allow create: if rosterer() && okAt() && okTeam(id, request.resource.data, []);
       allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'updatedAt'])))
@@ -441,69 +442,71 @@ service cloud.firestore {
     }
     match /services/{id} { allow read: if anyone(); allow create, update: if rosterer() && okAt(); allow delete: if rosterer(); }
     match /skills/{id} {
+      // Joining a team: yourself, when the role is open; or someone a leader of that team says yes to
+      function joinsTeam(d) {
+        let pos = positionData(d.positionId);
+        return d.keys().hasOnly(['personId', 'positionId', 'frequency', 'times', 'trainee', 'createdAt', 'updatedAt', '_at'])
+          && d.personId is string && d.personId != '' && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
+          && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || leadsTeam(pos.teamId));
+      }
       allow read: if staff() || mine(resource.data.personId);
       allow create: if okAt() && (rosterer() || (anyone() && joinsTeam(request.resource.data)));
       allow update: if rosterer() && okAt();
       allow delete: if rosterer();
     }
-    // Joining a team: yourself, when the role is open; or someone a leader of that team says yes to
-    function joinsTeam(d) {
-      let pos = positionData(d.positionId);
-      return d.keys().hasOnly(['personId', 'positionId', 'frequency', 'times', 'trainee', 'createdAt', 'updatedAt', '_at'])
-        && d.personId is string && d.personId != '' && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
-        && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || leadsTeam(pos.teamId));
-    }
     // Members can accept or decline their own turns, nothing else (declinedAt: when they said no, for counting late ones; the
     // reason is never kept on a turn) - and someone asked to take another's place (serveSwaps, same id) may take that turn
     // over: it becomes theirs, accepted. toIds: the whole team was asked, and the first to say yes gets it.
     function swapPath(id) { return /databases/$(database)/documents/serveSwaps/$(id); }
-    function takesOver(id, was, now) {
-      let s = get(swapPath(id)).data;
-      return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
-        && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
-        && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']);   // createdAt: a turn saved before it was noted
-    }
     // A turn is a draft or published; one with no state (from before drafts) counts as published
     function shownTurn(d) { return d.get('state', 'published') == 'published'; }
-    function okTurnState(d) { return draftsOn() ? d.get('state', '') in ['draft', 'published'] : shownTurn(d); }
-    // A team's leader makes its roster: only their own team, only while it is set to "Team leaders". The turn's team and month
-    // must be the role's and the service's own. Drafts until the month is published; after that only if the church allows it.
-    function leaderTurn(d) {
-      let st = periodState(d.periodId);
-      return rostersTeam(d.teamId) && positionData(d.positionId).teamId == d.teamId
-        && get(/databases/$(database)/documents/services/$(d.serviceId)).data.date[0:7] == d.periodId
-        && (st == 'published' ? d.state == 'published' && rosterSwitch('allowLeaderPostPublishEdits') : d.state == 'draft' && d.status == 'pending');
-    }
-    function seesTurn(d) {
-      return mine(d.personId) || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true);
-    }
-    // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
-    function changesTurn(id, was, now) {
-      return rosterer() ? okTurnState(now)
-        : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
-          || (hasTeam(was) && leaderChanges(was, now))
-          || (exists(swapPath(id)) && takesOver(id, was, now)));
-    }
-    function answersTurn(was, now) {
-      return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
-        && now.get('declinedAt', '') is string && now.get('declinedAt', '').size() <= 40;
-    }
-    // A leader changes who serves (or the state of their answer), never which role or service the turn is for
-    function leaderChanges(was, now) {
-      return rostersTeam(was.teamId) && okLeaderTurn(now)
-        && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
-        && (now.state == 'published' || now.status == 'pending') && leaderTurn(was);
-    }
-    function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
-    function okLeaderTurn(d) {
-      return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'createdAt', 'updatedAt', '_at'])
-        && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
-        && d.get('reason', '') is string && d.get('reason', '').size() <= 300;
-    }
     // Everyone who may see Church Partners' names may read who is serving where (so a volunteer can print the whole
     // roster), unless the church switched that off (settings crewView, as for crews); the names themselves come from
     // names/. No contact details are in an assignment.
     match /assignments/{id} {
+      function periodRef(ym) { return /databases/$(database)/documents/rosterPeriods/$(ym); }
+      function periodState(ym) { return exists(periodRef(ym)) ? get(periodRef(ym)).data.state : 'published'; }
+      function takesOver(id, was, now) {
+        let s = get(swapPath(id)).data;
+        return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
+          && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
+          && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']);   // createdAt: a turn saved before it was noted
+      }
+      function okTurnState(d) { return draftsOn() ? d.get('state', '') in ['draft', 'published'] : shownTurn(d); }
+      // A team's leader makes its roster: only their own team, only while it is set to "Team leaders". The turn's team and month
+      // must be the role's and the service's own. Drafts until the month is published; after that only if the church allows it.
+      function leaderTurn(d) {
+        let st = periodState(d.periodId);
+        return rostersTeam(d.teamId) && positionData(d.positionId).teamId == d.teamId
+          && get(/databases/$(database)/documents/services/$(d.serviceId)).data.date[0:7] == d.periodId
+          && (st == 'published' ? d.state == 'published' && rosterSwitch('allowLeaderPostPublishEdits') : d.state == 'draft' && d.status == 'pending');
+      }
+      function seesTurn(d) {
+        return mine(d.personId) || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true);
+      }
+      // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
+      function changesTurn(id, was, now) {
+        return rosterer() ? okTurnState(now)
+          : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
+            || (hasTeam(was) && leaderChanges(was, now))
+            || (exists(swapPath(id)) && takesOver(id, was, now)));
+      }
+      function answersTurn(was, now) {
+        return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
+          && now.get('declinedAt', '') is string && now.get('declinedAt', '').size() <= 40;
+      }
+      // A leader changes who serves (or the state of their answer), never which role or service the turn is for
+      function leaderChanges(was, now) {
+        return rostersTeam(was.teamId) && okLeaderTurn(now)
+          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
+          && (now.state == 'published' || now.status == 'pending') && leaderTurn(was);
+      }
+      function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
+      function okLeaderTurn(d) {
+        return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'createdAt', 'updatedAt', '_at'])
+          && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
+          && d.get('reason', '') is string && d.get('reason', '').size() <= 300;
+      }
       // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else must ask
       // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
       // nobody asked about counts as missing - so a list needs state itself, never a default (which would let drafts through).
@@ -518,32 +521,32 @@ service cloud.firestore {
     // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
     // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
     match /serveSwaps/{id} {
+      // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it
+      function asksCover(id, d) {
+        let turn = turnData(id);
+        let team = d.get('toIds', []);
+        return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
+          && d.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
+      }
+      // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
+      // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).
+      function answersAsk(id, was, now) {
+        let ids = myIds();
+        return was.status == 'asked' && (was.get('toIds', []).size() == 0
+          ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && now.status in ['taken', 'declined']
+          : weAreIn(was.toIds)
+            && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+                && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
+              || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
+                && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
+      }
       allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))));
       allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data));
       allow update: if anyone() && (rosterer() || answersAsk(id, resource.data, request.resource.data)
         || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data)));
       allow delete: if rosterer() || mine(resource.data.fromId);
-    }
-    // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it
-    function asksCover(id, d) {
-      let turn = turnData(id);
-      let team = d.get('toIds', []);
-      return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
-        && d.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-        && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
-        && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
-    }
-    // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
-    // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).
-    function answersAsk(id, was, now) {
-      let ids = myIds();
-      return was.status == 'asked' && (was.get('toIds', []).size() == 0
-        ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && now.status in ['taken', 'declined']
-        : weAreIn(was.toIds)
-          && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
-              && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
-            || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
-              && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
     }
     // Who's serving at each service (id = the service's id): names and positions only, published turns only,
     // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).
@@ -616,163 +619,195 @@ service cloud.firestore {
         allow delete: if isRole(['admin', 'pastor']) || mine(pid) || leadsCare(gid);
       }
     }
-    // Messages inside the app (js/messages.js). A message lists the people it went to (to), worked out when it was sent.
-    // Administrators and Pastors send to anyone (a group, or people they tick: kind people); a care group's carers (or a life group's leaders: kind life) to
-    // their group, a message group's leaders to theirs and anyone on a leadership group (kind leaders) to that group - all of
-    // it, or only some of its people (to is checked).
-    // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
-    // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
-    // The sender, Administrators and Pastors may delete it.
-    function msgGroupRef(gid) { return /databases/$(database)/documents/msgGroups/$(gid); }
     function manager() { return isRole(['admin', 'pastor']); }
-    function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
     // A direct message (kind direct) goes to one person: a reply goes back to the sender of a message that came to you
     // (replyTo); a new one to a minister (a Pastor) or to a leader of a Midweek Group you are in (groupId). Attendees
     // write only with Settings' "write" and reply only with "reply" (or to a minister, when they may write).
     function careOf(gid) { return get(careRef(gid)).data; }
-    function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
-    function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
-    // The message being answered came to this sign-in, from the person the reply goes to
-    function repliesTo(rt, to0) { return exists(msgRef(rt)) && get(msgRef(rt)).data.get('fromId', '') == to0 && meIn(get(msgRef(rt)).data.get('to', [])); }
-    // A leader of a Midweek Group (life group) this sign-in is in
-    function lifeLeader(gid, pid) {
-      let g = careOf(gid);
-      return g.get('type', '') == 'life' && pid in g.get('leaderIds', []) && meIn(g.get('memberIds', []));
-    }
-    // What attendees may do is read once per check (Firestore allows only so many steps)
-    function directOk(m, to0) {
-      let att = attendee();
-      let on = att ? churchSettings().get('attendeeCan', ['names', 'write']) : ['write', 'reply'];
-      let rt = m.get('replyTo', '');
-      let gid = m.get('groupId', '');
-      return !isMe(to0) && (rt != ''
-        ? repliesTo(rt, to0) && ('reply' in on || ('write' in on && minister(to0)))
-        : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
-    }
-    function mayDirect(m) { return m.kind == 'direct' && m.to.size() == 1 && directOk(m, m.to[0]); }
-    // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
-    // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
-    function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
-    function aboutItem(m, mine) {
-      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
-        && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
-        && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
-    }
-    function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
-    // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
-    // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
-    // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
-    // Taking someone's place: the one who asks writes to the one asked, and the answer goes back (the turn's swap says who)
-    function swapNote(m) {
-      let s = get(swapPath(m.turns[0])).data;
-      let ids = myIds();
-      return (m.to.size() == 1 && ((s.fromId in ids && m.to[0] == s.toId) || (s.toId != '' && s.toId in ids && m.to[0] == s.fromId)))
-        || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])));
-    }
     function turnData(id) { return get(/databases/$(database)/documents/assignments/$(id)).data; }
-    // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
-    function hearsTurn(id) {
-      let tid = turnData(id).get('teamId', '');   // none, or a team that is gone: the roster team only
-      return churchSettings().get('rosterTeam', []).concat(tid != '' && exists(/databases/$(database)/documents/teams/$(tid)) ? teamData(tid).get('leaderIds', []) : []);
-    }
-    // Messages to and from team leaders, one person at a time (joined: to the leaders). turns[0] says what it is about.
-    //   ask, off - a leader tells someone about a late change to their own team's published roster (if the church allows that);
-    //              "off" is sent before the turn is taken away
-    //   lead     - to another team's leader, or the roster team, about someone both want to roster
-    //   welcome  - to someone new on the leader's team (turns = the skill); offer - the answer to their offer (turns = the offer)
-    //   joined   - someone who joined an open role tells its leaders and the roster team (turns = their skill)
-    function leaderNote(m, k) {
-      let id = m.turns[0];
-      return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1 && leaderTells(turnData(id), m.to[0])
-        : (k == 'lead' ? m.to.size() == 1 && (rosterer() || anyTeamLeader()) && m.to[0] in allLeaders().concat(churchSettings().get('rosterTeam', []))
-        : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(/databases/$(database)/documents/serveOffers/$(id)).data, m.to[0])
-        : (k in ['welcome', 'joined'] && skillNote(m, k, get(/databases/$(database)/documents/skills/$(id)).data))));
-    }
-    function leaderTells(t, to0) { return t.personId == to0 && shownTurn(t) && t.get('teamId', '') != '' && rostersTeam(t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
-    function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
-    function skillNote(m, k, s) {
-      let tid = positionData(s.positionId).teamId;
-      return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
-        : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
-    }
-    // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
-    function mayRosterNote(m) {
-      let k = m.get('roster', '');
-      let tn = m.get('turns', []);
-      return tn is list && tn.size() > 0 && tn.size() <= 100
-        && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0]))
-            && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
-        : (k == 'cover' ? swapNote(m)
-        : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k)
-        : (k in ['remind', 'awayask', 'cancelled', 'back'] ? rosterer() : leaderNote(m, k)))));
-    }
-    function mayWriteTo(m) {
-      return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
-        || manager()
-        || mayDirect(m)
-        || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
-        || (m.kind == 'group' && meIn(get(msgGroupRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(msgGroupRef(m.groupId)).data.get('memberIds', []).concat(get(msgGroupRef(m.groupId)).data.get('leaderIds', []))))
-        || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
-    }
-    // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request)
-    // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
-    // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
-    function studyNote(m) {
-      let g = careOf(m.groupId);
-      return m.kind == 'life' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
-        && (manager() || postsLife(g)) && m.to.hasOnly(g.get('memberIds', []));
-    }
-    // Events (js/events.js): a reminder (about remind) goes from a person to their own inbox, about an event they can see;
-    // a message to everyone coming (about event) is from the event's organisers
-    function eventNote(m) {
-      return m.kind == 'event' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
-        && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
-          || (m.about == 'event' && organises()));
-    }
-    // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
-    // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
-    function maySendTo(m, id, about, mine) {
-      return m.kind == 'roster' ? mayRosterNote(m)
-        : (m.kind == 'event' ? eventNote(m)
-        : (about == 'petty' ? pettyNote(m, id)
-        : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m)))));
-    }
-    // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
-    // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
-    // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
-    function namedAs(n, p) {
-      let l = p.get('lastName', '');
-      return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
-    }
-    function okMessage(d, id) {
-      let kind = d.kind;
-      let about = d.get('about', '');
-      let to = d.to;
-      let mine = myIds();
-      let from = d.get('fromName', '');
-      let reply = d.get('replyTo', '');
-      let title = d.get('title', '');
-      let aud = d.get('audience', '');
-      let got = d.get('deliveredBy', []);
-      return d.fromId != '' && d.fromId in mine
-        && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-        && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
-          || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
-        && d.get('showFrom', 0) is int
-        && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
-        && reply is string && reply.size() <= 100
-        && d.get('some', false) is bool
-        && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
-        && title is string && title.size() <= 120
-        && from is string && from.size() <= 120
-        && aud is string && aud.size() <= 120
-        && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
-        && got is list && got.hasOnly(mine)
-        && d.readBy is list && d.readBy.hasOnly(mine)
-        && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
-        && maySendTo(d, id, about, mine);
-    }
     match /messages/{id} {
+      // Messages inside the app (js/messages.js). A message lists the people it went to (to), worked out when it was sent.
+      // Administrators and Pastors send to anyone (a group, or people they tick: kind people); a care group's carers (or a life group's leaders: kind life) to
+      // their group, a message group's leaders to theirs and anyone on a leadership group (kind leaders) to that group - all of
+      // it, or only some of its people (to is checked).
+      // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
+      // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
+      // The sender, Administrators and Pastors may delete it.
+      function msgGroupRef(gid) { return /databases/$(database)/documents/msgGroups/$(gid); }
+      function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
+      function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
+      function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
+      // The message being answered came to this sign-in, from the person the reply goes to
+      function repliesTo(rt, to0) { return exists(msgRef(rt)) && get(msgRef(rt)).data.get('fromId', '') == to0 && meIn(get(msgRef(rt)).data.get('to', [])); }
+      // A leader of a Midweek Group (life group) this sign-in is in
+      function lifeLeader(gid, pid) {
+        let g = careOf(gid);
+        return g.get('type', '') == 'life' && pid in g.get('leaderIds', []) && meIn(g.get('memberIds', []));
+      }
+      // What attendees may do is read once per check (Firestore allows only so many steps)
+      function directOk(m, to0) {
+        let att = attendee();
+        let on = att ? churchSettings().get('attendeeCan', ['names', 'write']) : ['write', 'reply'];
+        let rt = m.get('replyTo', '');
+        let gid = m.get('groupId', '');
+        return !isMe(to0) && (rt != ''
+          ? repliesTo(rt, to0) && ('reply' in on || ('write' in on && minister(to0)))
+          : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
+      }
+      function mayDirect(m) { return m.kind == 'direct' && m.to.size() == 1 && directOk(m, m.to[0]); }
+      // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
+      // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
+      function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
+      function aboutItem(m, mine) {
+        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
+          && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
+          && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
+      }
+      function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
+      // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
+      // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
+      // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
+      // Taking someone's place: the one who asks writes to the one asked, and the answer goes back (the turn's swap says who)
+      function swapNote(m) {
+        let s = get(swapPath(m.turns[0])).data;
+        let ids = myIds();
+        return (m.to.size() == 1 && ((s.fromId in ids && m.to[0] == s.toId) || (s.toId != '' && s.toId in ids && m.to[0] == s.fromId)))
+          || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])));
+      }
+      // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
+      function hearsTurn(id) {
+        let tid = turnData(id).get('teamId', '');   // none, or a team that is gone: the roster team only
+        return churchSettings().get('rosterTeam', []).concat(tid != '' && exists(/databases/$(database)/documents/teams/$(tid)) ? teamData(tid).get('leaderIds', []) : []);
+      }
+      // Messages to and from team leaders, one person at a time (joined: to the leaders). turns[0] says what it is about.
+      //   ask, off - a leader tells someone about a late change to their own team's published roster (if the church allows that);
+      //              "off" is sent before the turn is taken away
+      //   lead     - to another team's leader, or the roster team, about someone both want to roster
+      //   welcome  - to someone new on the leader's team (turns = the skill); offer - the answer to their offer (turns = the offer)
+      //   joined   - someone who joined an open role tells its leaders and the roster team (turns = their skill)
+      function leaderNote(m, k) {
+        let id = m.turns[0];
+        return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1 && leaderTells(turnData(id), m.to[0])
+          : (k == 'lead' ? m.to.size() == 1 && (rosterer() || anyTeamLeader()) && m.to[0] in allLeaders().concat(churchSettings().get('rosterTeam', []))
+          : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(/databases/$(database)/documents/serveOffers/$(id)).data, m.to[0])
+          : (k in ['welcome', 'joined'] && skillNote(m, k, get(/databases/$(database)/documents/skills/$(id)).data))));
+      }
+      function leaderTells(t, to0) { return t.personId == to0 && shownTurn(t) && t.get('teamId', '') != '' && rostersTeam(t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
+      function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
+      function skillNote(m, k, s) {
+        let tid = positionData(s.positionId).teamId;
+        return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
+          : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
+      }
+      // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
+      function mayRosterNote(m) {
+        let k = m.get('roster', '');
+        let tn = m.get('turns', []);
+        return tn is list && tn.size() > 0 && tn.size() <= 100
+          && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0]))
+              && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
+          : (k == 'cover' ? swapNote(m)
+          : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k)
+          : (k in ['remind', 'awayask', 'cancelled', 'back'] ? rosterer() : leaderNote(m, k)))));
+      }
+      function mayWriteTo(m) {
+        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
+          || manager()
+          || mayDirect(m)
+          || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
+          || (m.kind == 'group' && meIn(get(msgGroupRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(msgGroupRef(m.groupId)).data.get('memberIds', []).concat(get(msgGroupRef(m.groupId)).data.get('leaderIds', []))))
+          || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
+      }
+      // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request)
+      // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
+      // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
+      function studyNote(m) {
+        let g = careOf(m.groupId);
+        return m.kind == 'life' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
+          && (manager() || postsLife(g)) && m.to.hasOnly(g.get('memberIds', []));
+      }
+      // Events (js/events.js): a reminder (about remind) goes from a person to their own inbox, about an event they can see;
+      // a message to everyone coming (about event) is from the event's organisers
+      function eventNote(m) {
+        return m.kind == 'event' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
+          && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
+            || (m.about == 'event' && organises()));
+      }
+      // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
+      // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
+      function maySendTo(m, id, about, mine) {
+        return m.kind == 'roster' ? mayRosterNote(m)
+          : (m.kind == 'event' ? eventNote(m)
+          : (about == 'petty' ? pettyNote(m, id)
+          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m)))));
+      }
+      // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
+      // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
+      // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
+      function namedAs(n, p) {
+        let l = p.get('lastName', '');
+        return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
+      }
+      function okMessage(d, id) {
+        let kind = d.kind;
+        let about = d.get('about', '');
+        let to = d.to;
+        let mine = myIds();
+        let from = d.get('fromName', '');
+        let reply = d.get('replyTo', '');
+        let title = d.get('title', '');
+        let aud = d.get('audience', '');
+        let got = d.get('deliveredBy', []);
+        return d.fromId != '' && d.fromId in mine
+          && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
+            || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
+          && d.get('showFrom', 0) is int
+          && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event']
+          && reply is string && reply.size() <= 100
+          && d.get('some', false) is bool
+          && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
+          && title is string && title.size() <= 120
+          && from is string && from.size() <= 120
+          && aud is string && aud.size() <= 120
+          && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
+          && got is list && got.hasOnly(mine)
+          && d.readBy is list && d.readBy.hasOnly(mine)
+          && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
+          && maySendTo(d, id, about, mine);
+      }
+      // Messages about petty cash (js/petty.js notices; about petty, petty: what it says, aboutId: the entry - or the tin, for a low
+      // tin). Each goes to one person, and its id is made from what it is about, the note and that person (a spend sent back and sent
+      // again adds its round: the digits of when it was sent back), so the same message can't be written twice. Who may be told:
+      //  waiting  - from the spender, while it waits, to a Keeper or an Administrator (not the spender)
+      //  transfer - from whoever recorded it, while it waits, to a Keeper or an Administrator
+      //  second   - from the first approver, over the level, to an Administrator or Council member (neither spender nor first approver)
+      //  approved, back, paid - to the spender (or recorder), from an approver / an approver / whoever paid it back
+      //  low      - the tin is below its low mark: from someone who uses or sees the tin, to a Keeper or an Administrator, once per step
+      function pettyAdminPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'admin'; }
+      function pettyToBoss(pid) { return pettyKeeperOf(pid) || pettyAdminPerson(pid); }
+      function pettyRound(e) { return e.get('backNote', '') == '' ? '' : '_' + string(e.get('decidedAt', '')).replace('[^0-9]', ''); }
+      function pettyNote(m, id) {
+        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && !isMe(m.to[0])
+          && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && m.get('aboutId', '').size() <= 60
+          && (m.get('petty', '') == 'low' ? pettyLowNote(m, id, m.to[0]) : pettyEntryNote(m, id, m.get('petty', ''), m.to[0]));
+      }
+      function pettyLowNote(m, id, to0) {
+        let t = get(pettyRef('pettyTins', m.aboutId)).data;
+        return id == 'petty_' + m.aboutId + '_low' + string(t.steps) + '_' + to0
+          && t.get('low', 0) > 0 && t.cash < t.get('low', 0) && (meIn(t.users) || pettySeesAllOf(me())) && pettyToBoss(to0);
+      }
+      function pettyEntryNote(m, id, n, to0) {
+        let e = get(pettyRef('pettyEntries', m.aboutId)).data;
+        return id == 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0 && (
+          (n == 'waiting' && e.type == 'spend' && e.status == 'waiting' && isMe(e.by) && to0 != e.by && pettyToBoss(to0))
+          || (n == 'transfer' && e.type == 'transfer' && e.status == 'waiting' && isMe(e.by) && pettyToBoss(to0))
+          || (n == 'second' && e.status == 'waiting' && isMe(e.get('keeperOk', '')) && e.get('secondOk', '') == '' && e.amount > pettyLevel()
+            && to0 != e.by && to0 != e.get('keeperOk', '') && (pettyAdminPerson(to0) || pettyCouncilPerson(to0)))
+          || (n == 'approved' && e.status in ['approved', 'reimbursed'] && to0 == e.by && (isMe(e.get('keeperOk', '')) || isMe(e.get('secondOk', ''))))
+          || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
+          || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
+      }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
       allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow update: if stampOnly();
@@ -789,14 +824,14 @@ service cloud.firestore {
     // message because Administrators and Pastors can open every message, and Pastors see only counts (decided 7 Dec 2026): read by
     // the people that message went to, the person themselves and Administrators. Deleted with the message, and after 90 days.
     match /declineNotes/{id} {
+      function okDeclineNote(d, m) {
+        return d.keys().hasOnly(['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(d.fromId)
+          && m.kind == 'roster' && m.roster == 'declined' && m.fromId == d.fromId && m.to == d.to
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 300 && d.createdAt is string && d.createdAt.size() <= 40;
+      }
       allow read: if admin() || (anyone() && (meIn(resource.data.to) || isMe(resource.data.fromId)));
       allow create: if anyone() && okDeclineNote(request.resource.data, getAfter(/databases/$(database)/documents/messages/$(id)).data);
       allow delete: if manager() || (anyone() && (meIn(resource.data.to) || isMe(resource.data.fromId)));
-    }
-    function okDeclineNote(d, m) {
-      return d.keys().hasOnly(['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(d.fromId)
-        && m.kind == 'roster' && m.roster == 'declined' && m.fromId == d.fromId && m.to == d.to
-        && d.text is string && d.text.size() > 0 && d.text.size() <= 300 && d.createdAt is string && d.createdAt.size() <= 40;
     }
     // Midweek Groups online (js/studies.js): this week's meeting and notes links. Posted by the group's leaders and co-leaders
     // (and Administrators and Pastors); read by the group's members when it was posted (to) - or by anyone signed in when the
@@ -1399,284 +1434,243 @@ service cloud.firestore {
     // Council: the person themselves, not someone sharing their sign-in (rules review P2, 2 Dec 2026)
     function pettySeesAllOf(m) { return pettyBossOf(m) || pettyCouncilPerson(m); }
     function pettyLevel() { return churchSettings().get('pettyLevel', 50000); }
-    function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
-    function okTin(d) {
-      return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
-        && d.get('closedTo', '') is string
-        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
-        && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
-        && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('low', 0) >= 0 && d.get('selfApprove', false) is bool && d.active is bool
-        && d.get('colour', '') is string && d.get('colour', '').size() <= 20 && d.cash is int && d.steps is int;
-    }
-    // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
-    function pettyCashMove(id) {
-      let d = request.resource.data;
-      let e = getAfter(pettyRef('pettyEntries', d.get('lastEntry', ''))).data;
-      return onlyChanges(['cash', 'steps', 'lastEntry', 'updatedAt']) && d.cash is int && d.steps == resource.data.steps + 1
-        && ((e.tin == id && e.step == d.steps) || (e.type == 'transfer' && e.toTin == id && e.toStep == d.steps));
-    }
-    // Keepers and Administrators change the tin itself (never its total); only Administrators and the Rector its own-spend switch
-    function pettyTinEdit(m) {
-      let d = request.resource.data;
-      let b = resource.data;
-      return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '') && d.get('closedTo', '') == b.get('closedTo', '')
-          && (d.get('selfApprove', null) == b.get('selfApprove', null) || admin() || rector()))
-        || (rector() && onlyChanges(['selfApprove', 'updatedAt']));
-    }
-    // Closing a month: closedTo moves on (never back) only with that month's record, made in the same write, by a Keeper
-    function pettyCloses(id, m) {
-      let mo = request.resource.data.get('closedTo', '');
-      return onlyChanges(['closedTo', 'updatedAt']) && mo is string && mo > resource.data.get('closedTo', '') && pettyKeeperOf(m)
-        && existsAfter(pettyRef('pettyMonths', id + '_' + mo)) && !exists(pettyRef('pettyMonths', id + '_' + mo));
-    }
-    // Messages about petty cash (js/petty.js notices; about petty, petty: what it says, aboutId: the entry - or the tin, for a low
-    // tin). Each goes to one person, and its id is made from what it is about, the note and that person (a spend sent back and sent
-    // again adds its round: the digits of when it was sent back), so the same message can't be written twice. Who may be told:
-    //  waiting  - from the spender, while it waits, to a Keeper or an Administrator (not the spender)
-    //  transfer - from whoever recorded it, while it waits, to a Keeper or an Administrator
-    //  second   - from the first approver, over the level, to an Administrator or Council member (neither spender nor first approver)
-    //  approved, back, paid - to the spender (or recorder), from an approver / an approver / whoever paid it back
-    //  low      - the tin is below its low mark: from someone who uses or sees the tin, to a Keeper or an Administrator, once per step
-    function pettyAdminPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'admin'; }
     function pettyCouncilPerson(pid) { return exists(/databases/$(database)/documents/archivePreviewMembers/$(pid)); }
-    function pettyToBoss(pid) { return pettyKeeperOf(pid) || pettyAdminPerson(pid); }
-    function pettyRound(e) { return e.get('backNote', '') == '' ? '' : '_' + string(e.get('decidedAt', '')).replace('[^0-9]', ''); }
-    function pettyNote(m, id) {
-      return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && !isMe(m.to[0])
-        && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && m.get('aboutId', '').size() <= 60
-        && (m.get('petty', '') == 'low' ? pettyLowNote(m, id, m.to[0]) : pettyEntryNote(m, id, m.get('petty', ''), m.to[0]));
-    }
-    function pettyLowNote(m, id, to0) {
-      let t = get(pettyRef('pettyTins', m.aboutId)).data;
-      return id == 'petty_' + m.aboutId + '_low' + string(t.steps) + '_' + to0
-        && t.get('low', 0) > 0 && t.cash < t.get('low', 0) && (meIn(t.users) || pettySeesAllOf(me())) && pettyToBoss(to0);
-    }
-    function pettyEntryNote(m, id, n, to0) {
-      let e = get(pettyRef('pettyEntries', m.aboutId)).data;
-      return id == 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0 && (
-        (n == 'waiting' && e.type == 'spend' && e.status == 'waiting' && isMe(e.by) && to0 != e.by && pettyToBoss(to0))
-        || (n == 'transfer' && e.type == 'transfer' && e.status == 'waiting' && isMe(e.by) && pettyToBoss(to0))
-        || (n == 'second' && e.status == 'waiting' && isMe(e.get('keeperOk', '')) && e.get('secondOk', '') == '' && e.amount > pettyLevel()
-          && to0 != e.by && to0 != e.get('keeperOk', '') && (pettyAdminPerson(to0) || pettyCouncilPerson(to0)))
-        || (n == 'approved' && e.status in ['approved', 'reimbursed'] && to0 == e.by && (isMe(e.get('keeperOk', '')) || isMe(e.get('secondOk', ''))))
-        || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
-        || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
-    }
     match /pettyTins/{id} {
+      function okTin(d) {
+        return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+          && d.get('closedTo', '') is string
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
+          && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('low', 0) >= 0 && d.get('selfApprove', false) is bool && d.active is bool
+          && d.get('colour', '') is string && d.get('colour', '').size() <= 20 && d.cash is int && d.steps is int;
+      }
+      // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
+      function pettyCashMove(id) {
+        let d = request.resource.data;
+        let e = getAfter(pettyRef('pettyEntries', d.get('lastEntry', ''))).data;
+        return onlyChanges(['cash', 'steps', 'lastEntry', 'updatedAt']) && d.cash is int && d.steps == resource.data.steps + 1
+          && ((e.tin == id && e.step == d.steps) || (e.type == 'transfer' && e.toTin == id && e.toStep == d.steps));
+      }
+      // Keepers and Administrators change the tin itself (never its total); only Administrators and the Rector its own-spend switch
+      function pettyTinEdit(m) {
+        let d = request.resource.data;
+        let b = resource.data;
+        return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '') && d.get('closedTo', '') == b.get('closedTo', '')
+            && (d.get('selfApprove', null) == b.get('selfApprove', null) || admin() || rector()))
+          || (rector() && onlyChanges(['selfApprove', 'updatedAt']));
+      }
+      // Closing a month: closedTo moves on (never back) only with that month's record, made in the same write, by a Keeper
+      function pettyCloses(id, m) {
+        let mo = request.resource.data.get('closedTo', '');
+        return onlyChanges(['closedTo', 'updatedAt']) && mo is string && mo > resource.data.get('closedTo', '') && pettyKeeperOf(m)
+          && existsAfter(pettyRef('pettyMonths', id + '_' + mo)) && !exists(pettyRef('pettyMonths', id + '_' + mo));
+      }
       allow read: if anyone() && (me() in resource.data.users || pettySeesAllOf(me()));
       allow create: if anyone() && pettyBossOf(me()) && okTin(request.resource.data) && request.resource.data.cash == 0 && request.resource.data.steps == 0
         && !('closedTo' in request.resource.data) && (!('selfApprove' in request.resource.data) || admin() || rector());
       allow update: if anyone() && (pettyCashMove(id) || pettyCloses(id, me()) || (okTin(request.resource.data) && pettyTinEdit(me())));
     }
-    // What an entry does to the cash in the tin, in cents (js/petty.js effect).
-    function pettyEffect(d) {
-      return d.status in ['draft', 'voided'] ? 0
-        : d.type == 'topup' ? d.amount
-        : d.type == 'adjust' ? (d.status != 'approved' ? 0 : d.kind == 'over' ? d.amount : 0 - d.amount)
-        : d.type == 'transfer' ? (d.status == 'approved' ? 0 - d.amount : 0)
-        : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
-        : d.status == 'reimbursed' ? 0 - d.amount : 0;
-    }
-    // b: the entry as it was (null for a new one), d: as it becomes, m: who is asking
-    function pettyCash(id, b, d, m) {
-      let delta = pettyEffect(d) - (b == null ? 0 : pettyEffect(b));
-      return delta == 0 ? d.step == (b == null ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
-    }
-    function pettyCashMoved(id, d, delta, m) {
-      let t0 = get(pettyRef('pettyTins', d.tin)).data;
-      let t1 = getAfter(pettyRef('pettyTins', d.tin)).data;
-      return t1.steps == t0.steps + 1 && d.step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta
-        && (t1.cash >= 0 || (d.get('belowZero', false) == true && pettyBossOf(m)));
-    }
-    function okEntry(d) {
-      return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
-          'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
-        && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
-        && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
-          : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
-        && (d.type != 'spend' || d.get('kind', '') in ['cash', 'paid'])
-        && d.amount is int && d.amount >= 0 && d.amount <= 100000000 && d.get('taken', 0) is int && d.get('taken', 0) >= 0 && d.get('taken', 0) <= 100000000
-        && d.get('category', '') is string && d.get('category', '').size() <= 40
-        && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
-        && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
-    }
-    function pettyHasSlip(id) { return existsAfter(pettyRef('pettySlips', id)); }
-    function pettyDone(d) { return d.get('keeperOk', '') != '' && (d.amount <= pettyLevel() || d.get('secondOk', '') != ''); }
-    function pettyNoExtras(d) { return !d.keys().hasAny(['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero']); }
-    // A new spend, by the person who spent it, on a tin they use: a draft, cash out, or sent with its slip
-    function pettyTinUser(tin, m) { let t = get(pettyRef('pettyTins', tin)).data; return m in t.users && t.active == true; }
-    function newPettySpend(id, d, m) {
-      return d.by == m && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
-        && (d.status == 'draft' || (d.status == 'cash-out' && d.kind == 'cash' && d.taken > 0) || (d.status == 'waiting' && d.amount > 0 && pettyHasSlip(id)))
-        && pettyTinUser(d.tin, m);
-    }
-    // A top-up, put in by a Keeper or an Administrator, approved at once
-    function newPettyTopUp(d, m) {
-      return d.by == m && d.status == 'approved' && d.amount > 0 && d.get('keeperOk', '') == m && d.get('secondOk', '') == ''
-        && !d.keys().hasAny(['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy']) && pettyBossOf(m);
-    }
-    // An adjustment: made only together with the month's record that counted a different amount (pettyCloseOk), by its Keeper
-    function newPettyAdjust(id, d, m) {
-      let mo = pettyRef('pettyMonths', d.tin + '_' + d.get('month', ''));
-      return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
-        && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
-        && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
-    }
-    // A transfer between tins (stage 3), recorded by a Keeper or Administrator with a reason; it waits, moving nothing yet. The tin it
-    // goes to must be in use and open for its date (the tin it comes from is checked with every entry).
-    function newPettyTransfer(d, m) {
-      let to = get(pettyRef('pettyTins', d.toTin)).data;
-      return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
-        && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
-        && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
-    }
-    // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
-    // neither step changes. b: as it was (null for a new one).
-    function pettyTransferCash(id, b, d) {
-      return (b != null && b.status == 'waiting' && d.status == 'approved')
-        ? pettyMoved(id, d.tin, d.step, 0 - d.amount) && pettyMoved(id, d.toTin, d.toStep, d.amount)
-          && getAfter(pettyRef('pettyTins', d.tin)).data.cash >= 0
-        : d.step == (b == null ? 0 : b.step) && d.toStep == (b == null ? 0 : b.toStep);
-    }
-    function pettyMoved(id, tin, step, delta) {
-      let t0 = get(pettyRef('pettyTins', tin)).data;
-      let t1 = getAfter(pettyRef('pettyTins', tin)).data;
-      return t1.steps == t0.steps + 1 && step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta;
-    }
-    // Nothing dated in (or before) a closed month: closedTo is 'YYYY-MM', so every date of that month is at most closedTo + '-31'
-    function pettyOpen(tin, date) { return date > tin.get('closedTo', '') + '-31'; }
-    function pettyCreate(id, d, m) {
-      return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m)
-          : d.type == 'transfer' ? newPettyTransfer(d, m) : newPettyTopUp(d, m))
-        && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date)
-        && (d.type == 'transfer' ? pettyTransferCash(id, null, d) : pettyCash(id, null, d, m));
-    }
-    // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
-    function pettyOwnerEdits(id, b, d, m) {
-      return b.type == 'spend' && b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
-        && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
-        && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
-        && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
-        && (d.status == b.status || d.status == 'waiting' || (b.status == 'draft' && d.status == 'cash-out'))
-        && (d.status != 'waiting' || (d.amount > 0 && pettyHasSlip(id)))
-        && (d.status != 'cash-out' || (d.kind == 'cash' && d.taken > 0));
-    }
-    // An approval: keeperOk or secondOk is given (by me); it becomes approved exactly when complete
-    function pettyApproves(id, b, d, m) {
-      return b.type == 'spend' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
-        && onlyChanges(['keeperOk', 'secondOk', 'status', 'decidedAt', 'updatedAt'])
-        && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
-          ? d.get('secondOk', '') == b.get('secondOk', '') && pettyKeeperOk(id, d, m)
-          : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
-    }
-    function pettyKeeperOk(id, d, m) {
-      return d.get('secondOk', '') != m
-        && (('slipLost' in d) ? admin() && d.by != m
-          : pettyHasSlip(id) && (d.by != m ? pettyBossOf(m)
-            : pettySelfOk(get(pettyRef('pettyTins', d.tin)).data) && d.amount <= pettyLevel()));
-    }
-    function pettySecondOk(d, m) {
-      return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || pettyCouncilPerson(m));
-    }
-    // A transfer's approval (stage 3): never by whoever recorded it. First a Keeper or Administrator; over the level a second
-    // approver as for spends (an Administrator or Council member, neither the recorder nor the first approver). Approved exactly
-    // when complete - and then both tins move (pettyTransferCash).
-    function pettyTransferOk(b, d, m) {
-      return b.status == 'waiting' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d) && b.by != m
-        && onlyChanges(['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
-        && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
-          ? d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m && pettyBossOf(m)
-          : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
-    }
-    // A lost slip: an Administrator (not the spender) gives the first approval with a reason
-    function pettyLostSlip(b, d, m) {
-      return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
-        && d.slipLost.keys().hasOnly(['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
-        && d.slipLost.reason.size() > 0 && d.slipLost.reason.size() <= 300
-        && d.get('keeperOk', '') == m && d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m
-        && d.amount > 0 && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
-        && onlyChanges(['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt'])
-        && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0)) && admin();
-    }
-    // Back to the person with a note (approvals so far cleared)
-    function pettySendsBack(b, d, m) {
-      return b.type == 'spend' && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
-        && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
-        && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
-    }
-    // "I paid": the Keeper pays them back from the tin
-    function pettyReimburses(b, d, m) {
-      return b.type == 'spend' && b.kind == 'paid' && b.status == 'approved' && d.get('paidBy', '') == m
-        && onlyChanges(['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
-    }
-    // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may, and their own
-    // transfer while it waits; an approved transfer is never voided - the cash goes back with another transfer)
-    function pettyVoids(b, d, m) {
-      return b.status != 'voided' && d.get('voidBy', '') == m && d.get('voidReason', '') is string
-        && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type in ['topup', 'transfer'] || b.by != m)
-        && (b.type != 'transfer' || b.status == 'waiting')
-        && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
-    }
-    // An adjustment: approved by an Administrator who didn't record it (never the Keeper alone); then it moves the cash
-    function pettyAdjustOk(b, d, m) {
-      return b.status == 'waiting' && d.status == 'approved' && d.get('keeperOk', '') == m && b.by != m && admin()
-        && onlyChanges(['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
-    }
-    // Which change this is, told apart by the new status first (cheap), then only that change is checked. Nothing dated in a
-    // closed month changes (a draft may be moved out of one, to today).
-    function pettyUpdate(id, b, d, m) {
-      let t = get(pettyRef('pettyTins', b.tin)).data;
-      return d.tin == b.tin && d.type == b.type && d.get('toTin', '') == b.get('toTin', '') && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
-        && (b.type != 'transfer' || pettyOpen(get(pettyRef('pettyTins', b.toTin)).data, b.date))
-        && (d.status == 'voided' ? pettyVoids(b, d, m)
-          : b.type == 'transfer' ? pettyTransferOk(b, d, m)
-          : b.type == 'adjust' ? pettyAdjustOk(b, d, m)
-          : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
-          : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(b, d, m)
-          : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
-          : b.status == 'waiting' ? pettyApproves(id, b, d, m)
-          : pettyOwnerEdits(id, b, d, m))
-        && (b.type == 'transfer' ? pettyTransferCash(id, b, d) : pettyCash(id, b, d, m));
-    }
     match /pettyEntries/{id} {
+      function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
+      // What an entry does to the cash in the tin, in cents (js/petty.js effect).
+      function pettyEffect(d) {
+        return d.status in ['draft', 'voided'] ? 0
+          : d.type == 'topup' ? d.amount
+          : d.type == 'adjust' ? (d.status != 'approved' ? 0 : d.kind == 'over' ? d.amount : 0 - d.amount)
+          : d.type == 'transfer' ? (d.status == 'approved' ? 0 - d.amount : 0)
+          : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
+          : d.status == 'reimbursed' ? 0 - d.amount : 0;
+      }
+      // b: the entry as it was (null for a new one), d: as it becomes, m: who is asking
+      function pettyCash(id, b, d, m) {
+        let delta = pettyEffect(d) - (b == null ? 0 : pettyEffect(b));
+        return delta == 0 ? d.step == (b == null ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
+      }
+      function pettyCashMoved(id, d, delta, m) {
+        let t0 = get(pettyRef('pettyTins', d.tin)).data;
+        let t1 = getAfter(pettyRef('pettyTins', d.tin)).data;
+        return t1.steps == t0.steps + 1 && d.step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta
+          && (t1.cash >= 0 || (d.get('belowZero', false) == true && pettyBossOf(m)));
+      }
+      function okEntry(d) {
+        return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
+            'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
+          && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
+          && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
+            : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
+          && (d.type != 'spend' || d.get('kind', '') in ['cash', 'paid'])
+          && d.amount is int && d.amount >= 0 && d.amount <= 100000000 && d.get('taken', 0) is int && d.get('taken', 0) >= 0 && d.get('taken', 0) <= 100000000
+          && d.get('category', '') is string && d.get('category', '').size() <= 40
+          && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
+          && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
+      }
+      function pettyHasSlip(id) { return existsAfter(pettyRef('pettySlips', id)); }
+      function pettyDone(d) { return d.get('keeperOk', '') != '' && (d.amount <= pettyLevel() || d.get('secondOk', '') != ''); }
+      function pettyNoExtras(d) { return !d.keys().hasAny(['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero']); }
+      // A new spend, by the person who spent it, on a tin they use: a draft, cash out, or sent with its slip
+      function pettyTinUser(tin, m) { let t = get(pettyRef('pettyTins', tin)).data; return m in t.users && t.active == true; }
+      function newPettySpend(id, d, m) {
+        return d.by == m && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && (d.status == 'draft' || (d.status == 'cash-out' && d.kind == 'cash' && d.taken > 0) || (d.status == 'waiting' && d.amount > 0 && pettyHasSlip(id)))
+          && pettyTinUser(d.tin, m);
+      }
+      // A top-up, put in by a Keeper or an Administrator, approved at once
+      function newPettyTopUp(d, m) {
+        return d.by == m && d.status == 'approved' && d.amount > 0 && d.get('keeperOk', '') == m && d.get('secondOk', '') == ''
+          && !d.keys().hasAny(['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy']) && pettyBossOf(m);
+      }
+      // An adjustment: made only together with the month's record that counted a different amount (pettyCloseOk), by its Keeper
+      function newPettyAdjust(id, d, m) {
+        let mo = pettyRef('pettyMonths', d.tin + '_' + d.get('month', ''));
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+          && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
+      }
+      // A transfer between tins (stage 3), recorded by a Keeper or Administrator with a reason; it waits, moving nothing yet. The tin it
+      // goes to must be in use and open for its date (the tin it comes from is checked with every entry).
+      function newPettyTransfer(d, m) {
+        let to = get(pettyRef('pettyTins', d.toTin)).data;
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+          && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
+      }
+      // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
+      // neither step changes. b: as it was (null for a new one).
+      function pettyTransferCash(id, b, d) {
+        return (b != null && b.status == 'waiting' && d.status == 'approved')
+          ? pettyMoved(id, d.tin, d.step, 0 - d.amount) && pettyMoved(id, d.toTin, d.toStep, d.amount)
+            && getAfter(pettyRef('pettyTins', d.tin)).data.cash >= 0
+          : d.step == (b == null ? 0 : b.step) && d.toStep == (b == null ? 0 : b.toStep);
+      }
+      function pettyMoved(id, tin, step, delta) {
+        let t0 = get(pettyRef('pettyTins', tin)).data;
+        let t1 = getAfter(pettyRef('pettyTins', tin)).data;
+        return t1.steps == t0.steps + 1 && step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta;
+      }
+      // Nothing dated in (or before) a closed month: closedTo is 'YYYY-MM', so every date of that month is at most closedTo + '-31'
+      function pettyOpen(tin, date) { return date > tin.get('closedTo', '') + '-31'; }
+      function pettyCreate(id, d, m) {
+        return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m)
+            : d.type == 'transfer' ? newPettyTransfer(d, m) : newPettyTopUp(d, m))
+          && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date)
+          && (d.type == 'transfer' ? pettyTransferCash(id, null, d) : pettyCash(id, null, d, m));
+      }
+      // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
+      function pettyOwnerEdits(id, b, d, m) {
+        return b.type == 'spend' && b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
+          && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
+          && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
+          && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
+          && (d.status == b.status || d.status == 'waiting' || (b.status == 'draft' && d.status == 'cash-out'))
+          && (d.status != 'waiting' || (d.amount > 0 && pettyHasSlip(id)))
+          && (d.status != 'cash-out' || (d.kind == 'cash' && d.taken > 0));
+      }
+      // An approval: keeperOk or secondOk is given (by me); it becomes approved exactly when complete
+      function pettyApproves(id, b, d, m) {
+        return b.type == 'spend' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+          && onlyChanges(['keeperOk', 'secondOk', 'status', 'decidedAt', 'updatedAt'])
+          && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+            ? d.get('secondOk', '') == b.get('secondOk', '') && pettyKeeperOk(id, d, m)
+            : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+      }
+      function pettyKeeperOk(id, d, m) {
+        return d.get('secondOk', '') != m
+          && (('slipLost' in d) ? admin() && d.by != m
+            : pettyHasSlip(id) && (d.by != m ? pettyBossOf(m)
+              : pettySelfOk(get(pettyRef('pettyTins', d.tin)).data) && d.amount <= pettyLevel()));
+      }
+      function pettySecondOk(d, m) {
+        return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || pettyCouncilPerson(m));
+      }
+      // A transfer's approval (stage 3): never by whoever recorded it. First a Keeper or Administrator; over the level a second
+      // approver as for spends (an Administrator or Council member, neither the recorder nor the first approver). Approved exactly
+      // when complete - and then both tins move (pettyTransferCash).
+      function pettyTransferOk(b, d, m) {
+        return b.status == 'waiting' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d) && b.by != m
+          && onlyChanges(['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
+          && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+            ? d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m && pettyBossOf(m)
+            : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+      }
+      // A lost slip: an Administrator (not the spender) gives the first approval with a reason
+      function pettyLostSlip(b, d, m) {
+        return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+          && d.slipLost.keys().hasOnly(['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
+          && d.slipLost.reason.size() > 0 && d.slipLost.reason.size() <= 300
+          && d.get('keeperOk', '') == m && d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m
+          && d.amount > 0 && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+          && onlyChanges(['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt'])
+          && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0)) && admin();
+      }
+      // Back to the person with a note (approvals so far cleared)
+      function pettySendsBack(b, d, m) {
+        return b.type == 'spend' && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
+          && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
+          && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
+      }
+      // "I paid": the Keeper pays them back from the tin
+      function pettyReimburses(b, d, m) {
+        return b.type == 'spend' && b.kind == 'paid' && b.status == 'approved' && d.get('paidBy', '') == m
+          && onlyChanges(['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+      }
+      // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may, and their own
+      // transfer while it waits; an approved transfer is never voided - the cash goes back with another transfer)
+      function pettyVoids(b, d, m) {
+        return b.status != 'voided' && d.get('voidBy', '') == m && d.get('voidReason', '') is string
+          && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type in ['topup', 'transfer'] || b.by != m)
+          && (b.type != 'transfer' || b.status == 'waiting')
+          && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+      }
+      // An adjustment: approved by an Administrator who didn't record it (never the Keeper alone); then it moves the cash
+      function pettyAdjustOk(b, d, m) {
+        return b.status == 'waiting' && d.status == 'approved' && d.get('keeperOk', '') == m && b.by != m && admin()
+          && onlyChanges(['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
+      }
+      // Which change this is, told apart by the new status first (cheap), then only that change is checked. Nothing dated in a
+      // closed month changes (a draft may be moved out of one, to today).
+      function pettyUpdate(id, b, d, m) {
+        let t = get(pettyRef('pettyTins', b.tin)).data;
+        return d.tin == b.tin && d.type == b.type && d.get('toTin', '') == b.get('toTin', '') && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
+          && (b.type != 'transfer' || pettyOpen(get(pettyRef('pettyTins', b.toTin)).data, b.date))
+          && (d.status == 'voided' ? pettyVoids(b, d, m)
+            : b.type == 'transfer' ? pettyTransferOk(b, d, m)
+            : b.type == 'adjust' ? pettyAdjustOk(b, d, m)
+            : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
+            : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(b, d, m)
+            : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
+            : b.status == 'waiting' ? pettyApproves(id, b, d, m)
+            : pettyOwnerEdits(id, b, d, m))
+          && (b.type == 'transfer' ? pettyTransferCash(id, b, d) : pettyCash(id, b, d, m));
+      }
       allow read: if anyone() && (resource.data.by == me() || pettySeesAllOf(me()));
       allow create: if anyone() && pettyCreate(id, request.resource.data, me());
       allow update: if anyone() && pettyUpdate(id, resource.data, request.resource.data, me());
       allow delete: if anyone() && resource.data.by == me() && resource.data.status == 'draft';
     }
-    // A slip's photo: seen by whoever sees its entry; added or changed by the spender only until it is sent for approval
-    function pettyEntryRef(id) { return pettyRef('pettyEntries', id); }
-    function pettySlipReader(id, m) { return get(pettyEntryRef(id)).data.by == m || pettySeesAllOf(m); }
-    function pettySlipWriter(id, m) {
-      let after = getAfter(pettyEntryRef(id)).data;
-      return after.by == m && after.status in ['draft', 'cash-out', 'sent-back', 'waiting']
-        && (!exists(pettyEntryRef(id)) || get(pettyEntryRef(id)).data.status in ['draft', 'cash-out', 'sent-back']);
-    }
-    function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
-    // A month closed (stage 2): the Keeper's count, read by those who see every entry; confirmed once by a second person.
-    function okMonth(id, d) {
-      return d.keys().hasOnly(['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
-        && d.tin is string && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$') && id == d.tin + '_' + d.month
-        && d.expected is int && d.counted is int && d.counted >= 0 && d.difference == d.counted - d.expected
-        && d.get('note', '') is string && d.get('note', '').size() <= 300;
-    }
-    // expected is the tin's running total as it is (the total doesn't move in this write); a difference comes with its adjustment
-    function pettyCloseOk(d, m) {
-      let t0 = get(pettyRef('pettyTins', d.tin)).data;
-      return d.closedBy == m && pettyKeeperOf(m) && !('confirmedBy' in d) && d.expected == t0.cash
-        && getAfter(pettyRef('pettyTins', d.tin)).data.get('closedTo', '') == d.month && d.month > t0.get('closedTo', '')
-        && (d.difference == 0 ? !('adjust' in d) : d.get('note', '').size() > 0 && pettyAdjustFor(d));
-    }
-    function pettyAdjustFor(d) {
-      let a = getAfter(pettyRef('pettyEntries', d.adjust)).data;
-      return a.type == 'adjust' && a.tin == d.tin && a.month == d.month && a.status == 'waiting' && a.amount == math.abs(d.difference)
-        && a.kind == (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
-    }
-    function pettyConfirms(b, d, m) {
-      return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
-        && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || pettyCouncilPerson(m));
-    }
     match /pettyMonths/{id} {
+      // A month closed (stage 2): the Keeper's count, read by those who see every entry; confirmed once by a second person.
+      function okMonth(id, d) {
+        return d.keys().hasOnly(['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+          && d.tin is string && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$') && id == d.tin + '_' + d.month
+          && d.expected is int && d.counted is int && d.counted >= 0 && d.difference == d.counted - d.expected
+          && d.get('note', '') is string && d.get('note', '').size() <= 300;
+      }
+      // expected is the tin's running total as it is (the total doesn't move in this write); a difference comes with its adjustment
+      function pettyCloseOk(d, m) {
+        let t0 = get(pettyRef('pettyTins', d.tin)).data;
+        return d.closedBy == m && pettyKeeperOf(m) && !('confirmedBy' in d) && d.expected == t0.cash
+          && getAfter(pettyRef('pettyTins', d.tin)).data.get('closedTo', '') == d.month && d.month > t0.get('closedTo', '')
+          && (d.difference == 0 ? !('adjust' in d) : d.get('note', '').size() > 0 && pettyAdjustFor(d));
+      }
+      function pettyAdjustFor(d) {
+        let a = getAfter(pettyRef('pettyEntries', d.adjust)).data;
+        return a.type == 'adjust' && a.tin == d.tin && a.month == d.month && a.status == 'waiting' && a.amount == math.abs(d.difference)
+          && a.kind == (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
+      }
+      function pettyConfirms(b, d, m) {
+        return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
+          && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || pettyCouncilPerson(m));
+      }
       allow read: if anyone() && pettySeesAllOf(me());
       allow create: if anyone() && okMonth(id, request.resource.data) && pettyCloseOk(request.resource.data, me());
       allow update: if anyone() && okMonth(id, request.resource.data) && pettyConfirms(resource.data, request.resource.data, me());
@@ -1693,6 +1687,15 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /pettySlips/{id} {
+      // A slip's photo: seen by whoever sees its entry; added or changed by the spender only until it is sent for approval
+      function pettyEntryRef(id) { return pettyRef('pettyEntries', id); }
+      function pettySlipReader(id, m) { return get(pettyEntryRef(id)).data.by == m || pettySeesAllOf(m); }
+      function pettySlipWriter(id, m) {
+        let after = getAfter(pettyEntryRef(id)).data;
+        return after.by == m && after.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+          && (!exists(pettyEntryRef(id)) || get(pettyEntryRef(id)).data.status in ['draft', 'cash-out', 'sent-back']);
+      }
+      function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
       allow read: if anyone() && pettySlipReader(id, me());
       allow create, update: if anyone() && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is string
         && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 400000 && pettySlipWriter(id, me());

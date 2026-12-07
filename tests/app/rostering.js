@@ -45,6 +45,10 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', seedDocs());
   check(await has(s, 'kTim', true), 'before the rosters are prepared a volunteer still sees their turns');
   await finish(s);
+  // The app can arrive before its rules are published: the switches are refused, and turns load as they always did
+  s = await session('tim.jacobs@example.com', seedDocs(), { older: true });
+  check(await has(s, 'kTim', true), '…also while the database still has the older rules');
+  await s.close();
   const drafts = (more) => {
     const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; });
     Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'draft', teams: {} }, 'services/svJan': { date: '2031-01-05', time: '09:30', name: 'Morning service' },

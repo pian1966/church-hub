@@ -125,16 +125,16 @@ function serve() {
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());       // no internet: fonts, Firebase CDN
-    await page.addInitScript(([fakeSrc, seed, mail, app, standalone]) => {
+    await page.addInitScript(([fakeSrc, seed, mail, app, standalone, older]) => {
       window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: app && app.clientId || '' };
       // Stand-in for the Android app's bridge (android/…/MainActivity.java): Android's account picker returns a Google ID token
       if (app) window.ChurchHubApp = Object.assign({ version: () => '1.0.7', retry: () => {}, googleSignIn: id => { window.__appGoogle = id; setTimeout(() => window.churchHubGoogle('id-token-for-' + id), 0); } },
         app.saveFile ? { saveFile: (n, m, t) => { window.__saved = { n, m, t }; } } : {});
       (0, eval)(fakeSrc);
-      window.__fake.seed(seed);
+      window.__fake.seed(seed); window.__fake.olderRules = older;
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });
       if (standalone) Object.defineProperty(window.navigator, 'standalone', { get: () => true });   // opened from an iPhone's home screen
-    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone)]);
+    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older)]);
     await page.goto(BASE);
     const ready = await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
     const docsNow = () => page.evaluate(() => window.__fake.docs);

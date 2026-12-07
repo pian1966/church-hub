@@ -1901,6 +1901,8 @@ I18n.add('st', {
     "Online form": "Foromo ya inthanete",
     "In person (verbal)": "Ka sebele (ka molomo)",
     "Change my choices": "Fetola dikgetho tsa ka",
+    "Serve": "Sebeletsa",
+    "See where you could help, and offer to join a team": "Bona moo o ka thusang teng, o ithaopele ho kena sehlopheng",
     "Serving": "Tshebeletso",
     "Choose the face": "Kgetha sefahleho",
     "Drag the photo and zoom in until the face fills the circle.": "Hula setshwantsho mme o se hodise ho fihlela sefahleho se tlatsa sedikadikwe.",

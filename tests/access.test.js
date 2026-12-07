@@ -92,12 +92,18 @@ ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.al
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'
   && A.jobHolders('organisers', 'events', { organisers: { events: ['m'] } }, [{ id: 'a', appRole: 'admin' }, { id: 'm' }]).join() === 'm', 'organisers: Administrators, Pastors and the church secretary until the church chooses');
+const family = A.MENU.find(b => b.id === 'family').apps;
+ok(family.indexOf('serve') >= 0 && family.indexOf('serve') === family.indexOf('rosters') - 1 && A.bandOf('serve')[0] === A.bandOf('rosters')[0], 'Serve sits under Church family and serving, just before Rosters');
+ok(A.KINDS.every(k => A.allows('serve.view', who(k))) && A.allows('serve.view', who('attendee', 'x')), 'Serve: everyone who signs in may open it, attendees too');
+ok(!A.allows('serve.view', {}) && !A.allows('serve.view', who('none')) && !A.allows('serve.view', who('robot')), '…and nobody else');
+ok(!A.apps().some(a => a[0] === 'serve') && !A.part('serve').soon && Object.keys(A.part('serve').perms).join() === 'serve.view', '…it has no switch of its own, and gives nothing but the page');
 ok(A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.optIn), 'both are off until an Administrator switches them on');
 
 console.log('Every part registered in the app is a known part');
 const modSrc = fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => /^mod-.*\.js$/.test(f)).map(f => read('js/' + f)).join('\n');
 const registered = new Set([...modSrc.matchAll(/register\(\s*(?:\w+\s*=\s*)?\{\s*id:\s*'(\w+)'/g)].map(m => m[1]));
-ok(A.PARTS.every(p => p.soon || registered.has(p.id)), 'each part in js/access.js has its module (js/mod-*.js), except a placeholder');
+const NEXT = ['serve'].filter(id => !registered.has(id));   // the Serve page: js/mod-serve.js is built next (rostering-phase1-me-serve-sonnet.md)
+ok(A.PARTS.every(p => p.soon || registered.has(p.id) || NEXT.includes(p.id)), 'each part in js/access.js has its module (js/mod-*.js), except a placeholder');
 ok(A.APPS.every(a => registered.has(a[0])), 'each app in Settings → Apps has its module');
 for (const id of ['board', 'market']) ok(/perm: '\w+\.view'/.test(read('js/mod-' + id + '.js')) && /roles: \[\]/.test(read('js/mod-' + id + '.js')), id + ': opened only by its permission');
 

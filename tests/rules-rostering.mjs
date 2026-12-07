@@ -247,6 +247,15 @@ export default async function (x) {
     await can(home.doc('messages/h5').set(cover({ roster: 'ask', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p57'] })));
   });
 
+  await t('rosters: the Serve page – everyone who signs in reads the roles and offers for themselves; an attendee too, and never for someone else', async () => {
+    const offer = (o) => Object.assign({ personId: 'p53', positionId: 'rdesk', teamId: 'rsound', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o), stranger = user('stranger@example.com');
+    for (const c of ['teams', 'positions', 'services']) { await can(visitor.collection(c).get()); await can(vol.collection(c).get()); await cannot(stranger.collection(c).get()); }
+    await can(visitor.doc('serveOffers/sv1').set(offer())); await cannot(visitor.doc('serveOffers/sv2').set(offer({ personId: 'p54' }))); await cannot(visitor.doc('serveOffers/sv2').set(offer({ status: 'accepted' })));
+    await can(visitor.doc('skills/sv1').set({ personId: 'p53', positionId: 'rcup', frequency: 'monthly', times: [] }));   // an open role
+    await cannot(visitor.doc('skills/sv2').set({ personId: 'p53', positionId: 'rdesk', frequency: 'monthly', times: [] })); await cannot(visitor.doc('skills/sv2').set({ personId: 'p54', positionId: 'rcup', frequency: 'monthly', times: [] }));
+    await cannot(visitor.collection('skills').get()); await cannot(visitor.collection('serveOffers').get()); await cannot(stranger.doc('serveOffers/sv2').set(offer()));
+  });
+
   await t('rosters: service dates – Administrators, Roster coordinators, Pastors and the church secretary; nobody else', async () => {
     const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com'), stranger = user('stranger@example.com');
     const day = (o) => Object.assign({ date: '2027-04-02', time: '09:00', name: 'Good Friday', special: true }, o);

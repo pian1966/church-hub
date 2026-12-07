@@ -442,4 +442,6 @@ I18n.rows([
     ["Cash tins for small spends, with slip photos, approvals and top-ups", "Kontantblikke vir klein uitgawes, met foto’s van strokies, goedkeurings en aanvullings", "Amathini emali ezindleko ezincane, anezithombe zamarisidi, ukugunyazwa nokwengeza imali", "Iitoti zemali zeendleko ezincinci, ezineefoto zeerisithi, ukuvunywa nokongezwa kwemali"],
     ["Petty cash keepers", "Kleinkas-bewaarders", "Abagcini bemali encane", "Abagcini bemali encinci"],
     ["Petty cash keeper", "Kleinkas-bewaarder", "Umgcini wemali encane", "Umgcini wemali encinci"],
+    ["Serve", "Dien", "Khonza", "Khonza"],
+    ["See where you could help, and offer to join a team", "Sien waar jy kan help, en bied aan om by ’n span aan te sluit", "Bona lapho ungasiza khona, uzinikele ukujoyina ithimba", "Bona apho unganceda khona, uzinikele ukujoyina iqela"],
 ]);

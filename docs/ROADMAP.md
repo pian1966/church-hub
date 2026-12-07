@@ -120,7 +120,9 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 
 ### Rostering – making it the best (noted 2 Dec 2026; plan agreed 7 Dec 2026) ⬜
 **The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
-(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release:
+(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release. **Built so far (0.138.2, Opus):** the security rules,
+data layer and tests for everything below, with nothing to see yet; the screens are next (`rostering-phase1-sonnet.md`, "What Opus built"). After them: Fable's one read of
+the whole rules change.
 - ⬜ Draft → Ready → Published for each month (`rosterPeriods`), drafts hidden from volunteers by the security rules, a one-off backfill, and one
   message per person when published; late changes tell only the people they affect
 - ⬜ Team leaders per team and the switch **Who rosters this team?** (Office or Team leaders), leaders edit only their own team and mark it ready;

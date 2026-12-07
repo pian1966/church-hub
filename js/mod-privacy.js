@@ -94,11 +94,13 @@
     S.find('noCollect', function (x) { return x.childId === p.id || x.personId === p.id; }).forEach(function (x) { S.remove('noCollect', x.id); });
     S.find('consents', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('consents', c.id); });
     S.find('notes', function (n) { return n.personId === p.id; }).forEach(function (n) { S.remove('notes', n.id); });
+    S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
+    S.find('declineNotes', function (n) { return n.fromId === p.id; }).forEach(function (n) { S.remove('declineNotes', n.id); });
     S.find('skills', function (k) { return k.personId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
     S.find('blockouts', function (b) { return b.personId === p.id; }).forEach(function (b) { S.remove('blockouts', b.id); });
     S.find('serveOffers', function (o) { return o.personId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
     // Taking someone's place and "Are you away?": the asks they made or were sent, and their answers (0.108.0)
-    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
+    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id || (x.toIds || []).indexOf(p.id) >= 0; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
     S.find('awayAsks', function (q) { return ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
       q = JSON.parse(JSON.stringify(q)); ['people', 'free', 'away'].forEach(function (k) { q[k] = (q[k] || []).filter(function (m) { return m !== p.id; }); }); S.put('awayAsks', q);
     });

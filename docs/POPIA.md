@@ -170,7 +170,7 @@ and those who have died are never invited. The QR code, poster and paper form ca
 ## Offers to serve
 When someone offers to serve (Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
 roster coordinator's reply. Purpose: planning rosters; basis: the person asked themselves. Only the person, Roster
-coordinators and Administrators can see it (database rules). Yes moves it onto the team list and deletes the offer;
+coordinators, Administrators and – for an offer to join – the leaders of that team can see it (database rules). Yes moves it onto the team list and deletes the offer;
 the person can withdraw it at any time; it is included in "export everything held about a person" and removed when
 someone is deleted or dies.
 
@@ -180,7 +180,7 @@ someone is deleted or dies.
   so someone who can't make it can ask a team-mate themselves (as on the printed roster, which shows names). Only the person
   whose turn it is (and the roster team) can read it. Nothing about why others are or aren't free is stored there.
 - **The ask** (`serveSwaps`, one per turn): who asked whom, for which turn, and the answer. Read by those two people and the roster
-  team only. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
+  team only. They may also ask everyone listed (`toIds`): those people see the ask, and the first to say yes gets the turn. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
   over (it becomes theirs, accepted) – nothing else about it.
 - **"Are you away?"** (`awayAsks`): the dates being planned, who was asked (ids) and who answered "free" or added days away. Each
   person may only add their own answer; the roster team sees the lists. Days away themselves are kept as before (`blockouts`:
@@ -218,7 +218,7 @@ does) and the chosen language. Android's "Sign in with Google" is handled by Goo
 from GitHub (not the Play Store). Remind people to sign out (Me → My details) before giving a phone to someone else.
 
 ## Leave reasons
-The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.
+The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. A leader who rosters their own serving team sees staff on that team as "Away" on those dates, and nothing else (7 Dec 2026). Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.
 
 ## Approved leave in Elvanto
 When switched on, the name and dates of approved leave (never the kind of leave or the reason) go to Elvanto's Unavailable
@@ -636,6 +636,27 @@ changed by Administrators, and by Pastors who may change settings); changes are 
 to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
 hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
 card, sharing with other churches starts only once Church & Trellis's office exists.
+
+## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
+- **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,
+  not only on screen. Purpose: nobody is told, or learns from someone else, about a turn that may still change. Read by the staff and the team leaders.
+  Nothing can be a draft until an Administrator has prepared the existing rosters once (`rosterConfig/main` `draftsOn`), and that can't be undone.
+- **Why someone can't make a turn** (`declineNotes`, at most 300 characters, only if they choose to write it): it can be about health or family, so it is
+  **never kept on the turn** (every Church Partner can read who serves where) and **not in the message** ("… can't make it") either, because Pastors and
+  Administrators can open every message. Read by the people that message went to – the roster team (Administrators, Roster coordinators, the church
+  secretary) and the leaders of that team – the person themselves, and Administrators. Pastors see only counts, unless they are one of those people.
+  Deleted with the message, when the person is deleted, and after 90 days (an Administrator's app clears them). The message itself is kept like any other.
+- **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
+- **Team leaders** (`teams.leaderIds`, `rosterConfig/leaders`: record numbers) are chosen by Administrators, Pastors and Roster coordinators. A leader reads
+  every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
+  They never read people's records, contact details, pastoral notes, leave, or the reasons people are away.
+- **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
+  days they are away from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
+  "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
+  leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
+  balances or the leave record, and never staff on other teams.
+- **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
+- Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the

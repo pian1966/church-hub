@@ -7,7 +7,58 @@
 Read `docs/ROSTERING-PLAN.md` first, especially "Keeping it clean and simple" and the tap budget.
 
 ## What Opus built
-(Opus fills this in: the exported function names and `Hub.can` keys.)
+Built 7 December 2026 (0.138.2) on branch `rostering-phase1`. Rules, data layer and tests; **no screens, and nothing changes for anyone** until an
+Administrator runs the preparation (screen 9). Until then no draft can be saved, so it is safe to merge this part before yours.
+
+**Who may do what – `Hub.can(key, teamId, 'yyyy-mm')`** (no team = "in any team"; never read `leaderIds` or `rosteredBy` to decide something)
+| Key | True for |
+|---|---|
+| `rosters.publish` | the roster team (Administrators, Roster coordinators, Pastors with the rosters tick): months, Publish, the late-changes switch |
+| `rosters.appoint` | the roster team and every Pastor: a team's leaders and Who rosters this team? |
+| `rosters.seeDrafts` | staff and any team leader |
+| `rosters.lead` | a leader of that team |
+| `rosters.leaderEdit` | the roster team; a leader of a team set to Team leaders, in a draft or ready month (after publishing only with the switch). **Always pass the month** |
+| `rosters.leaderReady` | the roster team; a leader of a team set to Team leaders |
+| `rosters.approve` | the roster team; a leader of that team (Office teams too): answering offers to join |
+
+**`RosterCore` (pure, `js/roster.js`; the handover calls it `Roster`)**: `monthOf(date)`, `periodState(periods, ym)`, `isDraft(turn)`,
+`isVisibleTo(turn, period, { staff, leader, ids, names })`, `canLeaderEdit(team, config, period)`, `hearsDecline(turn, teams, rosterTeam)`, `teamPool(…)` (what the app
+keeps for leaders), and `fromPool(pool, { positions, services, assignments, specialSlots, noCommunion })` – gives a leader's screen the data `autoFill`, `check`,
+`overcommitted` and `coverFor` expect. A leader who isn't on the staff has no `people`, `skills`, `blockouts` or `groups`: use `Store.get('teamPools', teamId)` and pass
+**only their team's positions**. It is refreshed while a planner has the app open, so it can be a little behind; the Green light check catches the rest.
+
+**`Store`** (P: returns a promise that fails with a plain-English message, listed in `rostering-words.md`)
+- `rosterConfig()` → `{ draftsOn, allowLeaderPostPublishEdits }`; `setLeaderLateEdits(on)` P; `myIds()`
+- `backfillAssignmentState()` P → `{ count }`. Administrators, once; running it again is harmless
+- `setRosterMonth(ym, 'draft' | 'ready')` P; `markRosterTeam(ym, teamId, 'ready' | 'draft')` P
+- `publishRosterMonth(ym)` P → `{ ids }`: the turns that were drafts. Send the one message per person from those ids. Safe to run again: it picks up a draft a
+  leader saved at the last second (a draft in a published month stays hidden, so show "1 turn isn't published yet")
+- `setTeamLeaders(teamId, [ids], 'office' | 'leaders')`, `dropTeamLeader(personId, keepId)` (leaving, death, deletion and duplicates already call it)
+- `saveDeclineNote(message, text)`: the volunteer's one optional line. `tellDeclined()` returns the saved message to pass in. Show it with
+  `Store.get('declineNotes', message.id)`; **never put the reason in the message's text or on the turn**
+- A new turn (`Store.put('assignments', { … })` without an id) gets `state`, `teamId` and `periodId` by itself; `declinedAt` too
+
+**Messages** (`Msg.rosterNote(kind, to, turns, …)`), besides the ones already there: `lead` (to another team's leader or the roster team; turns = [service id]), `offer`
+(answer to an offer; turns = [offer id]), `welcome` (turns = [skill id]), `joined` (from someone who joined an open role; turns = [skill id]). `rosterTitle` and `rosterPart` in
+`js/mod-messages.js` still need a heading for each (they would say "You're on the roster"). A leader's late `ask` or `off` is one turn and one person per message, and
+`off` goes **before** the turn is removed.
+
+**Other shapes**: an offer to join adds `teamId` (only `kind: 'join'`); a leader says yes by adding the skill, then removing the offer. Open roles:
+`Store.put('skills', { personId: me, positionId, frequency, times })`. Ask the whole team: `serveSwaps` with `toId: ''` and `toIds` = the turn's `cover`; yes = first
+the turn (`personId`, `status: 'accepted'`), then the ask (`status: 'taken'`, `toId`, `toName`); no = add yourself to `nos`.
+
+**Drafts would still show or be sent here – gate these first** (they list turns for someone who may read drafts): `tell()`, `untell()`, `remind`/`remindnow`, `keep` and
+`pick` in `js/mod-rosters.js`; the Rosters `stat`, `todos` and `renderMine`; the lists of my own turns in `js/mod-me.js` (a coordinator or leader must not see their own draft
+there either); cancelled-service messages; Print for anyone but the roster team.
+
+**Choices made while building**
+- Drafts are switched on by the preparation itself (`draftsOn`), so volunteers on the new version never lose sight of their turns, whatever order things are released in.
+- The decline reason has its own record instead of being in the message: Pastors can open every message, and decision 5 says they see only counts.
+- Members may also write `declinedAt` on their own turn (nothing else could record when they said no).
+- `leaderIds` is on the team; the rules also keep one list of all leaders (`rosterConfig/leaders`) so "is this a leader?" is one look-up.
+- A turn with no `teamId` (from before) is the office's. The preparation sets only `state`.
+- `rosterPeriods` has no Version history: putting back "draft" wouldn't take back messages already sent.
+- A leader's list has no staff leave in it (decided 4 Dec 2026). The owner may decide otherwise.
 
 ## Paste this to Sonnet
 > You are working on Church & Trellis (read `CLAUDE.md`, `docs/ROSTERING-PLAN.md`, `docs/architecture/handover/rostering-phase1-sonnet.md`). Say which tier

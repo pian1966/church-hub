@@ -126,5 +126,16 @@ for (const c of ['board', 'market']) ok(new RegExp('match /' + c + '/\\{id\\} \\
 ok(/isRole\(\['admin', 'pastor'\]\) \|\| \(meIn\(st\.get\('rosterExtra', \[\]\)\)/.test(rules) && /is\(c, \['admin', 'pastor'\]\) \|\| meIn\(c, st\.rosterExtra \|\| \[\]\)/.test(fake), 'firestore.rules and its copy: the first keepers match js/access.js');
 ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) && A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.perms[p.id + '.view'].kinds.join() === A.NOT_ATTENDEES.join()), 'never attendees, in the rules as in js/access.js');
 
+console.log('Team leaders');
+{
+  const sound = { id: 'sound', leaderIds: ['kavi'], rosteredBy: 'leaders' }, wel = { id: 'wel', leaderIds: ['anja'] }, all = [sound, wel], kavi = { kind: 'partner', ids: ['kavi'] }, anja = { kind: 'partner', ids: ['anja'] };
+  ok(A.teamAllows('rosters.leaderEdit', kavi, [sound]) && !A.teamAllows('rosters.leaderEdit', kavi, [wel]) && !A.teamAllows('rosters.approve', kavi, [wel]) && !A.teamAllows('rosters.leaderReady', kavi, [wel]), 'a leader of Sound can’t act on Welcomers');
+  ok(!A.teamAllows('rosters.leaderEdit', anja, [wel]) && !A.teamAllows('rosters.leaderReady', anja, all) && A.teamAllows('rosters.lead', anja, [wel]) && A.teamAllows('rosters.approve', anja, [wel]), 'a leader of a team the office rosters answers offers, and doesn’t roster it');
+  ok(!A.teamAllows('rosters.leaderEdit', kavi, [sound], () => false) && A.teamAllows('rosters.leaderEdit', { kind: 'rosters', ids: ['sipho'] }, [sound], () => false), 'a month closed to leaders stays open to the roster team');
+  ok(['rosters.publish', 'rosters.appoint'].every(p => !A.teamAllows(p, kavi, all)) && A.teamAllows('rosters.seeDrafts', kavi, all) && !A.teamAllows('rosters.seeDrafts', { kind: 'partner', ids: ['tim'] }, all), 'leaders see drafts, and never publish or appoint; a volunteer does none of it');
+  ok(A.teamAllows('rosters.appoint', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.publish', { kind: 'pastor', ids: ['t'] }, all) && A.teamAllows('rosters.publish', { kind: 'pastor', ticks: ['rosters'], ids: ['t'] }, all), 'every Pastor appoints leaders; publishing needs the rosters tick');
+  ok(!A.leadsTeam({ leaderIds: [''] }, ['']) && !A.leadsTeam(null, ['kavi']) && A.isTeamPerm('rosters.lead') && !A.isTeamPerm('rosters.manage'), 'nobody leads by having no id');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

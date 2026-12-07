@@ -11,6 +11,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 import { createRequire } from 'node:module';
+import rostering from './rules-rostering.mjs';
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
 // "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
@@ -1981,6 +1982,12 @@ await t('a change time must be the server’s also where only some fields may ch
   await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000002', _at: 1 }));
   await can(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000003', _at: stampNow() }));
 });
+
+// Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
+// Last, as they switch drafts on for the whole test church, which can't be undone.
+await rostering({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

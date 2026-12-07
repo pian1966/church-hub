@@ -86,8 +86,15 @@ var Hub = (function () {
     return Access.pastorTicks(Store.settings(), isSenior(me) ? me.id : '');
   }
   function pastorPerms() { return Access.abilityPerms(pastorTicks()); }
-  function can(perm) {
+  /** May the signed-in person do this? A team leader's permissions (Access.TEAM_PERMS, 'rosters.lead…') are asked for one team, and
+   *  for a month where it matters: can('rosters.leaderEdit', teamId, '2027-01'); without a team: in any team. */
+  function can(perm, teamId, ym) {
     if (!user) return false;
+    if (Access.isTeamPerm(perm)) {
+      var period = ym ? Store.get('rosterPeriods', ym) : null;
+      return Access.teamAllows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [], ids: Store.preview() ? [] : Store.myIds() },
+        Store.list('teams').filter(function (t) { return !teamId || t.id === teamId; }), ym ? function (t) { return RosterCore.canLeaderEdit(t, Store.rosterConfig(), period); } : null);
+    }
     var p = (ROLES[myRole()] || ROLES.member).perms;
     if (myRole() === 'pastor' && pastorPerms().indexOf(perm) >= 0) return true;
     // Settings → Who can see what: Roster coordinators, Children's ministry and Church Partners may see the care groups

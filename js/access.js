@@ -134,6 +134,39 @@ var Access = (function () {
     return ids.filter(function (id, i) { return known[id] && ids.indexOf(id) === i; });
   }
 
+  /* ---------- team leaders (docs/ROSTERING-PLAN.md): a job in one serving team ---------- */
+  // Kept on the team itself (teams/{id}.leaderIds), never in Settings: leading Sound gives nothing in Welcomers. The database rules
+  // check the same (firestore.rules leadsTeam, rostersTeam, anyTeamLeader). Screens ask Hub.can('<name>', teamId, 'yyyy-mm') –
+  // without a team it means "in any team" – and never read leaderIds themselves.
+  var TEAM_PERMS = {
+    'rosters.lead': 'Leads this team',
+    'rosters.leaderEdit': 'May change this team’s roster in that month',
+    'rosters.leaderReady': 'May mark this team ready',
+    'rosters.approve': 'May say yes or not now to someone who asks to join this team',
+    'rosters.seeDrafts': 'Sees draft rosters (every team’s)',
+    'rosters.appoint': 'May choose a team’s leaders, and who rosters it',
+    'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches'
+  };
+  function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
+  /** Is one of these people (a sign-in may be shared) a leader of this team? */
+  function leadsTeam(team, ids) { return !!team && (ids || []).some(function (id) { return !!id && (team.leaderIds || []).indexOf(id) >= 0; }); }
+  /**
+   * May this person do this? who = { kind (kindOf), ticks (a Pastor's ticks), ids: [their person ids] }; teams: the team asked about,
+   * or all of them; editable(team): may that team's leaders change the month asked about (RosterCore.canLeaderEdit).
+   */
+  function teamAllows(perm, who, teams, editable) {
+    var w = who || {}, office = w.kind === 'admin' || w.kind === 'rosters' || (w.kind === 'pastor' && (w.ticks || []).indexOf('rosters') >= 0);
+    var mine = (teams || []).filter(function (t) { return leadsTeam(t, w.ids); }), open = mine.filter(function (t) { return t.rosteredBy === 'leaders'; });
+    if (perm === 'rosters.lead') return mine.length > 0;
+    if (perm === 'rosters.publish') return office;
+    if (perm === 'rosters.appoint') return office || w.kind === 'pastor';
+    if (perm === 'rosters.seeDrafts') return STAFF_ROLES.indexOf(w.kind) >= 0 || mine.length > 0;
+    if (perm === 'rosters.approve') return office || mine.length > 0;
+    if (perm === 'rosters.leaderReady') return office || open.length > 0;
+    if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
+    return false;
+  }
+
   /* ---------- the parts of the app, and the permissions each adds ---------- */
   // id: the Hub.register id; name, desc: as in Settings → Apps; optIn: off until an Administrator switches it on;
   // soon: a placeholder (not built – never shown); perms: { name: { kinds: who has it, ability: or Pastors with this tick,
@@ -306,7 +339,7 @@ var Access = (function () {
     ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare,
-    JOBS: JOBS, jobHolders: jobHolders,
+    JOBS: JOBS, jobHolders: jobHolders, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
     APPS: APPS, apps: apps, MENU: MENU, bandOf: bandOf

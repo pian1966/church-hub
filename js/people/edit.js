@@ -645,6 +645,7 @@
       },
     archive: function (el) {
         if (!H.confirmBtn(el, T('Click again: mark as left'))) return;
+        S.dropTeamLeader(el.dataset.id);   // they lead no serving team any more
         var p = S.get('people', el.dataset.id); p.active = false; p.category = 'Former member'; p.archivedAt = H.today();
         S.put('people', p, 'Marked as left: ' + H.name(p)); H.closeModal(); H.go('people'); H.toast(T('{name} marked as left. Delete them later under Privacy → Retention.', { name: H.name(p) }));
       }

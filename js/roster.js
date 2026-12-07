@@ -22,7 +22,8 @@
  *   services:     [{ id, date, time, name, slot }]                 slot = the regular service (time + venue); missing = time
  *   specialSlots: ['good-friday', …]                               slots that are special services: only positions naming them run there
  *   noCommunion:  [serviceId, …]                                    services without Holy Communion: positions with communion: true don't run
- *   assignments:  [{ id, serviceId, positionId, personId, status, source }]  status: pending | accepted | declined
+ *   assignments:  [{ id, serviceId, positionId, personId, status, source, state, teamId, periodId }]  status: pending | accepted | declined;
+ *                                                                  state: draft (hidden from volunteers) | published; none = published
  *   groups:       [{ id, name, kind: 'together'|'apart', strength: 'must'|'prefer', memberIds: [] }]
  *   away:         [{ personId, from, to, reason }]                 blockouts + approved leave
  */
@@ -441,13 +442,14 @@ var RosterCore = (function () {
 
   /**
    * Who is serving at each service, for the volunteers there (Me → Serving, "Who's serving with you"): names and positions only.
-   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId) }] } }, leaving out anyone who said no.
+   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId) }] } }, leaving out anyone who said no
+   * and every draft turn (volunteers read these records, and they never see drafts).
    * shortName(person) → e.g. "Thandi M." (the app decides how names are shown).
    */
   function crews(data, serviceIds, shortName) {
     var people = byId(data.people), out = {};
     (data.assignments || []).forEach(function (a) {
-      if (a.status === 'declined' || serviceIds.indexOf(a.serviceId) < 0) return;
+      if (a.status === 'declined' || a.state === 'draft' || serviceIds.indexOf(a.serviceId) < 0) return;
       var p = people[a.personId]; if (!p) return;
       var c = out[a.serviceId] = out[a.serviceId] || { people: [], list: [] };
       if (c.people.indexOf(a.personId) < 0) c.people.push(a.personId);
@@ -457,7 +459,83 @@ var RosterCore = (function () {
     return out;
   }
 
-  return { isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+  /* ---------- drafts and team leaders (docs/ROSTERING-PLAN.md; firestore.rules says the same) ----------
+   * The screens ask these functions – they never work out for themselves who sees a draft or who may change a month. */
+  /** The month (yyyy-mm) a date is in: the id of its rosterPeriods record. */
+  function monthOf(date) { return String(date || '').slice(0, 7); }
+  /** A month's state: 'draft', 'ready' or 'published'. A month with no record is published (every roster from before drafts). */
+  function periodState(periods, ym) {
+    var p = (periods || []).filter(function (x) { return x.id === ym; })[0];
+    return p && (p.state === 'draft' || p.state === 'ready') ? p.state : 'published';
+  }
+  /** Is this turn still a draft? A turn with no state is published. */
+  function isDraft(a) { return !!a && a.state === 'draft'; }
+  /**
+   * May this person see this turn? viewer: { staff (Administrator, Pastor, Roster coordinator, Children's ministry), leader (leads any
+   * team), ids: [their person id, and the others on a shared sign-in], names (may see who serves where: Settings, crewView) }.
+   * Staff and team leaders see drafts; everyone else only published turns – their own too. The turn's own state decides, as in
+   * firestore.rules: a turn published earlier stays visible when its month (period) is opened again as a draft.
+   */
+  function isVisibleTo(assignment, period, viewer) {
+    var v = viewer || {};
+    if (!assignment) return false;
+    if (v.staff || v.leader) return true;
+    return !isDraft(assignment) && ((v.ids || []).indexOf(assignment.personId) >= 0 || !!v.names);
+  }
+  /**
+   * May a team's leaders change its roster in this month? Only a team set to "Team leaders" (rosteredBy 'leaders'); while the month
+   * is a draft or ready; once published only if the church allows it (config.allowLeaderPostPublishEdits). period: the rosterPeriods
+   * record, or nothing for a month without one. Who the leaders are is js/access.js (leadsTeam).
+   */
+  function canLeaderEdit(team, config, period) {
+    if (!team || team.rosteredBy !== 'leaders') return false;
+    return periodState(period ? [period] : [], period && period.id) !== 'published' || (config || {}).allowLeaderPostPublishEdits === true;
+  }
+  /** The people who hear that someone can't make a turn: the roster team and the leaders of that turn's team, each once. */
+  function hearsDecline(assignment, teams, rosterTeam) {
+    var t = assignment && assignment.teamId ? byId(teams)[assignment.teamId] : null;
+    return (rosterTeam || []).concat((t && t.leaderIds) || []).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+  }
+  /**
+   * What a leader needs to make their own team's roster (teamPools/{teamId}, kept by the roster team's app), and no more:
+   *   people [{ id, n: short name }], skills [{ personId, positionId, frequency, times, trainee }] for this team's roles,
+   *   away [{ personId, from, to }] from today on – the days people blocked out themselves, as dates only: no reason, never staff
+   *   leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
+   *   of a "keep apart" group is left out).
+   */
+  function teamPool(data, teamId, today, shortName) {
+    var mine = {}, on = {}, people = byId(data.people);
+    (data.positions || []).forEach(function (p) { if (p.teamId === teamId) mine[p.id] = 1; });
+    var skills = (data.skills || []).filter(function (k) { var p = people[k.personId]; return mine[k.positionId] && p && p.active !== false; }).map(function (k) {
+      on[k.personId] = 1;
+      var o = { personId: k.personId, positionId: k.positionId, frequency: k.frequency || '', times: (k.times || []).slice() };
+      if (k.trainee === true) o.trainee = true;
+      return o;
+    }).sort(function (a, b) { var x = a.positionId + '|' + a.personId, y = b.positionId + '|' + b.personId; return x < y ? -1 : x > y ? 1 : 0; });
+    return {
+      people: Object.keys(on).sort().map(function (id) { return { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }; }),
+      skills: skills,
+      away: (data.blockouts || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
+        .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; }),
+      groups: (data.groups || []).map(function (g) {
+        var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.kind === 'apart' ? '' : g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
+        if (g.how) o.how = g.how;
+        return o;
+      }).filter(function (g) { return g.memberIds.length > 1; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; })
+    };
+  }
+  /** A pool as autoFill, check, overcommitted and coverFor expect their data; rest: { positions, services, assignments, specialSlots, noCommunion }. */
+  function fromPool(pool, rest) {
+    var p = pool || {};
+    return Object.assign({}, rest, {
+      people: (p.people || []).map(function (x) { return { id: x.id, firstName: x.n, lastName: '', active: true }; }),
+      skills: p.skills || [], groups: p.groups || [],
+      away: (p.away || []).map(function (a) { return { personId: a.personId, from: a.from, to: a.to, reason: 'Away' }; })
+    });
+  }
+
+  return { monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
+    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();
 if (typeof module !== 'undefined') module.exports = RosterCore;

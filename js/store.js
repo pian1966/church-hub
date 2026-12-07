@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -131,9 +131,10 @@ var Store = (function () {
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
-    if (!obj.id) obj.id = uid(c.slice(0, 2));
+    var brandNew = !obj.id; if (brandNew) obj.id = uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
+    if (c === 'assignments') turnFields(obj, brandNew);
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
     var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
     obj.updatedAt = now();
@@ -153,8 +154,120 @@ var Store = (function () {
     if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
     if (LIVE && prev) Live.remove(c, prev);
     if (c === 'archive') delete demoFiles[id];
+    if (c === 'messages' && prev && prev.roster === 'declined') {   // why they couldn't make it goes with the message
+      db.declineNotes = all('declineNotes').filter(function (n) { return n.id !== id; });
+      if (LIVE) Live.dropDeclineNote(id);
+    }
     if (auditText) audit(auditText, c + '/' + id);
     save(); changed();
+  }
+  /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
+   * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
+   * it has no record. Nothing can be a draft until an Administrator has prepared the existing rosters once (backfillAssignmentState):
+   * until then everything works as before, whichever of the rules or the app arrives first. */
+  function rosterConfig() { return Object.assign({ allowLeaderPostPublishEdits: false, draftsOn: false }, (db && db.rosterConfig) || {}); }
+  /** The signed-in person's ids (the others too, when several people share one sign-in – as the rules see it). */
+  function myIds() {
+    var ids = user ? [user.id] : [];
+    if (LIVE && Live.session()) [Live.session().personId].concat(Live.household().map(function (h) { return h.personId; })).forEach(function (x) { if (x && ids.indexOf(x) < 0) ids.push(x); });
+    return ids;
+  }
+  /** Administrators, Roster coordinators and Pastors with the "rosters" tick (firestore.rules rosterer()). */
+  function rosterOffice() {
+    if (previewRole || !user) return false;
+    if (LIVE) return Live.rosterer();
+    return user.appRole === 'admin' || user.appRole === 'rosters' || (user.appRole === 'pastor' && Access.pastorTicks(db.settings, user.id).indexOf('rosters') >= 0);
+  }
+  /** Every turn says which team and month it is for and whether it is a draft. Filled in for a new turn, and by the roster team –
+   *  never when a volunteer answers or takes someone's place (they may change nothing else). */
+  function turnFields(a, brandNew) {
+    var office = rosterOffice(), sv = get('services', a.serviceId), po = get('positions', a.positionId);
+    if (brandNew || office) {
+      if (po && po.teamId) a.teamId = po.teamId;
+      if (sv) a.periodId = RosterCore.monthOf(sv.date);
+      if (!a.state) a.state = brandNew && rosterConfig().draftsOn && RosterCore.periodState(all('rosterPeriods'), a.periodId) !== 'published' ? 'draft' : 'published';
+    }
+    // When they said no, so late ones can be counted; the reason is never kept on the turn
+    if (a.status !== 'declined') delete a.declinedAt; else if (!a.declinedAt && rosterConfig().draftsOn) a.declinedAt = now();
+  }
+  function refuse(msg) { return Promise.reject(new Error(msg)); }
+  /** Once, by an Administrator: every turn without a state becomes published, and drafts can be used from then on. Safe to run
+   *  again. Resolves { count } – how many turns were changed. */
+  function backfillAssignmentState() {
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can prepare the rosters.');
+    var done = function (n) { audit('Prepared the existing rosters for drafts: ' + n + ' turns', 'assignments'); save(); changed(); return { count: n }; };
+    if (LIVE) return Live.backfillTurns().then(done);
+    var todo = all('assignments').filter(function (a) { return !a.state; });
+    todo.forEach(function (a) { a.state = 'published'; });
+    all('serveSwaps').forEach(function (x) { if (x.turn && !x.turn.state) x.turn.state = 'published'; });
+    db.rosterConfig = Object.assign({}, db.rosterConfig, { draftsOn: true });
+    return Promise.resolve(done(todo.length));
+  }
+  /** The church's switch: may leaders change their own team's roster after it is published? */
+  function setLeaderLateEdits(on) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, { allowLeaderPostPublishEdits: !!on });
+    audit('Team leaders may ' + (on ? '' : 'not ') + 'change their roster after it is published', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch({ allowLeaderPostPublishEdits: !!on }) : Promise.resolve();
+  }
+  /** Draft or Ready for a whole month (the roster team). Turns already published stay published; new ones are drafts. */
+  function setRosterMonth(ym, state) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(ym) || ['draft', 'ready'].indexOf(state) < 0) return refuse('Not a month or a state: use publishRosterMonth to publish.');
+    if (!rosterConfig().draftsOn) return refuse('An Administrator must prepare the existing rosters first.');
+    var p = Object.assign({ id: ym, teams: {} }, copy(get('rosterPeriods', ym)), { state: state });
+    put('rosterPeriods', p, 'Roster ' + ym + ': ' + state);
+    return Promise.resolve(p);
+  }
+  /** A team's part of a month: 'ready' or 'draft' again. The team's own leaders (a team set to "Team leaders") or the roster team. */
+  function markRosterTeam(ym, teamId, state) {
+    if (blocked()) return refuse('view only');
+    var p = get('rosterPeriods', ym), t = get('teams', teamId);
+    if (!p || p.state === 'published' || ['draft', 'ready'].indexOf(state) < 0) return refuse('This month is not a draft.');
+    if (!rosterOffice() && !(t && t.rosteredBy === 'leaders' && Access.leadsTeam(t, myIds()) && !previewRole)) return refuse('Only this team’s leaders or the roster team can do this.');
+    p = copy(p); p.teams = p.teams || {}; p.teams[teamId] = state; p.lastTeam = teamId;
+    localUpsert('rosterPeriods', p);
+    audit('Roster ' + ym + ': a team marked ' + state, 'rosterPeriods/' + ym);
+    return LIVE ? Live.markTeam(ym, teamId, state) : Promise.resolve();
+  }
+  /** Publish a month: every draft turn in it, then the month itself. Safe to run again (it picks up anything left as a draft).
+   *  Resolves { ids } – the turns that were drafts, for the one message each person gets (RosterCore.byPerson). */
+  function publishRosterMonth(ym) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can publish a roster.');
+    var ids = all('assignments').filter(function (a) { var s = get('services', a.serviceId); return RosterCore.isDraft(a) && s && RosterCore.monthOf(s.date) === ym; }).map(function (a) { return a.id; });
+    var p = Object.assign({ id: ym, teams: {} }, copy(get('rosterPeriods', ym)), { state: 'published', publishedAt: now(), publishedBy: user.id });
+    return (LIVE ? Live.publishTurns(ids) : Promise.resolve()).then(function () {
+      ids.forEach(function (id) { var a = get('assignments', id); if (a) a.state = 'published'; });
+      put('rosterPeriods', p, 'Published the roster for ' + ym + ': ' + ids.length + ' turns');
+      return { ids: ids };
+    });
+  }
+  /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
+  function setTeamLeaders(teamId, ids, rosteredBy) {
+    if (blocked()) return false;
+    var t = get('teams', teamId); if (!t || previewRole || !(rosterOffice() || isPastor())) return false;
+    t = copy(t); t.leaderIds = (ids || []).filter(function (x, i) { return x && ids.indexOf(x) === i; });
+    if (rosteredBy) t.rosteredBy = rosteredBy === 'leaders' ? 'leaders' : 'office';
+    put('teams', t, 'Team ' + t.name + ': ' + t.leaderIds.length + ' leader(s), rostered by ' + (t.rosteredBy === 'leaders' ? 'its leaders' : 'the office'));
+    return true;
+  }
+  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead. */
+  function dropTeamLeader(personId, keepId) {
+    all('teams').slice().forEach(function (t) {
+      if ((t.leaderIds || []).indexOf(personId) < 0) return;
+      setTeamLeaders(t.id, t.leaderIds.map(function (x) { return x === personId ? keepId || '' : x; }));
+    });
+  }
+  /** Why someone can't make a turn, for the people their message went to (Pastors can open every message, so it isn't in it).
+   *  Call with the saved 'declined' message. */
+  function saveDeclineNote(message, text) {
+    text = String(text || '').trim().slice(0, 300); if (!text || !message || !message.id || message.roster !== 'declined') return null;
+    return put('declineNotes', { id: message.id, fromId: message.fromId, to: message.to.slice(), text: text });
   }
   /** Delete a person's restricted information (medical and pastoral notes) – used for POPIA deletion requests.
    *  Works even for an Administrator, who cannot read these notes. */
@@ -547,11 +660,82 @@ var Store = (function () {
     function migrateBrochure(value) {
       return doc('brochures/church').set(clean(value)).then(clearLegacyBrochure, function (e) { err(e, 'move the brochure wording to its private settings'); });
     }
+    /* ---------- rosters: drafts, publishing, team leaders (see the shared part above) ---------- */
+    function rosterer() { return !!session && !previewRole && (is('admin', 'rosters') || may('rosters')); }
+    /** Many turns, a few fields each, in batches; keeps _at so other devices fetch only these. */
+    function patchTurns(ids, fields) {
+      var left = ids.slice(), step = function () {
+        var part = left.splice(0, 400); if (!part.length) return Promise.resolve();
+        var b = fs.batch(); part.forEach(function (id) { b.update(doc('assignments/' + id), stamped('assignments/' + id, fields)); });
+        lastWrite = Date.now(); stats.writes += part.length;
+        return b.commit().then(function () { part.forEach(function (id) { var p = 'assignments/' + id; if (local[p]) local[p] = Object.assign({}, local[p], fields); }); return step(); });
+      };
+      return step();
+    }
+    /** Every turn that has no state, as the database holds them now, becomes published; then drafts are switched on; then once more,
+     *  for a turn an older app may have added meanwhile (after the switch the rules refuse turns without a state). */
+    function backfillTurns() {
+      var n = 0, pass = function () {
+        return fs.collection('assignments').get({ source: 'server' }).then(function (snap) {
+          took('assignments', size(snap));
+          var ids = snap.docs.filter(function (d) { return !(d.data() || {}).state; }).map(function (d) { return d.id; });
+          n += ids.length; return patchTurns(ids, { state: 'published' });
+        });
+      };
+      var swaps = function () {   // an ask to take someone's place carries a copy of the turn
+        return fs.collection('serveSwaps').where('status', '==', 'asked').get({ source: 'server' }).then(function (snap) {
+          var b = fs.batch(), any = false;
+          snap.docs.forEach(function (d) { var t = (d.data() || {}).turn; if (t && !t.state) { any = true; b.update(doc('serveSwaps/' + d.id), { turn: Object.assign({}, t, { state: 'published' }) }); } });
+          return any ? b.commit() : null;
+        });
+      };
+      return pass().then(swaps).then(function () { return rosterSwitch({ draftsOn: true }, true); }).then(pass).then(function () { return n; });
+    }
+    function rosterSwitch(fields, strict) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('rosterConfig/main').set(fields, { merge: true }).catch(function (e) { err(e, 'save this'); if (strict) throw e; });
+    }
+    function publishTurns(ids) { return patchTurns(ids, { state: 'published' }).catch(function (e) { err(e, 'publish the roster'); throw e; }); }
+    /** Only this team's mark changes (two leaders at once don't undo each other). */
+    function markTeam(ym, teamId, state) {
+      var t = {}; t[teamId] = state; lastWrite = Date.now(); stats.writes++;
+      return doc('rosterPeriods/' + ym).set({ teams: t, lastTeam: teamId, updatedAt: now() }, { merge: true }).catch(function (e) { err(e, 'mark the team'); throw e; });
+    }
+    /** A team whose leaders change (or a led team that goes) is saved together with rosterConfig/leaders – the rules insist on it.
+     *  Only this team's line there is touched. null: nothing about its leaders changes, so it is saved as any other record. */
+    function putTeam(id, team) {
+      var path = 'teams/' + id, was = known(path), before = ((was || {}).leaderIds || []), after = ((team || {}).leaderIds || []);
+      if (same(before, after)) return null;
+      var b = fs.batch(), by = {}; by[id] = after.length ? after.join(' ') : fb.firestore.FieldValue.delete();
+      if (team) b.set(doc(path), stamped(path, clean(team))); else b.delete(doc(path));
+      if (!team && stamps(path)) b.set(doc(GONE_TIER.teams + '/teams~' + id), { c: 'teams', id: id, _at: serverTime() });
+      b.set(rosterLeadersRef(), { by: by }, { merge: true });
+      lastWrite = Date.now(); local[path] = team ? clean(team) : null;
+      return b.commit().catch(function (e) { delete local[path]; err(e, 'save this'); });
+    }
+    function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
+    /** The reason that went with a "can't make it" message (there may be none, or this person may not have seen it). */
+    function dropDeclineNote(id) { if (offlineNow()) return; local['declineNotes/' + id] = null; doc('declineNotes/' + id).delete().catch(function () {}); }
+    /** Administrators, once a day: reasons older than 90 days are cleared. */
+    function declineTidy() {
+      if (previewRole || !session || !is('admin') || offlineNow()) return;
+      var k = 'church_hub_pref_declineTidy', day = now().slice(0, 10);
+      try { if (localStorage.getItem(k) === day) return; localStorage.setItem(k, day); } catch (e) { /* private window */ }
+      var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+      all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
+    }
+    /** The teams this person leads, as the rules see it (their sign-in may be shared); none while viewing as another role. */
+    function ledTeams(openOnly) {
+      var t = raw.teams || {}, me = session && !previewRole ? myIds() : [];
+      return Object.keys(t).filter(function (id) { return (t[id].leaderIds || []).some(function (x) { return me.indexOf(x) >= 0; }) && (!openOnly || t[id].rosteredBy === 'leaders'); }).sort();
+    }
+
     function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var had = known(path) !== null; local[path] = null; return delDoc(path, had).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
-      var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'] }[s[0]] || [s[0]];
+      var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'],
+        assignments: ['assignments', 'assignments:own', 'assignments:pub', 'assignments:all'] }[s[0]] || [s[0]];
       var v;   // later collections win, as in merged(), but without copying every record just to read one
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
       return v === undefined ? null : v;
@@ -1094,7 +1278,7 @@ var Store = (function () {
     /** What to load for each role – mirrors firestore.rules, so no request is refused. */
     function plan() {
       var me = session.personId, r = role(), staff = is('admin', 'pastor', 'rosters', 'kids'), p = [];
-      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', awayAsksMe: 'awayAsks', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
+      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', serveSwapsTeam: 'serveSwaps', awayAsksMe: 'awayAsks', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
       // whole: a whole list (no condition), which may be opened from the device's copy and what changed (032)
       var add = function (key, ref) { var c = COLL[key] || key; p.push({ key: key, ref: ref, coll: c, whole: wholeRefs.indexOf(ref) >= 0 && !!GONE_LISTS[c] }); };
       var coll = function (c) { var r = fs.collection(c); wholeRefs.push(r); return r; }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
@@ -1119,6 +1303,8 @@ var Store = (function () {
       add('applicationDocuments', coll('applicationDocuments'));
       if (staff) add('contacts', coll('contacts'));   // staff and leaders: home address and spouse of people who agreed to share them
       ['teams', 'positions', 'services'].forEach(function (c) { add(c, coll(c)); });
+      add('rosterConfig', doc('rosterConfig/main'));                  // the roster's own switches (one record)
+      if (staff) add('rosterPeriods', coll('rosterPeriods'));         // each month's state; team leaders who aren't staff: extras()
       // Dates away (approved leave, dates only): Administrators, the people who make rosters (shown there only as "Away") and the
       // stand-in approver see everyone's; the Rector too, once the settings are known (extras()); everyone else only their own
       add('away', is('admin', 'rosters', 'kids') || may('rosters') || standingIn() ? coll('away') : own('away'));
@@ -1128,7 +1314,10 @@ var Store = (function () {
         ['skills', 'assignments', 'groups', 'blockouts'].forEach(function (c) { add(c, coll(c)); });
       } else {
         add('people', doc('people/' + me));
-        ['skills', 'assignments', 'blockouts'].forEach(function (c) { add(c, own(c)); });
+        ['skills', 'blockouts'].forEach(function (c) { add(c, own(c)); });
+        // Never drafts: their own published turns. Until the existing rosters are prepared (rosterConfig draftsOn) older turns have no
+        // state, so those are asked for as before – see extras(), once that is known
+        add('assignments', own('assignments').where('state', '==', 'published'));
         add('groups', coll('groups').where('memberIds', 'array-contains', me));
       }
       // Care groups: Administrators and Pastors see all; everyone else their own group (and its members' cards, loaded
@@ -1153,9 +1342,9 @@ var Store = (function () {
       // Taking someone's place on a turn (serveSwaps, id = the turn's id) and "Are you away?" before planning (awayAsks):
       // the roster team sees them all; everyone else the ones they asked or were asked, and the asks sent to them
       // Who's serving at each service (crews, id = the service's id: names and positions only), for the people serving there
-      if ((is('admin', 'rosters') || may('rosters')) && realRoster) { add('serveSwaps', coll('serveSwaps')); add('awayAsks', coll('awayAsks')); add('crews', coll('crews')); }
+      if ((is('admin', 'rosters') || may('rosters')) && realRoster) { add('serveSwaps', coll('serveSwaps')); add('awayAsks', coll('awayAsks')); add('crews', coll('crews')); add('teamPools', coll('teamPools')); }
       else {
-        add('serveSwapsFrom', own('serveSwaps', 'fromId')); add('serveSwapsTo', coll('serveSwaps').where('toId', '==', me)); add('awayAsksMe', coll('awayAsks').where('people', 'array-contains', me));
+        add('serveSwapsFrom', own('serveSwaps', 'fromId')); add('serveSwapsTo', coll('serveSwaps').where('toId', '==', me)); add('serveSwapsTeam', coll('serveSwaps').where('toIds', 'array-contains', me)); add('awayAsksMe', coll('awayAsks').where('people', 'array-contains', me));
         if ((lastSettings || {}).crewView !== false) add('crewsMe', coll('crews').where('people', 'array-contains', me));
       }
       // Changes to family details people asked for: Administrators check them all; everyone else sees their own
@@ -1366,7 +1555,7 @@ var Store = (function () {
     function arrived(s, m, snap, first, total) {
       stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
       if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
-      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key.indexOf('leaderBodies') === 0) extras();
+      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key === 'teams' || s.key === 'rosterConfig' || s.key.indexOf('leaderBodies') === 0) extras();
       if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
       if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
       if (first) firstDone(total);
@@ -1504,6 +1693,22 @@ var Store = (function () {
           myBodies().forEach(function (g) { want['archive:g:' + g] = c('archive').where('bodyId', '==', g); });
         }
       }
+      // Rosters: volunteers ask only for published turns once drafts are on (before that, older turns have no state and nothing can
+      // be a draft). A team's leader sees every team's turns, drafts too, each month's state, and – for the teams they lead – offers to
+      // join and the people they can roster (firestore.rules assignments, rosterPeriods, serveOffers, teamPools)
+      var drafts = ((raw.rosterConfig || {}).main || {}).draftsOn === true, led = ledTeams(), staffNow = is('admin', 'pastor', 'rosters', 'kids');
+      if (led.length && me) {
+        if (!staffNow) { want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
+        if (!rosterer()) {
+          led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); });
+          ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); });
+        }
+      }
+      // Why someone can't make a turn: the people their message went to (Administrators: all, to clear old ones)
+      if (me && !previewRole) {
+        if (is('admin')) want['declineNotes:all'] = c('declineNotes');
+        else if (led.length || is('rosters') || (st.rosterTeam || []).indexOf(me) >= 0) want['declineNotes:to'] = c('declineNotes').where('to', 'array-contains', me);
+      }
       // Basic access: Church Partners (and staff) see the church directory; attendees what Settings → Attendees allows
       var mine = (raw.people || {})[me];
       if (role() === 'member' && me && mine && raw.settings) {
@@ -1511,9 +1716,10 @@ var Store = (function () {
         if (partner || ac.indexOf('directory') >= 0) want.directory = c('directory');
         if (partner || ac.indexOf('names') >= 0 || ac.indexOf('directory') >= 0) {
           want.names = c('names');
-          if (st.crewView !== false) want['assignments:all'] = c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
+          if (st.crewView !== false && raw.rosterConfig) want[drafts ? 'assignments:pub' : 'assignments:all'] = drafts ? c('assignments').where('state', '==', 'published') : c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
+      if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
       // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
       if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); }
       // A Midweek Group's leader (not an Administrator or Pastor): every adult's name, to add people to their group
@@ -1738,7 +1944,7 @@ var Store = (function () {
       // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
       if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
       syncSave();
-      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); } }, 8000);
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
@@ -1852,7 +2058,12 @@ var Store = (function () {
       ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
-      var asg = merged('assignments', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
+      ['rosterPeriods', 'teamPools', 'declineNotes', 'serveOffers'].forEach(function (c) {   // each may be asked for in parts (plan(), extras())
+        var m = merged.apply(null, Object.keys(raw).filter(function (k) { return k === c || k.indexOf(c + ':') === 0; }));
+        db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
+      });
+      db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
+      var asg = merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
       db.assignments = Object.keys(asg).map(function (id) { var o = copy(asg[id]); o.id = id; return o; });
       var picks = merged('pickNames', 'pickNames:lead');   // every adult's name (Administrators, Pastors, Midweek Group leaders)
       db.pickNames = Object.keys(picks).map(function (id) { var o = copy(picks[id]); o.id = id; return o; });
@@ -1876,7 +2087,7 @@ var Store = (function () {
       });
       var cgs = merged('careGroupsAll', 'careGroups');   // my own groups, and every group when Settings allows (careAll)
       db.careGroups = Object.keys(cgs).map(function (id) { var o = copy(cgs[id]); o.id = id; return o; });
-      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo'], ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
+      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'], ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
         var all = merged.apply(null, x);
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -2138,6 +2349,7 @@ var Store = (function () {
       if (c === 'people') return putPerson(obj);
       if (c === 'careShare') { var d = copy(obj); delete d.groupId; delete d.personId; return write('careGroups/' + obj.groupId + '/share/' + obj.personId, d); }   // one card per group: id = group:person
       if (c === 'notes' || c === 'officeNotes') return putNotes(obj.personId, c);
+      if (c === 'teams') return putTeam(obj.id, obj) || write('teams/' + obj.id, obj);
       write(c + '/' + obj.id, obj);
       if (c === 'careGroups') careDirectory(prev, obj);
       if (c === 'leaderBodies') { syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || [])); if (is('admin') && !previewRole) syncPettyApprovers(); }
@@ -2146,6 +2358,7 @@ var Store = (function () {
     function remove(c, prev) {
       if (c === 'careShare') return del('careGroups/' + prev.groupId + '/share/' + prev.personId);
       if (c === 'notes' || c === 'officeNotes') return putNotes(prev.personId, c);
+      if (c === 'teams') return putTeam(prev.id, null) || del('teams/' + prev.id);
       if (c === 'careGroups') { del(c + '/' + prev.id); careDirectory(prev, null); return; }
       if (c === 'people') { ['people', 'details', 'directory', 'pickNames', 'photos', 'officeNotes', 'idNumbers'].forEach(function (x) { del(x + '/' + prev.id); }); return; }
       if (c === 'archive') fileSave(prev.id, [], (prev.file && prev.file.parts) || 0).catch(function (e) { console.error('delete the file', e); });   // its file goes too
@@ -2456,6 +2669,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
+      rosterer: rosterer, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -2486,6 +2700,8 @@ var Store = (function () {
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
+    rosterConfig: rosterConfig, myIds: myIds, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
+    publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and

@@ -76,9 +76,10 @@
     var me = H.user(); if (!me || !H.isOn('messages')) return;
     var line = turnText(a); if (!line) return;
     var nm = Msg.nameOf(person(a.personId) || me);
-    var m = Msg.rosterNote('declined', S.rosterTeam(), [a.id], me, T('{name} can’t make it', { name: nm }), T('{name} can’t serve:', { name: nm }) + '\n\n' + line +
+    // …and the leaders of that turn's team. The reason, if they give one, is never in the message or on the turn: S.saveDeclineNote(m, text)
+    var m = Msg.rosterNote('declined', R.hearsDecline(a, S.list('teams'), S.rosterTeam()), [a.id], me, T('{name} can’t make it', { name: nm }), T('{name} can’t serve:', { name: nm }) + '\n\n' + line +
       (asked ? '\n\n' + T('They’ve asked {name} to take their place.', { name: asked }) : ''));
-    if (!m.error) S.put('messages', m, 'Told the roster team someone can’t make a serving turn');
+    return m.error ? null : S.put('messages', m, 'Told the roster team someone can’t make a serving turn');
   }
 
   /* ---------- taking someone's place (serveSwaps; id = the turn's id) ----------
@@ -121,7 +122,7 @@
     var m = Msg.rosterNote('cover', [sw.fromId], [sw.id], me, yes ? T('{name} will take your place', { name: nm }) : T('{name} can’t take your place', { name: nm }),
       (yes ? T('{name} will take your place:', { name: nm }) : T('{name} can’t take your place. You could ask someone else on Me → Serving:', { name: nm })) + '\n\n' + line);
     if (!m.error) S.put('messages', m, 'Answered someone who asked them to take their place');
-    if (yes) { var t = Msg.rosterNote('covered', S.rosterTeam(), [sw.id], me, T('{name} is taking {other}’s place', { name: nm, other: sw.fromName }), T('{name} is taking {other}’s place:', { name: nm, other: sw.fromName }) + '\n\n' + line);
+    if (yes) { var t = Msg.rosterNote('covered', R.hearsDecline(a, S.list('teams'), S.rosterTeam()), [sw.id], me, T('{name} is taking {other}’s place', { name: nm, other: sw.fromName }), T('{name} is taking {other}’s place:', { name: nm, other: sw.fromName }) + '\n\n' + line);
       if (!t.error) S.put('messages', t, 'Told the roster team someone is taking another’s place'); }
   }
   /** A card for a turn someone asked me to take (Me → Serving, and the message). */
@@ -157,7 +158,19 @@
       if (!have || JSON.stringify([have.people, have.list]) !== JSON.stringify([w.people, w.list])) S.put('crews', { id: x.id, people: w.people, list: w.list });
     });
   }
-  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); } catch (e) { console.error(e); } }, 1200); });
+  /** What each leader needs to make their own team's roster (teamPools; R.teamPool): only for teams set to "Team leaders". Kept up to
+   *  date like the crews. Days away are only the ones people blocked out themselves – staff leave is never in it. */
+  function syncPools() {
+    if (!manager() || (S.preview && S.preview()) || !H.user()) return;
+    var data = { people: S.list('people'), positions: S.list('positions'), skills: S.list('skills'), blockouts: S.list('blockouts'), groups: S.list('groups') };
+    var want = {}; S.list('teams').forEach(function (t) { if (t.rosteredBy === 'leaders' && (t.leaderIds || []).length) want[t.id] = R.teamPool(data, t.id, H.today(), shortName); });
+    Object.keys(want).forEach(function (id) {
+      var have = S.get('teamPools', id), w = want[id], sig = function (x) { return JSON.stringify([x.people, x.skills, x.away, x.groups]); };
+      if (!have || sig(have) !== sig(w)) S.put('teamPools', Object.assign({ id: id }, w));
+    });
+    S.list('teamPools').slice().forEach(function (x) { if (!want[x.id]) S.remove('teamPools', x.id); });
+  }
+  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); } catch (e) { console.error(e); } }, 1200); });
   /** Under a turn on Me → Serving: who else is serving at that service – your own team first, then the others by team. */
   function crewCard(a) {
     var u = H.user(), c = S.get('crews', a.serviceId); if (!u || !c || !crewOn() || a.status === 'declined') return '';
@@ -1126,6 +1139,8 @@
         var m = Serving.mergeTeam(from.id, to.id, S.list('positions'), S.list('skills'), S.list('assignments'));
         H.busy(T('Joining the teams…'), function () {
           m.positions.forEach(function (p) { S.put('positions', p); });
+          // Coming turns say which team they are for: the one their role is in now
+          S.find('assignments', function (a) { var sv = S.get('services', a.serviceId); return a.teamId === from.id && sv && sv.date >= H.today() && !m.assignments.some(function (x) { return x.id === a.id; }); }).forEach(function (a) { S.put('assignments', a); });
           m.skills.forEach(function (k) { S.put('skills', k); });
           m.assignments.forEach(function (a) { S.put('assignments', a); });
           m.removeSkills.forEach(function (id) { S.remove('skills', id); });
@@ -1420,5 +1435,5 @@
       unskill: function (el) { S.remove('skills', el.dataset.id, 'Removed from a team'); H.render(); }
     }, serviceActions)
   });
-  window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, swapCard: swapCard, swapLine: swapLine, swapOf: swapOf, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote };
+  window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, swapOf: swapOf, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote };
 })();

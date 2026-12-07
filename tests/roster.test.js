@@ -318,5 +318,34 @@ console.log('Who may be overcommitted (staff never flagged)');
   ok(Object.keys(R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: [] })).length === 0, 'no assignments, nobody flagged');
 }
 
+console.log('Drafts and team leaders');
+{
+  const months = [{ id: '2027-01', state: 'draft' }, { id: '2027-02', state: 'ready' }, { id: '2027-03', state: 'published' }];
+  ok(R.monthOf('2027-01-10') === '2027-01' && R.periodState(months, '2027-01') === 'draft' && R.periodState(months, '2027-02') === 'ready' && R.periodState(months, '2027-03') === 'published', 'a month’s state');
+  ok(R.periodState(months, '2026-12') === 'published' && R.periodState([], '2027-01') === 'published' && R.periodState(undefined, '2027-01') === 'published', 'a month with no record is published');
+  const draft = { id: 'a', personId: 'tim', state: 'draft' }, out = { id: 'b', personId: 'tim', state: 'published' }, old = { id: 'c', personId: 'tim' };
+  const tim = { ids: ['tim'] }, partner = { ids: ['clare'], names: true }, other = { ids: ['clare'] };
+  ok(!R.isVisibleTo(draft, months[0], tim) && !R.isVisibleTo(draft, months[0], partner) && !R.isVisibleTo(draft, null, tim), 'a draft is hidden from volunteers – their own too, and with who-serves-where on');
+  ok(R.isVisibleTo(draft, months[0], { staff: true }) && R.isVisibleTo(draft, months[0], { leader: true, ids: ['x'] }), 'staff and team leaders see drafts');
+  ok(R.isVisibleTo(out, months[2], tim) && R.isVisibleTo(old, null, tim) && R.isVisibleTo(old, null, partner) && !R.isVisibleTo(out, months[2], other), 'a published turn, or one from before drafts: the person, and those who may see who serves where');
+  ok(!R.isVisibleTo(draft, months[2], tim), 'one left as a draft in a published month stays hidden');
+  const sound = { id: 'sound', rosteredBy: 'leaders', leaderIds: ['kavi'] }, tea = { id: 'tea', leaderIds: ['zanele'] };
+  ok(R.canLeaderEdit(sound, {}, months[0]) && R.canLeaderEdit(sound, {}, months[1]) && !R.canLeaderEdit(sound, {}, months[2]) && !R.canLeaderEdit(sound, {}, null), 'leaders change a draft or ready month, not a published one');
+  ok(R.canLeaderEdit(sound, { allowLeaderPostPublishEdits: true }, months[2]) && R.canLeaderEdit(sound, { allowLeaderPostPublishEdits: true }, null), '…unless the church allows late changes');
+  ok(!R.canLeaderEdit(tea, { allowLeaderPostPublishEdits: true }, months[0]) && !R.canLeaderEdit(null, {}, months[0]), 'never a team the office rosters');
+  ok(R.hearsDecline({ teamId: 'sound' }, [sound, tea], ['linda', 'kavi']).join() === 'linda,kavi' && R.hearsDecline({ teamId: 'tea' }, [sound, tea], ['linda']).join() === 'linda,zanele' && R.hearsDecline({}, [sound], ['linda']).join() === 'linda', '“can’t make it” goes to the roster team and that team’s leaders, each once');
+  const crew = R.crews({ people: [{ id: 'tim', firstName: 'Tim', lastName: 'J' }, { id: 'sam', firstName: 'Sam', lastName: 'P' }], assignments: [{ serviceId: 's', personId: 'tim', positionId: 'desk', state: 'draft' }, { serviceId: 's', personId: 'sam', positionId: 'desk' }] }, ['s']);
+  ok(crew.s.people.join() === 'sam' && crew.s.list.length === 1, '“who’s serving with you” never holds a draft');
+  const church = { people: [{ id: 'tim', firstName: 'Tim', lastName: 'J' }, { id: 'sam', firstName: 'Sam', lastName: 'P' }, { id: 'ann', firstName: 'Ann', lastName: 'Q' }], positions: [{ id: 'desk', teamId: 'sound' }, { id: 'cup', teamId: 'tea' }],
+    skills: [{ id: 'k1', personId: 'tim', positionId: 'desk', frequency: 'weekly' }, { id: 'k2', personId: 'sam', positionId: 'desk', frequency: 'weekly', trainee: true }, { id: 'k3', personId: 'ann', positionId: 'cup', frequency: 'weekly' }],
+    blockouts: [{ personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'Away: operation' }, { personId: 'sam', from: '2026-01-01', to: '2026-01-02' }, { personId: 'ann', from: '2027-01-10' }],
+    groups: [{ id: 'g1', kind: 'apart', name: 'Not together, please', note: 'private', memberIds: ['tim', 'sam'] }, { id: 'g2', kind: 'together', name: 'Tim & Ann', memberIds: ['tim', 'ann'] }] };
+  const pool = R.teamPool(church, 'sound', '2026-12-07');
+  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 1 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
+  ok(!/operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
+  const fill = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's1', date: '2027-01-10', time: '10:00' }], assignments: [] }), ['s1']);
+  ok(fill.assignments.length === 1 && fill.assignments[0].personId === 'sam', 'auto-fill works from that list, and leaves out who is away');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

@@ -238,7 +238,7 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('tim.jacobs@example.com', rs); await s.go('messages'); await s.page.waitForTimeout(400); t = await s.text();
   check(t.includes('Reminder: please reply about serving') && !!(await s.page.$('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]')), 'the volunteer sees the reminder with their turn, and can answer it right there');
-  await s.page.click('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   const dec = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].kind === 'roster' && docs[k].roster === 'declined').map(k => docs[k]);
   check(docs['assignments/kTim'].status === 'declined' && dec.length === 1 && dec[0].to.join() === rs['settings/church'].rosterTeam.join() && dec[0].turns.join() === 'kTim', 'saying they can’t makeit tells the roster team (Administrators, Roster coordinators and the chosen people)');
   const other = Object.keys(docs).find(k => /^assignments\//.test(k) && docs[k].personId !== 'p14');

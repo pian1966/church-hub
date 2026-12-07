@@ -82,6 +82,87 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => !Store.find('people', p => p.mobile && p.id !== 'p14' && !p.inDirectory).length && !Store.list('blockouts').some(b => b.personId !== 'p14')), '…and has nobody’s contact details or reasons for being away');
   await finish(s);
 
+  /* ---------- the screens (Phase 1, Sonnet): month steps, green light, late changes, decline sheet, team leader ---------- */
+  const goJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
+  // The Administrator sees the month as a draft, marks it ready, checks and publishes: one message per person, only then
+  s = await session('linda.pillay@example.com', drafts(d => { d['messages/none'] = undefined; delete d['messages/none']; }));
+  await goJan(s);
+  let t2 = await s.text();
+  check(!!(await s.page.$('.ro-month .ro-steps li.on')) && /Draft/.test(await s.page.textContent('.ro-month .ro-steps li.on')) && t2.includes('January 2031'), 'the roster shows the month as a draft, with its steps');
+  check(!!(await s.page.$('.chip.draft')) && !(await s.page.$('.chip.pending[data-id="dTim"]')), 'a draft turn is a plain grey name – never “waiting for a reply”');
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].state === 'ready' && !!(await s.page.$('[data-act="rosters:greenlight"]')), 'Mark the month ready: the main button becomes Check and publish');
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  t2 = await s.page.textContent('#modal');
+  check(/aren’t ready yet/.test(t2), 'the check says which teams are not ready yet');
+  check(!Object.values(await s.docsNow()).some(d => d.roster === 'ask'), 'nothing is sent while the month is a draft or ready');
+  await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
+  check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
+  // After publishing, a change waits: Send updates / Keep quiet
+  const published = (d) => { d['rosterPeriods/2031-01'].state = 'published'; d['assignments/dTim'].state = 'published'; d['messages/mTimAsk'] = { kind: 'roster', roster: 'ask', turns: ['dTim'], groupId: '', audience: '', title: 'x', body: 'y', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], readBy: ['p01', 'p14'], deliveredBy: ['p01', 'p14'], createdAt: '2031-01-01 08:00' }; };
+  const takeOff = async (s) => { await s.page.click('.chip[data-id="dTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:remove"]'); for (let i = 0; i < 4 && (await s.page.$('#modal [data-act="rosters:remove"]')); i++) { await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.waitForTimeout(150); } await s.settle(); };
+  await goJan(s); await takeOff(s);
+  check(!!(await s.page.$('.ro-late [data-act="rosters:sendupdates"]')) && (await s.page.textContent('.ro-late')).includes('Tim Jacobs') && !Object.values(await s.docsNow()).some(d => d.roster === 'off'), 'a change after publishing waits, showing exactly who will be told');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle(); docs = await s.docsNow();
+  check(!(await s.page.$('.ro-late')) && !Object.values(docs).some(d => d.roster === 'ask' && d.turns.includes('dTim')), 'Send updates: a message they hadn’t opened is quietly taken back');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle(); docs = await s.docsNow();
+  const offs = Object.values(docs).filter(d => d.roster === 'off');
+  check(offs.length === 1 && offs[0].to.join() === 'p14' && !(await s.page.$('.ro-late')), 'Send updates tells only the people named (they had read it, so they are told they are no longer needed)');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.settle(); docs = await s.docsNow();
+  check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')), 'Keep quiet: nobody is told');
+  await finish(s);
+
+  // Per-team switch and roster settings
+  s = await session('linda.pillay@example.com', drafts());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.team-who');
+  check((await s.page.textContent('.team-who')).includes('Who rosters this team?'), 'Teams: “Who rosters this team?” on each team');
+  await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-late');
+  await s.page.check('#rs-late'); await s.page.click('[data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true, 'Roster settings: allow leaders to edit after publishing');
+  await finish(s);
+
+  // The volunteer's "I can't make it" sheet
+  s = await session('tim.jacobs@example.com', (() => { const d = drafts(); d['assignments/kTim'].cover = ['p15', 'p20']; d['assignments/kTim'].coverNames = ['Clare Jacobs', 'Kavi G.']; d['assignments/kTim'].state = 'published'; return d; })());
+  await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal input[name=cv-who]');
+  t2 = await s.page.textContent('#modal');
+  check(t2.includes('Just tell my leader') && t2.includes('Ask a person') && t2.includes('Ask the whole team') && !/decline|slot/i.test(t2), 'the sheet offers three choices, in plain words');
+  await s.page.check('#modal input[name=cv-who][value="*"]'); await s.page.fill('#cv-note', 'Away at a wedding'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  const dm = Object.keys(docs).find(k => /^messages\//.test(k) && docs[k].roster === 'declined');
+  check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === '' && docs['serveSwaps/kTim'].toIds.join() === 'p15,p20', 'Ask the whole team: everyone free is asked at once');
+  check(!!dm && !/wedding/.test(docs[dm].body) && !/wedding/.test(JSON.stringify(docs['assignments/kTim'])) && docs['declineNotes/' + dm.split('/')[1]] && /wedding/.test(docs['declineNotes/' + dm.split('/')[1]].text), 'the reason is only in the note for the people who hear, never in the message or on the turn');
+  await finish(s);
+  // …the first to say yes takes the turn
+  s = await session('clare.jacobs@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeyes"][data-id="kTim"]');
+  await s.page.click('[data-act="rosters:takeyes"][data-id="kTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/kTim'].personId === 'p15' && docs['assignments/kTim'].status === 'accepted' && docs['serveSwaps/kTim'].status === 'taken' && docs['serveSwaps/kTim'].toId === 'p15', 'the first yes gets the turn');
+  await finish(s);
+
+  // A team leader's own roster
+  s = await session('tim.jacobs@example.com', drafts(d => { d['teamPools/tech'].skills = [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }]; }));
+  await s.go('rosters'); await s.page.waitForSelector('.ro-month');
+  for (let i = 0; i < 90 && !(await s.page.textContent('.ro-month')).includes('January 2031'); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+  check((await s.page.textContent('.ro-month')).includes('January 2031') && !!(await s.page.$('.lsvc')), 'a team leader opens their team’s roster by month');
+  check(!!(await s.page.$('.lsvc .chip.gap[data-p="sound"]')) && !(await s.page.$('.lsvc .lpos:has-text("Door")')), '…sees only their own team’s roles');
+  await s.page.click('.lsvc .chip.gap[data-p="sound"]'); await s.page.waitForSelector('#modal .cand');
+  check(!!(await s.page.$('#modal .cand .dot')) && !/\+27|@/.test(await s.page.textContent('#modal')), 'who could serve: coloured, with no phone numbers');
+  await s.page.click('#modal .cand .btn[data-act="rosters:lpickgo"]'); await s.settle(); docs = await s.docsNow();
+  const added = Object.keys(docs).find(k => /^assignments\//.test(k) && docs[k].positionId === 'sound' && docs[k].serviceId === 'svJan');
+  check(!!added && docs[added].state === 'draft' && !Object.values(docs).some(d => d.roster === 'ask' && d.turns && d.turns.includes(added.split('/')[1])), 'a leader adds someone: it is a draft, and nobody is asked');
+  await s.page.click('[data-act="rosters:lready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].teams.tech === 'ready' && !!(await s.page.$('[data-act="rosters:lunready"]')), 'Mark my team ready');
+  await finish(s);
+
   /* ---------- why someone can't make it: the roster team, never a Pastor ---------- */
   const reason = d => { d['messages/mNo'] = { kind: 'roster', roster: 'declined', turns: ['kTim'], groupId: '', audience: '', title: '', body: 'Can’t serve', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01', 'p05'], readBy: ['p14'], deliveredBy: ['p14'], createdAt: '2031-01-01 08:00' };
     d['declineNotes/mNo'] = { fromId: 'p14', to: ['p01', 'p05'], text: 'In hospital', createdAt: '2031-01-01 08:00' }; };

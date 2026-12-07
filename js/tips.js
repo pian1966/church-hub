@@ -17,8 +17,11 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.138';
+  var NEWS_FOR = '0.139';
   var NEWS = [
+    { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: make a month’s roster as a draft – nobody is told until you check it and publish.') },
+    { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Teams'], text: TX('Rosters: each team can now be rostered by its own leaders. Choose who under Rosters → Teams.') },
+    { date: '2026-12-07', who: ['everyone'], app: 'me', text: TX('Can’t make it? You can now ask a person, ask the whole team, or just tell your leader.') },
     { date: '2026-12-04', who: ['everyone'], text: TX('A new version is now shown at the top of every page, once a day, with Update now.') },
     { date: '2026-12-04', who: ['everyone'], app: 'leave', text: TX('Leave is now private: everyone’s leave is seen only by Administrators and the Senior Pastor. Other staff see only their own, and roster makers see just “Away”.') },
     { date: '2026-12-03', who: ['librarian'], app: 'library', text: TX('Library: each choice under Librarian tools now has its own icon, so it is quicker to find.') },
@@ -191,6 +194,7 @@
 
   var TIPS = [
     // Everyone
+    { id: 'roster-draft', btn: ['Check and publish'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters', text: TX('Making next month’s roster? Start it as a draft: nobody is asked until you tap Check and publish.') },
     { id: 'petty-cash', btn: ['Petty cash'], who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', href: '#/petty', text: TX('Took cash for a spend? Record it at once as “I have the cash – slip to follow”, then add the photo of the slip when you have it.') },
     { id: 'help-ask', btn: ['Help'], who: ['everyone'], app: 'help', href: '#/help', text: TX('Not sure how to do something? Open Help, type or say your question, and get an answer written for you.') },
     { id: 'events-cal', btn: ['Add to my calendar'], who: ['everyone'], app: 'events', href: '#/events', text: TX('Signed up for an event? Open it and tap Add to my calendar – your phone reminds you too.') },

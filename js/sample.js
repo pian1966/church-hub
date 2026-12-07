@@ -186,6 +186,8 @@ function makeSampleData() {
     services: services, assignments: assignments, groups: groups, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
     dsr: [{ id: 'd1', personId: 'p23', kind: 'Access', received: off(-6), due: off(24), status: 'Open', notes: 'Asked for a copy of everything we hold.' }],
     breaches: [], audit: [], leave: leave,
+    // Draft rosters (docs/ROSTERING-PLAN.md): switched on in the demo, so Rosters shows the month steps. Every turn above has no state, which counts as published.
+    rosterConfig: { draftsOn: true, allowLeaderPostPublishEdits: false }, rosterPeriods: [],
     // Messages (js/messages.js): one message group and a message to the staff, so the Messages page has something to show
     msgGroups: [{ id: 'mg1', name: 'Welcome team', leaderIds: ['p17'], memberIds: ['p17', 'p14', 'p20'] }],
     messages: [{ id: 'ms1', kind: 'staff', groupId: '', audience: 'Staff', title: 'Staff meeting moved', body: 'This week’s staff meeting is on Thursday at 9:00 instead of Tuesday. Tea and rusks in the hall.',

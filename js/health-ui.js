@@ -23,7 +23,7 @@
     var v = S.version ? S.version() : '';
     if (memo.value && memo.v === v) return memo.value;
     var adr = 0; try { adr = window.PeopleParts ? PeopleParts.addressMismatches().length : 0; } catch (e) { adr = 0; }
-    var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'),
+    var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'), positions: S.list('positions'), skills: S.list('skills'),
       careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr,
       location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts() });
     memo = { v: v, value: value }; return value;
@@ -50,6 +50,9 @@
       pettyNotClosed: function () { return TN("{n} petty cash tin has a month still to close", "{n} petty cash tins have a month still to close", n); },
       pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
       pettyAdjusted: function () { return year(TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n)); },
+      lateDeclines: function () { return TN('{n} turn was given up on the day or the day before', '{n} turns were given up on the day or the day before', n); },
+      thinTeams: function () { return TN('{n} role has few regular volunteers for what it needs', '{n} roles have few regular volunteers for what they need', n); },
+      trainees: function () { return TN('{n} person is still learning a role and waiting to be signed off', '{n} people are still learning a role and waiting to be signed off', n); },
       retention: function () { return TN('{n} person who left is due for review under Privacy', '{n} people who left are due for review under Privacy', n); }
     }[c.id]();
   }

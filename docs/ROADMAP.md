@@ -120,15 +120,10 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 
 ### Rostering – making it the best (noted 2 Dec 2026; plan agreed 7 Dec 2026) ⬜
 **The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
-(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release. **Built so far (0.138.2, Opus):** the security rules,
-data layer and tests for everything below, with nothing to see yet; the screens are next (`rostering-phase1-sonnet.md`, "What Opus built"). After them: Fable's one read of
-the whole rules change.
-- ⬜ Draft → Ready → Published for each month (`rosterPeriods`), drafts hidden from volunteers by the security rules, a one-off backfill, and one
-  message per person when published; late changes tell only the people they affect
-- ⬜ Team leaders per team and the switch **Who rosters this team?** (Office or Team leaders), leaders edit only their own team and mark it ready;
-  post-publish leader edits only if Administrators or coordinators switch it on (`rosterConfig/main`)
-- ⬜ Decline flow: ask a named person, ask the whole team, or just tell the leader; reasons go only to the leader, coordinators, Administrators and the
-  church secretary (Pastors see counts)
+(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release.
+**Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
+Still to do before it ships: Fable's one read of the whole rules change; the leader's late-changes list is kept in memory only (closing the page forgets it – nobody
+is told); the leader's roster, green-light and decline screens want a try with real leaders on a phone.
 - ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
 The detailed items below stay as the long list; tick them off as each phase lands.

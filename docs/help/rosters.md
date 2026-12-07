@@ -10,8 +10,10 @@ Also asked: Confirm my duty. Say no to a roster. Reply to the roster.
 
 When you're put on the roster you get a message in **Messages** – tap **Accept** or **Can't make it** right there. You can
 also reply on **Me → Serving** (or **Rosters → My serving**). Turns waiting for your reply also show on your Home **To do**
-list. If you say you can't make it, the roster team (Administrators, Roster coordinators and anyone the church chose, such
-as the church secretary) gets a message so they can find someone else.
+list. If you say you can't make it, a short sheet opens with three choices: **Ask a person** (someone on your team who is free
+that day), **Ask the whole team** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
+line for them to read – only the people who hear about it see it. The roster team and your team's leaders get a message so
+they can find someone if nobody takes your place. You only see a roster turn once the month has been published.
 
 ## How do I see the whole roster?
 For: Roster coordinators, Administrators
@@ -76,10 +78,43 @@ you can reach them by email, WhatsApp or SMS yourself. Their days away then coun
 For: Roster coordinators, Administrators
 Also asked: Declined a turn. Cover for a turn. Someone asked to swap. Take my place.
 
-When someone taps **Can't make it**, you get a message in **Messages**. They may first ask a teammate who is free that day to take their
-place: if that person says **Yes, I'll do it**, the turn becomes theirs (already accepted) and the roster team is told, so there is
-nothing for you to do. If they say **Sorry, I can't**, or nobody is asked, the turn shows as **Can't make it** and you can put
-someone else on it (**Change person**).
+When someone taps **Can't make it**, you and the team's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
+They may first ask one teammate who is free that day, or the whole team, to take their place: if someone says **Yes, I'll do it**,
+the turn becomes theirs (already accepted) and the roster team is told, so there is nothing for you to do. If they say
+**Sorry, I can't**, or nobody is asked, the turn shows as **Can't make it** and you can put someone else on it (**Change person**).
+**Church health** on the Administrators' Home counts late changes (people who said they can't make it close to the day).
+
+## How do I make next month's roster as a draft?
+For: Roster coordinators, Administrators
+Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
+
+An Administrator first opens **Rosters → More → Roster settings…** and taps **Prepare existing rosters** (once; nothing changes for anyone and nobody
+is told). After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
+{month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
+Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
+looks across every team: teams still in draft, people on two teams at the same time and places still empty. You can still publish if you are
+happy. **Publish** then sends each person one message about all their turns.
+
+## Someone changed the roster after it was published. Who is told?
+For: Roster coordinators, Administrators
+Also asked: Send updates. Keep quiet. Late changes. Don't tell people about a small change.
+
+After a month is published, changes wait instead of going out at once. A bar above the roster says **{n} changes since publishing** and lists exactly
+who will hear what. Tap **Send updates** to tell only those people, or **Keep quiet** to tell nobody. The waiting list is kept on this page
+only: if you close the page before choosing, nobody is told (the roster itself is already saved).
+
+## Can a team's leaders make their own roster?
+For: Roster coordinators, Administrators, Pastors
+Also asked: Team leaders. Let the music leader roster the music team. Who rosters this team. Appoint a leader.
+
+Yes. On **Rosters → Teams**, each team has **Who rosters this team?** – **Office** (the default) or **Team leaders**. Tap **Add a leader** and pick a
+person who can sign in to Church & Trellis. If the team is still on **Office**, you are offered **Yes, team leaders**. A team leader then finds
+**Rosters** in their menu: their own team's roles by date, **Fill the gaps for me** for that team only, and a list of who could serve each
+place – **Free** (green), **Possible** (amber, because someone else is rostering them – it says who, with a **Message** button) or **Can't**
+(red, with the reason). Leaders see no phone numbers. They see other teams' drafts as names and dates only, marked as drafts. When their
+part is done they tap **Mark my team ready**; the office publishes the month once every team is ready. Under **Roster settings…**,
+**Allow leaders to edit after publishing** lets them go on changing their team's roster once a month is published; you still choose when people
+are told, with **Send updates**.
 
 ## How do I fill in the roster?
 For: Roster coordinators, Administrators

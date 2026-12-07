@@ -1888,3 +1888,45 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .lib-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; height: 190px; border-bottom: 1px solid var(--line-strong); }
 .lib-stack { display: flex; flex-direction: column; gap: 2px; width: 80%; max-width: 28px; border-radius: 4px 4px 0 0; overflow: hidden; }
 .lib-mname { font-size: 11px; line-height: 1.3; }
+
+/* ---- Draft rosters, the month steps, team leaders (docs/ROSTERING-PLAN.md) ---- */
+.chip.draft { background: #EEEBE7; color: #6B635B; border: 1px solid #D8D2CB; font-weight: 500; }   /* a draft: a plain grey name, never "said yes" or "said no" */
+.ro-month { border: 1px solid var(--line-2); background: var(--surface); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; }
+.ro-month-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ro-month-top > b { font-size: 15px; }
+.ro-month-top .btn { margin-left: auto; }
+.ro-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.ro-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 600; }
+.ro-steps li .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line-2); color: var(--ink, #1F1B16); font-size: 12px; }
+.ro-steps li.on { background: var(--primary-soft, #E6EEF7); color: var(--primary, #1E3E66); }
+.ro-steps li.on .n { background: var(--primary, #2F6FB3); color: #fff; }
+.ro-steps li.done { color: var(--ok, #1E7A46); }
+.ro-steps li.done .n { background: var(--ok-soft); color: var(--ok, #1E7A46); }
+.ro-month-teams { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ro-tm { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #EEEBE7; color: #6B635B; }
+.ro-tm.ready { background: var(--ok-soft); color: var(--ok, #1E7A46); }
+.ro-late ul { margin: 6px 0 10px 18px; padding: 0; }
+.gl-sec { margin: 10px 0; }
+.gl-sec ul { margin: 4px 0 0 18px; padding: 0; }
+.team-who { border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.team-who-h { margin: 0; }
+.name-chip.leader { display: inline-flex; align-items: center; gap: 2px; }
+.cv-h { margin: 12px 0 2px; font-weight: 700; }
+.cv-choices small, .check small { display: block; color: var(--muted); font-weight: 400; }
+.decline-why { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.lsvc { margin-bottom: 12px; }
+.lrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line-2); }
+.lrow:first-of-type { border-top: 0; }
+.lpos { flex: 0 0 38%; font-weight: 600; font-size: 14px; padding-top: 7px; }
+.lrow .slot { flex: 1; min-width: 0; }
+.lother { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.cand .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: #999; }
+.cand .dot.green { background: #1E8E4E; }
+.cand .dot.amber { background: #E0A100; }
+.cand .dot.red { background: #C0392B; }
+.cand.red { opacity: .8; }
+.rs-prep { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+@media (max-width: 520px) { .lpos { flex-basis: 34%; font-size: 13px; } .ro-month-top .btn { margin-left: 0; } }
+html[data-mode=dark] .chip.draft, html[data-mode=dark] .ro-tm { background: #2B2723; color: #B9B0A6; border-color: #3A352F; }
+html[data-mode=dark] .ro-tm.ready, html[data-mode=dark] .ro-steps li.done .n { background: #17382A; color: #7BD9A4; }
+html[data-mode=dark] .ro-steps li.on { background: #1D2B3F; color: #A9C6EE; }

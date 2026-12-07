@@ -82,7 +82,7 @@ var RosterCore = (function () {
 
     function serviceOf(id) { return (data.services || []).filter(function (s) { return s.id === id; })[0]; }
     function live(a) { return a.status !== 'declined'; }
-    function filled(serviceId, positionId) { return all.filter(function (a) { return a.serviceId === serviceId && a.positionId === positionId && live(a); }).length; }
+    function filled(serviceId, positionId) { return all.filter(function (a) { return a.serviceId === serviceId && a.positionId === positionId && live(a) && !a.trainee; }).length; }   // a trainee never fills a place
     function servingAt(serviceId, personId) { return all.some(function (a) { return a.serviceId === serviceId && a.personId === personId && live(a); }); }
     function declined(serviceId, personId) { return all.some(function (a) { return a.serviceId === serviceId && a.personId === personId && a.status === 'declined'; }); }
     function lastServed(personId, beforeDate) {
@@ -535,7 +535,85 @@ var RosterCore = (function () {
     });
   }
 
-  return { monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
+  /* ---------- who could fill a place, and the check before a month is published (screens: js/mod-rosters.js) ---------- */
+  var LEVELS = { green: 0, amber: 1, red: 2 };
+  /**
+   * The people who could fill one place at one service, each with a colour – the same rules as autoFill, check and overcommitted, so the
+   * list never says something the roster would later complain about:
+   *   green  free;
+   *   amber  possible, with a catch: already serving at that service in another team (elsewhere says which team and which turn, so the
+   *          screen can say who is rostering them), or it would put them over what they asked for (overcommitted);
+   *   red    can't: not available, away (leaders only ever see "Away"), said no, kept apart from someone serving, taking a break…
+   * data: what the engine takes (people, positions, skills, services, assignments of every team – drafts too –, groups, away, specialSlots)
+   * and optionally teams. opts.emergency: also offers people who only help in emergencies.
+   * Returns [{ personId, level, why, elsewhere: [{ teamId, turnId }], trainee }], green first, then amber, then red, each by name.
+   * A trainee is listed like anyone else (trainee: true): the screen adds them as an extra, who never fills the place.
+   */
+  function candidates(data, svc, positionId, opts) {
+    opts = opts || {};
+    var people = byId(data.people), posById = byId(data.positions), all = data.assignments || [], out = [];
+    var teamOf = function (a) { return a.teamId || (posById[a.positionId] || {}).teamId || ''; }, myTeam = (posById[positionId] || {}).teamId || '';
+    var live = function (a) { return a.status !== 'declined'; };
+    var here = all.filter(function (a) { return a.serviceId === svc.id; });
+    var before = overcommitted(data);
+    (data.skills || []).filter(function (k) { return k.positionId === positionId; }).forEach(function (k) {
+      var p = people[k.personId]; if (!p || p.active === false) return;
+      var pid = k.personId, c = { personId: pid, level: 'green', why: '', elsewhere: [], trainee: k.trainee === true };
+      var red = function (why) { c.level = 'red'; c.why = why; };
+      var times = k.times, away = awayReason(data, pid, svc.date);
+      if (k.frequency === 'break') red(T('taking a break'));
+      else if (k.frequency === 'emergency' && !opts.emergency) red(T('only available in emergencies'));
+      else if (times && times.length && slotOf(svc) && times.indexOf(slotOf(svc)) < 0) red(T('serves at other services'));
+      else if (away) red(away);
+      else if (here.some(function (a) { return a.personId === pid && a.status === 'declined'; })) red(T('said no to this service'));
+      else if (groupsOf(data, pid, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== pid && here.some(function (a) { return a.personId === o && live(a); }); }); })) red(T('kept apart from someone already serving'));
+      else {
+        var mine = here.filter(function (a) { return a.personId === pid && live(a); });
+        if (mine.some(function (a) { return teamOf(a) === myTeam; })) red(T('already serving at this service'));
+        else if (mine.length) { c.level = 'amber'; c.why = T('already serving at this service'); c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id }; }); }
+        else {
+          var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
+          var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];
+          if (worse) { c.level = 'amber'; c.why = worse; }
+        }
+      }
+      out.push(c);
+    });
+    var nm = function (c) { return fullName(people[c.personId]); };
+    return out.sort(function (a, b) { return (LEVELS[a.level] - LEVELS[b.level]) || (nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : 0); });
+  }
+  /** Each team that its leaders roster, and whether it has marked its part of the month ready: [{ teamId, state: 'draft' | 'ready' }]. */
+  function teamStates(period, teams) {
+    return (teams || []).filter(function (t) { return t.rosteredBy === 'leaders' && (t.leaderIds || []).length; })
+      .map(function (t) { return { teamId: t.id, state: ((period || {}).teams || {})[t.id] === 'ready' ? 'ready' : 'draft' }; });
+  }
+  /**
+   * The check before a month is published, across every team (drafts count – they are about to become real):
+   *   waiting  teams their leaders roster that haven't marked their part ready;
+   *   twice    people on two teams at the same service [{ personId, serviceId, teamIds }];
+   *   empty    places still empty [{ serviceId, positionId, missing }] (a trainee never fills one).
+   * ok = nothing to look at. data as for autoFill, plus teams; periods: the rosterPeriods records.
+   */
+  function greenLight(data, periods, ym) {
+    var period = (periods || []).filter(function (x) { return x.id === ym; })[0] || null, posById = byId(data.positions), all = data.assignments || [];
+    var svcs = (data.services || []).filter(function (s) { return monthOf(s.date) === ym && !isCancelled(s); }).sort(byWhen);
+    var waiting = teamStates(period, data.teams).filter(function (x) { return x.state !== 'ready'; }).map(function (x) { return x.teamId; });
+    var twice = [], empty = [];
+    svcs.forEach(function (s) {
+      var live = all.filter(function (a) { return a.serviceId === s.id && a.status !== 'declined'; }), by = {};
+      live.forEach(function (a) { var t = a.teamId || (posById[a.positionId] || {}).teamId || ''; (by[a.personId] = by[a.personId] || []); if (by[a.personId].indexOf(t) < 0) by[a.personId].push(t); });
+      Object.keys(by).forEach(function (pid) { if (by[pid].length > 1) twice.push({ personId: pid, serviceId: s.id, teamIds: by[pid] }); });
+      (data.positions || []).forEach(function (pos) {
+        if (!runsAt(pos, s, data.specialSlots, data.noCommunion)) return;
+        var n = live.filter(function (a) { return a.positionId === pos.id && !a.trainee; }).length, need = neededFor(pos, s);
+        if (n < need) empty.push({ serviceId: s.id, positionId: pos.id, missing: need - n });
+      });
+    });
+    return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
+  }
+
+  return { candidates: candidates, teamStates: teamStates, greenLight: greenLight,
+    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();

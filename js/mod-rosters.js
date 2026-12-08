@@ -799,7 +799,8 @@
   function greenLightDialog(ym) {
     var g = R.greenLight(Object.assign({}, engineData(), { teams: S.list('teams') }), periods(), ym);
     var nm = function (id) { return H.name(person(id)); }, tn = function (id) { return (team(id) || {}).name || ''; };
-    var list = function (title, items) { return items.length ? '<div class="gl-sec"><b>' + title + '</b><ul>' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' : ''; };
+    // The first five lines of each list, then one line for the rest, so a long list never fills the window
+    var list = function (title, items) { return items.length ? '<div class="gl-sec"><b>' + title + '</b><ul>' + items.slice(0, 5).map(function (x) { return '<li>' + x + '</li>'; }).join('') + (items.length > 5 ? '<li class="muted">' + T('and {n} more', { n: items.length - 5 }) + '</li>' : '') + '</ul></div>' : ''; };
     var body = list(T('Teams that aren’t ready yet'), g.waiting.map(function (id) { return esc(tn(id)); })) +
       list(T('People on two teams at the same time'), g.twice.map(function (x) { var s = S.get('services', x.serviceId); return esc(nm(x.personId)) + ' – ' + esc(x.teamIds.map(tn).join(' + ')) + (s ? ' · ' + esc(H.fmt(s.date)) : ''); })) +
       list(T('Places still empty'), g.empty.map(function (x) { var s = S.get('services', x.serviceId), p = S.get('positions', x.positionId); return esc(p ? p.name : '') + (s ? ' · ' + esc(H.fmt(s.date)) : '') + ' (' + TN('{n} more needed', '{n} more needed', x.missing) + ')'; }));

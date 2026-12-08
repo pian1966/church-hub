@@ -394,6 +394,30 @@ console.log('Who could fill a place: green, amber, red (a leader’s list)');
   ok(R.candidates(em, services[1], 'door').find(c => c.personId === 'p2').level === 'red' && R.candidates(em, services[1], 'door', { emergency: true }).find(c => c.personId === 'p2').level === 'green', 'an emergency helper is red until emergency helpers are asked for');
   const tr = Object.assign({}, d, { positions: [{ id: 'door', teamId: 'welcome', name: 'Door', needed: 1 }], skills: [{ personId: 'p1', positionId: 'door', frequency: 'weekly' }], assignments: [{ id: 'x', serviceId: 's1', positionId: 'door', personId: 'p7', status: 'pending', trainee: true }] });
   ok(R.autoFill(tr, ['s1']).assignments.length === 1, 'a trainee on a place does not count as filling it');
+  // The same day, at another service: a draft anywhere that day is an amber warning, never a block (the leader's list and the office's Add someone window read this)
+  const two = [{ id: 'm8', date: '2026-11-08', time: '08:00', name: 'Early' }, { id: 'm10', date: '2026-11-08', time: '10:00', name: 'Morning' }, { id: 'm15', date: '2026-11-15', time: '10:00', name: 'Morning' }];
+  const day = Object.assign({}, d, { services: two, assignments: [
+    { id: 'd1', serviceId: 'm8', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' },        // p10: another team's draft, 8:00 the same day
+    { id: 'd2', serviceId: 'm8', positionId: 'tea', personId: 'p1', status: 'pending', state: 'published', teamId: 'hosp' },     // p1: a published turn, 8:00 the same day – no warning
+    { id: 'd3', serviceId: 'm15', positionId: 'tea', personId: 'p3', status: 'pending', state: 'draft', teamId: 'hosp' },        // p3: a draft, but another Sunday
+    { id: 'd4', serviceId: 'm8', positionId: 'door', personId: 'p4', status: 'pending', state: 'draft', teamId: 'welcome' },     // p4: a draft of the same team
+    { id: 'd5', serviceId: 'm8', positionId: 'tea', personId: 'p5', status: 'declined', state: 'draft', teamId: 'hosp' }         // p5: said no to that draft
+  ] });
+  const dl = R.candidates(day, two[1], 'door'), dat = id => dl.find(c => c.personId === id) || {};
+  ok(dat('p10').level === 'amber' && dat('p10').elsewhere.length === 1 && dat('p10').elsewhere[0].teamId === 'hosp' && dat('p10').elsewhere[0].turnId === 'd1' && dat('p10').elsewhere[0].serviceId === 'm8' && dat('p10').elsewhere[0].draft === true,
+    'someone on another team’s draft at another service the same day is amber, with the team, the turn, the service and that it is a draft');
+  ok(dat('p10').why === '', '…and the reason never says they are “serving” – it is only a draft');
+  ok(dat('p1').level === 'green' && dat('p1').elsewhere.length === 0, 'a published turn at another service the same day is not a warning');
+  ok(dat('p3').level === 'green' && dat('p3').elsewhere.length === 0, 'a draft on another day is not a warning');
+  ok(dat('p5').level !== 'amber' || dat('p5').elsewhere.length === 0, 'a draft someone said no to is not a warning');
+  ok(dat('p4').elsewhere.length === 0, 'a draft of the same team at another service is not “another team”, so it is not listed as someone else rostering them')
+  const sameSvc = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd6', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
+  ok(sameSvc.level === 'amber' && sameSvc.why === '' && sameSvc.elsewhere[0].draft === true, 'a draft at the same service is amber too, and not called “serving”');
+  const real = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd7', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'accepted', state: 'published', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
+  ok(real.level === 'amber' && /already serving/.test(real.why) && real.elsewhere[0].draft === false, 'a real turn at the same service still says they are serving');
+  ok(R.draftsThatDay(day, 'p10', '2026-11-08', 'welcome').length === 1 && R.draftsThatDay(day, 'p10', '2026-11-08', 'hosp').length === 0 && R.draftsThatDay(day, 'p10', '2026-11-15', 'welcome').length === 0, 'draftsThatDay: another team’s drafts for one person on one date');
+  const fewer = Object.assign({}, day, { assignments: day.assignments.filter(a => a.id !== 'd1') });
+  ok(R.candidates(fewer, two[1], 'door').find(c => c.personId === 'p10').level === 'green', 'take the draft away and the warning goes (the list reads every draft it is given – a screen hiding one must not hand it a shorter list)');
 }
 
 console.log('Months, teams ready, and the check before publishing');

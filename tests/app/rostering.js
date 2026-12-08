@@ -347,4 +347,45 @@ module.exports = async function (ctx) {
     check((await s.page.evaluate(() => Store.list('declineNotes').length === 1)) === sees, who + (sees ? ' gets the reason' : ' never receives the reason'));
     await finish(s);
   }
+
+  /* ---------- Children's ministry: other teams' drafts only when asked; the amber “is on a draft for…” warning ---------- */
+  // Grace (Children's ministry) leads Children. Tim (p14) is on a Welcome draft at 9:30, Kavi (p20) on a Welcome draft at 8:00 the same day.
+  const kidsLead = d => {
+    d['teams/kids'] = Object.assign({}, d['teams/kids'], { leaderIds: ['p04'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { tech: 'p14', kids: 'p04' } };
+    d['services/svJanE'] = { date: '2031-01-05', time: '08:00', name: 'Early service' };
+    d['assignments/dKavi2'] = { serviceId: 'svJanE', positionId: 'door', personId: 'p20', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' };
+    d['teamPools/kids'] = { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }, { id: 'p21', n: 'Free F.' }], away: [], groups: [],
+      skills: ['p14', 'p20', 'p21'].map(id => ({ id: 'k' + id, personId: id, positionId: 'ss', frequency: 'weekly', times: [] })) };
+  };
+  s = await session('grace.ndlovu@example.com', drafts(kidsLead)); await myTeam(s);
+  check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', 'Children’s ministry: other teams’ drafts are hidden when Rosters opens, and the switch is off');
+  const sw = await s.page.$eval('#ro-others', e => ({ t: e.textContent, title: e.title, svg: !!e.querySelector('svg'), more: /More|▾/.test(e.textContent) }));
+  check(/Show other teams’ drafts/.test(sw.t) && sw.svg && !sw.more && /hidden to keep this page tidy/.test(sw.title), '…a switch with an icon and a tooltip, not a “More” menu');
+  await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .cand');   // the 9:30 service
+  let cand = n => s.page.$$eval('#modal .cand', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, cls: e.className, tag: !!e.querySelector('.tag.warn'), add: !!e.querySelector('[data-act="rosters:lpickgo"]') }))[0], n);
+  let tim = await cand('Tim J.'), kavi = await cand('Kavi G.'), free = await cand('Free F.');
+  check(tim && /amber/.test(tim.cls) && /is on a draft for Welcome/.test(tim.t) && !/is on a draft for Welcome ·/.test(tim.t) && tim.tag && tim.add && !/serving/.test(tim.t), 'with the drafts hidden, someone on another team’s draft at this service is still amber: “is on a draft for Welcome”, never “serving”, and can still be added');
+  check(kavi && /amber/.test(kavi.cls) && /is on a draft for Welcome · 08:00/.test(kavi.t) && kavi.add && free && /green/.test(free.cls) && !/draft/.test(free.t), '…and one on a draft at another service the same day says which (08:00); someone free is green');
+  await s.page.click('#modal [data-act="hub:close"]');
+  await s.page.click('#ro-others'); await s.settle();
+  check((await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'true' && /Tim J\. · Welcome/.test(await s.page.textContent('.lsvc:has-text("Morning service") .lother')) && /Kavi G\. · Welcome/.test(await s.page.textContent('.lsvc:has-text("Early service") .lother')), 'Show other teams’ drafts: they appear, marked as drafts');
+  await s.go('home'); await s.page.waitForSelector('main h1'); await myTeam(s);
+  check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', '…and it is off again the next time the page opens');
+  await s.page.click('[data-act="rosters:lfill"]'); await s.page.waitForSelector('.lsvc .chip.auto');
+  const marks = await s.page.$$eval('.lsvc .chip.auto.drafted', els => els.map(e => e.textContent));
+  check(marks.length > 0 && marks.every(t => /is on a draft for Welcome/.test(t) && !/serving/.test(t)), 'Fill the gaps: a suggestion for someone already on another team’s draft that day carries the same mark (' + marks.length + ')');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/kids-drafts.png' });
+  await finish(s);
+
+  // The office’s Add someone window agrees: amber with the same words, still pickable; a real turn at the same service still blocks
+  const officeSkills = d => { kidsLead(d); d['assignments/pSam'] = { serviceId: 'svJan', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: '2031-01' };
+    ['p14', 'p20', 'p19'].forEach(id => { d['skills/kO' + id] = { personId: id, positionId: 'ss', frequency: 'weekly' }; }); };
+  s = await session('linda.pillay@example.com', drafts(officeSkills)); await goJan(s);
+  await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .list .item');
+  const row = n => s.page.$$eval('#modal .list .item', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, off: e.disabled, warn: !!e.querySelector('.tag.warn') }))[0], n);
+  const oTim = await row('Tim Jacobs'), oKavi = await row('Kavi Govender'), oSam = await row('Sam Peters');
+  check(oTim && !oTim.off && oTim.warn && /is on a draft for Welcome/.test(oTim.t) && !/serving/.test(oTim.t) && oKavi && !oKavi.off && /is on a draft for Welcome · 08:00/.test(oKavi.t), 'the office’s Add someone: someone on another team’s draft is a warning, not a block – the same words as a leader’s list');
+  check(oSam && oSam.off && /Already serving that day/.test(oSam.t), '…and someone with a real turn at that service is still not offered');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/office-add.png' });
+  await finish(s);
 };

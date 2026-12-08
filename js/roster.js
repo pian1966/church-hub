@@ -577,15 +577,30 @@ var RosterCore = (function () {
   /* ---------- who could fill a place, and the check before a month is published (screens: js/mod-rosters.js) ---------- */
   var LEVELS = { green: 0, amber: 1, red: 2 };
   /**
+   * The draft turns that other teams hold for one person on one day, at any service: [{ teamId, turnId, serviceId }]. A draft carries no answer
+   * yet, so this is only ever "is on a draft for…", never "is serving". Turns of the team the place is for are left out (they are its own
+   * leader's doing), and so are turns someone said no to. Hiding a draft on a screen never changes this: it reads every turn it is given.
+   * data: positions, services, assignments; teamId: the team the person is about to be rostered for; opts.exceptService: leave that service out.
+   */
+  function draftsThatDay(data, personId, date, teamId, opts) {
+    var posById = byId(data.positions), svcById = byId(data.services), skip = (opts || {}).exceptService;
+    return (data.assignments || []).filter(function (a) {
+      var sv = svcById[a.serviceId];
+      return a.personId === personId && isDraft(a) && a.status !== 'declined' && !!sv && sv.date === date && a.serviceId !== skip &&
+        (a.teamId || (posById[a.positionId] || {}).teamId || '') !== (teamId || '');
+    }).map(function (a) { return { teamId: a.teamId || (posById[a.positionId] || {}).teamId || '', turnId: a.id, serviceId: a.serviceId }; });
+  }
+  /**
    * The people who could fill one place at one service, each with a colour – the same rules as autoFill, check and overcommitted, so the
    * list never says something the roster would later complain about:
    *   green  free;
-   *   amber  possible, with a catch: already serving at that service in another team (elsewhere says which team and which turn, so the
-   *          screen can say who is rostering them), or it would put them over what they asked for (overcommitted);
+   *   amber  possible, with a catch: already on another team's turn at that service, or on another team's draft at any service that
+   *          same day (elsewhere says which team, which turn and which service, and whether it is a draft, so the screen can say who is
+   *          rostering them – the office's Add someone window reads the same list), or it would put them over what they asked for (overcommitted);
    *   red    can't: not available, away (leaders only ever see "Away"), said no, kept apart from someone serving, taking a break…
    * data: what the engine takes (people, positions, skills, services, assignments of every team – drafts too –, groups, away, specialSlots)
    * and optionally teams. opts.emergency: also offers people who only help in emergencies.
-   * Returns [{ personId, level, why, elsewhere: [{ teamId, turnId }], trainee }], green first, then amber, then red, each by name.
+   * Returns [{ personId, level, why, elsewhere: [{ teamId, turnId, serviceId, draft }], trainee }], green first, then amber, then red, each by name.
    * A trainee is listed like anyone else (trainee: true): the screen adds them as an extra, who never fills the place.
    */
   function candidates(data, svc, positionId, opts) {
@@ -609,11 +624,16 @@ var RosterCore = (function () {
       else {
         var mine = here.filter(function (a) { return a.personId === pid && live(a); });
         if (mine.some(function (a) { return teamOf(a) === myTeam; })) red(T('already serving at this service'));
-        else if (mine.length) { c.level = 'amber'; c.why = T('already serving at this service'); c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id }; }); }
         else {
-          var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
-          var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];
-          if (worse) { c.level = 'amber'; c.why = worse; }
+          // already on another team's turn at this service, or on another team's draft at another service the same day: possible, but say who
+          c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id, serviceId: a.serviceId, draft: isDraft(a) }; })
+            .concat(draftsThatDay(data, pid, svc.date, myTeam, { exceptService: svc.id }).map(function (e) { return Object.assign(e, { draft: true }); }));
+          if (c.elsewhere.length) { c.level = 'amber'; if (mine.some(function (a) { return !isDraft(a); })) c.why = T('already serving at this service'); }
+          if (!mine.length) {
+            var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
+            var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];
+            if (worse) { c.level = 'amber'; c.why = worse; }
+          }
         }
       }
       out.push(c);
@@ -651,7 +671,7 @@ var RosterCore = (function () {
     return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
   }
 
-  return { draftsBetween: draftsBetween, prepareSize: prepareSize, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, teamStates: teamStates, greenLight: greenLight,
+  return { draftsBetween: draftsBetween, prepareSize: prepareSize, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };

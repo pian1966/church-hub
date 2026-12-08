@@ -336,7 +336,7 @@ await t('members record their own choices in the app, and can only withdraw', as
 });
 
 console.log('Rosters');
-await t('teams and services: everyone reads; only Admin and Roster coordinators change', async () => {
+await t('teams: everyone reads; only Admin and Roster coordinators change (service dates: tests/rules-rostering.mjs)', async () => {
   for (const r of roles) await can(read(db[r], 'teams/t1'));
   await can(db.rosters.doc('teams/t2').set({ name: 'Prayer' })); await cannot(db.member.doc('teams/t3').set({ name: 'x' })); await cannot(db.pastor.doc('teams/t3').set({ name: 'x' }));
 });
@@ -1985,7 +1985,7 @@ await t('a change time must be the server’s also where only some fields may ch
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-await rostering({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+await rostering({ t, can, cannot, at: stampNow, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
 

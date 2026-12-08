@@ -1,5 +1,14 @@
 # Rostering Phase 1 – Me and the Serve page, for Sonnet
 
+> **Use these (built by Opus, 0.139.2). `js/access.js` needs no further change:**
+> - Permission: **`Hub.can('serve.view')`** – everyone who signs in, attendees too.
+> - Menu id: **`serve`** – already in `Access.MENU` under "Church family and serving", just before Rosters.
+> - Register it as `Hub.register({ id: 'serve', name: 'Serve', desc: 'See where you could help, and offer to join a team', roles: [], perm: 'serve.view', show: function () { return Hub.isOn('rosters'); }, … })`.
+>   The name and description are already translated (`js/i18n/settings.js`, `js/lang/st.js`). No `optIn`: it goes with Rosters.
+> - `serve.view` only opens the page. The rules decide the rest: a person adds a `skills` record only for themselves and only for a role with `signup: 'open'`; any other role is a
+>   `serveOffers` record (`kind: 'join'`, with the role's `teamId`).
+> - Once `js/mod-serve.js` is there, take the `NEXT` line out of `tests/access.test.js`.
+
 **Model: Middle (Sonnet), normal effort.** The volunteer's side: Me and the new Serve page. **Wait for Opus** (`rostering-phase1-opus.md`); screens only – no
 rules, `plan()` or `js/access.js` changes (hand those up, `MODELS.md` rule 1). Read `docs/ROSTERING-PLAN.md` ("Me and Serve", "Keeping it clean and
 simple"). A different chat from `rostering-phase1-sonnet.md` keeps each one small; they share `js/mod-rosters.js`, so **one pull request at a time**.

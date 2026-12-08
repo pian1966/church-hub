@@ -92,7 +92,7 @@ var Hub = (function () {
     if (!user) return false;
     if (Access.isTeamPerm(perm)) {
       var period = ym ? Store.get('rosterPeriods', ym) : null;
-      return Access.teamAllows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [], ids: Store.preview() ? [] : Store.myIds() },
+      return Access.teamAllows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [], ids: Store.preview() ? [] : Store.myIds(), extra: (Store.settings() || {}).rosterExtra },
         Store.list('teams').filter(function (t) { return !teamId || t.id === teamId; }), ym ? function (t) { return RosterCore.canLeaderEdit(t, Store.rosterConfig(), period); } : null);
     }
     var p = (ROLES[myRole()] || ROLES.member).perms;

@@ -79,6 +79,7 @@
   function hearsTurn(id) { var t = docs['assignments/' + id]; return ((docs['settings/church'] || {}).rosterTeam || []).concat((t.teamId && (docs['teams/' + t.teamId] || {}).leaderIds) || []); }
   function leaderNote(c, a) {
     var k = a.roster, id = a.turns[0], one = a.to.length === 1, team = (docs['settings/church'] || {}).rosterTeam || [];
+    if (k === 'off' && !docs['assignments/' + id]) { var g = docs['goneStaff/assignments~' + id]; return one && a.turns.length === 1 && !!g.teamId && g.personId === a.to[0] && rostersTeam(c, g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
     if (k === 'ask' || k === 'off') { var t = docs['assignments/' + id]; return one && a.turns.length === 1 && t.personId === a.to[0] && shownTurn(t) && !!t.teamId && rostersTeam(c, t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
     if (k === 'lead') return one && (rosterer(c) || anyTeamLeader(c)) && allLeaders().concat(team).indexOf(a.to[0]) >= 0;
     if (k === 'offer') { var o = docs['serveOffers/' + id]; return one && o.personId === a.to[0] && (rosterer(c) || (!!o.teamId && leadsTeam(c, o.teamId))); }
@@ -86,6 +87,15 @@
     var s = docs['skills/' + id], tid = docs['positions/' + s.positionId].teamId;
     if (k === 'joined') return isMe(c, s.personId) && a.to.every(function (x) { return team.concat(docs['teams/' + tid].leaderIds || []).indexOf(x) >= 0; });
     return one && s.personId === a.to[0] && (rosterer(c) || leadsTeam(c, tid));
+  }
+  /** Service dates: Administrators, Roster coordinators, Pastors and the church secretary, never an attendee (firestore.rules services setsDates). */
+  function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || secretary(c); }
+  /** The secretary: chosen in Settings, and a Church Partner herself (checks only her own record: Firestore's steps). */
+  function secretary(c) { var ex = (docs['settings/church'] || {}).rosterExtra || []; return is(c, ANY) && c.ids.some(function (id) { return id && ex.indexOf(id) >= 0 && partnerPerson(id); }); }
+  /** "Let the people serving know" from a Pastor or the church secretary (firestore.rules messages dayNote). */
+  function dayNote(c, a) {
+    var t = docs['assignments/' + a.turns[0]], s = t && docs['services/' + t.serviceId];
+    return a.to.length === 1 && a.turns.length === 1 && !!s && t.personId === a.to[0] && shownTurn(t) && t.status !== 'declined' && (s.cancelled === true) === (a.roster === 'cancelled') && setsDates(c);
   }
   var SMALL = ['rosters', 'kids', 'member'];
   function smallRoles(d) { return SMALL.indexOf(d.role) >= 0 && (d.roles || [d.role]).every(function (x) { return SMALL.indexOf(x) >= 0; }); }
@@ -415,11 +425,17 @@
     return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && lists.indexOf(a.c) >= 0
       && typeof a.id === 'string' && id === a.c + '~' + a.id && !!docs[a.c + '/' + a.id] && !(after || {})[a.c + '/' + a.id];
   }
+  /** A leader's delete also says who was on the published turn (firestore.rules goneStaff takenOff). */
+  function takenOff(c, op, id, a, after) {
+    if (op === 'delete' || !is(c, ANY) || a.c !== 'assignments' || id !== 'assignments~' + a.id || (after || {})['assignments/' + a.id]) return false;
+    var was = docs['assignments/' + a.id];
+    return onlyKeys(a, ['c', 'id', '_at', 'personId', 'teamId']) && !!(a._at && a._at.__serverTs) && shownTurn(was) && was.status !== 'declined' && !!a.personId && a.personId === was.personId && !!a.teamId && a.teamId === was.teamId;
+  }
   function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
     // Three places by who may read the whole list (firestore.rules goneNote; rules review G1, G2), written only with a real delete
     gone: { read: function (c) { return is(c, ANY); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.gone); } },
-    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff); } },
+    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff) || takenOff(c, op, id, a, after); } },
     goneOffice: { read: function (c) { return is(c, ['admin', 'pastor']); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneOffice); } },
     events: { read: function (c, id, d) { return c.robot || seesEvent(c, d); },
       write: function (c, op, id, b, a) { return organises(c) && (op === 'delete' || okEvent(a)); } },
@@ -588,7 +604,8 @@
         if (is(c, ['admin', 'pastor'])) return true;
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
-    services: 'catalogue',
+    services: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id) { return op === 'delete' ? rosterer(c) || (setsDates(c) && !docs['crews/' + id]) : setsDates(c); } },
     rosterConfig: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return false;
@@ -765,7 +782,7 @@
         if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a); }
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a);
           if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))); }

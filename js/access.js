@@ -145,13 +145,15 @@ var Access = (function () {
     'rosters.approve': 'May say yes or not now to someone who asks to join this team',
     'rosters.seeDrafts': 'Sees draft rosters (every team’s)',
     'rosters.appoint': 'May choose a team’s leaders, and who rosters it',
-    'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches'
+    'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches',
+    'rosters.dates': 'May add, change and cancel service dates (the same for every team)'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
   function leadsTeam(team, ids) { return !!team && (ids || []).some(function (id) { return !!id && (team.leaderIds || []).indexOf(id) >= 0; }); }
   /**
-   * May this person do this? who = { kind (kindOf), ticks (a Pastor's ticks), ids: [their person ids] }; teams: the team asked about,
+   * May this person do this? who = { kind (kindOf), ticks (a Pastor's ticks), ids: [their person ids], extra: settings.rosterExtra (the
+   * church secretary) }; teams: the team asked about,
    * or all of them; editable(team): may that team's leaders change the month asked about (RosterCore.canLeaderEdit).
    */
   function teamAllows(perm, who, teams, editable) {
@@ -159,6 +161,8 @@ var Access = (function () {
     var mine = (teams || []).filter(function (t) { return leadsTeam(t, w.ids); }), open = mine.filter(function (t) { return t.rosteredBy === 'leaders'; });
     if (perm === 'rosters.lead') return mine.length > 0;
     if (perm === 'rosters.publish') return office;
+    // Decided 7 Dec 2026: Administrators, Roster coordinators, every Pastor and the church secretary (never an attendee; firestore.rules services)
+    if (perm === 'rosters.dates') return office || w.kind === 'pastor' || (!!w.kind && w.kind !== 'attendee' && (w.ids || []).some(function (id) { return !!id && (w.extra || []).indexOf(id) >= 0; }));
     if (perm === 'rosters.appoint') return office || w.kind === 'pastor';
     if (perm === 'rosters.seeDrafts') return STAFF_ROLES.indexOf(w.kind) >= 0 || mine.length > 0;
     if (perm === 'rosters.approve') return office || mine.length > 0;
@@ -219,6 +223,14 @@ var Access = (function () {
         // Petty cash's messages go only to people who may see the entry (firestore.rules pettyNote) – no new permission.
       },
       settings: ['keepers.petty', 'pettyLevel', 'pettySelfApprove', 'pettyKeepYears'] },
+    // Serve (docs/ROSTERING-PLAN.md "Me and Serve"; js/mod-serve.js comes next): where people could help, and offering to join a team.
+    // Everyone who signs in, attendees too. It opens the page only: what it shows everyone already reads (teams, positions, services), and
+    // the rules decide who may join or ask to join (skills, serveOffers). Not a switch of its own: it goes with Rosters.
+    { id: 'serve', name: TX('Serve'), desc: TX('See where you could help, and offer to join a team'),
+      perms: {
+        'serve.view': { kinds: EVERYONE }
+      },
+      settings: [] },
     { id: 'support', name: TX('Subscription'), desc: TX('A coffee a month keeps Church & Trellis going'),
       perms: {
         // As before: Administrators, and Pastors with the "settings" tick
@@ -318,7 +330,7 @@ var Access = (function () {
     { id: 'me', name: '', apps: ['me'] },
     { id: 'touch', name: TX('Keeping in touch'), apps: ['messages', 'events', 'board', 'market'] },
     { id: 'faith', name: TX('Growing in faith'), apps: ['reading', 'prayer', 'library', 'archive'] },
-    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'life', 'leaders', 'customgroups', 'staffgroup', 'rosters'] },
+    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters'] },
     { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
     { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
   ];

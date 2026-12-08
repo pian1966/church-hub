@@ -440,7 +440,21 @@ service cloud.firestore {
       // Any Pastor (the Rector and assistant ministers) may write a position's tooltip, and nothing else about it
       allow update: if isRole(['pastor']) && onlyChanges(['tooltip', 'updatedAt']) && okAt();
     }
-    match /services/{id} { allow read: if anyone(); allow create, update: if rosterer() && okAt(); allow delete: if rosterer(); }
+    match /services/{id} {
+      // Service dates (decided 7 Dec 2026; js/access.js rosters.dates): Administrators, Roster coordinators, every Pastor, and the church
+      // secretary (settings rosterExtra; never an attendee, as for Events). Nobody else: not team leaders, not Care Group leaders.
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
+      function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || secretary(); }
+      allow read: if anyone();
+      allow create, update: if setsDates() && okAt();
+      // Cancelling keeps the record (an update). Deleting one with people on it is for the roster team, who may take its turns away
+      // too; the others may delete one nobody is serving at yet (crews lists who is).
+      allow delete: if rosterer() || (setsDates() && !exists(/databases/$(database)/documents/crews/$(id)));
+    }
     match /skills/{id} {
       // Joining a team: yourself, when the role is open; or someone a leader of that team says yes to
       function joinsTeam(d) {
@@ -681,23 +695,39 @@ service cloud.firestore {
       }
       // Messages to and from team leaders, one person at a time (joined: to the leaders). turns[0] says what it is about.
       //   ask, off - a leader tells someone about a late change to their own team's published roster (if the church allows that);
-      //              "off" is sent before the turn is taken away
+      //              "off" may also follow once their app has taken the turn away: the note left by that delete says who
+      //              was on it (goneStaff takenOff), so nobody else can be told, and never about a draft
       //   lead     - to another team's leader, or the roster team, about someone both want to roster
       //   welcome  - to someone new on the leader's team (turns = the skill); offer - the answer to their offer (turns = the offer)
       //   joined   - someone who joined an open role tells its leaders and the roster team (turns = their skill)
       function leaderNote(m, k) {
         let id = m.turns[0];
-        return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1 && leaderTells(turnData(id), m.to[0])
+        return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1
+            && (k == 'ask' || exists(/databases/$(database)/documents/assignments/$(id)) ? leaderTells(turnData(id), m.to[0])
+              : leaderTold(get(/databases/$(database)/documents/goneStaff/$('assignments~' + id)).data, m.to[0]))
           : (k == 'lead' ? m.to.size() == 1 && (rosterer() || anyTeamLeader()) && m.to[0] in allLeaders().concat(churchSettings().get('rosterTeam', []))
           : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(/databases/$(database)/documents/serveOffers/$(id)).data, m.to[0])
           : (k in ['welcome', 'joined'] && skillNote(m, k, get(/databases/$(database)/documents/skills/$(id)).data))));
       }
       function leaderTells(t, to0) { return t.personId == to0 && shownTurn(t) && t.get('teamId', '') != '' && rostersTeam(t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
+      function leaderTold(g, to0) { return g.get('teamId', '') != '' && g.personId == to0 && rostersTeam(g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
       function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
       function skillNote(m, k, s) {
         let tid = positionData(s.positionId).teamId;
         return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
           : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
+      }
+      // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
+      // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
+      function dayNote(k, t, to0) {
+        return t.personId == to0 && shownTurn(t) && t.status != 'declined'
+          && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
+          && (isRole(['pastor']) || secretary());
       }
       // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
       function mayRosterNote(m) {
@@ -708,7 +738,8 @@ service cloud.firestore {
               && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
           : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k)
-          : (k in ['remind', 'awayask', 'cancelled', 'back'] ? rosterer() : leaderNote(m, k)))));
+          : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
+          : (k in ['remind', 'awayask'] ? rosterer() : leaderNote(m, k))))));
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
@@ -942,8 +973,18 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /goneStaff/{gid} {
+      // A team leader who takes someone off a published turn also notes who was on it and the turn's team (record ids only), so the
+      // "no longer needed" message sent later can be checked (messages leaderTold). Only as the turn itself said, in the write that
+      // deletes it; never for a draft, or for someone who had already said no. Only the staff may read it, as they read every turn.
+      function takenOff(gid, d) {
+        let was = get(/databases/$(database)/documents/assignments/$(d.id)).data;
+        return d.keys().hasOnly(['c', 'id', '_at', 'personId', 'teamId']) && d._at == request.time && d.c == 'assignments' && gid == 'assignments~' + d.id
+          && !existsAfter(/databases/$(database)/documents/assignments/$(d.id))
+          && shownTurn(was) && was.status != 'declined' && d.personId != '' && d.personId == was.personId && d.teamId != '' && d.teamId == was.teamId;
+      }
       allow read: if staff();
-      allow create, update: if goneNote(gid, ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts']);
+      allow create, update: if goneNote(gid, ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts'])
+        || (anyone() && takenOff(gid, request.resource.data));
       allow delete: if admin();
     }
     match /goneOffice/{gid} {

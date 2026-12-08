@@ -758,7 +758,7 @@ var Store = (function () {
       return Object.keys(t).filter(function (id) { return (t[id].leaderIds || []).some(function (x) { return me.indexOf(x) >= 0; }) && (!openOnly || t[id].rosteredBy === 'leaders'); }).sort();
     }
 
-    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var had = known(path) !== null; local[path] = null; return delDoc(path, had).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var was = known(path), had = was !== null; local[path] = null; return delDoc(path, had, was).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
@@ -945,7 +945,7 @@ var Store = (function () {
       if (d === undefined) { done(); return Promise.resolve(); }
       lastWrite = Date.now(); stats.writes++;
       local[x.path] = d === null ? null : d;
-      return (d === null ? delDoc(x.path, !!x.existed) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
+      return (d === null ? delDoc(x.path, !!x.existed, x.before) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
     }
     function refused(x, e) {
       if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
@@ -1440,14 +1440,27 @@ var Store = (function () {
     function tierReadable(t) { return t === 'gone' ? true : t === 'goneStaff' ? is('admin', 'pastor', 'rosters', 'kids') : t === 'goneOffice' ? is('admin', 'pastor') : false; }
     function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
     /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
-    function delDoc(path, had) {
+    function delDoc(path, had, was) {
       // A note only with a record this device knows exists (the rules allow one only in the write that deletes a real record, G2);
       // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
       // had: whether it existed, when the caller has already marked it deleted here (del)
-      if (!stamps(path) || !(had === undefined ? known(path) !== null : had)) return doc(path).delete();
-      var b = path.split('/'), w = fs.batch();
-      w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), { c: b[0], id: b[1], _at: serverTime() });
-      return w.commit().catch(function (e) { if (e && e.code === 'permission-denied') return doc(path).delete(); throw e; });
+      // was: the record, when the caller has it (a team leader's turn: the note then also says who was on it, see takenOff)
+      var there = had === undefined ? known(path) !== null : had, b = path.split('/'), off = there ? takenOff(b, was) : null;
+      var withNote = function (more) {
+        var w = fs.batch();
+        w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), Object.assign({ c: b[0], id: b[1], _at: serverTime() }, more));
+        return w.commit();
+      };
+      var orElse = function (next) { return function (e) { if (e && e.code === 'permission-denied') return next(); throw e; }; };
+      var alone = function () { return doc(path).delete(); };
+      var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
+      return off ? withNote(off).catch(orElse(usual)) : usual();   // refused: the database still has the older rules
+    }
+    /** A team leader (not the roster team) takes someone off a published turn: who was on it and its team, so the rules can check the
+     *  "no longer needed" message once the turn is gone (firestore.rules goneStaff takenOff). Never a draft, nor someone who said no. */
+    function takenOff(b, was) {
+      if (b.length !== 2 || b[0] !== 'assignments' || !was || rosterer() || RosterCore.isDraft(was) || was.status === 'declined' || !was.personId || !was.teamId) return null;
+      return { personId: was.personId, teamId: was.teamId };
     }
     function atMs(v) { return !v ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? Math.round(v.seconds * 1000) : 0; }
     /** A record as the screens see it: without _at (noted per list, for the next "what changed" question). */

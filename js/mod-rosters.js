@@ -208,7 +208,8 @@
    *  and one optional line. The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
   function coverDialog(a, again) {
     var names = a.coverNames || [], sw = swapOf(a.id), tried = sw && sw.status === 'declined' ? sw.toId : '', ids = (a.cover || []);
-    var people = ids.map(function (id, i) { return id === tried ? '' : '<label class="check cv-person"><input type="radio" name="cv-who" value="' + esc(id) + '" data-n="' + esc(names[i] || '') + '"' + (again && !i ? ' checked' : '') + '><span>' + esc(names[i] || H.name(person(id))) + '</span></label>'; }).join('');
+    var shownN = 0;   // the first three names show; the rest wait behind "Show more", so Send stays in view on a phone
+    var people = ids.map(function (id, i) { if (id === tried) return ''; shownN++; return '<label class="check cv-person' + (shownN > 3 ? ' cv-more' : '') + '"' + (shownN > 3 ? ' hidden' : '') + '><input type="radio" name="cv-who" value="' + esc(id) + '" data-n="' + esc(names[i] || '') + '"' + (again && !i ? ' checked' : '') + '><span>' + esc(names[i] || H.name(person(id))) + '</span></label>'; }).join('') + (shownN > 3 ? '<button type="button" class="link" data-act="rosters:cvmore">' + T('Show more') + '</button>' : '');
     var haveFree = ids.some(function (id) { return id !== tried; });
     H.modal(H.dialogHead(again ? T('Ask someone else') : T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
       '<fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
@@ -1862,6 +1863,7 @@
           '<div class="dlg-body"><p>' + T('Their rosters go too, and the people on them are no longer expected. This can’t be undone.') + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:delsvcgo" data-s="' + esc(s.id) + '">' + TN('Remove {n} service', 'Remove {n} services', 1) + '</button></div>', T('Remove services'));
       },
+      cvmore: function (el) { Array.prototype.forEach.call(document.querySelectorAll('#modal .cv-more'), function (x) { x.hidden = false; }); el.remove(); },
       delsvcgo: function (el) {
         var s = S.get('services', el.dataset.s); if (!s || !mayRemove()) return;
         H.closeModal(); state.preview = null; removeServices([s]).then(function () { H.render(); }, function (e) { H.render(); refusedToast(e); });

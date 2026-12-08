@@ -367,6 +367,7 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 .dlg-h h2 { margin: 0; font-size: 19px; } .dlg-h p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .dlg-body { padding: 10px 20px; }
 .dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 20px 18px; border-top: 1px solid var(--line-2); margin-top: 6px; }
+label.cv-more[hidden] { display: none; }
 .dlg-foot .btn { white-space: normal; max-width: 100%; padding-block: 10px; line-height: 1.25; text-align: center; }
 .dialog.ar-preview-dialog { display: flex; flex-direction: column; width: min(1000px, 100%); height: min(850px, calc(100vh - 32px)); overflow: hidden; }
 .ar-preview-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }

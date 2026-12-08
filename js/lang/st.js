@@ -2166,6 +2166,7 @@ I18n.add('st', {
     "Longer time away": "Nako e telele o le siyo",
     "(e.g. a holiday)": "(mohl. phomolo)",
     "Add dates": "Kenya matsatsi",
+    "Show more": "Bontsha tse ding",
     "Reason": "Lebaka",
     "Only the church office sees it.": "Ke ofisi ya kereke feela e e bonang.",
     "e.g. holiday": "mohl. phomolo",

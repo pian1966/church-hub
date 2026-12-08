@@ -212,6 +212,7 @@ I18n.rows([
     ['Longer time away', 'Langer tyd weg', 'Isikhathi eside ongekho', 'Ixesha elide ongekho'],
     ['(e.g. a holiday)', '(bv. ’n vakansie)', '(isb. iholide)', '(umz. iholide)'],
     ['Add dates', 'Voeg datums by', 'Engeza izinsuku', 'Yongeza imihla'],
+    ['Show more', 'Wys meer', 'Khombisa okuningi', 'Bonisa ngakumbi'],
     ['Reason', 'Rede', 'Isizathu', 'Isizathu'],
     ['e.g. holiday', 'bv. vakansie', 'isb. iholide', 'umz. iholide'],
     ['To', 'Tot', 'Kuze kube', 'Ukuya'],

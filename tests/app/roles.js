@@ -559,5 +559,16 @@ module.exports = async function (ctx) {
     && Object.values(docs).some(d => d.roster === 'covered') && Object.values(docs).some(d => d.roster === 'cover' && d.to[0] === 'p14'), 'Yes: the turn is theirs, accepted – and both the one who asked and the roster team are told');
   await finish(s);
 
+  /* ---------- Can't make it: a long list of people to ask shows three, the rest behind Show more ---------- */
+  const longSeed = seedDocs(), longIds = Object.keys(longSeed).filter(k => k.startsWith('people/') && k !== 'people/p14').map(k => k.split('/')[1]).slice(0, 8);
+  Object.keys(longSeed).filter(k => k.startsWith('assignments/') && longSeed[k].personId === 'p14').forEach(k => { longSeed[k].cover = longIds; longSeed[k].coverNames = longIds.map((x, i) => 'Person ' + (i + 1)); });
+  s = await session('tim.jacobs@example.com', longSeed); await s.go('me');
+  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal .cv-person', { state: 'attached' });
+  const visNames = async () => s.page.$$eval('#modal .cv-person', e => e.filter(x => !x.hidden).length), allNames = await s.page.$$eval('#modal .cv-person', e => e.length);
+  check(allNames > 3 && (await visNames()) === 3 && !!(await s.page.$('[data-act="rosters:cvmore"]')), 'Can’t make it with many people free: three names show, and Show more (' + allNames + ' in all)');
+  await s.page.click('[data-act="rosters:cvmore"]');
+  check((await visNames()) === allNames && !(await s.page.$('[data-act="rosters:cvmore"]')), '…Show more reveals the rest');
+  await finish(s);
+
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */
 };

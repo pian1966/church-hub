@@ -2,6 +2,9 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Drag a team by its dots to change the order. It is the order on the roster too.", "Sleep ’n span aan sy kolletjies om die volgorde te verander. Dit is ook die volgorde op die rooster.", "Donsa ithimba ngamachashazi alo ukuze ushintshe ukulandelana. Yikho nokulandelana ohlwini.", "Rhuqa iqela ngamachaphaza alo ukutshintsha ulandelelwano. Lukwalulo nakuluhlu."],
+    ["Move {team}", "Skuif {team}", "Hambisa i-{team}", "Shukumisa i-{team}"],
+    ["Drag to move, or use the arrow keys", "Sleep om te skuif, of gebruik die pyltjiesleutels", "Donsa ukuze uhambise, noma usebenzise okhiye bemicibisholo", "Rhuqa ukushukumisa, okanye usebenzise amaqhosha eentolo"],
     ["How people join", "Hoe mense aansluit", "Indlela abantu abajoyina ngayo", "Indlela abantu abajoyina ngayo"],
     ["How people join…", "Hoe mense aansluit…", "Indlela abantu abajoyina ngayo…", "Indlela abantu abajoyina ngayo…"],
     ["They ask first", "Hulle vra eers", "Bayacela kuqala", "Bayacela kuqala"],

@@ -288,7 +288,7 @@ var Serving = (function () {
     return a.date >= today ? a.date : f(y + 1).date;
   }
 
-  /* ---------- the order of departments (Rosters → Teams → ↑ ↓) ---------- */
+  /* ---------- the order of departments (Rosters → Teams → drag) ---------- */
   // Until a church puts its own in order, departments follow the usual running order of a service; others come after them.
   var TEAM_ORDER = ['welcome', 'service leading', 'extra slot', 'hospitality', 'music', 'worship', 'creche', 'children', 'teens', 'technical', 'tech', 'memorial service'];
   function teamRank(t) {
@@ -308,6 +308,13 @@ var Serving = (function () {
     if (i < 0 || j < 0 || j >= list.length) return [];
     var x = list[i]; list[i] = list[j]; list[j] = x;
     return list.map(function (t, k) { return { id: t.id, order: k }; });
+  }
+  /** The teams on screen dragged into a new order (their ids). Teams not on screen (another service) keep their places.
+   *  → every team with its order number, [{ id, order }]. */
+  function arrangeTeams(teams, shown) {
+    var list = orderTeams(teams).map(function (t) { return t.id; });
+    var want = (shown || []).filter(function (id, i) { return list.indexOf(id) >= 0 && shown.indexOf(id) === i; }), k = 0;
+    return list.map(function (id) { return want.indexOf(id) >= 0 ? want[k++] : id; }).map(function (id, i) { return { id: id, order: i }; });
   }
   /**
    * Fold one team into another (a second Music department into the first): its positions move across, and one with the same
@@ -424,7 +431,7 @@ var Serving = (function () {
   return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
     serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, servesAt: servesAt, fillCount: fillCount,
-    orderTeams: orderTeams, moveTeam: moveTeam, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
+    orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
     runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition,
     isCommunion: isCommunion, communionWeeks: communionWeeks, toggleCommunionWeek: toggleCommunionWeek, communionOnDate: communionOnDate, hasCommunion: hasCommunion,

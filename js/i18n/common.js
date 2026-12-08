@@ -2,6 +2,17 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Suggests people for the empty places. You check them before they are saved.", "Stel mense vir die oop plekke voor. Jy kyk eers daarna voor dit gestoor word.", "Iphakamisa abantu bezikhala. Uyabahlola ngaphambi kokuba bagcinwe.", "Icebisa abantu bezikhewu. Uyabajonga phambi kokuba bagcinwe."],
+    ["A team holds the positions people serve in, such as Welcome or Music.", "’n Span hou die posisies waarin mense dien, soos Verwelkoming of Musiek.", "Ithimba liqukethe izikhundla abantu abakhonza kuzo, njengokwamukela noma umculo.", "Iqela liqulathe izikhundla abantu abakhonza kuzo, njengokwamkela okanye umculo."],
+    ["Add someone who can serve in this position", "Voeg iemand by wat in hierdie posisie kan dien", "Engeza umuntu ongakhonza kulesi sikhundla", "Yongeza umntu onokukhonza kwesi sikhundla"],
+    ["Everyone who has signed up, ready to print", "Almal wat ingeskryf het, gereed om te druk", "Wonke umuntu obhalisile, kulungele ukuphrinta", "Wonke umntu obhalisileyo, kulungele ukuprintwa"],
+    ["Put up an event for people to sign up to", "Plaas ’n geleentheid waarvoor mense kan inskryf", "Faka umcimbi abantu abangabhalisela wona", "Faka umsitho abantu abanokubhalisela wona"],
+    ["Add a book, DVD or other item", "Voeg ’n boek, DVD of ander item by", "Engeza incwadi, i-DVD noma enye into", "Yongeza incwadi, i-DVD okanye enye into"],
+    ["Looks for the same book entered twice", "Soek dieselfde boek wat twee keer ingevoer is", "Ifuna incwadi efanayo efakwe kabili", "Ikhangela incwadi enye efakwe kabini"],
+    ["Looks for one author spelled in different ways", "Soek een outeur wat op verskillende maniere gespel is", "Ifuna umbhali oyedwa obhalwe ngezindlela ezahlukene", "Ikhangela umbhali omnye obhalwe ngeendlela ezahlukeneyo"],
+    ["File a document or record", "Liasseer ’n dokument of rekord", "Faka idokhumenti noma irekhodi", "Faka uxwebhu okanye irekhodi"],
+    ["Your notice shows once a keeper has checked it", "Jou kennisgewing wys sodra ’n bewaarder dit nagegaan het", "Isaziso sakho sivela uma umgcini esesihlolile", "Isaziso sakho sibonakala xa umgcini esijongile"],
+    ["Your listing shows once a keeper has checked it", "Jou advertensie wys sodra ’n bewaarder dit nagegaan het", "Uhlu lwakho luvela uma umgcini eseluhlolile", "Uluhlu lwakho lubonakala xa umgcini eluhlolile"],
     ["Led by {name}", "Gelei deur {name}", "Iholwa ngu-{name}", "Ikhokelwa ngu-{name}"],
     ["Waiting for an answer", "Wag vir ’n antwoord", "Kulindwe impendulo", "Kulindwe impendulo"],
     ["I can’t make it", "Ek kan nie", "Angeke ngikwazi", "Andizukwazi"],

@@ -326,15 +326,12 @@
           field('since', 'Borrowed since', '<input id="lib-filter-since" type="date" value="' + esc(filters.since) + '">') +
           field('before', 'Borrowed before', '<input id="lib-filter-before" type="date" value="' + esc(filters.before) + '">') : '') +
       '</div></details></section>';
-    // "Sort by", at the head of the list: the usual choices as buttons, the rest under More
+    // "Sort by", at the head of the list: every choice as a button
     function sortButton(f) {
       var active = sortKey === f[0];
       return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
     }
-    var main = ['title', 'author', 'cat', 'borrowed'], first4 = sortFields.filter(function (f) { return main.indexOf(f[0]) >= 0; }),
-      rest = sortFields.filter(function (f) { return main.indexOf(f[0]) < 0; }), inRest = rest.filter(function (f) { return f[0] === sortKey; })[0];
-    var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + first4.map(sortButton).join('') + '</div>' +
-      H.menu(inRest ? T(inRest[1]) + (sortDir > 0 ? ' ▲' : ' ▼') : T('More'), rest.map(sortButton), 'lib-sort-more') + '</div>';
+    var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + sortFields.map(sortButton).join('') + '</div></div>';
     // One list of items: each shows its own loans (librarians), so nothing appears twice
     return html + '<section class="panel" id="lib-books">' + sortBar + '<div class="row lib-books-head"><span class="muted small grow" id="lib-count">' + TN('{n} item', '{n} items', books.length) + '</span>' +
       (edit ? '<button class="btn small" id="lib-dup-review" data-act="library:duplicates"' + (catalogueTab === 'duplicates' ? '' : ' hidden') + '>' + T('Review duplicates') + '</button>' : '') +

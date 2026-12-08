@@ -54,4 +54,4 @@ Rules for writing and updating answers:
 - Churches can rename words (Settings → Terminology), e.g. *Church Partner* may show as *Parishioner*, and *Pastor* as
   *Rector*. These pages use the built-in words; the helper should use the church's own words when it answers.
 - No real names or church data – the repository is public.
-- Menus: on a computer the apps are in the menu on the left; on a phone, the tabs at the bottom and **More** for the rest.
+- Menus: on a computer the apps are in the menu on the left; on a phone, the tabs at the bottom and **All apps** for the rest.

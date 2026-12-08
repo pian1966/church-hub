@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.140';
+  var NEWS_FOR = '0.141';
   var NEWS = [
+    { date: '2026-12-08', who: ['everyone'], text: TX('No more “More” buttons: actions show with pictures (or under ☰ when there are many), and on Rosters → Teams you drag a team to move it.') },
     { date: '2026-12-08', who: ['everyone'], app: 'serve', btn: ['Serve'], text: TX('Serve is new: see where you could help, and offer to join a team in two taps.') },
     { date: '2026-12-08', who: ['everyone'], app: 'me', text: TX('Me is simpler: a turn waiting for your answer is at the top – Yes, I can’t make it, or Yes to all for the month.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: someone taken off a published roster is now told they are no longer needed, whoever sent the first message.') },
@@ -105,7 +106,7 @@
     { date: '2026-11-24', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('On each of your turns on Me → Serving you can now see who else is serving at that service – names and jobs, your own team first.') },
     { date: '2026-11-24', who: ['everyone'], app: 'me', btn: ['Can’t make it'], text: TX('Can’t make a turn? Tap Can’t make it and you can ask someone on your team who is free that day to take your place – they answer with one tap, and the roster team is told.') },
     { date: '2026-11-24', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Before a new term’s roster is made, you may be asked whether you’ll be away: add your days away, or tap I’m free. And you can now choose to serve once a quarter, or take a break without leaving the team.') },
-    { date: '2026-11-24', who: ['admin', 'pastor', 'rosters'], btn: ['Rosters', 'More', 'Ask who’s away…'], text: TX('Before filling a new term: Rosters → More → Ask who’s away… asks every volunteer to add their days away or say they’re free, and the roster shows who has answered, with Remind the others.') },
+    { date: '2026-11-24', who: ['admin', 'pastor', 'rosters'], btn: ['Rosters', 'Ask who’s away…'], text: TX('Before filling a new term: Rosters → More → Ask who’s away… asks every volunteer to add their days away or say they’re free, and the roster shows who has answered, with Remind the others.') },
     { date: '2026-11-24', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('All your serving is now in one place: Me → Serving. It shows your turns to answer, each position you serve in with its services (8am, 10am, 5pm), your days away and who you serve with.') },
     { date: '2026-11-24', who: ['admin', 'pastor', 'rosters'], btn: ['Rosters', 'Teams'], text: TX('Rosters → Teams now shows the services each position is needed at, and how many can serve any week, once a month or as a backup. Tap 8am, 10am or 5pm to see only that service’s teams.') },
     { date: '2026-11-24', who: ['everyone'], text: TX('Easier to read: on your own page your details now come first and your groups last, headings are a little bigger, and the main buttons are a softer orange on every page.') },
@@ -118,7 +119,7 @@
     { date: '2026-11-20', who: ['admin', 'pastor', 'rosters', 'kids'], btn: ['People'], text: TX('Say a name instead of typing it: tap the microphone in People’s search, or in any box where you look for someone. Names that sound like what you said come up too – tap the right one.') },
     { date: '2026-11-20', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'events', btn: ['From a sheet'], text: TX('Events: a whole paper sign-up sheet at once – open the event, tap From a sheet and take a photo. Church & Trellis reads the names and finds them in People; you check each one. Pastors and Administrators can register someone who isn’t in People yet.') },
     { date: '2026-11-20', who: ['admin', 'pastor'], btn: ['People', 'From a photo'], text: TX('Visitor cards: People → From a photo reads the names (and any phone numbers and email addresses) and adds the new people as Attenders, after you check each one.') },
-    { date: '2026-11-20', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'events', btn: ['Events', 'More', 'Sign-up report', 'Print'], text: TX('Events: print everyone who has signed up, with their cellphone numbers – or save it as a PDF. Events → More → Sign-up report, or Print on an event.') },
+    { date: '2026-11-20', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'events', btn: ['Events', 'Sign-up report', 'Print'], text: TX('Events: print everyone who has signed up, with their cellphone numbers – or save it as a PDF. Events → More → Sign-up report, or Print on an event.') },
     { date: '2026-11-20', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'events', btn: ['Add people'], text: TX('Events: anyone on the staff can now add people to an event – for those who put their name down on a sheet. Open the event and tap Add people under Who’s coming.') },
     { date: '2026-11-20', who: ['admin'], btn: ['Settings', 'Apps'], text: TX('New: Events. Switch it on under Settings → Apps. Put events up, see who’s coming and write to them all; people sign up with one tap and are reminded 3 days and 1 day before – in Messages, and by email if they like.') },
     { date: '2026-11-20', who: ['everyone'], app: 'events', btn: ['I’ll be there'], text: TX('Events are here: see what’s coming up, tap I’ll be there, and we’ll remind you 3 days and 1 day before.') },
@@ -221,15 +222,15 @@
     { id: 'say-name', who: ['admin', 'pastor', 'rosters', 'kids'], href: '#/people', text: TX('Looking for someone? Tap the microphone and say their name – even if it’s heard a little wrong, names that sound like it come up.') },
     // Librarians
     { id: 'lib-lend', btn: ['Lend', 'Returned'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('As a librarian, you lend an item with its Lend button, and tap Returned when it comes back.') },
-    { id: 'lib-repair', btn: ['⋯', 'Mark as damaged'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Something damaged? In the item’s ⋯ menu, choose Mark as damaged – nobody can borrow it until it is repaired or put back.') },
-    { id: 'lib-out', btn: ['⋯', 'Withdraw from circulation', 'Take out of the library'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Lost, or no longer needed? In the item’s ⋯ menu choose Withdraw from circulation or Take out of the library – it can be put back later.') },
+    { id: 'lib-repair', btn: ['☰', 'Mark as damaged'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Something damaged? In the item’s ☰ menu, choose Mark as damaged – nobody can borrow it until it is repaired or put back.') },
+    { id: 'lib-out', btn: ['☰', 'Withdraw from circulation', 'Take out of the library'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Lost, or no longer needed? In the item’s ☰ menu choose Withdraw from circulation or Take out of the library – it can be put back later.') },
     { id: 'lib-remind', who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Three weeks after a loan Church & Trellis reminds the borrower. You can also send the reminder by WhatsApp or SMS.') },
     { id: 'lib-requests', who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Members can ask to borrow an item. Their requests wait at the top of the Library for you to say yes or no.') },
-    { id: 'lib-reports', btn: ['Library', 'More', 'Reports'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Library → More → Reports shows what was lent, returned, lost and added in any period.') },
+    { id: 'lib-reports', btn: ['Library', 'Librarian tools', 'Reports'], who: ['librarian'], app: 'library', href: '#/library/all', text: TX('Library → ☰ → Reports shows what was lent, returned, lost and added in any period.') },
     // Care Group carers
     { id: 'carer-msg', who: ['carer'], app: 'messages', href: '#/messages', text: TX('As a carer, you can send a message to everyone in your Care Group from Messages.') },
     // Roster coordinators
-    { id: 'ros-cancel', btn: ['Rosters', 'Cancel this service…'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX("Service cancelled? Don’t delete it: tap ⋯ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.") },
+    { id: 'ros-cancel', btn: ['Rosters', 'Cancel this service…'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX("Service cancelled? Don’t delete it: tap ⊘ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.") },
     { id: 'ros-fill', btn: ['Fill the gaps for me'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Fill the gaps for me (on Rosters) suggests fair turns, keeping everyone’s days away and leave in mind.') },
     { id: 'ros-offers', btn: ['Rosters', 'Teams'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → Teams.') },
     // Children's ministry

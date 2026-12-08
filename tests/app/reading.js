@@ -29,12 +29,12 @@ module.exports = async function (ctx) {
   await s.page.click('.rd-grid .rd-cell[data-d="9"]'); await s.page.waitForSelector('.rd-open .rd-row');
   check(/Day 9/.test(await s.page.textContent('.rd-open')) && /Genesis 9-10/.test(await s.page.textContent('.rd-open')), 'tap a day to see and tick its readings');
   // Start again on an earlier date: the days since then are open to catch up on
-  await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="reading:change"]'); await s.page.waitForSelector('#rd-start');
+  await s.page.click('[data-act="reading:change"]'); await s.page.waitForSelector('#rd-start');
   await s.page.evaluate(() => { const d = new Date(Date.now() - 3 * 864e5), p = n => (n < 10 ? '0' : '') + n; document.getElementById('rd-start').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); });
   await s.page.click('[data-act="reading:begin"]'); await s.go('reading'); await s.page.waitForSelector('.rd-catch');
   check(/You have \d+ earlier days? not ticked yet/.test(await s.page.textContent('.rd-catch')) && /Day 4 of 365/.test(await s.text()), 'an earlier start date shows the days to catch up on, without any shaming');
   // Stopping forgets the ticks
-  await s.page.click('summary:has-text("More")'); await s.page.click('[data-act="reading:stop"]'); await s.page.waitForSelector('[data-act="reading:stopnow"]'); await s.page.click('[data-act="reading:stopnow"]');
+  await s.page.click('[data-act="reading:stop"]'); await s.page.waitForSelector('[data-act="reading:stopnow"]'); await s.page.click('[data-act="reading:stopnow"]');
   await s.page.waitForSelector('[data-act="reading:startplan"]');
   await s.go('home'); check(!(await s.page.$('.rd-home')), 'after stopping there is no card on Home');
   await finish(s);

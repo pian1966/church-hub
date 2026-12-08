@@ -62,7 +62,7 @@ them. **Use the first organisers again** goes back to the original three.
 For: Administrators, Pastors, Event organisers
 Also asked: Who's coming? Attendance list. Message everyone coming.
 
-Open the event and look under **Who's coming**. Tap **More → Message everyone coming** to write to them all in **Messages**. **Print the list**
+Open the event and look under **Who's coming**. Tap **☰ → Message everyone coming** to write to them all in **Messages**. **Print the list**
 or **Download the list** if you need it on paper. To take someone off, use **Take off the list** beside their name (**Take all of
 them off the list** clears it).
 
@@ -70,7 +70,7 @@ them off the list** clears it).
 For: Administrators, Pastors, Event organisers, Roster coordinators, Children's ministry
 Also asked: Sign-up report. Print the sign-up sheet. Save as PDF.
 
-On **Events**, open **More → Sign-up report…**, choose **Which events**, then **Print** – or choose "Save as PDF" as the printer to make a
+On **Events**, tap **Sign-up report…**, choose **Which events**, then **Print** – or choose "Save as PDF" as the printer to make a
 PDF. Tick **Also show email addresses** if you need them, or tap **Download (spreadsheet)**. It has people's personal details on
 it, so keep it safe and shred it after the event.
 
@@ -96,6 +96,6 @@ Trellis doesn't keep it. If the photo is in Google Photos, open it there, tap **
 For: Administrators, Pastors, Event organisers
 Also asked: The event is off. Rain. Called off.
 
-Open the event, tap **More → Cancel the event…**, write a short message, then **Cancel it and tell them**. Everyone coming is told in **Messages**.
+Open the event, tap **Cancel the event…** (look under **☰**), write a short message, then **Cancel it and tell them**. Everyone coming is told in **Messages**.
 The event stays on the list, marked **Cancelled**, so people who look for it know. If it's back on, tap **It's on again**. To remove an
-event for good (and its sign-ups), tap **More → Delete**, then **Yes, delete**.
+event for good (and its sign-ups), tap **Delete** (look under **☰**), then **Yes, delete**.

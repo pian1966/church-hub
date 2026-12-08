@@ -10,6 +10,7 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 | Area | Code | Words (`T('…')`) | Tests |
 |---|---|---|---|
 | Shell: sign-in, roles, router, Home, UI helpers | `js/app.js` | `js/i18n/common.js` | `tests/app/admin.js`, `signin.js` |
+| Actions under buttons or ☰, icons on buttons and tabs, tooltips, drag to reorder | `js/polish.js` | `js/i18n/common.js` | `tests/app/roles.js` |
 | Data layer (demo or Firestore), who may ask for what (`plan()`) | `js/store.js`, `js/firebase-config.js` | – | `tests/rules.test.mjs`, `tests/fake-firebase.js` |
 | Which church a page talks to (`?c=<projectId>`, remembered on the device; loads before `firebase-config.js`) | `js/church.js` | – | `tests/church.test.js`, `tests/app/signin.js` |
 | Offline: files kept on the device, the data copy, the notice; everyday changes that wait and are sent box by box when back online (stage 1 of `docs/OFFLINE-SAVING-PLAN.md`; what may wait is `Offline.WAIT`), clashes, the shared or public computer tick box | `sw.js`, `js/offline.js` (rules), `js/store.js` (`wipe`, `blocked`, `queue`, `sendWaiting`), `js/app.js` (`workOffline`, `offlineBar`, `clashAsk`) | `js/i18n/common.js` | `tests/offline.test.js`, `tests/app/offline.js` |
@@ -93,9 +94,10 @@ A session should say which tier it is running at, and stop and ask if the task's
   is released to other churches they are translated in one go (`docs/RELEASE.md`); meanwhile they show English, the test
   counts them, and Home reminds Administrators every 3 days. Never copy the English in as a "translation".
 - **Screen layout** (every page the same, so the app feels like one app): `page-head` (h1, one-line lead, then buttons on the
-  right) → tabs as `<nav class="seg">` *under* the title → the content. **One main button** (`btn primary`); other page actions in
-  one `Hub.menu(T('More'), [buttons])`; a row's rare or destructive actions (purge, take out…) in `Hub.menu('⋯', [...], 'row-menu', label)`,
-  never as big red buttons on every row. Don't show empty sections, empty filter tabs or two "nothing here" messages – show one
+  right) → tabs as `<nav class="seg">` *under* the title → the content. **One main button** (`btn primary`); other page actions through
+  `Hub.menu(T('More'), [buttons])` and a row's rare or destructive actions through `Hub.menu('⋯', [...], 'row-menu', label)`: up to three show as
+  buttons with icons (icon buttons on a row), four or more go under ☰ – never write a "More ▾" of your own, and never a big red button on every row.
+  Icons and tooltips come from `js/polish.js` (by the `data-act` name; add a rule or hint there). ☰ means "more actions"; the apps button is a grid. Don't show empty sections, empty filter tabs or two "nothing here" messages – show one
   friendly empty state with the main button. Fold search/sort/filters in a `<details>` until used. Sentence case for labels
   ("On loan", not "On Loan"). Required boxes get `class="field req"` (shading), not red asterisks. Check new screens at phone width (390px).
 - Dropdowns: write a plain `<select>`; `findables()` in `js/app.js` turns every one into a box that opens the whole list and

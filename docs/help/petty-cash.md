@@ -57,14 +57,14 @@ Also asked: Waiting for approval. Please retake the photo.
 
 Open **Petty cash** and then **Waiting for approval**. Tap a spend to see its amount, who spent it and the photo of the slip.
 Tap **Approve**, or **Send back…** and write what is needed (for example, "please retake the photo"). The person sees your note
-and fixes it. The Keeper or an Administrator can also use **More** → **Void this…** with a reason when something was recorded
+and fixes it. The Keeper or an Administrator can also use **Void this…** with a reason when something was recorded
 by mistake; a voided entry no longer counts and is never deleted.
 
 ## What if a slip is lost?
 For: Administrators
 Also asked: Lost slip. Approve without a receipt.
 
-Only an Administrator can approve a spend whose slip is lost. Open it, tap **More** → **The slip is lost…** and write why.
+Only an Administrator can approve a spend whose slip is lost. Open it, tap **The slip is lost…** and write why.
 The spend is marked as slip lost, and if it is over the second-approver amount it still needs a second approver.
 
 ## How do I pay someone back, or top up a tin?
@@ -125,7 +125,7 @@ Write what you really counted and say **Why is it different?** – the month can
 difference waits under **Waiting for approval** as **The cash count for** (that month) **was short** (or **over**). It is dated the
 day the month was closed, so it belongs to the next month's figures; its title says which month was counted. An Administrator who did not do the
 count opens it and taps **Approve**; only then does the tin's cash change to match what was counted. If it was a mistake, the Keeper or
-an Administrator can use **More** → **Void this…** with a reason, and the difference shows again at the next count.
+an Administrator can use **Void this…** with a reason, and the difference shows again at the next count.
 
 ## How do I confirm a month?
 For: Administrators, Council members
@@ -148,8 +148,8 @@ For: Keepers, Administrators, Council members
 Also asked: Month summary. Print the petty cash. Export to a spreadsheet.
 
 Open **Petty cash** → **Month end**, then tap a closed month. The summary shows the opening cash, top-ups, spending, the count and who
-confirmed it, with every entry in the month. Tap **Print** (or **More** → **Print**) for a page you can print or save as a PDF, or
-**More** → **Download as a spreadsheet** for a file you can open in a spreadsheet program.
+confirmed it, with every entry in the month. Tap **Print**  for a page you can print or save as a PDF, or
+**Download as a spreadsheet** for a file you can open in a spreadsheet program.
 
 ## How do I get a petty cash report for the year, a quarter or a month?
 For: Keepers, Administrators, Council members
@@ -164,7 +164,7 @@ left out. A month's report gives the same figures as that month's summary, and a
 A count difference is dated the day its month was closed, so it can fall in the next month or the next financial year: the report
 says when it lists one for a month before the period, and when a month in the period has one dated after it (not in these
 figures). Names are shown for everyone, including people who have left. Tap **Print** for a page you can print or save as a PDF,
-or **More** → **Download as a spreadsheet**.
+or **Download as a spreadsheet**.
 
 ## What does "running low" on my To do list mean?
 For: Keepers, Administrators

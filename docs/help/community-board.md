@@ -50,8 +50,8 @@ For: Administrators
 Also asked: Add a keeper. Who approves notices. Keepers for the board and the Marketplace.
 
 Keepers check every new notice before anyone else sees it. Until you choose, they are the Administrators, the Pastors and the
-church secretary. On **Community board**, open **More → Keepers…**, type part of a name under **Add a keeper**, and choose them.
-**Use the first keepers again** goes back to the original three. Under **More → The note on the board…** you can write the note
+church secretary. On **Community board**, open **Keepers…**, type part of a name under **Add a keeper**, and choose them.
+**Use the first keepers again** goes back to the original three. Under **The note on the board…** you can write the note
 shown at the foot of the board in your own words. The Marketplace has its own keepers, chosen the same way.
 
 ## Can I hide the board's latest notices from my Home page?

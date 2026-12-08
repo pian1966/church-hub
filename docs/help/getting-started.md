@@ -4,7 +4,7 @@
 For: Everyone
 Also asked: Help page. I'm stuck. Ask Church & Trellis a question. How do I use this? Who can I ask? Can I say my question?
 
-Open **Help** in the menu (on a phone: **More** → **Help**). Type your question – or tap the microphone and say it – and tap
+Open **Help** in the menu (on a phone: **All apps** → **Help**). Type your question – or tap the microphone and say it – and tap
 **Ask**. If your church has switched on AI, you get a short answer written for you, in your language, from these help pages,
 with the pages it came from underneath so you can check. If not, you see the help pages that match your question. You can
 also tap a topic under **Browse by topic** to read its questions.
@@ -81,7 +81,7 @@ Also asked: We use the same email. How do I switch to my husband / wife? Who is 
 
 People who share an email address (up to four, often a couple) share one sign-in. After signing in, Church & Trellis asks
 **Who is using Church & Trellis?** – tap your name. Each person sees their own details, rosters and role. To change to the
-other person, tap **Switch person** (the people icon at the top; on a phone, under **More**). The device remembers who
+other person, tap **Switch person** (the people icon at the top; on a phone, under **All apps**). The device remembers who
 was using it until you sign out.
 
 ## Is there a phone app?
@@ -128,7 +128,7 @@ answer needs the internet). The first time, open Church & Trellis once with a co
 For: Everyone
 Also asked: Can I use Church & Trellis in Afrikaans / isiZulu / isiXhosa / another language?
 
-Use the **globe** drop-down: on a computer at the bottom of the menu on the left, on a phone under **More**, and on the
+Use the **globe** drop-down: on a computer at the bottom of the menu on the left, on a phone under **All apps**, and on the
 sign-in screen. UK English, Afrikaans, isiZulu and isiXhosa are built in, with 19 more languages to choose from (including
 US English). The choice
 is kept on that device. Some screens for staff stay in English for now. See also [translations.md](translations.md).
@@ -152,7 +152,7 @@ must be JPG or PNG. Staff can add or change photos on a person's page.
 ## How do I sign out?
 For: Everyone
 
-On a computer, **Sign out** is at the bottom of the menu; on a phone, tap **More**, then **Sign out**. You'll need to sign
+On a computer, **Sign out** is at the bottom of the menu; on a phone, tap **All apps**, then **Sign out**. You'll need to sign
 in again next time. Signing out also removes the copy kept on that device – do this on a shared computer.
 
 ## What's on the Home page?
@@ -220,7 +220,7 @@ Church & Trellis shows each person only what their kind of access allows, so two
 3. **You aren't a Church Partner yet.** People who come to church but haven't become Church Partners see less, and the church
    decides how much. You can apply under **Become a Church Partner** on your **Me** page.
 4. **The part is switched off.** An Administrator can switch parts on or off under **Settings → Apps**.
-5. **On a phone**, only the main parts are in the tabs at the bottom – tap **More** for the rest.
+5. **On a phone**, only the main parts are in the tabs at the bottom – tap **All apps** for the rest.
 
 If none of these explains it, **write to the Office** (**Messages**).
 

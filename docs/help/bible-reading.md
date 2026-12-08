@@ -31,7 +31,7 @@ to see its readings and tick them as you catch up.
 For: Everyone
 Also asked: Start again. Move my start date. Stop reading plan. Delete my ticks.
 
-Open **Bible reading**, tap **More** and choose **Change the start date…** – your ticks stay as they are and only the dates move. Choose
+Open **Bible reading**, tap **Change the start date…** – your ticks stay as they are and only the dates move. Choose
 **Stop this plan** to stop; your ticks on that device are then forgotten, and you can start again any time.
 
 ## Who can see what I have read?

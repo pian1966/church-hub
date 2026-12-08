@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.141';
+  var NEWS_FOR = '0.142';
   var NEWS = [
+    { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Service dates is new under Rosters: add services, change a time or venue, or cancel one, without going into Settings.') },
     { date: '2026-12-08', who: ['everyone'], text: TX('No more “More” buttons: actions show with pictures (or under ☰ when there are many), and on Rosters → Teams you drag a team to move it.') },
     { date: '2026-12-08', who: ['everyone'], app: 'serve', btn: ['Serve'], text: TX('Serve is new: see where you could help, and offer to join a team in two taps.') },
     { date: '2026-12-08', who: ['everyone'], app: 'me', text: TX('Me is simpler: a turn waiting for your answer is at the top – Yes, I can’t make it, or Yes to all for the month.') },

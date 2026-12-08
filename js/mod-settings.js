@@ -15,7 +15,6 @@
   }
 
   var DAYS = [TX('Sunday'), TX('Monday'), TX('Tuesday'), TX('Wednesday'), TX('Thursday'), TX('Friday'), TX('Saturday')];
-  function slotText(x) { return T(DAYS[x.day || 0]) + ' ' + x.label + (x.venue ? ' · ' + x.venue : ''); }
   /** The church's regular services: times and campuses/venues. Volunteers say which ones they serve at. */
   function renderSlots() {
     var sl = Serving.slots(S.settings()), used = {};
@@ -44,7 +43,7 @@
     };
     var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0; });
     return '<section class="panel" id="st-rteam"><h2>' + T('Who hears about roster replies') + '</h2>' +
-      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + '</p>' +
+      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + ' ' + T('Those you add can also set service dates (Rosters → Service dates).') + '</p>' +
       '<div class="list">' + always.map(function (p) { return row(p, ''); }).join('') + extra.map(function (id) { return row(S.get('people', id), id); }).join('') + '</div>' +
       (finder ? '<div style="margin-top:10px">' + finder('st-rteam', pick, 'settings:rtadd', {}, null, T('Add someone: type part of their name')) + '</div>' : '') + '</section>';
   }
@@ -56,34 +55,11 @@
       '<span class="muted small">' + T('Names and jobs only, under each of their turns on Me → Serving – like the printed roster. No contact details.') + '</span></span></label></section>';
   }
 
-  var allSvcs = false;   // show every upcoming service, not just the next few
-  /** Services that need a roster: the upcoming ones (remove any you won't hold), regular ones for some weeks, and special ones. */
-  function renderServices(st, svcs) {
-    var sl = Serving.slots(st), shown = allSvcs ? svcs : svcs.slice(0, 8), year = +H.today().slice(0, 4);
-    var specials = Serving.specials(year), groups = [];
-    specials.forEach(function (x) { if (groups.indexOf(x.when) < 0) groups.push(x.when); });
-    return '<section class="panel"><h2>' + T('Services that need a roster') + '</h2>' +
-      (svcs.length ? '<div class="list">' + shown.map(function (s) {
-        var th = Serving.themeOfService(s, st);
-        return '<div class="item svc-tint" style="--svc-ink:' + th.ink + ';--svc-line:' + th.line + ';--svc-soft:' + th.soft + '"><span class="grow"><b>' + esc(H.fmt(s.date, true)) + (s.special ? ' <span class="tag">' + T('Special') + '</span>' : '') + '</b><small>' + esc(s.time + ' · ' + s.name + (s.venue && s.name.indexOf(s.venue) < 0 ? ' · ' + s.venue : '')) + '</small></span>' +
-          '<button class="icon-btn ghost" data-act="settings:delsvc" data-id="' + s.id + '" aria-label="' + esc(T('Remove the service on {date}', { date: H.fmt(s.date, true) })) + '" title="' + esc(T('Remove this service (and its roster)')) + '">' + H.icon(H.ICON.trash, 18) + '</button></div>';
-      }).join('') + '</div>' + (svcs.length > 8 ? '<p class="hint"><button class="link" data-act="settings:allsvc">' + (allSvcs ? T('Show fewer') : T('Show all {n}', { n: svcs.length })) + '</button></p>' : '') : '<p class="muted">' + T('None planned.') + '</p>') +
-      (svcs.some(function (s) { return !s.special; }) ? '<details class="sub"><summary>' + T('Stop holding a regular service…') + '</summary><p class="hint">' + T('Removes the upcoming ones (and their rosters) from a date. To stop adding it at all, remove it under “Church Services and venues”.') + '</p>' +
-        '<div class="two"><label class="field">' + T('Service') + '<select id="sv-stop">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field">' + T('From') + '<input type="date" id="sv-stop-from" value="' + H.today() + '"></label></div><button class="btn small" data-act="settings:stopsvc">' + T('Remove these services') + '</button></details>' : '') +
-      '<h3 style="margin:16px 0 6px">' + T('Every week') + '</h3><div class="two"><label class="field req">' + T('Service') + '<select id="sv-slot">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') + '</select><small>' + T('Add more times or venues under “Church Services and venues”.') + '</small></label>' +
-      '<label class="field">' + T('For the next') + '<select id="sv-n"><option value="4">' + T('4 weeks') + '</option><option value="8" selected>' + T('8 weeks') + '</option><option value="13">' + T('13 weeks') + '</option></select></label></div>' +
-      '<button class="btn small" data-act="settings:addsvc">' + T('Add these services') + '</button>' +
-      '<h3 style="margin:18px 0 6px">' + T('A special service') + '</h3><p class="hint" style="margin-top:0">' + T('E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.') + '</p>' +
-      '<label class="field req">' + T('Name') + '<input id="sp-name" list="sp-list" autocomplete="off" placeholder="' + esc(T('e.g. Good Friday')) + '"><datalist id="sp-list">' + specials.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc((x.date ? H.fmt(Serving.specialDate(x.name, H.today()), true) + ' · ' : '') + (x.used || x.when)) + '</option>'; }).join('') + '</datalist></label>' +
-      '<div class="two"><label class="field req">' + T('Date') + '<input type="date" id="sp-date" min="' + H.today() + '"></label><label class="field req">' + T('Time') + '<input type="time" id="sp-time" value="' + esc((sl[0] || {}).time || '09:00') + '"></label></div>' +
-      '<div class="two"><label class="field">' + T('Campus or venue') + '<input id="sp-venue" placeholder="' + esc(T('Leave empty for the church itself')) + '"></label>' +
-      '<label class="field">' + T('Teams like') + '<select id="sp-like">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') +
-        Serving.specialSlots(st).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.label) + '</option>'; }).join('') + '</select><small>' + T('Its positions are the ones chosen for this service under Rosters → Services.') + '</small></label></div>' +
-      '<button class="btn small" data-act="settings:addspecial">' + H.icon(H.ICON.plus, 16) + T('Add special service') + '</button>' +
-      '<details class="sub"><summary>' + T('Ideas by kind of church') + '</summary><div class="hint">' + groups.map(function (g) {
-        return '<p style="margin:8px 0 2px"><b>' + esc(g) + '</b></p><p style="margin:0">' + specials.filter(function (x) { return x.when === g; }).map(function (x) { return esc(x.name) + (x.used ? ' <span class="muted">(' + esc(x.used) + ')</span>' : ''); }).join(' · ') + '</p>';
-      }).join('') + '</div></details></section>';
+  /** The dated services (adding, changing, cancelling) live under Rosters → Service dates; only a pointer stays here. */
+  function renderDatesPointer() {
+    if (!H.isOn('rosters')) return '';
+    return '<section class="panel" id="st-dates"><h2>' + T('Service dates') + '</h2><p class="hint" style="margin-top:0">' + T('Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.') + '</p>' +
+      '<a class="btn" href="#/rosters/dates">' + T('Open Service dates') + '</a></section>';
   }
   /** Settings is a set of pages, one per topic, with the list of topics (and a search) down the left – on phones a strip
    *  across the top. Each: [id, title, short description, group, icon, extra words the search finds it by]. */
@@ -312,8 +288,7 @@
     else if (a === 'apps') body = renderApps(st);
     else if (a === 'application') body = window.PeopleParts && PeopleParts.formSettings ? PeopleParts.formSettings() : '';
     else if (a === 'access') body = renderAccessPage(st, parts && MERGED[parts[0]]); else if (a === 'services') {
-      var svcs = S.list('services').filter(function (s) { return s.date >= H.today(); }).sort(Serving.byWhen);
-      body = renderSlots() + renderServices(st, svcs) + renderRosterTeam(st) + renderCrewView(st);
+      body = renderSlots() + renderDatesPointer() + renderRosterTeam(st) + renderCrewView(st);
     } else body = renderGeneral(st);
     return layout(a, body);
   }
@@ -671,11 +646,6 @@
     after: function () {
       var on = document.querySelector('.set-link.on');   // phones: the topic strip shows the open topic
       if (on && window.matchMedia && matchMedia('(max-width: 860px)').matches && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-      var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
-      if (sn && sd) sn.addEventListener('input', function () {
-        var d = Serving.specialDate(sn.value.trim(), H.today()); if (d) sd.value = d;   // a suggestion fills in its date
-        var sp = Serving.findSpecial(sn.value, S.settings()), like = document.getElementById('sp-like'); if (sp && like) like.value = sp.id;   // and its positions (Good Friday → Good Friday)
-      });
       var ws = document.getElementById('wd-set');
       if (ws) ws.addEventListener('change', function () {   // fill in the set's words, to save or change
         var w = Wording.words({ wording: { set: ws.value } });
@@ -929,42 +899,6 @@
         S.setSettings({ serviceSlots: sl.filter(function (y) { return y.id !== x.id; }) }, 'Removed the regular service ' + x.label + (x.venue ? ' at ' + x.venue : '') + ' (rosters already made stay)');
         H.render(); H.toast(T('Removed'));
       },
-      addsvc: function () {
-        var x = Serving.slots(S.settings()).filter(function (y) { return y.id === document.getElementById('sv-slot').value; })[0]; if (!x) return;
-        var day = x.day || 0, time = x.time, name = x.label + (x.venue ? ' · ' + x.venue : '') + ' service', n = +document.getElementById('sv-n').value;
-        var d = LeaveCore.parse(H.today()); while (d.getDay() !== day) d = LeaveCore.addDays(d, 1);
-        var added = 0;
-        for (var i = 0; i < n; i++) {
-          var iso = LeaveCore.iso(LeaveCore.addDays(d, i * 7));
-          if (!S.find('services', function (s) { return s.date === iso && Serving.slotOf(s) === x.id; }).length) { S.put('services', { date: iso, time: time, name: name, slot: x.id, venue: x.venue || '' }); added++; }
-        }
-        S.audit('Added ' + added + ' services', 'services'); H.render(); H.toast(TN('{n} service added', '{n} services added', added));
-      },
-      allsvc: function () { allSvcs = !allSvcs; H.render(); },
-      stopsvc: function (el) {
-        var id = document.getElementById('sv-stop').value, from = document.getElementById('sv-stop-from').value || H.today();
-        var gone = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; });
-        if (!gone.length) { H.toast(T('There are none of those from that date'), true); return; }
-        H.modal(H.dialogHead(TN('Remove {n} service?', 'Remove {n} services?', gone.length), T('{service} from {date}', { service: Serving.slotLabel(id, S.settings()), date: H.fmt(from, true) })) +
-          '<div class="dlg-body"><p>' + T('Their rosters go too, and the people on them are no longer expected. This can’t be undone.') + '</p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="settings:stopsvcgo" data-id="' + esc(id) + '" data-from="' + esc(from) + '">' + TN('Remove {n} service', 'Remove {n} services', gone.length) + '</button></div>', T('Remove services'));
-      },
-      stopsvcgo: function (el) {
-        var id = el.dataset.id, from = el.dataset.from;
-        var gone = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; });
-        H.closeModal();
-        gone.forEach(function (sv) { S.find('assignments', function (x) { return x.serviceId === sv.id; }).forEach(function (x) { S.remove('assignments', x.id); }); S.remove('services', sv.id); });
-        S.audit('Stopped ' + Serving.slotLabel(id, S.settings()) + ' services from ' + from + ': removed ' + gone.length + ' (with their rosters)', 'services');
-        H.render(); H.toast(TN('{n} service removed', '{n} services removed', gone.length));
-      },
-      addspecial: function () {
-        var g = function (id) { return document.getElementById(id).value.trim(); }, name = g('sp-name'), date = g('sp-date'), time = g('sp-time'), venue = g('sp-venue'), like = g('sp-like');
-        if (!name || !date || !time) { H.toast(T('Give the service a name, a date and a time'), true); return; }
-        if (date < H.today()) { H.toast(T('Choose a date from today on'), true); return; }
-        if (S.find('services', function (s) { return s.date === date && s.time === time && (s.venue || '') === venue; }).length) { H.toast(T('There is already a service then'), true); return; }
-        S.put('services', { date: date, time: time, name: name, slot: like, venue: venue, special: true }, 'Added a special service: ' + name + ' on ' + date);
-        H.render(); H.toast(T('{name} added – make its roster under Rosters', { name: name }));
-      },
       crewview: function (el) { S.setSettings({ crewView: !!el.checked }, 'Volunteers see who else is serving at their services: ' + (el.checked ? 'on' : 'off')); H.toast(T('Saved')); },
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
@@ -973,8 +907,7 @@
       rtout: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).filter(function (x) { return x !== el.dataset.id; });
         S.setRosterExtra(ids, (p ? H.name(p) : 'Someone') + ' no longer hears about roster replies'); H.render();
-      },
-      delsvc: function (el) { if (!H.confirmBtn(el, '✕?')) return; S.find('assignments', function (x) { return x.serviceId === el.dataset.id; }).forEach(function (x) { S.remove('assignments', x.id); }); S.remove('services', el.dataset.id, 'Removed a service'); H.render(); }
+      }
     }
   });
 })();

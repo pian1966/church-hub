@@ -1962,3 +1962,4 @@ nav.seg a > svg.pi, nav.seg button > svg.pi { margin-right: 6px; vertical-align:
 details.menu > summary.burger { min-width: 44px; padding: 0 13px; list-style: none; }
 details.menu > summary::-webkit-details-marker { display: none; }
 @media (max-width: 700px) { .page-head .btns:has(.ro-print) details.menu > summary.burger { padding: 0 12px; } }
+.date-row.cx > .grow b, .date-row.cx > .grow small { opacity: .65; }

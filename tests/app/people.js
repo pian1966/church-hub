@@ -306,22 +306,22 @@ module.exports = async function (ctx) {
   const slotsNow = docs['settings/church'].serviceSlots || [];
   const hilton = slotsNow.filter(x => x.venue === 'Hilton hall')[0];
   check(slotsNow.filter(x => !x.special).length === 4 && hilton && hilton.time === '09:30' && hilton.id !== '09:30' && (await s.text()).includes('Hilton hall'), 'an Administrator can add a service at another time and venue');
-  await s.page.selectOption('#sv-slot', hilton.id); await s.page.selectOption('#sv-n', '4'); await s.page.click('[data-act="settings:addsvc"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('rosters/dates'); await s.page.click('[data-act="rosters:adddates"]'); await s.page.selectOption('#sv-slot', hilton.id); await s.page.selectOption('#sv-n', '4'); await s.page.click('[data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();
   const hs = Object.keys(docs).filter(k => k.startsWith('services/') && docs[k].slot === hilton.id);
   check(hs.length === 4 && hs.every(k => docs[k].time === '09:30' && docs[k].venue === 'Hilton hall'), 'services that need a roster can be added for the new service and venue');
-  await s.page.type('#sp-name', 'Good Friday');
+  await s.page.click('[data-act="rosters:adddates"]'); await s.page.click('#modal [data-k="special"]'); await s.page.type('#sp-name', 'Good Friday');
   check(await s.page.inputValue('#sp-date') === Serving.specialDate('Good Friday', new Date().toISOString().slice(0, 10)), 'choosing Good Friday fills in its date (worked out from Easter)');
-  await s.page.fill('#sp-time', '09:00'); await s.page.click('[data-act="settings:addspecial"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.fill('#sp-time', '09:00'); await s.page.click('[data-act="rosters:addspecial"]'); await s.settle(); docs = await s.docsNow();
   const gf = Object.keys(docs).filter(k => k.startsWith('services/') && docs[k].name === 'Good Friday' && docs[k].special);
-  if (await s.page.$('[data-act="settings:allsvc"]')) { await s.page.click('[data-act="settings:allsvc"]'); await s.settle(); }
+  if (await s.page.$('[data-act="rosters:alldates"]')) { await s.page.click('[data-act="rosters:alldates"]'); await s.settle(); }
   check(gf.length === 1 && docs[gf[0]].time === '09:00' && (await s.text()).includes('Special'), 'a special service can be added, and shows as Special');
   const hiltonLeft = async () => Object.entries(await s.docsNow()).some(([k, d]) => k.startsWith('services/') && d.slot === hilton.id && !d.special);
   let stopNote = '';
   for (let i = 0; i < 3 && await hiltonLeft(); i++) {   // the screen may redraw between steps on a slow computer
     await s.settle();
-    if (!(await s.page.$eval('details.sub', d => d.open).catch(() => false))) await s.page.click('details.sub summary');
-    await s.page.selectOption('#sv-stop', hilton.id); await s.page.click('[data-act="settings:stopsvc"]');
-    const go = await s.page.waitForSelector('[data-act="settings:stopsvcgo"]', { timeout: 5000 }).catch(() => null);
+    if (!(await s.page.$eval('#sv-stopper', d => d.open).catch(() => false))) await s.page.click('#sv-stopper summary');
+    await s.page.selectOption('#sv-stop', hilton.id); await s.page.click('[data-act="rosters:stopsvc"]');
+    const go = await s.page.waitForSelector('[data-act="rosters:stopsvcgo"]', { timeout: 5000 }).catch(() => null);
     if (go) { await go.click(); await s.settle(); } else stopNote = ' (no dialog; message: ' + (await s.page.textContent('#toast').catch(() => '')) + ')';
   }
   docs = await s.docsNow();

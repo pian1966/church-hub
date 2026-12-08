@@ -8,7 +8,7 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', seedDocs()); await s.go('home');
   check(!(await s.page.$('nav a[href="#/settings"]')) && await s.page.evaluate(() => !Hub.can('leave.manage')), 'a Pastor without ticks has no Settings and can’t approve leave');
   await s.go('rosters/mine'); await s.page.waitForSelector('.me-tabs');
-  check(/#\/me\/serve$/.test(s.page.url()) && !(await s.page.$('nav a[href="#/rosters"]')), 'a Pastor’s own serving is on Me → Serving (the old address opens it), with no separate Rosters entry');
+  check(/#\/me\/serve$/.test(s.page.url()) && !!(await s.page.$('nav a[href="#/rosters"]')), 'a Pastor’s own serving is on Me → Serving (the old address opens it); Rosters is in the menu for Service dates');
   await s.page.evaluate(() => { window.print = () => { window.__printed = document.getElementById('print-only').innerHTML; }; });
   await s.page.click('.page-head [data-act="rosters:print"]'); await s.page.waitForSelector('[data-act="rosters:printgo"]');
   await s.page.evaluate(() => { const d = Store.get('services', 'sv2').date; const el = document.getElementById('ro-pstart'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); });

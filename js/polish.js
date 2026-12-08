@@ -44,7 +44,7 @@ var Polish = (function () {
   ];
   // Tabs (links) go by the last part of their address
   var TABS = {
-    rosters: 'cal', teams: 'users', services: 'clock', together: 'heart', away: 'ban', mine: 'person', past: 'clock', waiting: 'clock',
+    rosters: 'cal', dates: 'cal', teams: 'users', services: 'clock', together: 'heart', away: 'ban', mine: 'person', past: 'clock', waiting: 'clock',
     events: 'cal', archives: 'folder', borrowed: 'book', library: 'book', month: 'cal', reports: 'chart', tins: 'gear', petty: 'list',
     serve: 'heart', me: 'person', reading: 'book', progress: 'chart', plans: 'list', care: 'heart', life: 'book', leaders: 'users',
     groups: 'users', board: 'list', market: 'grid', messages: 'chat', sent: 'go', settings: 'gear', people: 'users', invitations: 'chat', help: 'info'

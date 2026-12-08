@@ -42,17 +42,20 @@ A service that was **cancelled** is marked the same way, as a narrow grey column
 reason, if you gave one).
 
 ## How do I cancel a service?
-For: Roster coordinators, Administrators
+For: Roster coordinators, Pastors, Administrators, the church secretary
 Also asked: Service cancelled. No service this Sunday. Public holiday. Put a service back. Tell volunteers a service is off. Don't delete the service.
 
 Open **Rosters**, tap the **⊘** (**Cancel this service…**) under the service's date. You can say why (for example
-*Public holiday*), and if more than one service is held that day, cancel just this one or all of them. Tick **Let the people
-serving know** to send each of them a friendly message in Church & Trellis – nothing is sent unless you tick it, and anyone
+*Public holiday*), and if more than one service is held that day, cancel just this one or all of them. **Let the people
+serving know** starts ticked: each of them gets a friendly message in Church & Trellis (untick it to send nothing), and anyone
 who can't open the app yet is counted so you can tell them yourself. The service stays on the roster as a narrow hatched
 column marked **Cancelled** (and on the printed roster and PDF), nobody is asked for it, and it leaves "Please check" and
 "Fill the gaps". Everyone who was on it stays on the roster, out of sight. To undo it, tap **Put this service back…** under its date:
 the column is whole again, everyone is back, and you can tell them the good news. Volunteers see **Cancelled** on their
-turn under Me → Serving. Don't delete the service from Settings to cancel it – that takes everyone off it.
+turn under Me → Serving. Don't remove the service to cancel it – that takes everyone off it.
+
+Pastors and the church secretary cancel under **Rosters → Service dates** (the same **Cancel this service…** beside the date).
+If you can't see who is serving, no message can be sent from there: ask the roster team to tell them.
 
 ## How many services can I see at once?
 For: Roster coordinators, Administrators
@@ -250,18 +253,33 @@ Open **Rosters → Services**, choose the service, and tap a position to switch 
 on** / **Switch all off**). Its volunteers stay on the team. Administrators can also choose the service's **Look**
 (colour and picture) and **Mood** (words volunteers see).
 
-## How do I add a special service, like Good Friday or a funeral?
-For: Roster coordinators, Administrators
-Also asked: Christmas service. Add an extra service. Memorial service.
+## How do I add a Sunday or a special service, like Good Friday or a funeral?
+For: Roster coordinators, Pastors, Administrators, the church secretary
+Also asked: Christmas service. Add an extra service. Memorial service. Add next month's Sundays. Service dates.
 
-Open **Rosters → Services** and tap **Add a special service**. Choose from the suggestions (the dates of Easter-based
-services are worked out for you) or **Add your own**. Then **Choose its positions** – each special service only has the
-departments and positions you switch on for it.
+Open **Rosters → Service dates** and tap **Add services**. **Every week** adds a regular service for the next 4, 8 or 13
+weeks. **A special service** takes a name, date and time: choose from the suggestions (the dates of Easter-based services
+are worked out for you) or type your own. **Teams like** says which positions it needs. For a special service
+with positions of its own, first add it under **Rosters → Services** (**Add a special service**) and choose them there.
+
+## How do I change the time or venue of one service?
+For: Roster coordinators, Pastors, Administrators, the church secretary
+Also asked: The service starts later this Sunday. We're meeting in the hall. Move a service.
+
+Open **Rosters → Service dates** and, beside the date, choose **Change time or venue**. Only that date changes. Nobody is
+sent a message, so tell the people serving yourself. To move a service to another day, cancel it and add a new one.
+
+## Who can set service dates?
+For: Administrators
+
+Administrators, Roster coordinators, Pastors and the people listed under **Settings → Church Services** → **Who hears about
+roster replies** (such as the church secretary) see **Rosters → Service dates**. Attendees never do.
 
 ## How do I add or remove a regular service time?
 For: Administrators
 Also asked: We're starting a 7pm service. Add a campus or venue. Stop the evening service.
 
-Regular services are in **Settings → Services and venues** (add a time, day, campus or venue). Upcoming dated services are
-listed under **Settings → Services that need a roster**, with a bin to remove one; **Stop holding a regular service…**
-removes its services from a date. See [settings.md](settings.md).
+Regular times, days and venues are in **Settings → Church Services**. The dates themselves are under **Rosters → Service
+dates**: add them with **Add services**, or remove one with its bin. Roster coordinators and Administrators can also use
+**Stop holding a regular service…** there, which removes its services (and their rosters) from a date. Pastors and the
+church secretary can remove only a service nobody is serving at, and otherwise cancel it. See [settings.md](settings.md).

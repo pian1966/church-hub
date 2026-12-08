@@ -96,9 +96,9 @@ Tap **Back to Administrator** (or **Back to Senior Pastor**) to stop.
 For: Administrators
 Also asked: Add a service time. Second campus. Change the 5pm service.
 
-**Settings → Services and venues**: each regular service's name, day, time and campus or venue (leave venue empty for the
-church itself). **Services that need a roster** lists upcoming services – remove one with the bin, or use **Stop holding a
-regular service…**. Special services: see [rosters.md](rosters.md).
+**Settings → Church Services**: each regular service's name, day, time and campus or venue (leave venue empty for the
+church itself). The upcoming dates, special services and cancelling are under **Rosters → Service dates**: see
+[rosters.md](rosters.md).
 
 ## How do emails get sent (birthdays, anniversaries, welcome)?
 For: Administrators
@@ -138,7 +138,8 @@ Also asked: Church secretary roster messages. Who hears about roster replies. Ad
 
 When someone is put on the roster they get a message in **Messages**; when they say they can't make it, the roster team gets one.
 Administrators and Roster coordinators always do. To add others, such as the church secretary, open **Settings → Church Services** and under
-**Who hears about roster replies** type part of their name under **Add someone**.
+**Who hears about roster replies** type part of their name under **Add someone**. People added there can also set service dates
+(**Rosters → Service dates**), unless they are attendees.
 
 ## Church & Trellis feels slow. What can I do?
 For: Administrators, Pastors

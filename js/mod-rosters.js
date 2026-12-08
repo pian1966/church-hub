@@ -398,7 +398,7 @@
     var t = teams().map(function (x) { return x.id; }), all = S.list('positions');
     return all.slice().sort(function (a, b) { return t.indexOf(a.teamId) - t.indexOf(b.teamId) || all.indexOf(a) - all.indexOf(b); });
   }
-  /** The departments in the church's order (Teams → ↑ ↓). */
+  /** The departments in the church's order (Teams → drag). */
   function teams() { return Serving.orderTeams(S.list('teams')); }
   /** How many services the roster shows side by side (three on a phone, two on a small one – swipe sideways for more; as many as fit the screen until someone chooses). */
   function cols() { return narrow() ? phoneCols() : state.view === 'fit' ? fitCols() : state.cols; }
@@ -1140,12 +1140,18 @@
     if (c.resting) bits.push(T('{n} taking a break', { n: c.resting }));
     return TN('{n} person', '{n} people', c.all) + (bits.length > 1 || c.backup || c.resting ? ' · ' + bits.join(' · ') : '');
   }
+  /** Rosters → Teams: a team dragged (or moved with the arrow keys) to a new place. */
+  Polish.sortable({ handle: '.drag-grip', item: '.team-panel', done: function (shown, id) {
+    if (!manager()) return;
+    Serving.arrangeTeams(S.list('teams'), shown).forEach(function (c) { var x = team(c.id); if (x && x.order !== c.order) S.put('teams', Object.assign({}, x, { order: c.order })); });
+    S.audit('Moved the department ' + (team(id) || {}).name, 'teams');
+    H.render();
+  } });
   function renderTeams() {
     var st = S.settings(), all = Serving.allSlots(st), slot = all.filter(function (x) { return x.id === state.teamSlot; })[0] || null;
     if (!slot) state.teamSlot = '';
     var html = head(T('Teams'), T('Each position, the services it’s needed at, and who can fill it.'),
-      '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New team') + '</button>' +
-      H.menu(T('More'), ['<button data-act="rosters:arrange">' + (state.arrange ? T('Finish rearranging') : T('Rearrange teams')) + '</button>'])) + tabs('teams');
+      '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New team') + '</button>') + tabs('teams');
     html += renderOffers();
     var add = window.Serving ? Serving.missing(S.list('teams'), S.list('positions')) : { teams: [], positions: [] };
     var ren = add.renames || [];
@@ -1165,18 +1171,18 @@
     if (used.length > 1) html += '<div class="ro-view team-filter" role="group" aria-label="' + esc(T('Show the teams for')) + '"><span class="muted small">' + T('Show the teams for') + '</span>' +
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
-      (specials.length ? H.menu(T('Special services'), specials.map(function (x) { return '<button data-act="rosters:teamslot" data-s="' + esc(x.id) + '">' + esc(slotName(x.id)) + '</button>'; }), 'team-specials') : '') + '</div>';
-    if (state.arrange) html += '<div class="note info" style="margin-bottom:14px">' + T('Use the arrows to put the teams in the order you’d like. It is the order on the roster too.') + ' <button class="btn small" data-act="rosters:arrange">' + T('Done') + '</button></div>';
+      specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>';
+    if (manager() && teams().length > 1) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a team by its dots to change the order. It is the order on the roster too.') + '</p>';
     var tl = teams(), skills = S.list('skills');
     var shown = tl.map(function (t) { return { t: t, ps: S.find('positions', function (p) { return p.teamId === t.id && (!slot || Serving.runsAtSlot(p, slot)); }) }; }).filter(function (x) { return !slot || x.ps.length; });
     if (slot && !shown.length) html += '<p class="empty">' + T('No positions are needed at the {service} service yet. Choose them under Services.', { service: slot.label }) + '</p>';
     html += '<div class="grid2">' + shown.map(function (x) {
-      var t = x.t, ps = x.ps, ti = tl.indexOf(t);
-      var tools = manager() ? '<span class="team-tools">' + (state.arrange ? '<button type="button" class="icon-btn ghost" data-act="rosters:teammove" data-id="' + esc(t.id) + '" data-d="-1"' + (ti ? '' : ' disabled') + ' aria-label="' + esc(T('Move {team} up', { team: t.name })) + '" title="' + esc(T('Move up')) + '">↑</button>' +
-        '<button type="button" class="icon-btn ghost" data-act="rosters:teammove" data-id="' + esc(t.id) + '" data-d="1"' + (ti < tl.length - 1 ? '' : ' disabled') + ' aria-label="' + esc(T('Move {team} down', { team: t.name })) + '" title="' + esc(T('Move down')) + '">↓</button>' : '') +
+      var t = x.t, ps = x.ps;
+      var grip = manager() && tl.length > 1 ? '<button type="button" class="icon-btn ghost drag-grip" data-id="' + esc(t.id) + '" aria-label="' + esc(T('Move {team}', { team: t.name })) + '" title="' + esc(T('Drag to move, or use the arrow keys')) + '">' + Polish.svg('grip', 18) + '</button>' : '';
+      var tools = manager() ? '<span class="team-tools">' +
         H.menu('⋯', [tl.length > 1 ? '<button data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another team…') + '</button>' : '',
-          ps.length ? '' : '<button class="menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete team') + '</button>'].filter(Boolean).concat(state.arrange ? [] : ['<button data-act="rosters:arrange">' + T('Rearrange teams') + '</button>']), 'row-menu', T('More for {team}', { team: t.name })) + '</span>' : '';
-      return '<section class="panel team-panel"><h2 class="team-h"><span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + teamWho(t) + ps.map(function (p) {
+          ps.length ? '' : '<button class="menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete team') + '</button>'].filter(Boolean), 'row-menu', T('More for {team}', { team: t.name })) + '</span>' : '';
+      return '<section class="panel team-panel" data-sort="' + esc(t.id) + '"><h2 class="team-h">' + grip + '<span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + teamWho(t) + ps.map(function (p) {
         var ks = skills.filter(function (k) { return k.positionId === p.id && (!slot || Serving.servesAt(k, p, slot)); }).sort(function (a, b) { return byName(person(a.personId), person(b.personId)); });
         var where = Serving.positionSlots(p, st).map(function (y) { return y.id; }).join();
         var cur = slot ? neededSlot(p, slot.id) : (p.needed || 1), sd = slot ? ' data-s="' + esc(slot.id) + '"' : '';
@@ -1471,13 +1477,6 @@
       hideslot: function (el) { if (state.hidden.indexOf(el.dataset.v) < 0) state.hidden.push(el.dataset.v); H.render(); },
       showslot: function (el) { var v = el.dataset.v; state.hidden = v ? state.hidden.filter(function (x) { return x !== v; }) : []; H.render(); },
       teamslot: function (el) { state.teamSlot = el.dataset.s || ''; H.render(); },
-      arrange: function () { state.arrange = !state.arrange; H.render(); },
-      teammove: function (el) {
-        var ch = Serving.moveTeam(S.list('teams'), el.dataset.id, +el.dataset.d), t = team(el.dataset.id);
-        ch.forEach(function (c) { var x = team(c.id); if (x && x.order !== c.order) S.put('teams', Object.assign({}, x, { order: c.order })); });
-        if (ch.length) S.audit('Moved the department ' + (t || {}).name + (+el.dataset.d < 0 ? ' up' : ' down'), 'teams');
-        H.render();
-      },
       teamby: function (el) {
         var t = team(el.dataset.id); if (!t || !H.can('rosters.appoint', t.id)) return;
         if (S.setTeamLeaders(t.id, t.leaderIds || [], el.dataset.v)) { H.closeModal(); H.render(); }

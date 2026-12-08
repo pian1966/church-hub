@@ -502,6 +502,7 @@ var Hub = (function () {
   }
   function draw() {
     if (switching) return;   // "View as": the right information is still loading
+    if (Polish.hold()) return;   // something is being dragged: drawn when it is let go
     if (!document.documentElement.getAttribute('data-mode')) applyMode();
     if (Store.settings && Store.settings()) applyTheme(themeFor(Store.settings())); else applyTheme();
     if (!user) return renderSignIn();
@@ -516,7 +517,7 @@ var Hub = (function () {
     var body = mod ? mod.render(p.slice(1)) : renderHome();
     if (mod && mod.inGroups) { var gm = moduleById('groups'); if (gm && gm.tabs) body = gm.tabs(mod.id) + body; }   // Groups: its tabs on each kind of group (moved under the title below)
     if (!mod || (mod.id === 'me' && !p[1])) body = prompts() + body;   // Home and My details
-    var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() : ''); };
+    var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() || sm.getAttribute('aria-label') || sm.getAttribute('data-tip') || '' : ''); };
     var wasOpen = [].map.call(root.querySelectorAll('details[open]'), keyOf).filter(Boolean), samePage = root.dataset.page === location.hash;
     var hadMsgs = samePage ? [].map.call(root.querySelectorAll('.msg-chat [data-id]'), function (x) { return x.dataset.id; }) : null;
     root.innerHTML = shell(mod, body);
@@ -546,13 +547,13 @@ var Hub = (function () {
   }
   function navItems(active) {
     function link(it) {
-      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
+      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
     }
     var apps = listed(), head = -1;
     return link({ id: 'home', name: T('Home'), icon: ICON.home }) + apps.map(function (m) {
       var band = bandOf(m.id)[0], title = '';
       if (band !== head) { head = band; if (APP_BANDS[band].name) title = '<h3 class="nav-head">' + esc(T(APP_BANDS[band].name)) + '</h3>'; }
-      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m) });
+      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m), tip: m.desc ? T(m.desc) : '' });
     }).join('');
   }
   /** A module's count (e.g. unread messages): a small number on its menu entry and phone tab. */
@@ -574,7 +575,7 @@ var Hub = (function () {
       '<div class="main-col">' +
       '<header class="top"><a href="#/home" class="brand small"><span class="mark">' + icon('M12 3v18M6 9h12', 16) + '</span><b>Church <span class="amp">&amp;</span> Trellis</b></a>' +
       '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
-      '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon(ICON.menu) + '</button></span></header>' +
+      '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') + '</button></span></header>' +
       (s.demo ? '<div class="demo" role="status"><span class="demo-icon" aria-hidden="true">🚧</span> <span><b>' + T('Demo mode — any changes will not be saved.') + '</b> <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></span></div>' : '') +
       '<div id="offline-slot">' + updateBar() + offlineBar() + '</div>' +
       (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
@@ -583,7 +584,7 @@ var Hub = (function () {
       '<nav class="tabbar" aria-label="' + T('Quick menu') + '">' + tabs.map(function (id) {
         var m = id === 'home' ? { name: 'Home', icon: ICON.home } : moduleById(id);
         return '<a href="#/' + id + '" class="' + (id === active ? 'on' : '') + '"><span class="tab-ic">' + icon(m.icon, 22) + badge(id === 'home' ? 0 : badgeOf(m)) + '</span><span>' + esc(T(m.name)) + '</span></a>';
-      }).join('') + '<button data-act="hub:menu">' + icon(ICON.menu, 22) + '<span>' + T('More') + '</span></button></nav>' +
+      }).join('') + '<button data-act="hub:menu">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 22) + '<span>' + T('All apps') + '</span></button></nav>' +
       '</div>';
   }
 
@@ -1402,12 +1403,16 @@ var Hub = (function () {
     return false;
   }
 
-  /** A "More ▾" button with a short list of less-used actions (each an HTML <button> or <a>). It closes when one is chosen,
-   *  or on a click anywhere else (onClick below), so pages can keep one main button and tuck the rest away. */
+  /** The page's or row's other actions (each an HTML <button> or <a>). Up to three are laid out as buttons with icons
+   *  (small icon buttons on a row); four or more go behind a ☰ (js/polish.js has both). No "More ▾".
+   *  label: T('More'), another name for the group, or '⋯' for a row; cls: 'row-menu' for a row; aria: what a row's actions are for. */
+  var BURGER = 'M4 6h16M4 12h16M4 18h16';
   function menu(label, items, cls, aria) {
-    var dots = label === '⋯';
-    return '<details class="menu' + (cls ? ' ' + cls : '') + '"><summary class="' + (dots ? 'icon-btn ghost' : 'btn') + '"' + (aria ? ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '"' : '') + '>' +
-      esc(label) + (dots ? '' : ' <span aria-hidden="true">▾</span>') + '</summary><div class="menu-list" role="menu">' + items.join('') + '</div></details>';
+    var row = label === '⋯', plain = row || label === T('More');
+    if (Polish.count(items) < 4) return Polish.actions(items, row, cls, row ? aria : label);
+    var name = aria || (row ? T('More') : label);
+    return '<details class="menu' + (cls ? ' ' + cls : '') + '"><summary class="' + (row ? 'icon-btn ghost' : 'btn burger') + '"' + (plain ? ' aria-label="' + esc(name) + '" title="' + esc(name) + '"' : '') + '>' +
+      icon(BURGER, 18) + (plain ? '' : '<span>' + esc(label) + '</span>') + '</summary><div class="menu-list" role="menu">' + Polish.withIcons(items) + '</div></details>';
   }
   /** A menu that would open past the edge of the screen (a "More" button near the middle of a phone) is moved back in. */
   if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {

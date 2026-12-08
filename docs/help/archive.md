@@ -62,7 +62,7 @@ Also asked: The date looks wrong. Check before saving.
 Before saving, Church & Trellis tells you what it is about to do (for example, which folder the record will go into). If the
 date looks wrong – in the future, a typing slip, a different month from the one in the title or file name, another date
 for the same meeting, or the same title again – it asks, and one tap uses the date it suggests. Once you trust it, you can
-switch the summary off on your device under **More**.
+switch the summary off on your device with **Show a summary before saving** (under **☰**).
 
 ## How do I find a record?
 For: Administrators, Council members

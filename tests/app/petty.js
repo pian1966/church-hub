@@ -85,7 +85,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="hub:close"]');
   // Nothing in the closed month can be changed – and the page says so gently
   await s.go('petty/spends'); await s.page.click('[data-id="pe6"]'); await s.page.waitForSelector('.pc-view');
-  check(/has been closed, so it can’t be changed/.test(await s.page.textContent('.pc-shut')) && !await s.page.isVisible('[data-act="petty:ask"]') && !await s.page.isVisible('.menu-danger') && /^\s*$/.test(await s.page.evaluate(() => document.querySelector('.pc-view ~ .dlg-foot').textContent)), 'an entry in a closed month explains why it can’t be changed, and offers nothing to change it');
+  check(/has been closed, so it can’t be changed/.test(await s.page.textContent('.pc-shut')) && !await s.page.isVisible('[data-act="petty:ask"]') && !await s.page.isVisible('#modal .menu-danger') && /^\s*$/.test(await s.page.evaluate(() => document.querySelector('.pc-view ~ .dlg-foot').textContent)), 'an entry in a closed month explains why it can’t be changed, and offers nothing to change it');
   await s.page.click('[data-act="hub:close"]');
   r = await s.page.evaluate(() => { const t = Store.get('pettyTins', 'pt2'); return Store.pettySave(Petty.newTopUp('pt2', 'p05', 1000, '', t.closedTo + '-15')).then(() => 'saved', e => 'refused'); });
   check(r === 'refused' && !Object.values(await s.docsNow()).some(d => d && d.type === 'topup' && d.tin === 'pt2' && d.amount === 1000), 'nothing can be dated in a closed month');
@@ -100,7 +100,7 @@ module.exports = async function (ctx) {
   check(/pc-sheet/.test(printed) && /Grace’s tin/.test(printed) && /Closing/.test(printed) && /Counted by/.test(printed), 'Print puts the summary on paper, in the roster’s style');
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); const b = document.getElementById('print-only'); if (b) b.innerHTML = ''; });
   await s.page.evaluate(() => { Hub.download = (n, x, ty) => { window.__dl = { n, x, ty }; }; });
-  await s.page.click('.page-head summary'); await s.page.click('[data-act="petty:csv"]');
+  await s.page.click('[data-act="petty:csv"]');
   const dl = await s.page.evaluate(() => window.__dl || {});
   check(/\.csv$/.test(dl.n || '') && /^\ufeff"Date"/.test(dl.x || '') && /Closing/.test(dl.x || '') && dl.ty === 'text/csv', 'Download gives a spreadsheet (CSV) of the month');
   await finish(s);
@@ -307,7 +307,6 @@ module.exports = async function (ctx) {
   await s.page.waitForSelector('#print-only .pc-sheet', { state: 'attached' });
   check(/Petty cash report · The office tin/.test(await s.page.textContent('#print-only')), 'Print makes the report’s sheet, headed with the tin');
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); document.getElementById('print-only').innerHTML = ''; });
-  await s.page.click('.pc-rhead summary');
   const [file] = await Promise.all([s.page.waitForEvent('download'), s.page.click('[data-act="petty:rcsv"]')]);
   check(/^Petty cash report The office tin 2026-01-01 to \d{4}-\d\d-\d\d Both\.csv$/.test(file.suggestedFilename()), 'Download’s file name says the tin, the dates and which transactions');
   await s.settle(); docs = await s.docsNow();

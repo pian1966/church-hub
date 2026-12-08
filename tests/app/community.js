@@ -55,7 +55,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="board:contact"]'); await s.page.fill('#cm-msg', 'My cousin is a plumber in Howick'); await s.page.click('[data-act="board:send"]'); await s.settle();
   docs = await s.docsNow(); const m = Object.keys(docs).map(k => docs[k]).find(x => x.about === 'board' && x.aboutId === 'bn1');
   check(!!m && m.kind === 'direct' && m.to.join() === 'p14' && m.fromId === 'p05' && /cousin/.test(m.body), '“I can help” is a private message to the person who pinned it');
-  await s.page.click('.note-in[data-id="bn4"]'); await s.page.click('.dlg-foot details.menu summary'); await s.page.click('[data-act="board:report"]'); await s.settle();
+  await s.page.click('.note-in[data-id="bn4"]'); await s.page.click('[data-act="board:report"]'); await s.settle();
   docs = await s.docsNow(); check((docs['board/bn4'].reports || []).join() === 'p05', 'a report reaches the keepers');
   await finish(s);
 
@@ -73,7 +73,7 @@ module.exports = async function (ctx) {
 
   // Linda (Administrator) chooses the keepers; an attendee never sees either part
   s = await session('linda.pillay@example.com', seed);
-  await s.go('board'); await s.page.click('details.menu summary'); await s.page.click('[data-act="board:keepers"]'); await s.page.waitForSelector('#cm-keeper-list');
+  await s.go('board'); await s.page.click('[data-act="board:keepers"]'); await s.page.waitForSelector('#cm-keeper-list');
   check(await s.page.$$eval('#cm-keeper-list .item', n => n.length) >= 3, 'Keepers… lists the first keepers (Administrators and Pastors)');
   await s.page.fill('.cg-q[data-for="cm-keepers"]', 'Megan'); await s.page.waitForSelector('[data-act="board:keeperin"]'); await s.page.click('[data-act="board:keeperin"]'); await s.settle();
   docs = await s.docsNow(); check((docs['settings/church'].keepers || {}).board.includes('p17'), 'adding a keeper saves the church’s own list');

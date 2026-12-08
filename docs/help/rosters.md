@@ -45,12 +45,12 @@ reason, if you gave one).
 For: Roster coordinators, Administrators
 Also asked: Service cancelled. No service this Sunday. Public holiday. Put a service back. Tell volunteers a service is off. Don't delete the service.
 
-Open **Rosters**, tap the **⋯** under the service's date and choose **Cancel this service…**. You can say why (for example
+Open **Rosters**, tap the **⊘** (**Cancel this service…**) under the service's date. You can say why (for example
 *Public holiday*), and if more than one service is held that day, cancel just this one or all of them. Tick **Let the people
 serving know** to send each of them a friendly message in Church & Trellis – nothing is sent unless you tick it, and anyone
 who can't open the app yet is counted so you can tell them yourself. The service stays on the roster as a narrow hatched
 column marked **Cancelled** (and on the printed roster and PDF), nobody is asked for it, and it leaves "Please check" and
-"Fill the gaps". Everyone who was on it stays on the roster, out of sight. To undo it, tap **⋯ → Put this service back…**:
+"Fill the gaps". Everyone who was on it stays on the roster, out of sight. To undo it, tap **Put this service back…** under its date:
 the column is whole again, everyone is back, and you can tell them the good news. Volunteers see **Cancelled** on their
 turn under Me → Serving. Don't delete the service from Settings to cancel it – that takes everyone off it.
 
@@ -68,7 +68,7 @@ phone you see one service at a time. To leave a service out for now, tap the
 For: Roster coordinators, Administrators
 Also asked: Ask who's away. Ask everyone for their days away. Term planning. Who's free?
 
-On **Rosters**, open **More → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone on a
+On **Rosters**, open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone on a
 team who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
 person adds their days away or taps **I'm free – no days away**. **Rosters** then shows **Days away for {dates}** – how many have
 answered, **{free} free, {away} away** – and **Remind the others** nudges those who haven't. People who can't sign in yet are counted, so
@@ -88,7 +88,7 @@ the turn becomes theirs (already accepted) and the roster team is told, so there
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
 
-An Administrator first opens **Rosters → More → Roster settings…** and taps **Prepare existing rosters** (once; nothing changes for anyone and nobody
+An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once; nothing changes for anyone and nobody
 is told). After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
@@ -150,7 +150,7 @@ you in person.
 For: Roster coordinators, Administrators
 Also asked: Chase up volunteers. Nobody answered.
 
-On **Rosters**, open **More → Remind those who haven't replied**. Church & Trellis says how many people it will remind; tap
+On **Rosters**, open **☰ → Remind those who haven't replied**. Church & Trellis says how many people it will remind; tap
 **Send reminders** and each of them gets a message in **Messages**.
 
 ## How do I set which Sundays have Holy Communion?
@@ -175,14 +175,14 @@ Open **Rosters → Teams**.
   set there applies to that service only, and the roster, the gaps and the printed roster follow it.
 - Each position shows the services it is needed at (8am, 10am, 5pm) and how many people can serve any week, once a month or
   as a backup. Tap **8am**, **10am** or **5pm** to see only that service's teams. A position's names fold away until you tap them.
-- A position added by mistake, or no longer used, can be removed with **⋯ → Delete position**.
-- A position's **tooltip** (a short note about what the job involves) is written from the same **⋯** menu by the Administrator,
+- A position added by mistake, or no longer used, can be removed with the bin (**Delete this position…**) beside it.
+- A position's **tooltip** (a short note about what the job involves) is written with the pencil beside it by the Administrator,
   the Rector and the assistant ministers. On a phone, tap the small **i** beside a position to read it.
 - New suggested positions (such as Verger, Ushers or Recorded Music) are offered with **Add them**.
-- Move a department up or down with the **↑ ↓** arrows; the roster shows them in that order.
-- Two teams doing the same thing (e.g. Music and Worship)? On one of them, open **⋯ → Join with another team**: its
+- Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
+- Two teams doing the same thing (e.g. Music and Worship)? On one of them, tap **Join with another team** beside its name: its
   positions, people and turns move across, and nobody is in it twice.
-- A team with no positions can be removed with **⋯ → Delete team**.
+- A team with no positions can be removed with the bin (**Delete team**) beside its name.
 - Teams can't be renamed yet.
 
 ## How do I add someone to a team?

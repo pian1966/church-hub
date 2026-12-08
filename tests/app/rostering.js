@@ -215,7 +215,7 @@ module.exports = async function (ctx) {
   // Cancelling a service in a month not yet published tells nobody
   s = await session('linda.pillay@example.com', drafts());
   await goJan(s);
-  await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
   check(!(await s.page.$('#cx-tell')), 'cancelling a service nobody has been told about offers no message');
   await finish(s);
 

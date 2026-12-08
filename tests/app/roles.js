@@ -106,13 +106,13 @@ module.exports = async function (ctx) {
   await s.page.evaluate(d => { const el = document.getElementById('ro-date'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2);
   await s.page.waitForSelector('th.svc-col');
   const cancelFirst = async (why, tell) => {
-    await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"]');
+    await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"]');
     if (why !== null) await s.page.fill('#cx-why', why);
     await s.page.setChecked('#cx-tell', !!tell);
     await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle();
   };
   const sv2first = await s.page.evaluate(() => document.querySelector('th.svc-col .muted').textContent);
-  await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
   check(/Let the people serving know/.test(await s.page.textContent('.dlg-body')) && (await s.page.isChecked('#cx-tell')), 'Cancel this service: asks why, with “Let the people serving know” already ticked');
   await s.page.click('[data-act="hub:close"]');
   await cancelFirst('Public holiday', true); docs = await s.docsNow();
@@ -140,7 +140,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Hub.closeModal && Hub.closeModal(); });
   // put it back: everyone is back, and told
   await s.go('rosters'); await s.page.evaluate(d => { const el = document.getElementById('ro-date'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2); await s.page.waitForSelector('th.svc-col.cx');
-  await s.page.click('th.svc-col.cx details.menu > summary'); await s.page.click('th.svc-col.cx [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"][data-back="1"]');
+  await s.page.click('th.svc-col.cx [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"][data-back="1"]');
   check(/Put this service back/.test(await s.page.textContent('.dlg-h')) && !(await s.page.$('#cx-why')), 'Put back: no reason to give');
   await s.page.check('#cx-tell'); await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['services/sv2'].cancelled === undefined && docs['services/sv2'].cancelReason === undefined && !(await s.page.$('th.svc-col.cx')), 'putting it back clears the mark and the column is whole again');
@@ -158,23 +158,28 @@ module.exports = async function (ctx) {
   // Teams: always clear which service each position is for
   await s.go('rosters/teams');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 5 && rs.every(r => !!r.querySelector('.svc-chip') || r.textContent.includes('Not used at any service'))), 'Teams: every position names the services it is needed at (a chip per service)');
-  check(!(await s.page.$('[data-act="rosters:teammove"]')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… the move arrows wait under More → Rearrange teams, and no codes such as “(emergency)” show');
+  check((await s.page.$$('.team-panel .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s="08:00"]');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:arrange"]');
-  check((await s.page.$$('[data-act="rosters:teammove"]')).length > 2, 'Rearrange teams shows the arrows');
-  await s.page.click('.note [data-act="rosters:arrange"]');
+  // Drag the first team onto the second: they swap places
+  const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
+  await s.settle();
+  const was = await names();
+  await s.page.$eval('.team-panel .drag-grip', e => e.scrollIntoView({ block: 'center' }));
+  const grips = await s.page.$$('.team-panel .drag-grip'), from = await grips[0].boundingBox(), to = await grips[1].boundingBox();
+  await s.page.mouse.move(from.x + 8, from.y + 8); await s.page.mouse.down(); await s.page.mouse.move(from.x + 30, from.y + 8, { steps: 3 });
+  await s.page.evaluate(() => Hub.render());   // someone else's change arrives while the finger is still down
+  await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
+  check((await names()).slice(0, 2).join() === [was[1], was[0]].join(), 'a team dragged by its handle takes its new place, even if the page is refreshed mid-drag – ' + was.slice(0, 3).join() + ' became ' + (await names()).slice(0, 3).join());
   check(!(await s.page.$('nav.seg a[href="#/rosters/mine"]')), 'Rosters has no “My serving” tab: everyone’s own serving is on Me → Serving');
   // Teams: names fold away, the tooltip is set from the ⋯ menu, and a position can be deleted
   await s.page.evaluate(() => { Store.put('positions', { id: 'zzold', teamId: Store.list('teams')[0].id, name: 'Zzold position', needed: 1 }); Store.put('skills', { id: 'zzsk', personId: 'p15', positionId: 'zzold', frequency: 'weekly' }); });
   await s.go('rosters'); await s.go('rosters/teams');
   check(await s.page.evaluate(() => { const d = document.querySelector('details.pos-names'); return !!d && !d.open; }), 'Teams: each position’s names are folded away until tapped');
-  check(!(await s.page.$('[data-act="rosters:settooltip"]:not(.menu-list *)')) , 'the tooltip pencil under the position name is gone');
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll('h2.team-h ~ div')].find(d => d.textContent.includes('Zzold position')); b.querySelector('details.menu > summary').click(); });
+  check(!(await s.page.$('.pos-row > .hint [data-act="rosters:settooltip"], .need-line [data-act="rosters:settooltip"]')), 'the tooltip pencil under the position name is gone');
   await s.page.click('[data-act="rosters:settooltip"][data-p="zzold"]'); await s.page.fill('#tt-text', 'Only for the old hall'); await s.page.click('[data-act="rosters:savetooltip"]'); await s.settle();
   docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'the tooltip is saved from a small box');
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll('h2.team-h ~ div')].find(d => d.textContent.includes('Zzold position')); b.querySelector('details.menu > summary').click(); });
   await s.page.click('[data-act="rosters:posdel"][data-p="zzold"]');
   check((await s.page.textContent('.dialog')).includes('1 person is on this position'), 'deleting says what goes with the position');
   await s.page.click('[data-act="rosters:posdelgo"]'); await s.settle();

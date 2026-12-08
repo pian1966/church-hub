@@ -14,7 +14,7 @@ a file, tap **Open** (a PDF or picture) or **Download**.
 ## How do I add or change the library's policy?
 For: Librarians, the Senior Pastor
 
-On **Library**, tap **Add the policy** (or **Edit library policy** under **More**). Paste the words in, or tap **Choose a file**
+On **Library**, tap **Add the policy** (or **Edit library policy**). Paste the words in, or tap **Choose a file**
 to attach a PDF, a Word document or a picture (at most 600 KB). A plain text file is put straight into the box. Everyone
 who signs in can read it.
 
@@ -23,7 +23,7 @@ For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
 Open **Library** to browse the church's books, DVDs and other media. Type in the **Search title, author or ISBN** box, or use **Filter by**: title, author and category, with
-subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**; its **More** button has the other choices. Each item shows **Available** or **On loan**, and its shelf if the church filled
+subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**. Each item shows **Available** or **On loan**, and its shelf if the church filled
 that in.
 
 ## How do I borrow a book?
@@ -128,7 +128,7 @@ list to add or remove people.
 For: Administrators
 Also asked: View as librarian. What does a librarian see?
 
-Tap the eye next to your name (on a phone, **More**) → **View as…** → **Librarian (Church Partner access)**. You see Home with
+Tap the eye next to your name (on a phone, at the top) → **View as…** → **Librarian (Church Partner access)**. You see Home with
 the **Library checks** card, and the Library with **Librarian tools** and every loan, as a librarian does. Nothing can be saved
 while you are viewing. Tap **Back to Administrator** to stop.
 
@@ -142,4 +142,4 @@ On **Library**, tap **Librarian tools**, then **Check author names**. Every spel
 For: Librarians
 Also asked: Summary of a book. AI description. Approve a summary.
 
-When AI is switched on and you add an item, a short summary is written for you. Read it, correct it, and tap **Approve**, or tap **Skip**. For items already in the library, tap **More**, then **Write missing summaries** and **Start**. These are saved marked as not yet checked; edit an item and tap **Save** to mark its summary as checked. Everyone sees the summary by tapping the book's title.
+When AI is switched on and you add an item, a short summary is written for you. Read it, correct it, and tap **Approve**, or tap **Skip**. For items already in the library, tap **☰ Librarian tools**, then **Write missing summaries** and **Start**. These are saved marked as not yet checked; edit an item and tap **Save** to mark its summary as checked. Everyone sees the summary by tapping the book's title.

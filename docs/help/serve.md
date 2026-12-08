@@ -36,7 +36,7 @@ leader what to expect on your first Sunday. Your leader or the roster coordinato
 For: Roster coordinators, Administrators
 Also asked: Open roles. Approval. Child-protection check setting. How people join.
 
-Open **Rosters → Teams**, and in the **⋯** beside the position choose **How people join…**. **They ask first** is the usual choice.
+Open **Rosters → Teams**, and tap **How people join…** beside the position. **They ask first** is the usual choice.
 **Anyone can join** puts people on the team as soon as they offer. Tick **Needs a child-protection check first** for roles with
 children: people then always have to ask.
 

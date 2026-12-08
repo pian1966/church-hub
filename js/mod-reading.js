@@ -38,7 +38,7 @@
     var more = st ? H.menu(T('More'), [
       '<button class="btn ghost" data-act="reading:change">' + T('Change the start date…') + '</button>',
       '<button class="btn ghost" data-act="reading:stop">' + T('Stop this plan') + '</button>'].filter(Boolean)) : '';
-    return '<div class="page-head"><div><h1>' + T('Bible reading') + '</h1><p class="lead">' + sub + '</p></div>' + more + '</div>';
+    return '<div class="page-head"><div><h1>' + T('Bible reading') + '</h1><p class="lead">' + sub + '</p></div>' + (more ? '<div class="btns">' + more + '</div>' : '') + '</div>';
   }
   function tabs(on) {
     return '<nav class="seg"><a href="#/reading"' + (on === 'today' ? ' class="on"' : '') + '>' + T('Today') + '</a>' +

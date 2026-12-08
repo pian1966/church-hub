@@ -75,6 +75,10 @@ ok(S.orderTeams(TM).map(t => t.name).join() === 'Welcome,Operational,Extra Slot,
 const mv = S.moveTeam(TM, 't0', -1), byId = Object.fromEntries(mv.map(x => [x.id, x.order]));
 const moved = S.orderTeams(TM.map(t => Object.assign({}, t, { order: byId[t.id] })));
 ok(moved.map(t => t.name).slice(7, 9).join() === 'Technical,Teens' && S.moveTeam(TM, 't8', -1).length === 0, 'a team moves up one place (and the first can’t go higher)');
+const DR = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, order: i })), dragged = shown => S.arrangeTeams(DR, shown).map(x => x.id).join();
+ok(dragged(['d', 'a', 'b', 'c']) === 'd,a,b,c', 'a team dragged to the front');
+ok(dragged(['c', 'a']) === 'c,b,a,d', 'with a service chosen, the teams not shown stay where they are');
+ok(dragged(['zz', 'b', 'b']) === 'a,b,c,d', 'unknown or repeated ids change nothing');
 const MP = [{ id: 'a', teamId: 'm1', name: 'Singers', needed: 2 }, { id: 'b', teamId: 'm2', name: 'singers', needed: 3 }, { id: 'c', teamId: 'm2', name: 'Keyboard', needed: 1 }];
 const MK = [{ id: 'k1', positionId: 'a', personId: 'p1' }, { id: 'k2', positionId: 'b', personId: 'p1' }, { id: 'k3', positionId: 'b', personId: 'p2' }];
 const mg = S.mergeTeam('m2', 'm1', MP, MK, [{ id: 'x', positionId: 'b', personId: 'p2' }]);

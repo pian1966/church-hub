@@ -164,11 +164,14 @@ module.exports = async function (ctx) {
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
   // Drag the first team onto the second: they swap places
   const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
+  await s.settle();
   const was = await names();
   await s.page.$eval('.team-panel .drag-grip', e => e.scrollIntoView({ block: 'center' }));
   const grips = await s.page.$$('.team-panel .drag-grip'), from = await grips[0].boundingBox(), to = await grips[1].boundingBox();
-  await s.page.mouse.move(from.x + 8, from.y + 8); await s.page.mouse.down(); await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
-  check((await names()).slice(0, 2).join() === [was[1], was[0]].join(), 'a team dragged by its handle takes its new place');
+  await s.page.mouse.move(from.x + 8, from.y + 8); await s.page.mouse.down(); await s.page.mouse.move(from.x + 30, from.y + 8, { steps: 3 });
+  await s.page.evaluate(() => Hub.render());   // someone else's change arrives while the finger is still down
+  await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
+  check((await names()).slice(0, 2).join() === [was[1], was[0]].join(), 'a team dragged by its handle takes its new place, even if the page is refreshed mid-drag – ' + was.slice(0, 3).join() + ' became ' + (await names()).slice(0, 3).join());
   check(!(await s.page.$('nav.seg a[href="#/rosters/mine"]')), 'Rosters has no “My serving” tab: everyone’s own serving is on Me → Serving');
   // Teams: names fold away, the tooltip is set from the ⋯ menu, and a position can be deleted
   await s.page.evaluate(() => { Store.put('positions', { id: 'zzold', teamId: Store.list('teams')[0].id, name: 'Zzold position', needed: 1 }); Store.put('skills', { id: 'zzsk', personId: 'p15', positionId: 'zzold', frequency: 'weekly' }); });

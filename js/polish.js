@@ -162,7 +162,9 @@ var Polish = (function () {
   }
 
   /* ---------- Drag to reorder ---------- */
-  var sorts = [];
+  var sorts = [], held = false, missed = false;
+  /** Asked before the page is redrawn: not while something is being dragged (the redraw would take it from under the finger). */
+  function hold() { if (held) missed = true; return held; }
   /** o: { handle, item, done(idsInTheirNewOrder, movedId) }. Items carry data-sort="<id>" and sit side by side in one parent. */
   function sortable(o) { sorts.push(o); }
   function ids(box, item) { return [].map.call(box.querySelectorAll(':scope > ' + item), function (x) { return x.getAttribute('data-sort'); }); }
@@ -171,7 +173,7 @@ var Polish = (function () {
       if (ev.button) return;
       var o = sorts.filter(function (s) { return ev.target.closest(s.handle); })[0]; if (!o) return;
       var handle = ev.target.closest(o.handle), el = handle.closest(o.item), box = el && el.parentNode; if (!box) return;
-      ev.preventDefault(); handle.focus();
+      ev.preventDefault(); handle.focus(); held = true; missed = false;
       var before = ids(box, o.item), x = ev.clientX, y = ev.clientY, moving = false, last = null, speed = 0, frame = 0, r = el.getBoundingClientRect(), dx = x - r.left, dy = y - r.top, ghost = null;
       var scroll = function () { if (speed) { window.scrollBy(0, speed); place(); } frame = requestAnimationFrame(scroll); };
       function place() {
@@ -201,11 +203,15 @@ var Polish = (function () {
         document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end);
         document.removeEventListener('pointercancel', end); document.removeEventListener('keydown', esc, true);
         cancelAnimationFrame(frame);
-        if (!moving) return;
-        ghost.remove(); el.classList.remove('dragging'); document.body.classList.remove('sorting');
-        var after = ids(box, o.item), cancelled = !e || e.type !== 'pointerup';
-        if (cancelled) before.forEach(function (id) { var it = box.querySelector(':scope > ' + o.item + '[data-sort="' + CSS.escape(id) + '"]'); if (it) box.appendChild(it); });
-        else if (el.isConnected && after.join() !== before.join()) o.done(after, el.getAttribute('data-sort'));
+        held = false;
+        var saved = false;
+        if (moving) {
+          ghost.remove(); el.classList.remove('dragging'); document.body.classList.remove('sorting');
+          var after = ids(box, o.item), cancelled = !e || e.type !== 'pointerup';
+          if (cancelled) before.forEach(function (id) { var it = box.querySelector(':scope > ' + o.item + '[data-sort="' + CSS.escape(id) + '"]'); if (it) box.appendChild(it); });
+          else if (el.isConnected && after.join() !== before.join()) { o.done(after, el.getAttribute('data-sort')); saved = true; }
+        }
+        if (missed && !saved && window.Hub) Hub.render();   // show what arrived while it was held
       }
       function esc(e) { if (e.key === 'Escape') { e.preventDefault(); end(); } }
       document.addEventListener('pointermove', move); document.addEventListener('pointerup', end);
@@ -231,5 +237,5 @@ var Polish = (function () {
     }).observe(document.documentElement, { childList: true, subtree: true });
     wireTips(); wireSort();
   }
-  return { svg: svg, count: count, actions: actions, withIcons: withIcons, sortable: sortable };
+  return { svg: svg, hold: hold, count: count, actions: actions, withIcons: withIcons, sortable: sortable };
 })();

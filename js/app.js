@@ -502,6 +502,7 @@ var Hub = (function () {
   }
   function draw() {
     if (switching) return;   // "View as": the right information is still loading
+    if (Polish.hold()) return;   // something is being dragged: drawn when it is let go
     if (!document.documentElement.getAttribute('data-mode')) applyMode();
     if (Store.settings && Store.settings()) applyTheme(themeFor(Store.settings())); else applyTheme();
     if (!user) return renderSignIn();

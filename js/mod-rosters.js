@@ -740,10 +740,14 @@
       var cls = k === st ? 'on' : order.indexOf(st) > i ? 'done' : '';
       return '<li class="' + cls + '"' + (k === st ? ' aria-current="step"' : '') + '><span class="n">' + (cls === 'done' ? '✓' : i + 1) + '</span>' + esc(names[k]) + '</li>';
     }).join('');
-    var ts = R.teamStates(periodOf(ym), S.list('teams')).map(function (x) {
+    // The team chips ("Welcome · Draft") only matter while the month is being made; once it is published they are old news
+    var ts = (st === 'draft' || st === 'ready' ? R.teamStates(periodOf(ym), S.list('teams')) : []).map(function (x) {
       return '<span class="ro-tm ' + x.state + '">' + esc((team(x.teamId) || {}).name || '') + ' · ' + esc(x.state === 'ready' ? T('Ready') : T('Draft')) + '</span>';
     }).join('');
-    var main = st === 'published' ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + ym + '">' + T('Start a draft for {month}', { month: monthName(ym) }) + '</button>'
+    // A published month that is this month or earlier can't be started again: offer the first later month with no record (never this month)
+    var next = ym, now = R.monthOf(H.today());
+    if (st === 'published' && ym <= now) for (var k = 1; k <= 24; k++) { var c = addMonths(now + '-01', k).slice(0, 7); if (!periodOf(c)) { next = c; break; } }
+    var main = st === 'published' ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: monthName(next) }) + '</button>'
       : st === 'draft' ? '<button class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + T('Mark {month} ready', { month: monthName(ym) }) + '</button>'
       : '<button class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>';
     var note = st === 'published' ? '' : '<p class="muted small">' + (st === 'draft' ? T('Nobody sees this month yet. Names show in grey, and nobody is asked until you publish.') : T('Everything is ready to check. Nobody is told until you publish.')) + '</p>';

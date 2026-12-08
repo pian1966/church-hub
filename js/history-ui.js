@@ -32,6 +32,7 @@
   /** Each saved change arrives here from the data layer. Edits wait a moment (people may still be typing), additions and deletions show at once. */
   function seen(e) {
     if (!e || undoing || !D.covered(e.c)) return;
+    if (e.c === 'services' && e.kind === 'add' && !S.rosterOffice()) return;   // a Pastor or the secretary cancels a date; only the roster team deletes one
     D.undoPush(e);
     if (e.kind === 'edit') { clearTimeout(pending); pending = setTimeout(function () { say(line(e), 8000, true); }, 2500); }
     else say(line(e), 10000, true);

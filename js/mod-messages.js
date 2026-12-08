@@ -118,7 +118,7 @@
   /** The heading, in the reader's language. */
   function rosterTitle(m) {
     if (m.roster === 'awayask') return T('Are you away soon?');
-    if (m.roster === 'lead') return T('Could you serve?');
+    if (m.roster === 'lead') return S.get('positions', (m.turns || [])[0]) ? T('Someone for a team') : T('Could you serve?');   // about a role: a leader asks the roster team to add someone
     if (m.roster === 'offer') return T('About your offer to serve');
     if (m.roster === 'welcome') return T('Welcome to the team');
     if (m.roster === 'joined') return T('Someone has joined your team');

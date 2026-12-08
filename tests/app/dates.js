@@ -55,19 +55,21 @@ module.exports = async function (ctx) {
   await finish(s);
 
   /* ---------- an Administrator: Settings keeps only the regular times ---------- */
-  s = await session('linda.pillay@example.com', seed());
+  s = await session('linda.pillay@example.com', seed(d => { d['rosterConfig/main'] = { draftsOn: true }; d['assignments/aSam'].state = 'published'; d['assignments/aDraft'] = { serviceId: 'dBusy', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; }));
   await s.go('settings/services'); await s.page.waitForSelector('#st-dates');
   check(!!(await s.page.$('#sl-time')) && !(await s.page.$('#sv-slot')) && !(await s.page.$('#sp-name')), 'Settings → Church Services keeps the regular times; the dates have moved');
   await s.page.click('#st-dates a'); await s.page.waitForSelector('.date-row');
   await press(s, 'dBusy', 'delsvc'); await press(s, 'dBusy', 'delsvc'); await s.settle(); docs = await s.docsNow();
-  check(!docs['services/dBusy'] && !docs['assignments/aSam'], 'an Administrator can remove a date, with its roster');
+  check(!docs['services/dBusy'] && !docs['assignments/aSam'] && !docs['assignments/aDraft'], 'an Administrator can remove a date, with its roster, drafts too');
   await finish(s);
 
   /* ---------- a Pastor without the rosters tick ---------- */
   s = await session('thandi.mokoena@example.com', seed(d => { d['settings/church'].pastorCan = []; d['settings/church'].seniorPastorId = ''; }));
   await s.go('rosters'); await s.page.waitForSelector('.date-row');
   check(!(await s.page.$('nav.seg a[href="#/rosters/teams"]')) && !(await s.page.$('#sv-stopper')), 'a Pastor: Rosters opens on Service dates, without the planners’ tabs');
-  check(!(await row(s, 'dBusy', 'delsvc')) && !!(await row(s, 'dEmpty', 'delsvc')), '…may remove only a date nobody is serving at');
+  check(!(await row(s, 'dBusy', 'delsvc')) && !(await row(s, 'dEmpty', 'delsvc')) && !!(await row(s, 'dEmpty', 'cancelsvc')), '…is offered no Remove, even for a date nobody is serving at: they cancel');
+  await s.page.evaluate(() => Store.put('services', { date: '2031-02-02', time: '09:30', name: 'Extra' }, 'x')); await s.page.waitForTimeout(150);
+  check(await s.page.evaluate(() => { const b = document.getElementById('undo-bar'); return !b || b.hidden; }), '…and no Undo for a date they add (that would delete it)');
   await press(s, 'dBusy', 'cancelsvc'); await s.page.waitForSelector('#cx-tell');
   await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['services/dBusy'].cancelled === true && notes(docs, 'cancelled').length === 1, '…and can cancel and tell the people serving');

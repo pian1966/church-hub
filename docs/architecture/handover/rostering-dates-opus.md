@@ -8,7 +8,7 @@ Settings → Church Services (`settings.manage`), so a coordinator has to ask an
 ## What Opus built (Part 1, 0.139.2) – for Part 2
 - Ask **`Hub.can('rosters.dates')`** (no team, no month). True for Administrators, Roster coordinators, every Pastor, and the people in `settings.rosterExtra`
   (the church secretary) unless they are an attendee. The rules say the same (`firestore.rules` services `setsDates`). `plan()` needed no change: everyone already reads `services`.
-- **Deleting:** the roster team as before. A Pastor or the secretary may delete only a service nobody is serving at (no `crews/{service}` record; that record is only kept while
+- **Deleting (changed 8 Dec 2026: only the roster team deletes a service; the rest of this point no longer holds):** the roster team as before. A Pastor or the secretary may delete only a service nobody is serving at (no `crews/{service}` record; that record is only kept while
   "Who's serving with you" is on, so the screen must check the turns too). One with people on it is **cancelled**, which keeps its record. Don't offer them Delete for it.
 - **"Let the people serving know"** (owner's yes, 8 Dec 2026; rules built): everyone with `rosters.dates` may send it, with the existing `tellService`. For a Pastor without the rosters
   tick or the secretary the rules allow one message per person, about one published turn, never to someone who said no, and only what is true of the service now – so save the

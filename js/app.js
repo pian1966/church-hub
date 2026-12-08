@@ -87,13 +87,14 @@ var Hub = (function () {
   }
   function pastorPerms() { return Access.abilityPerms(pastorTicks()); }
   /** May the signed-in person do this? A team leader's permissions (Access.TEAM_PERMS, 'rosters.lead…') are asked for one team, and
-   *  for a month where it matters: can('rosters.leaderEdit', teamId, '2027-01'); without a team: in any team. */
-  function can(perm, teamId, ym) {
+   *  for a month where it matters: can('rosters.leaderEdit', teamId, '2027-01'), and for one turn already on the roster:
+   *  can('rosters.leaderEdit', teamId, '2027-01', turn); without a team: in any team. */
+  function can(perm, teamId, ym, turn) {
     if (!user) return false;
     if (Access.isTeamPerm(perm)) {
       var period = ym ? Store.get('rosterPeriods', ym) : null;
       return Access.teamAllows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [], ids: Store.preview() ? [] : Store.myIds(), extra: (Store.settings() || {}).rosterExtra },
-        Store.list('teams').filter(function (t) { return !teamId || t.id === teamId; }), ym ? function (t) { return RosterCore.canLeaderEdit(t, Store.rosterConfig(), period); } : null);
+        Store.list('teams').filter(function (t) { return !teamId || t.id === teamId; }), ym ? function (t) { return RosterCore.canLeaderEdit(t, Store.rosterConfig(), period, turn); } : null);
     }
     var p = (ROLES[myRole()] || ROLES.member).perms;
     if (myRole() === 'pastor' && pastorPerms().indexOf(perm) >= 0) return true;

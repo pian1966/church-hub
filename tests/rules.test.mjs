@@ -177,7 +177,7 @@ const ts = () => firebase.firestore.FieldValue.serverTimestamp();
 let passed = 0, failed = 0;
 async function t(name, fn) {
   try { await fn(); passed++; console.log('  ✓ ' + name); }
-  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message ? e.message.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).join(' | ') + ' ' + (String(e.stack).match(/rules[\w.-]*\.mjs:\d+/) || [''])[0] : e)); }
 }
 const can = p => assertSucceeds(p), cannot = p => assertFails(p);
 const read = (d, path) => d.doc(path).get();

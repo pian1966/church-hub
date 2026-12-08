@@ -653,13 +653,18 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
 - **Team leaders** (`teams.leaderIds`, `rosterConfig/leaders`: record numbers) are chosen by Administrators, Pastors and Roster coordinators. A leader reads
   every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
-  They never read people's records, contact details, pastoral notes, leave, or the reasons people are away.
+  They never read people's records, contact details, pastoral notes, leave, or the reasons people are away. The list of leaders can only say what the teams
+  themselves say, so nobody can be given sight of the drafts without showing as a team's leader (8 Dec 2026).
+- **What a leader can't do** (decided 8 Dec 2026): put someone on their team who hasn't offered (they ask the roster team, in a message with the name they type
+  and a short note), write to them more than the one welcome, or answer a turn for them – someone put on a turn is always asked.
+- **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change
+  can be traced to the person who made it. Read by whoever may read the turn; a person's own answer doesn't change it.
 - **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
   days they are away from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
   "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
   leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
   balances or the leave record, and never staff on other teams.
-- **Taken off a published turn by a team leader** (0.139.2; `goneStaff/assignments~{turn}`): the note that a turn was deleted also holds the person's and the team's record
+- **Taken off a published turn by a team leader** (0.139.2; `goneStaff/assignments~{turn}`): the note that a turn was deleted also holds the person's, the team's and the leader's (`by`) record
   numbers, so the database can check that "no longer needed" goes only to the person who was on it. Written only with the delete itself, never for a draft or
   for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
@@ -669,8 +674,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets
 attendees see names, can read which person is on which position at which service (name, position, date – the printed roster shows nothing more). No
-contact details, away dates, reasons or leave are in it: those stay with the person and the roster team. Someone who said no is not printed. Printing or
-downloading is written to the audit log (dates only).
+contact details, away dates, reasons or leave are in it: those stay with the person and the roster team. Someone who said no is not printed. **Drafts are not printed**
+either, unless someone who may see them chooses "Include drafts" (off every time): then every page says DRAFT and each draft name is marked. Printing or
+downloading is written to the audit log (dates only, and whether drafts were included).
 
 
 

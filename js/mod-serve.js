@@ -81,7 +81,8 @@
     myOffers().filter(function (o) { return o.positionId === positionId; }).forEach(function (o) { S.remove('serveOffers', o.id); });
     var role = c.pos.name + ' · ' + c.team.name;
     if (c.open) {
-      var k = S.put('skills', { personId: u.id, positionId: positionId, frequency: f, times: times }, 'Joined a team: ' + role);
+      // Its id is the person and the role: the rules allow only one for each (firestore.rules joinsTeam)
+      var k = S.put('skills', { id: u.id + '_' + positionId, personId: u.id, positionId: positionId, frequency: f, times: times }, 'Joined a team: ' + role);
       if (H.isOn('messages')) {
         var m = Msg.rosterNote('joined', (c.team.leaderIds || []).concat(S.rosterTeam()), [k.id, positionId], u, T('Someone has joined your team'), T('{name} has joined {role}.', { name: Msg.nameOf(u), role: role }));
         if (!m.error) S.put('messages', m, 'Told the leaders someone joined their team');

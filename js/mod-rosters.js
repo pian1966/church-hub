@@ -699,7 +699,8 @@
   /* ---------- the month: Draft, Ready, Published (rosterPeriods) ---------- */
   function monthName(ym) {
     var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1);
-    try { return d.toLocaleDateString(I18n.get(), { month: 'long', year: 'numeric' }); } catch (e) { return ym; }
+    // A language the browser has no month names for (Sesotho, say) would show the English long name: use the app's own short names instead
+    try { if (!Intl.DateTimeFormat.supportedLocalesOf([I18n.get()]).length) return I18n.mon()[d.getMonth()] + ' ' + d.getFullYear(); return d.toLocaleDateString(I18n.get(), { month: 'long', year: 'numeric' }); } catch (e) { return ym; }
   }
   /** Who may see which turns: staff and team leaders see drafts; everyone else only published turns (RosterCore.isVisibleTo). */
   function viewer() { return { staff: manager() || H.can('rosters.seeDrafts'), leader: H.can('rosters.lead'), ids: S.myIds ? S.myIds() : [], names: true }; }

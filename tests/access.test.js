@@ -148,7 +148,7 @@ console.log('Team leaders');
   const dates = (kind, ids, more) => A.teamAllows('rosters.dates', Object.assign({ kind, ids, extra: ['sec'] }, more), all);
   ok(['admin', 'rosters', 'pastor'].every(k => dates(k, ['x'])) && dates('partner', ['sec']) && dates('kids', ['sec']), 'service dates: Administrators, Roster coordinators, Pastors and the church secretary');
   ok(!dates('attendee', ['sec']) && !dates('partner', ['kavi']) && !dates('partner', ['x']) && !dates('kids', ['x']) && !dates('partner', []) && !dates('partner', [''], { extra: [''] }) && !dates('partner', ['sec'], { extra: undefined }), '…never a secretary who is an attendee, a team leader or anyone else');
-  ok(/function setsDates\(\) \{ return isRole\(\['admin', 'rosters', 'pastor'\]\) \|\| \(anyone\(\) && meIn\(churchSettings\(\)\.get\('rosterExtra', \[\]\)\) && !attendee\(\)\); \}/.test(rules) && /function setsDates\(c\) \{ return is\(c, \['admin', 'rosters', 'pastor'\]\)/.test(fake), '…and the rules and their copy say the same');
+  ok(/function setsDates\(\) \{ return isRole\(\['admin', 'rosters', 'pastor'\]\) \|\| secretary\(\); \}/.test(rules) && /function setsDates\(c\) \{ return is\(c, \['admin', 'rosters', 'pastor'\]\)/.test(fake), '…and the rules and their copy say the same');
   ok(!A.leadsTeam({ leaderIds: [''] }, ['']) && !A.leadsTeam(null, ['kavi']) && A.isTeamPerm('rosters.lead') && !A.isTeamPerm('rosters.manage'), 'nobody leads by having no id');
 }
 

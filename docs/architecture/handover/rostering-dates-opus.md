@@ -10,9 +10,10 @@ Settings → Church Services (`settings.manage`), so a coordinator has to ask an
   (the church secretary) unless they are an attendee. The rules say the same (`firestore.rules` services `setsDates`). `plan()` needed no change: everyone already reads `services`.
 - **Deleting:** the roster team as before. A Pastor or the secretary may delete only a service nobody is serving at (no `crews/{service}` record; that record is only kept while
   "Who's serving with you" is on, so the screen must check the turns too). One with people on it is **cancelled**, which keeps its record. Don't offer them Delete for it.
-- **Not built, needs the owner's yes and a Senior change first:** "Let the people serving know". The rules let only the roster team send `cancelled` / `back` messages, so for a
-  Pastor without the rosters tick, or the secretary, the message would be refused. Suggested rule: one person per message, who is on a published turn at that service, and only
-  while the service really is cancelled (or back). Until then show that tick box only when `Hub.can('rosters.manage')`.
+- **"Let the people serving know"** (owner's yes, 8 Dec 2026; rules built): everyone with `rosters.dates` may send it, with the existing `tellService`. For a Pastor without the rosters
+  tick or the secretary the rules allow one message per person, about one published turn, never to someone who said no, and only what is true of the service now – so save the
+  service first, then tell (`cancelSave` already does). In `cancelDialog` and `cancelSave` change `manager()` to `Hub.can('rosters.dates')`. With "Who's serving with you" off, a
+  secretary on Basic access can't see who is serving, so there is nobody to tell: say so instead of hiding the tick box without a word.
 - **`settings.rosterExtra` may hold more than the secretary** (Settings → Church Services: who else hears about roster replies). Everyone in it can now set dates: say so there.
 - Version history of a service is kept for the roster team and Pastors, not for the secretary's changes (`Live.historyMay`, `okHist`).
 

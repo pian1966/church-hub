@@ -712,6 +712,13 @@ service cloud.firestore {
         return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
           : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
       }
+      // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
+      // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now
+      function dayNote(k, t, to0) {
+        return t.personId == to0 && shownTurn(t) && t.status != 'declined'
+          && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
+          && (isRole(['pastor']) || (meIn(churchSettings().get('rosterExtra', [])) && !attendee()));
+      }
       // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
       function mayRosterNote(m) {
         let k = m.get('roster', '');
@@ -721,7 +728,8 @@ service cloud.firestore {
               && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
           : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k)
-          : (k in ['remind', 'awayask', 'cancelled', 'back'] ? rosterer() : leaderNote(m, k)))));
+          : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
+          : (k in ['remind', 'awayask'] ? rosterer() : leaderNote(m, k))))));
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))

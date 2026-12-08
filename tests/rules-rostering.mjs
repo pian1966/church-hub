@@ -280,6 +280,26 @@ export default async function (x) {
     await cannot(secretary.doc('assignments/d54').get()); await cannot(secretary.collection('assignments').get());   // nor a draft
   });
 
+  await t('rosters: “Let the people serving know” – a Pastor or the secretary tells only people on a published turn, and only what is true', async () => {
+    const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com');
+    const on = (o) => turn(Object.assign({ serviceId: 'roff', state: 'published', personId: 'p54', periodId: '2027-05' }, o));
+    const tell = (from, id, to, o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'The service is cancelled', fromId: from, fromName: 'A ' + from, to: [to], deliveredBy: [], readBy: [], roster: 'cancelled', turns: [id], createdAt: 'x', updatedAt: 'x' }, o);
+    await seed({ 'services/roff': { date: '2027-05-02', time: '10:00', name: 'Morning', cancelled: true }, 'services/ron': { date: '2027-05-09', time: '10:00', name: 'Morning' },
+      'assignments/C1': on(), 'assignments/C2': on({ state: 'draft' }), 'assignments/C3': on({ status: 'declined' }), 'assignments/C4': on({ serviceId: 'ron' }), 'assignments/C5': on({ status: 'accepted' }) });
+    let n = 0;
+    for (const [db, me] of [[pastor, 'p02'], [secretary, 'p58'], [desk, 'p58']]) {   // desk: fourth on a shared sign-in (Firestore's steps and reads)
+      const put = (id, to, o) => db.doc('messages/day' + (++n)).set(tell(me, id, to, o));
+      await can(put('C1', 'p54')); await can(put('C5', 'p54')); await can(put('C4', 'p54', { roster: 'back' }));
+      await cannot(put('C2', 'p54'));                                                      // a draft: they were never told
+      await cannot(put('C3', 'p54'));                                                      // they had said no
+      await cannot(put('C1', 'p51')); await cannot(put('C1', 'p54', { to: ['p54', 'p51'] })); await cannot(put('C1', 'p54', { turns: ['C1', 'C2'] })); await cannot(put('C99', 'p54'));
+      await cannot(put('C4', 'p54')); await cannot(put('C1', 'p54', { roster: 'back' }));   // it isn't cancelled; it isn't back
+      for (const k of ['ask', 'off', 'remind', 'awayask']) await cannot(put('C1', 'p54', { roster: k }));   // nothing else the roster team sends
+    }
+    for (const [db, me] of [[lead, 'p50'], [vol, 'p51'], [visitor, 'p53'], [helper, 'p59'], [carer, 'p60'], [kids, 'p04']]) await cannot(db.doc('messages/dayno').set(tell(me, 'C1', 'p54')));
+    await can(rosters.doc('messages/dayros').set(tell('p05', 'C1', 'p54', { turns: ['C1', 'C5'] })));   // the roster team, as before
+  });
+
   await t('rosters: a leader never reads people, contacts or pastoral records, and only their own team’s list', async () => {
     await seed({ 'teamPools/rsound': { people: [], skills: [], away: [], groups: [] }, 'teamPools/rwel': { people: [] }, 'blockouts/rb1': { personId: 'p51', from: '2027-01-10', to: '2027-01-10', reason: 'Away: operation' }, 'away/rl1': { personId: 'p02', from: '2027-01-10', to: '2027-01-10' },
       'notes/p51': { entries: [] }, 'contacts/p51': { shareAddress: 'x' }, 'details/p51': { familyRole: 'adult' } });

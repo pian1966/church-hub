@@ -524,10 +524,11 @@
 
   /* ---------- cancelling a service (the ⋯ under a service's date on the roster) ---------- */
   /** Who is on a service, still coming (said yes or not replied yet) and has been told they are on it (not a draft, nor waiting
-   *  for Send updates), by person: { personId: [assignment ids] }. */
+   *  for Send updates), by person: { personId: [assignment ids] }. The church secretary on Basic access has only the names in the
+   *  directory, so people whose name they can't see are told too. */
   function crewByPerson(s) {
     var by = {};
-    S.find('assignments', function (a) { return a.serviceId === s.id && a.status !== 'declined' && person(a.personId) && !held(a) && !lateWaiting(a); }).forEach(function (a) { (by[a.personId] = by[a.personId] || []).push(a.id); });
+    S.find('assignments', function (a) { return a.serviceId === s.id && a.status !== 'declined' && (person(a.personId) || !knowsSignIns()) && !held(a) && !lateWaiting(a); }).forEach(function (a) { (by[a.personId] = by[a.personId] || []).push(a.id); });
     return by;
   }
   /** The warm message to someone on a service that was cancelled (note 'cancelled') or put back (note 'back'): { title, body }, in this device's language. */
@@ -551,7 +552,8 @@
     Object.keys(by).forEach(function (pid) {
       if (pid === me.id) return;
       if (!signsIn(pid)) { out.missed++; return; }
-      var w = cancelWords(s, note, person(pid)), m = Msg.rosterNote(note, [pid], by[pid], me, w.title, w.body);
+      var w = cancelWords(s, note, person(pid)), m = Msg.rosterNote(note, [pid], manager() ? by[pid] : by[pid].slice(0, 1), me,   // a Pastor or the secretary: one turn (firestore.rules dayNote)
+        w.title, w.body);
       if (m.error) return;
       S.put('messages', m, note === 'back' ? 'Told someone their service is back on' : 'Told someone their service is cancelled'); out.sent++;
     });

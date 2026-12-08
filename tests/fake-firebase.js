@@ -90,6 +90,11 @@
   }
   /** Service dates: Administrators, Roster coordinators, Pastors and the church secretary, never an attendee (firestore.rules services setsDates). */
   function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).rosterExtra || []) && !attendee(c)); }
+  /** "Let the people serving know" from a Pastor or the church secretary (firestore.rules messages dayNote). */
+  function dayNote(c, a) {
+    var t = docs['assignments/' + a.turns[0]], s = t && docs['services/' + t.serviceId];
+    return a.to.length === 1 && a.turns.length === 1 && !!s && t.personId === a.to[0] && shownTurn(t) && t.status !== 'declined' && (s.cancelled === true) === (a.roster === 'cancelled') && setsDates(c);
+  }
   var SMALL = ['rosters', 'kids', 'member'];
   function smallRoles(d) { return SMALL.indexOf(d.role) >= 0 && (d.roles || [d.role]).every(function (x) { return SMALL.indexOf(x) >= 0; }); }
   function okRoles(d) { return (d.roles || []).every(function (x) { return ANY.indexOf(x) >= 0; }) && Array.isArray(d.also || []) && (d.also || []).length <= 3; }
@@ -775,7 +780,7 @@
         if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a); }
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a);
           if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))); }

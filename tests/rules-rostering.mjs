@@ -30,6 +30,7 @@ export default async function (x) {
     'roles/carer@example.com': { role: 'member', personId: 'p60' }, 'careGroups/rcare': { name: 'Hilton', leaderIds: ['p60'], memberIds: ['p60'], names: {} },
     'roles/desk@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p58'] },     // the secretary, fourth on a shared sign-in
     'roles/four@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p53'] },   // four attendees on one sign-in, nobody a leader
+    'roles/pair@example.com': { role: 'member', personId: 'p55', also: ['p54'] },                   // a couple: an attendee, then a Church Partner
     'teams/rsound': { name: 'Sound' }, 'teams/rwel': { name: 'Welcomers' }, 'teams/rtea': { name: 'Tea' },
     'positions/rdesk': { teamId: 'rsound', name: 'Sound desk' }, 'positions/rdoor': { teamId: 'rwel', name: 'Door' }, 'positions/rcup': { teamId: 'rtea', name: 'Tea', signup: 'open' },
     'services/rjan': { date: '2027-01-10', time: '10:00', name: 'Morning' }, 'services/rfeb': { date: '2027-02-07', time: '10:00', name: 'Morning' },
@@ -391,6 +392,13 @@ export default async function (x) {
     await cannot(vol.doc('messages/N1').set(no('N1'))); await can(vol.doc('messages/N2').set(no('N2')));
     const four = user('four@example.com');
     await can(published(four).get()); await can(published(four).where('personId', '==', 'p53').get()); await can(four.doc('assignments/N2').get()); await cannot(four.collection('assignments').get()); await cannot(four.doc('assignments/N1').get());
+    // Attendees may not see names: only their own turns – unless a Church Partner shares the sign-in. And nobody's once the church switches it off
+    const pair = user('pair@example.com');
+    await can(published(pair).get()); await seed({ 'settings/church': Object.assign({}, church, { attendeeCan: ['write'] }) });
+    await cannot(published(four).get()); await cannot(four.doc('assignments/N2').get()); await can(published(visitor).where('personId', '==', 'p53').get()); await cannot(published(visitor).get()); await can(published(pair).get()); await can(published(vol).get());
+    await seed({ 'settings/church': Object.assign({}, church, { attendeeCan: ['directory'] }) }); await can(published(four).get());
+    await seed({ 'settings/church': Object.assign({}, church, { crewView: false }) }); for (const db of [four, pair, vol]) await cannot(published(db).get()); await can(published(vol).where('personId', '==', 'p51').get());
+    await seed({ 'settings/church': church });
   });
 
   await t('rosters: a leader never reads people, contacts or pastoral records, and only their own team’s list', async () => {

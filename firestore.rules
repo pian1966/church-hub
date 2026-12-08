@@ -519,8 +519,12 @@ service cloud.firestore {
           && (st == 'published' ? d.state == 'published' && rosterSwitch('allowLeaderPostPublishEdits')
             : st in ['draft', 'ready'] && d.state == 'draft' && d.status == 'pending');
       }
-      function seesTurn(d) {
-        return mine(d.personId) || ((attendeeMay('names') || attendeeMay('directory')) && churchSettings().get('crewView', true) == true);
+      // Their own, or everyone's: attendeeMay('names') or attendeeMay('directory'), with crewView on. The church's settings are asked
+      // first: while attendees may see names, nobody's own record is looked up. Four people on one sign-in took more look-ups than
+      // Firestore allows (it found that on 8 Dec 2026: an exists and a get of one record seem to count as two of the 10).
+      function seesTurn(d) { return mine(d.personId) || (anyone() && seesRoster(churchSettings())); }
+      function seesRoster(st) {
+        return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
       }
       // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
       function changesTurn(id, was, now) {
@@ -552,7 +556,7 @@ service cloud.firestore {
       // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
       // nobody asked about counts as missing - so a list needs state itself, never a default (which would let drafts through).
       allow get: if staff() || anyTeamLeader() || (shownTurn(resource.data) && seesTurn(resource.data));
-      allow list: if staff() || anyTeamLeader() || ((!draftsOn() || resource.data.state == 'published') && seesTurn(resource.data));
+      allow list: if staff() || anyTeamLeader() || ((resource.data.state == 'published' || !draftsOn()) && seesTurn(resource.data));
       allow create: if anyone() && okAt() && okTurnState(request.resource.data)
         && (rosterer() || (hasTeam(request.resource.data) && request.resource.data.status == 'pending' && okLeaderTurn(request.resource.data) && leaderTurn(request.resource.data)));
       allow delete: if rosterer() || (anyone() && hasTeam(resource.data) && leaderTurn(resource.data));

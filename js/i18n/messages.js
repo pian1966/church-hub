@@ -105,4 +105,6 @@ I18n.rows([    ['{n} new', '{n} nuut', '{n} ezintsha', '{n} ezintsha'],
     ["Welcome to the team", "Welkom by die span", "Siyakwamukela eqenjini", "Wamkelekile kwiqela"],
     ["Someone has joined your team", "Iemand het by jou span aangesluit", "Umuntu ujoyine ithimba lakho", "Umntu ujoyine iqela lakho"],
     ["They wrote:", "Hulle het geskryf:", "Babhale ukuthi:", "Babhale esithi:"],
+    ["Someone for a team", "Iemand vir ’n span", "Umuntu weqembu", "Umntu weqela"],
+    ["They have already been welcomed", "Hulle is reeds verwelkom", "Sebamukelwe kakade", "Sele bamkelwe"],
 ]);

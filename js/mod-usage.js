@@ -224,7 +224,12 @@
     if (!S.isLive()) return Promise.resolve(done(records(false)));
     return S.usageAll().then(function (list) { if (!list) throw new Error('no usage'); live.list = list; live.at = Date.now(); memo = { v: null, out: null }; return done(list); });
   }
-  window.UsageUI = { meter: personMeter, forSearch: forSearch };
+  /** How many people are still on an older version, from the figures this device already holds (never fetched for this); null: none held. */
+  function olderHeld() {
+    if (!allowed() || (S.isLive() && !live.list)) return null;
+    return Usage.versions(records(false), ChurchHubVersion.version).reduce(function (n, v) { return n + (v.latest ? 0 : v.n); }, 0);
+  }
+  window.UsageUI = { meter: personMeter, forSearch: forSearch, olderHeld: olderHeld };
   H.register({
     id: 'usage', name: 'Usage', desc: 'Who uses Church & Trellis, how often and what for', icon: ICON, tint: '#0F766E', roles: ['admin', 'pastor'],
     stat: function () { var a = data().sum.adoption.partners; return a.total ? T('{n}% of Church Partners are on the app', { n: a.pct }) : T(this.desc); },

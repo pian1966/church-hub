@@ -19,6 +19,8 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.142';
   var NEWS = [
+    { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: a printed or downloaded roster now leaves out drafts, unless you choose Include drafts.') },
+    { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Service dates: only the roster team deletes a service now. Pastors and the church secretary cancel it instead, so nobody’s turn is lost.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Service dates is new under Rosters: add services, change a time or venue, or cancel one, without going into Settings.') },
     { date: '2026-12-08', who: ['everyone'], text: TX('No more “More” buttons: actions show with pictures (or under ☰ when there are many), and on Rosters → Teams you drag a team to move it.') },
     { date: '2026-12-08', who: ['everyone'], app: 'serve', btn: ['Serve'], text: TX('Serve is new: see where you could help, and offer to join a team in two taps.') },

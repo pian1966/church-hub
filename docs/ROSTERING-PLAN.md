@@ -80,7 +80,7 @@ allow read assignments:
 allow create/update assignments:
   rosterer()
   || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && state == 'draft')
-  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && periodState != 'draft'
+  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && periodState == 'published'   // its record says so (8 Dec 2026)
       && rosterConfig.allowLeaderPostPublishEdits)   // own team only
 allow update rosterPeriods:
   rosterer() on any change
@@ -160,6 +160,25 @@ moves up one tier. Wording and layout reviews: Sonnet at its highest effort, not
 6. **Release**: Phase 1 all at once; Fable reads the whole rules change once.
 7. **Word for a position**: "role".
 8. **Safety wording on Serve**: "child-protection check".
+
+## Decisions after the final review (the owner, 8 December 2026)
+Fable's review of `d4afd4b` found six problems at the edges; they were fixed on `rostering-fixes-opus`.
+1. **A team leader may not add someone who hasn't offered.** They say yes to people who offered to join their own team, and otherwise work through the Roster
+   coordinator (My team → **Ask for someone to join**, a `lead` roster note to each person on the roster team).
+2. **A leader may not roster straight to published in a month nobody has opened.** The roster team opens and publishes every month. "No record = published"
+   stays true for reading and for the roster team; for a leader a month with no record is closed.
+3. **Children's ministry sees other teams' drafts only when they ask, and anyone rostering a person already on a draft that day gets a warning.** Both are screens
+   (Sonnet, `docs/architecture/handover/rostering-fixes-sonnet.md`); who can read drafts in the rules stays as it is.
+
+Also since then: only the roster team deletes a service date (Pastors and the secretary cancel); drafts stay off the printed roster and the PDF unless "Include
+drafts" is chosen, every time; "Prepare existing rosters" asks first. New boxes:
+| Where | Field | Meaning |
+|---|---|---|
+| `skills/{personId_positionId}` | the id; `offerId` | One per person and role (anyone but the roster team must use this id); the waiting offer a leader said yes to. Older random ids still count |
+| `assignments/{id}` | `updatedBy` | Who last set who serves on the turn: a leader (the rules insist) or the roster team. A person's own answer, or taking someone's place, leaves it |
+| `rosterConfig/leaders` | `lastTeam` | The one team a write is about: only its line may change, and it must say what `teams/{id}.leaderIds` says |
+| `goneStaff/assignments~{turn}` | `by` | Which leader took the person off a published turn |
+| `messages/welcome_{skill id}` | the id | One welcome for each person and role |
 
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on

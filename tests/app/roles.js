@@ -392,6 +392,7 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:offerno"][data-id="soM"]'); await s.page.fill('#of-reply', 'Next term, please.'); await s.page.click('[data-act="rosters:offernosend"]'); await s.settle();
   docs = await s.docsNow();
   check(!docs['serveOffers/soL'] && Object.values(docs).some(d => d.positionId === 'tea' && d.personId === 'p15' && d.frequency === 'monthly' && !d.serviceId && !d.kind) && Object.values(docs).some(d => d.roster === 'welcome' && d.to[0] === 'p15'), 'Yes: on the team, with the welcome');
+  check(!!docs['skills/p15_tea'] && docs['skills/p15_tea'].offerId === 'soL' && !!docs['messages/welcome_p15_tea'], '…one place per person and role, made from their offer, and one welcome');
   check(docs['serveOffers/soM'].status === 'declined' && Object.values(docs).some(d => d.roster === 'offer' && d.to[0] === 'p10'), 'Not now: the reply is saved and sent');
   await finish(s);
   // Someone joins an open role: their leader gets the message, with Send a welcome
@@ -406,6 +407,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', docs);
   await s.go('messages'); await s.page.click('text=Someone has joined your team'); await s.page.click('[data-act="rosters:welcome"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.roster === 'welcome' && d.fromId === 'p14' && d.to[0] === 'p15') && (await s.text()).includes('Welcome sent'), 'the leader sends the welcome from the message');
+  check(!!docs['skills/p15_tea'] && !!docs['messages/welcome_p15_tea'], '…about the place whose id is the person and the role');
   await finish(s);
 
   console.log('Visitor (Jason):');

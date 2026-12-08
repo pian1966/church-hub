@@ -44,9 +44,16 @@
   function allLeaders() { var by = (docs['rosterConfig/leaders'] || {}).by || {}; return Object.keys(by).map(function (k) { return by[k]; }).join(' ').split(' '); }
   function anyTeamLeader(c) { return is(c, ANY) && meIn(c, allLeaders()); }
   function ledAfter(after, id) { return (((after || {})['rosterConfig/leaders'] || {}).by || {})[id] || ''; }
+  function sameLeaders(line, ids) { return ids.length ? JSON.stringify(line.split(' ')) === JSON.stringify(ids) : line === ''; }
+  /** rosterConfig/leaders: one team's line (lastTeam), as that team's own leaders are after the write (firestore.rules okLeaders). */
+  function okLeaders(d, was, after) {
+    var t = d.lastTeam, map = !!d.by && typeof d.by === 'object' && !Array.isArray(d.by), team = (after || {})['teams/' + t];
+    return onlyKeys(d, ['by', 'lastTeam']) && typeof t === 'string' && !!t && map && Object.keys(d.by).map(function (k) { return d.by[k]; }).join(' ').length <= 20000
+      && onlyChanges(was || {}, d.by, [t]) && sameLeaders(d.by[t] === undefined ? '' : d.by[t], (team && team.leaderIds) || []);
+  }
   function leadsTeam(c, id) { return is(c, ANY) && meIn(c, docs['teams/' + id].leaderIds || []); }   // a missing team fails
   function rostersTeam(c, id) { return leadsTeam(c, id) && (docs['teams/' + id].rosteredBy || 'office') === 'leaders'; }
-  function periodState(ym) { return docs['rosterPeriods/' + ym] ? docs['rosterPeriods/' + ym].state : 'published'; }
+  function periodState(ym) { return docs['rosterPeriods/' + ym] ? docs['rosterPeriods/' + ym].state : ''; }   // for a leader's changes: a month with no record isn't open
   function okPeriod(ym, d) {
     return /^20[0-9][0-9]-(0[1-9]|1[0-2])$/.test(ym) && onlyKeys(d, ['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
       && ['draft', 'ready', 'published'].indexOf(d.state) >= 0 && typeof (d.teams || {}) === 'object' && !Array.isArray(d.teams) && (d.state === 'published' || draftsOn());
@@ -57,33 +64,41 @@
   }
   function okTeam(id, d, was, after) {
     var l = d.leaderIds || [];
-    return ['office', 'leaders'].indexOf(d.rosteredBy || 'office') >= 0 && Array.isArray(l) && l.length <= 20 && (JSON.stringify(l) === JSON.stringify(was || []) || ledAfter(after, id) === l.join(' '));
+    return ['office', 'leaders'].indexOf(d.rosteredBy || 'office') >= 0 && Array.isArray(l) && l.length <= 20 && (JSON.stringify(l) === JSON.stringify(was || []) || sameLeaders(ledAfter(after, id), l));
   }
   function shownTurn(d) { return (d.state === undefined ? 'published' : d.state) === 'published'; }
   function okTurnState(d) { return draftsOn() ? ['draft', 'published'].indexOf(d.state) >= 0 : shownTurn(d); }
   function hasTeam(d) { return typeof d.teamId === 'string' && !!d.teamId && typeof d.periodId === 'string' && !!d.periodId; }
   function leaderTurn(c, d) {
     return rostersTeam(c, d.teamId) && docs['positions/' + d.positionId].teamId === d.teamId && docs['services/' + d.serviceId].date.slice(0, 7) === d.periodId
-      && (periodState(d.periodId) === 'published' ? d.state === 'published' && rosterSwitch('allowLeaderPostPublishEdits') : d.state === 'draft' && d.status === 'pending');
+      && (periodState(d.periodId) === 'published' ? d.state === 'published' && rosterSwitch('allowLeaderPostPublishEdits')
+        : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
-  function okLeaderTurn(d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'createdAt', 'updatedAt'])
+  function okLeaderTurn(c, d) {
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'updatedBy', 'createdAt', 'updatedAt'])
+      && isMe(c, d.updatedBy)
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
   }
-  function joinsTeam(c, d) {
+  function joinsTeam(c, id, d) {
     var pos = docs['positions/' + d.positionId];
-    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
+    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
+      && id === d.personId + '_' + d.positionId
       && typeof (d.frequency || '') === 'string' && Array.isArray(d.times || []) && typeof (d.trainee || false) === 'boolean'
-      && ((isMe(c, d.personId) && pos.signup === 'open') || leadsTeam(c, pos.teamId));
+      && ((isMe(c, d.personId) && pos.signup === 'open') || (leadsTeam(c, pos.teamId) && offered(d, pos.teamId)));
+  }
+  /** Their own offer to join this role, still waiting, as it was before the write (firestore.rules offered). */
+  function offered(d, tid) {
+    var o = docs['serveOffers/' + d.offerId];   // none: fails
+    return o.status === 'waiting' && o.kind === 'join' && o.personId === d.personId && o.positionId === d.positionId && (o.teamId || '') === tid;
   }
   function hearsTurn(id) { var t = docs['assignments/' + id]; return ((docs['settings/church'] || {}).rosterTeam || []).concat((t.teamId && (docs['teams/' + t.teamId] || {}).leaderIds) || []); }
-  function leaderNote(c, a) {
+  function leaderNote(c, a, mid) {
     var k = a.roster, id = a.turns[0], one = a.to.length === 1, team = (docs['settings/church'] || {}).rosterTeam || [];
     if (k === 'off' && !docs['assignments/' + id]) { var g = docs['goneStaff/assignments~' + id]; return one && a.turns.length === 1 && !!g.teamId && g.personId === a.to[0] && rostersTeam(c, g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
-    if (k === 'ask' || k === 'off') { var t = docs['assignments/' + id]; return one && a.turns.length === 1 && t.personId === a.to[0] && shownTurn(t) && !!t.teamId && rostersTeam(c, t.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
+    if (k === 'ask' || k === 'off') { var t = docs['assignments/' + id]; return one && a.turns.length === 1 && t.personId === a.to[0] && shownTurn(t) && !!t.teamId && rostersTeam(c, t.teamId) && rosterSwitch('allowLeaderPostPublishEdits') && docs['rosterPeriods/' + t.periodId].state === 'published'; }
     if (k === 'lead') return one && (rosterer(c) || anyTeamLeader(c)) && allLeaders().concat(team).indexOf(a.to[0]) >= 0;
     if (k === 'offer') { var o = docs['serveOffers/' + id]; return one && o.personId === a.to[0] && (rosterer(c) || (!!o.teamId && leadsTeam(c, o.teamId))); }
-    if (k !== 'welcome' && k !== 'joined') return false;
+    if (k !== 'joined' && !(k === 'welcome' && mid === 'welcome_' + id)) return false;
     var s = docs['skills/' + id], tid = docs['positions/' + s.positionId].teamId;
     if (k === 'joined') return isMe(c, s.personId) && a.to.every(function (x) { return team.concat(docs['teams/' + tid].leaderIds || []).indexOf(x) >= 0; });
     return one && s.personId === a.to[0] && (rosterer(c) || leadsTeam(c, tid));
@@ -429,7 +444,7 @@
   function takenOff(c, op, id, a, after) {
     if (op === 'delete' || !is(c, ANY) || a.c !== 'assignments' || id !== 'assignments~' + a.id || (after || {})['assignments/' + a.id]) return false;
     var was = docs['assignments/' + a.id];
-    return onlyKeys(a, ['c', 'id', '_at', 'personId', 'teamId']) && !!(a._at && a._at.__serverTs) && shownTurn(was) && was.status !== 'declined' && !!a.personId && a.personId === was.personId && !!a.teamId && a.teamId === was.teamId;
+    return onlyKeys(a, ['c', 'id', '_at', 'personId', 'teamId', 'by']) && isMe(c, a.by) && !!(a._at && a._at.__serverTs) && shownTurn(was) && was.status !== 'declined' && !!a.personId && a.personId === was.personId && !!a.teamId && a.teamId === was.teamId;
   }
   function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
@@ -605,11 +620,11 @@
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
     services: { read: function (c) { return is(c, ANY); },
-      write: function (c, op, id) { return op === 'delete' ? rosterer(c) || (setsDates(c) && !docs['crews/' + id]) : setsDates(c); } },
+      write: function (c, op) { return op === 'delete' ? rosterer(c) : setsDates(c); } },
     rosterConfig: { read: function (c) { return is(c, ANY); },
-      write: function (c, op, id, b, a) {
+      write: function (c, op, id, b, a, after) {
         if (op === 'delete') return false;
-        if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && onlyKeys(a, ['by']) && !!a.by && typeof a.by === 'object' && !Array.isArray(a.by);
+        if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && okLeaders(a, (b || {}).by, after);
         var was = !!(b && b.draftsOn), now = a.draftsOn === undefined ? false : a.draftsOn;
         return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
           && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true));
@@ -631,7 +646,7 @@
         return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['tooltip', 'updatedAt']);   // any Pastor: the tooltip only
       } },
     skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
-      write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, a)); } },
+      write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, id, a)); } },
     assignments: { read: function (c, id, d) {
         return is(c, STAFF) || anyTeamLeader(c) || (!!d && (!draftsOn() || shownTurn(d)) && (mine(c, d.personId)
           || ((attendeeMay(c, 'names') || attendeeMay(c, 'directory')) && (docs['settings/church'] || {}).crewView !== false)));
@@ -641,7 +656,7 @@
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return op === 'delete' || okTurnState(a);
         if (!is(c, ANY)) return false;
-        if (op === 'create') return okTurnState(a) && hasTeam(a) && okLeaderTurn(a) && leaderTurn(c, a);
+        if (op === 'create') return okTurnState(a) && hasTeam(a) && a.status === 'pending' && okLeaderTurn(c, a) && leaderTurn(c, a);
         if (op === 'delete') return hasTeam(b) && leaderTurn(c, b);
         if (mine(c, b.personId) && shownTurn(b) && onlyChanges(b, a, ['status', 'declinedAt', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0
           && (a.declinedAt === undefined || (typeof a.declinedAt === 'string' && a.declinedAt.length <= 40))) return true;
@@ -649,8 +664,8 @@
         if (sw && ((sw.toIds || []).length ? meIn(c, sw.toIds) : isMe(c, sw.toId)) && isMe(c, a.personId) && (a.personId === sw.toId || (sw.toIds || []).indexOf(a.personId) >= 0)
           && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.status === 'accepted' && shownTurn(b)
           && onlyChanges(b, a, ['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])) return true;
-        return hasTeam(b) && okLeaderTurn(a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state'].every(function (k) { return a[k] === b[k]; })
-          && leaderTurn(c, b) && (a.state === 'published' || a.status === 'pending');
+        return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state'].every(function (k) { return a[k] === b[k]; })
+          && leaderTurn(c, b) && (a.status === 'pending' || (a.status === b.status && a.personId === b.personId));
       } },
     declineNotes: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (meIn(c, d.to) || isMe(c, d.fromId))); },
       write: function (c, op, id, b, a, after) {
@@ -782,13 +797,14 @@
         if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a); }
-          if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a);
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
+          if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
           if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))); }
           if (a.roster !== 'declined' && a.roster !== 'covered') return false;
           var team = hearsTurn(a.turns[0]);   // the roster team and the leaders of that turn's team
           if ((a.roster !== 'declined' && a.roster !== 'covered') || !a.to.every(function (x) { return team.indexOf(x) >= 0; })) return false;
+          if (a.roster === 'declined' && !shownTurn(docs['assignments/' + a.turns[0]])) return false;   // nobody is told they are on a draft
           if (rosterer(c)) return true;   // "can't make it" about your own turn; "taking their place" from whoever said yes
           var of = a.turns.length === 1 && docs[(a.roster === 'declined' ? 'assignments/' : 'serveSwaps/') + a.turns[0]];
           return !!of && isMe(c, a.roster === 'declined' ? of.personId : of.toId);

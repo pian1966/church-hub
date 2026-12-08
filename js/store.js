@@ -177,6 +177,9 @@ var Store = (function () {
     if (blocked(real(c), get(c, id))) return;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
+    if (c === 'services' && all('assignments').some(function (a) { return a.serviceId === id; })) {   // never leaves turns behind (Undo of a service just added, too)
+      removeServices([id]).catch(function () { tell('Couldn’t delete this. Please try again.'); }); return;
+    }
     var was = prev && keepsHistory(c) ? lastSaved(c, id, prev) : null;
     db[c] = all(c).filter(function (x) { return x.id !== id; });
     if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
@@ -217,6 +220,21 @@ var Store = (function () {
     }
     // When they said no, so late ones can be counted; the reason is never kept on the turn
     if (a.status !== 'declined') delete a.declinedAt; else if (!a.declinedAt && rosterConfig().draftsOn) a.declinedAt = now();
+    whoSet(a, brandNew, office);
+  }
+  /** updatedBy: who last set who serves on this turn – a team leader or someone on the roster team (firestore.rules okLeaderTurn insists
+   *  on it from a leader). Left alone when a person answers their own turn or takes someone's place, and by what the app works out
+   *  itself (cover, the team and month of an older turn). */
+  function whoSet(a, brandNew, office) {
+    if (!user || previewRole || !(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
+    if (!brandNew) {
+      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'updatedBy', 'createdAt', 'updatedAt'];
+      // The demo holds no "before" for a record changed in place: then only its answer changed
+      var did = !was || was === a ? ['status'] : Object.keys(Object.assign({}, was, a)).filter(function (k) { return skip.indexOf(k) < 0 && !same(was[k], a[k]); });
+      var answer = did.every(function (k) { return k === 'status' || k === 'personId'; }) && a.status !== 'pending' && myIds().indexOf(a.personId) >= 0;
+      if (!did.length || answer) return;
+    }
+    a.updatedBy = user.id;
   }
   function refuse(msg) { return Promise.reject(new Error(msg)); }
   /** Once, by an Administrator: every turn without a state becomes published, and drafts can be used from then on. Safe to run
@@ -224,6 +242,7 @@ var Store = (function () {
   function backfillAssignmentState() {
     if (blocked()) return refuse('view only');
     if (!isAdmin()) return refuse('Only an Administrator can prepare the rosters.');
+    if (!RosterCore.prepareSize(all('assignments')).fits) return refuse('There are too many turns to prepare in one day on the free plan.');
     var done = function (n) { audit('Prepared the existing rosters for drafts: ' + n + ' turns', 'assignments'); save(); changed(); return { count: n }; };
     if (LIVE) return Live.backfillTurns().then(done);
     var todo = all('assignments').filter(function (a) { return !a.state; });
@@ -290,6 +309,44 @@ var Store = (function () {
       if ((t.leaderIds || []).indexOf(personId) < 0) return;
       setTeamLeaders(t.id, t.leaderIds.map(function (x) { return x === personId ? keepId || '' : x; }));
     });
+  }
+  /** Yes to someone who offered to join a team (the roster team, or that team's leader): the skill and the end of the offer in one
+   *  write, so the offer can't go without the person being on the team. The rules look the offer up (offerId). Resolves the skill. */
+  function acceptJoin(offerId, frequency, auditText) {
+    if (blocked()) return refuse('view only');
+    var o = get('serveOffers', offerId); if (!o) return refuse('That didn’t work – please try again');
+    var k = { id: o.personId + '_' + o.positionId, personId: o.personId, positionId: o.positionId, frequency: o.frequency || frequency || '', times: (o.times || []).slice(), offerId: o.id, createdAt: now(), updatedAt: now() };
+    return (LIVE ? Live.joinTeam(k, o.id) : Promise.resolve()).then(function () {
+      db.skills = all('skills').filter(function (x) { return x.id !== k.id; }).concat([k]);
+      db.serveOffers = all('serveOffers').filter(function (x) { return x.id !== o.id; });
+      if (auditText) audit(auditText, 'serveOffers/' + o.id);
+      save(); changed(); return k;
+    });
+  }
+  /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
+   *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices
+   *  (goneNote), which takes a look-up each, and Firestore allows 20 in a batch. If it stops halfway the service is still there:
+   *  press again. Rejects when something couldn't be deleted. */
+  function removeServices(ids) {
+    if (blocked('services')) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var one = function (id) {
+      var turns = all('assignments').filter(function (a) { return a.serviceId === id; }).map(function (a) { return a.id; });
+      if (!turns.length) { remove('services', id, 'Removed a service'); return Promise.resolve(); }
+      return (LIVE ? Live.dropTurns(turns) : Promise.resolve()).then(function () {
+        db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; });
+        return one(id);   // someone may have been added meanwhile
+      });
+    };
+    return Promise.all(ids.map(one)).then(function () { return ids.length; });
+  }
+  /** A message whose id is made from what it is about, so the database refuses it when it was already sent – quietly, as nothing went
+   *  wrong (Petty cash's notes, the welcome to a team). Resolves true when it was sent. Never waits on the phone. */
+  function noteOnce(m, auditText) {
+    if (quietNo() || !m || !m.id || get('messages', m.id)) return Promise.resolve(false);
+    var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
+    var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); if (auditText) audit(auditText, 'messages/' + o.id); save(); changed(); return true; };
+    return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
   }
   /** Why someone can't make a turn, for the people their message went to (Pastors can open every message, so it isn't in it).
    *  Call with the saved 'declined' message. */
@@ -701,7 +758,11 @@ var Store = (function () {
       return step();
     }
     /** Every turn that has no state, as the database holds them now, becomes published; then drafts are switched on; then once more,
-     *  for a turn an older app may have added meanwhile (after the switch the rules refuse turns without a state). */
+     *  for a turn an older app may have added meanwhile (after the switch the rules refuse turns without a state).
+     *  The second full read stays (looked at 8 Dec 2026). A turn left without a state vanishes from its volunteer's list, and nothing
+     *  cheaper is sure to find one: Firestore can't ask for records that lack a box; asking for what changed since the first read
+     *  needs _at, which older apps don't write (firestore.rules okAt allows that); updatedAt is the phone's own clock; and this
+     *  version of the Firebase library can't ask the database to count. */
     function backfillTurns() {
       var n = 0, pass = function () {
         return fs.collection('assignments').get({ source: 'server' }).then(function (snap) {
@@ -737,11 +798,26 @@ var Store = (function () {
       var b = fs.batch(), by = {}; by[id] = after.length ? after.join(' ') : fb.firestore.FieldValue.delete();
       if (team) b.set(doc(path), stamped(path, clean(team))); else b.delete(doc(path));
       if (!team && stamps(path)) b.set(doc(GONE_TIER.teams + '/teams~' + id), { c: 'teams', id: id, _at: serverTime() });
-      b.set(rosterLeadersRef(), { by: by }, { merge: true });
+      b.set(rosterLeadersRef(), { by: by, lastTeam: id }, { merge: true });   // lastTeam: the one team this is about (firestore.rules okLeaders)
       lastWrite = Date.now(); local[path] = team ? clean(team) : null;
       return b.commit().catch(function (e) { delete local[path]; err(e, 'save this'); });
     }
     function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
+    /** Someone's offer becomes their place on the team, in one write (acceptJoin). */
+    function joinTeam(k, offerId) {
+      var p = 'skills/' + k.id, q = 'serveOffers/' + offerId, b = fs.batch();
+      b.set(doc(p), stamped(p, clean(k))); b.delete(doc(q));
+      lastWrite = Date.now(); stats.writes += 2;
+      return b.commit().then(function () { local[p] = clean(k); local[q] = null; });
+    }
+    /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
+    function dropTurns(ids) {
+      lastWrite = Date.now();
+      return Promise.all(ids.map(function (id) {
+        var p = 'assignments/' + id, was = known(p); local[p] = null;
+        return delDoc(p, was !== null, was).catch(function (e) { delete local[p]; throw e; });
+      }));
+    }
     /** The reason that went with a "can't make it" message (there may be none, or this person may not have seen it). */
     function dropDeclineNote(id) { if (offlineNow()) return; local['declineNotes/' + id] = null; doc('declineNotes/' + id).delete().catch(function () {}); }
     /** Administrators, once a day: reasons older than 90 days are cleared. */
@@ -1456,11 +1532,11 @@ var Store = (function () {
       var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
       return off ? withNote(off).catch(orElse(usual)) : usual();   // refused: the database still has the older rules
     }
-    /** A team leader (not the roster team) takes someone off a published turn: who was on it and its team, so the rules can check the
+    /** A team leader (not the roster team) takes someone off a published turn: who was on it, its team and which leader, so the rules can check the
      *  "no longer needed" message once the turn is gone (firestore.rules goneStaff takenOff). Never a draft, nor someone who said no. */
     function takenOff(b, was) {
       if (b.length !== 2 || b[0] !== 'assignments' || !was || rosterer() || RosterCore.isDraft(was) || was.status === 'declined' || !was.personId || !was.teamId) return null;
-      return { personId: was.personId, teamId: was.teamId };
+      return { personId: was.personId, teamId: was.teamId, by: user ? user.id : session.personId };
     }
     function atMs(v) { return !v ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? Math.round(v.seconds * 1000) : 0; }
     /** A record as the screens see it: without _at (noted per list, for the next "what changed" question). */
@@ -1759,7 +1835,8 @@ var Store = (function () {
         if (partner || ac.indexOf('directory') >= 0) want.directory = c('directory');
         if (partner || ac.indexOf('names') >= 0 || ac.indexOf('directory') >= 0) {
           want.names = c('names');
-          if (st.crewView !== false && raw.rosterConfig) want[drafts ? 'assignments:pub' : 'assignments:all'] = drafts ? c('assignments').where('state', '==', 'published') : c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
+          // A team leader already has every turn (above): never asked for twice
+          if (st.crewView !== false && raw.rosterConfig && !want['assignments:all']) want[drafts ? 'assignments:pub' : 'assignments:all'] = drafts ? c('assignments').where('state', '==', 'published') : c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
       if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
@@ -2712,7 +2789,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      rosterer: rosterer, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -2744,7 +2821,7 @@ var Store = (function () {
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
-    rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
@@ -2963,16 +3040,8 @@ var Store = (function () {
     /** Petty cash: fn({ id, prev, next, tins }) is called once the database has an entry's change (js/mod-petty.js sends the
      *  messages) – also for a spend sent later from the phone's waiting list. */
     onPettySaved: function (fn) { pettyHooks.push(fn); },
-    /**
-     * A Petty cash message (js/petty.js notices): its id is made from what it is about, so the database refuses it when it was
-     * already sent – quietly, as nothing went wrong. Resolves true when it was sent. Never waits on the phone.
-     */
-    pettyNote: function (m) {
-      if (quietNo() || !m || !m.id || get('messages', m.id)) return Promise.resolve(false);
-      var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
-      var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); save(); changed(); return true; };
-      return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
-    },
+    /** A Petty cash message (js/petty.js notices): sent once, quietly (noteOnce). */
+    pettyNote: function (m) { return noteOnce(m); },
     /** The name shown on petty cash records for a person (pettyNames/{id}): written by the person, or by a Keeper or Administrator. */
     pettyName: function (id, name) {
       name = String(name || '').trim().slice(0, 100);

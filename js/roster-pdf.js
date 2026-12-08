@@ -3,7 +3,8 @@
  * A small PDF writer with nothing to load: Helvetica, coloured cells and lines, A4 portrait or landscape. It draws the same
  * pages that are printed (js/mod-rosters.js builds them), so what is downloaded is what is printed.
  *
- * A page: { landscape, heading, sub, church, ink, line, soft,              ink/line/soft = the service's colours (#rrggbb)
+ * A page: { draft,                                                          draft: a word (DRAFT) in a black box before the heading, on every page
+ *           landscape, heading, sub, church, ink, line, soft,              ink/line/soft = the service's colours (#rrggbb)
  *           cols: [{ l1, l2, off, note, short, ink, line, soft }],                 the dates across the top; off = the service isn't held that day;
  *                                                                           ink/line/soft = that service's own colours (else the page's)
  *           rows: [{ team: 'Music' } | { label: 'Sound desk', cells: [{ names: [], na, off }] }],
@@ -93,7 +94,9 @@ var RosterPDF = (function () {
 
     function head(first) {
       var top = M;
-      text(pg.heading, M, top + 14, 15, true, ink);
+      var dw = pg.draft ? width(pg.draft, 15, true) + 12 : 0;
+      if (dw) { rect(M, top - 1, dw, 20, '#000000'); text(pg.draft, M + 6, top + 14, 15, true, '#FFFFFF'); }
+      text(pg.heading, M + (dw ? dw + 7 : 0), top + 14, 15, true, ink);
       if (pg.church) text(pg.church, M, top + 12, 9, false, '#444444', 'r', PW - 2 * M);
       if (pg.sub) text(pg.sub, M, top + 27, 9, false, '#333333');
       hline(M, PW - M, top + 33, line, 1.4);

@@ -114,7 +114,7 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 **The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
 (`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release.
 **Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
-Still to do before it ships: Fable's one read of the whole rules change; the leader's roster, green-light and decline screens want a try with real leaders on a phone.
+Fable's review (8 Dec 2026) found six problems, fixed on `rostering-fixes-opus`. Still to do before it ships: Fable's read of those rule changes, then the screens in `rostering-fixes-sonnet.md`; the leader's roster, green-light and decline screens want a try with real leaders on a phone.
 - ⬜ Before release: show Me and Serve to three volunteers ("How would you say you can't come?", "How would you offer to help with tea?")
 - ⬜ **Service dates:** changing a time or venue sends nobody a message (the window says so). Decide whether to add "Let the people serving know" there too
   (needs a new kind of roster message: Opus, rules).

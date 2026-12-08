@@ -49,6 +49,25 @@ console.log('Long lists run on to another page, the header repeated');
   ok(pages >= 2, '60 positions need more than one landscape page (' + pages + ')');
   ok((pdf.match(/\(Roster \\267/g) || []).length === pages, 'every page has the heading');
 }
+console.log('Drafts are never on paper unless someone asks for them');
+{
+  const R = require('../js/roster.js');
+  const d = { people: [{ id: 'a', firstName: 'Ann', lastName: 'Botha' }, { id: 'b', firstName: 'Ben', lastName: 'Cele' }, { id: 'c', firstName: 'Cat', lastName: 'Dube' }], teams: [{ id: 't', name: 'Sound' }], positions: [{ id: 'desk', teamId: 't', name: 'Desk', needed: 2 }],
+    services: [{ id: 's1', date: '2027-01-03', time: '08:00', name: 'Morning' }], assignments: [{ id: '1', serviceId: 's1', positionId: 'desk', personId: 'a', status: 'accepted' }, { id: '2', serviceId: 's1', positionId: 'desk', personId: 'b', status: 'pending', state: 'draft' },
+      { id: '3', serviceId: 's1', positionId: 'desk', personId: 'c', status: 'declined', state: 'draft' }] };
+  const o = { from: '2027-01-01', to: '2027-01-31' }, names = x => R.printSheets(d, Object.assign({}, o, x))[0].teams[0].rows[0].cells[0].names;
+  // As the print window turns a sheet into a page (js/mod-rosters.js sheetPages)
+  const pdf = x => { const sh = R.printSheets(d, Object.assign({}, o, x))[0]; return P.make([page(true, { draft: sh.draft ? 'DRAFT' : '', cols: [{ l1: '3 Jan' }], rows: sh.teams[0].rows.map(r => ({ label: r.position.name, cells: r.cells })) })]); };
+  ok(names({}).join() === 'Ann Botha' && names({ drafts: 'yes' }).length === 1, 'a draft and a published turn in one place: only the published name (no state counts as published)');
+  ok(names({ drafts: true }).join() === 'Ann Botha,Ben Cele (draft)', 'Include drafts: both names, the draft one marked in words');
+  ok(!/DRAFT|draft|Cele/.test(pdf({})) && pdf({}).includes('(Ann Botha) Tj'), 'the PDF: no draft name, and nothing about drafts');
+  ok(pdf({ drafts: true }).includes('(DRAFT) Tj') && pdf({ drafts: true }).includes('(Ben Cele \\(draft\\)) Tj'), 'the PDF with drafts: DRAFT in the heading, the name marked');
+  const long = P.make([page(true, { draft: 'DRAFT', rows: Array.from({ length: 60 }, (_, i) => ({ label: 'P' + i, cells: [{ names: ['A'] }, { names: [] }, { off: true, names: [] }] })) })]);
+  ok((long.match(/\(DRAFT\) Tj/g) || []).length === (long.match(/\/Type \/Page /g) || []).length, '…on every page');
+  const off = Object.assign({}, d, { services: [Object.assign({}, d.services[0], { cancelled: true })], assignments: [d.assignments[1]] });
+  ok(R.printSheets(off, o).length === 0 && R.printSheets(off, Object.assign({ drafts: true }, o)).length === 1, 'a cancelled service whose only turn is a draft prints nothing, unless drafts are included');
+  ok(R.draftsBetween(d, o.from, o.to) === 1 && R.draftsBetween(d, '2027-02-01', '2027-02-28') === 0, 'the choice is only offered when there is a draft between the dates');
+}
 console.log('Text that is too wide is wrapped');
 {
   const lines = P.wrap('Welcoming and Service Assistant', 8, 70, true);

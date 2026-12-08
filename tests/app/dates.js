@@ -59,7 +59,7 @@ module.exports = async function (ctx) {
   await s.go('settings/services'); await s.page.waitForSelector('#st-dates');
   check(!!(await s.page.$('#sl-time')) && !(await s.page.$('#sv-slot')) && !(await s.page.$('#sp-name')), 'Settings → Church Services keeps the regular times; the dates have moved');
   await s.page.click('#st-dates a'); await s.page.waitForSelector('.date-row');
-  await press(s, 'dBusy', 'delsvc'); await press(s, 'dBusy', 'delsvc'); await s.settle(); docs = await s.docsNow();
+  await press(s, 'dBusy', 'delsvc'); await s.page.waitForSelector('[data-act="rosters:delsvcgo"]'); await s.page.click('[data-act="rosters:delsvcgo"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['services/dBusy'] && !docs['assignments/aSam'] && !docs['assignments/aDraft'], 'an Administrator can remove a date, with its roster, drafts too');
   await finish(s);
 

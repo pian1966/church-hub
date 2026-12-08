@@ -1854,9 +1854,16 @@
       editdate: function (el) { editDateDialog(el.dataset.s); },
       savedate: function (el) { saveDate(el.dataset.s); },
       alldates: function () { state.allDates = !state.allDates; H.render(); },
-      delsvc: function (el) {
-        var s = S.get('services', el.dataset.s); if (!s || !mayRemove() || !H.confirmBtn(el, '✕?')) return;
-        state.preview = null; removeServices([s]).then(function () { H.render(); }, function (e) { H.render(); refusedToast(e); });
+      delsvc: function (el) {   // the same worded window as "Stop holding a regular service", for this one service
+        var s = S.get('services', el.dataset.s); if (!s || !mayRemove()) return;
+        var label = (s.special && s.name) || Serving.slotLabel(Serving.slotOf(s), S.settings()) || s.name || '';
+        H.modal(H.dialogHead(TN('Remove {n} service?', 'Remove {n} services?', 1), T('{service} from {date}', { service: label, date: H.fmt(s.date, true) })) +
+          '<div class="dlg-body"><p>' + T('Their rosters go too, and the people on them are no longer expected. This can’t be undone.') + '</p></div>' +
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:delsvcgo" data-s="' + esc(s.id) + '">' + TN('Remove {n} service', 'Remove {n} services', 1) + '</button></div>', T('Remove services'));
+      },
+      delsvcgo: function (el) {
+        var s = S.get('services', el.dataset.s); if (!s || !mayRemove()) return;
+        H.closeModal(); state.preview = null; removeServices([s]).then(function () { H.render(); }, function (e) { H.render(); refusedToast(e); });
       },
       stopsvc: function () {
         if (!manager()) return;

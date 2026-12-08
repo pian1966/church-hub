@@ -330,6 +330,10 @@ html[data-mode=dark] .svc-chip, html[data-mode=dark] .ro-chip.svc.on, html[data-
 .chip.gap { background: var(--surface); border: 1px dashed #D9A39A; color: var(--bad); font-weight: 600; }
 .chip.away { background: var(--away); color: var(--muted); border: 1px dashed #9C948C; }
 .chip .tg { margin-left: auto; opacity: .8; }
+/* On another team's draft the same day (roster.js draftsThatDay): an amber note on an auto-fill suggestion – a warning, never a block */
+.chip.drafted { flex-wrap: wrap; box-shadow: inset 3px 0 0 #D98A00; }
+.chip .dnote { flex-basis: 100%; font-size: 12px; font-weight: 600; color: #8A5300; }
+html[data-mode=dark] .chip .dnote { color: #F0C070; }
 /* May be overcommitted (roster.js overcommitted): the name is red and underlined. While suggestions are shown it pulses three
    times (about 4 seconds, then rests); reduced motion keeps the red and underline only. */
 .chip.over .nm { color: #B42318; font-weight: 800; text-decoration: underline wavy #B42318; text-underline-offset: 3px; }

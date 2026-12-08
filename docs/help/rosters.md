@@ -125,11 +125,31 @@ Also asked: Team leaders. Let the music leader roster the music team. Who roster
 Yes. On **Rosters → Teams**, each team has **Who rosters this team?** – **Office** (the default) or **Team leaders**. Tap **Add a leader** and pick a
 person who can sign in to Church & Trellis. If the team is still on **Office**, you are offered **Yes, team leaders**. A team leader then finds
 **Rosters** in their menu: their own team's roles by date, **Fill the gaps for me** for that team only, and a list of who could serve each
-place – **Free** (green), **Possible** (amber, because someone else is rostering them – it says who, with a **Message** button) or **Can't**
-(red, with the reason). Leaders see no phone numbers. They see other teams' drafts as names and dates only, marked as drafts. When their
+place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another team has them on a draft that day – it says
+who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other teams' drafts as names and dates
+only, marked as drafts (Children's ministry only after tapping **Show other teams' drafts**). When their
 part is done they tap **Mark my team ready**; the office publishes the month once every team is ready. A month you haven't started yet says
 **Not open yet**, and leaders can't change it. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
 their team's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
+
+## Why can't I see other teams' drafts on my team's roster?
+For: Children's ministry
+Also asked: Show other teams' drafts. Hide drafts. Other teams on my page. My page is crowded.
+
+To keep your page tidy, other teams' drafts are hidden when you open **Rosters** – a team you lead always shows its own. Tap **Show other teams'
+drafts** (the eye, above the services) to see them as names and dates, marked as drafts; tap it again to hide them. It is off again each time you
+open Rosters. Hiding a draft only tidies the page: the warning "is on a draft for…" still tells you when someone you are adding is already on
+another team's draft that day.
+
+## What does "is on a draft for…" mean beside a name?
+For: Roster coordinators, Administrators, Pastors, team leaders
+Also asked: Already on a draft. Someone else is rostering them. Warning when I add someone. Amber name. Double booked.
+
+Another team has put this person on a draft roster for the same day – at this service or another one. A draft has not been sent to anyone yet, so
+nobody has been asked and they have not said yes. In **Who could serve?** and **Add someone** the name is amber with a **Draft** tag and says
+which team (and the time, if it is a different service). It is a warning, not a block: you can still add them (in **Who could serve?** you can also tap
+**Message** to ask that team's leader first). Suggestions from **Fill the gaps for me** show the same note under a name. A turn someone has already been asked about, at the
+same service, still says they are already serving there.
 
 ## Can a team leader put someone on their team?
 For: Everyone

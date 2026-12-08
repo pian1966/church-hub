@@ -29,7 +29,7 @@
     { date: '2026-12-08', who: ['everyone'], app: 'serve', btn: ['Serve'], text: TX('Serve is new: see where you could help, and offer to join a team in two taps.') },
     { date: '2026-12-08', who: ['everyone'], app: 'me', text: TX('Me is simpler: a turn waiting for your answer is at the top – Yes, I can’t make it, or Yes to all for the month.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: someone taken off a published roster is now told they are no longer needed, whoever sent the first message.') },
-    { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: changes made after publishing are now kept until you choose Send updates or Keep quiet, even if you close the page.') },
+    { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: changes made after publishing are now kept until you choose Send updates or Don’t tell them, even if you close the page.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: make a month’s roster as a draft – nobody is told until you check it and publish.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Teams'], text: TX('Rosters: each team can now be rostered by its own leaders. Choose who under Rosters → Teams.') },
     { date: '2026-12-07', who: ['everyone'], app: 'me', text: TX('Can’t make it? You can now ask a person, ask the whole team, or just tell your leader.') },

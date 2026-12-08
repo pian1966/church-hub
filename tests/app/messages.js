@@ -255,7 +255,7 @@ module.exports = async function (ctx) {
   // Rosters → Change person: a turn given to the wrong person is changed in one go; the first person's message is taken
   // back if they haven't opened it, or they are told they're no longer needed if they have
   console.log('Changing who serves on the roster:');
-  const cs = seedDocs(), askTim = (read) => ({ kind: 'roster', groupId: '', audience: '', roster: 'ask', turns: ['kTim'], title: 'You’re on the roster', body: 'Door', fromId: 'p05', fromName: 'Sipho Dlamini',
+  const cs = seedDocs(), askTim = (read) => ({ kind: 'roster', groupId: '', audience: '', roster: 'ask', turns: ['kTim'], title: 'Can you serve?', body: 'Door', fromId: 'p05', fromName: 'Sipho Dlamini',
     to: ['p14'], deliveredBy: ['p05'], readBy: read ? ['p05', 'p14'] : ['p05'], createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-01T08:00:00.000Z' });
   cs['messages/askTim'] = askTim(false);
   s = await session('sipho.dlamini@example.com', cs); await s.go('rosters'); await s.page.waitForTimeout(300);

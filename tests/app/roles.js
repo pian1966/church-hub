@@ -514,7 +514,7 @@ module.exports = async function (ctx) {
   console.log('Member: an answer from the roster coordinator');
   const answered = seedDocs(); answered['serveOffers/soA'] = { personId: 'p14', positionId: 'door', kind: 'join', frequency: 'monthly', note: '', status: 'declined', reply: 'The door team is full until January' };
   s = await session('tim.jacobs@example.com', answered);
-  await s.go('home'); check((await s.text()).includes('The roster coordinator answered 1 of your serving offers'), 'Home tells them the roster coordinator answered');
+  await s.go('home'); check((await s.text()).includes('You have an answer to 1 of your offers to help'), 'Home tells them the church office answered');
   await s.go('me/serve'); t = await s.text(); check(t.includes('Not now') && t.includes('The door team is full until January'), 'they see the reply under the position');
   await s.page.click('[data-act="me:withdraw"][data-id="soA"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['serveOffers/soA'], 'OK clears the answer');

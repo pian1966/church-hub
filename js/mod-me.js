@@ -17,7 +17,7 @@
   function me() { return H.user(); }
   function pos(id) { return S.get('positions', id); }
   function team(id) { return S.get('teams', id); }
-  function posName(id) { var p = pos(id); return p ? p.name + ' · ' + ((team(p.teamId) || {}).name || '') : T('A position that has been removed'); }
+  function posName(id) { var p = pos(id); return p ? p.name + ' · ' + ((team(p.teamId) || {}).name || '') : T('A role that has been removed'); }
   function freqText(f) { return T(Serving.freqShort(f)); }
   function myOffers() { var u = me(); return u ? S.find('serveOffers', function (o) { return o.personId === u.id; }) : []; }
   function offerFor(positionId) { return myOffers().filter(function (o) { return o.positionId === positionId; })[0]; }
@@ -174,7 +174,7 @@
     var list = cardTurns(); if (!list.length) return '';
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
     return '<section class="panel answer-card svc-tint" style="' + RosterServices.svcStyle(s) + '"><h2>' + T('Can you serve?') + '</h2>' +
-      '<p class="answer-what"><b>' + esc(p ? p.name : T('A position that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) +
+      '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) +
       '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
         return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
@@ -208,7 +208,7 @@
     return '<section class="block soon"><h2>' + T('Coming up') + '</h2><div class="list">' + list.slice(0, 3).map(function (a) {
       var s = service(a.serviceId), d = LeaveCore.parse(s.date);
       return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-        '<span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A position that has been removed')) + '</b><small>' + esc(turnWhen(a)) + '</small>' + learnLine(a) + '</span>' +
+        '<span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A role that has been removed')) + '</b><small>' + esc(turnWhen(a)) + '</small>' + learnLine(a) + '</span>' +
         (RosterCore.isCancelled(s) ? '<span class="tag grey">' + T('Cancelled') + '</span>' : a.status === 'accepted' ? '<span class="tag ok">' + T('Accepted') + '</span>' : '<span class="tag warn">' + T('To answer') + '</span>') + '</div>';
     }).join('') + '</div>' + soonLinks() + '</section>';
   }
@@ -218,7 +218,7 @@
   function renderServe() {
     var turns = upcomingTurns(), sk = mySkills(), skillPos = sk.map(function (k) { return k.positionId; }), st = S.settings();
     var print = window.RosterHelpers && RosterHelpers.canPrint() ? '<button class="btn" data-act="rosters:print">' + T('Print or download the roster') + '</button>' : '';
-    var html = head(T('Serving'), T('Your turns, the positions you fill, and when you can serve.'), print, 'serve') + serveTop();
+    var html = head(T('Serving'), T('Your turns, where you serve, and when you can serve.'), print, 'serve') + serveTop();
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });
@@ -231,14 +231,14 @@
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
         return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-          '<span class="grow"><b>' + esc(p ? p.name : T('A position that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + learnLine(a) + '</span>' +
+          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + learnLine(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
             a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
-            '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('Said no')) + '</span>') +
+            '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>') +
           (RosterCore.isCancelled(s) ? (s.cancelReason ? '<small class="muted" style="flex-basis:100%">' + esc(s.cancelReason) + '</small>' : '') : swapBit(a) + (RH ? RH.crewCard(a) : '')) + '</div>';
       }).join('') + passed.map(function (x) {
         var sv = service(x.serviceId), p = pos(x.positionId);
-        return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Covered') + '</span></div>';
+        return '<div class="item svc-tint turn passed" style="' + RosterServices.svcStyle(sv) + '"><span class="grow"><b>' + esc(p ? p.name : '') + '</b><small>' + esc(H.fmt(sv.date, true)) + '</small><small class="me-offer">' + esc(RH.swapLine(x)) + '</small></span><span class="tag ok">' + T('Someone else is serving') + '</span></div>';
       }).join('') + '</div>' : '<p class="empty">' + esc(why) + '</p>') + '</section>';
     // Where I serve: every position names its services – never a blank that means "all". "Not now" is the note at the top.
     if (sk.length) html += '<section class="block"><h2>' + T('Where I serve') + '</h2><div class="list">' + sk.map(function (k) {
@@ -246,13 +246,13 @@
       if (o && o.status === 'declined') o = null;
       return '<div class="item my-pos"><span class="grow"><b>' + esc(pp.name) + '</b>' + (pp.tooltip ? ' ' + H.tip(pp.tooltip) : '') + (tm ? ' <span class="muted small">' + esc(tm.name) + '</span>' : '') +
         '<span class="svc-chips">' + (at.length ? at.map(chip).join('') : '<span class="tag grey">' + T('Not at any service at the moment') + '</span>') + '<span class="svc-note">' + esc(T(Serving.freqShort(k.frequency))) + '</span></span>' + offerLine(o) + '</span>' +
-        (o ? '<button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Withdraw') + '</button>' :
+        (o ? '<button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button>' :
           '<button class="btn small" data-act="me:change" data-p="' + esc(k.positionId) + '">' + T('Change') + '</button>') + '</div>';
     }).join('') + '</div></section>';
     // Offers to join a team that are still waiting
     var asked = myOffers().filter(function (o) { return o.status === 'waiting' && skillPos.indexOf(o.positionId) < 0; });
     if (asked.length) html += '<section class="block"><h2>' + T('Waiting for an answer') + '</h2><div class="list">' + asked.map(function (o) {
-      return '<div class="item"><span class="grow"><b>' + esc(posName(o.positionId)) + '</b>' + offerLine(o) + '</span><button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Withdraw') + '</button></div>';
+      return '<div class="item"><span class="grow"><b>' + esc(posName(o.positionId)) + '</b>' + offerLine(o) + '</span><button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>';
     }).join('') + '</div></section>';
     // When I can serve: days away and serving with family or friends, side by side
     html += availability();
@@ -283,7 +283,7 @@
   function offerLine(o) {
     if (!o) return '';
     var asked = o.kind === 'stop' ? T('You asked to stop serving here.') : o.frequency === 'break' ? T('You asked for a break here.') : o.kind === 'change' ? T('You asked to serve: {how}.', { how: freqText(o.frequency).toLowerCase() }) : T('You offered to help: {how}.', { how: freqText(o.frequency).toLowerCase() });
-    return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for the roster coordinator') + '</span></small>';
+    return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>';
   }
 
   /** The services this position runs at (all the church's regular services when it isn't narrowed down). */
@@ -306,9 +306,9 @@
       '<p class="hint">' + T('Add any days you’re unavailable under Days away. You won’t be asked or scheduled to serve then.') + '</p>' +
       (current.frequency !== 'break' ? '<label class="check"><input type="radio" name="mo-f" value="break"><span><b>' + T('I’d like a break for now') + '</b><br><span class="muted small">' + T('You stay on the team, but aren’t asked until you change this back.') + '</span></span></label>' : '') +
       '<label class="check"><input type="radio" name="mo-f" value="stop"><span><b>' + T('I’d like to stop serving here') + '</b></span></label></fieldset>' +
-      '<label class="field">' + T('Anything the roster coordinator should know?') + '<textarea id="mo-note" rows="2" maxlength="300" placeholder="' + T('e.g. busy with exams until June') + '"></textarea><small>' + T('Only the roster team sees it.') + '</small></label>' +
+      '<label class="field">' + T('Anything you’d like to add?') + '<textarea id="mo-note" rows="2" maxlength="300" placeholder="' + T('e.g. busy with exams until June') + '"></textarea><small>' + T('Only the church office sees it.') + '</small></label>' +
       '<p id="mo-err" class="note bad" hidden></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="me:send" data-p="' + esc(positionId) + '">' + T('Send to the roster coordinator') + '</button></div>', title);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="me:send" data-p="' + esc(positionId) + '">' + T('Send') + '</button></div>', title);
   }
 
   /* ---------- module ---------- */
@@ -330,7 +330,7 @@
     },
     todos: function (u) {
       var n = S.find('serveOffers', function (o) { return o.personId === u.id && o.status === 'declined'; }).length;
-      return n ? [{ text: TN('The roster coordinator answered {n} of your serving offers', 'The roster coordinator answered {n} of your serving offers', n), href: '#/me', tag: T('Me') }] : [];
+      return n ? [{ text: TN('You have an answer to {n} of your offers to help', 'You have an answer to {n} of your offers to help', n), href: '#/me', tag: T('Me') }] : [];
     },
     render: function (p) {
       if (p[0] === 'consent') return renderConsent();
@@ -370,7 +370,7 @@
         S.put('serveOffers', { personId: u.id, positionId: pid, kind: kind, frequency: kind === 'stop' ? '' : f.value, times: kind === 'stop' ? [] : times, note: document.getElementById('mo-note').value.trim().slice(0, 300), status: 'waiting' },
           (kind === 'stop' ? 'Asked to stop serving: ' : 'Asked to change how they serve: ') + posName(pid));
         H.closeModal(); H.render();
-        H.toast(T('Sent – the roster coordinator will be in touch'));
+        H.toast(T('Sent – the church office will be in touch'));
       },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); }
     }

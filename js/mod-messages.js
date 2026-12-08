@@ -124,7 +124,7 @@
     if (m.roster === 'joined') return T('Someone has joined your team');
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
-    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('You’re on the roster');
+    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('Can you serve?');
   }
   /** Someone joined an open role (turns: the skill, the position): its leader or the roster team can send the welcome. */
   function joinedPart(m) {
@@ -152,12 +152,12 @@
       var line = '<span class="grow"><b>' + esc(po.name) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>';
       if (team) return '<div class="item">' + line + '<span class="tag ' + (a.status === 'declined' ? 'grey' : 'ok') + '">' + esc(T(a.status === 'declined' ? 'Said no' : a.status === 'accepted' ? 'Accepted' : 'Waiting')) + '</span></div>';
       if (!u || a.personId !== u.id) return '';
-      var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('Can’t make it') + '</button><button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Accept') + '</button>'
+      var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button><button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button>'
         : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>';
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '';
-    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t replied yet. Please accept or say you can’t make it:') : T('You’ve been asked to serve. Please accept or say you can’t make it:');
+    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : T('Please answer Yes or I can’t make it for each one:');
     var why = team && S.get('declineNotes', m.id);   // the reason, if they gave one: only the people the message went to can read it
     return '<p class="msg-body">' + esc(lead) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' +
       (why && why.text ? '<p class="msg-body decline-why"><b>' + T('They wrote:') + '</b> ' + esc(why.text) + '</p>' : '') +

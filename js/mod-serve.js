@@ -21,7 +21,7 @@
   function chip(x) { return '<span class="svc-chip" style="' + RosterServices.themeStyle(Serving.themeOf(x)) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</span>'; }
   function askedFirst(c) {
     var who = leaders(c.team);
-    return who ? T('{name} will be asked first', { name: who }) : T('The roster coordinator will be asked first');
+    return who ? T('{name} will be asked first', { name: who }) : T('The church office will be asked first');
   }
 
   function cardHtml(c) {
@@ -32,7 +32,7 @@
       '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : c.special ? T('At special services') : T('You choose how often')) + '</p>' +
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
-      (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Withdraw') + '</button></div>'
+      (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
         : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Offer to join') : T('Ask to join')) + '</button>' +
           (c.open ? '' : '<small class="muted">' + esc(askedFirst(c)) + '</small>') + '</div>') + '</article>';
   }
@@ -93,7 +93,7 @@
     S.put('serveOffers', { personId: u.id, positionId: positionId, teamId: c.team.id, kind: 'join', frequency: f, times: times, note: '', status: 'waiting' }, 'Offered to serve: ' + role);
     var who = leaders(c.team);
     H.closeModal(); H.render();
-    H.toast(who ? T('Sent to {name}', { name: who }) : T('Sent – the roster coordinator will be in touch'));
+    H.toast(who ? T('Sent to {name}', { name: who }) : T('Sent – the church office will be in touch'));
   }
 
   H.register({

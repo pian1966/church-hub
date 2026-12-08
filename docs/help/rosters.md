@@ -8,7 +8,7 @@ are kept together, people who are away are skipped, turns are shared fairly, and
 For: Everyone
 Also asked: Confirm my duty. Say no to a roster. Reply to the roster.
 
-When you're put on the roster you get a message in **Messages** – tap **Accept** or **Can't make it** right there, or answer at the top of **Me**. You can
+When you're put on the roster you get a message in **Messages** – tap **Yes** or **I can't make it** right there, or answer at the top of **Me**. You can
 also reply on **Me → Serving** (or **Rosters → My serving**). Turns waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, a short sheet opens with three choices: **Ask a person** (someone on your team who is free
 that day), **Ask the whole team** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
@@ -83,7 +83,7 @@ you can reach them by email, WhatsApp or SMS yourself. Their days away then coun
 For: Roster coordinators, Administrators
 Also asked: Declined a turn. Cover for a turn. Someone asked to swap. Take my place.
 
-When someone taps **Can't make it**, you and the team's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
+When someone taps **I can't make it**, you and the team's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
 They may first ask one teammate who is free that day, or the whole team, to take their place: if someone says **Yes, I'll do it**,
 the turn becomes theirs (already accepted) and the roster team is told, so there is nothing for you to do. If they say
 **Sorry, I can't**, or nobody is asked, the turn shows as **Can't make it** and you can put someone else on it (**Change person**).
@@ -103,10 +103,10 @@ happy. **Publish** then sends each person one message about all their turns.
 
 ## Someone changed the roster after it was published. Who is told?
 For: Roster coordinators, Administrators
-Also asked: Send updates. Keep quiet. Late changes. Don't tell people about a small change.
+Also asked: Send updates. Don’t tell them. Keep quiet. Late changes. Don't tell people about a small change.
 
 After a month is published, changes wait instead of going out at once. A bar above the roster says **{n} changes since publishing** and lists exactly
-who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Keep quiet** to tell nobody. Nothing is sent until you
+who will hear what, with the month's name. Tap **Send updates** to tell only those people, or **Don’t tell them** to tell nobody. Nothing is sent until you
 choose. The waiting changes are kept on the phone or computer you made them on, so you can close the page and come back later: they are at the top of
 **Rosters** until you choose. They are not on your other devices. Signing out forgets them (you are warned first), and on a **shared or public
 computer** they are lost if you close the page. A change for a day that has passed drops off the list.

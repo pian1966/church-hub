@@ -3,7 +3,7 @@
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
     ["{name} will be asked first", "{name} word eerste gevra", "Kuzobuzwa u-{name} kuqala", "Kuza kubuzwa u-{name} kuqala"],
-    ["The roster coordinator will be asked first", "Die roosterkoördineerder word eerste gevra", "Kuzobuzwa umxhumanisi wohlelo kuqala", "Kuza kubuzwa umlungelelanisi woludwe kuqala"],
+    ["The church office will be asked first", "Die kerkkantoor word eerste gevra", "Kuzobuzwa ihhovisi lebandla kuqala", "Kuza kubuzwa i-ofisi yecawa kuqala"],
     ["On communion Sundays", "Op nagmaalsondae", "NgamaSonto esidlo seNkosi", "NgeeCawa zomthendeleko"],
     ["At special services", "By spesiale dienste", "Ezinkonzweni ezikhethekile", "Kwiinkonzo ezikhethekileyo"],
     ["You choose how often", "Jy kies hoe gereeld", "Nguwe okhetha ukuthi kangaki", "Nguwe okhetha ukuba kangaphi"],

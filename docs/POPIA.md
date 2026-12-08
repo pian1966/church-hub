@@ -601,7 +601,7 @@ This document describes POPIA; churches elsewhere should check the same points a
   messages, leave requests, event sign-ups, a person's own details); they are kept in the browser's storage for that sign-in only,
   sent box by box when back online (a box someone else changed meanwhile is never overwritten without the person choosing), checked
   by the same database rules, and wiped at sign-out. Roster changes made after publishing that nobody has been told about yet (from
-  0.139.1: record ids only, no names) are kept the same way, until Send updates or Keep quiet. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
+  0.139.1: record ids only, no names) are kept the same way, until Send updates or Don’t tell them. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
   further. Remind people to sign out on shared computers (a copy left by another Church & Trellis tab still open is wiped at the next
   sign-in). Viewing sensitive information offline is still audit-logged: the entry is sent when the device is next online
   (it is lost if they sign out before that).

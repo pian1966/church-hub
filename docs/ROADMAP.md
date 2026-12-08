@@ -136,6 +136,14 @@ The detailed items below stay as the long list; tick them off as each phase land
 - ⬜ Before a second church: what waits on a device (`church_hub_late:`, `church_hub_waiting:`) is kept per sign-in, not per church. Someone using two churches with
   one email address on one device could see one church's waiting changes in the other. Add the church's project id to both keys.
 
+**Found 8 Dec 2026 while building who may set service dates:**
+- ⬜ **One "Church secretary" setting** (Opus, rules): today the secretary is whoever is a Roster coordinator or is listed under Settings -> Church Services ->
+  "Who hears about roster replies" (`settings.rosterExtra`), and some jobs are chosen by name elsewhere (Petty cash Keepers, Event organisers, Community board
+  and Marketplace Keepers). Appointing a new secretary means changing each place by hand, and forgetting one leaves the old secretary with the rights (or
+  the new one without them). Add one place where an Administrator picks the secretary's name; the rights (`rosters.dates`, hearing about replies, and the
+  named jobs the church chooses to tie to it) move with the name. Needs `Access`, `firestore.rules`, `plan()`, `tests/fake-firebase.js` and both rules tests
+  changed together; Settings screens and the words are Sonnet's.
+
 From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
 what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and
 part-day away dates, 4 Serve page and onboarding, 5 team leaders, 6 Who's serving today.

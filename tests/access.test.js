@@ -102,8 +102,7 @@ ok(A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.optIn
 console.log('Every part registered in the app is a known part');
 const modSrc = fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => /^mod-.*\.js$/.test(f)).map(f => read('js/' + f)).join('\n');
 const registered = new Set([...modSrc.matchAll(/register\(\s*(?:\w+\s*=\s*)?\{\s*id:\s*'(\w+)'/g)].map(m => m[1]));
-const NEXT = ['serve'].filter(id => !registered.has(id));   // the Serve page: js/mod-serve.js is built next (rostering-phase1-me-serve-sonnet.md)
-ok(A.PARTS.every(p => p.soon || registered.has(p.id) || NEXT.includes(p.id)), 'each part in js/access.js has its module (js/mod-*.js), except a placeholder');
+ok(A.PARTS.every(p => p.soon || registered.has(p.id)), 'each part in js/access.js has its module (js/mod-*.js), except a placeholder');
 ok(A.APPS.every(a => registered.has(a[0])), 'each app in Settings → Apps has its module');
 for (const id of ['board', 'market']) ok(/perm: '\w+\.view'/.test(read('js/mod-' + id + '.js')) && /roles: \[\]/.test(read('js/mod-' + id + '.js')), id + ': opened only by its permission');
 

@@ -8,7 +8,7 @@ are kept together, people who are away are skipped, turns are shared fairly, and
 For: Everyone
 Also asked: Confirm my duty. Say no to a roster. Reply to the roster.
 
-When you're put on the roster you get a message in **Messages** – tap **Accept** or **Can't make it** right there. You can
+When you're put on the roster you get a message in **Messages** – tap **Accept** or **Can't make it** right there, or answer at the top of **Me**. You can
 also reply on **Me → Serving** (or **Rosters → My serving**). Turns waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, a short sheet opens with three choices: **Ask a person** (someone on your team who is free
 that day), **Ask the whole team** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
@@ -196,9 +196,9 @@ and at which services. Staff can also do this from the person's page with **Edit
 For: Roster coordinators, Administrators
 Also asked: Volunteer requests. Someone wants to join the team. Offers to serve.
 
-At the top of **Rosters → Teams** under **Offers to serve** (also on your Home **To do** list). Tap **Yes** to put them on
-the team (or change how they serve), or **Not now** with a short reply they will see (e.g. *The team is full for now –
-we'll ask you in the new year*).
+At the top of **Rosters → Teams** under **Offers to serve** (also on your Home **To do** list); a team leader sees their own team's
+on that team's roster. Tap **Yes** to put them on the team (or change how they serve) – someone new gets a welcome message – or
+**Not now** with a short reply they get as a message (e.g. *The team is full for now – we'll ask you in the new year*).
 
 ## How does Church & Trellis choose who goes on the roster? Why wasn't I picked?
 For: Everyone
@@ -212,7 +212,7 @@ Nothing is random. When **Fill the gaps for me** suggests people, it:
 - asks for the **Communion positions** only on services that have **Holy Communion**.
 
 Every suggestion has a reason – tap or hover over it to read it. A coordinator can always change a suggestion by hand.
-If you are never asked, you may not be in a team yet: on **Me → Serving** you can offer to serve, or tell a roster coordinator.
+If you are never asked, you may not be in a team yet: open **Serve** to offer to help, or tell a roster coordinator.
 If you are asked too often, you can serve less often on **Me → Serving** (see **How do I serve more or less often?**).
 
 ## How do I keep people together, or apart?

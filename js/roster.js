@@ -442,7 +442,7 @@ var RosterCore = (function () {
 
   /**
    * Who is serving at each service, for the volunteers there (Me → Serving, "Who's serving with you"): names and positions only.
-   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId) }] } }, leaving out anyone who said no
+   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId), t (learning) }] } }, leaving out anyone who said no
    * and every draft turn (volunteers read these records, and they never see drafts).
    * shortName(person) → e.g. "Thandi M." (the app decides how names are shown).
    */
@@ -453,7 +453,9 @@ var RosterCore = (function () {
       var p = people[a.personId]; if (!p) return;
       var c = out[a.serviceId] = out[a.serviceId] || { people: [], list: [] };
       if (c.people.indexOf(a.personId) < 0) c.people.push(a.personId);
-      c.list.push({ id: a.personId, n: shortName ? shortName(p) : fullName(p), p: a.positionId });
+      var item = { id: a.personId, n: shortName ? shortName(p) : fullName(p), p: a.positionId };
+      if (a.trainee) item.t = true;
+      c.list.push(item);
     });
     Object.keys(out).forEach(function (k) { out[k].people.sort(); out[k].list.sort(function (x, y) { return x.p < y.p ? -1 : x.p > y.p ? 1 : x.n < y.n ? -1 : x.n > y.n ? 1 : 0; }); });
     return out;

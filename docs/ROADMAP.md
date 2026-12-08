@@ -101,14 +101,6 @@ Members see their own family (and give consent for their children), smart lists 
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).
-- ⬜ **Fix: a basic attendee should not see "Leave"** (reported 5 Dec 2026): a basic attendee currently sees a "Leave" option, and should not. Check first which roles see "Leave" and where it is shown.
-- ⬜ **Serving on Me and Church Family and serving** (noted 5 Dec 2026): today all the serving options appear under Me, and none under Church Family and serving. Change it so that:
-  - Me shows only the person's serving status (what they serve in and when), with a link that opens the serving options under Church Family and serving;
-  - Church Family and serving holds the options to change serving; volunteers are told they can change when, where and how they serve;
-  - a church member or partner who does not serve yet is encouraged to sign up to serve;
-  - a **Volunteer** chip under Me is shown where it applies (what counts as applying is not decided yet, for example someone on a serving team or with an accepted offer to serve) and opens the Serving tab when clicked.
-  Check first how the Me and Church Family and serving screens are built.
-- ⬜ **Tell someone when their offer to serve is declined** (noted 5 Dec 2026): the person who offered is told how, so they are not left waiting – an in-app message, an email, or both (not decided). Open: whether a reason is given, who else is told (for example the team leader), and whether they are offered another team. Check first how an offer to serve is recorded and which notices the app already sends.
 - ⬜ Church: Rosters → Services – check each service's look, mood and positions (Teens/Children/Creche are 8am only, as in Elvanto); rename "Operational" to Service Leading if it was added before 0.29.0 (teams can't be renamed yet)
 - ⬜ Decide: rename "Extra Slot" (e.g. Special Items, or Communion on its own and Features for Interview, Missions, Doctrine)
 - ⬜ Later: rename a team, and rename a special service
@@ -123,7 +115,7 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
 (`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release.
 **Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
 Still to do before it ships: Fable's one read of the whole rules change; the leader's roster, green-light and decline screens want a try with real leaders on a phone.
-- ⬜ A **Serve** page (Offer to join for open roles, Ask to join for roles needing approval; child-protection check wording) and a simpler Me page
+- ⬜ Before release: show Me and Serve to three volunteers ("How would you say you can't come?", "How would you offer to help with tea?")
 - ⬜ Service dates are set under Rosters by Roster coordinators, the church secretary and Pastors only (Administrators too): `docs/architecture/handover/rostering-dates-opus.md`.
   Rules and `Hub.can('rosters.dates')` built (0.139.2); the **Service dates** tab is next (Sonnet)
 - ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)

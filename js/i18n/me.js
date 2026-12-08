@@ -2,6 +2,19 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["You’re learning with {name}.", "Jy leer saam met {name}.", "Ufunda no-{name}.", "Ufunda no-{name}."],
+    ["You’re learning this role.", "Jy leer hierdie rol.", "Usafunda lesi sikhundla.", "Usafunda esi sikhundla."],
+    ["Can you serve?", "Kan jy dien?", "Ungakwazi ukukhonza?", "Ungakwazi ukukhonza?"],
+    ["Also waiting in {month}", "Wag ook in {month}", "Okunye okulindile ngo-{month}", "Okunye okulindileyo ngo-{month}"],
+    ["Yes to all in {month}", "Ja vir almal in {month}", "Yebo kukho konke ngo-{month}", "Ewe kuzo zonke ngo-{month}"],
+    ["Not now: {role}", "Nie nou nie: {role}", "Hhayi manje: {role}", "Hayi ngoku: {role}"],
+    ["Reply: “{text}”", "Antwoord: “{text}”", "Impendulo: “{text}”", "Impendulo: “{text}”"],
+    ["Thank you for offering. There isn’t a place there just now.", "Dankie dat jy aangebied het. Daar is nie nou ’n plek nie.", "Siyabonga ngokuzinikela. Ayikho indawo okwamanje.", "Enkosi ngokuzinikela. Akukho ndawo okwangoku."],
+    ["All my serving", "Al my diens", "Konke ukukhonza kwami", "Konke ukukhonza kwam"],
+    ["To answer", "Om te antwoord", "Okufanele kuphendulwe", "Ekufuneka iphendulwe"],
+    ["You’re not on a serving team yet.", "Jy is nog nie in ’n diensspan nie.", "Awukabi sethimbeni lokukhonza.", "Awukabikho kwiqela lokukhonza."],
+    ["Would you like to help somewhere new?", "Wil jy op ’n nuwe plek help?", "Ungathanda ukusiza endaweni entsha?", "Ungathanda ukunceda kwindawo entsha?"],
+    ["See where you could help", "Kyk waar jy kan help", "Bona lapho ungasiza khona", "Bona apho unganceda khona"],
     ["Your turns, the positions you fill, and when you can serve.", "Jou beurte, die posisies wat jy vul, en wanneer jy kan dien.", "Amathuba akho, izikhundla ozigcwalisayo, nokuthi ungakhonza nini.", "Amathuba akho, izikhundla ozizalisayo, nokuba ungakhonza nini."],
     ["You’re a backup, so you’ll only be asked when someone is needed.", "Jy is ’n rugsteun, so jy sal net gevra word wanneer iemand nodig is.", "Ungumsekeli, ngakho uzocelwa kuphela uma kudingeka umuntu.", "Ungumxhasi, ngoko uya kucelwa kuphela xa kufuneka umntu."],
     ["{n} to answer", "{n} om te beantwoord", "{n} okufanele uziphendule", "{n} ekufuneka uziphendule"],

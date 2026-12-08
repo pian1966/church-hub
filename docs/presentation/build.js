@@ -291,7 +291,7 @@ async function icon(Comp, color, px = 256) {
       { text: 'See who’s serving with you that Sunday', options: { bullet: true } }
     ], { x: 0.6, y: 2.5, w: 4.8, h: 3.5, fontSize: 17, color: HEX.ink, paraSpaceAfter: 12 });
   }
-  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept. If they can’t make it, a short sheet lets them ask one person who is free that day, ask the whole team (the first yes takes the turn), or just tell their leader – and the leader and roster team hear about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied.');
+  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, a short sheet lets them ask one person who is free that day, ask the whole team (the first yes takes the turn), or just tell their leader – and the leader and roster team hear about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join.');
 
   // ========== 13. Members help themselves ==========
   s = content('What it does', 'Members help themselves', true);

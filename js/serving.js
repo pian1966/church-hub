@@ -343,10 +343,23 @@ var Serving = (function () {
   }
 
 
-  /* ---------- volunteering in plain words (Me → Serving, Rosters → Teams) ---------- */
-  /** How often someone serves, in a few words for lists: weekly = "Any week" (whenever needed), emergency = "Backup only". */
-  var FREQ_SHORT = { weekly: TX('Any week'), monthly: TX('Once a month'), quarterly: TX('Once a quarter'), emergency: TX('Backup only'), 'break': TX('Taking a break'), fortnightly: TX('Every 2 weeks'), occasional: TX('Now and then') };
-  function freqShort(f) { return FREQ_SHORT[f] || FREQ_SHORT.fortnightly; }
+  /* ---------- volunteering in plain words (Me, Rosters → Teams, People → Edit volunteering, Serve) ---------- */
+  /** How often someone serves: the one list every screen offers (none keeps its own). [saved value, words] */
+  var FREQUENCIES = [['weekly', TX('Weekly')], ['fortnightly', TX('Every 2 weeks')], ['monthly', TX('Monthly')], ['quarterly', TX('Quarterly')], ['emergency', TX('Emergency only')]];
+  /** The church's usual answer, filled in on every screen until the person chooses another (the Elvanto import uses it too). */
+  var USUAL_FREQ = 'fortnightly';
+  /** Values saved by earlier versions: still shown in words, and kept until someone chooses another. */
+  var OLD_FREQ = { occasional: TX('Now and then'), 'break': TX('Taking a break') };
+  /** Any saved value in words. A missing or unknown one is "Every 2 weeks", which is how auto-fill treats it. */
+  function freqShort(f) {
+    var x = FREQUENCIES.filter(function (y) { return y[0] === f; })[0];
+    return x ? x[1] : OLD_FREQ[f] || FREQUENCIES[1][1];
+  }
+  /** The choices for a screen: the list, plus the saved value first when it isn't on it (so saving doesn't change it by accident). */
+  function freqChoices(current) {
+    var on = !current || FREQUENCIES.some(function (y) { return y[0] === current; });
+    return on ? FREQUENCIES.slice() : [[current, freqShort(current)]].concat(FREQUENCIES);
+  }
   /** The kind of volunteer, for counting: 'weekly', 'monthly' (once a month or less), 'backup' (emergency only) or 'resting' (taking a break). */
   function freqKind(f) { return f === 'emergency' ? 'backup' : f === 'break' ? 'resting' : f === 'monthly' || f === 'occasional' || f === 'quarterly' ? 'monthly' : 'weekly'; }
   /** The services a position is needed at – always a real list (an empty `times` means every Sunday service). */
@@ -368,7 +381,49 @@ var Serving = (function () {
     return out;
   }
 
-  return { freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, servesAt: servesAt, fillCount: fillCount,
+  /* ---------- the Serve page: a card per role (docs/ROSTERING-PLAN.md "Me and Serve") ---------- */
+  /** The word kept in a role's `requirements` for the check that comes first. */
+  var CHECK = 'child-protection';
+  /** Open: offering puts the person on the team at once. Anything else (also a role nobody has set) asks first. */
+  function isOpenRole(pos) { return !!pos && pos.signup === 'open'; }
+  function needsCheck(pos) { return !!pos && (pos.requirements || []).indexOf(CHECK) >= 0; }
+  /** A role's requirements after ticking or unticking the child-protection check (anything else on the list stays). */
+  function withCheck(pos, on) { var r = ((pos && pos.requirements) || []).filter(function (x) { return x !== CHECK; }); return on ? r.concat([CHECK]) : r; }
+  /** A role open to all can't also need a check first: it asks first instead. */
+  function joinMode(pos) { return isOpenRole(pos) && !needsCheck(pos) ? 'open' : 'approval'; }
+  /**
+   * The Serve page's cards, in the church's team order: one per role that is used at some service and that I'm not already in.
+   * d = { teams, positions, skills (mine), offers (mine), settings }
+   * → [{ pos, team, slots, open, check, communion, special, asked (my waiting or answered offer, or null) }]
+   */
+  function serveCards(d) {
+    var out = [];
+    orderTeams(d.teams).forEach(function (t) {
+      (d.positions || []).filter(function (p) { return p.teamId === t.id; }).forEach(function (p) {
+        var at = positionSlots(p, d.settings);
+        if (!at.length || (d.skills || []).some(function (k) { return k.positionId === p.id; })) return;
+        out.push({ pos: p, team: t, slots: at, open: joinMode(p) === 'open', check: needsCheck(p), communion: isCommunion(p),
+          special: at.every(function (x) { return x.special; }), asked: (d.offers || []).filter(function (o) { return o.positionId === p.id; })[0] || null });
+      });
+    });
+    return out;
+  }
+  /** The services an answer means: [] when it is all of the role's services (as skills and offers keep it). */
+  function timesFor(chosen, slotsOfRole) { return !chosen || (slotsOfRole || []).length < 2 ? [] : [chosen]; }
+
+  /* ---------- after joining a team: a welcome with three things to do ---------- */
+  var WELCOME = [TX('Add any days you’re away.'), TX('Answer your turns with Yes or I can’t make it.'), TX('Ask your team leader what to expect on your first Sunday.')];
+  /** Who a trainee is learning with: someone else in the same role at the same service who isn't learning.
+   *  turn = their own; others = [{ personId, positionId, trainee }] at that service → a person id, or ''. */
+  function learningWith(turn, others) {
+    if (!turn || !turn.trainee) return '';
+    var x = (others || []).filter(function (a) { return a.positionId === turn.positionId && a.personId !== turn.personId && !a.trainee && a.status !== 'declined'; })[0];
+    return x ? x.personId : '';
+  }
+
+  return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
+    serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
+    freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
     runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition,

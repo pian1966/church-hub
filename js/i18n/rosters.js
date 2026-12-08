@@ -2,6 +2,19 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["How people join", "Hoe mense aansluit", "Indlela abantu abajoyina ngayo", "Indlela abantu abajoyina ngayo"],
+    ["How people join…", "Hoe mense aansluit…", "Indlela abantu abajoyina ngayo…", "Indlela abantu abajoyina ngayo…"],
+    ["They ask first", "Hulle vra eers", "Bayacela kuqala", "Bayacela kuqala"],
+    ["The team leader or roster coordinator says yes or not now.", "Die spanleier of roosterkoördineerder sê ja of nie nou nie.", "Umholi wethimba noma umxhumanisi wohlelo uthi yebo noma hhayi manje.", "Inkokeli yeqela okanye umlungelelanisi woludwe uthi ewe okanye hayi ngoku."],
+    ["Anyone can join", "Enigiemand kan aansluit", "Noma ubani angajoyina", "Nabani na unokujoyina"],
+    ["They go onto the team at once, and the leader is told.", "Hulle kom dadelik in die span, en die leier word laat weet.", "Bangena ethimbeni ngaso leso sikhathi, bese umholi eyaziswa.", "Bangena eqeleni kwangoko, inkokeli yaziswe."],
+    ["Needs a child-protection check first", "Benodig eers ’n kinderbeskermingskontrole", "Kudingeka kuqale ukuhlolwa kokuvikelwa kwezingane", "Kufuneka kuqale uhlolo lokhuseleko lwabantwana"],
+    ["People always have to ask for this role.", "Mense moet altyd vir hierdie rol vra.", "Abantu kufanele basicele njalo lesi sikhundla.", "Abantu kufuneka basicele rhoqo esi sikhundla."],
+    ["Welcome to {role}! Three things to do:", "Welkom by {role}! Drie dinge om te doen:", "Siyakwamukela ku-{role}! Izinto ezintathu okufanele uzenze:", "Wamkelekile ku-{role}! Izinto ezintathu omawuzenze:"],
+    ["Welcome sent", "Welkom gestuur", "Ukwamukelwa kuthunyelwe", "Ulwamkelo luthunyelwe"],
+    ["Send a welcome", "Stuur ’n welkom", "Thumela ukwamukela", "Thumela ulwamkelo"],
+    ["About your offer to serve", "Oor jou aanbod om te dien", "Mayelana nokuzinikela kwakho ukukhonza", "Malunga nokuzinikela kwakho ukukhonza"],
+    ["Thank you for what you asked about {role}. The answer is: not now.", "Dankie vir wat jy oor {role} gevra het. Die antwoord is: nie nou nie.", "Siyabonga ngobukucelile mayelana ne-{role}. Impendulo ithi: hhayi manje.", "Enkosi ngento oyicelileyo malunga ne-{role}. Impendulo ithi: hayi ngoku."],
     ["{n} other person serving with you", "{n} ander persoon dien saam met jou", "Omunye umuntu ongu-{n} okhonza nawe", "Omnye umntu o-{n} okhonza nawe"],
     ["{n} others serving with you", "{n} ander dien saam met jou", "Abanye abangu-{n} abakhonza nawe", "Abanye aba-{n} abakhonza nawe"],
     ["your team", "jou span", "ithimba lakho", "iqela lakho"],
@@ -243,7 +256,7 @@ I18n.rows([
     ['now {how}', 'nou {how}', 'manje {how}', 'ngoku {how}'],
     ['offers to help on {where}', 'bied aan om te help by {where}', 'uzinikela ukusiza ku-{where}', 'uzinikela ukunceda ku-{where}'],
     ['Offers to serve', 'Aanbiedinge om te dien', 'Abazinikela ukukhonza', 'Abazinikela ukukhonza'],
-    ['People asked from their own “Me” page. Yes updates the team straight away; Not now sends them a short reply.', 'Mense het vanaf hul eie “Ek”-blad gevra. Ja werk die span dadelik by; Nie nou nie stuur vir hulle ’n kort antwoord.', 'Abantu bacele besekhasini labo elithi “Mina”. Yebo libuyekeza ithimba ngokushesha; Hhayi manje libathumelela impendulo emfushane.', 'Abantu bacele kwiphepha labo elithi “Mna”. Ewe ihlaziya iqela kwangoko; Hayi ngoku ibathumelela impendulo emfutshane.'],
+    ["People asked from Serve or their own Me page. Yes updates the team straight away; Not now sends them a short reply.", "Mense het via Dien of hul eie Ek-bladsy gevra. Ja werk die span dadelik by; Nie nou nie stuur vir hulle ’n kort antwoord.", "Abantu bacele besekhasini elithi Ukukhonza noma elabo elithi Mina. Yebo ibuyekeza ithimba khona manjalo; Hhayi manje ibathumelela impendulo emfushane.", "Abantu bacele kwiphepha elithi Ukukhonza okanye elabo elithi Mna. Ewe ihlaziya iqela kwangoko; Hayi ngoku ibathumelela impendulo emfutshane."],
     ['Keep people apart', 'Hou mense apart', 'Hlukanisa abantu', 'Hlula abantu'],
     ['They will never be rostered at the same service.', 'Hulle sal nooit by dieselfde diens op die rooster wees nie.', 'Ngeke babekwe ohlelweni enkonzweni efanayo.', 'Abasoze babekwe kuludwe kwinkonzo enye.'],
     ['e.g. Megan & David (baby at home)', 'bv. Megan & David (baba by die huis)', 'isb. uMegan noDavid (ingane isekhaya)', 'umz. uMegan noDavid (usana lusekhaya)'],

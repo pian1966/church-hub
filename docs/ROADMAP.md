@@ -143,6 +143,8 @@ The detailed items below stay as the long list; tick them off as each phase land
   the new one without them). Add one place where an Administrator picks the secretary's name; the rights (`rosters.dates`, hearing about replies, and the
   named jobs the church chooses to tie to it) move with the name. Needs `Access`, `firestore.rules`, `plan()`, `tests/fake-firebase.js` and both rules tests
   changed together; Settings screens and the words are Sonnet's.
+- ⬜ "Let the people serving know" (`dayNote`) is refused for a church secretary who is the **fourth person on one shared sign-in** (GitHub's real rules test, 8 Dec 2026:
+  Firestore's 1000 steps). Service dates work for her. Make the roster message check cheaper (Opus, rules), then put her back in the test (`desk` in `tests/rules-rostering.mjs`).
 
 From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
 what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and

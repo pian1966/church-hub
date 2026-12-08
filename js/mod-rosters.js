@@ -1477,7 +1477,8 @@
     if (!n && !state.others) return '';
     var tip = state.others ? T('Tap to hide other teams’ drafts again.') : T('Other teams’ drafts are hidden to keep this page tidy. Tap to show them.');
     return '<div class="pchips" role="group" aria-label="' + esc(T('Show other teams’ drafts')) + '"><button type="button" class="pchip' + (state.others ? ' on' : '') + '" id="ro-others" data-act="rosters:otherdrafts" aria-pressed="' + !!state.others +
-      '" title="' + esc(tip) + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (state.others ? EYE : EYE_OFF) + '"/></svg>' + T('Show other teams’ drafts') + '</button></div>';
+      '" title="' + esc(tip) + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (state.others ? EYE : EYE_OFF) + '"/></svg>' + T('Show other teams’ drafts') + '</button></div>' +
+      '<p class="muted small" id="ro-others-tip" style="margin:-6px 0 12px">' + esc(tip) + '</p>';   // phones never show a tooltip, so the sentence is printed too
   }
   /** Who could fill a place: green (free), amber (possible – someone else is rostering them), red (can't, and why). */
   function leaderCandDialog(t, sid, pid) {

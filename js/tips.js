@@ -17,8 +17,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.139';
+  var NEWS_FOR = '0.140';
   var NEWS = [
+    { date: '2026-12-08', who: ['everyone'], app: 'serve', btn: ['Serve'], text: TX('Serve is new: see where you could help, and offer to join a team in two taps.') },
+    { date: '2026-12-08', who: ['everyone'], app: 'me', text: TX('Me is simpler: a turn waiting for your answer is at the top – Yes, I can’t make it, or Yes to all for the month.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: someone taken off a published roster is now told they are no longer needed, whoever sent the first message.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: changes made after publishing are now kept until you choose Send updates or Keep quiet, even if you close the page.') },
     { date: '2026-12-07', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: make a month’s roster as a draft – nobody is told until you check it and publish.') },
@@ -196,6 +198,7 @@
 
   var TIPS = [
     // Everyone
+    { id: 'serve-join', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Would you like to help? Open Serve to see each role and who leads it – you can learn alongside someone.') },
     { id: 'roster-draft', btn: ['Check and publish'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters', text: TX('Making next month’s roster? Start it as a draft: nobody is asked until you tap Check and publish.') },
     { id: 'petty-cash', btn: ['Petty cash'], who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', href: '#/petty', text: TX('Took cash for a spend? Record it at once as “I have the cash – slip to follow”, then add the photo of the slip when you have it.') },
     { id: 'help-ask', btn: ['Help'], who: ['everyone'], app: 'help', href: '#/help', text: TX('Not sure how to do something? Open Help, type or say your question, and get an answer written for you.') },

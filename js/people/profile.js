@@ -293,7 +293,7 @@
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
     var gr = S.find('groups', function (g) { return g.memberIds.indexOf(p.id) >= 0; });
-    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(k.frequency) : '')); });
+    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(Serving.freqShort(k.frequency)) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteer() && !me) return '';
     return '<section class="panel"><h2>' + T('Volunteering') + '</h2><dl class="kv">' +
@@ -321,7 +321,7 @@
               return '<label class="check" style="margin:2px 0"><input type="checkbox" class="vol-p" value="' + x.id + '"' + (mine[x.id] ? ' checked' : '') + '><span>' + esc(x.name) + only + '</span></label>';
             }).join('') + '</div></fieldset>';
         }).join('') +
-        '<label class="field" style="margin-top:8px">' + T('How often (for new positions)') + '<select id="vol-freq"><option value="weekly">' + T('weekly') + '</option><option value="fortnightly" selected>' + T('fortnightly') + '</option><option value="monthly">' + T('monthly') + '</option><option value="occasional">' + T('occasional') + '</option></select></label></div>' +
+        '<label class="field" style="margin-top:8px">' + T('How often (for new positions)') + '<select id="vol-freq">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + esc(T(f[1])) + '</option>'; }).join('') + '</select></label></div>' +
       '<p id="vol-err" class="note bad" hidden></p>';
     // Saved as you go (data-autoscope + the hidden data-autosave button, like Edit details); Done saves what is waiting and closes
     H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.') + (teams.length ? ' ' + T('Changes are saved as you go.') : '')) +
@@ -342,7 +342,7 @@
     if (missing) { err.textContent = missing; err.className = 'note ' + (quiet ? 'warn' : 'bad'); err.hidden = false; return; }
     err.hidden = true;
     if (!yes) want = [];
-    var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : 'fortnightly';
+    var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : Serving.USUAL_FREQ;
     var allTimes = times.length === slotIds().length ? [] : times;   // every service: no restriction
     var sig = function (a) { return a.map(function (k) { return k.positionId + ':' + (k.times || []).join('+'); }).sort().join('|'); };
     var before = sig(sk);

@@ -4,7 +4,6 @@
   var H = Hub, esc = H.esc, S = Store, R = RosterCore, T = I18n.t, TN = I18n.tn;
   var state = { start: 0, preview: null, lpreview: null, lt: '', lm: '', gapsOpen: false, hidden: [], cols: 6, view: 'fit' };   // hidden: services (8am, 5pm…) hidden from the roster for now, with the eye; cols: how many side by side; view: 'fit' (as many as fit the screen), 'n' (cols), 'month' or 'quarter'
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
-  var FREQ = [['weekly', TX('Whenever necessary (could be every week)')], ['monthly', TX('Once a month')], ['quarterly', TX('Once a quarter (every 3 months or so)')], ['emergency', TX('Only now and then in emergencies')]];
 
   function manager() { return H.can('rosters.manage') || H.can('*'); }
   /** Who may write a position's tooltip: Administrators, the Rector and every Pastor (assistant ministers), as well as roster managers */
@@ -740,7 +739,7 @@
       html += '<tr><th scope="row">' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '<small>' + neededLabel(p, svcs) + '</small></th>' + svcs.map(function (s) {
         if (R.isCancelled(s)) return cxCell(s);
         var here = all.filter(function (a) { return a.serviceId === s.id && a.positionId === p.id; });
-        var live = here.filter(function (a) { return a.status !== 'declined'; }).length;
+        var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length;   // a trainee never fills a place
         var cells = here.map(function (a) {
           var who = person(a.personId), isAway = R.awayReason({ away: away }, a.personId, s.date);
           var cls = (a.source === 'auto' || a.source === 'emergency') && extra.indexOf(a) >= 0 ? 'auto' : held(a) ? 'draft' : isAway && a.status !== 'declined' ? 'away' : a.status;   // a draft: a plain grey name, never "said yes" or "said no"
@@ -1094,10 +1093,32 @@
   if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {
     var d = ev.target; if (d && d.matches && d.matches('details.pos-names') && d.dataset.p) { if (d.open) openPos[d.dataset.p] = true; else delete openPos[d.dataset.p]; }
   }, true);
-  /** The ⋯ on a position: its tooltip and deleting it (for those who plan the roster, and the Rector for tooltips). */
+  /** How people join a role from the Serve page: at once, or by asking first; and the check that comes first. */
+  function joinHowDialog(p) {
+    var open = Serving.joinMode(p) === 'open';
+    var radio = function (v, on, label, hint) { return '<label class="check"><input type="radio" name="jh" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + label + '</b><small>' + hint + '</small></span></label>'; };
+    H.modal(H.dialogHead(T('How people join'), p.name) + '<div class="dlg-body"><fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
+      radio('approval', !open, T('They ask first'), T('The team leader or roster coordinator says yes or not now.')) +
+      radio('open', open, T('Anyone can join'), T('They go onto the team at once, and the leader is told.')) + '</fieldset>' +
+      '<label class="check"><input type="checkbox" id="jh-check"' + (Serving.needsCheck(p) ? ' checked' : '') + '><span><b>' + T('Needs a child-protection check first') + '</b><small>' + T('People always have to ask for this role.') + '</small></span></label></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savejoinhow" data-p="' + esc(p.id) + '">' + T('Save') + '</button></div>', T('How people join'));
+  }
+  /** The welcome with three things to do, from the leader or coordinator to someone new on a team (firestore.rules skillNote). */
+  function sendWelcome(skillId, positionId, toId) {
+    var po = pos(positionId); if (!po || !H.isOn('messages')) return false;
+    var tm = team(po.teamId) || {}, role = po.name + ' · ' + (tm.name || '');
+    var led = (tm.leaderIds || []).map(function (id) { return H.name(person(id)); }).filter(Boolean).join(', ');
+    var body = T('Welcome to {role}! Three things to do:', { role: role }) + '\n\n' + Serving.WELCOME.map(function (x, i) { return (i + 1) + '. ' + T(x); }).join('\n') + (led ? '\n\n' + T('Led by {name}', { name: led }) : '');
+    var m = Msg.rosterNote('welcome', [toId], [skillId], H.user(), T('Welcome to the team'), body);
+    if (m.error) return false;
+    S.put('messages', m, 'Sent a welcome to someone new on a team');
+    return true;
+  }
+  /** The ⋯ on a position: its tooltip, how people join and deleting it (for those who plan the roster, and the Rector for tooltips). */
   function posMenu(p) {
     var items = [];
     if (canTooltip()) items.push('<button data-act="rosters:settooltip" data-p="' + esc(p.id) + '">' + (p.tooltip ? T('Edit the tooltip…') : T('Add a tooltip…')) + '</button>');
+    if (manager()) items.push('<button data-act="rosters:joinhow" data-p="' + esc(p.id) + '">' + T('How people join…') + '</button>');
     if (manager()) items.push('<button class="menu-danger" data-act="rosters:posdel" data-p="' + esc(p.id) + '">' + T('Delete this position…') + '</button>');
     return items.length ? H.menu('⋯', items, 'row-menu', T('More for {position}', { position: p.name })) : '';
   }
@@ -1231,6 +1252,7 @@
     var svcs = all.filter(function (x) { return R.monthOf(x.date) === ym && x.date >= H.today(); });
     var st = R.periodState(periods(), ym), can = H.can('rosters.leaderEdit', t.id, ym), ready = H.can('rosters.leaderReady', t.id, ym);
     var period = periodOf(ym), mineReady = ((period || {}).teams || {})[t.id] === 'ready';
+    var offers = manager() ? '' : renderOffers(t.id);
     var d = leaderData(t), mine = S.list('assignments').filter(function (a) { return seeable(a) && a.teamId === t.id || seeable(a) && (pos(a.positionId) || {}).teamId === t.id; });
     var preview = state.lpreview || [], plist = d.own.positions.filter(function (p) { return p.teamId === t.id; });
     var many = leaderTeams().length > 1;
@@ -1238,6 +1260,7 @@
       can && !state.lpreview ? '<button class="btn primary" data-act="rosters:lfill">' + H.icon(H.ICON.sparkle, 18) + T('Fill the gaps for me') + '</button>' : '') +
       '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a></p>';
     if (many) html += '<div class="pchips" role="group" aria-label="' + esc(T('Your teams')) + '">' + leaderTeams().map(function (x) { return '<button type="button" class="pchip' + (x.id === t.id ? ' on' : '') + '" data-act="rosters:lteam" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
+    html += offers;
     html += '<div class="ro-month"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
       '<span class="tag ' + (st === 'published' ? 'ok' : 'warn') + '">' + esc(st === 'published' ? T('Published') : st === 'ready' ? T('Ready') : T('Draft')) + '</span>' +
@@ -1290,12 +1313,7 @@
 
   /* ---------- offers to serve (from Me → Serving) ---------- */
   function waitingOffers() { return S.find('serveOffers', function (o) { return o.status === 'waiting'; }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1; }); }
-  function freqText(f) {
-    var match = FREQ.filter(function (x) { return x[0] === f; })[0];
-    if (match) return T(match[1]);
-    if (f === 'break') return T('Taking a break for now');
-    return T(f === 'occasional' ? 'Now and then' : 'Every 2 weeks');
-  }
+  function freqText(f) { return T(Serving.freqShort(f)); }
   function freqName(f) { return freqText(f).toLowerCase(); }
   function offerText(o) {
     var po = pos(o.positionId), where = po ? po.name + ' (' + ((team(po.teamId) || {}).name || '') + ')' : T('a position that has been removed');
@@ -1306,11 +1324,16 @@
     if (o.kind === 'change') return T('would like to serve on {where}', { where: where }) + ' ' + freqName(o.frequency) + at(o.times) + (k ? ' (' + T('now {how}', { how: freqName(k.frequency) + at(k.times) }) + ')' : '');
     return T('offers to help on {where}', { where: where }) + ', ' + freqName(o.frequency) + at(o.times);
   }
-  function renderOffers() {
-    var list = waitingOffers();
+  /** Offers waiting for teams I lead (the coordinator sees them all under Teams). */
+  function ledOffers(teamId) {
+    var u = H.user();
+    return waitingOffers().filter(function (o) { return o.teamId && o.personId !== u.id && (!teamId || o.teamId === teamId) && H.can('rosters.lead', o.teamId); });
+  }
+  function renderOffers(teamId) {
+    var list = teamId ? ledOffers(teamId) : waitingOffers();
     if (!list.length) return '';
     return '<section class="panel" style="margin-bottom:16px"><h2>' + T('Offers to serve') + ' <span class="tag warn">' + list.length + '</span></h2>' +
-      '<p class="hint" style="margin-top:0">' + T('People asked from their own “Me” page. Yes updates the team straight away; Not now sends them a short reply.') + '</p><div class="list">' + list.map(function (o) {
+      '<p class="hint" style="margin-top:0">' + T('People asked from Serve or their own Me page. Yes updates the team straight away; Not now sends them a short reply.') + '</p><div class="list">' + list.map(function (o) {
         var p = person(o.personId);
         return '<div class="item offer-item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p) || T('Someone')) + '</b><small>' + esc(offerText(o)) + (o.note ? ' · “' + esc(o.note) + '”' : '') + ' · ' + esc(H.fmt((o.createdAt || '').slice(0, 10))) + '</small></span>' +
           '<span class="btns"><button class="btn small" data-act="rosters:offerno" data-id="' + esc(o.id) + '">' + T('Not now') + '</button><button class="btn small ok" data-act="rosters:offeryes" data-id="' + esc(o.id) + '">' + T('Yes') + '</button></span></div>';
@@ -1396,7 +1419,7 @@
   /* ---------- module ---------- */
   function nextGaps() {
     var s = upcoming()[0]; if (!s) return null;
-    var n = 0; orderedPositions().forEach(function (p) { if (runsAt(p, s)) n += Math.max(0, R.neededFor(p, s) - S.find('assignments', function (a) { return a.serviceId === s.id && a.positionId === p.id && a.status !== 'declined'; }).length); });
+    var n = 0; orderedPositions().forEach(function (p) { if (runsAt(p, s)) n += Math.max(0, R.neededFor(p, s) - S.find('assignments', function (a) { return a.serviceId === s.id && a.positionId === p.id && a.status !== 'declined' && !a.trainee; }).length); });
     return { s: s, n: n };
   }
   var MOD; H.register(MOD = {
@@ -1413,7 +1436,8 @@
       var asks = myAsks(); if (asks.length) out.push({ text: T('Are you away between {dates}? Tell the roster team', { dates: askDates(asks[0]) }), href: H.isOn('me') ? '#/me/serve' : '#/rosters/away' });
       var cover = S.find('serveSwaps', function (x) { var sv = S.get('services', x.serviceId); return swapFor(x) && x.status === 'asked' && sv && sv.date >= H.today(); });
       if (cover.length) out.push({ text: TN('{n} person asks if you can take their place', '{n} people ask if you can take their place', cover.length), href: H.isOn('me') ? '#/me/serve' : '#/messages' });
-      if (manager()) { var w = waitingOffers().length; if (w) out.push({ text: TN('{n} person has offered to serve – answer them', '{n} people have offered to serve – answer them', w), href: '#/rosters/teams' }); }
+      var w = manager() ? waitingOffers().length : H.can('rosters.lead') ? ledOffers().length : 0;
+      if (w) out.push({ text: TN('{n} person has offered to serve – answer them', '{n} people have offered to serve – answer them', w), href: manager() ? '#/rosters/teams' : '#/rosters/team' });
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
       return out;
     },
@@ -1828,17 +1852,27 @@
         var po = pos(el.dataset.p), have = S.find('skills', function (k) { return k.positionId === po.id; }).map(function (k) { return k.personId; });
         var people = S.find('people', function (p) { return p.active !== false && have.indexOf(p.id) < 0; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
         H.modal(H.dialogHead(T('Add to {position}', { position: po.name })) + '<div class="dlg-body"><label class="field req">' + T('Person') + '<select class="findable" id="am-p">' + people.map(function (p) { return '<option value="' + p.id + '">' + esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + T('(child/teen)') : '') + '</option>'; }).join('') + '</select></label>' +
-          '<label class="field">' + T('How often would they like to serve?') + '<select id="am-f">' + FREQ.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === 'weekly' ? ' selected' : '') + '>' + T(f[1]) + '</option>'; }).join('') + '</select></label></div>' +
+          '<label class="field">' + T('How often would they like to serve?') + '<select id="am-f">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + T(f[1]) + '</option>'; }).join('') + '</select></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savemember" data-p="' + po.id + '">' + T('Add') + '</button></div>', T('Add team member'));
       },
       savemember: function (el) { S.put('skills', { personId: document.getElementById('am-p').value, positionId: el.dataset.p, frequency: document.getElementById('am-f').value }, 'Added to a team'); H.closeModal(); H.render(); },
+      joinhow: function (el) { var p = pos(el.dataset.p); if (p && manager()) joinHowDialog(p); },
+      savejoinhow: function (el) {
+        var p = pos(el.dataset.p); if (!p || !manager()) return H.closeModal();
+        var how = document.querySelector('input[name=jh]:checked'), check = document.getElementById('jh-check').checked;
+        var x = JSON.parse(JSON.stringify(p));
+        x.signup = how && how.value === 'open' && !check ? 'open' : 'approval'; x.requirements = Serving.withCheck(p, check);
+        S.put('positions', x, 'Changed how people join ' + p.name);
+        H.closeModal(); H.render(); H.toast(T('Saved'));
+      },
+      welcome: function (el) { if (sendWelcome(el.dataset.id, el.dataset.p, el.dataset.to)) { H.render(); H.toast(T('Welcome sent')); } },
       offeryes: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return;
         var who = H.name(person(o.personId)), text = offerText(o);
         var have = S.find('skills', function (k) { return k.personId === o.personId && k.positionId === o.positionId; });
         if (o.kind === 'stop') have.forEach(function (k) { S.remove('skills', k.id); });
         else if (have.length) { var k = JSON.parse(JSON.stringify(have[0])); k.frequency = o.frequency || k.frequency; if (o.times) k.times = o.times; S.put('skills', k); }
-        else if (pos(o.positionId)) S.put('skills', { personId: o.personId, positionId: o.positionId, frequency: o.frequency || 'fortnightly', times: o.times || [] });
+        else if (pos(o.positionId)) { var added = S.put('skills', { personId: o.personId, positionId: o.positionId, frequency: o.frequency || Serving.USUAL_FREQ, times: o.times || [] }); sendWelcome(added.id, o.positionId, o.personId); }
         S.remove('serveOffers', o.id, 'Said yes: ' + who + ' ' + text);
         H.render(); H.toast(T(o.kind === 'stop' ? '{name} is off that team now' : '{name} is on the team – they can now be rostered', { name: who }));
       },
@@ -1851,6 +1885,11 @@
         var o = S.get('serveOffers', el.dataset.id); if (!o) return H.closeModal();
         o.status = 'declined'; o.reply = document.getElementById('of-reply').value.trim().slice(0, 200);
         S.put('serveOffers', o, 'Said not now: ' + H.name(person(o.personId)) + ' ' + offerText(o));
+        if (H.isOn('messages')) {
+          var po = pos(o.positionId), role = po ? po.name + ' · ' + ((team(po.teamId) || {}).name || '') : '';
+          var m = Msg.rosterNote('offer', [o.personId], [o.id], H.user(), T('About your offer to serve'), T('Thank you for what you asked about {role}. The answer is: not now.', { role: role }) + (o.reply ? '\n\n' + o.reply : ''));
+          if (!m.error) S.put('messages', m, 'Answered an offer to serve in Messages');
+        }
         H.closeModal(); H.render(); H.toast(T('Reply sent'));
       },
       /** Take someone off a role: ask first, saying what happens to their coming turns. */

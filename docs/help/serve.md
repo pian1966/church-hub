@@ -1,0 +1,49 @@
+# Serve – finding where to help
+
+**Serve** shows a card for each role you could help with: what it is, the services it is needed at, who leads the team, and
+whether a child-protection check comes first. Roles you already serve in are on **Me → Serving**.
+
+## How do I join a team?
+For: Everyone
+Also asked: I want to volunteer. How can I help? Sign up to serve. Offer to join. Ask to join.
+
+Open **Serve**, find the role and tap **Offer to join** or **Ask to join**. Two questions are already filled in: **How often could
+you serve?** and **Which service?** (when the role is at more than one). Confirm. You don't have to be good at it already.
+
+## What is the difference between Offer to join and Ask to join?
+For: Everyone
+Also asked: Why do I have to ask? Who says yes? Waiting for an answer.
+
+**Offer to join** puts you on the team at once, and the leaders are told. **Ask to join** sends your request to the team's leader
+or the roster coordinator, and the card says **Waiting for an answer** until they reply; **Withdraw** takes it back. If they
+answer **Not now**, you get a message, and a note at the top of **Me** with their reply.
+
+## What does "Child-protection check first" mean?
+For: Everyone
+Also asked: Sunday School check. Working with children. Police clearance.
+
+The church checks people before they serve in that role, usually because it is with children. Ask to join, and the leader or
+coordinator will tell you what to do. Church & Trellis does not do the check itself or keep its results here.
+
+## What happens after I join a team?
+For: Everyone
+Also asked: Welcome message. What do I do next? First Sunday.
+
+You see three things to do: add any days you're away, answer your turns with **Yes** or **I can't make it**, and ask your team
+leader what to expect on your first Sunday. Your leader or the roster coordinator can send the same as a welcome in **Messages**.
+
+## How do I choose which roles people may join at once?
+For: Roster coordinators, Administrators
+Also asked: Open roles. Approval. Child-protection check setting. How people join.
+
+Open **Rosters → Teams**, and in the **⋯** beside the position choose **How people join…**. **They ask first** is the usual choice.
+**Anyone can join** puts people on the team as soon as they offer. Tick **Needs a child-protection check first** for roles with
+children: people then always have to ask.
+
+## Someone joined or asked to join my team. What do I do?
+For: Everyone
+Also asked: Team leader offers. Send a welcome. Someone has joined your team.
+
+A team leader finds requests under **Offers to serve** on their team's roster (also on **To do** on Home): **Yes** puts the person
+on the team and sends them the welcome; **Not now** sends your short reply. When someone has joined a role open to all, you get
+the message **Someone has joined your team**, with **Send a welcome**.

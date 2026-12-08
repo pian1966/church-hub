@@ -168,11 +168,13 @@ and those who have died are never invited. The QR code, poster and paper form ca
   person at a time – Church & Trellis sends nothing to WhatsApp itself. Giving Basic access is logged in the audit log.
 
 ## Offers to serve
-When someone offers to serve (Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
+When someone offers to serve (the Serve page, or Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
 roster coordinator's reply. Purpose: planning rosters; basis: the person asked themselves. Only the person, Roster
 coordinators, Administrators and – for an offer to join – the leaders of that team can see it (database rules). Yes moves it onto the team list and deletes the offer;
 the person can withdraw it at any time; it is included in "export everything held about a person" and removed when
-someone is deleted or dies.
+someone is deleted or dies. For a role open to everyone there is no offer: the person goes onto the team list at once, and the
+team's leaders and the roster team get a message with their name. A role's "child-protection check first" is a note on the role
+only – Church & Trellis keeps no check results.
 
 ## Taking someone's place, and "Are you away?" (0.108.0)
 - **Who could take your place** (`assignments.cover`, `coverNames`): when the roster team asks someone to serve, Church & Trellis

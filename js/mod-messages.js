@@ -119,17 +119,27 @@
   function rosterTitle(m) {
     if (m.roster === 'awayask') return T('Are you away soon?');
     if (m.roster === 'lead') return T('Could you serve?');
-    if (m.roster === 'offer') return T('An invitation to serve');
+    if (m.roster === 'offer') return T('About your offer to serve');
     if (m.roster === 'welcome') return T('Welcome to the team');
     if (m.roster === 'joined') return T('Someone has joined your team');
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
     return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('You’re on the roster');
   }
+  /** Someone joined an open role (turns: the skill, the position): its leader or the roster team can send the welcome. */
+  function joinedPart(m) {
+    var po = S.get('positions', (m.turns || [])[1]), tm = po && S.get('teams', po.teamId), u = me();
+    var may = tm && u && m.fromId !== u.id && (H.can('rosters.manage') || H.can('*') || (tm.leaderIds || []).indexOf(u.id) >= 0);
+    if (!may) return '';
+    var sent = S.find('messages', function (x) { return x.roster === 'welcome' && (x.turns || [])[0] === m.turns[0]; }).length;
+    return '<p class="msg-body">' + bodyHtml(m.body) + '</p><p style="margin:8px 0 0">' + (sent ? '<span class="tag ok">' + T('Welcome sent') + '</span>' :
+      '<button class="btn small primary" data-act="rosters:welcome" data-id="' + esc(m.turns[0]) + '" data-p="' + esc(po.id) + '" data-to="' + esc(m.fromId) + '">' + T('Send a welcome') + '</button>') + '</p>';
+  }
   /** The turns it is about, in the reader's language: the volunteer accepts or says they can't make it right here; the
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
-    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'joined') return '';   // the message's own words say it
+    if (m.roster === 'joined') return joinedPart(m);
+    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome') return '';   // the message's own words say it
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
     if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && m.fromId === sw.fromId ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }

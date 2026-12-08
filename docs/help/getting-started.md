@@ -247,4 +247,5 @@ the words your church chose when it answers you.
 For: Everyone
 
 Yes – the demo has made-up people: choose **Try the demo with made-up people** on the sign-in screen, then choose who to
-be (each role sees different things). Changes stay in your browser; **Reset demo** starts again. It also starts afresh by itself when there is new sample data, and when you open it from the website.
+be (each role sees different things). It is only a demo: as the banner at the top says, any changes will not be saved.
+**Reset demo** starts again. It also starts afresh by itself when there is new sample data, and when you open it from the website.

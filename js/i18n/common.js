@@ -2,6 +2,14 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Led by {name}", "Gelei deur {name}", "Iholwa ngu-{name}", "Ikhokelwa ngu-{name}"],
+    ["Waiting for an answer", "Wag vir ’n antwoord", "Kulindwe impendulo", "Kulindwe impendulo"],
+    ["I can’t make it", "Ek kan nie", "Angeke ngikwazi", "Andizukwazi"],
+    ["Quarterly", "Kwartaalliks", "Ngekota", "Ngekota"],
+    ["Emergency only", "Slegs in noodgevalle", "Ezimeni eziphuthumayo kuphela", "Kwiimeko ezingxamisekileyo kuphela"],
+    ["Add any days you’re away.", "Voeg enige dae by wanneer jy weg is.", "Faka izinsuku ongekho ngazo.", "Yongeza iintsuku ongazukubakho ngazo."],
+    ["Answer your turns with Yes or I can’t make it.", "Antwoord jou beurte met Ja of Ek kan nie.", "Phendula amathuba akho ngokuthi Yebo noma Angeke ngikwazi.", "Phendula amathuba akho ngokuthi Ewe okanye Andizukwazi."],
+    ["Ask your team leader what to expect on your first Sunday.", "Vra jou spanleier wat om op jou eerste Sondag te verwag.", "Buza umholi wethimba lakho ukuthi ulindeleni ngeSonto lakho lokuqala.", "Buza inkokeli yeqela lakho ukuba ulindele ntoni ngeCawa yakho yokuqala."],
     ["Once a quarter", "Een keer ’n kwartaal", "Kanye ngekota", "Kanye ngekota"],
     ["Taking a break", "Neem ’n blaaskans", "Uphumule", "Uphumle"],
     ["Any week", "Enige week", "Noma yiliphi isonto", "Nayiphi na iveki"],

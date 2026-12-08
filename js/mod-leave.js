@@ -439,7 +439,7 @@
     id: 'leave', name: 'Leave', desc: 'Staff leave – Leave Manager built in', icon: H.ICON.leave, tint: '#E8590C',
     roles: ['admin', 'pastor', 'rosters', 'kids', 'member'],
     // Only people with leave of their own, Administrators, the Rector and the stand-in approver (everyone's leave is theirs alone)
-    show: function () { var d = data(); return seesAll() || !!takesLeave(d) || amStandIn(d); },
+    show: function () { if (H.attendee()) return false; var d = data(); return seesAll() || !!takesLeave(d) || amStandIn(d); },   // also when staff look at the app as an attendee
     stat: function (u) {
       var d = data();
       if (isLeaveAdmin()) { var n = d.requests.filter(function (r) { return r.status === 'Pending'; }).length; return n ? T('{n} waiting for approval', { n: n }) : T('Nothing waiting'); }

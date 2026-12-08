@@ -328,12 +328,9 @@ module.exports = async function (ctx) {
   check(!(await hiltonLeft()) && gf.every(k => docs[k]), 'stopping a regular service removes its upcoming services (special ones stay)' + stopNote);
   await finish(s);
   s = await session('tim.jacobs@example.com', (() => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { serviceSlots: slotsNow }); return d; })());
-  await s.go('me/serve'); await s.page.click('[data-act="me:offer"][data-p="tea"]');
-  check(await s.page.$$eval('.mo-t', b => b.length === 4 && b.filter(x => x.checked).length === 1) && (await s.page.textContent('body')).includes('Hilton hall'), 'offering to help asks at which services – the new venue included, the service they chose ticked');
-  await s.page.uncheck('.mo-t[value="08:00"]'); await s.page.uncheck('.mo-t[value="10:00"]'); await s.page.uncheck('.mo-t[value="17:00"]'); await s.page.uncheck('.mo-t[value="' + hilton.id + '"]');
-  await s.page.check('input[name=mo-f][value=monthly]'); await s.page.click('[data-act="me:send"]');
-  check((await s.page.textContent('body')).includes('Please tick at least one service'), 'at least one service must be ticked');
-  await s.page.check('.mo-t[value="' + hilton.id + '"]'); await s.page.click('[data-act="me:send"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]');
+  check(await s.page.$$eval('#sv-t option', o => o.length === 5 && o[0].selected && o.some(x => x.textContent.includes('Hilton hall'))), 'offering to help asks which service – the new venue included, “Any of them” filled in');
+  await s.page.selectOption('#sv-t', hilton.id); await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   const hOff = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea')[0];
   check(hOff && JSON.stringify(docs[hOff].times) === JSON.stringify([hilton.id]), 'the offer remembers which services they chose');
   await finish(s);

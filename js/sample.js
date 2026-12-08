@@ -103,6 +103,8 @@ function makeSampleData() {
     ['ss', 'kids', 'Sunday School', 2],
     ['tea', 'hosp', 'Tea & coffee', 2]
   ].map(function (p) { return { id: p[0], teamId: p[1], name: p[2], needed: p[3] }; });
+  // How people join from the Serve page: anyone may join the greeters; Sunday School needs a check first
+  positions.forEach(function (p) { if (p.id === 'greet') p.signup = 'open'; if (p.id === 'ss') p.requirements = ['child-protection']; });
   var S = function (personId, positionId, f) { return { id: 'k' + personId + positionId, personId: personId, positionId: positionId, frequency: f || 'fortnightly' }; };
   var skills = [
     S('p10', 'door'), S('p11', 'tea'), S('p19', 'door'), S('p20', 'door'), S('p23', 'door', 'monthly'), S('p25', 'greet'), S('p26', 'greet'), S('p09', 'greet'),
@@ -118,7 +120,7 @@ function makeSampleData() {
     { id: 'g4', name: 'Megan & David Smith', kind: 'apart', strength: 'must', memberIds: ['p17', 'p18'], note: 'One stays with the baby.' }
   ];
   // An offer to serve, waiting for the roster coordinator (Rosters → Teams)
-  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' }];
+  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' }];
   var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '09:30', name: 'Morning service' }; });
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [

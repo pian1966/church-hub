@@ -355,7 +355,9 @@ console.log('Drafts and team leaders');
   ok(JSON.stringify(pool.away) === '[{"personId":"sam","from":"2027-02-07","to":"2027-02-09"},{"personId":"tim","from":"2027-01-10","to":"2027-01-10"}]', '…staff on the team who are on leave are simply away: dates only, and the same day twice is there once');
   ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
   const fill = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's1', date: '2027-01-10', time: '10:00' }], assignments: [] }), ['s1']);
-  ok(fill.assignments.length === 1 && fill.assignments[0].personId === 'sam', 'auto-fill works from that list, and leaves out who is away');
+  ok(fill.assignments.length === 0 && fill.gaps.length === 1, 'auto-fill works from that list: Tim is away, and Sam is still learning so is never suggested alone');
+  const fill2 = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's2', date: '2027-01-17', time: '10:00' }], assignments: [] }), ['s2']);
+  ok(fill2.assignments.length === 1 && fill2.assignments[0].personId === 'tim' && !fill2.assignments[0].trainee, '…and on a day nobody is away, Tim fills the place; Sam is kept apart from Tim so is not added as a learner');
 }
 
 
@@ -441,6 +443,43 @@ console.log('Months, teams ready, and the check before publishing');
   ok(!R.greenLight(cx, [], '2026-11').empty.some(e => e.serviceId === 's1'), 'a cancelled service is not an empty place');
   const all = R.greenLight(Object.assign({}, d, { services: [services[0]], positions: [positions[0]], assignments: d.assignments.slice(0, 2), teams: [teams[0]] }), [{ id: '2026-11', state: 'ready', teams: { welcome: 'ready' } }], '2026-11');
   ok(all.ok && all.state === 'ready', 'all teams ready, nobody twice, nothing empty: ok');
+}
+
+console.log('Trainees in auto-fill');
+{
+  const learn = (personId, positionId) => Object.assign(skill(personId, positionId), { trainee: true });
+  const one = [services[0]], tea = [{ id: 'tea', teamId: 'hosp', name: 'Tea', needed: 1 }];
+  const mk = (sk, extra) => Object.assign({ people, positions: tea, skills: sk, services: one, assignments: [], groups: [], away: [] }, extra || {});
+  let r = R.autoFill(mk([learn('p2', 'tea')]), ['s0']);
+  ok(r.assignments.length === 0 && r.gaps.length === 1 && r.gaps[0].missing === 1, 'a trainee alone is never suggested; the place is still missing');
+  ok(/learning/.test(r.gaps[0].why[0]), 'the gap says they are still learning');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')]), ['s0']);
+  const exp = r.assignments.filter(a => !a.trainee), tr = r.assignments.filter(a => a.trainee);
+  ok(exp.length === 1 && exp[0].personId === 'p6' && !r.gaps.length, 'the experienced person fills the needed place');
+  ok(tr.length === 1 && tr[0].personId === 'p2' && tr[0].trainee === true, 'the trainee is suggested as an extra, marked trainee');
+  ok(/Learning/.test(tr[0].reason) && tr[0].reason.includes('Megan'), 'the reason line says learning and names who they learn beside');
+  ok(R.neededFor(tea[0], one[0]) === 1 && r.assignments.length === 2, 'the needed count is unchanged (still 1) while two people are suggested');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p6', status: 'accepted' }] }), ['s0']);
+  ok(r.assignments.length === 1 && r.assignments[0].trainee === true, 'beside someone already on the roster, only the trainee is added');
+  r = R.autoFill(mk([learn('p2', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p6', status: 'declined' }] }), ['s0']);
+  ok(r.assignments.length === 0, 'someone who said no does not count as the experienced person');
+  r = R.autoFill(mk([learn('p2', 'tea'), learn('p3', 'tea'), skill('p6', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p3', status: 'pending', trainee: true }] }), ['s0']);
+  ok(r.assignments.filter(a => a.trainee).length === 0, 'one learner beside them is enough');
+  // a fully trained person is looked for first: with two trained people and a trainee, the needed place goes to a trained one
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea'), skill('p8', 'tea')]), ['s0']);
+  ok(r.assignments.filter(a => !a.trainee).length === 1 && r.assignments.filter(a => a.trainee).length === 1, 'a trained person fills the needed place; the trainee is only the extra');
+  const both = { people, positions: [tea[0], { id: 'door', teamId: 'welcome', name: 'Door', needed: 1 }], skills: [learn('p2', 'tea'), skill('p2', 'door')], services: one, assignments: [], groups: [], away: [] };
+  r = R.autoFill(both, ['s0']);
+  ok(r.assignments.length === 1 && r.assignments[0].positionId === 'door' && !r.assignments[0].trainee, 'trained at the Door, learning at Tea: a full volunteer at the Door, not at Tea alone');
+  r = R.autoFill(mk([skill('p2', 'tea'), learn('p2', 'tea')]), ['s0']);
+  ok(r.assignments.length === 0, 'if any record for that role says learning, they are a trainee');
+  const grp = [{ id: 'g', name: 'Naidoo family', kind: 'together', strength: 'prefer', memberIds: ['p2', 'p3'] }];
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { groups: grp }), ['s0']);
+  ok(!r.assignments.some(a => a.trainee), 'a trainee in a together group is not suggested without the rest of the group');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { groups: [{ id: 'g', name: 'Apart', kind: 'apart', memberIds: ['p2', 'p6'] }] }), ['s0']);
+  ok(r.assignments.length === 1 && !r.assignments[0].trainee, 'a trainee kept apart from the experienced person is not suggested');
+  const plain = R.autoFill(base(), services.map(s => s.id));
+  ok(plain.assignments.every(a => !a.trainee && !/Learning/.test(a.reason)), 'with no trainees nothing is marked learning');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');

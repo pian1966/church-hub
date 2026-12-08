@@ -92,6 +92,7 @@ var RosterCore = (function () {
     var services = (data.services || []).filter(function (s) { return serviceIds.indexOf(s.id) >= 0; })
       .sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
     var all = (data.assignments || []).slice();          // existing + what we add as we go
+    var skills = oneEach(data.skills);                    // one record for each person and role; skills.trainee marks someone still learning that role
     var added = [], gaps = [], seq = 0;
 
     function serviceOf(id) { return (data.services || []).filter(function (s) { return s.id === id; })[0]; }
@@ -114,7 +115,7 @@ var RosterCore = (function () {
         var d = daysBetween(s.date, date); return d > -days && d < days;
       }).length;
     }
-    function skillFor(personId, positionId) { return (data.skills || []).filter(function (k) { return k.personId === personId && k.positionId === positionId; })[0]; }
+    function skillFor(personId, positionId) { return skills.filter(function (k) { return k.personId === personId && k.positionId === positionId; })[0]; }
 
     /** Can this person take this position at this service? '' = yes, otherwise why not. */
     function blocker(svc, personId, positionId) {
@@ -171,10 +172,11 @@ var RosterCore = (function () {
       return { ok: true, plan: plan };
     }
 
-    function add(svc, personId, positionId, reason) {
-      var emergency = opts.emergency && skillFor(personId, positionId).frequency === 'emergency';
+    function add(svc, personId, positionId, reason, trainee) {
+      var emergency = !trainee && opts.emergency && skillFor(personId, positionId).frequency === 'emergency';
       var a = { id: 'auto-' + svc.id + '-' + (++seq), serviceId: svc.id, positionId: positionId, personId: personId, status: 'pending',
         source: emergency ? 'emergency' : 'auto', reason: emergency ? T('Emergency volunteer') : reason };
+      if (trainee) a.trainee = true;
       all.push(a); added.push(a);
     }
 
@@ -183,7 +185,7 @@ var RosterCore = (function () {
         if (!runsAt(pos, svc, data.specialSlots, data.noCommunion)) return;   // e.g. Creche Duty only at the 8:00 service
         var guard = 0;
         while (filled(svc.id, pos.id) < neededFor(pos, svc) && guard++ < 50) {
-          var cands = (data.skills || []).filter(function (k) { return k.positionId === pos.id; })
+          var cands = skills.filter(function (k) { return k.positionId === pos.id && k.trainee !== true; })   // a trainee never fills a needed place
             .map(function (k) { return k.personId; })
             .filter(function (pid) { return !blocker(svc, pid, pos.id); })
             .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); });
@@ -204,14 +206,32 @@ var RosterCore = (function () {
             done = true;
           }
           if (!done) {
-            var why = (data.skills || []).filter(function (k) { return k.positionId === pos.id; }).map(function (k) {
-              var b = blocker(svc, k.personId, pos.id);
+            var why = skills.filter(function (k) { return k.positionId === pos.id; }).map(function (k) {
+              var b = k.trainee === true ? T('still learning, so can’t fill a place alone') : blocker(svc, k.personId, pos.id);
               return fullName(people[k.personId]) + ': ' + (b || T('their “must serve together” group can’t all serve'));
             });
             gaps.push({ serviceId: svc.id, positionId: pos.id, missing: neededFor(pos, svc) - filled(svc.id, pos.id), why: why });
             break;
           }
         }
+      });
+    });
+
+    /* Second pass, only once every needed place has had its chance with fully trained people: someone still learning may be an extra beside an
+       experienced person at the same service and role (already there, or placed above) – never alone, and never counted towards the number needed. */
+    services.forEach(function (svc) {
+      positions.forEach(function (pos) {
+        if (!runsAt(pos, svc, data.specialSlots, data.noCommunion)) return;
+        var guide = all.filter(function (a) { return a.serviceId === svc.id && a.positionId === pos.id && live(a) && !a.trainee; })[0];
+        if (!guide) return;
+        if (all.some(function (a) { return a.serviceId === svc.id && a.positionId === pos.id && live(a) && a.trainee; })) return;   // one learner beside them is enough
+        var learners = skills.filter(function (k) { return k.positionId === pos.id && k.trainee === true; }).map(function (k) { return k.personId; })
+          .filter(function (pid) {
+            if (blocker(svc, pid, pos.id)) return false;
+            return groupsOf(data, pid, 'together').every(function (g) { return g.memberIds.every(function (m) { return m === pid || servingAt(svc.id, m); }); });   // never split from a "together" group
+          })
+          .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); });
+        if (learners.length) add(svc, learners[0], pos.id, T('Learning: an extra beside {name}', { name: fullName(people[guide.personId]) }), true);
       });
     });
     return { assignments: added, gaps: gaps };

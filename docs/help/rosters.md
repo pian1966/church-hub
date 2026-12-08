@@ -243,7 +243,8 @@ Nothing is random. When **Fill the gaps for me** suggests people, it:
 - skips anyone who is away or on leave that day (their **days away** on **Me**, and approved **Leave** for staff);
 - keeps together the people who asked to serve together (family, a friend, a couple sharing a car), and apart those who should not serve together – see **Serving together**;
 - shares turns fairly: people who haven't served for the longest go first, and how often each person said they'd like to serve is respected;
-- asks for the **Communion positions** only on services that have **Holy Communion**.
+- asks for the **Communion positions** only on services that have **Holy Communion**;
+- never puts someone who is still **learning** on a place alone: it looks for a fully trained person for every place first, and may then add a learner as an extra beside an experienced person at the same service and role. The reason says **Learning: an extra beside** that person, and a learner never counts towards the number needed.
 
 Every suggestion has a reason – tap or hover over it to read it. A coordinator can always change a suggestion by hand.
 If you are never asked, you may not be in a team yet: open **Serve** to offer to help, or tell a roster coordinator.

@@ -1904,8 +1904,8 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .ro-steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .ro-steps li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 600; }
 .ro-steps li .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line-2); color: var(--ink, #1F1B16); font-size: 12px; }
-.ro-steps li.on { background: var(--primary-soft, #E6EEF7); color: var(--primary, #1E3E66); }
-.ro-steps li.on .n { background: var(--primary, #2F6FB3); color: #fff; }
+.ro-steps li.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }   /* the look of a selected tab (.seg .on) */
+.ro-steps li.on .n { background: var(--ink); color: #fff; }
 .ro-steps li.done { color: var(--ok, #1E7A46); }
 .ro-steps li.done .n { background: var(--ok-soft); color: var(--ok, #1E7A46); }
 .ro-month-teams { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -1939,7 +1939,7 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 @media (max-width: 520px) { .lpos { flex-basis: 34%; font-size: 13px; } .ro-month-top .btn { margin-left: 0; } }
 html[data-mode=dark] .chip.draft, html[data-mode=dark] .ro-tm { background: #2B2723; color: #B9B0A6; border-color: #3A352F; }
 html[data-mode=dark] .ro-tm.ready, html[data-mode=dark] .ro-steps li.done .n { background: #17382A; color: #7BD9A4; }
-html[data-mode=dark] .ro-steps li.on { background: #1D2B3F; color: #A9C6EE; }
+html[data-mode=dark] .ro-steps li.on .n { color: var(--surface); }
 
 /* ---------- Actions instead of "More" (js/polish.js) ---------- */
 .acts { display: contents; }

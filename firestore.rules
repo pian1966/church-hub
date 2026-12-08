@@ -443,7 +443,12 @@ service cloud.firestore {
     match /services/{id} {
       // Service dates (decided 7 Dec 2026; js/access.js rosters.dates): Administrators, Roster coordinators, every Pastor, and the church
       // secretary (settings rosterExtra; never an attendee, as for Events). Nobody else: not team leaders, not Care Group leaders.
-      function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || (anyone() && meIn(churchSettings().get('rosterExtra', [])) && !attendee()); }
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
+      function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || secretary(); }
       allow read: if anyone();
       allow create, update: if setsDates() && okAt();
       // Cancelling keeps the record (an update). Deleting one with people on it is for the roster team, who may take its turns away
@@ -714,10 +719,15 @@ service cloud.firestore {
       }
       // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
       // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
       function dayNote(k, t, to0) {
         return t.personId == to0 && shownTurn(t) && t.status != 'declined'
           && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
-          && (isRole(['pastor']) || (meIn(churchSettings().get('rosterExtra', [])) && !attendee()));
+          && (isRole(['pastor']) || secretary());
       }
       // "Can't make it" (declined) is about the sender's own turn; "taking their place" (covered) comes from whoever said yes
       function mayRosterNote(m) {

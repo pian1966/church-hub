@@ -89,7 +89,9 @@
     return one && s.personId === a.to[0] && (rosterer(c) || leadsTeam(c, tid));
   }
   /** Service dates: Administrators, Roster coordinators, Pastors and the church secretary, never an attendee (firestore.rules services setsDates). */
-  function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).rosterExtra || []) && !attendee(c)); }
+  function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || secretary(c); }
+  /** The secretary: chosen in Settings, and a Church Partner herself (checks only her own record: Firestore's steps). */
+  function secretary(c) { var ex = (docs['settings/church'] || {}).rosterExtra || []; return is(c, ANY) && c.ids.some(function (id) { return id && ex.indexOf(id) >= 0 && partnerPerson(id); }); }
   /** "Let the people serving know" from a Pastor or the church secretary (firestore.rules messages dayNote). */
   function dayNote(c, a) {
     var t = docs['assignments/' + a.turns[0]], s = t && docs['services/' + t.serviceId];

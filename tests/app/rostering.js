@@ -276,7 +276,12 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // A leader with someone in mind who hasn't offered: the roster team is asked; a month nobody has opened says so
+  // A leader whose team has a draft month lands on it, without moving
   s = await session('tim.jacobs@example.com', drafts());
+  await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  check((await s.page.textContent('.ro-month')).includes('January 2031') && !(await s.page.$('#lm-closed')), 'a leader with a draft month lands on it, not on the next service’s month');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts(d => { delete d['rosterPeriods/2031-01']; }));
   await s.go('rosters/team'); await s.page.waitForSelector('#lm-closed');
   check(/hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record: the leader reads that the coordinator hasn’t opened it, and can’t change it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-closed.png' });

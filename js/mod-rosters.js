@@ -1390,6 +1390,10 @@
   function leaderTeam() { var l = leaderTeams(); return l.filter(function (t) { return t.id === state.lt; })[0] || l[0] || null; }
   function leaderMonth(svcs) {
     if (state.lm) return state.lm;
+    // Not chosen yet: the first month from this month on that is still a draft or ready, else the first that has a record, else the next service's month
+    var thisMonth = R.monthOf(H.today()), recs = periods().filter(function (p) { return p.id >= thisMonth; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+    var open = recs.filter(function (p) { return p.state === 'draft' || p.state === 'ready'; })[0] || recs[0];
+    if (open) return open.id;
     var up = svcs.filter(function (x) { return x.date >= H.today(); }).sort(Serving.byWhen)[0] || svcs[0];
     return up ? R.monthOf(up.date) : R.monthOf(H.today());
   }

@@ -244,6 +244,9 @@ export default async function (x) {
     await cannot(hello(lead2, 'p54_rdoor', {}, 'j4')); await can(hello(lead2, 'p54_rdoor')); await cannot(hello(lead2, 'p54_rdoor', { body: 'Something else' })); await cannot(hello(lead2, 'p54_rdoor', { body: 'Again' }, 'j5'));
     await cannot(hello(lead2, 'p54_rdesk')); await cannot(hello(lead2, 'p54_rdesk', {}, 'welcome_p54_rdoor'));
     await can(hello(home, 'p52_rdesk', { fromId: 'p50', fromName: 'A p50', to: ['p52'] })); await can(hello(rosters, 'k57', { fromId: 'p05', fromName: 'A p05', to: ['p57'] }));
+    // …and the sender can't delete it to send another; managers can, and any other message is still its sender's to delete
+    await cannot(lead2.doc('messages/welcome_p54_rdoor').delete()); await cannot(home.doc('messages/welcome_p52_rdesk').delete()); await cannot(rosters.doc('messages/welcome_k57').delete());
+    await cannot(hello(lead2, 'p54_rdoor', { body: 'Something else' })); await can(pastor.doc('messages/welcome_k57').delete()); await can(admin.doc('messages/welcome_p52_rdesk').delete()); await can(lead2.doc('messages/j1').delete());
     const joined = (to) => m({ roster: 'joined', turns: ['p51_rcup'], fromId: 'p51', fromName: 'A p51', to });
     await can(vol.doc('messages/j6').set(joined(['p05', 'p50']))); await cannot(vol.doc('messages/j7').set(joined(['p52']))); await cannot(mate.doc('messages/j7').set(Object.assign(joined(['p50']), { fromId: 'p54', fromName: 'A p54' })));
     const talk = (to) => m({ roster: 'lead', turns: ['rjan'], fromId: 'p50', fromName: 'A p50', to });

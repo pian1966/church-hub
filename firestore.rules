@@ -886,7 +886,9 @@ service cloud.firestore {
         && request.resource.data.get('readBy', []) is list
         && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
         && request.resource.data.readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
-      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')));
+      // The sender may delete their own message, except a welcome to a team: it is sent once (its id says for whom), and deleting it
+      // would let them send another
+      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome');
     }
     // Why someone can't make a turn (id = their "can't make it" message, which says only that they can't). Kept apart from the
     // message because Administrators and Pastors can open every message, and Pastors see only counts (decided 7 Dec 2026): read by

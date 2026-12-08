@@ -772,7 +772,7 @@
     messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))); },
       write: function (c, op, id, b, a) {
         var mgr = is(c, ['admin', 'pastor']);
-        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId));
+        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
           return ['readBy', 'deliveredBy'].every(function (field) {

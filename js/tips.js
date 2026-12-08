@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.142';
   var NEWS = [
+    { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Fill the gaps for me no longer puts someone who is still learning on a place alone: a learner is only suggested as an extra beside an experienced person.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: when you add someone who is already on another team’s draft that day, you now see which team has them.') },
     { date: '2026-12-08', who: ['kids'], app: 'rosters', btn: ['Show other teams’ drafts'], text: TX('Children’s ministry: other teams’ drafts now stay hidden until you tap Show other teams’ drafts, so your page stays tidy.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: a printed or downloaded roster now leaves out drafts, unless you choose Include drafts.') },

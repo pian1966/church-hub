@@ -5,6 +5,12 @@
   var state = { start: 0, preview: null, lpreview: null, lt: '', lm: '', others: false, gapsOpen: false, hidden: [], cols: 6, view: 'fit' };   // hidden: services (8am, 5pm…) hidden from the roster for now, with the eye; cols: how many side by side; view: 'fit' (as many as fit the screen), 'n' (cols), 'month' or 'quarter'
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
 
+  /** A suggestion from R.autoFill as a turn to save: someone still learning stays marked as learning. */
+  function keepTurn(a, source) {
+    var t = { serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: source, reason: a.reason };
+    if (a.trainee) t.trainee = true;
+    return t;
+  }
   function manager() { return H.can('rosters.manage') || H.can('*'); }
   /** Who may write a position's tooltip: Administrators, the Rector and every Pastor (assistant ministers), as well as roster managers */
   function canTooltip() { var u = H.user(); return manager() || !!(u && u.appRole === 'pastor'); }
@@ -1439,10 +1445,10 @@
     html += svcs.map(function (sv) {
       var rows = plist.filter(function (p) { return runsAt(p, sv); }).map(function (p) {
         var here = mine.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; }), extra = preview.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; });
-        var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length + extra.length, cells = here.map(function (a) {
+        var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length + extra.filter(function (a) { return !a.trainee; }).length, cells = here.map(function (a) {
           var cls = held(a) ? 'draft' : a.status;
           return '<button class="chip ' + cls + '" data-act="rosters:lslot" data-id="' + esc(a.id) + '">' + esc(poolName(t, a.personId)) + (a.trainee ? ' · ' + esc(T('learning')) : '') + '</button>';
-        }).join('') + extra.map(function (a) { var dm = suggestMark(d.full, a, t.id); return '<span class="chip auto' + (dm ? ' drafted' : '') + '"' + (dm ? ' title="' + esc('⚠ ' + dm.note) + '"' : '') + '>' + esc(poolName(t, a.personId)) + (dm ? '<small class="dnote">⚠ ' + esc(dm.note) + '</small>' : '') + '</span>'; }).join('');
+        }).join('') + extra.map(function (a) { var dm = suggestMark(d.full, a, t.id); return '<span class="chip auto' + (dm ? ' drafted' : '') + '"' + (dm ? ' title="' + esc('⚠ ' + dm.note) + '"' : '') + '>' + esc(poolName(t, a.personId)) + (a.trainee ? ' · ' + esc(T('learning')) : '') + (dm ? '<small class="dnote">⚠ ' + esc(dm.note) + '</small>' : '') + '</span>'; }).join('');
         for (var i = live; can && i < R.neededFor(p, sv); i++) cells += '<button class="chip gap" data-act="rosters:lassign" data-s="' + esc(sv.id) + '" data-p="' + esc(p.id) + '">+ ' + T('Add someone') + '</button>';
         return '<div class="lrow"><span class="lpos">' + esc(p.name) + '</span><span class="slot">' + (cells || '<span class="muted small">–</span>') + '</span></div>';
       }).join('');
@@ -1706,7 +1712,7 @@
         H.toast(res.assignments.length ? TN('{n} suggestion ready – check and keep it', '{n} suggestions ready – check and keep them', res.assignments.length) : T('Nothing more can be filled automatically'));
       },
       lkeep: function () {
-        var kept = (state.lpreview || []).map(function (a) { return S.put('assignments', { serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: 'auto', reason: a.reason }); });
+        var kept = (state.lpreview || []).map(function (a) { return S.put('assignments', keepTurn(a, 'auto')); });
         S.audit('Kept ' + kept.length + ' roster suggestions for a team', 'assignments');
         state.lpreview = null; var told = toldText(tell(kept, 'ask')); H.render();
         H.toast(TN('{n} person added', '{n} people added', kept.length) + (told ? ' · ' + told : ''));
@@ -1795,7 +1801,7 @@
       },
       keep: function () {
         var kept = [];
-        state.preview.assignments.forEach(function (a) { kept.push(S.put('assignments', { serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: a.source || 'auto', reason: a.reason })); });
+        state.preview.assignments.forEach(function (a) { kept.push(S.put('assignments', keepTurn(a, a.source || 'auto'))); });
         S.audit('Kept ' + state.preview.assignments.length + (state.preview.emergency ? ' emergency' : '') + ' roster suggestions', 'assignments');
         var n = state.preview.assignments.length; state.preview = null; var told = toldText(tell(kept, 'ask')); H.render();
         H.toast(TN('{n} person asked to serve', '{n} people asked to serve', n) + (told ? ' · ' + told : ''));

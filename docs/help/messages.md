@@ -79,7 +79,7 @@ App access). Contact them another way meanwhile.
 ## How do I see or delete messages I've sent?
 For: Senders, Administrators
 
-**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**). Administrators and
+**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a team. Administrators and
 Pastors see every message sent in Church & Trellis and can delete any of them.
 
 ## How do I make a message group, like "Worship team leaders"?

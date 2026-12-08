@@ -37,7 +37,9 @@ you pick – the next Sunday to begin with), the **page shape** (portrait or lan
 service gets its own page, in its own colours). The positions run down the side and every Sunday across the top. Tap
 **Download PDF** to keep or send it, or **Print**. A Sunday on which a service isn't held stays in the table as a grey
 column that says so, so nobody thinks it was forgotten. Positions nobody is on are left out, unless you tick **Also print
-positions that are still empty**. Volunteers see the names of Church Partners who are serving – no contact details.
+positions that are still empty**. Names in a month that isn't published yet are left out too. If you can see drafts and there are some
+between those dates, you can choose **Include drafts** (off every time): every page then says DRAFT and each of those names is marked, so
+please don't pin it up. Volunteers see the names of Church Partners who are serving – no contact details.
 A service that was **cancelled** is marked the same way, as a narrow grey column with the note written up its side (and the
 reason, if you gave one).
 
@@ -91,8 +93,9 @@ the turn becomes theirs (already accepted) and the roster team is told, so there
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
 
-An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once; nothing changes for anyone and nobody
-is told). After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
+An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once). A window says how many turns will be
+updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
+Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
 looks across every team: teams still in draft, people on two teams at the same time and places still empty. You can still publish if you are
@@ -124,9 +127,17 @@ person who can sign in to Church & Trellis. If the team is still on **Office**, 
 **Rosters** in their menu: their own team's roles by date, **Fill the gaps for me** for that team only, and a list of who could serve each
 place – **Free** (green), **Possible** (amber, because someone else is rostering them – it says who, with a **Message** button) or **Can't**
 (red, with the reason). Leaders see no phone numbers. They see other teams' drafts as names and dates only, marked as drafts. When their
-part is done they tap **Mark my team ready**; the office publishes the month once every team is ready. Under **Roster settings…**,
-**Allow leaders to edit after publishing** lets them go on changing their team's roster once a month is published; you still choose when people
-are told, with **Send updates**.
+part is done they tap **Mark my team ready**; the office publishes the month once every team is ready. A month you haven't started yet says
+**Not open yet**, and leaders can't change it. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
+their team's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
+
+## Can a team leader put someone on their team?
+For: Everyone
+Also asked: Add a person to my team. Ask for someone to join. I know someone who would be good at this.
+
+Only someone who has asked to join: tap **Yes** beside their name under **Offers to serve**. For anyone else, tap **Ask for someone to join** on
+your team's roster, type their name, choose the role and add a short note. The roster team gets it in **Messages**, speaks to the person first, and
+adds them if they say yes.
 
 ## How do I fill in the roster?
 For: Roster coordinators, Administrators
@@ -280,6 +291,6 @@ For: Administrators
 Also asked: We're starting a 7pm service. Add a campus or venue. Stop the evening service.
 
 Regular times, days and venues are in **Settings → Church Services**. The dates themselves are under **Rosters → Service
-dates**: add them with **Add services**, or remove one with its bin. Roster coordinators and Administrators can also use
+dates**: add them with **Add services**. Roster coordinators and Administrators can remove one with its bin (its roster goes too), or use
 **Stop holding a regular service…** there, which removes its services (and their rosters) from a date. Pastors and the
-church secretary can remove only a service nobody is serving at, and otherwise cancel it. See [settings.md](settings.md).
+church secretary cancel a service instead. See [settings.md](settings.md).

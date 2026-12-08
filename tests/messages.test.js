@@ -115,6 +115,10 @@ ok(M.status({ fromId: 'a', kind: 'office', to: [], deliveredBy: ['a', 'x'], read
 ok(JSON.stringify(M.seen(msgs[1])) === '{"of":2,"n":1}', 'seen by 1 of 2 (the sender doesn’t count)');
 ok(M.inApp(['a', 'b', 'c', 'd', 'x'], people).join() === 'a,b', 'who can open it in the app: signs in, with an email address');
 ok(M.mayDelete(msgs[0], carer) && !M.mayDelete(msgs[0], member) && M.mayDelete(msgs[1], pastor), 'the sender, Administrators and Pastors may delete a message');
+{
+  const hello = { kind: 'roster', roster: 'welcome', fromId: carer.id, to: ['x'] };
+  ok(!M.mayDelete(hello, carer) && M.mayDelete(hello, pastor) && M.mayDelete(Object.assign({}, hello, { roster: 'lead' }), carer), '…but a welcome to a team isn’t its sender’s to delete (it is sent once)');
+}
 
 console.log('Message groups');
 let g = M.placeIn(msgGroups[1], 'c', true, 'Cara Smit');

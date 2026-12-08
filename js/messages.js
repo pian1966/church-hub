@@ -236,7 +236,8 @@ var Msg = (function () {
   function inApp(ids, people) {
     return (ids || []).filter(function (id) { var p = byId(people, id); return !!p && !!p.email && !!p.appRole && p.appRole !== 'none'; });
   }
-  function mayDelete(m, who) { return !!who.manager || m.fromId === who.id; }
+  /** The sender, Administrators and Pastors; a welcome to a team only Administrators and Pastors, as it is sent once (firestore.rules messages). */
+  function mayDelete(m, who) { return !!who.manager || (m.fromId === who.id && m.roster !== 'welcome'); }
 
   /* ---------- message groups ---------- */
   /** Add someone to a group, as a leader or not (a copy), or null when nothing changes. name: their name, kept for leaders. */

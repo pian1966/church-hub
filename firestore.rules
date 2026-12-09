@@ -844,10 +844,11 @@ service cloud.firestore {
         return tn is list && tn.size() > 0 && tn.size() <= 100
           && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0])) && (k == 'covered' || shownTurn(turnData(tn[0])))
               && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
-          : (k in ['cover', 'needed'] ? (k == 'cover' ? swapNote(m) : tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0]))
+          : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
-          : (k in ['remind', 'awayask'] ? rosterer() : leaderNote(m, k, mid))))));
+          : (k in ['remind', 'awayask'] ? rosterer()
+          : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0]) : leaderNote(m, k, mid)))))));
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
@@ -858,7 +859,7 @@ service cloud.firestore {
           || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
       }
       // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request). A roster message is near
-      // Firestore's 1000 steps for some sign-ins: a new kind goes into an existing branch, never in front of the others.
+      // Firestore's 1000 steps for some sign-ins (a cancelled service: two steps more and a Pastor runs out): a new kind goes last.
       // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
       // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
       function studyNote(m) {

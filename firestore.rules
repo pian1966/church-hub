@@ -1416,6 +1416,20 @@ service cloud.firestore {
       allow delete: if librarian() || keeper();
     }
 
+    // ---------- the Library: the catalogue on a few pages (docs/architecture/handover/library-reads-design.md) ----------
+    // A copy of the items for reading, about 200 to a page, kept in step with books/{id} by the librarians' apps in the same write.
+    // Everyone signed in reads it (exactly who reads books today). Never deleted: switched off with `off` instead.
+    match /libraryCatalogue/{page} {
+      allow read: if anyone();
+      allow create, update: if librarian() && page.matches('^p[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['v', 'b', 'off', '_at'])
+        && request.resource.data.v == 1
+        && request.resource.data.b is map && request.resource.data.b.size() <= 250
+        && request.resource.data.get('off', false) is bool
+        && request.resource.data._at == request.time;
+      allow delete: if false;
+    }
+
     // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
     // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
     // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the
@@ -1507,6 +1521,17 @@ service cloud.firestore {
     }
 
     match /libraryStats/{doc} {
+      // out: copies on loan, a mirror of books/{id}.out (docs/architecture/handover/library-reads-design.md). A librarian keeps it;
+      // anyone else may move one item's number, only to what the book itself says after this write, and only in the write that
+      // makes their own valid request (the book rule checks that).
+      function prevOut() { return resource == null ? {} : resource.data.get('o', {}); }
+      function bookRef(bid) { return /databases/$(database)/documents/books/$(bid); }
+      function claimedNow(bid) {
+        return exists(bookRef(bid)) && existsAfter(bookRef(bid))
+          && getAfter(bookRef(bid)).data.get('lastClaimId', '') != get(bookRef(bid)).data.get('lastClaimId', '')
+          && request.resource.data.o.get(bid, 0) == getAfter(bookRef(bid)).data.get('out', 0)
+          && request.resource.data.o.get(bid, 0) is int && request.resource.data.o.get(bid, 0) >= 1;
+      }
       function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
       function one(r) { return r != null && r.hidden == false ? 1 : 0; }
       // ratings: changes only together with the one review named in `last`, and only by what that review's change is worth
@@ -1538,6 +1563,19 @@ service cloud.firestore {
         && request.resource.data.get('n', {}) is map
         && request.resource.data.get('since', '') is string && request.resource.data.get('since', '').size() <= 10
         && request.resource.data.get('updatedAt', '') is string && request.resource.data.get('updatedAt', '').size() <= 40;
+
+      // out (see above): a librarian keeps it; anyone else only with their own valid request, to the true number
+      allow create, update: if doc == 'out'
+        && request.resource.data.keys().hasOnly(['o', 'last', 'at', 'checked', 'full'])
+        && request.resource.data.get('o', null) is map && request.resource.data.get('last', null) is string
+        && request.resource.data.get('at', null) == request.time
+        && request.resource.data.get('checked', '') is string && request.resource.data.get('checked', '').size() <= 40
+        && request.resource.data.get('full', '') is string && request.resource.data.get('full', '').size() <= 40
+        && (librarian()
+          || (anyone() && resource != null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['o', 'last', 'at'])
+            && request.resource.data.o.diff(prevOut()).affectedKeys().hasOnly([request.resource.data.last])
+            && claimedNow(request.resource.data.last)));
     }
 
     // What it takes to become a Church Partner (Me > Become a Church Partner): written, linked or attached by

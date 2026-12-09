@@ -435,8 +435,11 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:purgeconfirm"]'); await s.settle(); docs = await s.docsNow();
   check(!docs[dvd] && !docs['loans/purge-admin-linked-history'], 'purging a removed book also removes its linked returned loan');
   const live = JSON.parse(JSON.stringify(docs));
-  live['books/checkout-approve'] = { kind: 'Book', title: 'Checkout approval test', author: 'A Writer', copies: 1, out: 0 };
-  live['books/checkout-reject'] = { kind: 'Book', title: 'Checkout rejection test', author: 'A Writer', copies: 1, out: 0 };
+  // Two items added as a librarian's app adds them: the book, and its entry on the catalogue's page (the Administrator's Library is on pages by now)
+  const addBook = (id, b) => { live['books/' + id] = Object.assign({ out: 0 }, b); const pg = live['libraryCatalogue/p0001']; if (pg) pg.b[id] = Object.assign({}, b); };
+  check(!!live['libraryCatalogue/p0001'] && !!live['libraryStats/out'], 'the Administrator’s first visit put the catalogue on pages, with what is on loan beside it');
+  addBook('checkout-approve', { kind: 'Book', title: 'Checkout approval test', author: 'A Writer', copies: 1 });
+  addBook('checkout-reject', { kind: 'Book', title: 'Checkout rejection test', author: 'A Writer', copies: 1 });
   await finish(s);
 
   console.log('Library cover lookup (Administrator):');

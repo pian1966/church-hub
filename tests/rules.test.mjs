@@ -1999,9 +1999,9 @@ await t('a change time must be the server’s also where only some fields may ch
 // Before the rostering checks, which seed their own church settings.
 console.log('Library reviews and scores');
 await library({ t, can, cannot, at: stampNow, inc: n => firebase.firestore.FieldValue.increment(n), del: () => firebase.firestore.FieldValue.delete(),
-  as: { admin: as('admin') }, nobody, peek,
+  fp: (...segs) => new firebase.firestore.FieldPath(...segs), as: { admin: as('admin') }, nobody, peek,
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
-  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.

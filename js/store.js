@@ -625,6 +625,135 @@ var Store = (function () {
     return Promise.resolve(nextLoan);
   }
 
+  /* ================= the Library: saving books safely, and the catalogue on a few pages =================
+   * docs/architecture/handover/library-reads-design.md (job 1). books/{id} stays the real record. Live:
+   *  - a catalogue save (put / booksPatch) sends only the boxes that changed – never `out` or `lastClaimId` – with the item's page
+   *    (libraryCatalogue/{p0001…}) in the same write while the pages are in use;
+   *  - everything that changes how many copies are out (lending, returns, lost, a request, rejecting one, deleting an active loan)
+   *    is one transaction that reads the book first, and moves libraryStats/out (the mirror) with it once it exists.
+   * The demo keeps whole records, as before. Each function below resolves when the database has the change, or rejects with an
+   * Error whose message the screens can show (code: 'none' – every copy is on loan; 'gone' – no longer in the library or deleted;
+   * 'done' – already returned); offline or "View as": 'view only'. */
+  var libPagesHooks = [];
+  function libFail(msg, code) { var e = libErr(msg, code); e.told = true; return e; }
+  /** Lend a copy: the loan (from Library.lend's loan, or any loan record), the book's number and the times borrowed, in one write.
+   *  Refused (nothing written) when no copy is free. Resolves the loan as saved. */
+  function libraryLend(bookId, loan, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var next = copy(loan); next.id = next.id || uid('ln'); next.bookId = bookId; next.createdAt = next.createdAt || now(); next.updatedAt = now();
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryLend(bookId, next.id, next).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var b = get('books', bookId);
+    if (!b || b.removed) return Promise.reject(libFail('This item is no longer in the library.', 'gone'));
+    if (b.repairing || (+b.out || 0) >= Math.max(1, +b.copies || 1)) return Promise.reject(libFail('Every copy is on loan.', 'none'));
+    var nb = copy(b); nb.out = (+b.out || 0) + 1;
+    put('loans', next); put('books', nb); borrowCount(bookId);
+    return Promise.resolve(done(next));
+  }
+  /** An item came back (note: the librarian's note; damaged: off the shelf until it is seen to): the loan, the book's number (and its
+   *  damaged mark, on its page too) in one write. Resolves the loan as saved. */
+  function libraryReturn(loanId, note, damaged, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryReturn(loanId, today(), note, !!damaged).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var l = get('loans', loanId); if (!l) return Promise.reject(libFail('This loan has been deleted.', 'gone'));
+    if (l.back) return Promise.reject(libFail('This item has already been returned.', 'done'));
+    var r = Library.giveBack(l, get('books', l.bookId), today(), all('loans'), note);
+    if (r.book && damaged) r.book = Library.damage(r.book, true);
+    put('loans', r.loan); if (r.book) put('books', r.book);
+    return Promise.resolve(done(r.loan));
+  }
+  /** A borrowed item won't come back: the loan closed as lost, the book with one copy fewer (or taken out, when it was the last), in
+   *  one write. Resolves the loan as saved. */
+  function libraryLost(loanId, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryLost(loanId, today()).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var l = get('loans', loanId); if (!l) return Promise.reject(libFail('This loan has been deleted.', 'gone'));
+    var r = Library.lose(l, get('books', l.bookId), today(), all('loans'));
+    put('loans', r.loan); if (r.book) put('books', r.book);
+    return Promise.resolve(done(r.loan));
+  }
+  /** Delete a loan record for good; one still out gives its copy back to the shelf, in the same write. */
+  function libraryLoanPurge(loanId, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var l = get('loans', loanId); if (!l) return Promise.resolve();
+    var done = function () { db.loans = all('loans').filter(function (x) { return x.id !== loanId; }); if (auditText) audit(auditText, 'loans/' + loanId); save(); changed(); };
+    if (LIVE) return Live.libraryLoanPurge(loanId).then(function (r) { if (r && r.book) localUpsert('books', r.book); done(); });
+    var b = get('books', l.bookId);
+    if (Library.isOut(l) && b) { var nb = copy(b); nb.out = Library.outCount(b, all('loans').filter(function (x) { return x.id !== loanId; })); put('books', nb); }
+    done();
+    return Promise.resolve();
+  }
+  /** Save many items at once (import, summaries, an author's name, covers, "Same book"): each like put('books', …) – only the boxes
+   *  that changed, never `out` – but live in batches of up to 400 items with one write per page per batch. A new item has no id.
+   *  Resolves how many were saved. */
+  function booksPatch(items, auditText) {
+    if (blocked('books')) return Promise.reject(new Error('view only'));
+    var work = [];
+    (items || []).forEach(function (obj) {
+      if (!obj) return;
+      if (!obj.id) obj.id = uid('bo');
+      var arr = all('books'), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
+      var was = keepsHistory('books') ? lastSaved('books', obj.id, prev) : null;
+      obj.updatedAt = now();
+      if (i >= 0) arr[i] = obj; else { obj.createdAt = obj.createdAt || now(); arr.push(obj); }
+      if (keepsHistory('books')) { versioned('books', was, obj); remember('books', obj); }
+      work.push({ obj: copy(obj), prev: prev });
+    });
+    if (auditText) audit(auditText, 'books');
+    save(); changed();
+    return LIVE ? Live.booksWrite(work).then(function () { return work.length; }) : Promise.resolve(work.length);
+  }
+  /** Save several found covers ([{ id, data }]): each picture in its own record (they are large), then every item's cover stamp in one
+   *  booksPatch. Resolves the ids saved. */
+  function setCovers(list, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var ok = (list || []).filter(function (x) { return x && x.data && get('books', x.id); });
+    var pics = ok.map(function (x) {
+      if (LIVE) return Live.coverSet(x.id, x.data);
+      db.covers = (db.covers || []).filter(function (o) { return o.id !== x.id; }); db.covers.push({ id: x.id, data: x.data }); return Promise.resolve();
+    });
+    return Promise.all(pics).then(function () {
+      return booksPatch(ok.map(function (x) { var b = copy(get('books', x.id)); b.cover = now() + ' ' + Math.random().toString(36).slice(2, 6); return b; }), auditText);
+    }).then(function () { return ok.map(function (x) { return x.id; }); });
+  }
+  /** After moving loans between items ("Same book"): each item's number on loan, from the loans, on the book and its mirror. */
+  function libraryOutSync(ids) {
+    if (silentNo()) return Promise.resolve();
+    if (!LIVE) return Promise.resolve();   // the demo's records already carry the right numbers
+    var o = Library.outFromLoans(all('loans'));
+    return Promise.all((ids || []).map(function (id) { return Live.outSet(id, o[id] || 0); }));
+  }
+  /** The catalogue's pages, for the screens: { on (the Library opens from the pages), mode ('pages' | 'books' | '' not opened yet),
+   *  pages, items, off (switched off by an Administrator), checked, full (when the catalogue was last checked) }. */
+  function libraryPagesState() {
+    if (!LIVE) return { on: false, mode: 'books', pages: 0, items: all('books').length, off: false, checked: '', full: '' };
+    return Live.pagesState();
+  }
+  /** The move (Administrators): the catalogue onto pages, checked by reading it back. Happens by itself the first time an
+   *  Administrator opens the Library; this turns the pages on again after they were switched off. Resolves { ok, pages, items }. */
+  function libraryPagesBuild() {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!isAdmin()) return Promise.reject(libFail('Only an Administrator can do this.', 'not-allowed'));
+    return LIVE ? Live.pagesBuild(false) : Promise.resolve({ ok: false, demo: true });
+  }
+  /** "Use the old way of loading" (Administrators): every page switched off in one write; each phone reads `books` again at its next opening. */
+  function libraryPagesOff() {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!isAdmin()) return Promise.reject(libFail('Only an Administrator can do this.', 'not-allowed'));
+    return LIVE ? Live.pagesOff('Switched the Library’s catalogue pages off (the old way of loading)') : Promise.resolve({ ok: false, demo: true });
+  }
+  /** Librarians: put the pages right from the books (full: read every item; otherwise only those saved since the last check), and the
+   *  numbers on loan from the loans. Runs by itself (quick) when a librarian opens the Library. Resolves { added, fixed, dropped, out }. */
+  function libraryCatalogueCheck(full) {
+    if (!librarianNow() || silentNo()) return Promise.resolve(null);
+    return LIVE ? Live.catalogueCheck(!!full) : Promise.resolve({ added: 0, fixed: 0, dropped: 0, out: 0, demo: true });
+  }
+  /** Told of the pages' news: fn({ kind: 'moved' | 'failed' | 'off' | 'checked', pages, items, fixed }) – e.g. to tell the Administrator. */
+  function onLibraryPages(fn) { libPagesHooks.push(fn); }
+  function libPagesNews(x) { libPagesHooks.forEach(function (fn) { try { fn(x); } catch (e) { console.error(e); } }); }
+
   /* ================= the Library: reviews (stars with a comment), scores and times borrowed =================
    * docs/architecture/handover/library-ratings-design.md; the rules: js/library.js and firestore.rules (bookReviews, libraryStats).
    * Live, a review and its item's score are saved together (Live.reviewSave…); reviews are fetched when a page asks and kept for the
@@ -1193,7 +1322,8 @@ var Store = (function () {
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
-      try { localStorage.removeItem(OWNER_KEY); } catch (x) {}
+      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0) localStorage.removeItem(k); }); } catch (x) {}
+      coverSeen = null;
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
       var old = fs;
@@ -1953,7 +2083,7 @@ var Store = (function () {
       unsubs.push(s.ref.onSnapshot(function (snap) {
         if (gen !== subGen) return;
         var m = fromSnap(s.key, snap);
-        raw[s.key] = m; counted(s.key, snap, first);
+        raw[s.key] = m; counted(s.key, snap, first); seen(s.key, snap);
         if (s.whole) noteFull(s.key, snap);
         var was = first; first = false;
         arrived(s, m, snap, was, total);
@@ -2166,7 +2296,7 @@ var Store = (function () {
         var firstX = true;
         extraSubs[k] = want[k].onSnapshot(function (snap) {
           var m = fromSnap(k, snap); raw[k] = m;   // a collection, or one document
-          counted(k, snap, firstX); firstX = false;
+          counted(k, snap, firstX); firstX = false; seen(k, snap);
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
         }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) quotaTell(); delete extraSubs[k]; });
       });
@@ -2289,16 +2419,25 @@ var Store = (function () {
     }
     function need(c) {
       if (!session || !fs) return Promise.resolve();
+      if (c === 'books' && lazyWait.books) pagesRefresh();
       if (lazyWait[c]) return lazyWait[c];
-      var refs = lazyRefs(c), keys = Object.keys(refs);
+      var p = lazyWait[c] = (c === 'books' ? booksNeed() : listenLazy(c, lazyRefs(c))).then(function () {
+        p.ready = true;
+        if (ready) { rebuild(); clearTimeout(remoteTimer); remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }   // the page waiting for it is drawn at once
+      });
+      return p;
+    }
+    /** Listen to lists asked for with need(): resolves once each has answered (or been refused). */
+    function listenLazy(c, refs) {
+      var keys = Object.keys(refs);
       if (!keys.length) return Promise.resolve();
-      var p = lazyWait[c] = new Promise(function (done) {
+      return new Promise(function (done) {
         var waiting = keys.length, once = {};
-        var arrived = function (k) { if (once[k]) return; once[k] = 1; if (--waiting === 0) { p.ready = true; if (ready) { rebuild(); remoteChanged(); } done(); } };
+        var arrived = function (k) { if (once[k]) return; once[k] = 1; if (--waiting === 0) done(); };
         keys.forEach(function (k) {
           keyColl[k] = k.split(':')[0];
           lazySubs[k] = refs[k].onSnapshot(function (snap) {
-            var m = fromSnap(k, snap); raw[k] = m;
+            var m = fromSnap(k, snap); raw[k] = m; seen(k, snap);
             counted(k, snap, !once[k]);
             if (once[k]) { if (ready) rebuildSoon(!snap.metadata.hasPendingWrites); } else arrived(k);
           }, function (e) {
@@ -2307,12 +2446,81 @@ var Store = (function () {
           });
         });
       });
-      return p;
+    }
+
+    /* ---------- the Library's catalogue on a few pages (docs/architecture/handover/library-reads-design.md, job 1) ----------
+     * Opening the Library asks for libraryCatalogue once (get(), never listened to). Pages there and none switched off: the books
+     * list is made from them and from libraryStats/out (what is on loan, listened to with the scores), and `books` is not asked for.
+     * No pages, a page switched off, or the pages can't be read: `books` is listened to exactly as before. Fetched again on the next
+     * opening after 30 minutes (librarians 5), so new and corrected books show then. The librarians' apps keep the pages in step
+     * (booksWrite, pagesWrite) and put them right (catalogueCheck); an Administrator's app makes them the first time (pagesBuild). */
+    var catSt = { mode: '', at: 0, asking: null, ok: false, auto: false };
+    var MEMBER_REFETCH = 30 * 60000, LIBRARIAN_REFETCH = 5 * 60000, LIB_FULL_DAYS = 30, LIB_TRIED = 'church_hub_pref_libraryMove';
+    function catOn() { return catSt.mode === 'pages'; }
+    function outRec() { return (raw.libraryStats || {}).out || null; }
+    function fpath() { var F = fb.firestore.FieldPath, a = Array.prototype.slice.call(arguments); return new (Function.prototype.bind.apply(F, [null].concat(a)))(); }
+    function fvDel() { return fb.firestore.FieldValue.delete(); }
+    // Which lists have answered from the database itself (not only from this device's copy): the move waits for the books and loans
+    var serverSeen = {};
+    function seen(k, snap) { if (snap && !(snap.metadata && snap.metadata.fromCache) && !(snap.metadata && snap.metadata.hasPendingWrites)) serverSeen[k] = true; }
+    /** Ask for the pages once (from this device's copy when the day's allowance is used up, or offline). Resolves { pageId: page },
+     *  or null when they can't be read (older rules, an error). */
+    function pagesFetch() {
+      if (catSt.asking) return catSt.asking;
+      var q = fs.collection('libraryCatalogue'), fromCopy = quotaLoad || offlineNow();
+      var got = function (snap) {
+        catSt.asking = null; keyColl.libraryCatalogue = 'libraryCatalogue';
+        raw.libraryCatalogue = fromSnap('libraryCatalogue', snap); sizes.libraryCatalogue = snap.docs.length; catSt.ok = true;
+        if (!(snap.metadata && snap.metadata.fromCache)) { took('libraryCatalogue', size(snap)); catSt.at = Date.now(); }
+        return raw.libraryCatalogue;
+      };
+      return (catSt.asking = (fromCopy ? q.get({ source: 'cache' }) : q.get()).then(got, function (e) {
+        if (!overQuota(e)) throw e;
+        quotaTell(); return q.get({ source: 'cache' }).then(got);
+      }).catch(function (e) { catSt.asking = null; console.warn('Library pages not read', e && e.code); return null; }));
+    }
+    function pagesUsable(pages) { var l = Library.pageList(pages || {}); return l.length > 0 && !l.some(function (p) { return p.off; }); }
+    function booksNeed() {
+      return pagesFetch().then(function (pages) {
+        catSt.mode = pagesUsable(pages) ? 'pages' : 'books';
+        var refs = lazyRefs('books');
+        if (catOn()) delete refs.books;   // the pages instead of 701 records
+        return listenLazy('books', refs);
+      }).then(function () { catSt.auto = false; setTimeout(libAuto, 1500); });
+    }
+    /** Listen to `books` again (the pages were switched off, or found switched off at a later opening). */
+    function booksListen() {
+      catSt.mode = 'books';
+      if (lazySubs.books) return Promise.resolve();
+      return listenLazy('books', { books: fs.collection('books') }).then(function () { if (ready) { rebuild(); remoteChanged(); } });
+    }
+    /** Back on the Library page later in the visit: fetch the pages again when the last fetch is old enough (members 30 minutes,
+     *  librarians 5) – new and corrected books show then. */
+    function pagesRefresh() {
+      if (!catOn() || catSt.asking || offlineNow() || quotaLoad || !lazyWait.books || !lazyWait.books.ready) return;
+      if (Date.now() - catSt.at < (librarianNow() ? LIBRARIAN_REFETCH : MEMBER_REFETCH)) return;
+      pagesFetch().then(function (pages) {
+        if (!pages) return;
+        if (!pagesUsable(pages)) return booksListen();
+        if (ready) { rebuild(); remoteChanged(); }
+        catSt.auto = false; libAuto();
+      });
+    }
+    /** What happens by itself when the Library opens: the move on an Administrator's phone (no pages yet), or the quick check on a
+     *  librarian's. Once each opening; never while viewing as someone else, offline, or with the day's allowance used up. */
+    function libAuto() {
+      if (catSt.auto || !session || !ready || previewRole || offlineNow() || quotaLoad || !fs) return;
+      catSt.auto = true;
+      if (catSt.mode === 'books' && catSt.ok && !Library.pageList(raw.libraryCatalogue || {}).length && is('admin')) { pagesBuild(true); return; }
+      if (catOn() && librarianNow() && Date.now() - (catSt.checkedAt || 0) > MEMBER_REFETCH) { catSt.checkedAt = Date.now(); catalogueCheck(false); }
     }
     /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
     function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
     var LAZY_LISTS = { books: 1 };
-    function stopLazy() { Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {}; }
+    function stopLazy() {
+      Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
+      delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};
+    }
     function whenLoaded() {
       outLoad();
       rebuild();
@@ -2445,7 +2653,9 @@ var Store = (function () {
       var bro = role() === 'admin' ? raw.brochure : raw['brochure:rector'];   // the Rector's copy is asked for in extras()
       db.brochures = bro && bro.church ? copy(bro.church) : {};
       if (db.settings) delete db.settings.brochures;
-      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      // The Library: from its pages and what is on loan, while the pages are in use; otherwise the books themselves (catSt)
+      db.books = catOn() ? Library.booksFromPages(raw.libraryCatalogue || {}, (outRec() || {}).o) : arr('books');
       db.libraryStats.forEach(function (x) { if (x.at !== undefined) x.at = stampText(x.at); });   // the screens see plain times
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
@@ -2743,6 +2953,7 @@ var Store = (function () {
       if (c === 'careShare') { var d = copy(obj); delete d.groupId; delete d.personId; return write('careGroups/' + obj.groupId + '/share/' + obj.personId, d); }   // one card per group: id = group:person
       if (c === 'notes' || c === 'officeNotes') return putNotes(obj.personId, c);
       if (c === 'teams') return putTeam(obj.id, obj) || write('teams/' + obj.id, obj);
+      if (c === 'books') return booksWrite([{ obj: copy(obj), prev: prev }]).catch(function () {});   // only the boxes that changed (told already)
       write(c + '/' + obj.id, obj);
       if (c === 'careGroups') careDirectory(prev, obj);
       if (c === 'leaderBodies') { syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || [])); if (is('admin') && !previewRole) syncPettyApprovers(); }
@@ -2756,7 +2967,7 @@ var Store = (function () {
       if (c === 'people') { ['people', 'details', 'directory', 'pickNames', 'photos', 'officeNotes', 'idNumbers'].forEach(function (x) { del(x + '/' + prev.id); }); return; }
       if (c === 'archive') fileSave(prev.id, [], (prev.file && prev.file.parts) || 0).catch(function (e) { console.error('delete the file', e); });   // its file goes too
       if (c === 'leaderBodies') syncCouncilPreviewMembers(prev.memberIds || []);
-      if (c === 'books' && prev.cover) del('covers/' + prev.id);   // and a library item's cover picture
+      if (c === 'books') return bookDrop(prev);   // with its cover picture, its page entry and its number on loan
       del(c + '/' + prev.id);
     }
     /** A care group changed: its people's directory entries show their groups (only where this person may write them). */
@@ -2834,7 +3045,26 @@ var Store = (function () {
     function photoGet(pid) { return doc('photos/' + pid).get().then(function (s) { took('photos', 1); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     function photoSet(pid, data) { return data ? write('photos/' + pid, { data: data, updatedAt: now() }) : del('photos/' + pid); }
     /** A library item's cover picture (covers/{id}), and the library's policy (libraryPolicy/policy): fetched only when shown. */
-    function coverGet(id) { return doc('covers/' + id).get().then(function (s) { took('covers', 1); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    // A cover is fetched from the database once per version (the item's `cover` stamp): this device remembers which version it last
+    // fetched and takes an unchanged one from its own copy for 0 reads (section 4.5). Never on a shared or public computer (there is
+    // no copy there); forgotten with the copy at sign-out (wipe).
+    var COVERS_KEY = 'church_hub_covers:', coverSeen = null;
+    function coversKnown() {
+      if (!session || sharedComputer()) return {};
+      if (coverSeen && coverSeen.email === session.email) return coverSeen.v;
+      var v = {}; try { v = JSON.parse(localStorage.getItem(COVERS_KEY + session.email) || '{}') || {}; } catch (x) { v = {}; }
+      coverSeen = { email: session.email, v: v }; return v;
+    }
+    function coverNote(id, version) {
+      if (!session || sharedComputer() || !version) return;
+      var v = coversKnown(); v[id] = version;
+      try { localStorage.setItem(COVERS_KEY + session.email, JSON.stringify(v)); } catch (x) { /* full: fetched again next time */ }
+    }
+    function coverGet(id, version) {
+      var fromDb = function () { return doc('covers/' + id).get().then(function (s) { took('covers', 1); coverNote(id, version); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); };
+      if (!version || sharedComputer() || coversKnown()[id] !== version) return fromDb();
+      return doc('covers/' + id).get({ source: 'cache' }).then(function (s) { return s.exists ? (s.data().data || '') : fromDb(); }, fromDb);
+    }
     /**
      * Petty cash: save an entry, moving the tin's running total with it (js/petty.js tinMove) and adding the slip's photo, all in
      * one transaction – it reads the tin as the database holds it now, so two people spending from one tin at once can't
@@ -3017,15 +3247,111 @@ var Store = (function () {
       if (email && uid) return write('roles/' + email, { role: 'robot', uid: String(uid).trim(), name: 'Elvanto robot' });
       return Promise.resolve();
     }
+    /* ---------- the Library: saving books box by box, with their page; one transaction for every change of `out` ----------
+     * docs/architecture/handover/library-reads-design.md sections 4.2, 4.3 and 4.6. Field paths inside a page or the mirror are
+     * always FieldPath('b', id, box) / FieldPath('o', id) – a book id with a dot or a dash in it is one key, never a path. */
+    /** The boxes of a patch (Library.patchOf) as an update: changed boxes set, removed ones deleted. */
+    function patchFields(p) { var u = {}; Object.keys(p.set).forEach(function (k) { u[k] = p.set[k]; }); p.unset.forEach(function (k) { u[k] = fvDel(); }); return u; }
+    /** Put changes on the pages in `w` (a batch or a transaction): work = [{ id, next: the item (null: take it off), page: only that
+     *  page (a second entry found by a check) }]. One write per page touched; a full page sends a new item to a new page. This
+     *  phone's own copy of the pages changes at once. → how many writes were added. */
+    function pagesWrite(w, work) {
+      var pages = raw.libraryCatalogue = raw.libraryCatalogue || {}, ops = {}, fresh = {}, n = 0;
+      var op = function (pid, f, v) { (ops[pid] = ops[pid] || []).push(f, v); };
+      var holder = function (id) { return Library.pageList(pages).filter(function (p) { return p.b && p.b[id] !== undefined; })[0]; };
+      work.forEach(function (it) {
+        var id = it.id;
+        if (!it.next) {
+          var from = it.page ? Object.assign({ id: it.page }, pages[it.page]) : holder(id);
+          if (from && from.b && from.b[id] !== undefined) { op(from.id, fpath('b', id), fvDel()); delete pages[from.id].b[id]; }
+          return;
+        }
+        var e = Library.pageEntry(it.next), now = holder(id), to = Library.pageFor(pages, e, id);
+        if (to.from) { op(to.from, fpath('b', id), fvDel()); delete pages[to.from].b[id]; now = null; }
+        if (to.fresh || fresh[to.id]) {
+          fresh[to.id] = fresh[to.id] || { v: 1, b: {} }; fresh[to.id].b[id] = e;
+        } else if (!now) op(to.id, fpath('b', id), e);
+        else {
+          var p = Library.patchOf(now.b[id], e);
+          Object.keys(p.set).forEach(function (k) { op(to.id, fpath('b', id, k), p.set[k]); });
+          p.unset.forEach(function (k) { op(to.id, fpath('b', id, k), fvDel()); });
+        }
+        pages[to.id] = pages[to.id] || { v: 1, b: {} }; pages[to.id].b = pages[to.id].b || {}; pages[to.id].b[id] = e;
+      });
+      Object.keys(ops).forEach(function (pid) { w.update.apply(w, [doc('libraryCatalogue/' + pid)].concat(ops[pid], ['_at', serverTime()])); n++; });
+      Object.keys(fresh).forEach(function (pid) { w.set(doc('libraryCatalogue/' + pid), { v: 1, b: fresh[pid].b, _at: serverTime() }); n++; });
+      return n;
+    }
+    /** The pages can't be trusted on this phone (a write was refused): fetch them again. */
+    function pagesReload() { if (!catOn()) return; catSt.at = 0; pagesFetch().then(function () { if (ready) { rebuild(); remoteChanged(); } }); }
+    /** Save items: [{ obj: the item, prev: as this phone last had it (null: a new one) }]. Each book gets only its changed boxes
+     *  (never out or lastClaimId); a new one is created without them. While the pages are in use, the pages change in the same batch.
+     *  Batches of 400 items, one write per page per batch. Rejects (after telling) when the database refuses. */
+    function booksWrite(items) {
+      var parts = []; for (var i = 0; i < items.length; i += 400) parts.push(items.slice(i, i + 400));
+      var step = function () {
+        var part = parts.shift(); if (!part) return Promise.resolve();
+        var b = fs.batch(), n = 0, work = [];
+        part.forEach(function (it) {
+          var obj = it.obj, ref = doc('books/' + obj.id);
+          if (!it.prev) {
+            // A new item: nothing of it can be out yet, so it starts at 0 (never a number carried over from the screen)
+            var rec = clean(Library.book(obj)); rec.out = 0; delete rec.lastClaimId;
+            rec.createdAt = obj.createdAt || now(); rec.updatedAt = obj.updatedAt || now();
+            b.set(ref, rec); n++;
+          } else {
+            var p = Library.patchOf(it.prev, obj);
+            if (!Library.patchEmpty(p)) { var u = patchFields(p); u.updatedAt = obj.updatedAt || now(); b.update(ref, u); n++; }
+          }
+          work.push({ id: obj.id, next: obj });
+        });
+        if (catOn()) n += pagesWrite(b, work);
+        if (!n) return step();
+        lastWrite = Date.now(); stats.writes += n;
+        return b.commit().then(step);
+      };
+      return step().catch(function (e) { err(e, 'save this'); pagesReload(); e.told = true; throw e; });
+    }
+    /** Delete an item for good: the book, its cover picture, its page entry and its number on loan, in one write. */
+    function bookDrop(prev) {
+      lastWrite = Date.now(); local['books/' + prev.id] = null;
+      if (!catOn()) { if (prev.cover) del('covers/' + prev.id); return doc('books/' + prev.id).delete().catch(function (e) { delete local['books/' + prev.id]; err(e, 'delete this'); }); }
+      var b = fs.batch(), n = 1;
+      b.delete(doc('books/' + prev.id));
+      if (prev.cover) { b.delete(doc('covers/' + prev.id)); n++; }
+      n += pagesWrite(b, [{ id: prev.id, next: null }]);
+      if (outRec()) { b.update(doc('libraryStats/out'), fpath('o', prev.id), fvDel(), 'last', prev.id, 'at', serverTime()); n++; }
+      stats.writes += n;
+      return b.commit().catch(function (e) { delete local['books/' + prev.id]; err(e, 'delete this'); pagesReload(); });
+    }
+    /** The mirror's new number for one item, in transaction `tx` (got: the mirror as read in it; nothing until the pages exist). */
+    function mirrorMove(tx, got, bookId, n) {
+      if (!got || !got.exists) return;
+      tx.update(doc('libraryStats/out'), fpath('o', bookId), n > 0 ? n : fvDel(), 'last', bookId, 'at', serverTime());
+    }
+    function outRef() { return doc('libraryStats/out'); }
+    /** Reads the mirror in the transaction too, once it exists (so it is written from the truth). */
+    function mirrorGet(tx) { return outRec() ? tx.get(outRef()) : Promise.resolve(null); }
+    /** The book's own update: its number on loan, and any catalogue boxes that changed (then also its page, and updatedAt). */
+    function bookMove(tx, ref, bookId, before, after) {
+      var p = Library.patchOf(before, after), u = patchFields(p);
+      u.out = Math.max(0, +after.out || 0);
+      if (!Library.patchEmpty(p)) { u.updatedAt = now(); if (catOn()) pagesWrite(tx, [{ id: bookId, next: Object.assign({}, after, { id: bookId }) }]); }
+      tx.update(ref, u);
+    }
+    function libDone(what) { return function (e) { if (!e.told && !(e.code && /^(none|gone|done)$/.test(e.code))) err(e, what); throw e; }; }
     function requestLibraryLoan(bookId, id, loan) {
       var bookRef = doc('books/' + bookId), loanRef = doc('loans/' + id);
+      lastWrite = Date.now(); stats.writes += 3;
       return fs.runTransaction(function (tx) {
-        return tx.get(bookRef).then(function (snap) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          var snap = got[0];
           if (!snap.exists) throw new Error('This item is no longer in the library.');
           var book = snap.data(), copies = Math.max(1, +book.copies || 1), out = Math.max(0, +book.out || 0);
           if (book.removed || book.repairing || out >= copies) throw new Error('Every copy is on loan.');
           tx.set(loanRef, clean(loan));
           tx.update(bookRef, { out: out + 1, lastClaimId: id });
+          mirrorMove(tx, got[1], bookId, out + 1);   // to the book's own number: the rules check it
           return { loan: Object.assign({}, clean(loan), { id: id }), book: Object.assign({}, book, { id: bookId, out: out + 1, lastClaimId: id }) };
         });
       }).catch(function (e) { err(e, 'request a library item'); throw e; });
@@ -3034,6 +3360,7 @@ var Store = (function () {
     // Library.borrowFix puts the count right later)
     function verifyLibraryLoan(id, approved, today, verifiedBy, noCount) {
       var loanRef = doc('loans/' + id);
+      lastWrite = Date.now(); stats.writes += 2;
       return fs.runTransaction(function (tx) {
         return tx.get(loanRef).then(function (snap) {
           if (!snap.exists || snap.data().status !== 'pending' || snap.data().back) throw new Error('This checkout is no longer waiting for verification.');
@@ -3044,13 +3371,14 @@ var Store = (function () {
             if (!noCount) tx.set(doc('libraryStats/borrows'), borrowInc(loan.bookId), { merge: true });   // it has left the shelf: one more time borrowed
             return { loan: Object.assign({ id: id }, loan, accepted), book: null };
           }
-          return tx.get(bookRef).then(function (bookSnap) {
-            var rejected = { status: 'rejected', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '', back: today, mobile: '' };
+          return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+            var bookSnap = got[0], rejected = { status: 'rejected', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '', back: today, mobile: '' };
             tx.update(loanRef, rejected);
             var book = bookSnap.exists ? bookSnap.data() : null, updated = null;
             if (book) {
               updated = Object.assign({}, book, { out: Math.max(0, (+book.out || 0) - 1) });
               tx.update(bookRef, { out: updated.out });
+              mirrorMove(tx, got[1], loan.bookId, updated.out);
             }
             return { loan: Object.assign({ id: id }, loan, rejected), book: updated && Object.assign({ id: loan.bookId }, updated) };
           });
@@ -3059,6 +3387,198 @@ var Store = (function () {
         if (approved && !noCount && e && e.code === 'permission-denied') return verifyLibraryLoan(id, approved, today, verifiedBy, true);
         err(e, 'verify this checkout'); throw e;
       });
+    }
+    /** A librarian lends a copy: the loan, the book's number, the mirror and the times borrowed – one write, from the book as the
+     *  database holds it now. No copy free: nothing is written. */
+    function libraryLend(bookId, id, loan) {
+      var bookRef = doc('books/' + bookId), res = null;
+      lastWrite = Date.now(); stats.writes += 4;
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          if (!got[0].exists) throw libFail('This item is no longer in the library.', 'gone');
+          var book = got[0].data(), copies = Math.max(1, +book.copies || 1), out = Math.max(0, +book.out || 0);
+          if (book.removed) throw libFail('This item is no longer in the library.', 'gone');
+          if (book.repairing || out >= copies) throw libFail('Every copy is on loan.', 'none');
+          tx.set(doc('loans/' + id), clean(loan));
+          tx.update(bookRef, { out: out + 1 });
+          mirrorMove(tx, got[1], bookId, out + 1);
+          tx.set(doc('libraryStats/borrows'), borrowInc(bookId), { merge: true });   // one more time borrowed
+          res = { loan: Object.assign({}, clean(loan), { id: id }), book: Object.assign({}, book, { id: bookId, out: out + 1 }) };
+        });
+      }).then(function () { return res; }, libDone('lend this'));
+    }
+    /** Loan, book (and its page, when marked damaged) and mirror, after reading the loan, then the book. */
+    function loanMove(loanId, what, change) {
+      var loanRef = doc('loans/' + loanId), res = null;
+      lastWrite = Date.now(); stats.writes += 3;
+      return fs.runTransaction(function (tx) {
+        return tx.get(loanRef).then(function (ls) {
+          if (!ls.exists) throw libFail('This loan has been deleted.', 'gone');
+          var loan = Object.assign({ id: loanId }, ls.data()), bookRef = doc('books/' + loan.bookId);
+          return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+            var before = got[0].exists ? Object.assign({ id: loan.bookId }, got[0].data()) : null, r = change(loan, before);
+            if (r.loan === null) tx.delete(loanRef); else { r.loan.updatedAt = now(); tx.set(loanRef, clean(r.loan)); }
+            if (before && r.book) { bookMove(tx, bookRef, loan.bookId, before, r.book); mirrorMove(tx, got[1], loan.bookId, r.book.out); }
+            res = { loan: r.loan, book: before && r.book ? Object.assign({}, before, r.book, { id: loan.bookId }) : null };
+          });
+        });
+      }).then(function () { return res; }, libDone(what));
+    }
+    function libraryReturn(loanId, today, note, damaged) {
+      return loanMove(loanId, 'mark this as returned', function (loan, book) {
+        if (loan.back) throw libFail('This item has already been returned.', 'done');
+        var g = Library.giveBack(loan, book, today, null, note);
+        if (g.book && damaged) g.book = Library.damage(g.book, true);
+        return g;
+      });
+    }
+    function libraryLost(loanId, today) {
+      return loanMove(loanId, 'mark this as lost', function (loan, book) {
+        if (loan.back) throw libFail('This item has already been returned.', 'done');
+        return Library.lose(loan, book, today, null);
+      });
+    }
+    function libraryLoanPurge(loanId) {
+      return loanMove(loanId, 'delete this', function (loan, book) {
+        if (!Library.isOut(loan) || !book) return { loan: null, book: null };
+        var x = copy(book); x.out = Math.max(0, (+book.out || 0) - 1);
+        return { loan: null, book: x };
+      });
+    }
+    /** One item's number on loan set to `n` on the book and the mirror, reading both first (the catalogue check, "Same book", the move).
+     *  guard(book, mirror's number): false leaves it alone – something changed since this phone looked. Quiet. */
+    function outSet(bookId, n, guard) {
+      var bookRef = doc('books/' + bookId);
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          var book = got[0].exists ? got[0].data() : null, o = got[1] && got[1].exists ? (got[1].data().o || {}) : {};
+          if (guard && !guard(book, Math.max(0, +o[bookId] || 0))) return false;
+          if (book && Math.max(0, +book.out || 0) !== n) tx.update(bookRef, { out: n });
+          if (got[1] && got[1].exists && (Math.max(0, +o[bookId] || 0) !== n || (!book && o[bookId] !== undefined))) mirrorMove(tx, got[1], bookId, book ? n : 0);
+          return true;
+        });
+      }).then(function (did) { if (did) { lastWrite = Date.now(); stats.writes += 2; } return did; }, function (e) { console.warn('Library on loan', e && e.code); return false; });
+    }
+
+    /** The move (docs/architecture/handover/library-reads-design.md section 6): every page and the mirror in one batch, read back and
+     *  compared; if anything is off, the pages are switched off again and the Library works as before. auto: by itself, the first
+     *  time an Administrator opens the Library (only once the books and loans have come from the database, nothing waiting to send,
+     *  and not again the same day after a failure). Nothing is moved away: books/{id} stays the real record. */
+    function pagesBuild(auto) {
+      var fail = function (why) { return { ok: false, why: why }; };
+      if (!session || previewRole || !is('admin') || offlineNow() || quotaLoad) return Promise.resolve(fail('not now'));
+      if (auto) {
+        var day = ''; try { day = localStorage.getItem(LIB_TRIED) || ''; } catch (x) {}
+        if (day === now().slice(0, 10)) return Promise.resolve(fail('tried today'));
+        if (!serverSeen.books || !(serverSeen.loans || serverSeen['loans:all']) || outbox.length) return Promise.resolve(fail('not ready'));
+      }
+      if (catOn()) return Promise.resolve(fail('already on'));
+      if (!lazySubs.books || !raw.books) return Promise.resolve(fail('no books'));
+      var books = arr('books'), loans = all('loans'), ids = {};
+      books.forEach(function (b) { ids[b.id] = 1; });
+      var plan = Library.pagesPlan(books), had = Library.pageList(raw.libraryCatalogue || {}), at = now();
+      var o = Library.outFromLoans(loans.filter(function (l) { return ids[l.bookId]; }));
+      var items = books.length, b = fs.batch(), n = 0;
+      if (plan.length + had.length + 1 > 450) return Promise.resolve(fail('too big'));
+      plan.forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: p.b, _at: serverTime() }); n++; });
+      had.filter(function (p) { return !plan.some(function (q) { return q.id === p.id; }); }).forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: {}, _at: serverTime() }); n++; });   // pages beyond the plan: emptied, never deleted
+      b.set(outRef(), { o: o, last: '', at: serverTime(), checked: at, full: at }); n++;
+      lastWrite = Date.now(); stats.writes += n;
+      var told = function (x) { libPagesNews(x); return x; };
+      var giveUp = function (why) {
+        try { localStorage.setItem(LIB_TRIED, now().slice(0, 10)); } catch (x) {}
+        audit('Tried to put the Library catalogue on pages; it didn’t check out, so the Library works as before (' + why + ')', 'libraryCatalogue');
+        return told({ kind: 'failed', ok: false, why: why, pages: plan.length, items: items });
+      };
+      var offAgain = function (why) {   // written but not as planned: switched off again (and emptied), so every phone reads books
+        var list = plan.map(function (p) { return { id: p.id }; }).concat(had.filter(function (p) { return !plan.some(function (q) { return q.id === p.id; }); }));
+        return pagesOffWrite(list, true).catch(function () {}).then(function () {
+          list.forEach(function (p) { (raw.libraryCatalogue = raw.libraryCatalogue || {})[p.id] = { v: 1, b: {}, off: true }; });
+          return giveUp(why);
+        });
+      };
+      return b.commit().then(function () {
+        return fs.collection('libraryCatalogue').get({ source: 'server' }).then(function (snap) {
+          took('libraryCatalogue', size(snap));
+          var back = fromSnap('libraryCatalogue', snap), list = Library.pageList(back);
+          var good = list.length >= plan.length && !list.some(function (p) { return p.off; }) && Library.diffEmpty(Library.pagesDiff(books, back)) && Library.booksFromPages(back, o).length === items;
+          if (!good) return offAgain('read back differs');
+          raw.libraryCatalogue = back; catSt.mode = 'pages'; catSt.at = Date.now(); catSt.ok = true; sizes.libraryCatalogue = list.length;
+          if (lazySubs.books) { try { lazySubs.books(); } catch (x) {} delete lazySubs.books; delete raw.books; }   // the pages from now on
+          audit('Moved the Library catalogue onto ' + plan.length + ' page' + (plan.length === 1 ? '' : 's') + ' (' + items + ' item' + (items === 1 ? '' : 's') + ')', 'libraryCatalogue');
+          if (ready) { rebuild(); remoteChanged(); }
+          // A book whose own number disagrees with the loans: put right, one small transaction each, unless it changed meanwhile
+          books.forEach(function (bk) { var want = o[bk.id] || 0; if (Math.max(0, +bk.out || 0) !== want) outSet(bk.id, want, function (cur) { return !!cur && (+cur.out || 0) === (+bk.out || 0); }); });
+          return told({ kind: 'moved', ok: true, pages: plan.length, items: items });
+        }, function (e) { console.warn('Library pages not read back', e && e.code); return offAgain('read back failed'); });
+      }, function (e) {
+        console.warn('Library pages not made', e && e.code);
+        return giveUp(e && e.code || 'refused');   // nothing was written
+      });
+    }
+    /** Every page switched off (and emptied) in one write. */
+    function pagesOffWrite(list, quiet) {
+      var b = fs.batch(); list.forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: {}, off: true, _at: serverTime() }); });
+      lastWrite = Date.now(); stats.writes += list.length;
+      return list.length ? b.commit().catch(function (e) { if (!quiet) err(e, 'switch the pages off'); throw e; }) : Promise.resolve();
+    }
+    /** "Use the old way of loading": the pages off; this phone listens to `books` again at once, every other at its next opening. */
+    function pagesOff(auditText) {
+      if (!session || previewRole || !is('admin')) return Promise.resolve({ ok: false });
+      var list = Library.pageList(raw.libraryCatalogue || {});
+      return pagesOffWrite(list).then(function () {
+        list.forEach(function (p) { raw.libraryCatalogue[p.id] = { v: 1, b: {}, off: true }; });
+        if (auditText) audit(auditText, 'libraryCatalogue');
+        libPagesNews({ kind: 'off', ok: true, pages: list.length, items: 0 });
+        return booksListen().then(function () { return { ok: true, pages: list.length }; });
+      });
+    }
+    function pagesState() {
+      var list = Library.pageList(raw.libraryCatalogue || {}), out = outRec() || {};
+      return { on: catOn(), mode: catSt.mode, pages: list.length, items: catOn() ? Library.booksFromPages(raw.libraryCatalogue, {}).length : Object.keys(raw.books || {}).length,
+        off: list.some(function (p) { return p.off; }), checked: out.checked || '', full: out.full || '' };
+    }
+    /** The catalogue check (librarians; section 4.4). Quick: the books saved since the last check (minus 2 hours), each compared with its
+     *  page entry – 1 read when nothing was saved. Full (when asked, or when the last full check is missing or 30 days old): every book,
+     *  and entries whose book has gone are dropped. Then the numbers on loan are compared with the loans this phone holds. */
+    function catalogueCheck(full) {
+      if (!catOn() || !session || previewRole || offlineNow() || quotaLoad) return Promise.resolve(null);
+      var o = outRec() || {}, stamp = function (t) { var ms = Date.parse(String(t || '').replace(' ', 'T') + 'Z'); return isFinite(ms) ? ms : 0; };
+      var whole = !!full || !o.checked || !o.full || Date.now() - stamp(o.full) > LIB_FULL_DAYS * 864e5;
+      var since = new Date(stamp(o.checked) - 2 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+      var q = whole ? fs.collection('books') : fs.collection('books').where('updatedAt', '>=', since);
+      var res = { added: 0, fixed: 0, dropped: 0, out: 0, full: whole };
+      return q.get({ source: 'server' }).then(function (snap) {
+        took('books', size(snap));
+        var books = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), by = {};
+        books.forEach(function (bk) { by[bk.id] = bk; });
+        var d = Library.pagesDiff(books, raw.libraryCatalogue || {});
+        if (!whole) d.drop = [];   // only some books were read: an entry not among them isn't gone
+        res.added = d.add.length; res.fixed = d.fix.length; res.dropped = d.drop.length;
+        var work = d.add.concat(d.fix).map(function (x) { return { id: x.id, next: by[x.id] }; })
+          .concat(d.drop.map(function (x) { return { id: x.id, next: null, page: x.page }; }));
+        if (!work.length) return null;
+        var b = fs.batch(), n = pagesWrite(b, work);
+        lastWrite = Date.now(); stats.writes += n;
+        return n ? b.commit() : null;
+      }).then(function () {
+        // What is on loan: the mirror against the loans (0 reads: this phone already holds them), one small transaction each
+        var haveLoans = !!(raw.loans || raw['loans:all']), rec = outRec();
+        if (!haveLoans || !rec) return;
+        var ids = Library.booksFromPages(raw.libraryCatalogue || {}, {}).map(function (x) { return x.id; });
+        var fix = Library.outFix(rec.o || {}, all('loans'), atMs(rec.at), Date.now(), ids.concat(Object.keys(rec.o || {})));
+        res.out = Object.keys(fix).length;
+        return Promise.all(Object.keys(fix).map(function (id) { var seenN = Math.max(0, +(rec.o || {})[id] || 0); return outSet(id, fix[id], function (bk, mirrorN) { return mirrorN === seenN; }); }));
+      }).then(function () {
+        var t = now(), u = { checked: t, at: serverTime() }; if (whole) u.full = t;
+        lastWrite = Date.now(); stats.writes++;
+        return outRef().update(u);
+      }).then(function () {
+        if (whole && (res.added || res.fixed || res.dropped || res.out)) audit('Checked the Library catalogue: ' + res.added + ' added, ' + res.fixed + ' corrected, ' + res.dropped + ' taken off the pages, ' + res.out + ' numbers on loan put right', 'libraryCatalogue');
+        if (ready) { rebuild(); remoteChanged(); }
+        libPagesNews(Object.assign({ kind: 'checked', ok: true }, res));
+        return res;
+      }, function (e) { console.warn('Library catalogue check', e && e.code); pagesReload(); return null; });
     }
 
     /* ---------- the Library's reviews (stars with a comment), scores and times borrowed (js/library.js; firestore.rules bookReviews,
@@ -3173,7 +3693,8 @@ var Store = (function () {
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
-      requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
+      requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
+      libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
       reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, borrowCount: borrowCount, borrowsFix: borrowsFix, mayPeople: function () { return may('people'); },
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
@@ -3206,6 +3727,8 @@ var Store = (function () {
     acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
+    libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,
+    libraryPagesBuild: libraryPagesBuild, libraryPagesOff: libraryPagesOff, libraryCatalogueCheck: libraryCatalogueCheck, libraryPagesState: libraryPagesState, onLibraryPages: onLibraryPages,
     libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
     reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,
     borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
@@ -3359,7 +3882,7 @@ var Store = (function () {
     },
     /** A library item's cover picture (a small JPEG as a data: address), fetched only when it is shown. '' when there is none. */
     cover: function (id) {
-      if (LIVE) return Live.coverGet(id);
+      if (LIVE) return Live.coverGet(id, (get('books', id) || {}).cover || '');
       var x = ((db && db.covers) || []).filter(function (o) { return o.id === id; })[0]; return Promise.resolve(x ? x.data : '');
     },
     /** Change a library item's cover ('' = take it away); the item records which version it has, so phones fetch the new one. */

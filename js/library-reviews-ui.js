@@ -218,12 +218,12 @@ var ReviewsUI = (function () {
     },
     rshow: function (el) {
       if (!ctx.librarian() || offlineNo()) return;
-      S.reviewHide(el.dataset.rid, false).then(function (r) { H.toast(T('It shows again, and its stars count again')); refresh(r.bookId); }, fail);
+      S.reviewHide(el.dataset.rid, false).then(function (r) { H.toast(T('It shows again, and its rating counts again')); refresh(r.bookId); }, fail);
     },
     rhide: function (el) {
       if (!ctx.librarian() || offlineNo()) return;
       var rid = el.dataset.rid, id = el.dataset.book;
-      H.modal(H.dialogHead(T('Hide this review'), (S.get('books', id) || {}).title) + '<div class="dlg-body"><p>' + T('It stays, but only the librarians and its writer will see it, and its stars stop counting. Its writer can still change it, but not delete it.') + '</p>' +
+      H.modal(H.dialogHead(T('Hide this review'), (S.get('books', id) || {}).title) + '<div class="dlg-body"><p>' + T('It stays, but only the librarians and its writer will see it, and its rating stops counting. Its writer can still change it, but not delete it.') + '</p>' +
         '<label class="field">' + T('A note for the other librarians') + '<textarea id="rv-why" rows="2" maxlength="200" data-own-words></textarea></label></div>' +
         '<div class="dlg-foot"><button class="btn" data-act="library:rhidecancel" data-book="' + esc(id) + '">' + T('Cancel') + '</button><button class="btn primary save" data-act="library:rhidego" data-rid="' + esc(rid) + '" data-book="' + esc(id) + '">' + H.icon(H.ICON.check, 16) + T('Hide') + '</button></div>', T('Hide this review'));
     },
@@ -232,7 +232,7 @@ var ReviewsUI = (function () {
       if (!ctx.librarian() || offlineNo()) return;
       var id = el.dataset.book, why = (document.getElementById('rv-why') || {}).value || '';
       S.reviewHide(el.dataset.rid, true, why).then(function () {
-        H.closeModal(); H.toast(T('Hidden. Its stars no longer count.'));
+        H.closeModal(); H.toast(T('Hidden. Its rating no longer counts.'));
         if (document.getElementById('rv-tab-list')) refresh(id); else ctx.open(id, true);
       }, fail);
     },

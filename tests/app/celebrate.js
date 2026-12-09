@@ -70,6 +70,20 @@ module.exports = async function (ctx) {
   check(!/Birthday today/.test(await s.page.textContent('.page-head')), 'nobody who has died gets a 🎂');
   await finish(s);
 
+  /* ---------- a wedding anniversary: Send a message goes to both of them ---------- */
+  s = await session('thandi.mokoena@example.com', docs(d => {
+    Object.assign(d['details/p14'], { maritalStatus: 'Married', spouseId: 'p15', keyDates: [{ label: 'Wedding anniversary', date: day(2008, md) }] });
+    Object.assign(d['details/p15'], { maritalStatus: 'Married', spouseId: 'p14' });
+  }));
+  await s.go('home'); await s.page.waitForSelector('.cel-week-card');
+  const href = await s.page.$eval('.cel-week-card a.btn', e => e.getAttribute('href'));
+  check(/^#\/messages\/send\/people\/p1[45],p1[45]\/anniversary$/.test(href), 'the anniversary button on Home goes to both of the couple');
+  await s.page.click('.cel-week-card a.btn'); await s.page.waitForSelector('#ms-body');
+  check(!(await s.page.$('.ms-pick')) && /Tim and Clare|Clare and Tim/.test(await s.page.textContent('#ms-reach')) && /anniversary/i.test(await s.page.inputValue('#ms-body')), '…opens a message to both, with the anniversary words ready');
+  await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay'); await s.page.click('[data-act="messages:sendnow"]'); await s.settle();
+  check(Object.values(await s.docsNow()).some(d => d.kind === 'people' && d.to.slice().sort().join() === 'p14,p15'), '…and it is sent to both');
+  await finish(s);
+
   /* ---------- members don't get Birthdays this week ---------- */
   s = await session('tim.jacobs@example.com', docs(d => { d['details/p15'].birthDate = day(1982, md); }));
   await s.go('home'); await s.page.waitForSelector('main h1');

@@ -404,6 +404,7 @@ var Hub = (function () {
    * a pale shade, and the menu's own dark colour. "Your own colour" works out the shades, darkened if needed so white
    * writing on buttons stays readable. Remembered on each device (Store.pref) so the sign-in screen has it too. */
   var THEMES = [
+    { id: 'trellis', name: TX('Trellis'), accent: '#24584D', ink: '#1B463D', soft: '#E1EEE9', side: '#14302B', side2: '#1F433C' },
     { id: 'orange', name: TX('Orange'), accent: '#E8590C', ink: '#B8430A', soft: '#FFE8D9', side: '#231E1A', side2: '#3A322C' },
     { id: 'blue', name: TX('Blue'), accent: '#1D5FB8', ink: '#164A8F', soft: '#E1ECFA', side: '#16202D', side2: '#26354A' },
     { id: 'green', name: TX('Green'), accent: '#2E7D4F', ink: '#23613D', soft: '#E0F2E7', side: '#17241C', side2: '#263A2D' },

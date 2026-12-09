@@ -1,8 +1,8 @@
 /* Church & Trellis – design tokens and components */
 :root {
   --bg: #F6F4F1; --surface: #FFFFFF; --surface-2: #FBFAF8; --ink: #1D1B19; --muted: #645B53; --line: #E7E1DA; --line-2: #F0EBE5; --line-strong: #D6CDC4; --tag-ink: #000;
-  --side: #231E1A; --side-2: #3A322C; --side-ink: #E9E2DB; --side-muted: #B7ADA4;
-  --accent: #E8590C; --accent-ink: #B8430A; --accent-soft: #FFE8D9;
+  --side: #14302B; --side-2: #1F433C; --side-ink: #E9E2DB; --side-muted: #B7ADA4;
+  --accent: #24584D; --accent-ink: #1B463D; --accent-soft: #E1EEE9;
   --ok: #1F6B3A; --ok-soft: #DFF3E6; --warn: #7A5300; --warn-soft: #FFF1CC; --bad: #9B1C1C; --bad-soft: #FDE2E2; --away: #E9E5E1;
   --radius: 14px; --shadow: 0 1px 2px rgba(29,27,25,.04), 0 4px 16px rgba(29,27,25,.05);
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg);
@@ -21,12 +21,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .side nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
 .side nav > * { flex-shrink: 0; }
 .nav { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--side-ink); text-decoration: none; font-weight: 600; font-size: 14.5px; }
-.nav:hover { background: #2E2722; }
+.nav:hover { background: color-mix(in srgb, var(--side-2) 60%, var(--side)); }
 .nav.on { background: var(--side-2); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; color: #fff; text-decoration: none; }
 .brand b { display: block; font-size: 15.5px; } .brand small { display: block; color: var(--side-muted); font-size: 12px; }
 .mark { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: var(--accent-on, #fff); display: grid; place-items: center; flex: 0 0 auto; }
-.who { display: flex; align-items: center; gap: 10px; padding: 12px 6px 0; border-top: 1px solid #3A322C; margin-top: 10px; }
+.who { display: flex; align-items: center; gap: 10px; padding: 12px 6px 0; border-top: 1px solid var(--side-2); margin-top: 10px; }
 .who span { flex: 1; min-width: 0; } .who b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .who small { color: var(--side-muted); font-size: 12px; }
 .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .corner { position: absolute; top: 14px; right: 20px; z-index: 4; }
@@ -139,10 +139,10 @@ html[data-mode=dark] .btn:disabled, html[data-mode=dark] .menu-list .btn { box-s
 .seg .on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
 /* ---------- bits ---------- */
-.av { --c: #E8590C; --s: 36px; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); display: inline-grid; place-items: center; font-weight: 700; font-size: calc(var(--s) * .36); flex: 0 0 auto; }
+.av { --c: var(--accent); --s: 36px; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: var(--c); display: inline-grid; place-items: center; font-weight: 700; font-size: calc(var(--s) * .36); flex: 0 0 auto; }
 .tag { --c: #6B625A; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; color: color-mix(in srgb, var(--c) 82%, var(--tag-ink)); background: color-mix(in srgb, var(--c) 13%, var(--surface)); white-space: nowrap; }
 .tag.ok { --c: #1F8A4C; } .tag.warn { --c: #B7791F; } .tag.bad { --c: #C0392B; } .tag.grey { --c: #6B625A; }
-.dot { --c: #E8590C; width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: 0 0 auto; }
+.dot { --c: var(--accent); width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: 0 0 auto; }
 .note { border-radius: 12px; padding: 12px 14px; font-size: 14px; margin: 0 0 14px; }
 .note.warn { background: var(--warn-soft); color: var(--warn); }
 .note.bad { background: var(--bad-soft); color: var(--bad); }
@@ -159,7 +159,7 @@ html[data-mode=dark] .btn:disabled, html[data-mode=dark] .menu-list .btn { box-s
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .appcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); min-height: 132px; box-shadow: var(--shadow); transition: border-color .15s, transform .15s; }
 .appcard:hover { border-color: #CFC4B9; transform: translateY(-1px); }
-.appcard .ic { --c: #E8590C; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); margin-bottom: 4px; }
+.appcard .ic { --c: var(--accent); width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); margin-bottom: 4px; }
 .appcard b { font-size: 15.5px; } .appcard > span:last-child { color: var(--muted); font-size: 13px; }
 @media (max-width: 520px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .appcard { min-height: 120px; padding: 14px; } }
 
@@ -395,7 +395,7 @@ label.cv-more[hidden] { display: none; }
 .signin-card { background: var(--surface); border-radius: 20px; padding: 26px; width: min(560px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
 .signin-card h1 { margin: 16px 0 4px; font-size: 26px; }
 /* The name: Church & Trellis, its "&" always in the brand orange */
-.amp { color: var(--accent); }
+.amp { color: #C85A12; } .side .amp, .top .amp, [data-mode="dark"] .amp { color: #F08A3C; }
 .brand.big { padding: 0; color: var(--ink); } .brand.big small { color: var(--muted); }
 .role-h { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
 .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -513,7 +513,7 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .lang-sel, .mode-sel { appearance: none; -webkit-appearance: none; font: inherit; font-size: 13.5px; min-height: 36px; padding: 6px 28px 6px 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B625A' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center; color: var(--ink); cursor: pointer; }
 .side-lang { padding: 10px 6px 0; }
 .side-lang .lang-pick { width: 100%; }
-.side-lang .lang-sel, .side-lang .mode-sel { width: 100%; background-color: transparent; color: var(--side-ink); border-color: #3A322C; }
+.side-lang .lang-sel, .side-lang .mode-sel { width: 100%; background-color: transparent; color: var(--side-ink); border-color: var(--side-2); }
 .side-lang .lang-sel option, .side-lang .mode-sel option { color: #222; }
 .side-mode { margin-top: 6px; } .side-mode .mode-sel { min-height: 32px; font-size: 12.5px; color: var(--side-muted); border-color: transparent; }
 .side-mode .mode-sel:hover, .side-mode .mode-sel:focus-visible { border-color: var(--side-2); color: var(--side-ink); }
@@ -691,7 +691,7 @@ label.field:has(.find-sel), :has(> .find-sel) { position: relative; }
 .lang-pick svg { z-index: 1; }
 .lang-pick .find-list, .mode-pick .find-list { right: 0; left: auto; }
 .side-lang .find-box, .side-mode .find-box { display: block; }
-.side-lang .find-box .find-in, .side-mode .find-box .find-in { min-height: 36px; padding: 6px 30px 6px 32px; font-size: 13.5px; background: transparent; color: var(--side-ink); border-color: #3A322C; }
+.side-lang .find-box .find-in, .side-mode .find-box .find-in { min-height: 36px; padding: 6px 30px 6px 32px; font-size: 13.5px; background: transparent; color: var(--side-ink); border-color: var(--side-2); }
 .side-mode .find-box .find-in { min-height: 32px; font-size: 12.5px; color: var(--side-muted); border-color: transparent; }
 .side-lang .find-arrow::after, .side-mode .find-arrow::after { border-color: var(--side-muted); }
 .side-lang .find-list, .side-mode .find-list { top: auto; bottom: calc(100% + 4px); left: 0; right: 0; color: var(--ink); }

@@ -1,6 +1,8 @@
 # Library: opening the catalogue for a few reads (F3), and saving books safely (F1) – the design
 
 **Written by the Architect (Fable), 9 Dec 2026. A design only: nothing is built and no code, rule or test was changed.**
+**The owner answered the four questions the same day (section 17). Three follow the recommendations; on donors' names he chose
+to show them to everyone who opens the book, which adds one screen line for Sonnet (sections 11, 14 and 15).**
 Asked for in the project note `claude/library-reads-fable-prompt.md`; findings F1 to F4 are in
 `docs/architecture/handover/library-ratings-design.md` section 11; the risk is `docs/architecture/RISKS.md` R5.
 Checked against `main` at 0.144.1 (`js/library.js`, `js/mod-library.js`, `js/store.js`, `firestore.rules`, `tests/rules-library.mjs`).
@@ -9,7 +11,7 @@ Who does what next (`docs/architecture/MODELS.md`):
 
 | Step | Who | What |
 | --- | --- | --- |
-| 1 | **The owner** | The four answers in section 17 (each has a recommended answer; the design follows the recommendations) |
+| 1 | **The owner** | Done 9 Dec 2026 – his answers are in section 17 |
 | 2 | **Senior (Opus), high effort, fresh chat** | Section 13: rules, data layer, the move, tests. Prompt in section 18 |
 | 3 | **Architect (Fable), short** | Reads Opus's rules diff before it is merged (section 16 says what will be checked) |
 | 4 | **Middle (Sonnet), fresh chat** | Section 14: the few screen lines, five languages, What's new, help, POPIA page, changelog |
@@ -91,7 +93,7 @@ Ids `p0001`, `p0002`, … Each page:
 - **Nobody listens to the pages live.** A phone fetches them when the Library opens and applies its own changes to its own
   copy. Otherwise every catalogue edit would re-send about 180 KB to every phone with the Library open – 9 MB of somebody's
   data for a librarian tidying 50 books. New and corrected books therefore reach other phones the next time the Library
-  is opened (owner's decision 2). Availability and ratings stay live.
+  is opened (agreed by the owner, decision 2). Availability and ratings stay live.
 
 ### 3.3 `libraryStats/out` – what is on loan (new, one small record)
 
@@ -297,7 +299,7 @@ The order:
 1. **Rules first.** Merge and publish the rules. No app, old or new, behaves differently yet.
 2. **The new app** goes live. Until pages exist it reads `books` as today. (Its box-by-box saves and one-write lending
    already work.)
-3. **The move**, on an Administrator's phone when they open the Library (owner's decision 1: by itself, or behind a button).
+3. **The move**, on an Administrator's phone when they open the Library (owner's decision 1: by itself, no button).
    Only when online, not "View as", the day's allowance not used up, and the phone's books and loans have come from the
    database (not from its own copy) with nothing waiting to be sent:
    1. `Library.pagesPlan(books)` → 4 pages; the mirror from the loans (`Library.outCount`).
@@ -440,9 +442,12 @@ The heaviest writing day imaginable – importing 700 items, 500 summaries and 5
   hold catalogue details; the mirror holds a number per item and the id of the item last changed – what `books/{id}.out`
   already shows everyone today. No person's name or id is in either. `lastClaimId` (a loan's id) is *not* copied to the pages.
 - **Who can read what does not change in either direction.** The pages are read by exactly the people who read `books` today.
-- **One thing to know (F5, section 15):** a book's `from` box may hold a donor's name. Today it is in `books`, which every
-  signed-in phone downloads although only librarians' screens show it. The pages are a faithful copy, so it is the same
-  there – no better and no worse. Tightening it is a separate, later decision (owner's decision 3).
+- **Donors' names (F5, section 15; owner's decision 3):** a book's `from` box may hold a donor's name. Today it is in `books`,
+  which every signed-in phone downloads although only librarians' screens show it. The pages are a faithful copy, so who can
+  *read* it does not change. What changes is what is *shown*: the owner chose to show the donor's name to everyone who opens
+  the book. Purpose: thanking the people who gave. A donor who would rather not be named is left out by a librarian
+  leaving the box empty – the box will say so – and the librarians are asked to look through the names already there before
+  the screen line goes live (section 14). No rules change.
 - **Audit log:** the move, switching the pages off or on, and a full check that changed something – by counts and titles, never names.
 - **Deletion requests, "everything held about them":** unaffected; there is nothing about a person in the new records.
 - For `docs/POPIA.md` under "Library" (Sonnet): "The catalogue is also kept as a few larger records (`libraryCatalogue`) and
@@ -526,14 +531,22 @@ Not to be done: no change to how reviews, scores or borrow counts work; no `_at`
 
 ## 14. Sonnet can do (after Opus's job 1 is merged and the rules are published)
 
-- If the owner chooses a button (decision 1): the Administrator's card at the top of the Library ("Make the Library open
-  faster") with one main button. Either way: **Check the catalogue** under Librarian tools, **Use the old way of loading**
-  under More (Administrators), their confirmations and toasts, in the house layout. Each calls one `Store` function.
+- The move happens by itself (decision 1), so no card or button for it: only the short message to the Administrator when it
+  is done. **Check the catalogue** under Librarian tools, **Use the old way of loading** under More (Administrators), their
+  confirmations and toasts, in the house layout. Each calls one `Store` function.
+- **The donor's name, for everyone (decision 3):** on the item's own window (Book / Media Information, `bookInfoDialog`), a
+  line "Donated by {name}" where the item's "How it was acquired" is Donated and the "From" box is filled in – shown to
+  everyone who can open the item, not only librarians. A shop's name on a bought item stays for librarians only, unless the
+  owner asks for that too (confirm with him when showing the wording). Under the "From" box in the librarians' form, a hint:
+  "Shown to everyone who opens this item. Leave it empty if the giver would rather not be named." A What's new line for
+  librarians only, a few days *before* the line goes live or in the same release with the hint, asking them to look through
+  the names already there. Shown through `esc()` with `data-own-words`, never as HTML.
 - The line under About → Speed details.
 - Words in five languages (`js/i18n/library.js`, `js/lang/st.js`) and the list for the other 21.
 - What's new on Home, with the owner's wording; a Did you know? tip is not needed.
-- `docs/help/` Library answer: new and corrected books show the next time the Library is opened.
-- `docs/POPIA.md` (the paragraph in section 11), `docs/ARCHITECTURE.md` "Library", changelog, roadmap, version.
+- `docs/help/` Library answer: new and corrected books show the next time the Library is opened; who sees a donor's name.
+- `docs/POPIA.md` (the paragraph in section 11, and the donors' names: what is shown, why, and how a giver is left out),
+  `docs/ARCHITECTURE.md` "Library", changelog, roadmap, version.
 - Nothing for the brochures, the setup tool or the presentation unless the owner wants "opens with very little data" said there.
 
 Sonnet does not touch `firestore.rules`, `js/store.js`, `tests/fake-firebase.js` or the rules tests.
@@ -541,8 +554,8 @@ Sonnet does not touch `firestore.rules`, `js/store.js`, `tests/fake-firebase.js`
 ## 15. Found on the way (not part of this job unless the owner says so)
 
 - **F5 – A donor's name is on every phone.** The book's `from` box ("the donor or the shop") is readable by everyone signed
-  in, though only librarians' screens show it. Not new, and not changed here. A later small job could keep `from`, `how`
-  and `acquired` in a librarians-only record. Needs the Architect, because it changes who can read what.
+  in, though only librarians' screens show it. **Decided by the owner, 9 Dec 2026: show it** – everyone who opens the book
+  sees who gave it (section 14). So nothing is tightened, and no rules change is needed.
 - **F6 – The library's policy is downloaded again on every visit**, up to 900 KB if a PDF is attached: 1 read, but a lot of a
   member's data. The cover trick (section 4.5) would cure it with a version stamp. A small Opus job.
 - **F7 – Covers were re-read on every visit** (about 12 reads a visit). Cured in this design (section 4.5).
@@ -559,19 +572,19 @@ Job 2: the lock leaves the members' branch alone and cannot be satisfied by a mi
 
 ## 17. Decisions for the owner
 
-Each has a recommended answer, and the design above already follows it. A plain "yes to all four" is enough.
+**Answered by the owner, 9 Dec 2026.**
 
-1. **How the catalogue is moved onto pages.** *Recommended:* by itself, the first time an Administrator opens the Library
-   after the update, with a short message saying it was done. It checks its own work and undoes itself if anything is off.
-   *Or:* only when an Administrator taps a button.
+1. **How the catalogue is moved onto pages.** *Answer:* by itself, the first time an Administrator opens the Library after
+   the update, with a short message saying it was done. It checks its own work and undoes itself if anything is off.
 2. **New and corrected books show the next time someone opens the Library**, not while they are looking at it. Whether a book
-   is in or out, and the ratings, still change live. *Recommended: yes* – it is what keeps members' data use low.
-3. **Donors' names (F5):** leave as they are for now and put a tidy-up on the roadmap. *Recommended: yes.* *Or:* ask for it
-   to be tightened now, as a separate job.
-4. **The final lock, about a week later.** Before it goes in, each librarian opens the app once so that it updates itself,
-   and an Administrator looks at Usage → Which version people have. *Recommended: yes*, and say who will ask them.
+   is in or out, and the ratings, still change live. *Answer: yes.*
+3. **Donors' names (F5).** *Answer:* show the donor's name to everyone who opens the book (not the recommended "leave as it
+   is", and not a tightening). Built by Sonnet as one screen line (section 14). Still to confirm with him when the wording is
+   shown: "Donated by …" only where the item is marked Donated, with shop names staying for librarians.
+4. **The final lock, about a week later.** *Answer: yes.* The owner sends the librarians one line first ("Please close and
+   reopen Church & Trellis") so that each app updates itself; Usage → Which version people have shows who is still behind.
 
-Also: the What's new sentence, when Sonnet proposes it.
+Still to come: the What's new sentence, when Sonnet proposes it.
 
 ## 18. Prompts
 
@@ -583,8 +596,9 @@ Also: the What's new sentence, when Sonnet proposes it.
 > `coverGet`, `took`, `counted`), `firestore.rules` ("the Library" down to `libraryStats`), `tests/rules-library.mjs` and
 > `tests/fake-firebase.js`. Build **job 1** of section 13 exactly: the two rules additions of section 5 and nothing else in the
 > rules; the pure helpers; the data layer; the move with its read-back; the catalogue check; the call swaps in
-> `js/mod-library.js`; and every test in section 12 not marked job 2. The owner's answers to section 17 are: [paste them, or
-> "yes to all four"]. Hold to these: `books/{id}` stays the real record and is never deleted or given `_at`; a catalogue save
+> `js/mod-library.js`; and every test in section 12 not marked job 2. The owner's answers are in section 17 and already
+> worked into the design: the move happens by itself on an Administrator's phone, with no button; new and corrected books show
+> at the next opening; the donor's name is a screen line for Sonnet, not yours; the lock is job 2. Hold to these: `books/{id}` stays the real record and is never deleted or given `_at`; a catalogue save
 > sends only the boxes that changed and never `out` or `lastClaimId`; everything that changes `out` is one transaction that
 > reads the book first; nobody listens to the pages live; field paths are built with `FieldPath`, never joined strings; bulk
 > jobs write one page write per page per batch; with no pages, or pages switched off, the app reads `books` exactly as today.
@@ -604,7 +618,8 @@ Also: the What's new sentence, when Sonnet proposes it.
 
 > You are the Middle model (Sonnet) for Church & Trellis (repository pian1966/church-hub). Say which model tier you are running at.
 > Read `CLAUDE.md`, `docs/architecture/handover/library-reads-design.md` (sections 1, 8, 11, 14 and 17) and Opus's note of the
-> `Store` functions. Build section 14. Do not touch `firestore.rules`, `js/store.js`, `tests/fake-firebase.js` or the rules
+> `Store` functions. Build section 14, including the donor's name shown to everyone who opens an item (the owner's decision 3:
+> show him the wording, and ask whether shop names should show too, before it goes in). Do not touch `firestore.rules`, `js/store.js`, `tests/fake-firebase.js` or the rules
 > tests – stop and say so if you need a change there. Confirm the What's new wording with the owner before it goes in. Work on
 > a branch from the latest `main` and open a pull request.
 
@@ -633,4 +648,5 @@ Also: the What's new sentence, when Sonnet proposes it.
 - **Privacy:** nothing about who borrowed what moves, and nobody can see more or less than today.
 - **What members will notice:** the Library opens quickly and uses far less data. A newly added book appears the next time
   they open the Library.
-- **What the owner does:** answer the four questions in section 17, then hand section 18's first prompt to Opus.
+- **What the owner does:** his four answers are in (section 17). Next: hand section 18's first prompt to Opus. Later: tell
+  the librarians that donors' names will be shown, and, before job 2, ask them to close and reopen the app.

@@ -25,7 +25,7 @@
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
-      if (m.roster === 'declined' || m.roster === 'covered') return T('the roster team');
+      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed') return T('the roster team');
       var p = S.get('people', (m.to || [])[0]); return p ? esc(H.name(p)) : esc(TN('{n} person', '{n} people', n));
     }
     var base = m.kind === 'care' ? T('Care Group') + ' · ' + esc(m.audience) : m.kind === 'life' ? T('Midweek Group') + ' · ' + esc(m.audience) : m.kind === 'leaders' ? T('Leadership') + ' · ' + esc(m.audience) : m.kind === 'group' ? esc(m.audience) : esc(audName(m.kind));
@@ -122,7 +122,7 @@
     if (m.roster === 'offer') return T('About your offer to serve');
     if (m.roster === 'welcome') return T('Welcome to the team');
     if (m.roster === 'joined') return T('Someone has joined your team');
-    if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
+    if (m.roster === 'cover' || m.roster === 'covered' || m.roster === 'needed') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
     return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('Can you serve?');
   }
@@ -139,7 +139,7 @@
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
     if (m.roster === 'joined') return joinedPart(m);
-    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome') return '';   // the message's own words say it
+    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed') return '';   // the message's own words say it
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
     if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && m.fromId === sw.fromId ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }

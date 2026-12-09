@@ -62,9 +62,36 @@
     return onlyChanges(b, a, ['teams', 'lastTeam', 'updatedAt']) && ['draft', 'ready'].indexOf(b.state) >= 0 && typeof a.lastTeam === 'string' && !!a.lastTeam
       && onlyChanges(b.teams || {}, a.teams, [a.lastTeam]) && ['draft', 'ready'].indexOf(a.teams[a.lastTeam]) >= 0 && rostersTeam(c, a.lastTeam);
   }
+  var DECLINE = ['leader', 'next', 'team'];   // teams/{id}.onDecline (firestore.rules okTeam)
+  /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext) */
+  function nowMs() { return Date.now() + (F.clock || 0); }
+  function okUntil(ms) { return Number.isInteger(ms) && ms > nowMs() && ms <= nowMs() + 86700000; }
+  function chainAsking(d) { return d.mode === 'next' && d.status === 'asked'; }
+  function late(d) { return nowMs() > (d.untilMs || 0); }
+  function sameList(x, y) { return JSON.stringify(x || []) === JSON.stringify(y || []); }
+  function startsChain(c, id, d, was, turn) {
+    var ch = d.chain, bf = d.before || [], tid = turn && turn.teamId;
+    var earlier = was ? [].concat(was.before || [], was.asked || [], was.toIds || [], [was.fromId, was.toId || '']).filter(Boolean) : [];
+    return d.status === 'asked' && !!d.fromId && isMe(c, d.fromId) && !!turn && turn.personId === d.fromId && shownTurn(turn)
+      && onlyKeys(d, ['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+      && ['fromName', 'toName'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 120); })
+      && typeof tid === 'string' && !!tid && d.teamId === tid && (docs['teams/' + tid].onDecline || 'leader') === 'next'
+      && Array.isArray(ch) && ch.length > 0 && ch.length <= 8 && ch.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) && ch.indexOf(d.fromId) < 0
+      && Array.isArray(bf) && bf.length <= 60 && !ch.some(function (x) { return bf.indexOf(x) >= 0; })
+      && sameList(d.asked, [ch[0]]) && d.toId === ch[0] && sameList(d.toIds, []) && sameList(d.nos, []) && okUntil(d.untilMs)
+      && (!was || (earlier.every(function (x) { return bf.indexOf(x) >= 0; })
+        && ((was.fromId === d.fromId && (was.mode !== 'next' ? ['asked', 'declined'].indexOf(was.status) >= 0 : was.status === 'stopped')) || (was.status === 'taken' && was.toId === d.fromId))));
+  }
+  function movesChain(was, now) {
+    var n = (was.asked || []).length;
+    if (n >= 3 || n >= was.chain.length) return now.status === 'needed' && now.toId === '' && (now.toName || '') === '' && onlyChanges(was, now, ['status', 'toId', 'toName', 'updatedAt']);
+    return now.status === 'asked' && now.toId === was.chain[n] && sameList(now.asked, was.asked.concat([was.chain[n]])) && okUntil(now.untilMs)
+      && typeof (now.toName || '') === 'string' && (now.toName || '').length <= 120 && onlyChanges(was, now, ['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
+  }
+  function movedChain(c, s) { return meIn(c, s.asked || []) || isMe(c, s.fromId) || rosterer(c) || (!!s.teamId && leadsTeam(c, s.teamId)); }
   function okTeam(id, d, was, after) {
     var l = d.leaderIds || [];
-    return ['office', 'leaders'].indexOf(d.rosteredBy || 'office') >= 0 && Array.isArray(l) && l.length <= 20 && (JSON.stringify(l) === JSON.stringify(was || []) || sameLeaders(ledAfter(after, id), l));
+    return ['office', 'leaders'].indexOf(d.rosteredBy || 'office') >= 0 && Array.isArray(l) && l.length <= 20 && DECLINE.indexOf(d.onDecline || 'leader') >= 0 && (JSON.stringify(l) === JSON.stringify(was || []) || sameLeaders(ledAfter(after, id), l));
   }
   function shownTurn(d) { return (d.state === undefined ? 'published' : d.state) === 'published'; }
   function okTurnState(d) { return draftsOn() ? ['draft', 'published'].indexOf(d.state) >= 0 : shownTurn(d); }
@@ -638,7 +665,8 @@
     teams: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
-        return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
+        if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)) return true;   // the team's own leaders
+        return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
       } },
     positions: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) {
@@ -674,17 +702,28 @@
         return op === 'create' && is(c, ANY) && onlyKeys(a, ['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(c, a.fromId) && m.kind === 'roster' && m.roster === 'declined'
           && m.fromId === a.fromId && JSON.stringify(m.to) === JSON.stringify(a.to) && typeof a.text === 'string' && a.text.length > 0 && a.text.length <= 300 && typeof a.createdAt === 'string' && a.createdAt.length <= 40;
       } },
-    serveSwaps: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && (isMe(c, d.fromId) || isMe(c, d.toId) || meIn(c, d.toIds || []))); },
-      write: function (c, op, id, b, a) {
+    serveSwaps: { read: function (c, id, d) {
+        return rosterer(c) || (c.robot && !!d && d.mode === 'next')
+          || (is(c, ANY) && !!d && (isMe(c, d.fromId) || isMe(c, d.toId) || meIn(c, d.toIds || []) || (!!d.teamId && leadsTeam(c, d.teamId))));
+      },
+      write: function (c, op, id, b, a, after) {
         if (rosterer(c)) return true;
-        if (op === 'delete') return mine(c, b.fromId);
+        if (op === 'delete') return mine(c, b.fromId) && b.mode !== 'next';
         var turn = docs['assignments/' + id];
+        // "Ask the next free person" (firestore.rules startsChain, movesChain, stopsChain)
+        if (b && chainAsking(b) && op === 'update') {
+          if (c.robot) return late(b) && movesChain(b, a);
+          if (is(c, ANY) && ((b.toId && isMe(c, b.toId)) || (late(b) && (isMe(c, b.fromId) || (!!b.teamId && leadsTeam(c, b.teamId))))) && movesChain(b, a)) return true;
+          var t = after['assignments/' + id] || {};
+          if (is(c, ANY) && isMe(c, b.fromId) && a.status === 'stopped' && onlyChanges(b, a, ['status', 'updatedAt']) && t.personId === b.fromId && t.status !== 'declined') return true;
+        }
+        if (is(c, ANY) && a && a.mode === 'next' && startsChain(c, id, a, b, turn)) return true;
         if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-          && (!b || (b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
+          && (!b || (b.mode !== 'next' && b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
           && !!turn && turn.personId === a.fromId && shownTurn(turn) && !(a.nos || []).length
           && ((a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
           && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
-        if (b && mine(c, b.toId) && b.status === 'asked' && onlyChanges(b, a, ['status', 'updatedAt']) && ['taken', 'declined'].indexOf(a.status) >= 0) return true;
+        if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
         if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
         return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && turn.personId === a.toId && String(a.toName || '').length <= 120)
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
@@ -770,7 +809,7 @@
           && (a.photo === undefined || (typeof a.photo === 'string' && a.photo.length < 40000));
       } },
     messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))); },
-      write: function (c, op, id, b, a) {
+      write: function (c, op, id, b, a, after) {
         var mgr = is(c, ['admin', 'pastor']);
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
@@ -799,8 +838,13 @@
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
-          if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
-            || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))); }
+          if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
+            || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))
+            || (chainAsking(sw) && a.to.length === 1 && a.to[0] === sw.toId && movedChain(c, sw))); }
+          if (a.roster === 'needed') {   // the chain stopped: the team's leaders and the roster team are told (firestore.rules neededNote)
+            var nd = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]], hear = hearsTurn(a.turns[0]);
+            return a.turns.length === 1 && !!nd && nd.mode === 'next' && nd.status === 'needed' && movedChain(c, nd) && a.to.every(function (x) { return hear.indexOf(x) >= 0; });
+          }
           if (a.roster !== 'declined' && a.roster !== 'covered') return false;
           var team = hearsTurn(a.turns[0]);   // the roster team and the leaders of that turn's team
           if ((a.roster !== 'declined' && a.roster !== 'covered') || !a.to.every(function (x) { return team.indexOf(x) >= 0; })) return false;

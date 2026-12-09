@@ -7,7 +7,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8'
 const F = window.__fake, db = window.firebase.firestore();
 // Every call is made as the person whose database it is
 const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'function' ? x[k] : (...a) => {
-  F.setUser({ email, emailVerified: true });
+  F.setUser({ email, emailVerified: true, uid: 'uid-' + email });
   const r = x[k](...a.map(v => (v && v.__raw) || v));
   return r && typeof r === 'object' && typeof r.then !== 'function' ? wrap(email, r) : r;
 }, has: (x, k) => k === '__raw' || k in x });

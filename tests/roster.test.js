@@ -269,6 +269,40 @@ console.log('Once a quarter, taking a break, and someone to take your place');
   ok(c.join() === 'p10,p8', 'someone to take your place: on the team and free that day (not away, not serving already, not kept apart, not on a break), backups last: ' + c.join());
 }
 
+console.log('Ask the next free person');
+{
+  const d = base();
+  d.skills = skills.concat([Object.assign(skill('p9', 'door'), { trainee: true })]);
+  d.assignments = [{ id: 'x1', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'declined' }];
+  ok(R.coverFor(d, d.assignments[0]).indexOf('p9') < 0, 'someone still training is never asked to take a place');
+  ok(R.onDecline() === 'leader' && R.onDecline({}) === 'leader' && R.onDecline({ onDecline: 'x' }) === 'leader' && R.onDecline({ onDecline: 'next' }) === 'next' && R.onDecline({ onDecline: 'team' }) === 'team',
+    'a team tells its leader unless it chose to ask the next free person or the whole team');
+  const svc = { id: 's9', date: '2027-01-10', time: '09:30' }, start = R.serviceMs(svc);
+  ok(start === Date.UTC(2027, 0, 10, 7, 30) && R.serviceMs(svc, 0) === Date.UTC(2027, 0, 10, 9, 30) && R.serviceMs({ date: 'x' }) === 0, 'a service starts at its time on the church’s own clock (South Africa by default)');
+  const H = 3600000, far = start - 10 * 24 * H, near = start - 2 * 24 * H;
+  ok(R.chainUntil(far, start) === far + 24 * H && R.chainUntil(near, start) === near + 6 * H && R.chainUntil(start - 2 * H, start) === start, '24 hours to answer, 6 when the turn is within 3 days, never after it starts');
+  const a = { id: 'x1', serviceId: 's9', positionId: 'door', teamId: 'welcome', personId: 'p1', status: 'declined', cover: ['p10', 'p4', 'p1', 'p5', 'p8'], coverNames: ['Faith A', 'Sam P', 'Jason N', 'Lerato K', 'Lindiwe S'] };
+  let sw = R.chainStart(a, far, start);
+  ok(sw.mode === 'next' && sw.status === 'asked' && sw.fromId === 'p1' && sw.toId === 'p10' && sw.toName === 'Faith A' && sw.chain.join() === 'p10,p4,p5,p8' && sw.asked.join() === 'p10' && sw.before.length === 0 && sw.untilMs === far + 24 * H && sw.teamId === 'welcome',
+    'the first free person is asked, in the order of the list, never the person who can’t come');
+  sw.turn = a;
+  ok(!R.chainDue(sw, far + 23 * H) && R.chainDue(sw, far + 25 * H), 'moved on only once the time to answer has passed');
+  let n = R.chainNext(sw, far + H, start); Object.assign(sw, n);
+  ok(sw.toId === 'p4' && sw.toName === 'Sam P' && sw.asked.join() === 'p10,p4' && sw.untilMs === far + 25 * H, 'a no asks the next person, with a new 24 hours');
+  Object.assign(sw, R.chainNext(sw, near, start));
+  ok(sw.toId === 'p5' && sw.asked.join() === 'p10,p4,p5' && sw.untilMs === near + 6 * H, 'the third person gets 6 hours when the turn is near');
+  n = R.chainNext(sw, near + H, start);
+  ok(n.status === 'needed' && n.toId === '' && R.chainTries(sw) === 3, 'after three people the ask stops: the leader is told and a place is needed');
+  ok(R.chainNext(Object.assign({}, sw, n), near + H, start) === null && R.chainNext({ status: 'asked' }, 0, 0) === null, 'a chain that has stopped, or an ordinary ask, never moves');
+  const two = R.chainStart(Object.assign({}, a, { cover: ['p10', 'p4'] }), far, start);
+  Object.assign(two, R.chainNext(two, far, start));
+  ok(R.chainNext(two, far, start).status === 'needed', 'fewer than three free: it stops when the list runs out');
+  ok(R.chainStart(Object.assign({}, a, { cover: [] }), far, start) === null && R.chainStart(a, start + H, start) === null, 'nobody to ask, or the turn has passed: no chain, the leader is just told');
+  const prev = { fromId: 'p1', toId: 'p5', asked: ['p10', 'p4', 'p5'], before: ['p8'], toIds: [] };
+  const again = R.chainStart(Object.assign({}, a, { personId: 'p5', cover: ['p10', 'p1', 'p8', 'p7', 'p4'] }), far, start, prev);
+  ok(again.chain.join() === 'p7' && again.before.sort().join() === 'p1,p10,p4,p5,p8', 'when the turn changes hands, nobody asked before for it is asked again');
+}
+
 console.log('Who’s serving with you');
 {
   const d = base();

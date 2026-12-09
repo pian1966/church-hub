@@ -431,15 +431,19 @@ service cloud.firestore {
     match /teams/{id} {
       function ledAfter(id) { return existsAfter(rosterRef('leaders')) ? getAfter(rosterRef('leaders')).data.by.get(id, '') : ''; }
       // Who leads a team (leaderIds) and who makes its roster (rosteredBy: office or leaders): Administrators, Pastors and Roster
-      // coordinators. A change of leaders comes with rosterConfig/leaders in the same write.
+      // coordinators. A change of leaders comes with rosterConfig/leaders in the same write. What happens when someone can't make a turn
+      // (onDecline: leader - tell my leader, the default; next - ask the next free person; team - ask the whole team): the same people,
+      // and the team's own leaders while the team is set to "Team leaders" (decided 9 Dec 2026).
       function okTeam(id, d, was) {
         return d.get('rosteredBy', 'office') in ['office', 'leaders'] && d.get('leaderIds', []) is list && d.get('leaderIds', []).size() <= 20
+          && d.get('onDecline', 'leader') in ['leader', 'next', 'team']
           && (d.get('leaderIds', []) == was || sameLeaders(ledAfter(id), d.get('leaderIds', [])));
       }
       allow read: if anyone();
       allow create: if rosterer() && okAt() && okTeam(id, request.resource.data, []);
-      allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'updatedAt'])))
+      allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'])))
         && okAt() && okTeam(id, request.resource.data, resource.data.get('leaderIds', []));
+      allow update: if anyone() && onlyChanges(['onDecline', 'updatedAt']) && request.resource.data.get('onDecline', 'leader') in ['leader', 'next', 'team'] && rostersTeam(id);
       allow delete: if rosterer() && (resource == null || resource.data.get('leaderIds', []) == [] || ledAfter(id) == '');
     }
     match /positions/{id} {
@@ -580,18 +584,72 @@ service cloud.firestore {
       function answersAsk(id, was, now) {
         let ids = myIds();
         return was.status == 'asked' && (was.get('toIds', []).size() == 0
-          ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && now.status in ['taken', 'declined']
+          ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && (now.status == 'taken' || (now.status == 'declined' && was.get('mode', '') != 'next'))
           : weAreIn(was.toIds)
             && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
                 && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
               || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
                 && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
       }
-      allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))));
-      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data));
+      // "Ask the next free person" (the team's onDecline is next; js/roster.js chainStart, chainNext): mode next. chain: who may be asked,
+      // in order - only people listed as free for the turn (its cover), never the person who can't come; asked: who has been asked so
+      // far, always the start of chain, the last of them being toId; before: everyone an earlier ask for this turn involved, never asked
+      // again; untilMs: when the person asked must answer by (24 hours, or 6 when the turn is near; the app works it out, the rules allow
+      // up to 24 hours and 5 minutes); teamId: the turn's team, so its leaders can see who was asked. Started by the person who can't
+      // come (their own published turn): over nothing, over their own ordinary ask, or over the ask that gave them this turn.
+      function okUntil(ms) { return ms is int && ms > request.time.toMillis() && ms <= request.time.toMillis() + 86700000; }
+      function earlier(was) {
+        return was.get('before', []).concat(was.get('asked', [])).concat(was.get('toIds', [])).concat([was.fromId, was.get('toId', '')]).removeAll(['']);
+      }
+      function startsChain(id, d, was) {
+        let turn = turnData(id);
+        let tid = turn.get('teamId', '');
+        let ch = d.get('chain', []);
+        let bf = d.get('before', []);
+        return d.get('mode', '') == 'next' && d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
+          && d.keys().hasOnly(['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && tid is string && tid != '' && d.get('teamId', '') == tid && teamData(tid).get('onDecline', 'leader') == 'next'
+          && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(turn.get('cover', [])) && !(d.fromId in ch)
+          && bf is list && bf.size() <= 60 && !ch.hasAny(bf)
+          && d.get('asked', []) == [ch[0]] && d.toId == ch[0] && d.get('toIds', []) == [] && d.get('nos', []) == [] && okUntil(d.get('untilMs', 0))
+          && (was == null || (bf.hasAll(earlier(was))
+            && ((was.fromId == d.fromId && (was.get('mode', '') != 'next' ? was.status in ['asked', 'declined'] : was.status == 'stopped'))
+              || (was.status == 'taken' && was.get('toId', '') == d.fromId))));
+      }
+      // The person who couldn't come can come after all (their turn is theirs again, not declined): they stop the chain. It is kept,
+      // so a new chain for this turn never asks the same people again; nobody but the roster team deletes one.
+      function stopsChain(id, was, now) {
+        let t = getAfter(/databases/$(database)/documents/assignments/$(id)).data;
+        return weAreIn([was.fromId]) && now.status == 'stopped' && onlyChanges(['status', 'updatedAt']) && t.personId == was.fromId && t.status != 'declined';
+      }
+      // Moving it on: the person asked says no (any time), or nobody answered in time (then the person who can't come, the team's
+      // leaders or the robot - the roster team may always). The next on chain is asked, with a new time to answer; after 3 people, or when
+      // chain runs out, it stops as needed (and the team's leaders and the roster team are told: a roster note needed).
+      function movesChain(was, now) {
+        let n = was.get('asked', []).size();
+        return (n >= 3 || n >= was.chain.size())
+          ? now.status == 'needed' && now.toId == '' && now.get('toName', '') == '' && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+          : now.status == 'asked' && now.toId == was.chain[n] && now.get('asked', []) == was.asked.concat([was.chain[n]]) && okUntil(now.get('untilMs', 0))
+            && now.get('toName', '') is string && now.get('toName', '').size() <= 120 && onlyChanges(['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
+      }
+      function chainAsking(d) { return d.get('mode', '') == 'next' && d.status == 'asked'; }
+      function late(d) { return request.time.toMillis() > d.get('untilMs', 0); }
+      function movesOn(was) {
+        return (was.toId != '' && weAreIn([was.toId])) || (late(was) && (weAreIn([was.fromId]) || (was.get('teamId', '') != '' && leadsTeam(was.teamId))));
+      }
+      allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))
+        || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId))));
+      // The robot (step 6 of the catch-up plan) finds the chains whose time ran out: it asks for mode next only
+      allow read: if robot() && resource.data.get('mode', '') == 'next';
+      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data) || startsChain(id, request.resource.data, null));
       allow update: if anyone() && (rosterer() || answersAsk(id, resource.data, request.resource.data)
-        || (resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data)));
-      allow delete: if rosterer() || mine(resource.data.fromId);
+        || (resource.data.get('mode', '') != 'next' && resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data))
+        || startsChain(id, request.resource.data, resource.data)
+        || (chainAsking(resource.data) && movesOn(resource.data) && movesChain(resource.data, request.resource.data))
+        || (chainAsking(resource.data) && stopsChain(id, resource.data, request.resource.data)));
+      allow update: if robot() && chainAsking(resource.data) && late(resource.data) && movesChain(resource.data, request.resource.data);
+      allow delete: if rosterer() || (mine(resource.data.fromId) && resource.data.get('mode', '') != 'next');
     }
     // Who's serving at each service (id = the service's id): names and positions only, published turns only,
     // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).
@@ -713,11 +771,22 @@ service cloud.firestore {
       // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
       // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
       // Taking someone's place: the one who asks writes to the one asked, and the answer goes back (the turn's swap says who)
+      // As the ask is after this write (getAfter): the ask and its message may go in one write. In the "Ask the next free person" chain
+      // whoever moved it on (someone asked before, the person who can't come, the team's leaders, the roster team) asks the next person.
       function swapNote(m) {
-        let s = get(swapPath(m.turns[0])).data;
+        let s = getAfter(swapPath(m.turns[0])).data;
         let ids = myIds();
         return (m.to.size() == 1 && ((s.fromId in ids && m.to[0] == s.toId) || (s.toId != '' && s.toId in ids && m.to[0] == s.fromId)))
-          || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])));
+          || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])))
+          || (s.get('mode', '') == 'next' && s.status == 'asked' && m.to.size() == 1 && m.to[0] == s.toId && movedChain(s, ids));
+      }
+      function movedChain(s, ids) {
+        return s.get('asked', []).hasAny(ids) || s.fromId in ids || rosterer() || (s.get('teamId', '') != '' && leadsTeam(s.teamId));
+      }
+      // The chain stopped after 3 people (or nobody was left to ask): the team's leaders and the roster team are told a place is needed
+      function neededNote(t) {
+        let s = getAfter(swapPath(t)).data;
+        return s.get('mode', '') == 'next' && s.status == 'needed' && movedChain(s, myIds());
       }
       // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
       function hearsTurn(id) {
@@ -771,12 +840,13 @@ service cloud.firestore {
         let k = m.get('roster', '');
         let tn = m.get('turns', []);
         return tn is list && tn.size() > 0 && tn.size() <= 100
-          && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0])) && (k == 'covered' || shownTurn(turnData(tn[0])))
+          && (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
+          : (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0])) && (k == 'covered' || shownTurn(turnData(tn[0])))
               && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
           : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
-          : (k in ['remind', 'awayask'] ? rosterer() : leaderNote(m, k, mid))))));
+          : (k in ['remind', 'awayask'] ? rosterer() : leaderNote(m, k, mid)))))));
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))

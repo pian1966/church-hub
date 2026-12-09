@@ -668,6 +668,11 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   numbers, so the database can check that "no longer needed" goes only to the person who was on it. Written only with the delete itself, never for a draft or
   for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
+- **"Ask the next free person"** (0.142.5; `serveSwaps` with `mode: 'next'`, `docs/ROSTERING-PLAN.md` "Replacements"): when a team chose it, someone who can't
+  make a turn has the people free for it asked one at a time. The ask holds record numbers (who can't come, who may be asked, who was asked, who was involved
+  before), short names, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
+  and never ask anyone twice. Read by the person who can't come, the person asked now, that team's leaders and the roster team; the robot reads these asks
+  only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 
 ## Who is serving where (the printed or downloaded roster)

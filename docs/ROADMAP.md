@@ -187,6 +187,9 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
 - ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
 - ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
+- ⬜ **Catch-up plan step 2 – "Ask the next free person" screens** (Sonnet; rules and logic built 0.142.5, `docs/architecture/handover/replacements-words.md`):
+  the team setting, "Can you take …'s place?" for the person asked, the leader's view of who was asked, and moving an overdue ask on when the app is open.
+  Then steps 3–8 of the catch-up plan (blockout requests, reminders by Messages, email and SMS, the robot, Fable's security read)
 - ⬜ **WhatsApp reminders with one-tap Yes/No** (decided 2 Dec 2026): most South Africans read WhatsApp, not email – the
   roster ask, the reminder before a turn and the "first to say yes" call sent on WhatsApp, with Yes/No buttons that answer
   without signing in. Needs the WhatsApp Business Platform (a verified business number; a cost per conversation – check

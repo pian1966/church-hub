@@ -106,6 +106,7 @@
     S.find('awayAsks', function (q) { return ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
       q = JSON.parse(JSON.stringify(q)); ['people', 'free', 'away'].forEach(function (k) { q[k] = (q[k] || []).filter(function (m) { return m !== p.id; }); }); S.put('awayAsks', q);
     });
+    S.find('remindPrefs', function (r) { return r.id === p.id; }).forEach(function (r) { S.remove('remindPrefs', r.id); });   // how they wanted roster reminders (the robot's copy goes in Store.purge)
     S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
     S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
     S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications

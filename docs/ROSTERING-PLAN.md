@@ -237,6 +237,65 @@ calendar quarters) – but only the roster team could send one, to everyone on a
 - **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
   needs a sender, so it can come from the hourly robot (step 6) – until then the prompt is the Home card.
 
+## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026)
+Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.
+
+**The church's settings** (`rosterConfig/main`, already read by everyone, so no extra reads; `Store.setReminders`, `Hub.can('rosters.reminders')` – the roster team):
+`remindOn` (false), `firstDay`/`firstAt` (3, '10:00' – Wednesday), `lastDay`/`lastAt` (5, '10:00' – Friday), `nudgeDays` (7), `quietFrom`/`quietTo` ('20:00', '07:00'),
+on the church's clock (South Africa). `smsOn` (false) and `smsLimit` (100, 0–5000) only an Administrator changes (`Store.setSms`, `Hub.can('rosters.sms')`; the rules
+refuse anyone else). `firestore.rules` okRosterMain checks every shape.
+
+**What is due when** (`js/remind.js`, pure, `tests/remind.test.js`): kinds `nudge`, `first`, `last`.
+- Only a published turn its person hasn't declined, on a service that isn't cancelled and hasn't started.
+- `first`: the latest firstDay at firstAt strictly before the service's day (every service gets one, 1–7 days before – a Sunday's is the Wednesday). `last`: the latest
+  lastDay before the service's day, only when it comes after `first` (a Thursday service has none) and only while the person hasn't said yes. Then the leader is told.
+- `nudge`: `nudgeDays` after they were asked (`assignments.askedAt`, written when a turn is published to them – publishing a month sets it on each turn; the roster
+  team or a leader putting someone on a published turn sets it; older turns fall back to the month's `publishedAt`, then `createdAt`), only while unanswered and
+  only when it comes before `first`.
+- Away on the service's day (leave or blockouts): nothing. A reminder that falls while they are away waits until the morning after (at firstAt), if still before the
+  service. Quiet hours move a reminder to quietTo. Several due at once: only the latest; one sent (or a later one) means the earlier are past.
+
+**Ways.** Messages always; email unless switched off; SMS only for someone with **no email address** on People who **agreed**, while `smsOn` and under the limit.
+- **Messages are written by each person's own app**, as event reminders are: `Store.remindTick` (called by `js/mod-rosters.js` 4 seconds after sign-in and every
+  15 minutes) writes `Remind.toWrite` into their own inbox – kind `roster`, `roster` `soon` (first) or `answer` (nudge, last), `turns: [turn]`, from them to them,
+  id `rr_<kind>_<turn>_<person>`. The rules (`selfNote`) allow a roster reminder only to oneself, with that id. A second write of an id that exists is an update,
+  which the rules refuse for anything but read and delivered marks: so two devices, or the app and itself, never write one twice.
+- **The leader is told** the same way: once a turn's last reminder (or its first, when it has none) has gone and it is still unanswered, the app of each of its team's
+  leaders (when they roster it) or of each person on the roster team (`settings.rosterTeam`, for the teams the office rosters) writes one message to themselves for
+  that week (`roster` `unanswered`, the turns, id `rl_<week's Wednesday>_<person>`). Needs no robot and no reads.
+- **Email and SMS are the robot's** (step 6), never the app's – so the app and the robot can never both send the same one: the app only ever writes Messages, the robot
+  never writes a reminder in Messages. The robot notes each one on the turn **before** sending: `turnReminders/{turn}` lists `mail` and `sms` of `kind:person`
+  (`first:p51`, `ask:p54` for "can you take their place?") and `fail`; the lists only grow, have no repeats, and `v` must go up by exactly one each write, so a
+  second run that read the note before the first wrote it is refused (it skips). An SMS noted there must be counted in `smsUse/{yyyy-mm}` (the server's month) in
+  the same write, and that count's own rule never lets it pass `smsLimit` or go up while `smsOn` is false. `Remind.robotWork`, `askWork`, `pickWay`, `smsLeft`
+  are its decisions; `Remind.sentBy` reads a note.
+
+**Each person's choices** (`remindPrefs/{person}`; `Store.remindPrefs`, `setRemindPrefs`): `email` (missing = on), `sms`, `smsAt` (server time), `smsBy`, `smsHow`
+(`me`, `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
+`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
+and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
+rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through. Loaded: one record for most people, all of them
+for Administrators, Pastors and Roster coordinators (`plan()`).
+
+**The robot's copy of an address** (`remindTo/{person}`: `email`, `mobile`, `name`, `lang`, and the robot's pointer `forTurn`, `forAt`; `Remind.copyFor`,
+`Store.syncRemindCopy`): exactly what People says – the email unless switched off; the mobile only with no email and an agreement. Written (merged, keeping the
+pointer) by the person's own app and by the roster team's app for everyone serving in the next 8 weeks or asked to cover, whenever it differs from what that
+device last wrote (a fingerprint on the device, never the address; wiped at sign-out); and after a change to someone's email, mobile or name. **Nobody reads it
+but the person and the robot.** The robot may: write `forTurn` (a turn id) and `forAt` (server time) and nothing else, for a turn of theirs that is published,
+not past and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
+it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
+
+**What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig`, published
+`assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`
+(mode next, as step 1), `turnReminders`, `smsUse`, and its own messages; opens one `remindTo` at a time as above. Writes `turnReminders`, `smsUse`, the
+pointer on `remindTo`, the chain moves of step 1, and two messages with no words of their own: `cover` to the person a chain now asks (id
+`chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
+exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
+
+**Not in this step.** The robot (step 6: `robot/roster-reminders.js`, its workflow, the BulkSMS and Gmail senders, the words of the emails and SMS, the setup page);
+the screens (step 7: Me page choice, recording an agreement, Settings → Reminders, Church health lines; the words for messages `soon`, `answer`, `unanswered`, and
+the robot's `cover`/`needed` with no body). Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
+
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
 7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,

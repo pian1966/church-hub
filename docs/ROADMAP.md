@@ -187,7 +187,7 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
 - ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
 - ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
-- ⬜ **Catch-up plan steps 5–8** (steps 1–4 and 9 are finished and in `docs/CHANGELOG.md`): reminders by Messages, email and SMS, the hourly robot that also moves an overdue ask on and messages leaders on the prompt date, Fable's security read
+- ⬜ **Catch-up plan steps 6–8** (steps 1–5 and 9 are finished and in `docs/CHANGELOG.md`; step 5's rules and data are described in `docs/ROSTERING-PLAN.md` "Reminders"): the hourly robot (`robot/roster-reminders.js`: email and SMS reminders, moving an overdue ask on, messaging leaders on the prompt date – handover `docs/architecture/handover/reminders-robot-opus.md`), the screens (Me page choice, Settings → Reminders, Church health – `docs/architecture/handover/reminders-sonnet.md`), Fable's security read
 - ⬜ **WhatsApp reminders with one-tap Yes/No** (decided 2 Dec 2026): most South Africans read WhatsApp, not email – the
   roster ask, the reminder before a turn and the "first to say yes" call sent on WhatsApp, with Yes/No buttons that answer
   without signing in. Needs the WhatsApp Business Platform (a verified business number; a cost per conversation – check

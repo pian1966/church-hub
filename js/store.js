@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -171,6 +171,7 @@ var Store = (function () {
     if (auditText) audit(auditText, c + '/' + obj.id);
     if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
     save(); changed();
+    remindAfter(c, obj, prev);
     return obj;
   }
   function remove(c, id, auditText) {
@@ -191,6 +192,7 @@ var Store = (function () {
     }
     if (auditText) audit(auditText, c + '/' + id);
     save(); changed();
+    if (c === 'blockouts' && prev && prev.personId) { try { syncAwayDates(prev.personId); } catch (e) { console.error('reminders', e); } }   // their dates away, for reminders
   }
   /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
    * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
@@ -221,6 +223,18 @@ var Store = (function () {
     // When they said no, so late ones can be counted; the reason is never kept on the turn
     if (a.status !== 'declined') delete a.declinedAt; else if (!a.declinedAt && rosterConfig().draftsOn) a.declinedAt = now();
     whoSet(a, brandNew, office);
+    askedWhen(a, brandNew, office);
+  }
+  /** askedAt: when this person was asked about a published turn (milliseconds) – the 7-day "you haven't answered" reminder counts from it
+   *  (js/remind.js askedMs). Set by the roster team or the team's leader when they put someone on a published turn, or ask them again;
+   *  publishing a month sets it on every turn it publishes (publishRosterMonth). Never when a person answers or takes someone's place. */
+  function askedWhen(a, brandNew, office) {
+    if (a.status !== 'pending' || RosterCore.isDraft(a) || !user || previewRole) return;
+    if (!(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
+    if (brandNew) { a.askedAt = Date.now(); return; }
+    var was = lastSaved('assignments', a.id, get('assignments', a.id));
+    if (!was || was === a) return;   // the demo keeps no "before" for a record changed in place: then only its answer changed
+    if (was.personId !== a.personId || RosterCore.isDraft(was) || was.status !== 'pending') a.askedAt = Date.now();
   }
   /** updatedBy: who last set who serves on this turn – a team leader or someone on the roster team (firestore.rules okLeaderTurn insists
    *  on it from a leader). Left alone when a person answers their own turn or takes someone's place, and by what the app works out
@@ -289,7 +303,8 @@ var Store = (function () {
     var ids = all('assignments').filter(function (a) { var s = get('services', a.serviceId); return RosterCore.isDraft(a) && s && RosterCore.monthOf(s.date) === ym; }).map(function (a) { return a.id; });
     var p = Object.assign({ id: ym, teams: {} }, copy(get('rosterPeriods', ym)), { state: 'published', publishedAt: now(), publishedBy: user.id });
     return (LIVE ? Live.publishTurns(ids) : Promise.resolve()).then(function () {
-      ids.forEach(function (id) { var a = get('assignments', id); if (a) a.state = 'published'; });
+      var asked = Date.now();
+      ids.forEach(function (id) { var a = get('assignments', id); if (a) { a.state = 'published'; a.askedAt = asked; } });
       put('rosterPeriods', p, 'Published the roster for ' + ym + ': ' + ids.length + ' turns');
       return { ids: ids };
     });
@@ -347,6 +362,150 @@ var Store = (function () {
     var q = { from: due.from, to: due.to, people: ids, free: [], away: [], fromId: user.id, fromName: String(fromName || '').slice(0, 120) };
     if (teamId) q.teamId = teamId;
     return put('awayAsks', q, 'Asked ' + ids.length + ' volunteers about days away ' + due.from + ' to ' + due.to);
+  }
+  /* ---------- roster reminders (catch-up plan step 5; the rules of what is due when: js/remind.js; firestore.rules "Roster reminders";
+   * POPIA "Roster reminders"). Messages: each person's own app writes their reminders into their own inbox (remindTick, fixed ids, so
+   * never twice), as event reminders are. Email and SMS: the reminder robot (step 6), which reads the church's settings and everyone's
+   * choices (remindPrefs) and opens one person's address at a time (remindTo) – the copy this part keeps in step with People.
+   * Nothing at all is sent until the roster team switches reminders on (rosterConfig/main remindOn; Settings → Reminders, step 7). ---------- */
+  /** The church's reminder settings, with the defaults filled in (Remind.settings). */
+  function reminders() { return Remind.settings(rosterConfig()); }
+  var REMIND_KEYS = ['remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt', 'nudgeDays', 'quietFrom', 'quietTo'];
+  /** The roster team: reminders on or off, and when they go ({ remindOn, firstDay, firstAt, lastDay, lastAt, nudgeDays, quietFrom, quietTo }). */
+  function setReminders(o) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var f = {}; REMIND_KEYS.forEach(function (k) { if (o && o[k] !== undefined) f[k] = o[k]; });
+    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('That isn’t a day or a time Church & Trellis can use.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    var r = reminders();
+    audit('Roster reminders ' + (r.remindOn ? 'on' : 'off') + ': day ' + r.firstDay + ' at ' + r.firstAt + ', day ' + r.lastDay + ' at ' + r.lastAt + ', a nudge after ' + r.nudgeDays + ' days, quiet ' + r.quietFrom + ' to ' + r.quietTo, 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** Administrators only (SMS cost money): SMS on or off ({ smsOn }) and the monthly limit ({ smsLimit }, 0 to 5000). */
+  function setSms(o) {
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can change this.');
+    var f = {}; if (o && o.smsOn !== undefined) f.smsOn = o.smsOn; if (o && o.smsLimit !== undefined) f.smsLimit = o.smsLimit;
+    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('Choose a number from 0 to ' + Remind.SMS_MAX + '.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    var r = reminders();
+    audit('Roster reminders by SMS ' + (r.smsOn ? 'on' : 'off') + ', at most ' + r.smsLimit + ' a month', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** Administrators, Pastors and Roster coordinators (firestore.rules remindPrefs office): they see People already. */
+  function remindOffice() {
+    if (previewRole || !user) return false;
+    if (LIVE) return Live.remindOffice();
+    return ['admin', 'pastor', 'rosters'].indexOf(user.appRole) >= 0;
+  }
+  /** How someone wants to be reminded (remindPrefs): {} when they haven't chosen – email on, no SMS. */
+  function remindPrefs(pid) { return copy(get('remindPrefs', pid || (user && user.id))) || {}; }
+  /**
+   * Change how someone is reminded. change: { email: true or false } – the person or the office; { sms: true or false } – the person,
+   * the office, or a leader of the team in via ({ teamId, positionId }: the role the person has on that team). An agreement is kept with
+   * the server's time, who recorded it and how (on their Me page, told a team leader, told the office); withdrawing it keeps that and adds
+   * when and by whom. Then the robot's copy of their address follows (syncRemindCopy). Resolves the saved choices.
+   */
+  function setRemindPrefs(pid, change, via) {
+    if (blocked() || !user || previewRole || !pid) return refuse('view only');
+    var c = change || {}, was = get('remindPrefs', pid) || {}, f = {};
+    var how = myIds().indexOf(pid) >= 0 ? 'me' : remindOffice() ? 'office' : via && via.teamId && via.positionId && Access.leadsTeam(get('teams', via.teamId), myIds()) ? 'leader' : '';
+    if (!how) return refuse('Only the person, their team’s leader or the church office can change this.');
+    if (c.email !== undefined) { if (how === 'leader') return refuse('Only the person or the church office can change this.'); if ((was.email !== false) !== !!c.email) f.email = !!c.email; }
+    if (c.sms !== undefined && !!c.sms !== (was.sms === true)) {
+      if (c.sms) Object.assign(f, { sms: true, smsAt: now(), smsBy: user.id, smsHow: how, smsTeam: how === 'leader' ? via.teamId : '', smsPos: how === 'leader' ? via.positionId : '' });
+      else Object.assign(f, { sms: false, smsOffAt: now(), smsOffBy: user.id });
+    }
+    if (!Object.keys(f).length) return Promise.resolve(remindPrefs(pid));
+    var next = Object.assign({ id: pid }, copy(was), f);
+    localUpsert('remindPrefs', next);
+    audit('Reminders for ' + personName(pid) + ': ' + (f.email !== undefined ? 'email ' + (f.email ? 'on' : 'off') + ' ' : '') + (f.sms !== undefined ? 'SMS ' + (f.sms ? 'agreed (' + how + ')' : 'withdrawn') : ''), 'remindPrefs/' + pid);
+    save(); changed();
+    return (LIVE ? Live.remindPrefs(pid, f) : Promise.resolve()).then(function () { syncRemindCopy(pid); return remindPrefs(pid); });
+  }
+  function personName(pid) { var p = get('people', pid); return p ? ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim() : pid; }
+  /**
+   * Keep the robot's copy of this person's address (remindTo) in step with People and their choices (Remind.copyFor): written when it
+   * differs from what this device last wrote (live: merged, so the robot's pointer stays), deleted when no email or SMS can go.
+   * Only the person themselves and Administrators, Pastors and Roster coordinators may (they see People already).
+   */
+  function syncRemindCopy(pid, lang) {
+    if (!user || previewRole || !pid || offline() || !(myIds().indexOf(pid) >= 0 || remindOffice())) return false;
+    var p = get('people', pid); if (!p || p.nameOnly) return false;   // their own record, or People as the office sees it (the rules check it against People)
+    var want = Remind.copyFor(p, get('remindPrefs', pid) || {}, lang === undefined ? (copyMemo()[pid] || {}).lang || '' : lang);
+    var memo = copyMemo(), key = want ? fingerprint(canon(want)) : '';
+    if (memo[pid] && memo[pid].k === key) return false;
+    memo[pid] = { k: key, lang: want ? want.lang : '' }; copyMemoSave();
+    if (!LIVE) { db.remindTo = (db.remindTo || []).filter(function (x) { return x.id !== pid; }); if (want) db.remindTo.push(Object.assign({ id: pid }, want)); save(); return true; }
+    Live.remindCopy(pid, want).catch(function () { delete copyMemo()[pid]; copyMemoSave(); });
+    return true;
+  }
+  /** What this device last wrote to each copy ({ personId: { k: a fingerprint – never the address itself, lang } }), per sign-in; kept
+   *  with the device's own data and wiped with it at sign-out, never on a shared computer (there it is only for this visit). */
+  var copyMemoCache = null;
+  function memoKey() { return LIVE && Live.session() ? 'church_hub_remind:' + Live.session().email : ''; }
+  function copyMemo() {
+    var k = memoKey();
+    if (copyMemoCache && copyMemoCache.key === k) return copyMemoCache.v;
+    var v = {}; if (k && !Live.sharedComputer()) { try { v = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (x) { v = {}; } }
+    copyMemoCache = { key: k, v: v }; return v;
+  }
+  function copyMemoSave() { var k = memoKey(); if (k && !Live.sharedComputer() && copyMemoCache) { try { localStorage.setItem(k, JSON.stringify(copyMemoCache.v)); } catch (x) { /* full: written again next time */ } } }
+  function fingerprint(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + str.length; }
+  /** The roster team's app: copies for everyone with a published turn in the next 8 weeks (or asked to take one), once each per device. */
+  function syncRemindCopies() {
+    if (!rosterOffice() || offline() || (LIVE && Live.sharedComputer())) return 0;
+    var today = RosterCore.churchDay(Date.now()), until = RosterCore.addDays(today, 56), who = {};
+    all('assignments').forEach(function (a) {
+      var sv = get('services', a.serviceId);
+      if (a.personId && !RosterCore.isDraft(a) && a.status !== 'declined' && sv && sv.date >= today && sv.date <= until) who[a.personId] = 1;
+    });
+    all('serveSwaps').forEach(function (w) { if (w.mode === 'next' && w.status === 'asked' && w.toId) who[w.toId] = 1; });
+    return Object.keys(who).filter(function (pid) { return myIds().indexOf(pid) < 0 && syncRemindCopy(pid); }).length;
+  }
+  /** Their dates away, as dates only (never a reason), kept with their choices so the robot doesn't remind them while away. */
+  function syncAwayDates(pid) {
+    if (!user || previewRole || !pid || offline() || !(myIds().indexOf(pid) >= 0 || remindOffice())) return false;
+    var was = get('remindPrefs', pid) || {}, want = Remind.awayDates(all('blockouts').filter(function (b) { return b.personId === pid; }), RosterCore.churchDay(Date.now()));
+    if (Remind.sameAway(was.away || [], want) || (!was.id && !want.length)) return false;
+    localUpsert('remindPrefs', Object.assign({ id: pid }, copy(was), { away: want }));
+    if (LIVE) Live.remindPrefs(pid, { away: want });
+    save();
+    return true;
+  }
+  /** After any save: a person's address or name changed (their copy), or someone's days away (theirs, as dates). */
+  function remindAfter(c, obj, prev) {
+    if (!obj || previewRole) return;
+    try {
+      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);
+      if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
+    } catch (e) { console.error('reminders', e); }
+  }
+  var remindWritten = {};
+  /**
+   * Called by the app every so often (js/mod-rosters.js): this person's own reminders into their own Messages, the "still to answer"
+   * message for a team's leaders (or the roster team) once the last reminder has gone, their own copy for the robot, and – the roster
+   * team's app – the copies of everyone serving soon. lang: the language the app is in (for the robot's emails). Returns how many
+   * messages it wrote. Nothing while reminders are off, offline, or viewing as someone else.
+   */
+  function remindTick(lang) {
+    if (!user || previewRole || offline() || (LIVE && Live.quotaView()) || !reminders().remindOn) return 0;
+    var me = user.id, t = Date.now(), cfg = rosterConfig(), shown = all('assignments').filter(function (a) { return !RosterCore.isDraft(a); });
+    var have = all('messages').map(function (m) { return m.id; }).concat(Object.keys(remindWritten)), n = 0;
+    var away = all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; });
+    var write = function (m) { remindWritten[m.id] = 1; n++; var id = m.id; put('messages', m); return id; };
+    Remind.toWrite(me, { turns: shown, services: all('services'), periods: all('rosterPeriods'), away: away, cfg: cfg }, t, have).forEach(function (x) {
+      write(Remind.message(x.turn, x.kind, me, personName(me)));
+    });
+    Remind.leaderNotices(myIds(), { turns: shown, services: all('services'), teams: all('teams'), positions: all('positions'), cfg: cfg, rosterTeam: rosterTeam() }, t, have).forEach(function (x) {
+      write(Remind.notice(x, me, personName(me)));
+    });
+    syncRemindCopy(me, lang === undefined ? undefined : String(lang || '').slice(0, 10));
+    syncRemindCopies();
+    return n;
   }
   /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
   function setTeamLeaders(teamId, ids, rosteredBy) {
@@ -1180,7 +1339,22 @@ var Store = (function () {
       lastWrite = Date.now(); stats.writes++;
       return doc('rosterConfig/main').set(fields, { merge: true }).catch(function (e) { err(e, 'save this'); if (strict) throw e; });
     }
-    function publishTurns(ids) { return patchTurns(ids, { state: 'published' }).catch(function (e) { err(e, 'publish the roster'); throw e; }); }
+    function publishTurns(ids) { return patchTurns(ids, { state: 'published', askedAt: Date.now() }).catch(function (e) { err(e, 'publish the roster'); throw e; }); }   // askedAt: for the 7-day reminder
+    /* ---------- roster reminders (see the shared part: reminders, setRemindPrefs, syncRemindCopy) ---------- */
+    function remindOffice() { return !!session && !previewRole && is('admin', 'pastor', 'rosters'); }
+    /** Someone's choices, merged (an agreement or its withdrawal carries the server's time: firestore.rules smsOn, smsOff). */
+    function remindPrefsSave(pid, fields) {
+      var d = copy(fields); ['smsAt', 'smsOffAt'].forEach(function (k) { if (d[k] !== undefined) d[k] = serverTime(); });
+      lastWrite = Date.now(); stats.writes++;
+      return doc('remindPrefs/' + pid).set(d, { merge: true }).catch(function (e) { err(e, 'save this'); throw e; });
+    }
+    /** The robot's copy of one address (merged, so its pointer stays), or deleted (null). Quiet when refused – a copy that doesn't match
+     *  People exactly as the database has it now is refused by the rules, and is simply written again next time. */
+    function remindCopy(pid, fields) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('remindTo/' + pid);
+      return (fields ? ref.set(fields, { merge: true }) : ref.delete()).catch(function (e) { console.warn('reminder copy', e && (e.code || e.message)); throw e; });
+    }
     /** Only this team's mark changes (two leaders at once don't undo each other). */
     function markTeam(ym, teamId, state) {
       var t = {}; t[teamId] = state; lastWrite = Date.now(); stats.writes++;
@@ -1322,7 +1496,7 @@ var Store = (function () {
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
-      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0) localStorage.removeItem(k); }); } catch (x) {}
+      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0 || k.indexOf('church_hub_remind:') === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null;
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
@@ -1780,7 +1954,7 @@ var Store = (function () {
     /** What to load for each role – mirrors firestore.rules, so no request is refused. */
     function plan() {
       var me = session.personId, r = role(), staff = is('admin', 'pastor', 'rosters', 'kids'), p = [];
-      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', serveSwapsTeam: 'serveSwaps', awayAsksMe: 'awayAsks', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
+      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', serveSwapsTeam: 'serveSwaps', awayAsksMe: 'awayAsks', remindPrefsMe: 'remindPrefs', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
       // whole: a whole list (no condition), which may be opened from the device's copy and what changed (032)
       var add = function (key, ref) { var c = COLL[key] || key; p.push({ key: key, ref: ref, coll: c, whole: wholeRefs.indexOf(ref) >= 0 && !!GONE_LISTS[c] }); };
       var coll = function (c) { var r = fs.collection(c); wholeRefs.push(r); return r; }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
@@ -1806,6 +1980,9 @@ var Store = (function () {
       if (staff) add('contacts', coll('contacts'));   // staff and leaders: home address and spouse of people who agreed to share them
       ['teams', 'positions', 'services'].forEach(function (c) { add(c, coll(c)); });
       add('rosterConfig', doc('rosterConfig/main'));                  // the roster's own switches (one record)
+      // Roster reminders (js/remind.js): their own choices; Administrators, Pastors and Roster coordinators everyone's, to keep the robot's
+      // copy of each address right (firestore.rules remindPrefs). No address or number is in these.
+      if (is('admin', 'pastor', 'rosters')) add('remindPrefs', coll('remindPrefs')); else add('remindPrefsMe', doc('remindPrefs/' + me));
       if (staff) add('rosterPeriods', coll('rosterPeriods'));         // each month's state; team leaders who aren't staff: extras()
       // Dates away (approved leave, dates only): Administrators, the people who make rosters (shown there only as "Away") and the
       // stand-in approver see everyone's; the Rector too, once the settings are known (extras()); everyone else only their own
@@ -2664,6 +2841,8 @@ var Store = (function () {
         db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
       });
       db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
+      var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
+      db.remindPrefs = Object.keys(rps).map(function (id) { var o = copy(rps[id]); o.id = id; return o; });
       var asg = merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
       db.assignments = Object.keys(asg).map(function (id) { var o = copy(asg[id]); o.id = id; return o; });
       var picks = merged('pickNames', 'pickNames:lead');   // every adult's name (Administrators, Pastors, Midweek Group leaders)
@@ -3018,7 +3197,9 @@ var Store = (function () {
       }, function (x) { console.warn('history tidy', x && (x.code || x.message)); return 0; });
     }
     function purge(pid) {
-      ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
+      if (is('admin')) fs.collection('turnReminders').where('personId', '==', pid).get().then(function (snap) { snap.docs.forEach(function (d) { doc('turnReminders/' + d.id).delete().catch(function () {}); }); }, function () {});
       if (is('admin')) historyFor('people', pid).then(function (l) { l.forEach(function (e) { doc('history/' + e.id).delete().catch(function () {}); }); }, function () {});   // their earlier versions
     }
     /** How Church & Trellis is used (appUse/{personId}; js/usage.js, js/usage-record.js; POPIA "Usage").
@@ -3690,6 +3871,7 @@ var Store = (function () {
       need: need, needed: needed,
       aiAsk: aiAsk,
       rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -3723,7 +3905,9 @@ var Store = (function () {
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
-    rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
+    rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
+    // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
+    reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)

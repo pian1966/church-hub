@@ -387,11 +387,25 @@ service cloud.firestore {
       function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
       // When a roster is due (js/roster.js dueSettings): rosterEvery month or quarter, dueDay and promptDays whole numbers 1 to 28
       function okDay(x) { return x is int && x >= 1 && x <= 28; }
+      // Roster reminders (js/remind.js settings; catch-up plan step 5): remindOn, the first (firstDay 0-6 = Sunday-Saturday, firstAt HH:MM)
+      // and last (lastDay, lastAt) reminders, nudgeDays 1 to 28, quiet hours (quietFrom, quietTo). smsOn and smsLimit (0 to 5000 a month)
+      // cost money: only an Administrator changes them.
+      function okHhmm(x) { return x is string && x.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
+      function okWeekday(x) { return x is int && x >= 0 && x <= 6; }
+      function okReminders(d) {
+        return d.get('remindOn', false) is bool && okWeekday(d.get('firstDay', 3)) && okHhmm(d.get('firstAt', '10:00'))
+          && okWeekday(d.get('lastDay', 5)) && okHhmm(d.get('lastAt', '10:00'))
+          && d.get('nudgeDays', 7) is int && d.get('nudgeDays', 7) >= 1 && d.get('nudgeDays', 7) <= 28
+          && okHhmm(d.get('quietFrom', '20:00')) && okHhmm(d.get('quietTo', '07:00'))
+          && d.get('smsOn', false) is bool && d.get('smsLimit', 100) is int && d.get('smsLimit', 100) >= 0 && d.get('smsLimit', 100) <= 5000;
+      }
       function okRosterMain(d, was) {
-        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'createdAt', 'updatedAt'])
+        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
-          && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10))
-          && (d.get('draftsOn', false) == was || (admin() && d.draftsOn == true));
+          && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
+          && (d.get('draftsOn', false) == was.get('draftsOn', false) || (admin() && d.draftsOn == true))
+          && ((d.get('smsOn', false) == was.get('smsOn', false) && d.get('smsLimit', 100) == was.get('smsLimit', 100)) || admin());
       }
       // Everyone named here sees every draft, so nobody can be added to it alone (review of 8 Dec 2026, problem 4): a write is about
       // one team (lastTeam), changes only that team's line, and the line is that team's leaders as they are after the write.
@@ -401,8 +415,8 @@ service cloud.firestore {
           && d.by.diff(was).affectedKeys().hasOnly([t])
           && sameLeaders(d.by.get(t, ''), existsAfter(/databases/$(database)/documents/teams/$(t)) ? getAfter(/databases/$(database)/documents/teams/$(t)).data.get('leaderIds', []) : []);
       }
-      allow read: if anyone();
-      allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? false : resource.data.get('draftsOn', false)))
+      allow read: if anyone() || robot();
+      allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? {} : resource.data))
         || (doc == 'leaders' && appoints() && okLeaders(request.resource.data, resource == null ? {} : resource.data.get('by', {})));
     }
     // A month of the roster (id 2027-01): Draft, Ready, Published. No record = published. Only the roster team changes its state;
@@ -420,7 +434,7 @@ service cloud.firestore {
           && now.teams.diff(was.get('teams', {})).affectedKeys().hasOnly([now.lastTeam])
           && now.teams.get(now.lastTeam, '') in ['draft', 'ready'] && rostersTeam(now.lastTeam);
       }
-      allow read: if anyone();
+      allow read: if anyone() || robot();
       allow create: if rosterer() && okPeriod(ym, request.resource.data);
       allow update: if (rosterer() && okPeriod(ym, request.resource.data)) || (anyone() && marksOwnTeam(resource.data, request.resource.data));
     }
@@ -442,7 +456,7 @@ service cloud.firestore {
           && d.get('onDecline', 'leader') in ['leader', 'next', 'team']
           && (d.get('leaderIds', []) == was || sameLeaders(ledAfter(id), d.get('leaderIds', [])));
       }
-      allow read: if anyone();
+      allow read: if anyone() || robot();
       allow create: if rosterer() && okAt() && okTeam(id, request.resource.data, []);
       allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'])))
         && okAt() && okTeam(id, request.resource.data, resource.data.get('leaderIds', []));
@@ -450,7 +464,7 @@ service cloud.firestore {
       allow delete: if rosterer() && (resource == null || resource.data.get('leaderIds', []) == [] || ledAfter(id) == '');
     }
     match /positions/{id} {
-      allow read: if anyone();
+      allow read: if anyone() || robot();
       // signup: open (Offer to join puts the person on the team at once) or approval (the usual, also when it isn't there)
       allow create, update: if rosterer() && okAt() && request.resource.data.get('signup', 'approval') in ['open', 'approval']
         && request.resource.data.get('requirements', []) is list;
@@ -467,7 +481,7 @@ service cloud.firestore {
           || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
       }
       function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || secretary(); }
-      allow read: if anyone();
+      allow read: if anyone() || robot();
       allow create, update: if setsDates() && okAt();
       // Cancelling keeps the record (an update): Pastors and the church secretary cancel. Deleting one is only for the roster team, who
       // see every turn on it (drafts too) and take those away first. Nothing here can tell whether anyone is on a service: crews lists
@@ -554,8 +568,8 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
-          && d.get('updatedBy', '') != '' && d.updatedBy in myIds()
+        return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
+          && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
           && d.get('reason', '') is string && d.get('reason', '').size() <= 300;
       }
@@ -564,6 +578,10 @@ service cloud.firestore {
       // nobody asked about counts as missing - so a list needs state itself, never a default (which would let drafts through).
       allow get: if staff() || anyTeamLeader() || (shownTurn(resource.data) && seesTurn(resource.data));
       allow list: if staff() || anyTeamLeader() || ((resource.data.state == 'published' || !draftsOn()) && seesTurn(resource.data));
+      // The reminder robot (catch-up plan steps 5 and 6): published turns only, as everyone else asks for them. A turn holds no contact
+      // details and never a reason for declining.
+      allow get: if robot() && shownTurn(resource.data);
+      allow list: if robot() && (resource.data.state == 'published' || !draftsOn());
       allow create: if anyone() && okAt() && okTurnState(request.resource.data)
         && (rosterer() || (hasTeam(request.resource.data) && request.resource.data.status == 'pending' && okLeaderTurn(request.resource.data) && leaderTurn(request.resource.data)));
       allow delete: if rosterer() || (anyone() && hasTeam(resource.data) && leaderTurn(resource.data));
@@ -687,6 +705,131 @@ service cloud.firestore {
       allow delete: if rosterer() || leadsAsk(resource.data);
       allow update: if rosterer()
         || (anyone() && meIn(resource.data.get('people', [])) && onlyChanges(['free', 'away', 'updatedAt']) && answers('free') && answers('away'));
+    }
+    // ---------- Roster reminders (catch-up plan step 5; js/remind.js; docs/POPIA.md "Roster reminders"; decided 9 Dec 2026) ----------
+    // Reminders go in each person's own Messages (their own app writes them, to themselves: messages soon, answer, unanswered) and by
+    // email or SMS through the reminder robot (robot/roster-reminders.js, step 6), which never sees a list of addresses or numbers.
+    // remindPrefs/{personId}: how they want to be reminded - email (on unless switched off), SMS (only for someone with no email address,
+    //   and only with their agreement: when, who recorded it, how - on their Me page, told a team leader, told the office - and when they
+    //   withdrew it), and their dates away as dates only (away; never a reason).
+    //   Read by the person, Administrators, Pastors, Roster coordinators, the robot, and the leaders of the team through which an agreement
+    //   was recorded. No address or number is kept here.
+    // remindTo/{personId}: the robot's copy of the one address it may use - the email on People (unless switched off), or the mobile on
+    //   People when there is no email and they agreed to SMS. Written by the person and by Administrators, Pastors and Roster coordinators
+    //   (who see People already), only ever exactly what People says. Read by the person, and by the robot one at a time (never a list),
+    //   only after it has written down which turn it is about (forTurn, in the last 10 minutes), only while that turn is theirs, published,
+    //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
+    //   their choices.
+    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'), written by the robot before it sends; the lists
+    //   only grow and v goes up by one each time, so the same reminder can't be claimed twice. Deleted 30 days after the service.
+    // smsUse/{yyyy-mm}: SMS sent this month (the server's month). Never past the church's monthly limit, only while SMS is on, and every SMS
+    //   noted on a turn is counted here in the same write.
+    match /remindPrefs/{pid} {
+      function office() { return isRole(['admin', 'pastor', 'rosters']); }
+      function smsKeys() { return ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy']; }
+      function okPrefs(d) {
+        return d.keys().hasOnly(['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
+          && d.get('email', true) is bool && d.get('sms', false) is bool && d.get('smsHow', '') in ['', 'me', 'leader', 'office']
+          && d.get('smsBy', '') is string && d.get('smsTeam', '') is string && d.get('smsPos', '') is string && d.get('smsOffBy', '') is string
+          && d.get('away', []) is list && d.get('away', []).size() <= 40;
+      }
+      // Agreed now: the server's time, by this sign-in, and how. Only a leader names a team and role (smsTeam, smsPos).
+      function smsOn(d, was, how) {
+        return d.get('sms', false) == true && was.get('sms', false) != true && d.get('smsAt', null) == request.time && weAreIn([d.get('smsBy', '')])
+          && d.get('smsHow', '') == how && (how == 'leader' || (d.get('smsTeam', '') == '' && d.get('smsPos', '') == ''))
+          && d.get('smsOffAt', null) == was.get('smsOffAt', null) && d.get('smsOffBy', '') == was.get('smsOffBy', '');
+      }
+      // Withdrawn now: the server's time and who; the earlier agreement stays on the record
+      function smsOff(d, was) {
+        return d.get('sms', false) == false && was.get('sms', false) == true && d.get('smsOffAt', null) == request.time && weAreIn([d.get('smsOffBy', '')])
+          && !d.diff(was).affectedKeys().hasAny(['smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos']);
+      }
+      function smsSame(d, was) { return !d.diff(was).affectedKeys().hasAny(smsKeys()); }
+      // A team leader records it for someone serving on their team: the role (smsPos) is that team's (smsTeam), they lead it, and the
+      // person has that role. Nothing but the SMS agreement; withdrawing one is only for an agreement recorded through their team.
+      function leaderFor(d) {
+        let pos = d.get('smsPos', '');
+        return anyone() && pos != '' && d.get('smsTeam', '') != '' && positionData(pos).teamId == d.smsTeam && leadsTeam(d.smsTeam)
+          && exists(/databases/$(database)/documents/skills/$(pid + '_' + pos));
+      }
+      function okChoice(d, was) {
+        return okPrefs(d) && ((mine(pid) && (smsSame(d, was) || smsOn(d, was, 'me') || smsOff(d, was)))
+          || (office() && (smsSame(d, was) || smsOn(d, was, 'office') || smsOff(d, was)))
+          || (d.diff(was).affectedKeys().hasOnly(smsKeys().concat(['updatedAt', '_at'])) && (smsOn(d, was, 'leader') || smsOff(d, was)) && leaderFor(d)));
+      }
+      allow read: if mine(pid) || office() || robot() || (anyone() && resource.data.get('smsTeam', '') != '' && leadsTeam(resource.data.smsTeam));
+      allow create, update: if okAt() && okChoice(request.resource.data, resource == null ? {} : resource.data);
+      allow delete: if mine(pid) || may('people');
+    }
+    match /remindTo/{pid} {
+      function writer() { return mine(pid) || isRole(['admin', 'pastor', 'rosters']); }
+      function prefsRef() { return /databases/$(database)/documents/remindPrefs/$(pid); }
+      // Exactly what js/remind.js copyFor makes from People (p) and the choices (c)
+      function okCopy(d, p, c) {
+        return d.keys().hasOnly(['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at'])
+          && d.email is string && d.mobile is string && (d.email != '' || d.mobile != '')
+          && (d.email == '' || (d.email == p.get('email', '') && c.get('email', true) != false))
+          && (d.mobile == '' || (d.mobile == p.get('mobile', '') && p.get('email', '') == '' && c.get('sms', false) == true))
+          && d.get('name', '') is string && (d.get('name', '') == '' || d.name == p.get('preferredName', '') || d.name == p.get('firstName', ''))
+          && d.get('lang', '') is string && d.get('lang', '').size() <= 10;
+      }
+      // A replacement chain is asking this person to take the turn now
+      function asksNow(tid) {
+        let w = /databases/$(database)/documents/serveSwaps/$(tid);
+        return exists(w) && get(w).data.get('mode', '') == 'next' && get(w).data.status == 'asked' && get(w).data.toId == pid;
+      }
+      // The turn the robot is about to remind them of, as it is now: published, its day not past, and theirs and not declined - within
+      // 8 days, or still unanswered (for a nudge) - or a turn a chain is asking them to take now
+      function aboutTurn(tid) {
+        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
+        let day = get(/databases/$(database)/documents/services/$(t.serviceId)).data.date;
+        let ms = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis();
+        let now = request.time.toMillis();
+        return shownTurn(t) && ms + 86400000 > now
+          && ((t.personId == pid && t.status != 'declined' && (ms <= now + 691200000 || t.status == 'pending')) || asksNow(tid));
+      }
+      allow get: if mine(pid);
+      allow get: if robot() && resource.data.get('forTurn', '') != '' && request.time < resource.data.forAt + duration.value(10, 'm')
+        && aboutTurn(resource.data.forTurn) && okCopy(resource.data, get(personRef(pid)).data, exists(prefsRef()) ? get(prefsRef()).data : {});
+      allow create, update: if writer() && okAt() && okCopy(request.resource.data, get(personRef(pid)).data, existsAfter(prefsRef()) ? getAfter(prefsRef()).data : {})
+        && ((request.resource.data.get('forTurn', '') == '' && request.resource.data.get('forAt', null) == null)
+          || (request.resource.data.get('forTurn', '') == (resource == null ? '' : resource.data.get('forTurn', ''))
+            && request.resource.data.get('forAt', null) == (resource == null ? null : resource.data.get('forAt', null))));   // the robot's pointer: kept or cleared
+      // The robot writes down which turn it is about, and nothing else
+      allow update: if robot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['forTurn', 'forAt'])
+        && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && aboutTurn(request.resource.data.forTurn);
+      allow delete: if writer() || may('people');
+    }
+    match /turnReminders/{tid} {
+      function okItems(l) { return l is list && l.size() <= 30 && l.toSet().size() == l.size(); }
+      function grows(k, d, was) { return okItems(d.get(k, [])) && d.get(k, []).hasAll(was.get(k, [])); }
+      function noteMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
+      // Every SMS noted here is counted in this month's smsUse in the same write (whose own rule keeps it within the limit)
+      function smsCounted(d, was) {
+        let k = d.get('sms', []).size() - was.get('sms', []).size();
+        let u = /databases/$(database)/documents/smsUse/$(noteMonth());
+        return k == 0 || getAfter(u).data.get('sent', 0) == (exists(u) ? get(u).data.get('sent', 0) : 0) + k;
+      }
+      function okNote(d, was) {
+        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
+        return d.keys().hasOnly(['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at'])
+          && grows('mail', d, was) && grows('sms', d, was) && grows('fail', d, was) && d.get('v', 0) == was.get('v', 0) + 1
+          && shownTurn(t) && d.get('personId', '') == t.personId && d.get('teamId', '') == t.get('teamId', '')
+          && d.get('date', '') == get(/databases/$(database)/documents/services/$(t.serviceId)).data.date && smsCounted(d, was);
+      }
+      function past30(d) { let day = d.get('date', '2000-01-01'); return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis() + 2592000000 < request.time.toMillis(); }
+      allow read: if robot() || rosterer() || mine(resource.data.get('personId', '')) || (anyone() && resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId));
+      allow create, update: if robot() && okNote(request.resource.data, resource == null ? {} : resource.data);
+      allow delete: if may('people') || (robot() && past30(resource.data));
+    }
+    match /smsUse/{ym} {
+      function useMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
+      function smsLimit() { return exists(rosterRef('main')) ? get(rosterRef('main')).data.get('smsLimit', 100) : 100; }
+      allow read: if isRole(['admin', 'rosters']) || may('rosters') || robot();
+      allow create, update: if robot() && ym == useMonth() && rosterSwitch('smsOn') && request.resource.data.keys().hasOnly(['sent', '_at'])
+        && request.resource.data.sent is int && request.resource.data.sent > (resource == null ? 0 : resource.data.get('sent', 0))
+        && request.resource.data.sent <= smsLimit();
+      allow delete: if admin();
     }
     // Serve together / keep apart. Members may set up groups they are part of.
     match /groups/{id} {
@@ -870,7 +1013,14 @@ service cloud.firestore {
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
           : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
-          : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0]) : leaderNote(m, k, mid)))))));
+          : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
+          : (k in ['soon', 'answer', 'unanswered'] ? selfNote(m, k, mid) : leaderNote(m, k, mid))))))));
+      }
+      // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
+      // soon and answer about their own turns (rr_<kind>_<turn>_<person>), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
+      function selfNote(m, k, mid) {
+        return m.to.size() == 1 && m.to[0] == m.fromId
+          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
@@ -971,8 +1121,22 @@ service cloud.firestore {
           || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
           || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
       }
+      // The reminder robot (catch-up plan step 6) moves an overdue chain on and tells the person it now asks (cover), or - after 3, or when
+      // nobody is left - the team's leaders and the roster team that a place is needed (needed). Its messages carry no words of their own
+      // (the app writes them in the reader's language), so no reason can travel; one id per step, so never twice. It reads only its own.
+      function robotNote(m, id) {
+        let tn = m.get('turns', []);
+        let s = get(swapPath(tn[0])).data;
+        return m.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && m.kind == 'roster' && m.fromId == 'robot' && m.get('fromName', '') == '' && m.get('title', '') == '' && m.get('audience', '') == '' && m.get('body', '') == ''
+          && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
+          && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
+            || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
+      }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
       allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
+      allow create: if robot() && okAt() && robotNote(request.resource.data, id);
+      allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
         && request.resource.data.get('deliveredBy', []) is list
@@ -1074,8 +1238,9 @@ service cloud.firestore {
     // Dates away (decided 4 Dec 2026): the person themselves, Administrators and the Rector, the stand-in approver while
     // standing in, and the people who make rosters (Roster coordinators, Pastors with the "rosters" tick, Children's
     // ministry) - who see them on the roster only as "Away". Not other Pastors, other staff, members or attendees.
+    // The reminder robot reads them too (catch-up plan step 5, decided 9 Dec 2026), so nobody is reminded while away: dates only.
     match /away/{id} {
-      allow read: if leaveAll() || rosterer() || isRole(['kids']) || standIn() || mine(resource.data.personId);
+      allow read: if leaveAll() || rosterer() || isRole(['kids']) || standIn() || mine(resource.data.personId) || robot();
       allow create, update: if (leaveMay()
         || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
       allow delete: if leaveMay() || mine(resource.data.personId);

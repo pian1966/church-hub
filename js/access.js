@@ -148,7 +148,10 @@ var Access = (function () {
     'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches',
     'rosters.dates': 'May add, change and cancel service dates (the same for every team)',
     'rosters.onDecline': 'May choose what happens when someone on this team can’t make it (tell the leader, ask the next free person, or ask the whole team)',
-    'rosters.askAway': 'May ask this team for the dates they are away before its roster is due, remind them, and see how many have answered (never the dates)'
+    'rosters.askAway': 'May ask this team for the dates they are away before its roster is due, remind them, and see how many have answered (never the dates)',
+    'rosters.reminders': 'May switch automatic roster reminders on or off and choose when they go (the same for the whole church)',
+    'rosters.sms': 'May switch roster reminders by SMS on or off and set how many SMS may go each month (SMS cost money)',
+    'rosters.recordSms': 'May record that someone serving on this team agreed to reminders by SMS, or no longer does (never sees their number)'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
@@ -174,6 +177,11 @@ var Access = (function () {
     // Catch-up plan step 3 (decided 9 Dec 2026): the team's own leaders while they roster it; the office for any team (firestore.rules awayAsks)
     if (perm === 'rosters.askAway') return office || open.length > 0;
     if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
+    // Roster reminders (catch-up plan step 5, decided 9 Dec 2026; firestore.rules rosterConfig okRosterMain, remindPrefs): the roster team sets
+    // them; SMS only an Administrator; an SMS agreement – Administrators, Pastors, Roster coordinators, or the leader of a team the person serves on
+    if (perm === 'rosters.reminders') return office;
+    if (perm === 'rosters.sms') return w.kind === 'admin';
+    if (perm === 'rosters.recordSms') return office || w.kind === 'pastor' || mine.length > 0;
     return false;
   }
 

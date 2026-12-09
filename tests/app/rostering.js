@@ -43,6 +43,7 @@ module.exports = async function (ctx) {
   const pub = await s.page.evaluate(() => Store.publishRosterMonth('2031-01')); await s.settle();
   docs = await s.docsNow();
   check(pub.ids.length === 1 && docs[id].state === 'published' && docs['rosterPeriods/2031-01'].state === 'published' && docs['rosterPeriods/2031-01'].publishedBy === 'p01', 'Publish: the month and its turns');
+  check(typeof docs[id].askedAt === 'number' && Math.abs(docs[id].askedAt - Date.now()) < 600000, '…each turn notes when its person was asked (the 7-day reminder counts from it)');
   await s.page.evaluate(() => { Store.dropTeamLeader('p15'); Store.remove('teams', 'tech'); }); await s.settle();
   docs = await s.docsNow();
   check(!docs['teams/welcome'].leaderIds.length && !docs['teams/tech'] && !Object.keys(docs['rosterConfig/leaders'].by).length, 'someone who leaves leads no team any more; a team that goes takes its leaders off the list');
@@ -667,5 +668,45 @@ module.exports = async function (ctx) {
   const fit2 = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('.team-panel[data-sort="welcome"] .team-when .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
   check(!fit2.over && fit2.chips, '…and the team setting fits too');
   if (process.env.SHOTS) { await s.page.locator('.team-panel[data-sort="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
+  await finish(s);
+  /* ---------- roster reminders (catch-up plan step 5; js/remind.js): each person's own app, into their own Messages ---------- */
+  console.log('Roster reminders:');
+  const Remind = require('../../js/remind.js');
+  const dayN = n => new Date(Date.now() + 120 * 60000 + n * 864e5).toISOString().slice(0, 10);   // the church's clock
+  let pick = null;   // a service soon enough that a reminder is due now, whatever the day and time the test runs
+  for (let n = 1; n <= 8 && !pick; n++) {
+    const svc = { id: 'svRm', date: dayN(n), time: '18:00' }, k = Remind.due({ id: 'rmTim', serviceId: 'svRm', personId: 'p14', status: 'pending', state: 'published' }, { svc, cfg: { remindOn: true } }, Date.now(), []);
+    if (k) pick = { svc, k };
+  }
+  const remindSeed = on => {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; });
+    d['rosterConfig/main'] = { draftsOn: true, remindOn: on }; d['services/svRm'] = { date: pick.svc.date, time: '18:00', name: 'Evening service' };
+    d['assignments/rmTim'] = { serviceId: 'svRm', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: pick.svc.date.slice(0, 7) };
+    return d;
+  };
+  s = await session('tim.jacobs@example.com', remindSeed(false));
+  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'reminders off (as every church starts): nothing is written');
+  await s.settle(); docs = await s.docsNow();
+  check(!Object.keys(docs).some(k => k.startsWith('messages/rr_')) && !docs['remindTo/p14'], '…not a message, not a copy for the robot');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', remindSeed(true));
+  const wrote = await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  const rmId = 'messages/rr_' + pick.k + '_rmTim_p14';
+  check(wrote >= 1 && !!docs[rmId] && docs[rmId].to.join() === 'p14' && docs[rmId].fromId === 'p14' && docs[rmId].kind === 'roster', 'reminders on: their own reminder, from them to their own Messages');
+  check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email && docs['remindTo/p14'].mobile === '' && docs['remindTo/p14'].lang === 'en', '…and the robot’s copy of their email address, never their number');
+  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'never twice');
+  await s.page.evaluate(() => Store.setRemindPrefs('p14', { email: false })); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].email === false && !docs['remindTo/p14'], 'email switched off: the robot’s copy goes');
+  await s.page.evaluate(() => Store.setRemindPrefs('p14', { sms: true })); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'me' && docs['remindPrefs/p14'].smsBy === 'p14' && !!docs['remindPrefs/p14'].smsAt && !docs['remindTo/p14'],
+    'agreed to SMS on their own page, kept with the date – but with an email address on People, the robot still gets no number');
+  await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-03', reason: 'Away: a wedding' })); await s.settle(); docs = await s.docsNow();
+  check(JSON.stringify(docs['remindPrefs/p14'].away) === JSON.stringify([{ from: '2031-06-01', to: '2031-06-03' }]), 'their days away are kept with their choices as dates only – never the reason');
+  await finish(s);
+  s = await session('linda.pillay@example.com', remindSeed(true));
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  const copies = Object.keys(docs).filter(k => k.startsWith('remindTo/'));
+  check(copies.includes('remindTo/p14') && copies.every(k => !docs[k].mobile && docs[k].email === docs['people/' + k.slice(9)].email),
+    'the roster team’s app keeps the robot’s copies for everyone serving soon: exactly the email on People');
   await finish(s);
 };

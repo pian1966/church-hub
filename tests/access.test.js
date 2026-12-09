@@ -146,6 +146,13 @@ console.log('Team leaders');
   ok(A.teamAllows('rosters.askAway', kavi, [sound]) && !A.teamAllows('rosters.askAway', kavi, [wel]) && !A.teamAllows('rosters.askAway', anja, [wel]) && A.teamAllows('rosters.askAway', { kind: 'rosters', ids: ['sipho'] }, [wel])
     && !A.teamAllows('rosters.askAway', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.askAway', { kind: 'partner', ids: ['tim'] }, all),
     'asking a team for days away: its leaders for a team they roster; the office (a Roster coordinator) for the rest; not a Pastor without the rosters tick, nor a volunteer');
+  ok(A.teamAllows('rosters.reminders', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.reminders', kavi, all) && !A.teamAllows('rosters.reminders', { kind: 'pastor', ids: ['t'] }, all)
+    && A.teamAllows('rosters.sms', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.sms', { kind: 'rosters', ids: ['sipho'] }, all),
+    'reminders: the roster team says when they go; only an Administrator switches SMS on or sets its limit');
+  ok(A.teamAllows('rosters.recordSms', anja, [wel]) && !A.teamAllows('rosters.recordSms', anja, [sound]) && A.teamAllows('rosters.recordSms', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.recordSms', { kind: 'partner', ids: ['tim'] }, all),
+    'an SMS agreement: the leader of any team the person serves on (the office’s teams too), a Pastor, the office – never another volunteer');
+  ok(/allow read: if mine\(pid\) \|\| office\(\) \|\| robot\(\)/.test(rules) && /function office\(\) \{ return isRole\(\['admin', 'pastor', 'rosters'\]\); \}/.test(rules) && /remindOffice\(c\) \{ return is\(c, \['admin', 'pastor', 'rosters'\]\); \}/.test(fake),
+    'firestore.rules and its copy: who sees and records reminder choices is who js/access.js says');
   ok(!A.teamAllows('rosters.leaderEdit', kavi, [sound], () => false) && A.teamAllows('rosters.leaderEdit', { kind: 'rosters', ids: ['sipho'] }, [sound], () => false), 'a month closed to leaders stays open to the roster team');
   ok(['rosters.publish', 'rosters.appoint'].every(p => !A.teamAllows(p, kavi, all)) && A.teamAllows('rosters.seeDrafts', kavi, all) && !A.teamAllows('rosters.seeDrafts', { kind: 'partner', ids: ['tim'] }, all), 'leaders see drafts, and never publish or appoint; a volunteer does none of it');
   ok(A.teamAllows('rosters.appoint', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.publish', { kind: 'pastor', ids: ['t'] }, all) && A.teamAllows('rosters.publish', { kind: 'pastor', ticks: ['rosters'], ids: ['t'] }, all), 'every Pastor appoints leaders; publishing needs the rosters tick');

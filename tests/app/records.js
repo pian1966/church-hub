@@ -253,6 +253,7 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:lend"][data-id="' + bk + '"]'); await fill(s, '.cg-q[data-for="lib-lend"]', 'tim jac'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow(); const loan = find(docs, 'loans', d => d.bookId === bk); t = await s.text();
   check(!!loan && docs[loan].personId === 'p14' && docs[loan].name === 'Tim Jacobs' && docs[loan].back === '' && docs[loan].due > docs[loan].out && docs[key].out === 1, 'it is lent to someone, due back in three weeks');
+  check(((docs['libraryStats/borrows'] || {}).n || {})[bk] === 1, 'lending counts one more time borrowed');
   check(await s.page.$$eval('.lib-book[data-title="Knowing God"]', rows => rows.length) === 1 && /Tim Jacobs/.test(await s.page.textContent('.lib-book[data-title="Knowing God"] .lib-loan')) && await s.page.isDisabled('[data-act="library:lend"][data-id="' + bk + '"]'), 'the librarian sees who has it on the item’s own row (listed once, not twice); the only copy can’t be lent again');
   check(await s.page.$eval('#lib-filter-borrower', el => el.value === '' && el.options[0].text === 'All Borrowers' && [...el.options].some(o => o.value === 'Tim Jacobs')),
     'the borrower filter defaults to All Borrowers and offers names with books checked out');
@@ -688,6 +689,7 @@ module.exports = async function (ctx) {
   await click(approveReview, '#lib-pending [data-act="library:verify"][data-id="' + approvalPath.split('/')[1] + '"]'); await approveReview.settle();
   docs = await approveReview.docsNow();
   check(docs[approvalPath].status === 'approved' && docs['books/checkout-approve'].out === 1, 'librarian approval converts the pending claim to an active loan');
+  check(((docs['libraryStats/borrows'] || {}).n || {})['checkout-approve'] === 1, '…and counts it once as borrowed (Most borrowed)');
   await approveReview.close();
   await click(s, '[data-act="library:request"][data-id="checkout-reject"]');
   await s.page.waitForSelector('#modal [data-act="library:requestsubmit"]');
@@ -700,6 +702,7 @@ module.exports = async function (ctx) {
   docs = await rejectReview.docsNow();
   check(docs[rejectionPath].status === 'rejected' && docs['books/checkout-reject'].out === 0,
     'librarian rejection cancels the request and releases the reserved copy');
+  check(!((docs['libraryStats/borrows'] || {}).n || {})['checkout-reject'], '…and a request turned down is never counted as borrowed');
   await rejectReview.close();
   await finish(s);
   console.log('The staff member a contract is about:');
@@ -928,5 +931,80 @@ module.exports = async function (ctx) {
   check(!!sentKey && docs[sentKey].kind === 'leaders' && docs[sentKey].to.join() === 'p14,p15', 'it goes to everyone on the Council');
   await s.go('messages/sent'); await click(s, 'details.msg-read > summary'); t = await s.text();
   check(/Read by 0 of 1[\s\S]*Not delivered yet\s*Clare Jacobs/.test(t), 'the sender sees who has read it and who hasn’t');
+  await finish(s);
+  console.log('Library reviews, scores and times borrowed (the data layer – the screens come next):');
+  const rv = on(seedDocs());
+  rv['settings/church'].librarianIds = ['p17'];
+  Object.assign(rv, { 'books/rv1': { title: 'Knowing God', copies: 2, out: 0 }, 'books/rv2': { title: 'Mere Christianity', copies: 1, out: 0 },
+    'loans/rl1': { bookId: 'rv1', title: 'Knowing God', personId: 'p14', name: 'Tim Jacobs', mobile: '', visitor: false, out: '2026-03-02', due: '2026-03-23', back: '2026-03-20' },
+    'loans/rl2': { bookId: 'rv1', title: 'Knowing God', personId: 'p15', name: 'Clare Jacobs', mobile: '082 000 1555', visitor: false, out: '2026-11-30', due: '2026-12-21', back: '', status: 'pending' } });
+  const ev = (x, fn, arg) => x.page.evaluate(fn, arg);
+  const tryIt = (x, fn, arg) => x.page.evaluate(async ([f, a]) => { try { await (0, eval)('(' + f + ')')(a); return 'ok'; } catch (e) { return e.code || e.message; } }, [fn.toString(), arg]);
+  s = await session('tim.jacobs@example.com', rv); await s.go('home'); await s.page.waitForTimeout(300);
+  let by = await ev(s, () => Object.keys(Store.stats().reads.by || {}));
+  check(!by.includes('libraryStats') && !by.includes('bookReviews') && !by.includes('books'), 'Home reads nothing of the Library – no scores, no reviews, no books (Speed check)');
+  await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  by = await ev(s, () => Store.stats().reads.by || {});
+  check(by.libraryStats >= 1 && !by.bookReviews, 'opening the Library brings the two score records with the books, and no reviews');
+  check(await ev(s, () => Store.reviewAllowed()) && !(await ev(s, () => Store.reviewAllowed('p16'))), 'an adult may post a review; a child may not');
+  check(await tryIt(s, () => Store.reviewSave('rv1', { stars: 4, text: 'x' })) === 'words' && await tryIt(s, () => Store.reviewSave('rv1', { stars: 4, text: 'Good' }, 'p15')) === 'not-yours', 'a comment is needed, and nobody posts in someone else’s name');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length)) === 0 && !(await ev(s, () => Store.stats().reads.by.bookReviews)), 'an item nobody has rated asks for no reviews at all');
+  check(await ev(s, () => Store.myReview('rv1').then(r => r === null)), 'looking for one’s own review before there is one');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 4, text: '  A clear, warm book about who God is.  ' })); await s.settle(); docs = await s.docsNow();
+  const tr = docs['bookReviews/p14~rv1'];
+  check(!!tr && tr.name === 'Tim Jacobs' && tr.stars === 4 && tr.text === 'A clear, warm book about who God is.' && tr.hidden === false && tr.agreed === true && tr.notice === 1 && !!(tr.at && tr.at.seconds) &&
+    JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":4,"c":1}' && docs['libraryStats/ratings'].last === 'p14~rv1', 'a member posts a review under their own name, and the score moves with it');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 5, text: 'A clear, warm book about who God is.' })); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p14~rv1'].stars === 5 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', '…changes it: 4 stars to 5 moves the score by one');
+  check(await ev(s, () => { const st = Store.libraryStats(); return Library.rating(st.ratings, 'rv1').avg === 5 && typeof st.ratings.at === 'string'; }), '…and the screens see the new average (with plain times)');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length === 1 && l[0].name === 'Tim Jacobs' && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(l[0].at))), 'the item’s reviews, with plain times');
+  check(await tryIt(s, () => Store.reviewHide('p14~rv1', true, '')) === 'not-allowed', 'a member can’t hide a review');
+  check(await ev(s, () => JSON.stringify(Store.borrowsCheck(Store.list('loans')))) === '{}' && !(await s.docsNow())['libraryStats/borrows'], 'a member never writes the times borrowed');
+  await finish(s);
+
+  s = await session('clare.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => Store.reviewSave('rv1', { stars: 2, text: 'Not for me.' })); await s.settle();
+  check(await ev(s, () => Store.reviewsFor('rv1', true).then(l => l.map(r => r.name).sort().join())) === 'Clare Jacobs,Tim Jacobs', 'a second member rates the same item');
+  docs = await s.docsNow();
+  check(JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":7,"c":2}', '…and the score holds both');
+  await finish(s);
+
+  s = await session('megan.smith@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books')); await s.settle(); docs = await s.docsNow();
+  check(docs['libraryStats/borrows'] && docs['libraryStats/borrows'].n.rv1 === 1 && docs['libraryStats/borrows'].since === '2026-03-02', 'a librarian’s Library fills the times borrowed from the loans on record (not the request still waiting), and since when');
+  await ev(s, () => Store.reviewHide('p15~rv1', true, 'Not about the book')); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === true && docs['bookReviews/p15~rv1'].hiddenBy === 'p17' && docs['bookReviews/p15~rv1'].hiddenWhy === 'Not about the book' &&
+    JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', 'a librarian hides a review: its stars stop counting');
+  check(Object.values(docs).some(a => a && a.action === 'Hid a review of “Knowing God”' && a.target === 'books/rv1'), '…written in the audit log by title, without names');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length === 2 && l.some(r => r.hidden === true))) && await ev(s, () => Store.reviewsHidden().then(l => l.length === 1)) &&
+    await ev(s, () => Store.reviewsLatest().then(r => r.reviews.length === 2 && !r.more)), 'librarians see hidden reviews, the Hidden list and the newest reviews');
+  await finish(s);
+
+  s = await session('tim.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.map(r => r.name).join())) === 'Tim Jacobs', 'members don’t see a hidden review');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  check(await ev(s, () => Store.myReview('rv1').then(r => !!r && r.hidden === true)), '…but its writer does, marked hidden');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 3, text: 'Not for me, but well written.' })); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === true && docs['bookReviews/p15~rv1'].stars === 3 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', '…and may change it: it stays hidden and moves nothing');
+  await finish(s);
+
+  s = await session('megan.smith@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => Store.reviewHide('p15~rv1', false)); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === false && !('hiddenBy' in docs['bookReviews/p15~rv1']) && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":8,"c":2}', 'shown again: its stars count again');
+  await ev(s, () => Store.reviewDelete('p15~rv1')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p15~rv1'] && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}' && Object.values(docs).some(a => a && a.action === 'Deleted a review of “Knowing God”'), 'a librarian deletes a review, with its stars, logged by title');
+  await finish(s);
+
+  s = await session('linda.pillay@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.active = false; p.category = 'Former member'; Store.put('people', p, 'Marked as left (test)'); return Store.reviewsUnname('p14'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p14~rv1'].name === '' && docs['bookReviews/p14~rv1'].former === true && docs['bookReviews/p14~rv1'].stars === 5 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', 'someone marked as left: the name comes off their review, which stays and still counts');
+  const out = await ev(s, () => Store.reviewsBy('p14').then(l => l.length));
+  check(out === 1, 'their reviews are part of “everything held about them”');
+  await ev(s, () => Store.reviewsForget('p14')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p14~rv1'] && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":0,"c":0}', 'when they ask for their information to be deleted, their reviews go, with their stars');
+  await ev(s, () => Store.reviewSave('rv2', { stars: 3, text: 'Short and clear.' })); await s.settle();
+  check(Object.keys(await s.docsNow()).some(k => /^bookReviews\/.+~rv2$/.test(k)), 'an Administrator posts a review too');
+  await ev(s, () => { Store.remove('books', 'rv2', 'Purged (test)'); return Store.reviewsDropBook('rv2'); }); await s.settle(); docs = await s.docsNow();
+  check(!docs['books/rv2'] && !Object.keys(docs).some(k => /^bookReviews\/.+~rv2$/.test(k)), 'an item deleted for good takes its reviews with it');
   await finish(s);
 };

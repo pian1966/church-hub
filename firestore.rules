@@ -1321,6 +1321,128 @@ service cloud.firestore {
       allow delete: if librarian() || keeper();
     }
 
+    // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
+    // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
+    // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the
+    // writer reads their own; librarians, and those who may edit people (for tidying), read them all.
+    // The scores: libraryStats/ratings = { b: { bookId: { s: sum of the stars that count, c: how many count } }, last, at }. The two
+    // lock together: a review cannot change without its score moving by exactly what the change is worth (moved), and the score
+    // cannot move without its review, named in `last` (rateMove). Never edit either by hand in the console - nothing can repair it.
+    // Times lent: libraryStats/borrows = { n: { bookId: n }, since }, written by librarians only (a helpful number, not an audited one).
+    match /bookReviews/{rid} {
+      function ratingsPath() { return /databases/$(database)/documents/libraryStats/ratings; }
+      function scoresBefore() { return exists(ratingsPath()) ? get(ratingsPath()).data.get('b', {}) : {}; }
+      function scoresAfter() { return existsAfter(ratingsPath()) ? getAfter(ratingsPath()).data.get('b', {}) : {}; }
+      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
+      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
+      // Every change to a review moves its item's score by exactly the right amount, in the same write
+      function moved(bid, before, after) {
+        return scoresAfter().get(bid, {}).get('s', 0) == scoresBefore().get(bid, {}).get('s', 0) + val(after) - val(before)
+          && scoresAfter().get(bid, {}).get('c', 0) == scoresBefore().get(bid, {}).get('c', 0) + one(after) - one(before);
+      }
+      function bookPath(bid) { return /databases/$(database)/documents/books/$(bid); }
+      // The item has been deleted for good (purged): its reviews go without touching the score
+      function bookGone(bid) { return !existsAfter(bookPath(bid)); }
+      // The writer: an adult on the active list, under their own full name as their record has it (a missing record fails)
+      function okWriter(pid, name) {
+        let p = get(/databases/$(database)/documents/people/$(pid)).data;
+        let first = p.get('preferredName', '') != '' ? p.preferredName : p.get('firstName', '');
+        return p.get('familyRole', '') != 'child' && p.get('active', true) != false
+          && name == (first + ' ' + p.get('lastName', '')).trim();
+      }
+      function okReview(d) {
+        return d.keys().hasOnly(['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at',
+                                 'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+          && d.bookId is string && d.personId is string && rid == d.personId + '~' + d.bookId
+          && d.stars is int && d.stars >= 1 && d.stars <= 5
+          && d.text is string && d.text.size() >= 2 && d.text.size() <= 1000
+          && d.name is string && d.name.size() <= 100 && (d.name.size() > 0 || d.get('former', false) == true)
+          && d.agreed == true && d.notice is int && d.hidden is bool;
+      }
+      // The owner's answer 2: attendees see the reviews only where the church lets them see names
+      function seesNames() { return !attendee() || attendeeCan('names'); }
+      // The writer has left, died or been deleted
+      function goneOrLeft(pid) {
+        let ref = /databases/$(database)/documents/people/$(pid);
+        return !exists(ref) || get(ref).data.get('active', true) == false;
+      }
+
+      allow read: if (anyone() && resource.data.hidden == false && seesNames())
+        || mine(resource.data.personId) || librarian() || may('people');
+      // "Have I reviewed this yet?": looking up one's own review before it exists (the transaction that posts it starts so)
+      allow get: if resource == null && anyone() && isMe(rid.split('~')[0]);
+
+      allow create: if anyone() && isMe(request.resource.data.personId) && okReview(request.resource.data)
+        && request.resource.data.hidden == false
+        && !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+        && request.resource.data.at == request.time
+        && okWriter(request.resource.data.personId, request.resource.data.name)
+        && get(bookPath(request.resource.data.bookId)).data.get('removed', '') == ''
+        && moved(request.resource.data.bookId, null, request.resource.data);
+
+      // The writer: stars and words only (and their name back, if they had left and are back). A hidden review stays hidden.
+      allow update: if mine(resource.data.personId) && okReview(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stars', 'text', 'name', 'notice', 'at', 'former'])
+        && !('former' in request.resource.data)
+        && request.resource.data.at == request.time
+        && okWriter(resource.data.personId, request.resource.data.name)
+        && moved(resource.data.bookId, resource.data, request.resource.data);
+
+      // A librarian: hide, or show again - nothing else
+      allow update: if librarian()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy'])
+        && request.resource.data.hidden is bool
+        && (request.resource.data.hidden
+          ? (isMe(request.resource.data.get('hiddenBy', '')) && request.resource.data.get('hiddenAt', null) == request.time
+            && request.resource.data.get('hiddenWhy', '') is string && request.resource.data.get('hiddenWhy', '').size() <= 200)
+          : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']))
+        && moved(resource.data.bookId, resource.data, request.resource.data);
+
+      // The writer has left or died: the name comes off, nothing else (stars and hidden can't change here, so the score stays)
+      allow update: if may('people') && goneOrLeft(resource.data.personId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'former'])
+        && request.resource.data.name == '' && request.resource.data.get('former', false) == true;
+
+      // Delete: the writer; a librarian; or whoever may edit people once the writer has left or been deleted (a person's own
+      // request to have their information deleted) - with the score move, unless the item itself is gone
+      allow delete: if (mine(resource.data.personId) || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
+        && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
+    }
+
+    match /libraryStats/{doc} {
+      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
+      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
+      // ratings: changes only together with the one review named in `last`, and only by what that review's change is worth
+      function rateMove() {
+        let d = request.resource.data;
+        let path = /databases/$(database)/documents/bookReviews/$(d.last);
+        let before = exists(path) ? get(path).data : null;
+        let after = existsAfter(path) ? getAfter(path).data : null;
+        let bid = after != null ? after.bookId : before.bookId;
+        let prev = resource == null ? {} : resource.data.get('b', {});
+        let next = d.get('b', {});
+        return before != after
+          && next.diff(prev).affectedKeys().hasOnly([bid])
+          && next.get(bid, {}).keys().hasOnly(['s', 'c'])
+          && next.get(bid, {}).get('s', 0) == prev.get(bid, {}).get('s', 0) + val(after) - val(before)
+          && next.get(bid, {}).get('c', 0) == prev.get(bid, {}).get('c', 0) + one(after) - one(before)
+          && next.get(bid, {}).get('c', 0) >= 0 && next.get(bid, {}).get('s', 0) >= 0;
+      }
+      allow read: if anyone();
+      allow delete: if false;
+      allow create, update: if doc == 'ratings' && anyone()
+        && request.resource.data.keys().hasOnly(['b', 'last', 'at']) && request.resource.data.get('last', null) is string
+        && request.resource.data.get('at', null) == request.time && request.resource.data.get('b', null) is map
+        && rateMove();
+
+      // borrows: librarians only
+      allow create, update: if doc == 'borrows' && librarian()
+        && request.resource.data.keys().hasOnly(['n', 'since', 'updatedAt'])
+        && request.resource.data.get('n', {}) is map
+        && request.resource.data.get('since', '') is string && request.resource.data.get('since', '').size() <= 10
+        && request.resource.data.get('updatedAt', '') is string && request.resource.data.get('updatedAt', '').size() <= 40;
+    }
+
     // What it takes to become a Church Partner (Me > Become a Church Partner): written, linked or attached by
     // Administrators, Pastors with the "settings" tick and the Senior Pastor (Rector); everyone signed in reads it.
     match /partnerInfo/{doc} {

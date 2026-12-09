@@ -87,7 +87,9 @@
 
   /** Delete someone's personal information, keeping only anonymous numbers (e.g. how many served). */
   window.PrivacyErase = function (p) { erase(p); };   // also used by People → Bin
-  function erase(p) {
+  // forget: the person asked for their information to be deleted (this page's own button) – their library reviews go too. From the
+  // Bin (someone who served or took leave) they stay, without the name.
+  function erase(p, forget) {
     var name = H.name(p);
     S.purge(p.id);                                   // medical and pastoral notes, even though Administrators can't read them
     S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }).forEach(function (l) { S.remove('guardians', l.id); });
@@ -110,6 +112,7 @@
     S.list('groups').forEach(function (g) { if (g.memberIds.indexOf(p.id) >= 0) { g.memberIds = g.memberIds.filter(function (m) { return m !== p.id; }); if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g); } });
     S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: H.today(), staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
       'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
+    if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it
   }
 
   H.register({
@@ -157,7 +160,7 @@
       export: function (el) { PeopleHelpers.exportPerson(S.get('people', el.dataset.id)); },
       erase: function (el) {
         if (!H.confirmBtn(el, T('Click again: delete permanently'))) return;
-        var p = S.get('people', el.dataset.id); erase(p); H.render(); H.toast(T('Their personal information has been deleted'));
+        var p = S.get('people', el.dataset.id); erase(p, true); H.render(); H.toast(T('Their personal information has been deleted'));
       },
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +

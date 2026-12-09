@@ -17,8 +17,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.143';
+  var NEWS_FOR = '0.144';
   var NEWS = [
+    { date: '2026-12-09', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: each team can now choose what happens when someone can’t make it, including Ask the next free person.') },
+    { date: '2026-12-09', who: ['everyone'], app: 'me', text: TX('If you can’t make it, your team may ask the next free person to take your place.') },
     { date: '2026-12-09', who: ['librarian'], app: 'library', btn: ['Library'], text: TX('Library: librarians can hide or delete a review, see the newest ones on a new Reviews tab, and see who borrowed a book under Borrowing history.') },
     { date: '2026-12-09', who: ['everyone'], app: 'library', btn: ['Library'], text: TX('Library: books now show their ratings and how often they have been borrowed, you can sort by Most borrowed or Highest rated, and adults can write a review.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Fill the gaps for me no longer puts someone who is still learning on a place alone: a learner is only suggested as an extra beside an experienced person.') },

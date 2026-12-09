@@ -122,7 +122,9 @@
     if (m.roster === 'offer') return T('About your offer to serve');
     if (m.roster === 'welcome') return T('Welcome to the team');
     if (m.roster === 'joined') return T('Someone has joined your team');
-    if (m.roster === 'cover' || m.roster === 'covered' || m.roster === 'needed') return m.title || T('Serving');
+    if (m.roster === 'needed') return T('A place is needed');   // in the reader's language: nobody could take a turn (the message's own words say which)
+    if (m.roster === 'cover') { var cs = window.RosterHelpers && RosterHelpers.swapOf((m.turns || [])[0]); if (cs && cs.mode === 'next') return T('Can you take {name}’s place?', { name: cs.fromName || T('Someone') }); }
+    if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
     return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('Can you serve?');
   }
@@ -142,7 +144,7 @@
     if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed') return '';   // the message's own words say it
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
-    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && m.fromId === sw.fromId ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }
+    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }
     if (m.roster === 'covered') return '';
     if (m.roster === 'cancelled' || m.roster === 'back') { var cw = RH && RH.cancelNote(m, me()); return cw ? '<p class="msg-body">' + esc(cw.body) + '</p>' : ''; }
     var u = me(), t = H.today(), team = m.roster === 'declined';

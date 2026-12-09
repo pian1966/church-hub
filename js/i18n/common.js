@@ -680,4 +680,8 @@ I18n.rows([
     ["A petty cash spend", "’n Kleinkas-uitgawe", "Isindleko semali encane yezindleko", "Indleko yemali encinci yeendleko"],
     ["Your details", "Jou besonderhede", "Imininingwane yakho", "Iinkcukacha zakho"],
     ["A change", "’n Verandering", "Ushintsho", "Utshintsho"],
+    ["A place is needed", "’n Plek moet gevul word", "Indawo idinga umuntu", "Indawo ifuna umntu"],
+    ["Can you take {name}’s place?", "Kan jy {name} se plek inneem?", "Ungathatha indawo ka-{name}?", "Ungathatha indawo ka-{name}?"],
+    ["Their turn is theirs again, and nobody else is asked.", "Hulle beurt is weer hulle s’n, en niemand anders word gevra nie.", "Ithuba labo liphinde laba ngelabo, futhi akekho omunye ocelwayo.", "Ithuba labo liphinde laba lelabo, kwaye akukho mntu wumbi ocelwayo."],
+    ["Tells your leader, and asks the next free person to take your place", "Lig jou leier in en vra die volgende vrye persoon om jou plek in te neem", "Wazisa umholi wakho, futhi acele umuntu okhululekile olandelayo athathe indawo yakho", "Yazisa umkhokheli wakho, kwaye icele umntu okhululekileyo olandelayo athathe indawo yakho"],
 ]);

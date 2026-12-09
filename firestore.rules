@@ -1134,24 +1134,16 @@ service cloud.firestore {
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
+      function dbgNote(m, id) {
+        let tn = m.get('turns', []);
+        let s = get(swapPath(tn[0])).data;
+        return m.kind == 'roster' && m.fromId == 'robot' && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
+          && m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size());
+      }
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgA' && dbgNote(request.resource.data, id);
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgB' && request.resource.data.get('body', '') == '';
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);
-      function dbgS(m) { return get(swapPath(m.get('turns', [])[0])).data; }
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg1';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg2' && request.resource.data.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at']);
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg3' && dbgS(request.resource.data).get('mode', '') == 'next';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg4' && dbgS(request.resource.data).status == 'asked';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg5' && request.resource.data.to == [dbgS(request.resource.data).toId];
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg6' && id == 'dbg6_' + string(dbgS(request.resource.data).get('asked', []).size());
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg7' && request.resource.data.get('deliveredBy', []) == [] && request.resource.data.get('readBy', []) == [];
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg8' && okAt();
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg9' && request.resource.data.get('fromName', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg10' && request.resource.data.get('body', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg11' && request.resource.data.kind == 'roster';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg12' && request.resource.data.fromId == 'robot';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg13' && request.resource.data.get('title', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg14' && request.resource.data.to is list && request.resource.data.get('turns', []).size() == 1;
-
+      allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();
       allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()

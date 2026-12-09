@@ -676,7 +676,8 @@ export default async function (x) {
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
-    for (let i = 9; i <= 14; i++) { const ok = await bot.doc('messages/dbg' + i + '_1').set(r({ audience: 'dbg' + i })).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 40)); console.log('DEBUG dbg' + i + ': ' + ok); }
+    { const ok = await bot.doc('messages/chain_rr63_1').set(r()).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 400)); console.log('DEBUG real: ' + ok); }
+    for (const a of ['dbgB', 'dbgA']) { const ok = await bot.doc('messages/chain_rr63_1').set(r({ audience: a })).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok); }
     await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
     await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own

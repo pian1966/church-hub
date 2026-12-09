@@ -13,11 +13,11 @@ const IMG = p => path.join(__dirname, 'img', p);
 const THEME = {
   name: 'Church & Trellis',
   headFontFace: 'Inter', bodyFontFace: 'Inter',
-  colors: { dk1: '1D1B19', lt1: 'FFFFFF', dk2: '231E1A', lt2: 'F6F4F1', accent1: 'E8590C', accent2: 'B8430A', accent3: '1F6B3A', accent4: '4A8AD4', accent5: 'F59E0B', accent6: '6D5BD0', hlink: 'B8430A', folHlink: '9A3F06' }
+  colors: { dk1: '1D1B19', lt1: 'FFFFFF', dk2: '14302B', lt2: 'F6F4F1', accent1: '24584D', accent2: '1B463D', accent3: '1F6B3A', accent4: '4A8AD4', accent5: 'F59E0B', accent6: '6D5BD0', hlink: '1B463D', folHlink: '14302B' }
 };
-/** The name as rich text: Church & Trellis with its "&" in the brand orange. */
-const NAME = () => [{ text: 'Church ' }, { text: '&', options: { color: 'E8590C' } }, { text: ' Trellis' }];
-const HEX = { ink: '1D1B19', dark: '231E1A', warm: 'F6F4F1', orange: 'E8590C', orangeDk: 'B8430A', soft: 'FFE8D9', muted: '645B53', line: 'E7E1DA', white: 'FFFFFF', night2: '3A322C', nightInk: 'E9E2DB', nightMuted: 'B7ADA4', green: '1F6B3A' };
+/** The name as rich text: Church & Trellis with its "&" in the brand orange (the one touch of orange on green). */
+const NAME = () => [{ text: 'Church ' }, { text: '&', options: { color: 'E0701F' } }, { text: ' Trellis' }];
+const HEX = { ink: '1D1B19', dark: '14302B', warm: 'F6F4F1', orange: '24584D', orangeDk: '1B463D', soft: 'E1EEE9', muted: '645B53', line: 'E7E1DA', white: 'FFFFFF', night2: '1F433C', nightInk: 'E9F0EC', nightMuted: 'B5C6C1', green: '1F6B3A', glow: 'F08A3C' };
 
 async function icon(Comp, color, px = 256) {
   const svg = ReactDOMServer.renderToStaticMarkup(React.createElement(Comp, { color: '#' + color, size: px, strokeWidth: 1.75 }));
@@ -80,7 +80,7 @@ async function icon(Comp, color, px = 256) {
     s.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: bg || HEX.soft }, line: { color: bg || HEX.soft } });
     s.addImage({ data: await icon(Comp, fg || HEX.orangeDk), x: x + d * 0.24, y: y + d * 0.24, w: d * 0.52, h: d * 0.52 });
   }
-  // The Church & Trellis mark: an orange rounded square with a thin white cross
+  // The Church & Trellis mark: a green rounded square with a thin white cross (the 'orange' names below now hold the Trellis green)
   function mark(s, x, y, d) {
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: d, h: d, rectRadius: d * 0.22, fill: { color: HEX.orange }, line: { color: HEX.orange }, objectName: 'Church & Trellis mark' });
     // the app's mark (M12 3v18 M6 9h12, stroke 2, on a 24 grid drawn half the tile wide)
@@ -163,7 +163,7 @@ async function icon(Comp, color, px = 256) {
       T(s, rows[i][2], { x: 1.75, y: y + 0.52, w: 5.6, h: 0.9, fontSize: 16, color: HEX.muted });
     }
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.85, y: 1.6, w: 4.85, h: 4.6, rectRadius: 0.2, fill: { color: HEX.dark }, line: { color: HEX.dark } });
-    T(s, '“', { x: 8.25, y: 1.75, w: 1, h: 1, fontSize: 80, bold: true, color: HEX.orange });
+    T(s, '“', { x: 8.25, y: 1.75, w: 1, h: 1, fontSize: 80, bold: true, color: HEX.glow });
     T(s, 'Why should a poor church pay more – or get less?', { x: 8.25, y: 2.75, w: 4.1, h: 2.0, fontSize: 30, bold: true, color: HEX.white });
     T(s, 'Church & Trellis competes with the best church software in the world – at a price every church can afford.', { x: 8.25, y: 4.75, w: 4.1, h: 1.2, fontSize: 15, color: HEX.nightInk });
   }
@@ -322,7 +322,7 @@ async function icon(Comp, color, px = 256) {
 
   // ========== 15. Price (dark, impact) ==========
   s = pres.addSlide({ masterName: 'Dark', sectionTitle: 'Trust' });
-  await badge(s, Lu.LuCoffee, 0.8, 0.8, 1.0, HEX.night2, HEX.orange);
+  await badge(s, Lu.LuCoffee, 0.8, 0.8, 1.0, HEX.night2, HEX.glow);
   T(s, 'The price of one cup of coffee a month', { x: 0.8, y: 2.0, w: 7.4, h: 1.6, fontSize: 40, bold: true, color: HEX.white });
   T(s, 'For your whole church – not per person. A suggested price, in your own money: whatever a cup costs where you live.', { x: 0.8, y: 3.7, w: 7.2, h: 1.2, fontSize: 18, color: HEX.nightInk });
   {
@@ -334,7 +334,7 @@ async function icon(Comp, color, px = 256) {
       T(s, cards[i][1], { x: 9.05, y: y + 0.72, w: 3.4, h: 0.85, fontSize: 14, color: HEX.nightInk });
     }
   }
-  T(s, 'Not free to build, but cheap for you: every church gets all of Church & Trellis. Pay or pray.', { x: 0.8, y: 5.6, w: 7.2, h: 0.8, fontSize: 16, italic: true, color: HEX.orange });
+  T(s, 'Not free to build, but cheap for you: every church gets all of Church & Trellis. Pay or pray.', { x: 0.8, y: 5.6, w: 7.2, h: 0.8, fontSize: 16, italic: true, color: HEX.glow });
   s.addNotes('And the price: one cup of coffee a month, for your whole church – not per person – at whatever a cup costs where you live. It is a suggested price; choose what is honest for your church. Every church gets every feature. A hard month? A church that gives monthly can take a payment holiday – a free month, no questions asked – whenever it needs one. Paying is through PayFast: card, Instant EFT or SnapScan. A church that can’t pay at all can pledge to pray for another church each month instead. No church is turned away. And every church is in the prayer circle: each church shares a prayer card – a photo and two things to pray for – and looks at it once a month, and every week Home shows everyone another church to pray for. So Church & Trellis doesn’t only run your church: it makes sure your church is prayed for. If someone asks why it isn’t free: it isn’t free to build or to run. There is hardware, the AI tools used to build it, website and database hosting, and the Apple and Google app stores, which all charge the developer every month. So it is not cheap for us, but it is cheap for you – and it is the whole of Church & Trellis, with no add-ons. The one exception would be a future feature that carries someone else’s licence fee, such as royalties for music; if that ever happens, we will say so and it will be your choice. Paying even a small amount is a partnership rather than charity: it keeps us independent of advertisers, it keeps Church & Trellis going, and it helps keep it open to churches that cannot pay. Pay or pray.');
 
   // ========== 16. Moving from another system ==========
@@ -360,7 +360,7 @@ async function icon(Comp, color, px = 256) {
   mark(s, 0.8, 0.9, 0.8);
   T(s, 'See your church in Church & Trellis', { x: 0.8, y: 2.0, w: 6.8, h: 1.6, fontSize: 44, bold: true, color: HEX.white });
   T(s, 'Try the demo – a whole church of made-up people. Nothing to install, nothing you change is kept.', { x: 0.8, y: 3.75, w: 6.6, h: 1.1, fontSize: 18, color: HEX.nightInk });
-  T(s, 'Every church, however big or small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.orange });
+  T(s, 'Every church, however big or small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.glow });
   {
     const qr = [['qr-demo.png', 'Try the demo', 'app.churchandtrellis.com/?demo'], ['qr-site.png', 'The website', 'app.churchandtrellis.com/site']];
     for (let i = 0; i < 2; i++) {

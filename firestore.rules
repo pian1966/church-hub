@@ -1350,7 +1350,7 @@ service cloud.firestore {
       let bookPath = /databases/$(database)/documents/books/$(id);
       let loanId = request.resource.data.get('lastClaimId', '');
       let loanPath = /databases/$(database)/documents/loans/$(loanId);
-      return loanId is string && loanId.size() > 0 && existsAfter(loanPath)
+      return loanId is string && loanId.size() > 0 && existsAfter(loanPath) && !exists(loanPath)
         && getAfter(loanPath).data.bookId == id && getAfter(loanPath).data.status == 'pending'
         && isMe(getAfter(loanPath).data.personId) && getAfter(loanPath).data.get('back', '') == ''
         && getAfter(bookPath).data.out == resource.data.get('out', 0) + 1

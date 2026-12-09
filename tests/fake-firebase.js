@@ -973,7 +973,7 @@
         if (librarian(c)) return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150);
         if (!is(c, ANY) || op !== 'update' || !onlyChanges(b, a, ['out', 'lastClaimId'])) return false;
         var l = after && after['loans/' + a.lastClaimId];
-        return !!l && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&
+        return !!l && !docs['loans/' + a.lastClaimId] && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&
           a.out === (+((b || {}).out) || 0) + 1 && a.out <= Math.max(1, +((b || {}).copies) || 1) &&
           !(b || {}).removed && !(b || {}).repairing;
       } },

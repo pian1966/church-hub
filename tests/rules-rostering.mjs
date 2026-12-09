@@ -560,6 +560,8 @@ export default async function (x) {
     'assignments/rr62': rt({ serviceId: 'rfar', personId: 'p62', status: 'pending' }),
     'assignments/rr63': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
     'serveSwaps/rr63': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
+    'assignments/rr65': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
+    'serveSwaps/rr65': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
     'assignments/rr64': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
     'serveSwaps/rr64': { mode: 'next', status: 'needed', fromId: 'p54', toId: '', toName: '', toIds: [], nos: [], chain: ['p61'], asked: ['p61'], before: [], untilMs: 1, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' }
   });
@@ -676,8 +678,9 @@ export default async function (x) {
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
-    { const ok = await bot.doc('messages/chain_rr63_1').set(r()).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 400)); console.log('DEBUG real: ' + ok); }
-    for (const a of ['dbgB', 'dbgA']) { const ok = await bot.doc('messages/chain_rr63_1').set(r({ audience: a })).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok); }
+    for (const [a, path, tn] of [['dbgC', 'm_c', 'rr63'], ['dbgD', 'm_d', 'rr63'], ['dbgE', 'm_e', 'rr63'], ['dbgF', 'chain_rr65_1', 'rr65'], ['dbgG', 'chain_rr63_1', 'rr63']]) {
+      const ok = await bot.doc('messages/' + path).set(r({ audience: a, turns: [tn] })).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok);
+    }
     await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
     await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own

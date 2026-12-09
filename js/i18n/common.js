@@ -108,6 +108,7 @@ I18n.rows([
     ['Same as this device', 'Dieselfde as hierdie toestel', 'Kufana nalesi sisetshenziswa', 'Ngokufanayo nesi sixhobo'],
     ['Or pick any colour', 'Of kies enige kleur', 'Noma khetha noma yimuphi umbala', 'Okanye khetha nawuphi na umbala'],
     ['Save the church’s colour', 'Stoor die kerk se kleur', 'Gcina umbala webandla', 'Gcina umbala wecawa'],
+    ['Trellis', 'Trellis', 'Trellis', 'Trellis'],
     ['Orange', 'Oranje', 'Owolintshi', 'Iorenji'],
     ['Blue', 'Blou', 'Okuluhlaza okwesibhakabhaka', 'Luhlaza okwesibhakabhaka'],
     ['Green', 'Groen', 'Okuluhlaza', 'Luhlaza'],

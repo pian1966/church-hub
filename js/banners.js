@@ -9,7 +9,7 @@ var Banners = (function () {
   /* Which colour and picture each part of the app gets (by the first part of the address, #/library/... → library) */
   var TINT = { library: '#2F7A78', archives: '#8A5A2B', borrowed: '#6A4C93', messages: '#3563A8', market: '#C2571A', board: '#B7791F',
     care: '#BE4560', midweek: '#3F4B94', groups: '#BE4560', people: '#2E7D6B', rosters: '#2F6F9F', leave: '#C98A1B', events: '#B5483A',
-    settings: '#5B6770', import: '#6B8E23', words: '#1F8FA8', privacy: '#2F6B4F', support: '#A5532B', home: '#E8590C', me: '#C0527A', about: '#7A5C99', help: '#2B7A9B', serve: '#8B3F72', generic: '#2F7A78' };
+    settings: '#5B6770', import: '#6B8E23', words: '#1F8FA8', privacy: '#2F6B4F', support: '#A5532B', home: '#24584D', me: '#C0527A', about: '#7A5C99', help: '#2B7A9B', serve: '#8B3F72', generic: '#2F7A78' };
   var ALIAS = { life: 'midweek', care: 'care', leaders: 'groups' };
 
   /** The picture for an address like "#/library/archives" ('' when this page has none). */

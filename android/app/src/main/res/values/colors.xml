@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Church & Trellis colours (css/hub.css) -->
-    <color name="brand">#231E1A</color>
-    <color name="brand_on">#E8590C</color>
+    <color name="brand">#14302B</color>
+    <color name="brand_on">#F08A3C</color>
     <color name="page">#F6F4F1</color>
     <!-- App icon: a cream mug with a cross cut out of it, orange steam and saucer, on deep green -->
     <color name="icon_bg">#21504A</color>

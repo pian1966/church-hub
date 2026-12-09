@@ -375,7 +375,7 @@ module.exports = async function (ctx) {
   const accent = () => s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
   check(await s.page.$$eval('.th-sw', b => b.length) >= 16 && await s.page.isVisible('#th-prev .th-pcross svg') && await s.page.isVisible('#st-th-c'), 'round colour swatches, any colour, and a live sample with the turning cross');
   await s.page.click('.th-sw[data-c="#2E7D4F"]');
-  check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#E8590C' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
+  check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#24584D' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
   await s.page.click('[data-act="settings:theme"]'); await s.settle(); docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].theme) === '{"id":"custom","color":"#2E7D4F"}' && await accent() === '#2E7D4F' && await s.page.evaluate(() => getComputedStyle(document.querySelector('.mark')).backgroundColor) === 'rgb(46, 125, 79)', 'Save: buttons, the cross, the logo and the menu turn that colour, for everyone');
   await s.page.$eval('#st-th-c', e => { e.value = '#ffe14d'; e.dispatchEvent(new Event('input', { bubbles: true })); });

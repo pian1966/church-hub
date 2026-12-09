@@ -375,4 +375,44 @@ export default async function (x) {
     await can(write(four, ask('p83', 'bkA', 'lnF1', 3).concat([mirror('bkA', 3)])));
     if (await outOf('bkA') !== 3) throw new Error('the mirror should say 3 copies of bkA are out');
   });
+
+  // One request raises the number on loan once (the Architect's final read of pull request 505): a request that is already
+  // in the database can't raise it again – not by naming it a second time, nor by pointing the book back to an older one.
+  await t('library on loan: one request raises the number once – the same request again, or an older one of one’s own pointed to again, is refused (with and without the mirror); honest requests still land', async () => {
+    await seed({ 'books/bkC': { title: 'Morning and Evening', copies: 8, out: 0 } });
+    const book = async () => { const b = await peek('books/bkC'); return b.out + ',' + b.lastClaimId; };
+    const want = async (b, m, what) => { const got = await book(), o = await outOf('bkC'); if (got !== b || o !== m) throw new Error('bkC is ' + got + ' with the mirror at ' + o + ', not ' + b + ' / ' + m + ' (' + what + ')'); };
+    const raise = (lid, n) => ['update', 'books/bkC', { out: n, lastClaimId: lid }];
+    // An honest request as an older copy of the app sends it (the loan and the book, no mirror)
+    await can(write(reader, ask('p70', 'bkC', 'lnC1', 1)));
+    await want('1,lnC1', undefined, 'the first request');
+    // The same request again: the book alone with the same lastClaimId, and with the mirror
+    await cannot(write(reader, [raise('lnC1', 2)]));
+    await cannot(write(reader, [raise('lnC1', 2), mirror('bkC', 2)]));
+    await want('1,lnC1', undefined, 'the same request again');
+    // An honest request as today's app sends it (the loan, the book and the mirror)
+    await can(write(reader, ask('p70', 'bkC', 'lnC2', 2).concat([mirror('bkC', 2)])));
+    await want('2,lnC2', 2, 'the second request');
+    // Pointing the book back to the older request (still pending, still Ann's): without the mirror, and with it
+    await cannot(write(reader, [raise('lnC1', 3)]));
+    await cannot(write(reader, [raise('lnC1', 3), mirror('bkC', 3)]));
+    // …nor the latest one named again, with the mirror
+    await cannot(write(reader, [raise('lnC2', 3), mirror('bkC', 3)]));
+    // …nor an existing request written again whole in the same write (it was in the database before this write)
+    await cannot(write(reader, ask('p70', 'bkC', 'lnC1', 3)));
+    await cannot(write(reader, ask('p70', 'bkC', 'lnC1', 3).concat([mirror('bkC', 3)])));
+    await want('2,lnC2', 2, 'pointing back');
+    // A new request still lands, both ways
+    await can(write(reader, ask('p70', 'bkC', 'lnC3', 3)));
+    await can(write(other, ask('p71', 'bkC', 'lnC4', 4).concat([mirror('bkC', 4)])));
+    await want('4,lnC4', 4, 'new requests after the refusals');
+  });
+
+  await t('library on loan: four people on one sign-in – a new request with the mirror still fits the database’s limits, and pointing back to it is refused', async () => {
+    await can(write(four, ask('p82', 'bkC', 'lnF2', 5).concat([mirror('bkC', 5)])));
+    await can(write(four, ask('p81', 'bkC', 'lnF3', 6).concat([mirror('bkC', 6)])));
+    await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }], mirror('bkC', 7)]));   // the older request on this sign-in
+    await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }]]));
+    if (await outOf('bkC') !== 6 || (await peek('books/bkC')).out !== 6) throw new Error('bkC should have 6 copies out');
+  });
 }

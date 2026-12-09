@@ -1134,21 +1134,6 @@ service cloud.firestore {
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      function dbgNote(m, id) {
-        let tn = m.get('turns', []);
-        let s = get(swapPath(tn[0])).data;
-        return m.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-          && m.kind == 'roster' && m.fromId == 'robot' && m.get('fromName', '') == '' && m.get('title', '') == '' && m.get('body', '') == ''
-          && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
-          && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
-            || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
-      }
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgH' && request.resource.data.get('fromName', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgI' && request.resource.data.get('title', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgJ' && request.resource.data.get('fromName', 'x').size() == 0;
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgK' && !('fromName' in request.resource.data);
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgL' && request.resource.data.get('title', 'x').size() == 0;
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgG' && dbgNote(request.resource.data, id);
       allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');

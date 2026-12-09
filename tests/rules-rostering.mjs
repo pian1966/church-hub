@@ -560,8 +560,6 @@ export default async function (x) {
     'assignments/rr62': rt({ serviceId: 'rfar', personId: 'p62', status: 'pending' }),
     'assignments/rr63': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
     'serveSwaps/rr63': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
-    'assignments/rr65': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
-    'serveSwaps/rr65': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
     'assignments/rr64': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
     'serveSwaps/rr64': { mode: 'next', status: 'needed', fromId: 'p54', toId: '', toName: '', toIds: [], nos: [], chain: ['p61'], asked: ['p61'], before: [], untilMs: 1, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' }
   });
@@ -674,13 +672,12 @@ export default async function (x) {
     await can(lead2.doc('messages/rl_' + soon + '_p52').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'], turns: ['rr62'] })));
     await cannot(lead2.doc('messages/rl_' + soon + '_p61').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'] })));
     // The robot: "Can you take their place?" to the person a chain asks now; "a place is needed" to the team's leaders and the roster team
-    const r = (o) => Object.assign({ kind: 'roster', roster: 'cover', turns: ['rr63'], fromId: 'robot', fromName: '', to: ['p61'], title: '', audience: '', body: '', deliveredBy: [], readBy: [] }, o);
+    // No fromName: the robot's notes carry no sender name (tests/rules.test.mjs fills in a person's name on any message that has one)
+    const r = (o) => Object.assign({ kind: 'roster', roster: 'cover', turns: ['rr63'], fromId: 'robot', to: ['p61'], title: '', audience: '', body: '', deliveredBy: [], readBy: [] }, o);
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
-    for (const [a, path, tn] of [['dbgH', 'm_h', 'rr63'], ['dbgI', 'm_i', 'rr63'], ['dbgJ', 'm_j', 'rr63'], ['dbgK', 'm_k', 'rr63'], ['dbgL', 'm_l', 'rr63']]) {
-      const ok = await bot.doc('messages/' + path).set(r({ audience: a, turns: [tn] })).then(() => bot.doc('messages/' + path).get()).then(d => 'yes ' + JSON.stringify(d.data())).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok);
-    }
+    await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromName: 'The office' })));                     // no sender name either
     await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
     await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own

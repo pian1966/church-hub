@@ -198,7 +198,7 @@
   /* ---------- Write a message ---------- */
   // What is being written (kept while the page is redrawn): who to, and – for "Chosen people" or "Only some of them" – who is
   // ticked. pending: the message waiting for "Send" in the confirmation dialog.
-  var draft = { to: '', title: '', body: '', some: false, chosen: {} }, pending = null;
+  var draft = { to: '', title: '', body: '', some: false, chosen: {}, only: '', tpl: '' }, pending = null;
   function picking(a) { return a.kind === 'people' || draft.some; }
   function ticked() { return Object.keys(draft.chosen).filter(function (id) { return draft.chosen[id]; }); }
   /** A person's name for the checklist: from their record, or the name the group keeps (carers and leaders who aren't staff). */
@@ -207,7 +207,19 @@
     var g = a.kind === 'care' ? S.get('careGroups', a.groupId) : a.kind === 'life' || (a.kind === 'direct' && a.groupId) ? S.get('lifeGroups', a.groupId) : a.kind === 'group' ? S.get('msgGroups', a.groupId) : a.kind === 'leaders' ? S.get('leaderBodies', a.groupId) : null;
     return (g && g.names && g.names[id]) || T('Someone');
   }
+  /** A link such as #/messages/send/people/<id> (from a birthday, a person's page): the message is to that one person, shown by name, not a checklist. */
+  function onePerson(a) { var p = draft.only && a && a.kind === 'people' ? S.get('people', draft.only) : null; return p && !p.binnedAt ? p : null; }
+  /** The ready-made words for a birthday or a wedding anniversary, in the language of the person writing. */
+  function template(kind, p) {
+    var name = p.preferredName || p.firstName || '', u = me(), sp = u && S.get('people', u.id), from = sp ? (sp.preferredName || sp.firstName || '') : '';
+    var hello = kind === 'birthday' ? T('We are so thankful for you, and we are praying that God will bless you richly in the year ahead.') : T('We are thankful for your marriage, and we are praying that God will keep on blessing it.');
+    return {
+      title: kind === 'birthday' ? T('Happy birthday, {name}!', { name: name }) : T('Happy wedding anniversary!'),
+      body: (kind === 'birthday' ? T('Happy birthday, {name}!', { name: name }) : T('Happy wedding anniversary, {name}!', { name: name })) + ' ' + hello + (from ? '\n\n' + T('With love from {name}', { name: from }) : '')
+    };
+  }
   function reach(a) {
+    var one = onePerson(a); if (one) return T('Only {name} will see it.', { name: H.name(one) });
     if (a.kind === 'office') return T('Sent to the Office; office staff can read it and reply.');
     if (a.kind === 'direct') return T('Only {name} will see it.', { name: a.name || personName(a.personId, a) });
     var all = Msg.recipients(a.kind, a.groupId, data()), ids = picking(a) ? ticked().filter(function (id) { return all.indexOf(id) >= 0; }) : all, n = ids.length;
@@ -221,12 +233,18 @@
   function renderSend(pre) {
     var as = audiences();
     if (!as.length) return head(T('Messages from the church to you and the groups you are in.'), 'send') + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
-    var pp = /^people\/(.+)$/.exec(pre || '');   // #/messages/send/people/<personId>: a message to that one person
-    if (pp && as.some(function (a) { return a.kind === 'people'; })) { draft.to = 'people'; draft.chosen = {}; draft.chosen[pp[1]] = true; draft.some = false; }
-    else if (pre && as.some(function (a) { return key(a) === pre; }) && pre !== draft.to) { draft.to = pre; draft.chosen = {}; draft.some = false; }
+    // #/messages/send/people/<personId>[/birthday|/anniversary]: a message straight to that one person, with ready-made words for a birthday or an anniversary
+    var pp = /^people\/([^\/]+)(?:\/(birthday|anniversary))?$/.exec(pre || '');
+    if (pp && as.some(function (a) { return a.kind === 'people'; })) {
+      draft.to = 'people'; draft.chosen = {}; draft.chosen[pp[1]] = true; draft.some = false; draft.only = pp[1];
+      var who1 = S.get('people', pp[1]);
+      if (pp[2] && who1 && draft.tpl !== pp[1] + '/' + pp[2]) { var t = template(pp[2], who1); draft.title = t.title; draft.body = t.body; draft.tpl = pp[1] + '/' + pp[2]; }
+    }
+    else if (pre && as.some(function (a) { return key(a) === pre; }) && pre !== draft.to) { draft.to = pre; draft.chosen = {}; draft.some = false; draft.only = ''; }
     var cur = as.filter(function (a) { return key(a) === draft.to; })[0] || as[0]; draft.to = key(cur);
+    var one = onePerson(cur), shown = one ? { kind: 'direct', personId: one.id, name: H.name(one) } : cur;
     return head(T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.'), 'send') +
-      '<section class="panel">' + H.reqKey() + '<div class="field req">' + T('To') + toButton(cur) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + checklist(cur) +
+      '<section class="panel">' + H.reqKey() + '<div class="field req">' + T('To') + toButton(shown) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + (one ? '' : checklist(cur)) +
       '<label class="field">' + T('Subject') + '<input id="ms-title" maxlength="' + Msg.MAX_TITLE + '" value="' + esc(draft.title) + '" placeholder="' + esc(T('e.g. No meeting this Tuesday')) + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="ms-body" maxlength="' + Msg.MAX_BODY + '">' + esc(draft.body) + '</textarea></label>' +
       '<p id="ms-err" class="note bad" hidden></p>' +
@@ -501,7 +519,7 @@
         var m = pending; if (!m) return; pending = null;
         var target = m.kind === 'office' ? 'the Office' : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
         S.put('messages', m, 'Sent a message to ' + target + (m.kind === 'office' ? '' : ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)')));
-        draft = { to: draft.to, title: '', body: '', some: false, chosen: {} };
+        draft = { to: draft.to, title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
         H.closeModal(); H.toast(T('Message sent')); H.go('messages/sent');
       },
       reply: function (el) { var m = S.get('messages', el.dataset.id); if (m && Msg.mayReply(m, who(), data())) replyDialog(m); },
@@ -515,7 +533,8 @@
       },
       choose: function () { chooser(); },
       pickto: function (el) {   // a choice in "Who is this for?": it becomes the To, and the page is drawn again
-        if (el.dataset.key !== draft.to) { draft.to = el.dataset.key; draft.some = false; draft.chosen = {}; }
+        if (el.dataset.key !== draft.to || draft.only) { draft.to = el.dataset.key; draft.some = false; draft.chosen = {}; }
+        draft.only = '';   // choosing from the list means choosing again: back to the usual checklist
         H.closeModal(); H.render();
       },
       mark: function (el) { showMark(el); },   // tapping the ticks (or envelope, circle, words) by a message's time

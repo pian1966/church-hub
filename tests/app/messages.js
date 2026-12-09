@@ -40,12 +40,16 @@ module.exports = async function (ctx) {
   check(t.includes('Staff meeting') && t.includes('Read by 0 of 7') && !!(await s.page.$('.msg-body a[href="https://example.com/agenda"]')), 'Sent shows it, how many have read it, and web addresses as links');
   check(Object.values(docs).some(d => d.action && /Sent a message to the staff \(8 people\)/.test(d.action)), 'sending is in the audit log (not what it says)');
   // To one person, from their page; then to people ticked on a checklist
-  await s.go('people/p/p14'); await s.page.click('a[href="#/messages/send/people/p14"]'); await s.page.waitForSelector('.ms-pick');
-  check(await s.page.$eval('#ms-to', e => e.value) === 'people' && (await s.page.$$eval('.ms-pick:checked', c => c.map(x => x.value).join())) === 'p14' && (await s.page.textContent('#ms-reach')).includes('Goes to 1 person'), '“Send a message” on a person’s page: a message to them, ticked on the checklist');
+  await s.go('people/p/p14'); await s.page.click('a[href="#/messages/send/people/p14"]'); await s.page.waitForSelector('#ms-body');
+  check(await s.page.$eval('#ms-to', e => e.value) === 'people' && !(await s.page.$('.ms-pick')) && (await s.page.textContent('#ms-reach')).includes('Only Tim Jacobs will see it'), '“Send a message” on a person’s page: straight to them by name, no checklist');
   await s.page.fill('#ms-body', 'Thank you for Sunday.'); await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay');
   check((await s.page.textContent('#modal')).includes('Tim Jacobs'), 'the confirmation names the person');
   await s.page.click('[data-act="messages:sendnow"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.kind === 'people' && d.to.join() === 'p14' && d.audience === 'Tim Jacobs'), 'it goes to that one person');
+  await s.go('messages/send/people/p14/birthday'); await s.page.waitForSelector('#ms-body');
+  check((await s.page.inputValue('#ms-title')).startsWith('Happy birthday, ') && (await s.page.inputValue('#ms-body')).includes('God will bless you richly') && !(await s.page.$('.ms-pick')), 'a birthday link opens a message to that person with the birthday words ready');
+  await s.page.fill('#ms-body', 'x'); await s.go('messages/send/people/p14/birthday');
+  check((await s.page.inputValue('#ms-body')) === 'x', 'opening the same link again keeps what was typed');
   await s.go('messages/send'); await pick(s, 'people'); await s.page.waitForSelector('#ms-find');
   await s.page.fill('#ms-body', 'Planning meeting?'); await s.page.click('[data-act="messages:send"]');
   check((await s.page.textContent('#ms-err')).includes('Tick who should get it'), 'nobody ticked: it asks who should get it');

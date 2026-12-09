@@ -93,7 +93,7 @@ var CelebrateUI = (function () {
       var what = x.kind === 'birthday' ? '🎂 ' + T('Birthday') : '💍 ' + (x.years > 0 ? TN('Married {n} year', 'Married {n} years', x.years) : T('Wedding anniversary'));
       return '<li' + (x.inDays > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when(x)) + '</span><span class="grow">' + (seesEveryone() ? '<a href="#/people/p/' + esc(x.id) + '">' + esc(who) + '</a>' : esc(who)) +
         ' <small class="muted">' + esc(what) + '</small></span>' +
-        (msg && x.inDays === 0 ? '<a class="btn small" href="#/messages/send/people/' + esc(x.id) + '">' + T('Send a message') + '</a>' : '') + '</li>';
+        (msg && x.inDays === 0 ? '<a class="btn small" href="#/messages/send/people/' + esc(x.id) + '/' + (x.kind === 'birthday' ? 'birthday' : 'anniversary') + '">' + T('Send a message') + '</a>' : '') + '</li>';
     }).join('');
     // Pastors only: someone whose husband or wife has died, on the anniversary of the death or of their wedding
     var hard = '';

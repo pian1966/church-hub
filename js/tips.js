@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.144';
   var NEWS = [
+    { date: '2026-12-09', who: ['everyone'], text: TX('Church & Trellis has a new look: a new icon, a new green, and a cup with a cross on it where the little cross used to be.') },
     { date: '2026-12-09', who: ['admin', 'pastor'], app: 'home', text: TX('Birthdays and anniversaries: Send a message now opens a message to that person with a warm birthday or anniversary greeting ready for you to send or change.') },
     { date: '2026-12-09', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: each team can now choose what happens when someone can’t make it, including Ask the next free person.') },
     { date: '2026-12-09', who: ['everyone'], app: 'me', text: TX('If you can’t make it, your team may ask the next free person to take your place.') },

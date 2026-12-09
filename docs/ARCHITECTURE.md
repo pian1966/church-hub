@@ -786,6 +786,27 @@ a link.
 Not built yet: letting a group's secretary file its own minutes; a retention review.
 
 ## Library (Library page; `js/library.js`, `js/mod-library.js`)
+**0.142.5 (data and rules; the screens are next – design: `docs/architecture/handover/library-ratings-design.md`):** **reviews**
+(`bookReviews/{personId}~{bookId}` = { bookId, personId, name, stars 1–5, text 2–1,000, agreed, notice, at (server time), hidden,
+hiddenBy / hiddenAt / hiddenWhy while hidden, former once the writer has left – name '' }), one per person per item, by an adult on
+the active list under the name on their own record (`Library.reviewName`, `mayReview`). **Scores** live beside the books, never on
+them (a book save rewrites the whole record, older apps and Undo would wipe them): `libraryStats/ratings` = { b: { bookId: { s, c } },
+last, at } and `libraryStats/borrows` = { n: { bookId: n }, since } – two records, loaded only with the books (`lazyRefs('books')`).
+A review and its score change in one transaction with `increment` (`Live.reviewSave`, `reviewDelete`, `reviewHide`), and the rules
+lock the two together: a review's change must move its item's score by exactly `Library.rateMove(before, after)` (`moved`), and the
+score moves only with the one review named in `last` (`rateMove`) – so nobody, an Administrator included, can type an average in, and
+the only way to spoil it is editing either by hand in the console. A hidden review's stars don't count. Who may do what (rules, tested
+in `tests/rules-library.mjs` on the emulator and against `tests/fake-firebase.js`): everyone signed in reads reviews that aren't
+hidden (a query must say `hidden == false`; attendees only with the names switch on); the writer posts, edits and deletes their own
+(a hidden one stays hidden); librarians hide, show again and delete (audit log by title); whoever may edit people takes the name off
+a leaver's review (`Store.reviewsUnname`, from marking as left, a death and the Bin) and deletes the reviews of someone who asked to
+be deleted (`Store.reviewsForget`, Privacy's own delete only); an item deleted for good takes its reviews (`reviewsDropBook`) without a
+score move. **Times borrowed**: `increment(1)` when a librarian lends (`Store.borrowCount` from `doLend`) or approves a request (inside
+`Live.verifyLibraryLoan`'s transaction; never for a request or a rejection); `Store.borrowsCheck` on a librarian's Library page raises
+any count below the loans still on record (`Library.borrowFix`: fills the counts on the first day, repairs a missed one, never lowers);
+combining two records keeps the rated one and adds the counts (`Library.merge`'s `counts`). Reviews are fetched with `get()` (counted
+in the Speed check), never listened to: none when nobody has rated an item (except for librarians), at most 50, kept for the visit.
+Borrowing history (`Library.history`) is built from the loans librarians already hold. Opening the Library costs 2 reads more; Home none.
 **0.67:** Librarians and Administrators can filter and sort each catalogue status by title, author, subject, borrower and date borrowed. Borrower and loan-date details remain hidden from other members.
 **0.66:** Librarians and Administrators can filter checked-out items by borrower, using the name already stored on each active loan.
 **0.53:** items are never deleted except "added by mistake": taking one out sets `removed` (date), `why` (`Library.REASONS`:

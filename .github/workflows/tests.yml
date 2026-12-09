@@ -104,7 +104,7 @@ jobs:
       - name: Messages
         run: node tests/messages.test.js
       - name: Leadership groups, the Archive and the Library
-        run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/richtext.test.js
+        run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/rules-library.test.js && node tests/richtext.test.js
       - name: Home tips and what's new
         run: node tests/tips.test.js
       - name: Subscription (coffee prices, payment holidays, the prayer circle)

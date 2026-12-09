@@ -402,6 +402,32 @@ nobody connects a Google account, and what is in the meeting or the document sta
   picture is previewed before it is saved to the church's database. The Administrator is reminded every 180 days to confirm
   the librarian list is still current.
 
+- **Reviews (stars with a comment; built 0.142.5 for the data and rules – the screens come next):** a review holds the writer's full
+  name, their stars, their comment and when (`bookReviews/{personId}~{bookId}`), nothing else.
+  - Purpose: helping one another choose what to read. Basis: consent – the person chooses to post, after a notice that says who will
+    see their name (Post with my name); the review records that they agreed and which wording they saw (`agreed`, `notice`).
+    Withdrawing is deleting the review, which they can do themselves at any time.
+  - What someone reads can say something about them, and in a church a comment may show what they believe: here it is their own
+    choice to make it known. Who borrowed what stays as private as before.
+  - Who sees it: everyone signed in at that church (attendees only where the church lets them see names – Settings → Attendees);
+    never the public website, another church, AI or the office. Hidden reviews: the librarians and the writer. The rules, not
+    the screens, decide this (tested on the emulator).
+  - Children: no reviews from a child's record (rules), nor from anyone the app knows to be under 18 (their birth date).
+  - How long: while the item is in the catalogue. When the writer is marked as left or has died (or is deleted from the Bin),
+    the name is taken off and the stars and words stay as "A former member" – the notice tells them so before they post (the
+    owner's decision, 9 Dec 2026). Removed when the writer deletes it, when they ask for their information to be deleted
+    (Privacy → delete), when the item is deleted for good, by a librarian on request, and 90 days after being hidden.
+  - After the name is off the review still carries the writer's person id (never shown) so that a later request to be deleted
+    can find it, and the words themselves may still point to who wrote them: it is nameless, not anonymous.
+  - Their rights: see it (on the item, and in "everything held about them"), correct it (edit), delete it (themselves, or on request).
+  - Librarians hiding, showing again or deleting someone's review are in the audit log by the item's title, without names.
+  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words), and everyone
+    signed in can read it, so it can show that a person's review of an item was just changed, hidden or deleted – though not what
+    it said – until the next rating replaces it. Accepted.
+- **Times borrowed** (`libraryStats/borrows`: a number per item) are not personal information. **Borrowing history** on an item
+  shows librarians the names and dates of the loans still on record – nothing they cannot already see in Reports, and nothing
+  kept longer than the year after an item comes back.
+
 ## Community board and Marketplace
 - Purpose: people of the church helping one another – asking for and offering help, notices and thanks (board); buying,
   selling and giving away (Marketplace). Basis: consent – the poster chooses to share what they write.
@@ -668,7 +694,7 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   numbers, so the database can check that "no longer needed" goes only to the person who was on it. Written only with the delete itself, never for a draft or
   for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
 - **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
-- **"Ask the next free person"** (0.142.5; `serveSwaps` with `mode: 'next'`, `docs/ROSTERING-PLAN.md` "Replacements"): when a team chose it, someone who can't
+- **"Ask the next free person"** (0.142.6; `serveSwaps` with `mode: 'next'`, `docs/ROSTERING-PLAN.md` "Replacements"): when a team chose it, someone who can't
   make a turn has the people free for it asked one at a time. The ask holds record numbers (who can't come, who may be asked, who was asked, who was involved
   before), short names, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
   and never ask anyone twice. Read by the person who can't come, the person asked now, that team's leaders and the roster team; the robot reads these asks

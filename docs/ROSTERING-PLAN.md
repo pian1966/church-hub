@@ -180,7 +180,7 @@ drafts" is chosen, every time; "Prepare existing rosters" asks first. New boxes:
 | `goneStaff/assignments~{turn}` | `by` | Which leader took the person off a published turn |
 | `messages/welcome_{skill id}` | the id | One welcome for each person and role |
 
-## Replacements: "Ask the next free person" (catch-up plan step 1, built 0.142.5; the owner's answers of 9 Dec 2026)
+## Replacements: "Ask the next free person" (catch-up plan step 1, built 0.142.6; the owner's answers of 9 Dec 2026)
 Each team chooses what happens when someone says they can't make a turn (`teams/{id}.onDecline`): **Tell my leader** (`leader`, the default and what a
 team with nothing set does), **Ask the next free person** (`next`) or **Ask the whole team** (`team`, as built). Changed by Administrators, Pastors and
 Roster coordinators, and by the team's own leaders while the team is set to "Team leaders" (`Hub.can('rosters.onDecline', teamId)`).

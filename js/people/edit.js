@@ -627,6 +627,7 @@
         p.active = false; p.category = 'Deceased'; p.deceasedAt = d; p.appRole = 'none';
         p.keyDates = (p.keyDates || []).filter(function (k) { return k.label !== 'Died' && k.label !== 'Funeral'; }).concat([{ label: 'Died', date: d }]).concat(fun ? [{ label: 'Funeral', date: fun }] : []);
         S.put('people', p, 'Recorded the death of ' + name);
+        S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (once the record above is saved)
         document.querySelectorAll('.dd-sp:checked').forEach(function (b) {
           var s = JSON.parse(JSON.stringify(S.get('people', b.value))); s.maritalStatus = 'Widowed'; s.lateSpouseId = p.id; S.put('people', s, 'Marital status changed to Widowed: ' + H.name(s));
         });
@@ -647,7 +648,7 @@
         if (!H.confirmBtn(el, T('Click again: mark as left'))) return;
         S.dropTeamLeader(el.dataset.id);   // they lead no serving team any more
         var p = S.get('people', el.dataset.id); p.active = false; p.category = 'Former member'; p.archivedAt = H.today();
-        S.put('people', p, 'Marked as left: ' + H.name(p)); H.closeModal(); H.go('people'); H.toast(T('{name} marked as left. Delete them later under Privacy → Retention.', { name: H.name(p) }));
+        S.put('people', p, 'Marked as left: ' + H.name(p)); S.reviewsUnname(p.id); H.closeModal(); H.go('people'); H.toast(T('{name} marked as left. Delete them later under Privacy → Retention.', { name: H.name(p) }));
       }
   });
 

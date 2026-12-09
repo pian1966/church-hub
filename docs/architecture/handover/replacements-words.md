@@ -1,12 +1,12 @@
 # Replacements ("Ask the next free person") – new words (MODELS.md rule 2)
 
-Catch-up plan step 1 (Opus): the rules, the data and the logic. Branch `replacements-chain`, version 0.142.5.
+Catch-up plan step 1 (Opus): the rules, the data and the logic. Branch `replacements-chain`, version 0.142.6.
 
 ## New words in this step
 **None.** Step 1 built no screens, so nothing new goes through `T('…')`. The one new permission description in `js/access.js`
 (`TEAM_PERMS['rosters.onDecline']`) is not shown on any screen, like the others there.
 
-The light model therefore has nothing to add to the language files for step 1. Version (0.142.5), `docs/CHANGELOG.md` and
+The light model therefore has nothing to add to the language files for step 1. Version (0.142.6), `docs/CHANGELOG.md` and
 `docs/ROADMAP.md` are already done. No help page changes: nothing a person sees has changed yet.
 
 ## For step 2 (Sonnet, screens) – what the logic gives you

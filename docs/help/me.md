@@ -55,17 +55,21 @@ For: Everyone
 Also asked: Swap my turn. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
 Tap **I can't make it** on the turn (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
-and add the day: Church & Trellis lists the turn with **Can't make it**. Then choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
+and add the day: Church & Trellis lists the turn with **Can't make it**. What happens next depends on your team's setting, **When someone can't make it**.
+If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People on
+your team who are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
 team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your team leader and the church office are
 told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the turn is theirs and
 you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, on your
 team and free that day, are offered.
 
+**What you see under your turn while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the turn is yours again and nobody else is asked. Only you and the roster team can do this.
+
 ## Someone asked me to take their place. How do I answer?
 For: Everyone
-Also asked: Cover for someone. Swap a turn. Can you take my place? Yes, I'll do it.
+Also asked: Cover for someone. Swap a turn. Can you take my place? Yes, I'll do it. Can you take their place?
 
-You get a message, **Can you take my place?**, and a card on **Me → Serving** saying who asks and which service and position. Tap
+You get a message, **Can you take my place?** (or, when your team asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
 **Yes, I'll do it** – the turn becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and
 they can ask someone else. The roster team is told when you say yes.
 

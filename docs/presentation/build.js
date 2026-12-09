@@ -287,11 +287,11 @@ async function icon(Comp, color, px = 256) {
     T(s, [
       { text: 'Requests arrive in Messages', options: { bullet: true, breakLine: true } },
       { text: 'Accept or say you can’t make it – one tap', options: { bullet: true, breakLine: true } },
-      { text: 'Can’t make it? Ask someone free that day to take your place', options: { bullet: true, breakLine: true } },
+      { text: 'Can’t make it? Your team can ask the next free person to take your place', options: { bullet: true, breakLine: true } },
       { text: 'See who’s serving with you that Sunday', options: { bullet: true } }
     ], { x: 0.6, y: 2.5, w: 4.8, h: 3.5, fontSize: 17, color: HEX.ink, paraSpaceAfter: 12 });
   }
-  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, a short sheet lets them ask one person who is free that day, ask the whole team (the first yes takes the turn), or just tell their leader – and the leader and roster team hear about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join.');
+  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, the team’s own setting decides what happens: tell their leader, ask the next free person one at a time (each has 24 hours to answer, or 6 hours when the turn is within 3 days, and the roster team can stop it), or ask the whole team (the first yes takes the turn). Under the turn, the roster team sees who has been asked so far. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join.');
 
   // ========== 13. Members help themselves ==========
   s = content('What it does', 'Members help themselves', true);

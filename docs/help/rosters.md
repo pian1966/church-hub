@@ -10,7 +10,9 @@ Also asked: Confirm my duty. Say no to a roster. Reply to the roster.
 
 When you're put on the roster you get a message in **Messages** – tap **Yes** or **I can't make it** right there, or answer at the top of **Me**. You can
 also reply on **Me → Serving** (or **Rosters → My serving**). Turns waiting for your reply also show on your Home **To do**
-list. If you say you can't make it, a short sheet opens with three choices: **Ask a person** (someone on your team who is free
+list. If you say you can't make it, your team's setting decides what happens next (see **When someone can't make it**, below).
+With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people on your team who are
+free that day are asked one at a time. Otherwise a sheet opens with three choices: **Ask a person** (someone on your team who is free
 that day), **Ask the whole team** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
 line for them to read – only the people who hear about it see it. The roster team and your team's leaders get a message so
 they can find someone if nobody takes your place. You only see a roster turn once the month has been published.
@@ -79,14 +81,28 @@ person adds their days away or taps **I'm free – no days away**. **Rosters** t
 answered, **{free} free, {away} away** – and **Remind the others** nudges those who haven't. People who can't sign in yet are counted, so
 you can reach them by email, WhatsApp or SMS yourself. Their days away then count when you **fill the roster**.
 
+## When someone can't make it: the team setting
+For: Roster coordinators, Administrators, Pastors, team leaders
+Also asked: Ask the next free person. Tell my leader. Ask the whole team. What happens when someone can't come.
+
+On **Rosters → Teams**, open a team and find **When someone can't make it**. Choose one:
+- **Tell my leader**: the person who can't come tells their leader, as before, and nobody else is asked.
+- **Ask the next free person**: the people on the team who are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the turn is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your team's leaders and the roster team get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
+- **Ask the whole team**: everyone asked at once, and the first to say yes takes the turn, as before.
+
+Roster coordinators, Administrators, every Pastor, and a team's own leaders while they roster that team can change this setting.
+
 ## Someone can't make their turn. What happens?
 For: Roster coordinators, Administrators
-Also asked: Declined a turn. Cover for a turn. Someone asked to swap. Take my place.
+Also asked: Declined a turn. Cover for a turn. Someone asked to swap. Take my place. Asked: who was asked.
 
 When someone taps **I can't make it**, you and the team's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
-They may first ask one teammate who is free that day, or the whole team, to take their place: if someone says **Yes, I'll do it**,
-the turn becomes theirs (already accepted) and the roster team is told, so there is nothing for you to do. If they say
-**Sorry, I can't**, or nobody is asked, the turn shows as **Can't make it** and you can put someone else on it (**Change person**).
+What happens next follows the team's setting, above. When the team asks the next free person, the turn shows **Asked: …** with
+everyone asked so far, in order, and who is being asked now and until when. If someone says **Yes, I'll do it**, the turn becomes
+theirs (already accepted) and the roster team is told, so there is nothing for you to do. If nobody takes the turn, it shows as
+**Can't make it** (or **A place is needed** when a chain ran out of people), and you can put someone else on it (**Change person**).
+
+Only the roster team and the person who can't come can stop a chain. While someone is being asked, the turn shows **They can come after all**: tap it, and the turn goes back to them and nobody else is asked. Team leaders see the **Asked: …** list but have no stop button.
 **Church health** on the Administrators' Home counts late changes (people who said they can't make it close to the day).
 
 ## How do I make next month's roster as a draft?

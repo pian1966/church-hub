@@ -678,8 +678,8 @@ export default async function (x) {
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
-    for (const [a, path, tn] of [['dbgC', 'm_c', 'rr63'], ['dbgD', 'm_d', 'rr63'], ['dbgE', 'm_e', 'rr63'], ['dbgF', 'chain_rr65_1', 'rr65'], ['dbgG', 'chain_rr63_1', 'rr63']]) {
-      const ok = await bot.doc('messages/' + path).set(r({ audience: a, turns: [tn] })).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok);
+    for (const [a, path, tn] of [['dbgH', 'm_h', 'rr63'], ['dbgI', 'm_i', 'rr63'], ['dbgJ', 'm_j', 'rr63'], ['dbgK', 'm_k', 'rr63'], ['dbgL', 'm_l', 'rr63']]) {
+      const ok = await bot.doc('messages/' + path).set(r({ audience: a, turns: [tn] })).then(() => bot.doc('messages/' + path).get()).then(d => 'yes ' + JSON.stringify(d.data())).then(() => 'yes', e => 'no ' + String(e.message).slice(0, 300)); console.log('DEBUG ' + a + ': ' + ok);
     }
     await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet

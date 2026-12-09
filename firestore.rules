@@ -1143,10 +1143,11 @@ service cloud.firestore {
           && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgC' && request.resource.data.kind == 'roster' && request.resource.data.fromId == 'robot';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgD' && request.resource.data.get('fromName', '') == '' && request.resource.data.get('title', '') == '' && request.resource.data.get('body', '') == '';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgE' && request.resource.data.to is list && request.resource.data.get('turns', []).size() == 1 && request.resource.data.get('roster', '') == 'cover';
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgF' && id == 'chain_' + request.resource.data.get('turns', [])[0] + '_' + string(get(swapPath(request.resource.data.get('turns', [])[0])).data.get('asked', []).size());
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgH' && request.resource.data.get('fromName', '') == '';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgI' && request.resource.data.get('title', '') == '';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgJ' && request.resource.data.get('fromName', 'x').size() == 0;
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgK' && !('fromName' in request.resource.data);
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbgL' && request.resource.data.get('title', 'x').size() == 0;
       allow create: if robot() && request.resource.data.get('audience', '') == 'dbgG' && dbgNote(request.resource.data, id);
       allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);

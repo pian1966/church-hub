@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -567,7 +567,216 @@ var Store = (function () {
       localUpsert('loans', result.loan); if (result.book) localUpsert('books', result.book); return result.loan;
     });
     put('loans', nextLoan); if (nextBook) put('books', nextBook);
+    if (approved) borrowCount(loan.bookId);
     return Promise.resolve(nextLoan);
+  }
+
+  /* ================= the Library: reviews (stars with a comment), scores and times borrowed =================
+   * docs/architecture/handover/library-ratings-design.md; the rules: js/library.js and firestore.rules (bookReviews, libraryStats).
+   * Live, a review and its item's score are saved together (Live.reviewSave…); reviews are fetched when a page asks and kept for the
+   * visit; the scores arrive with the books. None of it waits offline, and "View as" saves nothing. Each returns a promise. */
+  function libErr(msg, code) { var e = new Error(msg); e.code = code; return e; }
+  function today() { return now().slice(0, 10); }
+  /** Nothing may be saved now – without telling anyone (for what runs by itself as a page is shown). */
+  function silentNo() { return !!previewRole || offline() || (LIVE && Live.quotaView()); }
+  /** The scores: { ratings: { b: { bookId: { s, c } }, last, at }, borrows: { n: { bookId: n }, since } } – read them with
+   *  Library.rating(stats.ratings, id), Library.rateScore(…) and Library.borrowed(stats.borrows, id). ratings.at changes with every rating. */
+  function libraryStats() {
+    var r = get('libraryStats', 'ratings'), b = get('libraryStats', 'borrows');
+    return { ratings: r ? copy(r) : { b: {} }, borrows: b ? copy(b) : { n: {} } };
+  }
+  /** Is the signed-in person (or anyone sharing the sign-in) a librarian, as firestore.rules librarian() sees it? */
+  function librarianNow() {
+    if (previewRole) return !!previewLib;
+    var st = (db && db.settings) || {};
+    return isAdmin() || myIds().some(function (id) { return (st.librarianIds || []).indexOf(id) >= 0; });
+  }
+  /** May they edit people (Administrators; Pastors with the "people" tick)? They take a leaver's name off their reviews. */
+  function editsPeople() {
+    if (previewRole) return false;
+    if (LIVE) return Live.mayPeople();
+    return !!user && (user.appRole === 'admin' || (user.appRole === 'pastor' && typeof Access !== 'undefined' && Access.pastorTicks(db.settings, user.id).indexOf('people') >= 0));
+  }
+  /** May this person (the one using Church & Trellis, by default) post a review? An adult on the active list (Library.mayReview). */
+  function reviewAllowed(pid) { var p = get('people', pid || (user && user.id)); return Library.mayReview(p, today()); }
+  // Live: each item's reviews as last fetched, kept for the visit (bookId: those not hidden; bookId + '*': all, for librarians)
+  var reviewCache = {};
+  function cacheReview(r, gone) {
+    if (!r) return;
+    [r.bookId, r.bookId + '*'].forEach(function (k) {
+      if (!reviewCache[k]) return;
+      var list = reviewCache[k].filter(function (x) { return x.id !== r.id; });
+      if (!gone && (k.slice(-1) === '*' || r.hidden !== true)) list.push(copy(r));
+      reviewCache[k] = Library.newestFirst(list);
+    });
+  }
+  /** The person has left, died or been deleted (an Administrator holds everyone's record). */
+  function personGone(pid) { var p = get('people', pid); return !p || p.active === false; }
+  /** An item's reviews, newest first: those not hidden – and, for librarians, the hidden ones too (hidden: true). Live: no question
+   *  is asked when nobody has rated it (except by librarians); asked once a visit (fresh: ask again). */
+  function reviewsFor(bookId, fresh) {
+    var lib = librarianNow(), key = bookId + (lib ? '*' : '');
+    if (!LIVE) return Promise.resolve(Library.newestFirst(all('bookReviews').filter(function (r) { return r.bookId === bookId && (lib || r.hidden !== true); })).map(copy));
+    if (!lib && !Library.rating(libraryStats().ratings, bookId).count) return Promise.resolve([]);
+    if (reviewCache[key] && !fresh) return Promise.resolve(copy(reviewCache[key]));
+    if (offline()) return Promise.resolve([]);
+    return Live.reviewsFor(bookId, lib).then(function (list) {
+      reviewCache[key] = Library.newestFirst(list);
+      // The safety net: an Administrator opening an item takes the name off reviews by people who have left (it costs nothing more)
+      if (isAdmin() && !offline()) list.filter(function (r) { return r.name && personGone(r.personId); }).forEach(function (r) {
+        Live.reviewUnname(r.id).then(function () { r.name = ''; r.former = true; cacheReview(r); changed(); }, function () {});
+      });
+      return copy(reviewCache[key]);
+    }, function (e) { console.warn('reviews', e && e.code); return []; });
+  }
+  /** One's own review of an item (pid: whose, when several people share the sign-in), hidden or not; null when there is none. */
+  function myReview(bookId, pid) {
+    pid = pid || (user && user.id);
+    var rid = Library.reviewId(pid, bookId);
+    if (!LIVE) return Promise.resolve(copy(get('bookReviews', rid)));
+    if (offline()) return Promise.resolve(null);
+    return Live.reviewGet(rid).catch(function () { return null; });
+  }
+  // The demo: a review and its item's score change together, as the database's rules make them
+  function demoReview(rid, bookId, before, after) {
+    db.bookReviews = all('bookReviews').filter(function (r) { return r.id !== rid; });
+    if (after) db.bookReviews.push(after);
+    var mv = Library.rateMove(before, after);
+    if (mv.s || mv.c) {
+      var st = get('libraryStats', 'ratings');
+      if (!st) { st = { id: 'ratings', b: {} }; all('libraryStats').push(st); }
+      st.b = st.b || {}; var x = st.b[bookId] = st.b[bookId] || { s: 0, c: 0 };
+      x.s += mv.s; x.c += mv.c; st.last = rid; st.at = now();
+    }
+    save(); changed();
+  }
+  function libAudit(what, bookId) { var b = get('books', bookId); audit(what + ' “' + (b ? b.title : bookId) + '”', 'books/' + bookId); }   // by title, never a name
+  /** Post or change one's own review: input { stars 1–5, text 2–1,000 characters }; pid: whose (the person using it, by default).
+   *  The name is taken from their own record. Refused (error.code): 'not-yours', 'gone' (not in the library), 'not-allowed'
+   *  (a child, someone under 18 or not on the active list), 'words' (stars or comment missing); offline or "View as": 'view only'. */
+  function reviewSave(bookId, input, pid) {
+    pid = pid || (user && user.id); input = input || {};
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var b = get('books', bookId), p = get('people', pid);
+    if (!pid || myIds().indexOf(pid) < 0) return Promise.reject(libErr('You can only post your own review.', 'not-yours'));
+    if (!b || b.removed) return Promise.reject(libErr('This item is no longer in the library.', 'gone'));
+    if (!Library.mayReview(p, today())) return Promise.reject(libErr('Only adults on the church’s list can post a review.', 'not-allowed'));
+    if (!Library.reviewOk(input)) return Promise.reject(libErr('Choose the stars and write a comment.', 'words'));
+    if (LIVE) return Live.reviewSave(pid, bookId, input).then(function (r) { cacheReview(r); return copy(r); });
+    var rid = Library.reviewId(pid, bookId), before = copy(get('bookReviews', rid)) || null;
+    var r = Library.review({ bookId: bookId, personId: pid, name: Library.reviewName(p), stars: input.stars, text: input.text });
+    var next = before ? Object.assign(copy(before), { stars: r.stars, text: r.text, name: r.name, notice: r.notice, at: now() }) : Object.assign(r, { id: rid, at: now(), hidden: false });
+    delete next.former;
+    demoReview(rid, bookId, before, next);
+    return Promise.resolve(copy(next));
+  }
+  /** Delete a review (the writer, or a librarian – logged by title when it isn't their own), with its score. */
+  function reviewDelete(rid) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var own = myIds().indexOf(String(rid).split('~')[0]) >= 0;
+    if (!own && !librarianNow()) return Promise.reject(libErr('Only the writer or a librarian can delete a review.', 'not-allowed'));
+    if (LIVE) return Live.reviewDelete(rid).then(function (was) { if (was) { cacheReview(was, true); if (!own) libAudit('Deleted a review of', was.bookId); changed(); } });
+    var before = get('bookReviews', rid); if (!before) return Promise.resolve();
+    before = copy(before); demoReview(rid, before.bookId, before, null);
+    if (!own) libAudit('Deleted a review of', before.bookId);
+    return Promise.resolve();
+  }
+  /** A librarian hides a review (why: a short note for the other librarians, up to 200 characters) or shows it again (hidden false).
+   *  Its stars stop counting while it is hidden. Logged by title. Resolves the review as it now is. */
+  function reviewHide(rid, hidden, why) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!librarianNow() || !user) return Promise.reject(libErr('Only librarians can hide a review.', 'not-allowed'));
+    why = String(why || '').trim().slice(0, 200);
+    var done = function (r) { libAudit(hidden ? 'Hid a review of' : 'Showed again a review of', r.bookId); return copy(r); };
+    if (LIVE) return Live.reviewHide(rid, !!hidden, why, user.id).then(function (r) { cacheReview(r); changed(); return done(r); });
+    var before = get('bookReviews', rid); if (!before) return Promise.reject(libErr('This review has been deleted.', 'gone'));
+    before = copy(before); var next = copy(before);
+    if (hidden) { next.hidden = true; next.hiddenBy = user.id; next.hiddenAt = now(); if (why) next.hiddenWhy = why; else delete next.hiddenWhy; }
+    else { next.hidden = false; delete next.hiddenBy; delete next.hiddenAt; delete next.hiddenWhy; }
+    demoReview(rid, before.bookId, before, next);
+    return Promise.resolve(done(next));
+  }
+  /** The librarians' Reviews tab: the newest 20 (more: the next 20) → { reviews, more }. */
+  var demoShown = 0;
+  function reviewsLatest(more) {
+    if (!librarianNow()) return Promise.resolve({ reviews: [], more: false });
+    if (LIVE) return offline() ? Promise.resolve({ reviews: [], more: false }) : Live.reviewsLatest(!!more);
+    var list = Library.newestFirst(all('bookReviews')), from = more ? demoShown : 0;
+    demoShown = from + 20;
+    return Promise.resolve({ reviews: list.slice(from, from + 20).map(copy), more: list.length > from + 20 });
+  }
+  /** The librarians' Hidden list. Reviews hidden for more than 90 days (Library.HIDE_DAYS) are deleted as it is opened. */
+  function reviewsHidden() {
+    if (!librarianNow()) return Promise.resolve([]);
+    var got = LIVE ? (offline() ? Promise.resolve([]) : Live.reviewsHidden()) : Promise.resolve(all('bookReviews').filter(function (r) { return r.hidden === true; }).map(copy));
+    return got.then(function (list) {
+      var old = silentNo() ? [] : Library.hiddenOld(list, today()), ids = old.map(function (r) { return r.id; });
+      old.forEach(function (r) { if (LIVE) Live.reviewDrop(r.id).then(function () { cacheReview(r, true); }, function () {}); else demoReview(r.id, r.bookId, r, null); });
+      return Library.newestFirst(list.filter(function (r) { return ids.indexOf(r.id) < 0; }));
+    });
+  }
+  /** Someone has been marked as left, recorded as having died, or deleted from the Bin: their name comes off their reviews, which
+   *  stay as "A former member" (the owner's decision). Call it after their own record is saved: the rules wait for it. Quiet;
+   *  only those who may edit people can do it (otherwise an Administrator's next look at the item does). Resolves how many. */
+  function reviewsUnname(pid) {
+    if (!pid || silentNo()) return Promise.resolve(0);
+    if (!LIVE) {
+      var n = 0; all('bookReviews').forEach(function (r) { if (r.personId === pid && r.name) { r.name = ''; r.former = true; n++; } });
+      if (n) { save(); changed(); }
+      return Promise.resolve(n);
+    }
+    if (!editsPeople()) return Promise.resolve(0);
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('personId', pid); }).then(function (list) {
+      return Promise.all(list.filter(function (r) { return r.name; }).map(function (r) { return Live.reviewUnname(r.id).then(function () { r.name = ''; r.former = true; cacheReview(r); return 1; }, function () { return 0; }); }));
+    }).then(function (done) { return done.reduce(function (a, b) { return a + b; }, 0); }, function () { return 0; });
+  }
+  /** Someone asked for their information to be deleted (Privacy): their reviews go, with their scores. After their record is saved. */
+  function reviewsForget(pid) {
+    if (!pid || silentNo()) return Promise.resolve(0);
+    var mine = all('bookReviews').filter(function (r) { return r.personId === pid; });
+    if (!LIVE) { mine.forEach(function (r) { demoReview(r.id, r.bookId, copy(r), null); }); return Promise.resolve(mine.length); }
+    if (!editsPeople()) return Promise.resolve(0);
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('personId', pid); }).then(function (list) {
+      var n = 0;
+      return list.reduce(function (p, r) { return p.then(function () { return Live.reviewDelete(r.id).then(function () { n++; cacheReview(r, true); }, function () {}); }); }, Promise.resolve()).then(function () { return n; });
+    }, function () { return 0; });
+  }
+  /** A librarian has deleted an item for good (purged): its reviews go too, without touching the score. After the item is deleted. */
+  function reviewsDropBook(bookId) {
+    if (!bookId || silentNo() || !librarianNow()) return Promise.resolve(0);
+    if (!LIVE) { var gone = all('bookReviews').filter(function (r) { return r.bookId === bookId; }); db.bookReviews = all('bookReviews').filter(function (r) { return r.bookId !== bookId; }); if (gone.length) { save(); changed(); } return Promise.resolve(gone.length); }
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('bookId', bookId); }).then(function (list) {
+      return Promise.all(list.map(function (r) { return Live.reviewDrop(r.id).then(function () { cacheReview(r, true); return 1; }, function () { return 0; }); }));
+    }).then(function (d) { return d.length; }, function () { return 0; });
+  }
+  /** Everything one person has written (for "Download everything held about this person"). */
+  function reviewsBy(pid) {
+    if (!LIVE) return Promise.resolve(all('bookReviews').filter(function (r) { return r.personId === pid; }).map(copy));
+    return offline() ? Promise.resolve([]) : Live.reviewsWhere('personId', pid).catch(function () { return []; });
+  }
+  function demoBorrows() { var st = get('libraryStats', 'borrows'); if (!st) { st = { id: 'borrows', n: {} }; all('libraryStats').push(st); } st.n = st.n || {}; return st; }
+  /** One more time borrowed: a librarian lent an item (an approved request is counted by verifyLibraryLoan). Never for a request. */
+  function borrowCount(bookId) {
+    if (!bookId || silentNo()) return;
+    if (LIVE) { Live.borrowCount(bookId); return; }
+    var st = demoBorrows(); st.n[bookId] = (st.n[bookId] || 0) + 1; st.updatedAt = now(); save();
+  }
+  /** Set times borrowed ({ bookId: n }) – e.g. two records of one book combined (Library.merge's counts). Librarians only. */
+  function borrowsFix(n, since) {
+    if (!n || !Object.keys(n).length || silentNo() || !librarianNow()) return;
+    var st = demoBorrows(); Object.assign(st.n, n); if (since) st.since = since;   // this device's copy at once, so it isn't saved twice
+    if (LIVE) Live.borrowsFix(n, since); else save();
+  }
+  /** On a librarian's Library page (books, loans and scores here): no item counts fewer times borrowed than the loans still on record
+   *  for it (Library.borrowFix). On the first day this fills the counts from the past year's loans; later it repairs a count missed by
+   *  an older copy of the app. Saves only when something is wrong. → the counts it raised. */
+  function borrowsCheck(loans) {
+    if (!librarianNow() || silentNo() || (LIVE && !Live.needed('books'))) return {};
+    loans = loans || all('loans');
+    var st = libraryStats().borrows, fix = Library.borrowFix(st.n || {}, loans);
+    if (!Object.keys(fix).length) return {};
+    borrowsFix(fix, st.since ? '' : Library.borrowSince(loans));
+    return fix;
   }
   function leave() { return db.leave; }
   /** Save leave. Tells onLeaveChange listeners which requests changed (e.g. to update Elvanto), unless opts.quiet (imports). */
@@ -2011,6 +2220,7 @@ var Store = (function () {
       var st = (raw.settings && raw.settings.church) || {}, me = session.personId, out = {};
       if (c === 'books') {
         out.books = fs.collection('books');
+        out.libraryStats = fs.collection('libraryStats');   // the stars and the times borrowed: two small records, only with the books
         // The librarians' "these aren't duplicates" list: Administrators, and librarians (firestore.rules)
         if (is('admin')) out.libraryDuplicateIgnores = fs.collection('libraryDuplicateIgnores');
         else if (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0)) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
@@ -2175,7 +2385,8 @@ var Store = (function () {
       var bro = role() === 'admin' ? raw.brochure : raw['brochure:rector'];   // the Rector's copy is asked for in extras()
       db.brochures = bro && bro.church ? copy(bro.church) : {};
       if (db.settings) delete db.settings.brochures;
-      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      db.libraryStats.forEach(function (x) { if (x.at !== undefined) x.at = stampText(x.at); });   // the screens see plain times
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
       ['rosterPeriods', 'teamPools', 'declineNotes', 'serveOffers'].forEach(function (c) {   // each may be asked for in parts (plan(), extras())
@@ -2757,7 +2968,9 @@ var Store = (function () {
         });
       }).catch(function (e) { err(e, 'request a library item'); throw e; });
     }
-    function verifyLibraryLoan(id, approved, today, verifiedBy) {
+    // noCount: approve without counting the loan (only when the database refused the count – its rules are older than this app;
+    // Library.borrowFix puts the count right later)
+    function verifyLibraryLoan(id, approved, today, verifiedBy, noCount) {
       var loanRef = doc('loans/' + id);
       return fs.runTransaction(function (tx) {
         return tx.get(loanRef).then(function (snap) {
@@ -2766,6 +2979,7 @@ var Store = (function () {
           if (approved) {
             var accepted = { status: 'approved', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '' };
             tx.update(loanRef, accepted);
+            if (!noCount) tx.set(doc('libraryStats/borrows'), borrowInc(loan.bookId), { merge: true });   // it has left the shelf: one more time borrowed
             return { loan: Object.assign({ id: id }, loan, accepted), book: null };
           }
           return tx.get(bookRef).then(function (bookSnap) {
@@ -2779,7 +2993,108 @@ var Store = (function () {
             return { loan: Object.assign({ id: id }, loan, rejected), book: updated && Object.assign({ id: loan.bookId }, updated) };
           });
         });
-      }).catch(function (e) { err(e, 'verify this checkout'); throw e; });
+      }).catch(function (e) {
+        if (approved && !noCount && e && e.code === 'permission-denied') return verifyLibraryLoan(id, approved, today, verifiedBy, true);
+        err(e, 'verify this checkout'); throw e;
+      });
+    }
+
+    /* ---------- the Library's reviews (stars with a comment), scores and times borrowed (js/library.js; firestore.rules bookReviews,
+     * libraryStats). A review and its item's score are always written together, in one transaction: the rules refuse either alone.
+     * Reviews are fetched when asked for (get(), never listened to); the scores arrive with the books (lazyRefs). Nothing here waits
+     * offline. ---------- */
+    function inc(n) { return fb.firestore.FieldValue.increment(n); }
+    function borrowInc(bookId) { var n = {}; n[bookId] = inc(1); return { n: n, updatedAt: now() }; }
+    /** A server time as the screens see it: 'YYYY-MM-DD HH:MM' (UTC, like now()). */
+    function stampText(v) { var ms = atMs(v); return ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : typeof v === 'string' ? v : ''; }
+    function revOut(id, d) { var o = Object.assign({}, d); o.id = id; ['at', 'hiddenAt'].forEach(function (k) { if (o[k] !== undefined) o[k] = stampText(o[k]); }); return o; }
+    function revList(q) { return q.get().then(function (snap) { took('bookReviews', size(snap)); return { docs: snap.docs, reviews: snap.docs.map(function (d) { return revOut(d.id, d.data()); }) }; }); }
+    function revFail(msg, code) { var e = new Error(msg); e.code = code; e.told = true; return e; }   // the screen says it in the person's language
+    /** One item's reviews: those not hidden (all of them for librarians – all = true), at most 50. */
+    function reviewsFor(bookId, all) {
+      var q = fs.collection('bookReviews').where('bookId', '==', bookId);
+      if (!all) q = q.where('hidden', '==', false);
+      return revList(q.limit(50)).then(function (r) { return r.reviews; });
+    }
+    function reviewsWhere(field, value) { return revList(fs.collection('bookReviews').where(field, '==', value)).then(function (r) { return r.reviews; }); }
+    /** One review by its id (null when there is none – looking for one's own before posting is allowed). */
+    function reviewGet(rid) { return doc('bookReviews/' + rid).get().then(function (s) { took('bookReviews', 1); return s.exists ? revOut(s.id, s.data()) : null; }); }
+    /** The score move that goes with a review's change, in the same transaction (nothing when the change is worth nothing). */
+    function scoreMove(tx, bookId, rid, before, after) {
+      var mv = Library.rateMove(before, after);
+      if (!mv.s && !mv.c) return;
+      var b = {}; b[bookId] = { s: inc(mv.s), c: inc(mv.c) };
+      tx.set(doc('libraryStats/ratings'), { b: b, last: rid, at: serverTime() }, { merge: true });
+    }
+    /** Post or change one's own review. The name comes from the writer's own record as the database holds it now (the rules check
+     *  it against that record), so it always matches. Resolves the review as saved. */
+    function reviewSave(pid, bookId, input) {
+      lastWrite = Date.now(); stats.writes++;
+      var rid = Library.reviewId(pid, bookId), ref = doc('bookReviews/' + rid), out = null;
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(ref), tx.get(doc('people/' + pid))]).then(function (got) {
+          var before = got[0].exists ? got[0].data() : null, p = got[1].exists ? got[1].data() : null;
+          if (!p || !Library.mayReview(p)) throw revFail('Only adults on the church’s list can post a review.', 'not-allowed');
+          var r = Library.review({ bookId: bookId, personId: pid, name: Library.reviewName(p), stars: input.stars, text: input.text });
+          var next = before ? Object.assign({}, before, { stars: r.stars, text: r.text, name: r.name, notice: r.notice, at: serverTime() }) : Object.assign(r, { at: serverTime(), hidden: false });
+          delete next.former;   // someone who left and came back: their name is on it again
+          tx.set(ref, next);
+          scoreMove(tx, bookId, rid, before, next);
+          out = Object.assign({}, next, { id: rid, at: now() });
+        });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'post this review'); throw e; });
+    }
+    /** Delete a review, with its score. Resolves the review as it was (null if it had gone already). */
+    function reviewDelete(rid) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('bookReviews/' + rid), was = null;
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          if (!s.exists) return;
+          var before = s.data(); was = revOut(rid, before);
+          tx.delete(ref);
+          scoreMove(tx, before.bookId, rid, before, null);
+        });
+      }).then(function () { return was; }, function (e) { err(e, 'delete this review'); throw e; });
+    }
+    /** A librarian hides a review (by: their own person id; why: a note for the other librarians) or shows it again. */
+    function reviewHide(rid, hidden, why, by) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('bookReviews/' + rid), out = null;
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          if (!s.exists) throw revFail('This review has been deleted.', 'gone');
+          var before = s.data(), next = Object.assign({}, before);
+          if (hidden) { next.hidden = true; next.hiddenBy = by; next.hiddenAt = serverTime(); if (why) next.hiddenWhy = String(why).slice(0, 200); else delete next.hiddenWhy; }
+          else { next.hidden = false; delete next.hiddenBy; delete next.hiddenAt; delete next.hiddenWhy; }
+          tx.set(ref, next);
+          scoreMove(tx, before.bookId, rid, before, next);
+          out = revOut(rid, next); if (hidden) out.hiddenAt = now();   // the database's own time arrives with the next look
+        });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'change this review'); throw e; });
+    }
+    /** The writer has left, died or been deleted: their name comes off (the stars and words stay, as "A former member"). Quiet. */
+    function reviewUnname(rid) { lastWrite = Date.now(); stats.writes++; return doc('bookReviews/' + rid).update({ name: '', former: true }); }
+    /** Delete a review without its score: the item itself has gone (purged), or the review is hidden (it doesn't count). */
+    function reviewDrop(rid) { lastWrite = Date.now(); stats.writes++; return doc('bookReviews/' + rid).delete(); }
+    /** The librarians' Reviews tab: the newest 20, then the next 20 (more). */
+    var latestCursor = null;
+    function reviewsLatest(more) {
+      var q = fs.collection('bookReviews').orderBy('at', 'desc').limit(20);
+      if (more && latestCursor) q = q.startAfter(latestCursor);
+      return revList(q).then(function (r) { if (r.docs.length) latestCursor = r.docs[r.docs.length - 1]; return { reviews: r.reviews, more: r.docs.length === 20 }; });
+    }
+    function reviewsHidden() { return revList(fs.collection('bookReviews').where('hidden', '==', true).limit(200)).then(function (r) { return r.reviews; }); }
+    /** One more time borrowed (a librarian lent it). Quiet: a count missed is put right later by Library.borrowFix. */
+    function borrowCount(bookId) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('libraryStats/borrows').set(borrowInc(bookId), { merge: true }).catch(function (e) { console.warn('borrow count', e && e.code); });
+    }
+    /** Set times borrowed ({ bookId: n }; a librarian's own count), and the day counting started (since, once). */
+    function borrowsFix(n, since) {
+      lastWrite = Date.now(); stats.writes++;
+      var d = { n: n, updatedAt: now() }; if (since) d.since = since;
+      return doc('libraryStats/borrows').set(d, { merge: true }).catch(function (e) { console.warn('borrow counts', e && e.code); });
     }
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
@@ -2794,6 +3109,8 @@ var Store = (function () {
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
+      reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
+      reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, borrowCount: borrowCount, borrowsFix: borrowsFix, mayPeople: function () { return may('people'); },
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },
@@ -2823,6 +3140,10 @@ var Store = (function () {
     rosterConfig: rosterConfig, myIds: myIds, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
+    // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
+    libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
+    reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,
+    borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
     /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
      *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */

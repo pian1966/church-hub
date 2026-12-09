@@ -174,6 +174,27 @@
     return !!g && g.type === 'life' && meIn(c, g.memberIds || []) && (g.leaderIds || []).indexOf(a.to[0]) >= 0;
   }
   function librarian(c) { return is(c, ['admin']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).librarianIds || [])); }
+  /* The Library's reviews (firestore.rules bookReviews: the same names) */
+  function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs; }
+  function rVal(r) { return r && r.hidden === false ? r.stars : 0; }
+  function rOne(r) { return r && r.hidden === false ? 1 : 0; }
+  function seesNames(c) { var on = (docs['settings/church'] || {}).attendeeCan; return !attendee(c) || (Array.isArray(on) ? on : ['names', 'write']).indexOf('names') >= 0; }
+  function reviewMoved(bid, before, after, afterDocs) {
+    var was = ((docs['libraryStats/ratings'] || {}).b || {})[bid] || {}, now = (((afterDocs || {})['libraryStats/ratings'] || {}).b || {})[bid] || {};
+    return (now.s || 0) === (was.s || 0) + rVal(after) - rVal(before) && (now.c || 0) === (was.c || 0) + rOne(after) - rOne(before);
+  }
+  function okWriter(pid, name) {
+    var p = docs['people/' + pid], first = p.preferredName ? p.preferredName : (p.firstName || '');   // a missing person fails
+    return p.familyRole !== 'child' && p.active !== false && name === (first + ' ' + (p.lastName || '')).trim();
+  }
+  function okReview(id, d) {
+    return onlyKeys(d, ['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at', 'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+      && typeof d.bookId === 'string' && typeof d.personId === 'string' && id === d.personId + '~' + d.bookId
+      && Number.isInteger(d.stars) && d.stars >= 1 && d.stars <= 5 && typeof d.text === 'string' && d.text.length >= 2 && d.text.length <= 1000
+      && typeof d.name === 'string' && d.name.length <= 100 && (d.name.length > 0 || d.former === true)
+      && d.agreed === true && Number.isInteger(d.notice) && typeof d.hidden === 'boolean';
+  }
+  function goneOrLeft(pid) { var p = docs['people/' + pid]; return !p || p.active === false; }
   function pendingLibraryLoan(d, c) {
     return !!d && d.status === 'pending' && d.back === '' && d.visitor === false && typeof d.personId === 'string' && isMe(c, d.personId) &&
       typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 100 && typeof d.mobile === 'string' && d.mobile.length >= 7 && d.mobile.length <= 30 &&
@@ -922,6 +943,47 @@
       write: function (c, op, id, b, a) { return librarian(c) && (op === 'delete' || (onlyKeys(a, ['data', 'updatedAt']) && typeof a.data === 'string' && a.data.length < 200000)); } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
+    // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): a review and its item's score move together,
+    // checked from both sides – the review's change must move the score by exactly what it is worth (moved), and the score moves only
+    // with the one review named in `last` (rateMove)
+    bookReviews: {
+      read: function (c, id, d) {
+        if (d === undefined) return is(c, ANY) && isMe(c, String(id).split('~')[0]);   // "have I reviewed this yet?" before it exists
+        return (is(c, ANY) && d.hidden === false && seesNames(c)) || mine(c, d.personId) || librarian(c) || may(c, 'people');
+      },
+      // a query must itself ask only for what the reader may see (hidden == false, or their own), as in Firestore
+      list: function (c, filters) {
+        var has = function (k, v) { return filters.some(function (f) { return f[0] === k && f[1] === '==' && (v === undefined || f[2] === v); }); };
+        return librarian(c) || may(c, 'people') || (has('hidden', false) && is(c, ANY) && seesNames(c))
+          || filters.some(function (f) { return f[0] === 'personId' && f[1] === '==' && mine(c, f[2]); });
+      },
+      write: function (c, op, id, b, a, after) {
+        var ts = function (v) { return !!v && v.__serverTs === true; };
+        if (op === 'create') return is(c, ANY) && isMe(c, a.personId) && okReview(id, a) && a.hidden === false
+          && ['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'].every(function (k) { return !(k in a); }) && ts(a.at)
+          && okWriter(a.personId, a.name) && !docs['books/' + a.bookId].removed && reviewMoved(a.bookId, null, a, after);
+        if (op === 'delete') return (mine(c, b.personId) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId)))
+          && (!after['books/' + b.bookId] || reviewMoved(b.bookId, b, null, after));
+        if (mine(c, b.personId) && okReview(id, a) && onlyChanges(b, a, ['stars', 'text', 'name', 'notice', 'at', 'former']) && !('former' in a)
+          && ts(a.at) && okWriter(b.personId, a.name) && reviewMoved(b.bookId, b, a, after)) return true;
+        if (librarian(c) && onlyChanges(b, a, ['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy']) && typeof a.hidden === 'boolean'
+          && (a.hidden ? isMe(c, a.hiddenBy || '') && ts(a.hiddenAt) && typeof (a.hiddenWhy || '') === 'string' && (a.hiddenWhy || '').length <= 200
+            : ['hiddenBy', 'hiddenAt', 'hiddenWhy'].every(function (k) { return !(k in a); }))
+          && reviewMoved(b.bookId, b, a, after)) return true;
+        return may(c, 'people') && goneOrLeft(b.personId) && onlyChanges(b, a, ['name', 'former']) && a.name === '' && a.former === true;
+      } },
+    libraryStats: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return false;
+        if (id === 'borrows') return librarian(c) && onlyKeys(a, ['n', 'since', 'updatedAt']) && isMap(a.n || {})
+          && typeof (a.since || '') === 'string' && (a.since || '').length <= 10 && typeof (a.updatedAt || '') === 'string' && (a.updatedAt || '').length <= 40;
+        if (id !== 'ratings' || !is(c, ANY) || !onlyKeys(a, ['b', 'last', 'at']) || typeof a.last !== 'string' || !(a.at && a.at.__serverTs) || !isMap(a.b)) return false;
+        var r0 = docs['bookReviews/' + a.last] || null, r1 = after['bookReviews/' + a.last] || null;
+        if (!r0 && !r1) return false;
+        var bid = (r1 || r0).bookId, prev = (b || {}).b || {}, next = a.b, p = prev[bid] || {}, n = next[bid] || {};
+        return JSON.stringify(r0) !== JSON.stringify(r1) && onlyChanges(prev, next, [bid]) && onlyKeys(n, ['s', 'c'])
+          && (n.s || 0) === (p.s || 0) + rVal(r1) - rVal(r0) && (n.c || 0) === (p.c || 0) + rOne(r1) - rOne(r0) && (n.c || 0) >= 0 && (n.s || 0) >= 0;
+      } },
     partnerInfo: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'settings') || rector(c)) && (op === 'delete' || (id === 'requirements' && onlyKeys(a, ['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.link || '') === 'string' && (a.link || '').length <= 500 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // Sign-in codes and PINs (firestore.rules: invites, roles, pinLogins). Reading an invite needs only a sign-in (by its code;
@@ -994,14 +1056,17 @@
   function DocRef(path) { this.path = path; this.id = lastId(path); }
   DocRef.prototype.get = function (opts) {
     var p = this.path; F.sources.push((opts && opts.source) || 'default');
-    return new Promise(function (res, rej) { setTimeout(function () { canRead(p, docs[p]) ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
+    var who = currentUser;
+    return new Promise(function (res, rej) { setTimeout(function () { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
   };
   DocRef.prototype.set = function (data, opts) { return apply([opts && opts.merge ? { path: this.path, merge: data } : { path: this.path, data: data }]); };
   /** set(…, { merge: true }): maps are merged box by box, everything else is replaced (as in Firestore). */
   function mergeIn(was, add) {
     Object.keys(add).forEach(function (k) {
-      var v = add[k], map = v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs && !v.__delete;
-      if (v && v.__delete) delete was[k]; else was[k] = map ? mergeIn(was[k] && typeof was[k] === 'object' && !Array.isArray(was[k]) ? was[k] : {}, v) : v;
+      var v = add[k], map = v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs && !v.__delete && v.__inc === undefined;
+      if (v && v.__delete) delete was[k];
+      else if (v && v.__inc !== undefined) was[k] = (typeof was[k] === 'number' ? was[k] : 0) + v.__inc;   // FieldValue.increment: added by the database
+      else was[k] = map ? mergeIn(was[k] && typeof was[k] === 'object' && !Array.isArray(was[k]) ? was[k] : {}, v) : v;
     });
     return was;
   }
@@ -1063,23 +1128,33 @@
     return function () { l.off = true; }; }
   function apply(ops) {
     F.pending++;
+    var who = currentUser;   // checked as whoever sent it, even if someone else is signed in by the time it arrives (two people at once)
     return new Promise(function (res, rej) {
       setTimeout(function () {
         setTimeout(function () { F.pending--; }, 0);
-        ops.forEach(function (o) { if (o.merge) o.data = mergeIn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.merge); });   // merged with the record as it is when it is saved
-        var afterDocs = JSON.parse(JSON.stringify(docs));
-        ops.forEach(function (o) { if (o.data) afterDocs[o.path] = JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); else delete afterDocs[o.path]; });
-        for (var i = 0; i < ops.length; i++) {
-          var o = ops[i], before = docs[o.path], after = o.data ? JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })) : null;
-          var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
-          if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
-          if (!canWrite(op, o.path, before, after, afterDocs)) return rej(denied(op + ' ' + o.path));
-        }
-        ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; }))); else delete docs[o.path]; });
+        var now = currentUser, refused = null;
+        currentUser = who;
+        try { refused = applyNow(ops); } finally { currentUser = now; }
+        if (refused) return rej(refused);
         res();
         listeners.forEach(function (l) { if (!l.off && !l.dead) deliver(l); });
       }, 0);
     });
+  }
+  /** Checks every write against the rules, then saves them all – or none (returns the refusal). */
+  function applyNow(ops) {
+    var keep = function (x) { return JSON.parse(JSON.stringify(x, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); };
+    ops.forEach(function (o) { if (o.merge) o.data = mergeIn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.merge); });   // merged with the record as it is when it is saved
+    var afterDocs = JSON.parse(JSON.stringify(docs));
+    ops.forEach(function (o) { if (o.data) afterDocs[o.path] = keep(o.data); else delete afterDocs[o.path]; });
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i], before = docs[o.path], after = o.data ? keep(o.data) : null;
+      var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
+      if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
+      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path);
+    }
+    ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(keep(o.data)); else delete docs[o.path]; });
+    return null;
   }
 
   /* ---------- the firebase global (compat API, only what Church & Trellis uses) ---------- */
@@ -1087,7 +1162,8 @@
     runTransaction: function (fn) {
       var ops = [], tx = {
         get: function (ref) { return ref.get(); },
-        set: function (ref, data) { ops.push({ path: ref.path, data: data }); },
+        set: function (ref, data, opts) { ops.push(opts && opts.merge ? { path: ref.path, merge: data } : { path: ref.path, data: data }); },
+        delete: function (ref) { ops.push({ path: ref.path, data: null }); },
         update: function (ref, fields) {
           var before = docs[ref.path];
           if (!before) throw denied('transaction update ' + ref.path);
@@ -1104,7 +1180,12 @@
     batch: function () { var ops = []; return { set: function (ref, data, opts) { if (opts && opts.merge) ops.push({ path: ref.path, merge: data }); else ops.push({ path: ref.path, data: data }); }, delete: function (ref) { ops.push({ path: ref.path, data: null }); },
       // an update is laid on the record as it is when the batch is saved (as in Firestore), not when it was added
       update: function (ref, fields) { ops.push({ path: ref.path, fields: fields }); },
-      commit: function () { return apply(ops.map(function (o) { return o.merge ? o : o.fields ? { path: o.path, data: Object.assign(JSON.parse(JSON.stringify(docs[o.path] || {})), o.fields) } : o; })); } }; } };
+      commit: function () { return apply(ops.map(function (o) { return o.merge ? o : o.fields ? { path: o.path, data: fieldsOn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.fields) } : o; })); } }; } };
+  /** An update's fields laid on a record: FieldValue.delete() takes a field away, increment() adds (top-level fields, as Store uses them). */
+  function fieldsOn(was, fields) {
+    Object.keys(fields).forEach(function (k) { var v = fields[k]; if (v && v.__delete) delete was[k]; else if (v && v.__inc !== undefined) was[k] = (typeof was[k] === 'number' ? was[k] : 0) + v.__inc; else was[k] = v; });
+    return was;
+  }
   function notifyAuth() { authCbs.forEach(function (cb) { setTimeout(function () { cb(currentUser); }, 0); }); }
   var auth = {
     get currentUser() { if (currentUser && !currentUser.getIdToken) currentUser.getIdToken = function () { return Promise.resolve(''); }; return currentUser; },
@@ -1149,7 +1230,7 @@
   F.anonCount = 0; F.accounts = {};
   function GoogleAuthProvider() {} GoogleAuthProvider.prototype.setCustomParameters = function () {};
   GoogleAuthProvider.credential = function (idToken) { return { providerId: 'google.com', idToken: idToken }; };
-  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
+  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, increment: function (n) { return { __inc: n }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
   var authFn = function () { return auth; }; authFn.GoogleAuthProvider = GoogleAuthProvider;
   authFn.EmailAuthProvider = { credential: function (email, password) { return { providerId: 'password', email: email, password: password }; } };
   window.firebase = { apps: [], initializeApp: function (c) { this.apps.push(c); return {}; }, auth: authFn, firestore: firestoreFn };

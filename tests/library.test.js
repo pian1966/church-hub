@@ -241,5 +241,52 @@ console.log('The Library checks note');
   ok(withIgnore.duplicateCount === 0 && withIgnore.authorCount === 0, 'what a librarian dismissed is not counted');
 }
 
+console.log('Reviews, scores and times borrowed:');
+{
+  ok(L.reviewId('p14', 'b1') === 'p14~b1', 'one review per person per item: its id');
+  ok(L.reviewName({ firstName: 'Timothy', preferredName: 'Tim', lastName: 'Jacobs' }) === 'Tim Jacobs' && L.reviewName({ firstName: 'Clare', lastName: 'Jacobs' }) === 'Clare Jacobs' && L.reviewName({ firstName: 'Cher' }) === 'Cher', 'the name a review is posted under, as the rules read it');
+  const r = L.review({ bookId: 'b1', personId: 'p14', name: 'Tim Jacobs', stars: 7, text: '  Loved it.\r\n\r\n\r\n\r\nRead it twice.  ', junk: 1 });
+  ok(r.stars === 5 && r.text === 'Loved it.\n\nRead it twice.' && r.agreed === true && r.notice === L.NOTICE && r.junk === undefined && r.name === 'Tim Jacobs', 'a review is tidied: stars clamped to 5, the words trimmed');
+  ok(L.review({ stars: 0 }).stars === 1 && L.review({ stars: -3 }).stars === 1 && L.review({ stars: '4' }).stars === 4 && L.review({ stars: 2.6 }).stars === 3, '…and to 1, whole stars only');
+  ok(L.review({ text: 'x'.repeat(1500) }).text.length === 1000, 'the words are cut at 1,000 characters');
+  ok(L.reviewOk({ stars: 4, text: 'Good' }) && !L.reviewOk({ stars: 4, text: ' a ' }) && !L.reviewOk({ stars: 0, text: 'Good' }) && !L.reviewOk({ stars: 4, text: '' }), 'stars and at least two characters of comment are needed');
+  const on = s => ({ stars: s, hidden: false }), off = s => ({ stars: s, hidden: true });
+  const mv = (a, b) => { const m = L.rateMove(a, b); return m.s + ',' + m.c; };
+  ok(mv(null, on(4)) === '4,1' && mv(null, off(4)) === '0,0' && mv(null, null) === '0,0', 'rateMove from nothing: a counting review adds its stars and one; a hidden one adds nothing');
+  ok(mv(on(3), on(5)) === '2,0' && mv(on(5), on(5)) === '0,0' && mv(on(3), off(3)) === '-3,-1' && mv(on(4), null) === '-4,-1', 'rateMove from a counting review: changed stars, the same, hidden, deleted');
+  ok(mv(off(3), on(3)) === '3,1' && mv(off(3), off(5)) === '0,0' && mv(off(3), null) === '0,0', 'rateMove from a hidden review: shown again, edited while hidden, deleted');
+  const stats = { b: { b1: { s: 5, c: 1 }, b2: { s: 92, c: 20 }, b3: { s: 11, c: 3 } } };
+  ok(L.rating(stats, 'b2').avg === 4.6 && L.rating(stats, 'b2').count === 20 && L.rating(stats, 'b3').avg === 3.7 && L.rating(stats, 'zz').count === 0 && L.rating(null, 'b1').avg === 0, 'the average to one decimal and how many; nothing for an unrated item');
+  const order = ['b1', 'b2', 'b3', 'zz'].sort((a, b) => L.rateScore(stats, b) - L.rateScore(stats, a));
+  ok(order.join() === 'b2,b1,b3,zz' && L.rateScore(stats, 'b1') < L.rateScore(stats, 'b2') && L.rateScore(stats, 'zz') === -1, 'Highest rated: a lone 5 star ranks below twenty ratings averaging 4.6; unrated last');
+  ok(L.borrowed({ n: { b1: 4 } }, 'b1') === 4 && L.borrowed({ n: {} }, 'b1') === 0 && L.borrowed(null, 'b1') === 0, 'times borrowed, 0 when never');
+  const ls = [{ id: 'l1', bookId: 'b1', out: '2026-03-02', back: '2026-03-20' }, { id: 'l2', bookId: 'b1', out: '2026-05-01', back: '', status: 'approved' },
+    { id: 'l3', bookId: 'b1', out: '2026-06-01', back: '', status: 'pending' }, { id: 'l4', bookId: 'b2', out: '2026-02-10', back: '2026-02-10', status: 'rejected' },
+    { id: 'l5', bookId: 'b2', out: '2026-07-01', back: '2026-08-01', lost: true }, { id: 'l6', bookId: 'b3', out: '2026-07-04', back: '' }];
+  ok(L.leftShelf(ls[0]) && L.leftShelf(ls[1]) && !L.leftShelf(ls[2]) && !L.leftShelf(ls[3]) && L.leftShelf(ls[4]), 'a loan left the shelf unless it is a request waiting or turned down');
+  const fix = L.borrowFix({ b1: 1, b3: 9 }, ls);
+  ok(JSON.stringify(fix) === '{"b1":2,"b2":1}', 'borrowFix raises counts lower than the loans on record, never lowers one, and ignores waiting and turned-down requests');
+  ok(JSON.stringify(L.borrowFix(Object.assign({ b3: 9 }, fix), ls)) === '{}' && JSON.stringify(L.borrowFix({}, [])) === '{}', '…and has nothing to do when run again');
+  ok(L.borrowSince(ls) === '2026-03-02' && L.borrowSince([]) === '', 'counting starts from the oldest loan on record that left the shelf');
+  const adult = { firstName: 'Ann', lastName: 'Made-up', familyRole: 'adult', active: true };
+  ok(L.mayReview(adult, '2026-12-09') && !L.mayReview(Object.assign({}, adult, { familyRole: 'child' }), '2026-12-09') && !L.mayReview(Object.assign({}, adult, { active: false }), '2026-12-09') && !L.mayReview(null), 'an adult may review; a child’s record and someone marked as left may not');
+  ok(!L.mayReview(Object.assign({}, adult, { birthDate: '2008-12-10' }), '2026-12-09') && L.mayReview(Object.assign({}, adult, { birthDate: '2008-12-09' }), '2026-12-09') && L.mayReview(Object.assign({}, adult, { birthDate: '' }), '2026-12-09'), '…nor anyone whose birth date says under 18 (18 on the day is fine)');
+  const h = L.history(ls, 'b1');
+  ok(h.map(x => x.id).join() === 'l2,l1' && h[0].state === 'out' && h[1].state === 'back' && h[1].back === '2026-03-20', 'borrowing history: newest first, out now or back, without requests');
+  ok(L.history(ls, 'b2').map(x => x.state).join() === 'lost' && L.history([{ id: 'v', bookId: 'b9', out: '2026-01-01', back: '', name: 'Jane', visitor: true }], 'b9')[0].visitor === true, '…lost items and visitors marked');
+  const hid = [{ id: 'a', hidden: true, hiddenAt: '2026-09-09 10:00' }, { id: 'b', hidden: true, hiddenAt: '2026-09-10 10:00' }, { id: 'c', hidden: false }, { id: 'd', hidden: true, hiddenAt: '2026-01-01 08:00' }];
+  ok(L.hiddenOld(hid, '2026-12-09').map(x => x.id).join() === 'a,d' && L.HIDE_DAYS === 90, 'reviews hidden for more than 90 days are the ones to delete');
+  ok(L.newestFirst([{ id: 'a', at: '2026-01-01 10:00' }, { id: 'b', at: '2026-03-01 10:00' }]).map(x => x.id).join() === 'b,a', 'reviews newest first');
+  // Combining two records of one book: the one with reviews is kept (reviews can't move), and the times borrowed are added
+  const rich = L.book({ id: 'm1', title: 'Knowing God', author: 'J. I. Packer', cat: 'Theology', isbn: '9780340863541', shelf: 'A1' });
+  const rated = L.book({ id: 'm2', title: 'Knowing God' });
+  const st = { ratings: { b: { m2: { s: 9, c: 2 } } }, borrows: { n: { m1: 3, m2: 4 } } };
+  const mm = L.merge(rich, rated, [], '2026-12-09', st);
+  ok(mm.keep.id === 'm2' && mm.keep.isbn === '9780340863541' && JSON.stringify(mm.counts) === '{"m2":7}' && mm.reviewsHidden === 0, 'merge keeps the rated record (filled in from the other) and adds the counts');
+  const both = L.merge(rich, rated, [], '2026-12-09', { ratings: { b: { m1: { s: 4, c: 1 }, m2: { s: 9, c: 2 } } }, borrows: { n: { m1: 3 } } });
+  ok(both.keep.id === 'm1' && both.reviewsHidden === 2 && JSON.stringify(both.counts) === '{}', 'both rated: the one with more details is kept, and the reviews that will no longer show are counted');
+  ok(L.merge(rich, rated, [], '2026-12-09').keep.id === 'm1' && JSON.stringify(L.merge(rich, rated, [], '2026-12-09').counts) === '{}', 'without the scores it works as before');
+}
+
 if (fails) { console.log('\n' + fails + ' library test(s) FAILED'); process.exit(1); }
 console.log('\nAll library tests passed');

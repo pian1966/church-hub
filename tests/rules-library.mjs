@@ -1,0 +1,241 @@
+/*
+ * Church & Trellis – the Library's reviews (stars with a comment) and scores: who may post, edit, hide, take the name off and delete,
+ * and that a review and its item's score always move together (docs/architecture/handover/library-ratings-design.md, section 9).
+ * One list of checks, run twice so firestore.rules and its copy can't drift apart:
+ *   tests/rules.test.mjs             against Google's Firestore emulator (the real rules; on GitHub)
+ *   tests/rules-library.test.js      against tests/fake-firebase.js (the copy the browser test uses; a quick test)
+ *
+ * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules,
+ *      peek(path) → the record as stored (or null), at() the server's time, inc(n) the database's own adding, del() a field taken away,
+ *      as: { admin }, nobody (optional: a database for someone not signed in) }. Made-up people only.
+ */
+export default async function (x) {
+  const { t, can, cannot, user, seed, peek, at, inc, del } = x, admin = x.as.admin;
+  const NAMES = { p70: 'Ann Reader', p71: 'Ben Other', p72: 'Kid Child', p73: 'Lee Left', p74: 'Sam Visitor', p75: 'Cat Couple', p76: 'Dan Couple',
+    p77: 'Lyn Librarian', p78: 'Pat Pastor', p79: 'Pip Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second' };
+  const person = (pid, cat, more) => { const [first, last] = NAMES[pid].split(' '); return Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more); };
+  const church = { churchName: 'Test church', librarianIds: ['p77'], attendeeCan: ['names', 'write'] };
+  await seed({
+    'settings/church': church,
+    'people/p70': person('p70'), 'people/p71': person('p71'), 'people/p72': person('p72', 'Church Partner', { familyRole: 'child' }),
+    'people/p73': person('p73', 'Former member', { active: false }), 'people/p74': person('p74', 'Attender'),
+    'people/p75': person('p75'), 'people/p76': person('p76'), 'people/p77': person('p77'), 'people/p78': person('p78', 'Staff'), 'people/p79': person('p79', 'Staff'),
+    'people/p80': person('p80', 'Attender'), 'people/p81': person('p81', 'Attender'), 'people/p82': person('p82', 'Attender'), 'people/p83': person('p83', 'Attender'),
+    'people/p84': person('p84', 'Church Partner', { preferredName: '' }),
+    'roles/reader@example.com': { role: 'member', personId: 'p70' }, 'roles/other@example.com': { role: 'member', personId: 'p71' },
+    'roles/kid@example.com': { role: 'member', personId: 'p72' }, 'roles/left@example.com': { role: 'member', personId: 'p73' },
+    'roles/att@example.com': { role: 'member', personId: 'p74' }, 'roles/couple7@example.com': { role: 'member', personId: 'p75', also: ['p76'] },
+    'roles/lib@example.com': { role: 'member', personId: 'p77' }, 'roles/pastor7@example.com': { role: 'pastor', personId: 'p78' },
+    'roles/pastorp@example.com': { role: 'pastor', personId: 'p79', can: ['people'] },
+    'roles/four7@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p83'] },   // four attendees on one sign-in: the most look-ups
+    'roles/zoe@example.com': { role: 'member', personId: 'p84' },
+    'books/bk1': { title: 'Knowing God', copies: 1, out: 0 }, 'books/bk2': { title: 'Mere Christianity', copies: 1, out: 0 },
+    'books/bk3': { title: 'The Cost of Discipleship', copies: 1, out: 0 }, 'books/bkOld': { title: 'An old one', copies: 1, out: 0, removed: '2026-01-05', why: 'Withdrawn' }
+  });
+  const reader = user('reader@example.com'), other = user('other@example.com'), kid = user('kid@example.com'), left = user('left@example.com'), att = user('att@example.com'),
+    couple = user('couple7@example.com'), lib = user('lib@example.com'), pastor = user('pastor7@example.com'), pastorPeople = user('pastorp@example.com'),
+    four = user('four7@example.com'), zoe = user('zoe@example.com'), stranger = user('stranger7@example.com');
+  const rid = (pid, bid) => pid + '~' + bid;
+  const R = (pid, bid, stars, more) => Object.assign({ bookId: bid, personId: pid, name: NAMES[pid], stars, text: 'A good read', agreed: true, notice: 1, at: at(), hidden: false }, more);
+  const move = (bid, s, c, last, more) => Object.assign({ b: { [bid]: { s: inc(s), c: inc(c) } }, last, at: at() }, more);
+  // One write of several records, as the app sends a review and its score: [['set', path, data], ['merge', path, data], ['update', path, fields], ['delete', path]]
+  const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const ref = db.doc(p); if (k === 'set') b.set(ref, d); else if (k === 'merge') b.set(ref, d, { merge: true }); else if (k === 'update') b.update(ref, d); else b.delete(ref); }); return b.commit(); };
+  const post = (db, pid, bid, stars, more) => write(db, [['set', 'bookReviews/' + rid(pid, bid), R(pid, bid, stars, more)], ['merge', 'libraryStats/ratings', move(bid, stars, 1, rid(pid, bid))]]);
+  const score = async bid => { const r = await peek('libraryStats/ratings'), x = ((r || {}).b || {})[bid] || {}; return (x.s || 0) + ',' + (x.c || 0); };
+  const same = async (bid, want, what) => { const got = await score(bid); if (got !== want) throw new Error('the score of ' + bid + ' is ' + got + ', not ' + want + (what ? ' (' + what + ')' : '')); };
+  const reviews = (db, bid) => db.collection('bookReviews').where('bookId', '==', bid);
+
+  await t('library reviews: a member posts with the matching score move; without it, a wrong amount, or another item touched: refused', async () => {
+    const r = R('p70', 'bk1', 3), path = 'bookReviews/' + rid('p70', 'bk1');
+    await cannot(write(reader, [['set', path, r]]));                                                        // no score move
+    await cannot(write(reader, [['set', path, r], ['merge', 'libraryStats/ratings', move('bk1', 5, 1, rid('p70', 'bk1'))]]));   // the wrong stars
+    await cannot(write(reader, [['set', path, r], ['merge', 'libraryStats/ratings', move('bk1', 3, 2, rid('p70', 'bk1'))]]));   // the wrong count
+    await cannot(write(reader, [['set', path, r], ['merge', 'libraryStats/ratings', { b: { bk1: { s: inc(3), c: inc(1) }, bk2: { s: inc(1), c: inc(0) } }, last: rid('p70', 'bk1'), at: at() }]]));   // another item's score
+    await cannot(write(reader, [['set', path, r], ['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 2)],   // two items in one write
+      ['merge', 'libraryStats/ratings', { b: { bk1: { s: inc(3), c: inc(1) }, bk2: { s: inc(2), c: inc(1) } }, last: rid('p70', 'bk1'), at: at() }]]));
+    await can(post(reader, 'p70', 'bk1', 3));
+    await same('bk1', '3,1');
+  });
+
+  await t('library scores: never on their own – no review change, a review that doesn’t change or doesn’t exist, or not the server’s time', async () => {
+    await cannot(write(reader, [['merge', 'libraryStats/ratings', move('bk1', 1, 0, rid('p70', 'bk1'))]]));     // the named review doesn't change
+    await cannot(write(reader, [['merge', 'libraryStats/ratings', move('bk1', 0, 0, rid('p70', 'bk1'))]]));
+    await cannot(write(reader, [['merge', 'libraryStats/ratings', move('bk2', 4, 1, rid('p71', 'bk2'))]]));     // a review that doesn't exist
+    await cannot(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 4)], ['merge', 'libraryStats/ratings', move('bk2', 4, 1, rid('p70', 'bk1'))]]));   // names another review
+    await cannot(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 4)], ['merge', 'libraryStats/ratings', move('bk2', 4, 1, rid('p70', 'bk2'), { at: '2026-01-01' })]]));
+    await cannot(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 4, { at: '2026-01-01' })], ['merge', 'libraryStats/ratings', move('bk2', 4, 1, rid('p70', 'bk2'))]]));   // a back-dated review
+    await same('bk1', '3,1'); await same('bk2', '0,0');
+  });
+
+  await t('library reviews: posting a first review – looking for one’s own before it exists is allowed, someone else’s is not', async () => {
+    await can(reader.doc('bookReviews/' + rid('p70', 'bk2')).get());
+    await cannot(reader.doc('bookReviews/' + rid('p71', 'bk2')).get());
+    await cannot(stranger.doc('bookReviews/' + rid('p70', 'bk2')).get());
+  });
+
+  await t('library reviews: refused as someone else, under another name, for a child, someone who has left, a removed or missing item, bad stars or words, no agreement, hidden, extra fields, a wrong id', async () => {
+    const bad = (db, pid, bid, stars, more, path) => write(db, [['set', path || 'bookReviews/' + rid(pid, bid), R(pid, bid, stars, more)], ['merge', 'libraryStats/ratings', move(bid, stars, 1, path ? path.split('/')[1] : rid(pid, bid))]]);
+    await cannot(bad(reader, 'p71', 'bk2', 4));                                    // as someone else
+    await cannot(bad(reader, 'p70', 'bk2', 4, { name: 'Annie Reader' }));          // a name not on their record
+    await cannot(bad(kid, 'p72', 'bk2', 4));                                        // a child's record
+    await cannot(bad(left, 'p73', 'bk2', 4));                                       // marked as left
+    await cannot(bad(reader, 'p70', 'bkOld', 4));                                   // taken out of the library
+    await cannot(bad(reader, 'p70', 'bkNone', 4));                                  // no such item
+    await cannot(bad(reader, 'p70', 'bk2', 0)); await cannot(bad(reader, 'p70', 'bk2', 6)); await cannot(bad(reader, 'p70', 'bk2', 3.5));
+    await cannot(bad(reader, 'p70', 'bk2', 4, { text: '' })); await cannot(bad(reader, 'p70', 'bk2', 4, { text: 'x' })); await cannot(bad(reader, 'p70', 'bk2', 4, { text: 'x'.repeat(1001) }));
+    await cannot(bad(reader, 'p70', 'bk2', 4, { agreed: false })); await cannot(bad(reader, 'p70', 'bk2', 4, { notice: 'one' }));
+    await cannot(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 4, { hidden: true })], ['merge', 'libraryStats/ratings', move('bk2', 0, 0, rid('p70', 'bk2'))]]));
+    await cannot(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk2'), R('p70', 'bk2', 4, { hidden: true })]]));
+    await cannot(bad(reader, 'p70', 'bk2', 4, { junk: 1 }));
+    await cannot(bad(reader, 'p70', 'bk2', 4, {}, 'bookReviews/p70-bk2'));          // not personId~bookId
+    await cannot(bad(reader, 'p70', 'bk2', 4, { name: '', former: true }));        // nobody posts as "a former member"…
+    await cannot(bad(reader, 'p70', 'bk2', 4, { name: '' }));                       // …or without a name
+    await same('bk2', '0,0');
+    await can(write(reader, [['set', 'bookReviews/p70~bk2', R('p70', 'bk2', 1, { text: 'Ok' })], ['merge', 'libraryStats/ratings', move('bk2', 1, 1, 'p70~bk2')]]));   // two characters are enough
+    await can(write(reader, [['delete', 'bookReviews/p70~bk2'], ['merge', 'libraryStats/ratings', move('bk2', -1, -1, 'p70~bk2')]]));
+    await same('bk2', '0,0');
+  });
+
+  await t('library reviews: a couple on one sign-in each post their own (two writes); both in one write is refused', async () => {
+    await can(post(couple, 'p75', 'bk2', 5)); await can(post(couple, 'p76', 'bk2', 3));
+    await same('bk2', '8,2');
+    await cannot(write(couple, [['set', 'bookReviews/' + rid('p75', 'bk3'), R('p75', 'bk3', 4)], ['set', 'bookReviews/' + rid('p76', 'bk3'), R('p76', 'bk3', 2)],
+      ['merge', 'libraryStats/ratings', move('bk3', 6, 2, rid('p75', 'bk3'))]]));
+    await same('bk3', '0,0');
+  });
+
+  await t('library reviews: editing – 3 stars to 5 moves the sum by 2 and the count by 0; words only move nothing; the writer can’t hide their own', async () => {
+    const path = 'bookReviews/' + rid('p70', 'bk1');
+    await cannot(write(reader, [['set', path, R('p70', 'bk1', 5)]]));                                                    // stars changed, score not
+    await cannot(write(reader, [['set', path, R('p70', 'bk1', 5)], ['merge', 'libraryStats/ratings', move('bk1', 2, 1, rid('p70', 'bk1'))]]));
+    await can(write(reader, [['set', path, R('p70', 'bk1', 5)], ['merge', 'libraryStats/ratings', move('bk1', 2, 0, rid('p70', 'bk1'))]]));
+    await same('bk1', '5,1');
+    await can(write(reader, [['set', path, R('p70', 'bk1', 5, { text: 'Even better the second time' })]]));                // words only
+    await same('bk1', '5,1');
+    await cannot(write(reader, [['set', path, R('p70', 'bk1', 5, { hidden: true, hiddenBy: 'p70', hiddenAt: at() })], ['merge', 'libraryStats/ratings', move('bk1', -5, -1, rid('p70', 'bk1'))]]));
+    await cannot(write(reader, [['set', path, R('p70', 'bk1', 5, { personId: 'p71' })]]));
+    await cannot(write(reader, [['set', path, R('p70', 'bk1', 5, { bookId: 'bk2' })]]));
+    await cannot(write(other, [['set', path, R('p70', 'bk1', 1)], ['merge', 'libraryStats/ratings', move('bk1', -4, 0, rid('p70', 'bk1'))]]));   // someone else
+  });
+
+  await t('library reviews: hiding moves -stars, -1 and showing again +stars, +1; only librarians, and only that', async () => {
+    const path = 'bookReviews/' + rid('p70', 'bk1'), last = rid('p70', 'bk1');
+    const hide = (db, by, s, c) => write(db, [['update', path, { hidden: true, hiddenBy: by, hiddenAt: at(), hiddenWhy: 'Off the subject' }], ['merge', 'libraryStats/ratings', move('bk1', s, c, last)]]);
+    for (const [db, by] of [[reader, 'p70'], [other, 'p71'], [pastor, 'p78']]) await cannot(hide(db, by, -5, -1));   // the writer, a member, a Pastor who is not a librarian
+    await cannot(hide(lib, 'p77', 0, 0));                                                                           // without the score move
+    await cannot(hide(lib, 'p70', -5, -1));                                                                         // in someone else's name
+    await can(hide(lib, 'p77', -5, -1));
+    await same('bk1', '0,0');
+    await can(write(lib, [['update', path, { hiddenAt: at(), hiddenWhy: 'Still off the subject' }]]));            // hiding twice moves nothing
+    await cannot(write(lib, [['update', path, { hiddenAt: at() }], ['merge', 'libraryStats/ratings', move('bk1', -5, -1, last)]]));
+    await cannot(write(lib, [['update', path, { stars: 1 }]])); await cannot(write(lib, [['update', path, { text: 'Rubbish' }]])); await cannot(write(lib, [['update', path, { name: 'Someone' }]]));
+    // The writer edits a hidden review: it stays hidden and moves nothing
+    const kept = await peek(path);
+    await can(write(reader, [['set', path, Object.assign({}, kept, { stars: 2, text: 'Changed my mind', at: at() })]]));
+    await same('bk1', '0,0');
+    await cannot(write(reader, [['update', path, { hidden: false, hiddenBy: del(), hiddenAt: del(), hiddenWhy: del() }], ['merge', 'libraryStats/ratings', move('bk1', 2, 1, last)]]));   // not un-hidden by the writer
+    const show = db => write(db, [['update', path, { hidden: false, hiddenBy: del(), hiddenAt: del(), hiddenWhy: del() }], ['merge', 'libraryStats/ratings', move('bk1', 2, 1, last)]]);
+    await cannot(show(other)); await cannot(show(pastor));
+    await cannot(write(lib, [['update', path, { hidden: false }], ['merge', 'libraryStats/ratings', move('bk1', 2, 1, last)]]));   // the hidden marks must go
+    await can(show(lib));
+    await same('bk1', '2,1');
+  });
+
+  await t('library reviews: deleting – by the writer or a librarian with the score move; whoever may edit people once the writer has left; never anyone else', async () => {
+    const path = 'bookReviews/' + rid('p70', 'bk1'), gone = (db, p, s, c) => write(db, [['delete', p], ['merge', 'libraryStats/ratings', move('bk1', s, c, p.split('/')[1])]]);
+    await cannot(gone(other, path, -2, -1)); await cannot(gone(pastor, path, -2, -1)); await cannot(gone(pastorPeople, path, -2, -1));   // the writer is active
+    await cannot(write(reader, [['delete', path]]));                                                                 // without the score move
+    await can(gone(reader, path, -2, -1));
+    await same('bk1', '0,0');
+    const theirs = 'bookReviews/' + rid('p71', 'bk1');
+    await can(post(other, 'p71', 'bk1', 4)); await can(gone(lib, theirs, -4, -1));                                   // a librarian
+    await can(post(other, 'p71', 'bk1', 4));
+    await can(write(lib, [['update', theirs, { hidden: true, hiddenBy: 'p77', hiddenAt: at() }], ['merge', 'libraryStats/ratings', move('bk1', -4, -1, rid('p71', 'bk1'))]]));
+    await can(write(lib, [['delete', theirs]]));                                                                    // a hidden review: nothing to move
+    await same('bk1', '0,0');
+    await can(post(other, 'p71', 'bk1', 4));
+    await seed({ 'people/p71': person('p71', 'Former member', { active: false }) });                                // Ben has left
+    await cannot(gone(pastor, theirs, -4, -1)); await cannot(gone(reader, theirs, -4, -1));
+    await cannot(write(pastorPeople, [['delete', theirs]]));
+    await can(gone(pastorPeople, theirs, -4, -1));
+    await same('bk1', '0,0');
+    await seed({ 'people/p71': person('p71') });
+  });
+
+  await t('library reviews: the name comes off once the writer has left – by whoever may edit people, nothing else changed, and the score stays', async () => {
+    const path = 'bookReviews/' + rid('p75', 'bk2');
+    await cannot(write(admin, [['update', path, { name: '', former: true }]]));                                    // Cat is still active
+    await seed({ 'people/p75': person('p75', 'Former member', { active: false }) });
+    await cannot(write(lib, [['update', path, { name: '', former: true }]])); await cannot(write(other, [['update', path, { name: '', former: true }]])); await cannot(write(pastor, [['update', path, { name: '', former: true }]]));
+    await cannot(write(admin, [['update', path, { name: '', former: true, stars: 1 }], ['merge', 'libraryStats/ratings', move('bk2', -4, 0, rid('p75', 'bk2'))]]));
+    await cannot(write(admin, [['update', path, { name: '', former: true, text: 'Changed' }]]));
+    await cannot(write(admin, [['update', path, { name: '', former: true, hidden: true, hiddenBy: 'p01', hiddenAt: at() }], ['merge', 'libraryStats/ratings', move('bk2', -5, -1, rid('p75', 'bk2'))]]));
+    await cannot(write(admin, [['update', path, { former: true }]])); await cannot(write(admin, [['update', path, { name: '' }]]));
+    await can(write(pastorPeople, [['update', path, { name: '', former: true }]]));
+    await same('bk2', '8,2');
+    // Cat comes back: an edit puts her name back, and "a former member" goes – she can't keep it
+    await seed({ 'people/p75': person('p75') });
+    const kept = await peek(path);
+    await cannot(write(couple, [['set', path, Object.assign({}, kept, { text: 'Still love it', at: at() })]]));
+    await cannot(write(couple, [['set', path, Object.assign({}, kept, { text: 'Still love it', name: 'Cat Couple', at: at() })]]));
+    const back = Object.assign({}, kept, { text: 'Still love it', name: 'Cat Couple', at: at() }); delete back.former;
+    await can(write(couple, [['set', path, back]]));
+    await same('bk2', '8,2');
+  });
+
+  await t('library reviews: a librarian deletes an item for good with its reviews in one write, without a score move', async () => {
+    await can(post(reader, 'p70', 'bk3', 4));
+    await cannot(write(lib, [['delete', 'bookReviews/' + rid('p70', 'bk3')]]));                                     // the item is still there
+    await can(write(lib, [['delete', 'books/bk3'], ['delete', 'bookReviews/' + rid('p70', 'bk3')]]));
+  });
+
+  await t('library reviews: two people rating one item at the same moment both land, and the score is right', async () => {
+    await Promise.all([can(post(reader, 'p70', 'bk2', 4)), can(post(zoe, 'p84', 'bk2', 2))]);
+    await same('bk2', '14,4');
+  });
+
+  await t('library reviews: who reads what – members ask for what isn’t hidden; the writer sees their own hidden one; librarians everything; attendees follow the names switch', async () => {
+    await can(write(lib, [['update', 'bookReviews/' + rid('p70', 'bk2'), { hidden: true, hiddenBy: 'p77', hiddenAt: at() }], ['merge', 'libraryStats/ratings', move('bk2', -4, -1, rid('p70', 'bk2'))]]));
+    await can(reviews(other, 'bk2').where('hidden', '==', false).get());
+    await cannot(reviews(other, 'bk2').get());                                                                       // the query must say hidden == false
+    await can(reader.doc('bookReviews/' + rid('p70', 'bk2')).get());                                               // my own hidden review
+    await cannot(other.doc('bookReviews/' + rid('p70', 'bk2')).get()); await cannot(zoe.doc('bookReviews/' + rid('p70', 'bk2')).get());
+    await can(other.doc('bookReviews/' + rid('p84', 'bk2')).get());
+    await can(reviews(lib, 'bk2').get()); await can(lib.collection('bookReviews').get()); await can(lib.collection('bookReviews').where('hidden', '==', true).get());
+    await can(pastorPeople.collection('bookReviews').where('personId', '==', 'p75').get());                         // tidying after someone leaves
+    await cannot(pastor.collection('bookReviews').where('personId', '==', 'p75').get());
+    await can(reader.collection('bookReviews').where('personId', '==', 'p70').get());                               // my own
+    await can(reviews(att, 'bk2').where('hidden', '==', false).get());                                             // names on (the usual)
+    await can(post(att, 'p74', 'bk1', 5));                                                                          // attendees may post
+    await seed({ 'settings/church': Object.assign({}, church, { attendeeCan: ['write'] }) });
+    await cannot(reviews(att, 'bk2').where('hidden', '==', false).get()); await cannot(att.doc('bookReviews/' + rid('p84', 'bk2')).get());
+    await can(att.doc('bookReviews/' + rid('p74', 'bk1')).get());                                                  // their own
+    await can(reviews(other, 'bk2').where('hidden', '==', false).get());                                           // Church Partners still do
+    await seed({ 'settings/church': church });
+    await cannot(stranger.doc('bookReviews/' + rid('p84', 'bk2')).get()); await cannot(reviews(stranger, 'bk2').where('hidden', '==', false).get());
+    if (x.nobody) await cannot(x.nobody.doc('bookReviews/' + rid('p84', 'bk2')).get());
+  });
+
+  await t('library scores: everyone signed in reads them; only librarians write the times borrowed; nobody writes the stars on their own or deletes either', async () => {
+    const lent = { n: { bk1: inc(1) }, updatedAt: '2026-12-09 10:00' };
+    await cannot(write(reader, [['merge', 'libraryStats/borrows', lent]])); await cannot(write(pastor, [['merge', 'libraryStats/borrows', lent]]));
+    await can(write(lib, [['merge', 'libraryStats/borrows', lent]])); await can(write(lib, [['merge', 'libraryStats/borrows', { n: { bk2: 3 }, since: '2026-03-02', updatedAt: '2026-12-09 10:01' }]]));
+    await cannot(write(lib, [['merge', 'libraryStats/borrows', { n: { bk2: 4 }, junk: 1 }]]));
+    await cannot(write(lib, [['merge', 'libraryStats/ratings', move('bk1', 1, 1, rid('p70', 'bk1'))]]));
+    await cannot(write(admin, [['merge', 'libraryStats/ratings', { b: { bk1: { s: 50, c: 10 } }, last: rid('p70', 'bk1'), at: at() }]]));
+    for (const db of [reader, att, lib, pastor]) { await can(db.doc('libraryStats/ratings').get()); await can(db.doc('libraryStats/borrows').get()); }
+    await can(reader.collection('libraryStats').get());
+    await cannot(stranger.doc('libraryStats/ratings').get());
+    await cannot(write(admin, [['delete', 'libraryStats/ratings']])); await cannot(write(lib, [['delete', 'libraryStats/borrows']]));
+    const b = await peek('libraryStats/borrows');
+    if (((b || {}).n || {}).bk1 !== 1 || b.n.bk2 !== 3) throw new Error('the times borrowed are ' + JSON.stringify((b || {}).n));
+  });
+
+  await t('library reviews: the most look-ups – four attendees on one sign-in – stay inside the database’s limits', async () => {
+    await can(post(four, 'p83', 'bk2', 5));
+    await can(reviews(four, 'bk2').where('hidden', '==', false).get());
+    await can(write(four, [['set', 'bookReviews/' + rid('p83', 'bk2'), R('p83', 'bk2', 3)], ['merge', 'libraryStats/ratings', move('bk2', -2, 0, rid('p83', 'bk2'))]]));
+    await can(write(four, [['delete', 'bookReviews/' + rid('p83', 'bk2')], ['merge', 'libraryStats/ratings', move('bk2', -3, -1, rid('p83', 'bk2'))]]));
+    await same('bk2', '10,3');
+  });
+}

@@ -443,10 +443,15 @@ var Library = (function () {
   /** Two items are one book: they become one. The one with more details is kept (a tie: the older one – earlier date acquired, then
    *  the lower id); blanks on it are filled from the other (never anything already there); the copies and the copies out are added
    *  together; the other one's loans move to it; the other is taken out of the library, kept for the reports with the reason
-   *  "Other: Merged into …" and mergedInto. → { keep: item to save, removed: item to save, loans: loans to save, moved: n }. */
-  function merge(a, b, loans, today) {
-    var sa = detailScore(a), sb = detailScore(b), first;
-    if (sa !== sb) first = sa > sb;
+   *  "Other: Merged into …" and mergedInto. stats ({ ratings, borrows }: Store.libraryStats()): an item with reviews is kept before one
+   *  without (reviews can't move – each is written in its writer's name), and the times borrowed are added together.
+   *  → { keep: item to save, removed: item to save, loans: loans to save, moved: n, counts: { keepId: n } for Store.borrowsFix ({} when
+   *  nothing to add), reviewsHidden: how many reviews of the other item will no longer show }. */
+  function merge(a, b, loans, today, stats) {
+    stats = stats || {};
+    var sa = detailScore(a), sb = detailScore(b), first, ra = scoreOf(stats.ratings, a.id).c, rb = scoreOf(stats.ratings, b.id).c;
+    if (!ra !== !rb) first = ra > 0;   // reviews stay with their own item, so keep the one people have rated
+    else if (sa !== sb) first = sa > sb;
     else { var da = a.acquired || '9999', db = b.acquired || '9999'; first = da !== db ? da < db : String(a.id || '') <= String(b.id || ''); }
     var keep = first ? a : b, other = first ? b : a, m = copy(keep);
     ['author', 'cat', 'subcat', 'isbn', 'shelf', 'how', 'from', 'note', 'acquired'].forEach(function (k) {
@@ -461,7 +466,9 @@ var Library = (function () {
     var kept = book(m), gone = removeItem(other, 'Other', 'Merged into ' + kept.title, today);
     gone.mergedInto = kept.id; gone.out = 0;
     var moved = (loans || []).filter(function (l) { return l.bookId === other.id; }).map(function (l) { var x = copy(l); x.bookId = kept.id; x.title = kept.title; return x; });
-    return { keep: kept, removed: gone, loans: moved, moved: moved.length };
+    var n = borrowed(stats.borrows, keep.id) + borrowed(stats.borrows, other.id), counts = {};
+    if (n > borrowed(stats.borrows, keep.id)) counts[kept.id] = n;
+    return { keep: kept, removed: gone, loans: moved, moved: moved.length, counts: counts, reviewsHidden: scoreOf(stats.ratings, other.id).c };
   }
   /** What the Library checks note holds (libraryChecks/summary; firestore.rules limits it): the counts, and up to 10 example lines each –
    *  the titles of a possible duplicate pair, or the spellings of one author, joined with " · ". */
@@ -504,7 +511,74 @@ var Library = (function () {
     return out;
   }
 
-  return { intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
+  /* ---------- reviews (stars with a comment), the score of each item, and how many times it has been borrowed ----------
+   * docs/architecture/handover/library-ratings-design.md. A review: bookReviews/{personId}~{bookId} = { bookId, personId, name (as their
+   * own record has it; '' once they have left, with former: true), stars 1–5, text, agreed: true, notice (the wording they saw), at,
+   * hidden, and hiddenBy / hiddenAt / hiddenWhy while a librarian has hidden it }. The scores: libraryStats/ratings =
+   * { b: { bookId: { s: sum of the stars that count, c: how many count } }, last, at }; times lent: libraryStats/borrows = { n: { bookId: n }, since }.
+   * A review counts while it exists and is not hidden; firestore.rules checks every change of the score against it. */
+  var NOTICE = 1, HIDE_DAYS = 90, REVIEW_MIN = 2, REVIEW_MAX = 1000;
+  /** One review per person per item: its id. */
+  function reviewId(personId, bookId) { return String(personId || '') + '~' + String(bookId || ''); }
+  /** The name a review is posted under: preferred name (or first name) and surname, exactly as firestore.rules reads it from their record. */
+  function reviewName(p) { p = p || {}; return ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim(); }
+  /** The words of a review, tidied: plain text, at most REVIEW_MAX characters, no more than one empty line in a row. */
+  function reviewText(t) { return String(t || '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, REVIEW_MAX).trim(); }
+  /** A review ready to save (the database adds when): stars 1–5, the words tidied. The writer has agreed to the notice. */
+  function review(d) {
+    d = d || {};
+    var s = Math.round(+d.stars) || 1;
+    return { bookId: String(d.bookId || ''), personId: String(d.personId || ''), name: String(d.name || '').slice(0, 100), stars: Math.max(1, Math.min(5, s)), text: reviewText(d.text), agreed: true, notice: NOTICE };
+  }
+  /** Are the words long enough to post (2 to 1,000 characters)? */
+  function reviewOk(d) { var t = reviewText((d || {}).text); return t.length >= REVIEW_MIN && t.length <= REVIEW_MAX && +(d || {}).stars >= 1 && +(d || {}).stars <= 5; }
+  /** Does this review count in the score? (It exists and no librarian has hidden it.) */
+  function counts(r) { return !!r && r.hidden !== true; }
+  /** What a change to a review does to its item's score: { s, c } to add (null = no review, before or after). */
+  function rateMove(before, after) {
+    var v = function (r) { return counts(r) ? Math.round(+r.stars) || 0 : 0; }, one = function (r) { return counts(r) ? 1 : 0; };
+    return { s: v(after) - v(before), c: one(after) - one(before) };
+  }
+  function scoreOf(stats, bookId) { var x = (((stats || {}).b || {})[bookId]) || {}; return { s: Math.max(0, +x.s || 0), c: Math.max(0, +x.c || 0) }; }
+  /** An item's stars: { avg (to one decimal), count }; { avg: 0, count: 0 } when nobody has rated it. stats = libraryStats/ratings. */
+  function rating(stats, bookId) { var x = scoreOf(stats, bookId); return x.c ? { avg: Math.round(x.s / x.c * 10) / 10, count: x.c } : { avg: 0, count: 0 }; }
+  /** For "Highest rated": the average mixed with two imaginary 3.5-star ratings, so one lone 5 does not outrank twenty 4.6s; -1 unrated (last). */
+  function rateScore(stats, bookId) { var x = scoreOf(stats, bookId); return x.c ? (x.s + 7) / (x.c + 2) : -1; }
+  /** How many times an item has been lent. stats = libraryStats/borrows. */
+  function borrowed(stats, bookId) { return Math.max(0, Math.round(+(((stats || {}).n || {})[bookId]) || 0)); }
+  /** A loan that really left the shelf: lent by a librarian, or a request a librarian approved (not one waiting, nor one turned down). */
+  function leftShelf(loan) { return !!loan && !!loan.bookId && loan.status !== 'pending' && loan.status !== 'rejected'; }
+  /** The borrow counts to raise so that no item counts fewer loans than are still on record for it: { bookId: n }, {} when all is well.
+   *  Never lowers a count (returned loans are removed after a year; the count is not). n = libraryStats/borrows n. */
+  function borrowFix(n, loans) {
+    var seen = {}, out = {};
+    (loans || []).filter(leftShelf).forEach(function (l) { seen[l.bookId] = (seen[l.bookId] || 0) + 1; });
+    Object.keys(seen).forEach(function (id) { if (seen[id] > borrowed({ n: n }, id)) out[id] = seen[id]; });
+    return out;
+  }
+  /** The day counting started from: the oldest loan on record that left the shelf ('' with none). */
+  function borrowSince(loans) { return (loans || []).filter(leftShelf).map(function (l) { return String(l.out || '').slice(0, 10); }).filter(Boolean).sort()[0] || ''; }
+  /** May this person post a review? An adult on the active list – not a child's record, nor anyone whose birth date says under 18. */
+  function mayReview(p, today) {
+    if (!p || p.familyRole === 'child' || p.active === false || !reviewName(p)) return false;
+    var b = String(p.birthDate || ''), t = String(today || new Date().toISOString().slice(0, 10));
+    if (/^\d{4}-\d{2}-\d{2}/.test(b) && (+t.slice(0, 4) - +b.slice(0, 4) - (t.slice(5, 10) < b.slice(5, 10) ? 1 : 0)) < 18) return false;
+    return true;
+  }
+  /** The librarians' borrowing history of one item, newest first: [{ id, name, visitor, out, back, state: 'out' | 'back' | 'lost' }].
+   *  Requests still waiting and those turned down are left out. */
+  function history(loans, bookId) {
+    return (loans || []).filter(function (l) { return l.bookId === bookId && leftShelf(l); })
+      .sort(function (a, b) { return String(b.out || '').localeCompare(String(a.out || '')) || String(b.id || '').localeCompare(String(a.id || '')); })
+      .map(function (l) { return { id: l.id, name: String(l.name || ''), visitor: !!l.visitor, out: String(l.out || ''), back: String(l.back || ''), state: l.lost ? 'lost' : l.back ? 'back' : 'out' }; });
+  }
+  /** Reviews hidden for more than HIDE_DAYS: deleted when a librarian opens the Hidden list (hidden words are not kept for ever). */
+  function hiddenOld(reviews, today) { var before = addDays(today, -HIDE_DAYS); return (reviews || []).filter(function (r) { return r.hidden === true && !!r.hiddenAt && String(r.hiddenAt).slice(0, 10) < before; }); }
+  /** Newest first. */
+  function newestFirst(reviews) { return (reviews || []).slice().sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')) || String(a.id || '').localeCompare(String(b.id || '')); }); }
+
+  return { NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
+    intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
     parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();
 if (typeof module !== 'undefined') module.exports = Library;

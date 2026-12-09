@@ -473,7 +473,9 @@
       leave: lv ? lv.requests.filter(function (r) { return r.staffId === p.id; }) : [], auditEntries: [] };
     // Their audit entries are asked for now (the audit log isn't loaded with every sign-in): all of them, not only the latest
     var got = S.auditFor ? S.auditFor('people/' + p.id) : Promise.resolve(S.find('audit', function (a) { return a.target === 'people/' + p.id; }));
-    return got.then(function (entries) { data.auditEntries = entries || []; }, function () {}).then(function () {
+    var reviews = S.reviewsBy ? S.reviewsBy(p.id) : Promise.resolve([]);   // their library reviews (stars and comments)
+    return Promise.all([got.then(function (entries) { data.auditEntries = entries || []; }, function () {}),
+      reviews.then(function (r) { data.libraryReviews = (r || []).map(function (x) { return { item: (S.get('books', x.bookId) || {}).title || x.bookId, stars: x.stars, comment: x.text, posted: x.at, hidden: !!x.hidden, nameTakenOff: !!x.former }; }); }, function () {})]).then(function () {
     S.audit('Exported all data held about ' + H.name(p), 'people/' + p.id);
     H.download('church-hub-' + (p.firstName + '-' + p.lastName).toLowerCase().replace(/\W+/g, '-') + '.json', JSON.stringify(data, null, 2));
     H.toast(T('Downloaded everything held about {name}', { name: H.name(p) }));

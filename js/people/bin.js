@@ -52,6 +52,7 @@
       });
     });
     S.remove('people', p.id, 'Deleted forever from the Bin (' + why + '): ' + name);
+    S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (only a request to be deleted removes them: Privacy)
   }
   /** On an Administrator's sign-in: people in the Bin for more than 30 days are deleted. */
   function emptyOld() {

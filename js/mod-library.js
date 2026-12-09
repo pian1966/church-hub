@@ -1017,6 +1017,7 @@
     var r = L.lend(b, w, H.today(), val('lib-due'), loans()); if (!r) { H.toast(T('Every copy is on loan.'), true); return false; }
     S.put('loans', r.loan, w.visitor ? 'Lent “' + b.title + '” to a visitor' : '');
     S.put('books', r.book);
+    S.borrowCount(b.id);   // one more time borrowed (Most borrowed)
     H.closeModal(); H.render(); H.toast(T('Lent to {name}', { name: r.loan.name }));
     return true;
   }
@@ -1287,6 +1288,7 @@
       if (administrator() && needsLibrarianReview() && !librarianReviewShown) {
         librarianReviewShown = true; librarianReviewDialog();
       }
+      if (librarian()) S.borrowsCheck(loans());   // no item counts fewer times borrowed than its loans on record (fills the counts on the first day) – before old loans go
       if (!tidied && librarian() && !S.preview() && !S.offline()) { tidied = true; L.stale(loans(), H.today()).forEach(function (l) { S.remove('loans', l.id); }); }   // returned more than a year ago
     },
     homeCard: checksCard,
@@ -1379,6 +1381,7 @@
           }
           S.find('loans', function (x) { return x.bookId === item.id; }).forEach(function (x) { S.remove('loans', x.id); });
           S.remove('books', item.id, 'Purged “' + item.title + '” and its library history');
+          S.reviewsDropBook(item.id);                                                     // its reviews go with it
         } else return;
         H.closeModal(); H.render(); H.toast(T('Deleted'));
       },
@@ -1601,10 +1604,11 @@
       duplicatemerge: function (el) {
         if (!librarian() || S.preview()) return;
         var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) { duplicateDialog(); return; }
-        var m = L.merge(pair.first, pair.second, loans(), H.today());
+        var m = L.merge(pair.first, pair.second, loans(), H.today(), S.libraryStats());   // keeps the rated one; m.reviewsHidden: reviews that will no longer show
         S.put('books', m.keep);                                                            // the kept item first, so nothing is ever missing
         m.loans.forEach(function (l) { S.put('loans', l); });
         S.put('books', L.book(m.removed), 'Combined two library items into one: “' + m.keep.title + '”');
+        S.borrowsFix(m.counts);                                                            // the times borrowed of both, added together
         H.render(); H.toast(T('Combined into one item')); duplicateDialog();
       },
       bookinfo: function (el) { var b = S.get('books', el.dataset.id); if (b) bookInfoDialog(b); },

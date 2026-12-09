@@ -1476,9 +1476,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'former'])
         && request.resource.data.name == '' && request.resource.data.get('former', false) == true;
 
-      // Delete: the writer; a librarian; or whoever may edit people once the writer has left or been deleted (a person's own
-      // request to have their information deleted) - with the score move, unless the item itself is gone
-      allow delete: if (mine(resource.data.personId) || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
+      // Delete: the writer, but not while a librarian has hidden it (otherwise deleting and posting again would undo the hiding);
+      // a librarian; or whoever may edit people once the writer has left or been deleted (a person's own request to have their
+      // information deleted) - with the score move, unless the item itself is gone
+      allow delete: if ((mine(resource.data.personId) && (resource.data.hidden == false || bookGone(resource.data.bookId)))
+          || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
         && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
     }
 

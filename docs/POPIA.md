@@ -411,7 +411,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
     choice to make it known. Who borrowed what stays as private as before.
   - Who sees it: everyone signed in at that church (attendees only where the church lets them see names – Settings → Attendees);
     never the public website, another church, AI or the office. Hidden reviews: the librarians and the writer. The rules, not
-    the screens, decide this (tested on the emulator).
+    the screens, decide this (tested on the emulator). While a review is hidden its writer can change it but not delete it; a
+    librarian can delete it, a deletion request under Privacy removes it, and it is deleted by itself after 90 days.
   - Children: no reviews from a child's record (rules), nor from anyone the app knows to be under 18 (their birth date).
   - How long: while the item is in the catalogue. When the writer is marked as left or has died (or is deleted from the Bin),
     the name is taken off and the stars and words stay as "A former member" – the notice tells them so before they post (the

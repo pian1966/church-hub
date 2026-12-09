@@ -670,13 +670,17 @@ var Store = (function () {
     demoReview(rid, bookId, before, next);
     return Promise.resolve(copy(next));
   }
-  /** Delete a review (the writer, or a librarian – logged by title when it isn't their own), with its score. */
+  var HIDDEN_MSG = 'A librarian has hidden this review. You can change it, or ask a librarian to remove it. It is deleted after 90 days.';
+  /** Delete a review (the writer, or a librarian – logged by title when it isn't their own), with its score. The writer can't delete
+   *  their own review while it is hidden (error.code 'hidden'), unless they are a librarian themselves. */
   function reviewDelete(rid) {
     if (blocked()) return Promise.reject(new Error('view only'));
     var own = myIds().indexOf(String(rid).split('~')[0]) >= 0;
     if (!own && !librarianNow()) return Promise.reject(libErr('Only the writer or a librarian can delete a review.', 'not-allowed'));
-    if (LIVE) return Live.reviewDelete(rid).then(function (was) { if (was) { cacheReview(was, true); if (!own) libAudit('Deleted a review of', was.bookId); changed(); } });
+    var keepHidden = own && !librarianNow();   // the writer can't delete their own review while a librarian has hidden it (firestore.rules)
+    if (LIVE) return Live.reviewDelete(rid, keepHidden).then(function (was) { if (was) { cacheReview(was, true); if (!own) libAudit('Deleted a review of', was.bookId); changed(); } });
     var before = get('bookReviews', rid); if (!before) return Promise.resolve();
+    if (keepHidden && before.hidden === true) return Promise.reject(libErr(HIDDEN_MSG, 'hidden'));
     before = copy(before); demoReview(rid, before.bookId, before, null);
     if (!own) libAudit('Deleted a review of', before.bookId);
     return Promise.resolve();
@@ -3047,17 +3051,20 @@ var Store = (function () {
       }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'post this review'); throw e; });
     }
     /** Delete a review, with its score. Resolves the review as it was (null if it had gone already). */
-    function reviewDelete(rid) {
+    // keepHidden: the writer's own delete, refused while a librarian has hidden it ('hidden')
+    function reviewDelete(rid, keepHidden) {
       lastWrite = Date.now(); stats.writes++;
       var ref = doc('bookReviews/' + rid), was = null;
       return fs.runTransaction(function (tx) {
         return tx.get(ref).then(function (s) {
           if (!s.exists) return;
-          var before = s.data(); was = revOut(rid, before);
+          var before = s.data();
+          if (keepHidden && before.hidden === true) throw revFail(HIDDEN_MSG, 'hidden');
+          was = revOut(rid, before);
           tx.delete(ref);
           scoreMove(tx, before.bookId, rid, before, null);
         });
-      }).then(function () { return was; }, function (e) { err(e, 'delete this review'); throw e; });
+      }).then(function () { return was; }, function (e) { if (!e.told) err(e, 'delete this review'); throw e; });
     }
     /** A librarian hides a review (by: their own person id; why: a note for the other librarians) or shows it again. */
     function reviewHide(rid, hidden, why, by) {

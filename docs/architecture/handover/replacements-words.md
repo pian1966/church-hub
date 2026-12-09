@@ -39,3 +39,49 @@ Things to know:
 - Asked: {names}
 - Nobody could take {name}’s place
 - A place is needed
+
+---
+
+# Step 2 (Sonnet, medium) – what was built, branch `replacements-screens`
+
+Built on `main` at #493 (0.142.7). Every screen uses only the functions above; nothing in a screen works out who may be asked or when.
+
+## New words (English, Afrikaans, isiZulu, isiXhosa in `js/i18n/rosters.js` and `common.js`; Sesotho in `js/lang/st.js`)
+- When someone can’t make it
+- Tell my leader
+- Ask the next free person
+- {name} has until {time} to answer
+- Asked: {names}
+- Nobody could take {name}’s place
+- Nobody could take {name}’s place:
+- A place is needed
+- Can you take {name}’s place?
+- {name} can’t make it. Could you take their place? Please answer by {time}:
+- We’ll ask the next free person to take your place, one at a time.
+- Nobody else is free that day, so your leader will find someone.
+- Stopped: they can come after all
+- Nobody could take your place. Your leader and the church office have been told.
+- They can come after all
+- I can come after all
+- Stopped asking – they’re serving again
+- the next person
+- Their turn is theirs again, and nobody else is asked.
+- Tells your leader, and asks the next free person to take your place
+
+Words already there and reused: Can’t make it?, Send, Cancel, Sorry, I can’t, Yes, I’ll do it, Ask the whole team, Anything to tell your leader…,
+Thanks – we’ve asked {name}, Thanks for letting us know, No longer needed, {name} is taking {other}’s place, {name} is taking your place.
+isiZulu, isiXhosa and Sesotho were written by Claude: a fluent speaker should read them (as for the other new words).
+
+## For the light model (step 9), on the same branch
+- Raise the version (this is a new feature: middle number, so the brochure, setup tool, `NEWS_FOR` and the slides follow the middle-number rules in `CLAUDE.md`), then `node tools/stamp-files.js`.
+- What's new (`js/tips.js`, for Administrators, Pastors, Roster coordinators and team leaders: the new setting; for everyone: "if you can't make it, your team may ask the next free person").
+- Help pages: `docs/help/rosters.md` (the team setting; the turn's "Asked: …" list; "They can come after all"), `docs/help/me.md` ("I can come after all"; what Tim sees under a turn) and `docs/help/messages.md` ("A place is needed"; "Can you take …'s place?").
+- Brochure, setup tool (`GROW` item for the team setting), slides.
+
+## Things to know
+- **Who may stop a chain.** The rules let only the person who can't come and the roster team stop it, so the team's leaders see the list ("Asked: …", who now, by when, "A place is needed") but have no stop button. Not changed: the rules are Opus's.
+- **A turn with no `teamId`** (a turn from before drafts, not yet prepared) can't start a chain (the rules need the team on the stored turn). It follows today's "Can't make it?" window instead.
+- **Without Messages** the team's choice "Ask the next free person" is ignored (`chainOn`): the ask is carried by a message.
+- **"Ask the whole team"** keeps today's window, with "Ask the whole team" ticked; **"Tell my leader"** keeps it as it was, with "Just tell my leader" ticked.
+- **Moving on when nobody answered.** `moveDue` runs a moment after data arrives, when Rosters opens, when an ask shows under a turn on Me, and every 5 minutes. It moves on only when the person who can't come, a leader of that team or the roster team has the app open. The hourly robot (step 6) is the main clock.
+- **Messages** from the chain are written in the sender's language (as all roster messages are); the title of "Can you take …'s place?" and of "A place is needed" is shown in the reader's language (`rosterTitle`).

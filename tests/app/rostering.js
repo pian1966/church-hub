@@ -402,4 +402,107 @@ module.exports = async function (ctx) {
   const startFor = async (more) => { const x = await session('linda.pillay@example.com', drafts(d => { thisOnly(d); if (more) more(d); })); await x.go('rosters'); await x.page.waitForSelector('.ro-month'); const m = await x.page.getAttribute('.ro-month [data-act="rosters:startdraft"]', 'data-m'); await finish(x); return m; };
   check((await startFor()) === ymAhead(1), 'this month is published: Start a draft is offered for next month, never this month');
   check((await startFor(d => { d['rosterPeriods/' + ymAhead(1)] = { state: 'draft', teams: {} }; })) === ymAhead(2), '…and skips a month that already has a record');
+
+  /* ---------- "Ask the next free person" (catch-up plan step 2: the screens; the rules and logic are step 1) ---------- */
+  console.log('Ask the next free person:');
+  const chainSeed = (more) => {
+    const d = seedDocs();
+    Object.keys(d).filter(k => k.startsWith('assignments/') || k.startsWith('serveSwaps/')).forEach(k => { delete d[k]; });
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-03': { state: 'published', teams: {} }, 'services/svNx': { date: '2031-03-02', time: '09:30', name: 'Morning service' },
+      'assignments/tTim': { serviceId: 'svNx', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: '2031-03', cover: ['p19', 'p20', 'p10'], coverNames: ['Sam Peters', 'Kavi Govender', 'Jason Naidoo'] } });
+    d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { welcome: 'p15' } }; d['teamPools/welcome'] = { people: [], skills: [], away: [], groups: [] };
+    if (more) more(d); return d;
+  };
+  // The team setting: the office and the Pastors see it; a volunteer doesn't; choosing writes it on the team
+  s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  let chips = await s.page.$$eval('.team-panel[data-sort="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
+  check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask the whole team', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
+  await s.page.click('.team-panel[data-sort="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
+  let docs2 = await s.docsNow();
+  check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.team-panel[data-sort="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when.png' }); }
+  await finish(s);
+  s = await session('tim.jacobs@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForTimeout(150);
+  check(!(await s.page.$('.team-when')) && !(await s.page.evaluate(() => Hub.can('rosters.onDecline', 'welcome'))), 'a volunteer doesn’t see the setting, and Hub.can says no');
+  await finish(s);
+  const nextSeed = more => chainSeed(d => { d['teams/welcome'].onDecline = 'next'; if (more) more(d); });
+
+  // A volunteer who can't come: the turn first, then the ask, then the message – the reason only to the people who hear about it
+  s = await session('tim.jacobs@example.com', nextSeed()); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  const dlg = await s.page.textContent('#modal');
+  check(/ask the next free person to take your place, one at a time/.test(dlg) && !/Ask a person|whole team|decline/i.test(dlg) && (await s.page.$$('#modal .btn.primary')).length === 1, 'Can’t make it?: nothing to choose, one main button, no “decline” – “We’ll ask the next free person…”');
+  await s.page.fill('#cv-note', 'Away with the flu'); await s.page.click('#modal [data-act="rosters:asknext"]'); await s.settle();
+  docs = await s.docsNow();
+  const chainAsk = docs['serveSwaps/tTim'], msgs1 = Object.values(docs).filter(d => d.kind === 'roster');
+  check(docs['assignments/tTim'].status === 'declined' && chainAsk && chainAsk.mode === 'next' && chainAsk.status === 'asked' && chainAsk.toId === 'p19' && chainAsk.asked.join() === 'p19' && chainAsk.chain.join() === 'p19,p20,p10' && chainAsk.teamId === 'welcome' && chainAsk.untilMs > Date.now(), 'the turn is saved as declined, then the ask starts with the first free person (Sam)');
+  const cover1 = msgs1.filter(m => m.roster === 'cover'), told = msgs1.filter(m => m.roster === 'declined');
+  check(cover1.length === 1 && cover1[0].to.join() === 'p19' && /Can you take Tim Jacobs’s place\?/.test(cover1[0].title) && told.length === 1 && told[0].to.includes('p15') && told[0].to.includes('p01') && /Sam Peters/.test(told[0].body), 'Sam gets “Can you take Tim Jacobs’s place?”; the leader and the office are told who was asked');
+  check(!JSON.stringify(docs['assignments/tTim']).includes('flu') && !JSON.stringify(chainAsk).includes('flu') && !JSON.stringify(cover1).includes('flu') && Object.values(docs).some(d => d.text === 'Away with the flu'), 'the reason is only with the people who hear about it (never on the turn, the ask or the message to Sam)');
+  await s.go('me/serve'); await s.page.waitForSelector('.turn-more');
+  const mine = await s.page.textContent('.turn-more');
+  check(/Sam Peters has until .* to answer/.test(mine) && !!(await s.page.$('[data-act="rosters:chainstop"][data-id="tTim"]')), 'Tim sees who has until when to answer, and a way back (“I can come after all”)');
+  await finish(s);
+  const afterTim = docs;
+
+  // The first person (Sam) says no: the second (Kavi) is asked – by Sam's app, with the card on Me and in Messages
+  s = await session('sam.peters@example.com', afterTim); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeno"][data-id="tTim"]');
+  check(/Tim Jacobs asks if you can take their place/.test(await s.page.textContent('.swap-card')), 'Sam sees the card on Me');
+  await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].toId === 'p20' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20' && docs['serveSwaps/tTim'].status === 'asked' && Object.values(docs).some(m => m.roster === 'cover' && m.fromId === 'p19' && m.to.join() === 'p20'), 'Sam says no: the ask moves to Kavi, with the message from Sam');
+  check(!Object.values(docs).some(m => m.roster === 'cover' && m.to.join() === 'p14' && m.fromId === 'p19'), '…and Tim isn’t told about each no');
+  await finish(s);
+
+  // Kavi gets the card in Messages too (the message comes from Sam, not from Tim), says no there: the third (Jason) is asked
+  s = await session('kavi.govender@example.com', docs); await s.go('messages'); await s.page.waitForSelector('.swap-card');
+  check(/Can you take Tim Jacobs’s place\?/.test(await s.page.textContent('main')) && !!(await s.page.$('.msg [data-act="rosters:takeno"], article [data-act="rosters:takeno"]')), 'Kavi sees the card in Messages although the message came from Sam');
+  await s.page.click('article [data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].toId === 'p10' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20,p10', 'Kavi says no: the third person (Jason) is asked');
+  await finish(s);
+
+  // The third says no: nobody is asked again; a place is needed, and the leader and the office are told
+  s = await session('jason.naidoo@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeno"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  const need = Object.values(docs).filter(m => m.roster === 'needed');
+  check(docs['serveSwaps/tTim'].status === 'needed' && docs['serveSwaps/tTim'].toId === '' && need.length === 1 && need[0].to.includes('p15') && need[0].to.includes('p01') && !need[0].to.includes('p14'), 'the third says no: the ask ends as needed and the leader and the office are told (“a place is needed”)');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', docs); await s.go('messages'); await s.page.waitForSelector('article');
+  check(/A place is needed/.test(await s.page.textContent('main')) && /Nobody could take Tim Jacobs’s place/.test(await s.page.textContent('main')), 'the leader (Clare) reads “A place is needed” in Messages');
+  await finish(s);
+  const goMar = async (x) => { await x.go('rosters'); await x.page.waitForSelector('#ro-date'); await x.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-03-02'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await x.settle(); };
+  s = await session('linda.pillay@example.com', docs); await goMar(s); await s.page.waitForSelector('[data-act="rosters:slot"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:slot"][data-id="tTim"]'); await s.page.waitForSelector('#modal .chain-view');
+  const view = await s.page.textContent('#modal .chain-view');
+  check(/Asked: Sam Peters, Kavi Govender, Jason Naidoo/.test(view) && /A place is needed/.test(view) && !(await s.page.$('#modal [data-act="rosters:chainstop"]')), 'the office sees, on the turn, who was asked in order and that a place is needed');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/chain-needed.png' }); }
+  await finish(s);
+
+  // Who is being asked now and by when; and "they can come after all" stops it (the turn is theirs again, then the ask is stopped)
+  s = await session('linda.pillay@example.com', afterTim); await goMar(s); await s.page.waitForSelector('[data-act="rosters:slot"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:slot"][data-id="tTim"]'); await s.page.waitForSelector('#modal .chain-view');
+  check(/Sam Peters has until .* to answer/.test(await s.page.textContent('#modal .chain-view')) && !!(await s.page.$('#modal [data-act="rosters:chainstop"]')), 'the office sees who is being asked now and by when, and “They can come after all”');
+  await s.page.click('#modal [data-act="rosters:chainstop"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tTim'].status === 'accepted' && docs['serveSwaps/tTim'].status === 'stopped', '“They can come after all”: the turn is accepted again, then the ask is stopped');
+  await finish(s);
+
+  // Nobody answered in time: the app of the person who can't come moves it on, as a no does
+  const late = Object.assign({}, afterTim, { 'serveSwaps/tTim': Object.assign({}, afterTim['serveSwaps/tTim'], { untilMs: Date.now() - 60000 }) });
+  s = await session('tim.jacobs@example.com', late); await s.go('me/serve'); await s.page.waitForFunction(() => { const w = Store.get('serveSwaps', 'tTim'); return w && w.toId === 'p20'; }, null, { timeout: 8000 }); await s.settle();
+  docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].asked.join() === 'p19,p20' && docs['serveSwaps/tTim'].untilMs > Date.now(), 'nobody answered in time: Tim’s open app moves it on to Kavi');
+  await finish(s);
+
+  // On a phone (390px wide): the window and the turn's list fit, Send is in view, and the team setting wraps instead of overflowing
+  const PHONE = 'Mozilla/5.0 (Linux; Android 14) Mobile';
+  s = await session('tim.jacobs@example.com', nextSeed(), { ua: PHONE }); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  const fit = await s.page.evaluate(() => { const m = document.querySelector('#modal'), b = document.querySelector('#modal [data-act="rosters:asknext"]').getBoundingClientRect(); return { w: innerWidth, over: document.documentElement.scrollWidth > innerWidth, in: b.bottom <= innerHeight && b.right <= innerWidth && b.left >= 0, small: m.scrollHeight <= innerHeight }; });
+  check(fit.w === 390 && !fit.over && fit.in && fit.small, 'phone width (390px): Can’t make it? fits and Send is in view');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/cant-make-it-phone.png' }); }
+  await finish(s);
+  s = await session('linda.pillay@example.com', nextSeed(), { ua: PHONE }); await s.go('rosters/teams'); await s.page.waitForSelector('.team-when');
+  const fit2 = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('.team-panel[data-sort="welcome"] .team-when .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
+  check(!fit2.over && fit2.chips, '…and the team setting fits too');
+  if (process.env.SHOTS) { await s.page.locator('.team-panel[data-sort="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
+  await finish(s);
 };

@@ -202,7 +202,7 @@ Roster coordinators, and by the team's own leaders while the team is set to "Tea
   comes from whoever moved the chain on (the person who said no, the person who can't come, a leader or the roster team).
 - **Pure logic** (`js/roster.js`): `onDecline`, `serviceMs` (the church's clock; South Africa by default), `chainUntil`, `chainStart`, `chainNext`, `chainDue`,
   `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
-  the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens are step 2 (`docs/architecture/handover/replacements-words.md`).
+  the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens (step 2, built): the setting `teamWhen` and the volunteer's `nextDialog` / `asknext`, `startChain`, `chainMove`, `chainStop`, `moveDue` and `chainView` in `js/mod-rosters.js`; the card in `js/mod-messages.js` (`rosterPart`, `rosterTitle`) and `js/mod-me.js` (`swapBit`); see `docs/architecture/handover/replacements-words.md`. Only the person who can't come and the roster team can stop a chain (the rules), so a team leader sees the list but has no stop button.
 
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on

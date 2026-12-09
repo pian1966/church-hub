@@ -33,6 +33,7 @@ var Polish = (function () {
   var RULES = [
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:declinego$/, 'chat'],
+    [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
     [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
     [/(del|purge|remove|drop|unskill|delask|posdel|trash|clear)/, 'trash'], [/(print)/, 'print'], [/(csv|download|export|backup)/, 'download'],
@@ -58,6 +59,8 @@ var Polish = (function () {
     'rosters:print': TX('Print or download the roster'),
     'rosters:newteam': TX('A team holds the positions people serve in, such as Welcome or Music.'),
     'rosters:addmember': TX('Add someone who can serve in this position'),
+    'rosters:chainstop': TX('Their turn is theirs again, and nobody else is asked.'),
+    'rosters:asknext': TX('Tells your leader, and asks the next free person to take your place'),
     'rosters:askjoin': TX('The roster coordinator speaks to them first, and adds them if they say yes.'),
     'events:report': TX('Everyone who has signed up, ready to print'),
     'events:new': TX('Put up an event for people to sign up to'),

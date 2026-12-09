@@ -264,6 +264,7 @@
     var RH = window.RosterHelpers, sw = RH && RH.swapOf(a.id);
     if (a.status !== 'declined') return '';
     if (!sw) return (a.cover || []).length && H.isOn('messages') ? '<span class="turn-more"><button class="link" data-act="rosters:reask" data-id="' + esc(a.id) + '">' + T('Ask someone to take my place') + '</button></span>' : '';
+    if (sw.mode === 'next') { if (RH.scheduleDue) RH.scheduleDue(); var line = RH.swapLine(sw); return line ? '<span class="turn-more"><small class="me-offer">' + esc(line) + '</small>' + (sw.status === 'asked' ? ' <button class="link" data-act="rosters:chainstop" data-id="' + esc(a.id) + '">' + T('I can come after all') + '</button>' : '') + '</span>' : ''; }   // "Ask the next free person": how it is going, and a way to stop it
     return '<span class="turn-more"><small class="me-offer">' + esc(RH.swapLine(sw)) + '</small>' + (sw.status === 'declined' && (a.cover || []).length > 1 ? ' <button class="link" data-act="rosters:reask" data-id="' + esc(a.id) + '">' + T('Ask someone else') + '</button>' : '') + '</span>';
   }
   /** When I can serve: my next days away, and who I serve with – with a way to change each. */

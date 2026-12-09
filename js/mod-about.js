@@ -116,6 +116,9 @@
       if (heldBig) rows.push(['Lists kept up to date now', heldBig]);
       rows.push(['Lists that download only what changed', (rd.changedOnly || []).length ? rd.changedOnly.join(' · ') : (rd.stamps ? 'none yet – each list does after one full load (Administrators’ apps first add a change time to older records, a few thousand a day)' : 'not yet – the database rules need publishing again (roadmap 032)')]);
     }
+    // The Library's catalogue: on a few pages (the quick way) or still one record per item (the old way)
+    var lp = Store.libraryPagesState && Store.isLive && Store.isLive() ? Store.libraryPagesState() : null;
+    if (lp && lp.items) rows.push(['Library', lp.mode === 'pages' ? lp.items + ' items on ' + lp.pages + ' pages' : lp.items + ' items, loaded one by one (the old way)']);
     var mk = st.marks || {}, tl = [['app code ready', sp.appJs], ['Firebase loaded', mk.sdk], ['signed in', mk.signedIn], ['offline copy open', mk.copyOpen], ['copy checked', mk.copyChecked], ['access known', mk.accessKnown], ['records loaded', mk.ready]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sec(x[1]); }).join(' → ');
     if (tl) rows.push(['Timeline (seconds after opening)', tl]);
     if ((sp.longs || []).length) rows.push(['Longest busy spells', sp.longs.map(function (x) { return 'at ' + sec(x.at) + ' for ' + sec(x.ms); }).join(' · ')]);

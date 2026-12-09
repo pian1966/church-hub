@@ -236,8 +236,13 @@
       '<button data-act="library:duplicates">' + H.icon('M9 9h11v11H9zM5 15H4V4h11v1', 16) + T('Find duplicates') + '</button>', '<button data-act="library:authors">' + H.icon('M11 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c1-4 4-6 8-6M14 18l2 2 5-5', 16) + T('Check author names') + '</button>',
       '<button data-act="library:coversmissing">' + H.icon('M4 5h16v14H4zM4 16l5-5 5 5M13 14l3-3 4 4M15 8.5h.01', 16) + T('Find missing covers') + '</button>', '<button data-act="library:coversall">' + H.icon('M7 7h14v12H7zM3 16V3h14M7 17l4-4 4 4 2-2 4 3', 16) + T('Find covers for all books') + '</button>',
       '<button data-act="library:coversselectmissing">' + H.icon('M4 4h16v16H4zM8 12l3 3 5-6', 16) + T('Select books missing covers') + '</button>']
+      .concat(S.libraryPagesState().on ? ['<button data-act="library:cataloguecheck">' + H.icon('M4 5h16M4 10h16M4 15h9M15 17l2 2 4-4', 16) + T('Check the catalogue') + '</button>'] : [])
       .concat(S.aiReady() ? ['<button data-act="library:summaries">' + H.icon(H.ICON.sparkle, 16) + T('Write missing summaries') + '</button>'] : []) : [],
-      more = (chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : []);
+      pagesNow = S.libraryPagesState(),
+      more = (chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : [])
+        // Administrators only: back to loading every item one by one (and forward again). Rarely needed, so it waits under More
+        .concat(S.isAdmin() && pagesNow.on ? ['<button data-act="library:pagesoff">' + T('Use the old way of loading') + '</button>'] : [])
+        .concat(S.isAdmin() && !pagesNow.on && pagesNow.off ? ['<button data-act="library:pageson">' + T('Use the catalogue pages again') + '</button>'] : []);
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
       (edit || more.length ? '<div class="btns">' + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
         (tools.length ? H.menu(T('Librarian tools'), tools) : '') +
@@ -866,6 +871,16 @@
       '<label class="field">' + T('ISBN / Code') + '<input id="lib-dup-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Make the details match'));
   }
+  /** The three catalogue jobs, each asked about first: check it (librarians), go back to the old way of loading, or use the pages again (Administrators). */
+  function pagesDialog(kind) {
+    var words = {
+      check: [T('Check the catalogue'), T('This goes through every item and puts the catalogue right if it differs from the items. It reads every item once, so it uses part of the church’s free allowance for the day. Do it only if something in the catalogue looks wrong.'), T('Check now'), 'library:cataloguego'],
+      off: [T('Use the old way of loading'), T('The Library will go back to loading every item one by one, as it did before. It will open more slowly and use far more of the church’s free allowance for the day. Each phone changes the next time it opens the Library. Use this only if the catalogue pages are causing a problem.'), T('Use the old way'), 'library:pagesgo'],
+      on: [T('Use the catalogue pages again'), T('The Library will load from the catalogue pages again, so it opens with much less data. Each phone changes the next time it opens the Library.'), T('Use the pages'), 'library:pagesgo']
+    }[kind];
+    H.modal(H.dialogHead(words[0]) + '<div class="dlg-body"><p>' + words[1] + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn save" data-act="' + words[3] + '"' + (kind === 'check' ? '' : ' data-way="' + kind + '"') + '>' + words[2] + '</button></div>', words[0]);
+  }
   function bookInfoDialog(book, fresh) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
     var booksUrl = 'https://books.google.com/books?q=' + encoded, searchUrl = 'https://www.google.com/search?q=' + encoded;
@@ -878,6 +893,8 @@
       (book.subcat ? '<p><b>' + T('Subcategory') + ':</b> <span data-own-words>' + esc(book.subcat) + '</span></p>' : '') +
       (book.isbn ? '<p><b>' + T('ISBN / Code') + ':</b> <span data-own-words>' + esc(book.isbn) + '</span></p>' : '') +
       (book.shelf ? '<p data-own-words>' + esc(T('Shelf {shelf}', { shelf: book.shelf })) + '</p>' : '') +
+      // The giver is thanked in front of everyone who opens the item (the owner's choice, 9 Dec 2026). A shop's name on a bought item stays with the librarians.
+      (book.how === 'Donated' && book.from ? '<p data-own-words>' + esc(T('Donated by {name}', { name: book.from })) + '</p>' : '') +
       (book.summary ? '<h3>' + T('Summary') + '</h3><p class="lib-info-summary" data-own-words>' + esc(book.summary) + '</p>' + (book.summaryAi ? '<p class="muted small">' + T('Written by AI and not yet checked by a librarian.') + '</p>' : '') : '') +
       RV.box(book) +
       (online ? '<div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
@@ -931,7 +948,8 @@
       '<label class="field">' + T('Subcategory') + '<input id="lib-subcat" maxlength="60" list="lib-subcats" value="' + esc(b.subcat || '') + '"><datalist id="lib-subcats"></datalist></label>' +
       '<div class="two"><label class="field">' + T('How it was acquired') + '<select id="lib-how"><option value="">' + T('Choose…') + '</option>' + L.HOW.map(function (h) { return '<option value="' + esc(h) + '"' + (b.how === h ? ' selected' : '') + '>' + esc(T(h)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">' + T('Date acquired') + '<input id="lib-acq" type="date" value="' + esc(isNew ? H.today() : b.acquired || '') + '"></label></div>' +
-      '<label class="field">' + T('From (the donor or the shop)') + '<input id="lib-from" maxlength="150" value="' + esc(b.from || '') + '"></label>' +
+      '<label class="field">' + T('From (the donor or the shop)') + '<input id="lib-from" maxlength="150" value="' + esc(b.from || '') + '">' +
+        '<small class="muted" id="lib-from-hint"' + (b.how === 'Donated' ? '' : ' hidden') + '>' + T('Shown to everyone who opens this item. Leave it empty if the giver would rather not be named.') + '</small></label>' +
       '<div class="two"><label class="field">' + T('Shelf') + '<input id="lib-shelf" maxlength="60" value="' + esc(b.shelf || '') + '"></label>' +
       '<label class="field">' + T('ISBN') + '<input id="lib-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
       '<label class="field">' + T('Summary') + '<textarea id="lib-summary" rows="4" maxlength="1500">' + esc(b.summary || '') + '</textarea>' +
@@ -947,6 +965,9 @@
         return [x.title, x.author, [x.cat, x.subcat].filter(Boolean).join(' › ')].filter(Boolean).join(' – '); }).join('; ') : '';
     }
     titleBox.addEventListener('input', H.pause(warnSimilar, 250)); warnSimilar();
+    // The note about the donor's name shows only while the item is marked Donated (a shop's name is for librarians only)
+    var howBox = document.getElementById('lib-how'), fromHint = document.getElementById('lib-from-hint');
+    howBox.addEventListener('change', function () { fromHint.hidden = howBox.value !== 'Donated'; });
     // The subcategories offered follow the category typed
     var catBox = document.getElementById('lib-cat'), subList = document.getElementById('lib-subcats');
     function offerSubcats() { subList.innerHTML = L.subcats(S.list('books'), val('lib-cat')).map(function (c) { return '<option value="' + esc(c) + '">'; }).join(''); }
@@ -1291,6 +1312,12 @@
   // What the stars and reviews screens need from this page
   RV.ctx.librarian = librarian; RV.ctx.head = pageHead; RV.ctx.tabs = sectionTabs; RV.ctx.titleLink = titleLink;
   RV.ctx.open = function (id, fresh) { var b = S.get('books', id); if (b) bookInfoDialog(b, fresh); };
+  // The catalogue is moved onto pages by itself the first time an Administrator opens the Library: say so (or say nothing changed)
+  S.onLibraryPages(function (x) {
+    if (!S.isAdmin()) return;
+    if (x.kind === 'moved') { H.toast(T('The Library’s catalogue is now on {pages} pages, so it opens with much less data. Nothing else has changed.', { pages: x.pages })); H.render(); }   // drawn again: the new buttons appear
+    else if (x.kind === 'failed') H.toast(T('Nothing has changed – the Library works as before.'), true);
+  });
   H.register({
     id: 'library', name: 'Library', desc: 'The church’s library – see what is in, and what you have borrowed', icon: BOOKS, tint: '#2F7A78', optIn: true,
     show: function () { return H.isOn('library') || H.isOn('archive'); },
@@ -1357,6 +1384,29 @@
       summaries: function () { summariesDialog(); },
       summariesgo: function () { runSummaries(); },
       authors: function () { authorsDialog(); },
+      cataloguecheck: function () { if (librarian()) pagesDialog('check'); },
+      cataloguego: function (el) {
+        if (!librarian()) return;
+        el.disabled = true; el.textContent = T('Checking…');
+        S.libraryCatalogueCheck(true).then(function (r) {
+          H.closeModal();
+          if (!r) { H.toast(T('Couldn’t check the catalogue just now. Check that you are online and try again.'), true); return; }
+          var n = (r.added || 0) + (r.fixed || 0) + (r.dropped || 0);
+          H.toast(n ? T('Catalogue checked: {added} added, {fixed} put right, {dropped} removed.', { added: r.added || 0, fixed: r.fixed || 0, dropped: r.dropped || 0 }) : T('The catalogue is already right.'));
+        }, function (e) { H.closeModal(); libFailed(e); });
+      },
+      pagesoff: function () { if (S.isAdmin()) pagesDialog('off'); },
+      pageson: function () { if (S.isAdmin()) pagesDialog('on'); },
+      pagesgo: function (el) {
+        if (!S.isAdmin()) return;
+        var turnOn = el.dataset.way === 'on';
+        el.disabled = true; el.textContent = T('One moment…');
+        (turnOn ? S.libraryPagesBuild() : S.libraryPagesOff()).then(function (r) {
+          H.closeModal(); H.render();
+          if (turnOn && !(r && r.ok)) H.toast(T('Nothing has changed – the Library works as before.'), true);
+          else H.toast(turnOn ? T('The catalogue is back on pages, so the Library opens with much less data.') : T('Done. Each phone loads the Library the old way the next time it opens it.'));
+        }, function (e) { H.closeModal(); libFailed(e); });
+      },
       authoruse: function (el) {
         if (!librarian()) return;
         var g = authorsFound().filter(function (x) { return x.key === el.dataset.key; })[0]; if (!g) return;

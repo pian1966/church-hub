@@ -246,6 +246,8 @@ module.exports = async function (ctx) {
   console.log('Library (Administrator):');
   await s.go('library/all'); await click(s, '[data-act="library:add"]'); await s.page.waitForSelector('#lib-title');
   await fill(s, '#lib-title', 'Knowing God'); await fill(s, '#lib-author', 'J. I. Packer'); await fill(s, '#lib-cat', 'Theology'); await fill(s, '#lib-subcat', 'Doctrine of God'); await select(s, '#lib-how', 'Donated'); await fill(s, '#lib-from', 'The Jacobs family');
+  // With Donated chosen the form has a note under From and is taller than the window: bring Save into view, as a person scrolling would
+  await s.page.evaluate(() => document.querySelector('[data-act="library:save"]').scrollIntoView({ block: 'center' })); await s.page.waitForTimeout(400);
   await click(s, '[data-act="library:save"]'); await s.settle();
   docs = await s.docsNow(); key = find(docs, 'books', d => d.title === 'Knowing God'); const bk = key ? key.split('/')[1] : '';
   check(!!key && docs[key].author === 'J. I. Packer' && docs[key].how === 'Donated' && docs[key].from === 'The Jacobs family' && docs[key].copies === 1 && docs[key].out === 0 && !!docs[key].acquired, 'a book is added, with how and when it was acquired');

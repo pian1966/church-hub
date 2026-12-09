@@ -30,6 +30,7 @@ var Polish = (function () {
   // What a button does → its icon. Matched against the action's name only (":save", never the part it belongs to); the first
   // match wins, so the particular come first.
   var RULES = [
+    [/:declinego$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
     [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
     [/(del|purge|remove|drop|unskill|delask|posdel|trash|clear)/, 'trash'], [/(print)/, 'print'], [/(csv|download|export|backup)/, 'download'],

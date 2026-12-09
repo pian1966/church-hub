@@ -35,8 +35,8 @@ notices, prayer needs, missionary updates). Withdrawing takes effect straight aw
 For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
-Open **Me → Days away** and tap **Add days away**. Choose the days (one or more stretches) and, if you like, a reason
-(**Only the roster team sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
+Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
+(**Only the church office sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
 dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **Can't make it** for that turn.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
@@ -56,7 +56,7 @@ Also asked: Swap my turn. Cancel my duty. I'm sick on Sunday. Ask someone to tak
 
 Tap **I can't make it** on the turn (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
 and add the day: Church & Trellis lists the turn with **Can't make it**. Then choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
-team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your leader and the roster team are
+team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your team leader and the church office are
 told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the turn is theirs and
 you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, on your
 team and free that day, are offered.

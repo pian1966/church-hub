@@ -34,7 +34,7 @@ volunteer's reasons or fatigue. 8. Room for longer languages (Afrikaans, isiZulu
 9. Phone first for volunteers, grid for leaders.
 
 Tap budget (release targets, counted from opening Me or the message): accept a turn 1; accept a month 1; can't make it and someone takes my place 3;
-can't make it, just tell my leader 2; offer to join an open team 3; add days away 3; swap two turns 4.
+can't make it, just tell my leader 2; offer to join an open team 3; add days away 3 (3 is for ticking service days; a longer time away needs its two dates); swap two turns 4.
 Before release, show the screens to three volunteers who are not on the roster team and ask "How would you say you can't come?" and "How would you
 offer to help with tea?". If anyone hesitates more than five seconds, rewrite the screen.
 
@@ -92,7 +92,7 @@ contacts or pastoral records; those stay staff-only and no leader rule touches t
 ### The notification gate
 `tell()` and `pick()` in `js/mod-rosters.js` check the period first: while draft or ready they send nothing and say so on screen. **Publish** sends one
 message per person with all their turns (`Roster.byPerson`). After publishing each edit is queued as a change; **Send updates** messages only the people
-those changes name; **Keep quiet** is there for tiny fixes; the screen shows exactly who will be told.
+those changes name; **Don’t tell them** is there for tiny fixes; the screen shows exactly who will be told.
 
 ### Declined offers and declined turns
 - When a coordinator answers a serving offer "Not now", the volunteer gets a normal in-app message **and** a prominent card on Me with the reply.

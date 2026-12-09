@@ -109,6 +109,7 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
   const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
   check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
+  check(!(await s.page.$('.ro-month-teams')) && !!(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and a month ahead still offers its own draft');
   // After publishing, a change waits: Send updates / Keep quiet
   const published = (d) => { d['rosterPeriods/2031-01'].state = 'published'; d['assignments/dTim'].state = 'published'; d['messages/mTimAsk'] = { kind: 'roster', roster: 'ask', turns: ['dTim'], groupId: '', audience: '', title: 'x', body: 'y', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], readBy: ['p01', 'p14'], deliveredBy: ['p01', 'p14'], createdAt: '2031-01-01 08:00' }; };
   const takeOff = async (s) => { await s.page.click('.chip[data-id="dTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:remove"]'); for (let i = 0; i < 4 && (await s.page.$('#modal [data-act="rosters:remove"]')); i++) { await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.waitForTimeout(150); } await s.settle(); };
@@ -276,7 +277,12 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // A leader with someone in mind who hasn't offered: the roster team is asked; a month nobody has opened says so
+  // A leader whose team has a draft month lands on it, without moving
   s = await session('tim.jacobs@example.com', drafts());
+  await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  check((await s.page.textContent('.ro-month')).includes('January 2031') && !(await s.page.$('#lm-closed')), 'a leader with a draft month lands on it, not on the next service’s month');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts(d => { delete d['rosterPeriods/2031-01']; }));
   await s.go('rosters/team'); await s.page.waitForSelector('#lm-closed');
   check(/hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record: the leader reads that the coordinator hasn’t opened it, and can’t change it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-closed.png' });
@@ -388,4 +394,12 @@ module.exports = async function (ctx) {
   check(oSam && oSam.off && /Already serving that day/.test(oSam.t), '…and someone with a real turn at that service is still not offered');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/office-add.png' });
   await finish(s);
+
+  // The month shown is published and is this month: the button offers the first later month with no record, never this month
+  const pad = n => String(n).padStart(2, '0'), nowD = new Date(), todayIso = nowD.getFullYear() + '-' + pad(nowD.getMonth() + 1) + '-' + pad(nowD.getDate());
+  const ymAhead = k => { const x = new Date(nowD.getFullYear(), nowD.getMonth() + k, 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1); };
+  const thisOnly = d => { Object.keys(d).filter(k => /^(services|assignments|rosterPeriods)\//.test(k)).forEach(k => delete d[k]); d['services/svNow'] = { date: todayIso, time: '06:00', name: 'Early service' }; };
+  const startFor = async (more) => { const x = await session('linda.pillay@example.com', drafts(d => { thisOnly(d); if (more) more(d); })); await x.go('rosters'); await x.page.waitForSelector('.ro-month'); const m = await x.page.getAttribute('.ro-month [data-act="rosters:startdraft"]', 'data-m'); await finish(x); return m; };
+  check((await startFor()) === ymAhead(1), 'this month is published: Start a draft is offered for next month, never this month');
+  check((await startFor(d => { d['rosterPeriods/' + ymAhead(1)] = { state: 'draft', teams: {} }; })) === ymAhead(2), '…and skips a month that already has a record');
 };

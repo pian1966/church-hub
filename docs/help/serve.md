@@ -15,7 +15,7 @@ For: Everyone
 Also asked: Why do I have to ask? Who says yes? Waiting for an answer.
 
 **Offer to join** puts you on the team at once, and the leaders are told. **Ask to join** sends your request to the team's leader
-or the roster coordinator, and the card says **Waiting for an answer** until they reply; **Withdraw** takes it back. If they
+or the roster coordinator, and the card says **Waiting for an answer** until they reply; **Take back** takes it back. If they
 answer **Not now**, you get a message, and a note at the top of **Me** with their reply.
 
 ## What does "Child-protection check first" mean?

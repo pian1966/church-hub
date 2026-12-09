@@ -1222,8 +1222,8 @@ var Hub = (function () {
         pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
         (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
           '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') +
-        (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Keep quiet. Signing out forgets it, and nobody is told.',
-          '{n} roster changes are still waiting for Send updates or Keep quiet. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') + '</div>' +
+        (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Don’t tell them. Signing out forgets it, and nobody is told.',
+          '{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') + '</div>' +
         '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div>', T('Sign out'));
     },
     /** Someone sharing the sign-in: choose who is using Church & Trellis now. */

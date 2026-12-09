@@ -48,7 +48,7 @@ Sent → What the signs mean** explains them, and you can show them as ticks, en
 ## Why did I get a message about the roster?
 For: Everyone who serves
 
-When you're put on the roster, Church & Trellis sends you a message – tap **Accept** or **Can't make it** right in it. You may
+When you're put on the roster, Church & Trellis sends you a message – tap **Yes** or **I can't make it** right in it. You may
 also get a reminder if you haven't replied. See [rosters.md](rosters.md).
 
 ## How do I send a message?

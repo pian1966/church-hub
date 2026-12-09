@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Church & Trellis mark: a cross with round ends, and a faint cup of coffee behind it.
-     Launchers show about the middle 72dp of this 108dp picture, so everything sits inside it. -->
+<!-- The Church & Trellis mark: a mug of coffee with a cross cut out of it, two wisps of steam and a saucer line.
+     Launchers show about the middle 72dp of this 108dp picture, so everything sits inside it. Drawn on a 120 grid
+     (the same as assets/icons) and scaled into the 108dp picture by the group. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- the cup (body and handle), faint -->
-    <path android:strokeColor="@color/icon_on" android:strokeAlpha="0.4" android:strokeWidth="4.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M36,50 H72 V60 Q72,76 56,76 H52 Q36,76 36,60 Z M72,54 H75 Q82,54 82,61 Q82,68 75,68 H70" />
-    <!-- the cross -->
-    <path android:strokeColor="@color/icon_on" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:pathData="M54,27 V73 M38,40 H70" />
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="11.9" android:translateY="10.8">
+        <!-- the steam -->
+        <path android:strokeColor="@color/icon_accent" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M43,38 C38.5,32.5 47.5,29.5 43,23 M64,38 C59.5,32.5 68.5,29.5 64,23" />
+        <!-- the mug, with the cross cut out of it -->
+        <path android:fillColor="@color/icon_on" android:fillType="evenOdd"
+            android:pathData="M28,47 H78 V76 A14,14 0 0 1 64,90 H42 A14,14 0 0 1 28,76 Z M49.5,52 H56.5 V62 H66 V69 H56.5 V84 H49.5 V69 H40 V62 H49.5 Z" />
+        <!-- the handle -->
+        <path android:strokeColor="@color/icon_on" android:strokeWidth="6.5" android:strokeLineCap="round"
+            android:pathData="M78,55.5 H83 A9.5,9.5 0 0 1 83,74.5 H78" />
+        <!-- the saucer -->
+        <path android:strokeColor="@color/icon_accent" android:strokeWidth="4.5" android:strokeLineCap="round"
+            android:pathData="M27.3,95.2 H78.7" />
+    </group>
 </vector>

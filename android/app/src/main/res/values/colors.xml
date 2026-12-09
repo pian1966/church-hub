@@ -4,7 +4,8 @@
     <color name="brand">#231E1A</color>
     <color name="brand_on">#E8590C</color>
     <color name="page">#F6F4F1</color>
-    <!-- App icon: the Church & Trellis cross with a cup of coffee behind it, white on orange -->
-    <color name="icon_bg">#E8590C</color>
-    <color name="icon_on">#FFFFFF</color>
+    <!-- App icon: a cream mug with a cross cut out of it, orange steam and saucer, on deep green -->
+    <color name="icon_bg">#21504A</color>
+    <color name="icon_on">#FBF3E4</color>
+    <color name="icon_accent">#F08A3C</color>
 </resources>

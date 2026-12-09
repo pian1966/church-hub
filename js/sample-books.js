@@ -1,6 +1,6 @@
 /* Church & Trellis – the demo's library: 500 made-up books and other items, with a few deliberate mistakes so the Library's
  * checks can be tried (one author written several ways, near-identical titles, copies filed differently, a shared ISBN).
- * Only for the demo: never used when setting up a real church. No covers. */
+ * Only for the demo: never used when setting up a real church. No covers. Also made-up reviews and borrow counts. */
 function makeDemoData() {
   'use strict';
   var data = makeSampleData(), made = demoBooks();

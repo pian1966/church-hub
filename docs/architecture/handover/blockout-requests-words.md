@@ -41,3 +41,34 @@ Things to know:
 - Rosters are made: Every month / Every quarter
 - Due on day {n} of the month before
 - Remind leaders {n} days before
+
+---
+
+# Step 4 (Sonnet): the screens – new words (branch `blockout-requests-screens`)
+
+All sixteen are already in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa) and `js/lang/st.js` (Sesotho), and `node tests/i18n.test.js` passes.
+The isiZulu, isiXhosa and Sesotho wording was written by the model, not by a speaker: please have a fluent speaker read it (Settings → Translations can reword any line).
+Not added to the other 21 language files (CLAUDE.md: they are translated in one go before a release).
+
+| English | Where it shows |
+|---|---|
+| Ask your team for dates they are away | Home card, its confirm window |
+| Ask my team | Home card's main button |
+| The roster for {months} is due on {date}. | Home card, confirm window, roster settings |
+| The roster for {months} was due on {date}. It’s not too late to ask. | Home card when late |
+| {first} to {last} | a quarter's months ("January 2031 to March 2031"), everywhere a month is named |
+| The teams the office rosters | Home card for the roster team |
+| {n} of {all} have answered | Home card once asked |
+| Everyone has answered | Home card when nobody is left |
+| They add their days away, or say they’re free. You will see how many have answered, never their dates. | confirm window |
+| Rosters are made | roster settings |
+| Every month / Every quarter | roster settings |
+| A quarter is three months in a row, starting in January, April, July or October. They are opened and published together. | roster settings |
+| Due on day {n} of the month before | roster settings (the number box sits where {n} is) |
+| Remind leaders {n} days before | roster settings (the number box sits where {n} is) |
+| Choose a number from 1 to 28. | roster settings, if a number is out of range |
+
+Reused as they were: Ask them, Remind the others, {n} hasn’t / haven’t answered yet, {n} volunteer will be asked in Messages, {n} can’t sign in to Church & Trellis yet…, Nobody on a team can sign in…, Messages are switched off…, Mark {month} ready, Start a draft for {month}, {month} is published (a quarter's name goes where {month} is).
+
+## Left for the light model (step 9), on this branch
+This pull request changes what people see, so it still needs, as CLAUDE.md says: the version (middle number up), the What's new line (leaders and the roster team) and a Did you know? tip, the help answers (`docs/help/`: the Home card, "Ask who's away", Roster settings, a quarterly roster), the brochure and `reviewed-for`, the setup tool (`GROW`), the slides, and the CHANGELOG / ROADMAP lines. Sonnet did none of these on purpose (MODELS.md rule 2). The file fingerprints (`node tools/stamp-files.js`) are current.

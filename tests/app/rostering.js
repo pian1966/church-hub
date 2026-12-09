@@ -130,6 +130,131 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => Store.setRosterDue({ every: 'month', day: 31, before: 10 }).then(() => false, () => true)), '…and a day that not every month has is refused');
   await finish(s);
 
+  /* ---------- blockout requests: the screens (catch-up plan step 4) ---------- */
+  // A card on Home while a prompt is open, the confirm window, "2 of 3 have answered" with Remind; the roster team's settings; a quarter opened and published together.
+  const RC = require('../../js/roster.js'), cfgDue = { draftsOn: true, dueDay: 28, promptDays: 28 }, dueNow = RC.askTime(cfgDue, RC.churchDay(Date.now()));
+  const homeAsk = (more) => due(d => { d['rosterConfig/main'] = Object.assign({}, cfgDue); if (more) more(d); });
+  const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
+  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
+  let card = await s.page.textContent('.away-home');
+  check(/Ask your team for dates they are away/.test(card) && /Ask my team/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+    'a team leader sees “Ask your team for dates they are away” on Home, with the roster’s due date and one main button');
+  check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
+  if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"], #at-none');
+  const ask1 = await s.page.textContent('#modal');
+  check(/1 volunteer will be asked in Messages/.test(ask1) && !/dates?:|reason/i.test(ask1) && !!(await s.page.$('#modal [data-act="rosters:askteamgo"]')), 'the confirm window says how many will be asked');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-confirm.png' });
+  await s.page.click('#modal [data-act="rosters:askteamgo"]'); await s.settle(); docs = await s.docsNow();
+  const aq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].teamId === 'tech' && docs[k].fromId === 'p14'), amsg = Object.values(docs).filter(m => m.roster === 'awayask');
+  check(!!aq && docs[aq].people.join() === 'p20' && amsg.length === 1 && amsg[0].turns[0] === aq.slice(9) && amsg[0].to.join() === 'p20', 'Ask my team: the ask is saved for the team, then the “Are you away soon?” message goes to the people asked');
+  await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
+  check(/0 of 1 have answered/.test(card) && /Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'the same card now shows how many have answered, and who hasn’t');
+  await s.page.click('.away-home [data-act="rosters:awayremind"]'); await s.settle(); docs = await s.docsNow();
+  const rem = Object.values(docs).filter(m => m.roster === 'awayask' && /Reminder/.test(m.subject || m.title || ''));
+  check(Object.values(docs).filter(m => m.roster === 'awayask').length === 2 && (!rem.length || rem.every(m => m.to.join() === 'p20')), 'Remind the others: a second message, only to the person who hasn’t answered');
+  await finish(s);
+  // Some have answered: counts, and names only of those who haven't; never anyone’s days away
+  s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qHalf'] = Object.assign({}, away1, { free: ['p20'], away: ['p21'] }); }));
+  await s.go('home'); await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
+  if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-answered.png' }); }
+  check(/2 of 3 have answered/.test(card) && /1 hasn’t answered yet/.test(card) && /Sam Peters/.test(card) && !/Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), '“2 of 3 have answered”, with the name of the one who hasn’t (and only that one)');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qAll'] = Object.assign({}, away1, { free: ['p19', 'p20'], away: ['p21'] }); }));
+  await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
+  check(/Everyone has answered/.test(card) && !(await s.page.$('.away-home .btn')), 'when everyone has answered the card says so and has no button');
+  await finish(s);
+  // Late: due on the 1st of this month, so the next roster’s date has passed (not on the 1st itself)
+  if (!RC.churchDay(Date.now()).endsWith('-01')) {
+    s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 1, promptDays: 1 }; }));
+    await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
+    check(/was due on/.test(card) && /not too late to ask/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'a roster that is late says so gently, and still offers Ask my team');
+    await finish(s);
+  }
+  // Nothing to ask, nothing on Home: not the time, and someone who leads no team
+  s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 20, promptDays: 1 }; }));
+  await s.go('home'); await s.page.waitForSelector('.app main');
+  check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.app main');
+  check(!(await s.page.$('.away-home')), '…and none for someone who is not a leader or on the roster team');
+  await finish(s);
+  // The roster team asks for the teams the office makes the roster for
+  s = await session('linda.pillay@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
+  card = await s.page.textContent('.away-home');
+  check(/The teams the office rosters/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"]');
+  const nOffice = await s.page.evaluate(() => Store.awayAskWho('').length), shown = await s.page.textContent('#at-n');
+  check(shown.includes(String(nOffice)) || /volunteers? will be asked/.test(shown), 'the confirm window counts the people it would ask (' + nOffice + ' on the office’s teams)');
+  await s.page.click('#modal [data-act="rosters:askteamgo"]'); await s.settle(); docs = await s.docsNow();
+  const oq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].fromId === 'p01' && !docs[k].teamId);
+  check(!!oq && docs[oq].from === dueNow.from && docs[oq].to === dueNow.to && Object.values(docs).some(m => m.roster === 'awayask' && m.turns[0] === oq.slice(9)), '…and the ask is saved for the roster’s dates, then the message is sent');
+  await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]');
+  check(/of \d+ have answered/.test(await s.page.textContent('.away-home')), '…and the card then follows who has answered');
+  await finish(s);
+  // On a phone (390px wide)
+  s = await session('tim.jacobs@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('home'); await s.page.waitForSelector('.away-home');
+  const fitH = await s.page.evaluate(() => { const b = document.querySelector('.away-home [data-act="rosters:askteam"]').getBoundingClientRect(); return { w: innerWidth, over: document.documentElement.scrollWidth > innerWidth, in: b.right <= innerWidth && b.left >= 0 }; });
+  check(fitH.w === 390 && !fitH.over && fitH.in, 'phone width (390px): the Home card fits');
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal .dlg-foot [data-act="rosters:askteamgo"]');
+  const fitD = await s.page.evaluate(() => { const b = document.querySelector('#modal [data-act="rosters:askteamgo"]').getBoundingClientRect(); return { over: document.documentElement.scrollWidth > innerWidth, in: b.bottom <= innerHeight && b.right <= innerWidth }; });
+  check(!fitD.over && fitD.in, '…and so does the confirm window, with its button in view');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-phone.png' }); }
+  await finish(s);
+
+  // Roster settings: only the roster team; every month or every quarter, the due day and the reminder days (1 to 28)
+  s = await session('linda.pillay@example.com', homeAsk()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  let rs = await s.page.textContent('#modal');
+  check(/Rosters are made/.test(rs) && /Every month/.test(rs) && /Every quarter/.test(rs) && /Due on day/.test(rs) && /of the month before/.test(rs) && /Remind leaders/.test(rs) && /days before/.test(rs) && (await s.page.inputValue('#rs-day')) === '28' && (await s.page.inputValue('#rs-before')) === '28' && /is due on/.test(await s.page.textContent('#rs-next')),
+    'Roster settings has the rhythm: every month or quarter, the due day, the reminder days, and the next due date');
+  await s.page.fill('#rs-day', '29'); await s.page.click('#modal [data-act="rosters:settingssave"]');
+  check(!(await s.page.$('#rs-err[hidden]')) && /1 to 28/.test(await s.page.textContent('#rs-err')) && (await s.docsNow())['rosterConfig/main'].dueDay === 28, 'a day past the 28th is refused with a plain message, and nothing is saved');
+  await s.page.click('#rs-every [data-v="quarter"]'); await s.page.fill('#rs-day', '15'); await s.page.fill('#rs-before', '5'); await s.page.click('#modal [data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].rosterEvery === 'quarter' && docs['rosterConfig/main'].dueDay === 15 && docs['rosterConfig/main'].promptDays === 5 && docs['rosterConfig/main'].draftsOn === true, 'Save: quarterly, due on the 15th, leaders reminded 5 days before');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('rosters');
+  check(await s.page.evaluate(() => !Hub.can('rosters.publish')) && !(await s.page.$('[data-act="rosters:rostersettings"]')), 'a team leader doesn’t get the roster team’s settings');
+  await finish(s);
+  s = await session('linda.pillay@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('rosters'); await s.page.waitForSelector('.ro-bar, .page-head');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  const fitS = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
+  check(!fitS.over && fitS.chips, 'phone width (390px): the settings fit');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/roster-settings-phone.png' }); }
+  await finish(s);
+
+  // A quarterly roster: its three months are opened, marked ready and published together, with one message for each person
+  const openJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
+  const quarter = more => drafts(d => {
+    d['rosterConfig/main'] = { draftsOn: true, rosterEvery: 'quarter' };
+    d['services/svFeb'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' };
+    d['assignments/dTim2'] = { serviceId: 'svFeb', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-02' };
+    d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} };
+    if (more) more(d);
+  });
+  s = await session('linda.pillay@example.com', quarter()); await openJan(s);
+  check(/January 2031 to March 2031/.test(await s.page.textContent('.ro-month')), 'a quarterly roster shows its three months as one');
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'ready'), 'Mark ready: all three months are ready');
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  check(/January 2031 to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
+  await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
+  check(qm.length === 1 && qm[0].to.join() === 'p14' && qm[0].turns.includes('dTim') && qm[0].turns.includes('dTim2'), '…and the person with turns in two of its months gets one message, not two');
+  await finish(s);
+  // Starting a quarter from nothing opens its three months; a quarter whose first month is already published opens only the month asked
+  s = await session('linda.pillay@example.com', quarter(d => { ['2031-01', '2031-02', '2031-03'].forEach(m => delete d['rosterPeriods/' + m]); })); await openJan(s);
+  check(/Start a draft for January 2031 to March 2031/.test(await s.page.textContent('[data-act="rosters:startdraft"]')), 'with no month opened yet the main button starts the whole quarter');
+  await s.page.click('[data-act="rosters:startdraft"]'); await s.settle(); docs = await s.docsNow();
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m] && docs['rosterPeriods/2031-' + m].state === 'draft'), 'Start a draft: all three months become drafts');
+  await finish(s);
+  s = await session('linda.pillay@example.com', quarter(d => { d['rosterPeriods/2031-01'] = { state: 'published', teams: {} }; })); await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+  await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-02-02'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle();
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].state === 'published' && docs['rosterPeriods/2031-02'].state === 'ready' && docs['rosterPeriods/2031-03'].state === 'draft', 'a published month in the quarter is never turned back into a draft: only the month asked is marked ready');
+  await finish(s);
+
   /* ---------- the screens (Phase 1, Sonnet): month steps, green light, late changes, decline sheet, team leader ---------- */
   const goJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
   // The Administrator sees the month as a draft, marks it ready, checks and publishes: one message per person, only then

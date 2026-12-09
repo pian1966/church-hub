@@ -414,4 +414,80 @@ export default async function (x) {
     const b = rosters.batch(); b.update(rosters.doc('teams/rwel'), { leaderIds: [] }); b.set(rosters.doc('rosterConfig/leaders'), { by: { rwel: '' }, lastTeam: 'rwel' }, { merge: true }); await can(b.commit());
     await cannot(lead2.doc('assignments/d54').get()); await cannot(lead2.collection('assignments').get()); await can(rosters.doc('teams/rwel').delete());
   });
+
+  await t('rosters: what a team does when someone can’t make it – the office, Pastors, and the team’s own leaders while they roster it', async () => {
+    await seed({ 'teams/rnext': { name: 'Chain', rosteredBy: 'leaders', leaderIds: ['p52'] }, 'teams/roff': { name: 'Office', rosteredBy: 'office', leaderIds: ['p52'] } });
+    await can(lead2.doc('teams/rnext').update({ onDecline: 'team' })); await can(lead2.doc('teams/rnext').update({ onDecline: 'next', updatedAt: 'x' }));
+    await cannot(lead2.doc('teams/rnext').update({ onDecline: 'ask anyone' })); await cannot(lead2.doc('teams/rnext').update({ onDecline: 'leader', name: 'Mine' }));
+    await cannot(lead2.doc('teams/roff').update({ onDecline: 'next' }));                            // the office rosters that team
+    await cannot(vol.doc('teams/rnext').update({ onDecline: 'leader' })); await cannot(lead.doc('teams/rnext').update({ onDecline: 'leader' }));
+    await can(rosters.doc('teams/roff').update({ onDecline: 'next' })); await can(pastor.doc('teams/roff').update({ onDecline: 'leader' })); await cannot(rosters.doc('teams/roff').update({ onDecline: 'x' }));
+  });
+
+  await t('rosters: “Ask the next free person” – one at a time, only people free for the turn, never twice, and the reason never travels', async () => {
+    const H = 3600000, soon = () => Date.now() + 20 * H, gone = Date.now() - 60000;
+    const own = (o) => Object.assign({ serviceId: 'rjan', positionId: 'rchain', personId: 'p51', status: 'declined', declinedAt: 'x', state: 'published', periodId: '2027-01', teamId: 'rnext', cover: ['p54', 'p53', 'p52', 'p57'] }, o);
+    const ask = (o) => Object.assign({ mode: 'next', fromId: 'p51', fromName: 'A p51', toId: 'p54', toName: 'A p54', toIds: [], nos: [], chain: ['p54', 'p53', 'p52'], asked: ['p54'], before: [], untilMs: soon(), teamId: 'rnext', serviceId: 'rjan', positionId: 'rchain', status: 'asked' }, o);
+    const note = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Can you take A p51’s place?', fromId: 'p51', fromName: 'A p51', to: ['p54'], deliveredBy: [], readBy: [], roster: 'cover', turns: ['c51'], createdAt: 'x', updatedAt: 'x' }, o);
+    await seed({ 'positions/rchain': { teamId: 'rnext', name: 'Chain' }, 'positions/roffp': { teamId: 'roff', name: 'Office role' }, 'roles/rbot@example.com': { role: 'robot', uid: 'uid-rbot@example.com' },
+      'assignments/c51': own(), 'assignments/c52': own({ positionId: 'roffp', teamId: 'roff' }) });
+    const bot = user('rbot@example.com');
+    // Started by the person who can't come, only on a team that chose it, only with people listed as free, the first of them asked
+    await cannot(vol.doc('serveSwaps/c52').set(ask({ teamId: 'roff', positionId: 'roffp' })));       // that team tells its leader
+    await cannot(mate.doc('serveSwaps/c51').set(ask({ fromId: 'p54', fromName: 'A p54' }))); await cannot(mate.doc('serveSwaps/c51').set(ask()));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p54', 'p60'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p51', 'p54'] })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ toId: 'p53', asked: ['p53'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ asked: ['p54', 'p53'] })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ untilMs: Date.now() + 30 * H }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ untilMs: gone })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ before: ['p54'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ teamId: 'roff' })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ reason: 'Away' }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ toName: 'x'.repeat(121) })));
+    // The ask first, then its message (a message is never in one write with something else: Firestore's 1000 steps)
+    await can(vol.doc('serveSwaps/c51').set(ask())); await can(vol.doc('messages/chain1').set(note()));
+    await cannot(vol.doc('messages/chain2').set(note({ to: ['p53'] })));
+    // Who sees it: the person who can't come, the one asked now, the team's leaders and the roster team – nobody else
+    await can(mate.doc('serveSwaps/c51').get()); await can(lead2.doc('serveSwaps/c51').get()); await can(lead2.collection('serveSwaps').where('teamId', '==', 'rnext').get());
+    await cannot(visitor.doc('serveSwaps/c51').get()); await cannot(lead.doc('serveSwaps/c51').get()); await cannot(lead.collection('serveSwaps').where('teamId', '==', 'rnext').get());
+    // A no asks the next person at once, with a new time to answer; a plain no that would stop it is refused
+    await cannot(mate.doc('serveSwaps/c51').update({ status: 'declined' }));
+    await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p52', asked: ['p54', 'p52'], untilMs: soon() }));   // nobody is skipped
+    await cannot(visitor.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() }));
+    await cannot(vol.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() })); await cannot(lead2.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() }));   // not before the time is up
+    await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: Date.now() + 30 * H }));
+    await can(mate.doc('serveSwaps/c51').update({ toId: 'p53', toName: 'A p53', asked: ['p54', 'p53'], untilMs: soon() }));
+    await can(mate.doc('messages/chain3').set(note({ fromId: 'p54', fromName: 'A p54', to: ['p53'] })));
+    await cannot(mate.doc('messages/chain4').set(note({ fromId: 'p54', fromName: 'A p54', to: ['p52'] }))); await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p52', asked: ['p54', 'p53', 'p52'], untilMs: soon() }));
+    await cannot(mate.doc('assignments/c51').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' }));   // no longer the one asked
+    await can(visitor.doc('serveSwaps/c51').update({ toId: 'p52', toName: 'A p52', asked: ['p54', 'p53', 'p52'], untilMs: soon() }));
+    // After three people it stops: a place is needed, and the team's leaders and the roster team are told
+    await cannot(lead2.doc('serveSwaps/c51').update({ toId: 'p57', asked: ['p54', 'p53', 'p52', 'p57'], untilMs: soon() }));
+    const needed = (o) => note(Object.assign({ roster: 'needed', fromId: 'p52', fromName: 'A p52', to: ['p01', 'p05'], body: 'Nobody could take A p51’s place' }, o));
+    await cannot(lead2.doc('messages/chain5').set(needed()));                                          // not before it has stopped
+    await can(lead2.doc('serveSwaps/c51').update({ status: 'needed', toId: '', toName: '' })); await can(lead2.doc('messages/chain6').set(needed()));
+    await cannot(lead2.doc('messages/chain7').set(needed({ to: ['p01', 'p51'] }))); await cannot(home.doc('messages/chain8').set(needed({ fromId: 'p57', fromName: 'A p57' })));
+    await cannot(vol.doc('serveSwaps/c51').delete()); await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p57'], toId: 'p57', asked: ['p57'], before: ['p51', 'p54', 'p53', 'p52'] })));
+    await cannot(home.doc('serveSwaps/c51').update({ status: 'asked', toId: 'p57', asked: ['p54', 'p53', 'p52', 'p57'], untilMs: soon() }));
+    // Nobody answered in time: the person who can't come, the team's leaders or the robot move it on – never anyone else, never early
+    await seed({ 'assignments/c53': own(), 'serveSwaps/c53': ask({ untilMs: gone }), 'assignments/c54': own(), 'serveSwaps/c54': ask({ untilMs: gone }),
+      'assignments/c55': own(), 'serveSwaps/c55': ask({ untilMs: gone }), 'assignments/c56': own(), 'serveSwaps/c56': ask() });
+    const on = { toId: 'p53', toName: 'A p53', asked: ['p54', 'p53'] };
+    await cannot(visitor.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on))); await cannot(lead.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on)));
+    await can(vol.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on))); await can(lead2.doc('serveSwaps/c54').update(Object.assign({ untilMs: soon() }, on)));
+    await can(bot.collection('serveSwaps').where('mode', '==', 'next').get()); await cannot(bot.collection('serveSwaps').get()); await cannot(bot.doc('serveSwaps/c51').set(ask()));
+    await cannot(bot.doc('serveSwaps/c56').update(Object.assign({ untilMs: soon() }, on))); await cannot(bot.doc('serveSwaps/c55').update({ status: 'taken' }));
+    await can(bot.doc('serveSwaps/c55').update(Object.assign({ untilMs: soon() }, on)));
+    // Yes: the turn becomes theirs. When it changes hands, nobody asked before is asked again
+    await seed({ 'assignments/c57': own({ cover: ['p54', 'p53', 'p51'] }), 'serveSwaps/c57': ask({ chain: ['p54', 'p53'] }) });
+    await can(mate.doc('assignments/c57').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' })); await can(mate.doc('serveSwaps/c57').update({ status: 'taken' }));
+    await can(mate.doc('assignments/c57').update({ status: 'declined', declinedAt: 'z', updatedAt: 'z' }));
+    const again = (o) => ask(Object.assign({ fromId: 'p54', fromName: 'A p54', toId: 'p53', toName: 'A p53', chain: ['p53'], asked: ['p53'], before: ['p54', 'p51'] }, o));
+    await cannot(mate.doc('serveSwaps/c57').set(again({ chain: ['p51', 'p53'], toId: 'p51', asked: ['p51'] }))); await cannot(mate.doc('serveSwaps/c57').set(again({ before: ['p54'] })));
+    await can(mate.doc('serveSwaps/c57').set(again()));
+    // They can come after all: the chain stops (and is kept); starting again never asks the same people
+    await seed({ 'assignments/c58': own({ cover: ['p54', 'p53'] }), 'serveSwaps/c58': ask({ chain: ['p54', 'p53'] }), 'assignments/c59': own(), 'serveSwaps/c59': ask() });
+    await cannot(vol.doc('serveSwaps/c59').update({ status: 'stopped' }));                         // still can't come
+    await can(vol.doc('assignments/c58').update({ status: 'accepted', updatedAt: 'y' })); await can(vol.doc('serveSwaps/c58').update({ status: 'stopped' }));
+    await cannot(mate.doc('assignments/c58').update({ personId: 'p54', status: 'accepted', updatedAt: 'z' }));
+    await cannot(vol.doc('serveSwaps/c58').set({ fromId: 'p51', fromName: 'A', toId: 'p54', toName: 'A', serviceId: 'rjan', positionId: 'rchain', status: 'asked' }));   // nor an ordinary ask over it
+    await can(vol.doc('assignments/c58').update({ status: 'declined', declinedAt: 'z', updatedAt: 'z' }));
+    await cannot(vol.doc('serveSwaps/c58').set(ask({ chain: ['p54', 'p53'], before: ['p51'] }))); await can(vol.doc('serveSwaps/c58').set(ask({ chain: ['p53'], toId: 'p53', toName: 'A p53', asked: ['p53'], before: ['p51', 'p54'] })));
+  });
 }

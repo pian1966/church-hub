@@ -1001,6 +1001,12 @@ service cloud.firestore {
         let q = get(/databases/$(database)/documents/awayAsks/$(tn[0])).data;
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
+      // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
+      // soon and answer about their own turns (rr_<kind>_<turn>_<person>), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
+      function selfNote(m, k, mid) {
+        return m.to.size() == 1 && m.to[0] == m.fromId
+          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
+      }
       // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
       // their place" (covered) comes from whoever said yes
       function mayRosterNote(m, mid) {
@@ -1015,12 +1021,6 @@ service cloud.firestore {
           : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
           : (k in ['soon', 'answer', 'unanswered'] ? selfNote(m, k, mid) : leaderNote(m, k, mid))))))));
-      }
-      // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
-      // soon and answer about their own turns (rr_<kind>_<turn>_<person>), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
-      function selfNote(m, k, mid) {
-        return m.to.size() == 1 && m.to[0] == m.fromId
-          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
       }
       function mayWriteTo(m) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))

@@ -10,7 +10,7 @@
  * loans, covers, libraryPolicy). */
 (function () {
   'use strict';
-  var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn, L = Library;
+  var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn, L = Library, RV = ReviewsUI;   // RV: stars, reviews, times borrowed (js/library-reviews-ui.js)
   var BOOKS = 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14-3.5 1z';
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
   var POLICY_FILE_MAX = 600 * 1024;   // an attached policy file: at most 600 KB (it is kept in one database document)
@@ -57,7 +57,7 @@
     }
     return b[key] || '';
   }
-  function sortFieldsValid(k) { return ['kind', 'title', 'author', 'cat', 'subcat', 'borrower', 'borrowed'].indexOf(k) >= 0 && (k !== 'borrower' && k !== 'borrowed' || librarian()); }
+  function sortFieldsValid(k) { return ['kind', 'title', 'author', 'cat', 'subcat', 'borrows', 'rated', 'borrower', 'borrowed'].indexOf(k) >= 0 && (k !== 'borrower' && k !== 'borrowed' || librarian()); }
   function free(b) { return librarian() ? L.free(b, loans()) : L.free(b); }
   function everyone() { return S.find('people', function (p) { return p.active !== false && p.firstName !== 'Deleted' && !p.mergedInto && !p.binnedAt && p.category !== 'Deceased'; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); }); }
   function due(l) { return '<span class="' + (L.overdue(l, H.today()) ? 'tag bad' : 'muted') + '">' + esc(T('Due {date}', { date: H.fmt(l.due, true) })) + (L.overdue(l, H.today()) ? ' · ' + T('Overdue') : '') + '</span>'; }
@@ -139,7 +139,7 @@
       ' data-kind="' + esc(b.kind || 'Book') + '" data-title="' + esc(b.title) + '" data-author="' + esc(b.author) + '" data-isbn="' + esc(b.isbn) + '" data-category="' + esc(b.cat) + '" data-subcategory="' + esc(b.subcat) + '" data-borrower="' + esc(related.map(function (l) { return String(l.name || '').trim(); }).join('|')) + '" data-borrowed="' + esc(related.map(function (l) { return String(l.out || ''); }).join(' ')) + '">' +
       (edit && selecting && !gone && (b.kind || 'Book') === 'Book' ? '<label class="check lib-select"><input type="checkbox" data-lib-select="' + esc(b.id) + '"' + (selectedBooks[b.id] ? ' checked' : '') + ' aria-label="' + esc(T('Select {name}', { name: b.title })) + '"></label>' : '') + cover(b) +
       '<span class="grow">' + titleLink(b.title, b.id) + ' ' + ((b.kind || 'Book') !== 'Book' ? '<span class="tag">' + esc(T(b.kind)) + '</span> ' : '') + tag +
-      (bits.length ? '<small data-own-words>' + bits.map(esc).join(' · ') + '</small>' : '') +
+      (bits.length ? '<small data-own-words>' + bits.map(esc).join(' · ') + '</small>' : '') + (gone ? '' : RV.line(b.id)) +
       (gone ? '<small class="muted">' + esc(H.fmt(b.removed, true)) + (b.whyNote ? ' · <span data-own-words>' + esc(b.whyNote) + '</span>' : '') + '</small>' : '') +
       (edit && !gone && (b.how || b.from || b.acquired) ? '<small class="muted">' + esc([b.acquired ? T('Added {date}', { date: H.fmt(b.acquired, true) }) : '', b.how ? T(b.how) : '', b.from].filter(Boolean).join(' · ')) + '</small>' : '') +
       (b.note ? '<small data-own-words>' + esc(b.note) + '</small>' : '') + '</span><span class="rec-acts">' +
@@ -166,6 +166,7 @@
     var buttons = [], n = myLoans().length;
     if (n) buttons.push(['borrowed', 'Items I have borrowed', '', n]);
     if (libraryOn()) buttons.push(['library', 'Library', '']);
+    if (libraryOn() && librarian()) buttons.push(['reviews', 'Reviews', active !== 'reviews' && RV.newDot() ? '<span class="rv-dot" role="img" aria-label="' + esc(T('New reviews')) + '"></span>' : '']);
     if (H.isOn('archive')) buttons.push(['archives', 'Archives', ArchiveUI.canAccess() ? '' : H.icon(H.ICON.lock, 14)]);
     if (buttons.length < 2) return '';
     // The app's usual tab bar (as on Messages, Rosters, Me…), under the page's title
@@ -260,6 +261,7 @@
     // The books are fetched only when the Library opens (not with every sign-in): ask now, and show the page once they arrive.
     // Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md)
     if (S.need) S.need('books');
+    if (first === 'reviews' && librarian() && libraryOn()) return RV.tabPage();
     if ((first === 'borrowed' || !first) && myLoans().length) return borrowedPage();
     if (S.needed && !S.needed('books')) return pageHead() + sectionTabs('library') + '<div class="quiet-load" role="status" data-lib-loading><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg><p>' + T('Fetching the books…') + '</p></div>';
     var u = me(), edit = librarian(), all = L.find(S.list('books'), ''), allLoans = edit ? loans() : [], books = all.filter(L.inLibrary), gone = edit ? all.filter(function (b) { return !L.inLibrary(b); }) : [], mine = u ? L.mine(loans(), u.id) : [], pending = edit ? allLoans.filter(L.isPending) : mine.filter(L.isPending), out = edit ? L.onLoan(allLoans).filter(function (l) { return !L.isPending(l); }) : [], items = books.concat(gone);
@@ -271,7 +273,11 @@
     function compare(a, b, value) {
       return String(value(a) || '').localeCompare(String(value(b) || ''), undefined, { sensitivity: 'base' }) * sortDir;
     }
-    items.sort(function (a, b) { return compare(a, b, function (x) { return itemSortValue(x, allLoans, sortKey); }); });
+    RV.scores();   // the stars and times borrowed, read once for this drawing
+    if (sortKey === 'borrows' || sortKey === 'rated') items.sort(function (a, b) {   // Most borrowed, Highest rated: the highest first (▼), then by title
+      return (RV.sortValue(b.id, sortKey) - RV.sortValue(a.id, sortKey)) * sortDir || String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+    });
+    else items.sort(function (a, b) { return compare(a, b, function (x) { return itemSortValue(x, allLoans, sortKey); }); });
     var back = edit ? loans().filter(function (l) { return !!l.back; }).sort(function (a, b) { return String(b.back).localeCompare(String(a.back)); }).slice(0, 15) : [];
     var html = pageHead();
     html += sectionTabs('library');
@@ -298,7 +304,7 @@
     var tabs = (edit ? [['all', 'All'], ['available', 'Available'], ['onLoan', 'On loan'], ['duplicates', 'Duplicates'], ['overdue', 'Overdue'], ['damaged', 'Damaged'], ['repairing', 'Being repaired'],
       ['withdrawn', 'Withdrawn'], ['lost', 'Lost'], ['removed', 'Removed']] : [['all', 'All'], ['available', 'Available'], ['onLoan', 'On loan'], ['damaged', 'Damaged'], ['repairing', 'Being repaired']])
       .filter(function (t) { return t[0] === 'all' || tabCounts[t[0]] || catalogueTab === t[0]; });   // no empty tabs
-    var sortFields = [['kind', 'Media type'], ['title', 'Title'], ['author', 'Author'], ['cat', 'Category'], ['subcat', 'Subcategory']];
+    var sortFields = [['kind', 'Media type'], ['title', 'Title'], ['author', 'Author'], ['cat', 'Category'], ['subcat', 'Subcategory'], ['borrows', 'Most borrowed'], ['rated', 'Highest rated']];
     if (edit) sortFields.push(['borrower', 'Borrower'], ['borrowed', 'Borrowed on']);
     function field(key, label, control) { return '<div class="lib-filter"><label class="field">' + T(label) + control + '</label>' + filterCross(key, label) + '</div>'; }
     var anyFilter = Object.keys(filters).some(function (key) { return !!filters[key]; });
@@ -329,7 +335,7 @@
     // "Sort by", at the head of the list: every choice as a button
     function sortButton(f) {
       var active = sortKey === f[0];
-      return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? (sortDir > 0 ? ' ▲' : ' ▼') : '') + '</button>';
+      return '<button type="button" class="lib-sortby' + (active ? ' on' : '') + '" data-act="library:sort" data-k="' + f[0] + '" aria-pressed="' + active + '">' + T(f[1]) + (active ? ((f[0] === 'borrows' || f[0] === 'rated' ? sortDir < 0 : sortDir > 0) ? ' ▲' : ' ▼') : '') + '</button>';
     }
     var sortBar = '<div class="lib-sort"><h2 class="lib-head">' + T('Sort by') + '</h2><div class="lib-sortbar">' + sortFields.map(sortButton).join('') + '</div></div>';
     // One list of items: each shows its own loans (librarians), so nothing appears twice
@@ -832,7 +838,7 @@
     if (!librarian()) return;
     var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === key; })[0];
     if (!pair) { duplicateDialog(); return; }
-    var m = L.merge(pair.first, pair.second, loans(), H.today()), was = m.keep.id === pair.first.id ? pair.first : pair.second;
+    var m = L.merge(pair.first, pair.second, loans(), H.today(), S.libraryStats()), was = m.keep.id === pair.first.id ? pair.first : pair.second;
     var filled = MERGE_FIELDS.filter(function (f) { return String(m.keep[f[0]] || '').trim() && !String(was[f[0]] || '').trim(); }).map(function (f) { return T(f[1]); });
     var line = [m.keep.author, [m.keep.cat, m.keep.subcat].filter(Boolean).join(' › ')].filter(Boolean).join(' · ');
     H.modal(H.dialogHead(T('Combine into one item'), m.keep.title) + '<div class="dlg-body lib-merge">' +
@@ -840,7 +846,7 @@
       '<li>' + esc(TN('{n} copy in all (the two added together)', '{n} copies in all (the two added together)', m.keep.copies)) + '</li>' +
       '<li>' + esc(m.moved ? TN('{n} loan moves to it', '{n} loans move to it', m.moved) : T('There are no loans to move.')) + '</li>' +
       (filled.length ? '<li>' + esc(T('Filled in from the other item: {what}', { what: filled.join(', ') })) + '</li>' : '') +
-      '<li>' + esc(T('The other item is taken out of the library. It stays in the reports and can be put back.')) + '</li></ul></div>' +
+      '<li>' + esc(T('The other item is taken out of the library. It stays in the reports and can be put back.')) + '</li>' + RV.mergeNote(m.reviewsHidden) + '</ul></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatemerge" data-key="' + esc(key) + '">' + T('Combine into one item') + '</button></div>', T('Combine into one item'));
   }
   function duplicateEditDialog(key) {
@@ -857,7 +863,7 @@
       '<label class="field">' + T('ISBN / Code') + '<input id="lib-dup-isbn" maxlength="20" value="' + esc(b.isbn || '') + '"></label></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="library:duplicates">' + T('Back') + '</button><button class="btn save" data-act="library:duplicatesave" data-key="' + esc(key) + '">' + T('Apply to both items') + '</button></div>', T('Make the details match'));
   }
-  function bookInfoDialog(book) {
+  function bookInfoDialog(book, fresh) {
     var terms = [book.title, book.author].filter(Boolean).join(' '), encoded = encodeURIComponent(terms);
     var booksUrl = 'https://books.google.com/books?q=' + encoded, searchUrl = 'https://www.google.com/search?q=' + encoded;
     var online = !S.offline();
@@ -870,11 +876,12 @@
       (book.isbn ? '<p><b>' + T('ISBN / Code') + ':</b> <span data-own-words>' + esc(book.isbn) + '</span></p>' : '') +
       (book.shelf ? '<p data-own-words>' + esc(T('Shelf {shelf}', { shelf: book.shelf })) + '</p>' : '') +
       (book.summary ? '<h3>' + T('Summary') + '</h3><p class="lib-info-summary" data-own-words>' + esc(book.summary) + '</p>' + (book.summaryAi ? '<p class="muted small">' + T('Written by AI and not yet checked by a librarian.') + '</p>' : '') : '') +
+      RV.box(book) +
       (online ? '<div id="lib-info-results" class="lib-info-results"><p class="muted">' + T('Searching Google Books…') + '</p></div>' +
       '<p class="lib-info-links">' + T('Read more') + ': <a href="' + esc(booksUrl) + '" target="_blank" rel="noopener">' + T('Google Books') + '</a> · ' +
       '<a href="' + esc(searchUrl) + '" target="_blank" rel="noopener">' + T('Google Search') + '</a></p>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button></div>', T('Book / Media Information'), true);
-    loadCovers();
+    loadCovers(); RV.fill(book.id, fresh);
     if (!online) return;
     findBook(book).then(function (hits) {
       var target = document.getElementById('lib-info-results'); if (!target) return;
@@ -1275,12 +1282,16 @@
   }
   function setLibs(ids, why) { S.setLibrarians(ids, why); librarianReviewShown = true; libsDialog(); }
 
+  // What the stars and reviews screens need from this page
+  RV.ctx.librarian = librarian; RV.ctx.head = pageHead; RV.ctx.tabs = sectionTabs; RV.ctx.titleLink = titleLink;
+  RV.ctx.open = function (id, fresh) { var b = S.get('books', id); if (b) bookInfoDialog(b, fresh); };
   H.register({
     id: 'library', name: 'Library', desc: 'The church’s library – see what is in, and what you have borrowed', icon: BOOKS, tint: '#2F7A78', optIn: true,
     show: function () { return H.isOn('library') || H.isOn('archive'); },
     render: function (parts) { return page(parts); },
     after: function (parts) {
       if ((parts || [])[0] === 'archives' || !libraryOn()) { ArchiveUI.after(); return; }
+      if ((parts || [])[0] === 'reviews' && librarian()) { RV.tabAfter(); return; }
       if (!librarian()) filters.borrower = '';
       applySearch(); updateCoverControls(); loadCovers(); loadPolicy();
       if (openAfter && librarian() && S.needed('books')) { var go = openAfter; openAfter = ''; if (go === 'duplicates') duplicateDialog(); else authorsDialog(); }
@@ -1307,12 +1318,13 @@
       long.slice(0, 2).forEach(function (l) { out.push({ text: T('Friendly reminder: you have had “{title}” from the church library for {n} days', { title: l.title, n: L.daysOut(l, H.today()) }), href: '#/library/borrowed', tag: T('Library') }); });
       return out;
     },
-    actions: {
+    actions: Object.assign({
       section: function (el) {
         var section = el.dataset.section;
         if (section === 'archives' && H.isOn('archive')) H.go('library/archives');
         else if (section === 'borrowed') H.go('library/borrowed');
         else if (section === 'library' && libraryOn()) H.go('library/all');
+        else if (section === 'reviews' && libraryOn() && librarian()) { RV.resetTab(); H.go('library/reviews'); }
       },
       add: function () { if (librarian()) form({}); },
       edit: function (el) { var b = S.get('books', el.dataset.id); if (b && librarian()) form(b); },
@@ -1670,7 +1682,7 @@
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).librarianIds || []).filter(function (x) { return x !== el.dataset.id; });
         setLibs(ids, (p ? H.name(p) : 'Someone') + ' is no longer a librarian');
       }
-    }
+    }, RV.actions)
   });
   /** On the Me page: how many library items they have out now, opening the Library. */
   window.LibraryUI = {

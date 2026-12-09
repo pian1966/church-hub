@@ -72,8 +72,10 @@ phone you see one service at a time. To leave a service out for now, tap the
 **eye** on its heading; it moves to **Hidden for now**, where one tap brings it back (**Show all** brings them all back).
 
 ## Before I make the roster, how do I find out who is away?
-For: Roster coordinators, Administrators
-Also asked: Ask who's away. Ask everyone for their days away. Term planning. Who's free?
+For: Roster coordinators, Administrators, team leaders
+Also asked: Ask who's away. Ask everyone for their days away. Ask my team. Ask your team for dates they are away. Term planning. Who's free?
+
+When a roster is due, a card on **Home** called **Ask your team for dates they are away** appears for team leaders and the roster team. It says **The roster for {months} is due on {date}.** Tap **Ask my team** and everyone on the team is asked, as described below. The card then shows **{n} of {all} have answered**, with the names of those still to answer, and **Remind the others** nudges them. It never shows anyone's dates. The card appears in the days before the due date that **Roster settings** sets.
 
 On **Rosters**, open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone on a
 team who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each
@@ -116,6 +118,12 @@ Serving list until they update; pick a quiet time, not a Sunday; it can't be und
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
 looks across every team: teams still in draft, people on two teams at the same time and places still empty. You can still publish if you are
 happy. **Publish** then sends each person one message about all their turns.
+
+## How often are rosters made, and when are they due?
+For: Roster coordinators, Administrators
+Also asked: Every quarter. Every month. Quarterly roster. Due day. Remind leaders.
+
+Under **Rosters → ☰ → Roster settings…**, **Rosters are made** is **Every month** or **Every quarter**. A quarter is three months in a row, starting in January, April, July or October, and its months are opened and published together. Set **Due on day {n} of the month before** (a number from 1 to 28) and **Remind leaders {n} days before**. The **Ask your team for dates they are away** card on Home appears in those days, and the window shows the next due date. Only the roster team can change these settings.
 
 ## Someone changed the roster after it was published. Who is told?
 For: Roster coordinators, Administrators

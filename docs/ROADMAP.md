@@ -187,8 +187,9 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
 - ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
 - ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
-- ⬜ **Catch-up plan steps 3–8 – "Ask the next free person"** (step 2, the screens, is finished and in `docs/CHANGELOG.md`): blockout requests,
-  reminders by Messages, email and SMS, the hourly robot that also moves an overdue ask on, Fable's security read
+- ⬜ **Catch-up plan steps 4–8** (steps 1–3 are finished and in `docs/CHANGELOG.md`): the blockout-request screens (step 4: the leader's Home card,
+  "Ask my team", "9 of 14 have answered" with Remind, the roster team's rhythm setting – `docs/architecture/handover/blockout-requests-words.md`),
+  reminders by Messages, email and SMS, the hourly robot that also moves an overdue ask on and messages leaders on the prompt date, Fable's security read
 - ⬜ **WhatsApp reminders with one-tap Yes/No** (decided 2 Dec 2026): most South Africans read WhatsApp, not email – the
   roster ask, the reminder before a turn and the "first to say yes" call sent on WhatsApp, with Yes/No buttons that answer
   without signing in. Needs the WhatsApp Business Platform (a verified business number; a cost per conversation – check

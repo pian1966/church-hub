@@ -204,6 +204,39 @@ Roster coordinators, and by the team's own leaders while the team is set to "Tea
   `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
   the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens (step 2, built): the setting `teamWhen` and the volunteer's `nextDialog` / `asknext`, `startChain`, `chainMove`, `chainStop`, `moveDue` and `chainView` in `js/mod-rosters.js`; the card in `js/mod-messages.js` (`rosterPart`, `rosterTitle`) and `js/mod-me.js` (`swapBit`); see `docs/architecture/handover/replacements-words.md`. Only the person who can't come and the roster team can stop a chain (the rules), so a team leader sees the list but has no stop button.
 
+## Asking for days away before a roster is due (catch-up plan step 3, rules and data built; the owner's answers of 9 Dec 2026)
+**What the app did before (checked 9 Dec 2026).** Each month is its own record, `rosterPeriods/{yyyy-mm}` (draft → ready → published; no record = published).
+The roster team opens one month at a time (`Store.setRosterMonth`) and publishes one month at a time (`Store.publishRosterMonth`, which publishes that month's
+draft turns, then the record); a leader marks their own team ready in one month (`markRosterTeam`). Every turn carries its month (`periodId`) and the rules check
+it against the month's record. "Are you away soon?" (`awayAsks`) already asked for any stretch of dates – a term was the usual choice (`RosterCore.terms`: the four
+calendar quarters) – but only the roster team could send one, to everyone on any team.
+
+**The design chosen, and why.**
+- **A quarterly roster is three ordinary months, opened and published together** – not a new kind of record. Every rule, the screens, the print and the
+  "no record = published" behaviour already work month by month and stay exactly as they are; a quarter is just which months are handled together.
+  `Store.setRosterBlock(ym, state)` and `Store.publishRosterBlock(ym)` do the three months one after the other (the second resolves every draft turn,
+  for one message each). A church can switch between monthly and quarterly at any time without anything to convert. A quarter is a calendar quarter
+  (Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec), the same as the terms already offered when asking about days away and printing.
+- **The rhythm is one church-wide setting** in `rosterConfig/main` (already read by everyone, so no extra reads): `rosterEvery` (`month`, the default, or
+  `quarter`), `dueDay` (20) and `promptDays` (10), whole numbers 1–28 so every month has the day. Set by the roster team (`Store.setRosterDue`; `Hub.can('rosters.publish')`).
+- **The date rules are pure** (`js/roster.js`, tested in `tests/roster.test.js`): `dueSettings`, `rosterMonths` (the months a roster covers), `dueFor`
+  (its first and last day, due date and prompt date), `nextDue`, `askTime` (the roster whose prompt has come and which hasn't started; `late` after the due
+  date), on the church's clock (`churchDay`, South Africa by default, as `serviceMs`).
+- **Who is prompted** (`asksAway`, `awayPrompts`, `Store.awayPrompts()`): a team its own leaders roster (set to "Team leaders" and with a leader) prompts those
+  leaders, for that team; every other team is the office's, and the roster team gets one prompt for all of them. Worked out on the device from data it already holds.
+- **The same ask as before** (`awayAsks`), with one new optional field, `teamId`. An ask covers a roster when it is for the same team ('' = the office's) and its
+  dates cover the roster's (`askCovers`), so an older term-long ask still counts. Who is asked: a leader – everyone on the team's list who isn't on a break
+  (`askFromPool`; the list, `teamPools`, now carries `ids`); the office – everyone on the teams it rosters (`askForOffice`). `Store.askAway(teamId, due)` saves it;
+  the screen sends the "Are you away soon?" message (roster note `awayask`) as before, and "Remind the rest" is the same message to `askCount(q).waiting`.
+  Someone on an office team and a leaders' team can get two asks; one answer marks every open ask they haven't answered (`markAsks`, as before).
+- **Rules** (`firestore.rules` awayAsks and messages `awayNote`; the copy in `tests/fake-firebase.js`; `tests/rules-rostering.mjs`, `tests/rules.test.mjs`): a leader
+  of a team they roster may create an ask for it – only people on the team's list (`teamPools.ids`), nobody answered, no other fields –, read and delete their
+  team's asks, and send `awayask` about one only to people it asked. They never change an ask or answer for anyone. A person adds only themselves, only if asked.
+  `Hub.can('rosters.askAway', teamId)`.
+- **Reads**: none for the prompt; a leader's app asks for its teams' asks once per team (`plan()`, `awayAsks:<teamId>`). The office already had every ask.
+- **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
+  needs a sender, so it can come from the hourly robot (step 6) – until then the prompt is the Home card.
+
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
 7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,

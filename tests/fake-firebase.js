@@ -63,6 +63,19 @@
       && onlyChanges(b.teams || {}, a.teams, [a.lastTeam]) && ['draft', 'ready'].indexOf(a.teams[a.lastTeam]) >= 0 && rostersTeam(c, a.lastTeam);
   }
   var DECLINE = ['leader', 'next', 'team'];   // teams/{id}.onDecline (firestore.rules okTeam)
+  /* A team's leaders ask their own team about days away (firestore.rules awayAsks: leadsAsk, okTeamAsk; messages awayNote) */
+  function leadsAsk(c, d) { return !!d && typeof d.teamId === 'string' && !!d.teamId && !!docs['teams/' + d.teamId] && rostersTeam(c, d.teamId); }
+  function okTeamAsk(c, d) {
+    var date = function (x) { return typeof x === 'string' && /^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$/.test(x); }, pool = (docs['teamPools/' + d.teamId] || {}).ids || [];
+    return leadsAsk(c, d) && onlyKeys(d, ['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
+      && date(d.from) && date(d.to) && d.from <= d.to && sameList(d.free, []) && sameList(d.away, [])
+      && isMe(c, d.fromId) && (d.fromName === undefined || (typeof d.fromName === 'string' && d.fromName.length <= 120))
+      && Array.isArray(d.people) && d.people.length > 0 && d.people.length <= 300 && d.people.every(function (x) { return pool.indexOf(x) >= 0; });
+  }
+  function awayNote(c, a, after) {
+    var q = (after || {})['awayAsks/' + a.turns[0]] || docs['awayAsks/' + a.turns[0]];
+    return a.turns.length === 1 && leadsAsk(c, q) && a.to.every(function (x) { return (q.people || []).indexOf(x) >= 0; });
+  }
   /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext) */
   function nowMs() { return Date.now() + (F.clock || 0); }
   function okUntil(ms) { return Number.isInteger(ms) && ms > nowMs() && ms <= nowMs() + 86700000; }
@@ -674,7 +687,9 @@
         if (op === 'delete') return false;
         if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && okLeaders(a, (b || {}).by, after);
         var was = !!(b && b.draftsOn), now = a.draftsOn === undefined ? false : a.draftsOn;
-        return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+        var day = function (x, d) { x = x === undefined ? d : x; return Number.isInteger(x) && x >= 1 && x <= 28; };   // when a roster is due (js/roster.js dueSettings)
+        return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+          && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10)
           && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true));
       } },
     rosterPeriods: { read: function (c) { return is(c, ANY); },
@@ -752,13 +767,15 @@
       } },
     crews: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
       write: function (c) { return rosterer(c); } },
-    awayAsks: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || [])); },
+    awayAsks: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && (meIn(c, d.people || []) || leadsAsk(c, d))); },   // a team's leaders: their team's asks (firestore.rules)
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
+        if (op === 'delete') return is(c, ANY) && leadsAsk(c, b);
+        if (op === 'create') return is(c, ANY) && okTeamAsk(c, a);
         if (op !== 'update' || !is(c, ANY) || !meIn(c, b.people || []) || !onlyChanges(b, a, ['free', 'away', 'updatedAt'])) return false;
-        return ['free', 'away'].every(function (k) {
+        return ['free', 'away'].every(function (k) {   // only themselves, and only if they were asked
           var was = b[k] || [], now = a[k] || [];
-          return Array.isArray(now) && was.every(function (x) { return now.indexOf(x) >= 0; }) && now.filter(function (x) { return was.indexOf(x) < 0; }).every(function (x) { return isMe(c, x); });
+          return Array.isArray(now) && was.every(function (x) { return now.indexOf(x) >= 0; }) && now.filter(function (x) { return was.indexOf(x) < 0; }).every(function (x) { return isMe(c, x) && (b.people || []).indexOf(x) >= 0; });
         });
       } },
     groups: { read: function (c, id, d) { return is(c, STAFF) || (is(c, ANY) && !!d && meIn(c, d.memberIds)); },
@@ -857,7 +874,7 @@
         if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
           if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))

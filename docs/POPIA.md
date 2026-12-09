@@ -428,6 +428,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - **Times borrowed** (`libraryStats/borrows`: a number per item) are not personal information. **Borrowing history** on an item
   shows librarians the names and dates of the loans still on record – nothing they cannot already see in Reports, and nothing
   kept longer than the year after an item comes back.
+- **The catalogue on pages:** the catalogue is also kept as a few larger records (`libraryCatalogue`) and what is on loan as a number per item (`libraryStats/out`), so that opening the Library uses less data. They hold what the item records already hold, for the same people, and nothing about who borrowed what.
+- **Donors' names:** an item's **From** box may hold a donor's name. Where the item is marked Donated, the item's window shows it to everyone who opens the item, as "Donated by …". Purpose: thanking the people who gave. Who can read the name in the database does not change. A donor who would rather not be named is left out by a librarian emptying the box; the box says so under it. A shop's name on a bought item is shown to librarians only. Librarians were asked to look through the names already there when this was switched on (What's new).
 
 ## Community board and Marketplace
 - Purpose: people of the church helping one another – asking for and offering help, notices and thanks (board); buying,

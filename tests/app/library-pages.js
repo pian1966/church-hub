@@ -229,5 +229,44 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check((await pic()) === COVER2 && (await gets()) === 1 && (await pic()) === COVER2 && (await gets()) === 1, 'a changed cover is fetched once');
   await finish(s);
 
+  console.log('Library on a few pages – the screen lines (section 14):');
+  const sc = libSeed(); sc['books/xb020'].how = 'Donated'; sc['books/xb020'].from = 'Mrs Dube'; sc['books/xb021'].how = 'Bought'; sc['books/xb021'].from = 'Book fair';
+  const click = (s, sel) => ev(s, q => { const b = document.querySelector(q); if (b) b.click(); return !!b; }, sel);
+  const has = (s, sel) => ev(s, q => !!document.querySelector(q), sel);
+  const say = async (s, text) => { try { await s.page.waitForFunction(t => document.body.innerText.includes(t), text, { timeout: 6000 }); return true; } catch (e) { return false; } };
+  s = await session(ADMIN, sc);
+  await open(s);
+  check(await say(s, 'is now on 4 pages'), 'the Administrator is told, in words, that the catalogue was put on pages');
+  await s.settle();
+  check(await has(s, '[data-act="library:cataloguecheck"]') && await has(s, '[data-act="library:pagesoff"]') && !(await has(s, '[data-act="library:pageson"]')), 'Check the catalogue is under Librarian tools and Use the old way of loading under More');
+  await click(s, '[data-act="library:cataloguecheck"]');
+  check(await has(s, '[data-act="library:cataloguego"]'), '“Check the catalogue” asks first');
+  await click(s, '[data-act="library:cataloguego"]');
+  check(await say(s, 'The catalogue is already right.'), '…then says the catalogue is already right');
+  await click(s, '[data-act="library:pagesoff"]');
+  check(await has(s, '[data-act="library:pagesgo"][data-way="off"]'), '“Use the old way of loading” asks first');
+  await click(s, '[data-act="library:pagesgo"]'); await s.settle();
+  check((await ev(s, () => Store.libraryPagesState().mode)) === 'books' && await say(s, 'Each phone loads the Library the old way'), '…then switches the pages off and says so');
+  check(await has(s, '[data-act="library:pageson"]') && !(await has(s, '[data-act="library:pagesoff"]')) && !(await has(s, '[data-act="library:cataloguecheck"]')), 'while off: Use the catalogue pages again is offered, and the check is not');
+  await click(s, '[data-act="library:pageson"]'); await click(s, '[data-act="library:pagesgo"]'); await s.settle();
+  check((await ev(s, () => Store.libraryPagesState().on)) && await say(s, 'The catalogue is back on pages'), '…and turns them on again');
+  const sent = await s.docsNow();
+  await finish(s);
+  s = await session(LIBRARIAN, sent); await open(s); await s.page.waitForTimeout(800);
+  check(await has(s, '[data-act="library:cataloguecheck"]') && !(await has(s, '[data-act="library:pagesoff"]')), 'a librarian who is not an Administrator has the check but not the switch');
+  await click(s, '[data-act="library:edit"][data-id="xb021"]');
+  check(await has(s, '#lib-from-hint') && (await ev(s, () => document.getElementById('lib-from-hint').hidden)), 'the librarians’ form: no donor note while the item is Bought');
+  await ev(s, () => { const h = document.getElementById('lib-how'); h.value = 'Donated'; h.dispatchEvent(new Event('change', { bubbles: true })); });
+  check(!(await ev(s, () => document.getElementById('lib-from-hint').hidden)) && (await ev(s, () => document.getElementById('lib-from-hint').textContent)).includes('Shown to everyone who opens this item'), '…and the note appears when it is marked Donated');
+  await finish(s);
+  s = await session(MEMBER, sent); await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);
+  check(!(await has(s, '[data-act="library:cataloguecheck"]')) && !(await has(s, '[data-act="library:pagesoff"]')), 'a member sees neither');
+  await click(s, '[data-act="library:bookinfo"][data-id="xb020"]');
+  check(await say(s, 'Donated by Mrs Dube'), 'a member opening a donated item sees “Donated by …”');
+  await ev(s, () => Hub.closeModal());
+  await click(s, '[data-act="library:bookinfo"][data-id="xb021"]'); await s.page.waitForTimeout(300);
+  check(!(await ev(s, () => document.body.innerText.includes('Book fair'))) && !(await ev(s, () => document.body.innerText.includes('Donated by'))), 'a shop’s name on a bought item is not shown to a member');
+  await finish(s);
+
   function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
 };

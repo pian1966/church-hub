@@ -98,7 +98,7 @@ On **Library**, tap **Add to the library**. Choose **What it is** (a book, DVD, 
 the title is needed. For the cover, drop a JPEG, PNG or WebP image into the cover box, or tap **Take a photo** to use the
 phone's camera or **Choose a picture**. Church & Trellis resizes it before saving. You can also fill
 in the author, a **Category** and **Subcategory** (for example Christian Living, then Prayer), how many copies there are, how it was acquired (bought or donated), from whom, the date, and its
-shelf. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
+shelf. For a donated item, what you write in **From** is shown to everyone who opens the item, as **Donated by** (a note under the box says so); leave it empty if the giver would rather not be named. For books, tick one or more books and tap **Find covers for selected**, or choose **Find covers for all books** or
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
 Librarians see a **Library checks** card on Home that says how many possible duplicates and author names spelt more than one way were found; it is kept up to date by itself, about once a week and after a new item is added. Tap a line to open it.
@@ -189,3 +189,27 @@ For: Librarians
 Also asked: Summary of a book. AI description. Approve a summary.
 
 When AI is switched on and you add an item, a short summary is written for you. Read it, correct it, and tap **Approve**, or tap **Skip**. For items already in the library, tap **☰ Librarian tools**, then **Write missing summaries** and **Start**. These are saved marked as not yet checked; edit an item and tap **Save** to mark its summary as checked. Everyone sees the summary by tapping the book's title.
+
+## Who gave this book to the library?
+For: Everyone
+Also asked: Donated by. Who donated a book? Thank the donor.
+
+Tap an item's title. If a librarian marked it **Donated** and filled in **From**, its window says **Donated by** with the giver's name, and everyone who opens the item sees it. A shop's name on a bought item is shown only to librarians. If a giver would rather not be named, ask a librarian to empty the **From** box on that item.
+
+## A new or corrected book doesn't show yet. Why?
+For: Everyone
+Also asked: Library out of date. A book I added is missing. Library opens faster.
+
+To keep the Library quick and to save the church's free data allowance for the day, Church & Trellis keeps the list of items in a few pages. New and corrected items show the next time someone opens the **Library**, not while they are looking at it, so close it and open it again. Whether an item is **On loan**, and its rating, still change straight away.
+
+## How do I check that the catalogue is right?
+For: Librarians
+Also asked: Catalogue pages. A book is missing from the list. Check the catalogue.
+
+On **Library**, tap **Librarian tools**, then **Check the catalogue**, and tap **Check now**. Church & Trellis goes through every item, puts the catalogue right where it differs from the items, and tells you how many it added, put right or removed. It reads every item once, so it uses part of the church's free data allowance for the day: do it only if something in the catalogue looks wrong. It is not offered until the catalogue has been put on pages (this happens by itself the first time an Administrator opens the Library).
+
+## How do I go back to the old way of loading the Library?
+For: Administrators
+Also asked: Library is slow. Switch off the catalogue pages. Use the pages again.
+
+On **Library**, tap **More**, then **Use the old way of loading**, and confirm. The Library loads every item one by one again, as it did before; it opens more slowly and uses far more of the free data allowance for the day. Each phone changes the next time it opens the Library. Use this only if the catalogue pages cause a problem. To return, tap **More**, then **Use the catalogue pages again**.

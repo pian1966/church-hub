@@ -238,4 +238,41 @@ export default async function (x) {
     await can(write(four, [['delete', 'bookReviews/' + rid('p83', 'bk2')], ['merge', 'libraryStats/ratings', move('bk2', -3, -1, rid('p83', 'bk2'))]]));
     await same('bk2', '10,3');
   });
+
+  await t('library reviews: while a librarian has hidden a review its writer may change it but not delete it (nor delete and post again) – librarians, a deletion request, and showing it again still can', async () => {
+    const hide = (bid, pid, s) => write(lib, [['update', 'bookReviews/' + rid(pid, bid), { hidden: true, hiddenBy: 'p77', hiddenAt: at() }], ['merge', 'libraryStats/ratings', move(bid, -s, -1, rid(pid, bid))]]);
+    const del1 = (db, pid, bid) => write(db, [['delete', 'bookReviews/' + rid(pid, bid)]]);   // a hidden review doesn't count: nothing to move
+    await same('bk1', '5,1');
+    // The writer: no delete, no delete-and-post-again; an edit is fine and it stays hidden
+    await can(post(reader, 'p70', 'bk1', 4)); await can(hide('bk1', 'p70', 4));
+    await cannot(del1(reader, 'p70', 'bk1'));
+    await cannot(write(reader, [['delete', 'bookReviews/' + rid('p70', 'bk1')], ['merge', 'libraryStats/ratings', move('bk1', -4, -1, rid('p70', 'bk1'))]]));
+    await cannot(write(reader, [['delete', 'bookReviews/' + rid('p70', 'bk1')], ['set', 'bookReviews/' + rid('p70', 'bk1'), R('p70', 'bk1', 5)], ['merge', 'libraryStats/ratings', move('bk1', 5, 1, rid('p70', 'bk1'))]]));
+    const kept = await peek('bookReviews/' + rid('p70', 'bk1'));
+    await can(write(reader, [['set', 'bookReviews/' + rid('p70', 'bk1'), Object.assign({}, kept, { stars: 2, text: 'Thought again', at: at() })]]));
+    const now = await peek('bookReviews/' + rid('p70', 'bk1'));
+    if (!now || now.hidden !== true || now.stars !== 2) throw new Error('the edited review should stay hidden');
+    await same('bk1', '5,1');
+    await can(del1(lib, 'p70', 'bk1'));                                                                              // a librarian can
+    // Whoever may edit people, once the writer has left (their request to be deleted)
+    await can(post(other, 'p71', 'bk1', 3)); await can(hide('bk1', 'p71', 3));
+    await cannot(del1(other, 'p71', 'bk1')); await cannot(del1(pastorPeople, 'p71', 'bk1'));
+    await seed({ 'people/p71': person('p71', 'Former member', { active: false }) });
+    await can(del1(pastorPeople, 'p71', 'bk1'));
+    await seed({ 'people/p71': person('p71') });
+    // A writer who is a librarian deletes their own hidden review
+    await can(post(lib, 'p77', 'bk1', 4)); await can(hide('bk1', 'p77', 4)); await can(del1(lib, 'p77', 'bk1'));
+    // Shown again: the writer can delete it, with its stars
+    await can(post(zoe, 'p84', 'bk1', 2)); await can(hide('bk1', 'p84', 2));
+    await cannot(del1(zoe, 'p84', 'bk1'));
+    await can(write(lib, [['update', 'bookReviews/' + rid('p84', 'bk1'), { hidden: false, hiddenBy: del(), hiddenAt: del(), hiddenWhy: del() }], ['merge', 'libraryStats/ratings', move('bk1', 2, 1, rid('p84', 'bk1'))]]));
+    await can(write(zoe, [['delete', 'bookReviews/' + rid('p84', 'bk1')], ['merge', 'libraryStats/ratings', move('bk1', -2, -1, rid('p84', 'bk1'))]]));
+    await same('bk1', '5,1');
+    // The item is gone for good: its writer may delete their hidden review
+    await seed({ 'books/bk4': { title: 'Life Together', copies: 1, out: 0 } });
+    await can(post(reader, 'p70', 'bk4', 3)); await can(hide('bk4', 'p70', 3));
+    await cannot(del1(reader, 'p70', 'bk4'));
+    await can(write(lib, [['delete', 'books/bk4']]));
+    await can(del1(reader, 'p70', 'bk4'));
+  });
 }

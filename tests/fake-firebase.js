@@ -962,7 +962,7 @@
         if (op === 'create') return is(c, ANY) && isMe(c, a.personId) && okReview(id, a) && a.hidden === false
           && ['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'].every(function (k) { return !(k in a); }) && ts(a.at)
           && okWriter(a.personId, a.name) && !docs['books/' + a.bookId].removed && reviewMoved(a.bookId, null, a, after);
-        if (op === 'delete') return (mine(c, b.personId) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId)))
+        if (op === 'delete') return ((mine(c, b.personId) && (b.hidden === false || !after['books/' + b.bookId])) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId)))
           && (!after['books/' + b.bookId] || reviewMoved(b.bookId, b, null, after));
         if (mine(c, b.personId) && okReview(id, a) && onlyChanges(b, a, ['stars', 'text', 'name', 'notice', 'at', 'former']) && !('former' in a)
           && ts(a.at) && okWriter(b.personId, a.name) && reviewMoved(b.bookId, b, a, after)) return true;

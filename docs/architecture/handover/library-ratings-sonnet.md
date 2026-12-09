@@ -27,10 +27,13 @@ show your own `T('…')` words by the code.
 | Call | Does | Refused with `error.code` |
 | --- | --- | --- |
 | `Store.reviewSave(bookId, { stars, text }, pid)` | Posts or changes one's own review; the name comes from their record; the score moves with it. Resolves the review | `'words'` (no stars, or comment under 2 characters – check `Library.reviewOk` first), `'not-allowed'` (child, under 18, left), `'gone'` (item taken out), `'not-yours'`; a refusal by the database shows the usual "You don't have permission" toast |
-| `Store.reviewDelete(id)` | The writer, or a librarian (logged by title) | `'not-allowed'` |
+| `Store.reviewDelete(id)` | The writer, or a librarian (logged by title). Not the writer while it is hidden (0.142.6) | `'not-allowed'`, `'hidden'` (their own hidden review, and they are not a librarian) |
 | `Store.reviewHide(id, true, why)` / `Store.reviewHide(id, false)` | A librarian hides (why: note for the other librarians, up to 200 characters) or shows again. Logged by title | `'not-allowed'`, `'gone'` |
 
-Editing a hidden review keeps it hidden (the writer sees "Hidden by a librarian"). The comment box: `Library.REVIEW_MAX` (1,000)
+Editing a hidden review keeps it hidden (the writer sees "Hidden by a librarian"). While a review is hidden its writer can change
+it but not delete it: a librarian can delete it, a deletion request under Privacy removes it, and it is deleted by itself after 90
+days. So **no Delete button on one's own hidden review** (unless they are a librarian), and the message shown there reads: "A librarian
+has hidden this review. You can change it, or ask a librarian to remove it. It is deleted after 90 days." The comment box: `Library.REVIEW_MAX` (1,000)
 for the character count, `Library.reviewText` is how it will be saved. The notice's wording version is `Library.NOTICE` (1) – raise
 it there if the words change. Show `text` through `esc()` with `data-own-words`; never as HTML.
 

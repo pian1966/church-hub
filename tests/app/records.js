@@ -986,6 +986,7 @@ module.exports = async function (ctx) {
   check(await ev(s, () => Store.myReview('rv1').then(r => !!r && r.hidden === true)), '…but its writer does, marked hidden');
   await ev(s, () => Store.reviewSave('rv1', { stars: 3, text: 'Not for me, but well written.' })); await s.settle(); docs = await s.docsNow();
   check(docs['bookReviews/p15~rv1'].hidden === true && docs['bookReviews/p15~rv1'].stars === 3 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', '…and may change it: it stays hidden and moves nothing');
+  check(await tryIt(s, () => Store.reviewDelete('p15~rv1')) === 'hidden' && !!(await s.docsNow())['bookReviews/p15~rv1'], '…but not delete it while it is hidden (a librarian can, or a deletion request)');
   await finish(s);
 
   s = await session('megan.smith@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));

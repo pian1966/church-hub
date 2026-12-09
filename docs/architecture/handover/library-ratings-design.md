@@ -195,8 +195,10 @@ librarians' history, newest first) · `leftShelf(loan)` (a loan that really left
 
 - Hide: `hidden: true` with who, when and an optional note; the score drops by that review's stars in the same write. Show
   again: the reverse. Delete: the review goes and, if it was counting, so do its stars.
-- The writer still sees their hidden review ("Hidden by a librarian") and may edit or delete it. Editing does not un-hide it;
-  the librarians see it again on their Reviews tab because its `at` is new.
+- The writer still sees their hidden review ("Hidden by a librarian") and may change it, but **not delete it** while it is hidden
+  (otherwise deleting and posting again would undo the hiding – tightened 9 Dec 2026 after the Architect's final read, agreed by the
+  owner). A librarian can delete it, a deletion request under Privacy removes it, and it is deleted by itself after 90 days (below).
+  Editing does not un-hide it; the librarians see it again on their Reviews tab because its `at` is new.
 - Each hide, show-again and delete by a librarian is written in the audit log by title ("Hid a review of 'Knowing God'") –
   no names, as with library reminders.
 - **Reviews tab** (librarians only): the newest 20 (`orderBy('at', 'desc').limit(20)`, "Load more" for the next 20), and a
@@ -318,9 +320,10 @@ match /bookReviews/{rid} {
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'former'])
     && request.resource.data.name == '' && request.resource.data.former == true;
 
-  // Delete: the writer; a librarian; or whoever may edit people, once the writer has left or been deleted
-  // (a person's own request to have their information deleted)
-  allow delete: if (mine(resource.data.personId) || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
+  // Delete: the writer, but not while it is hidden (tightened 9 Dec 2026); a librarian; or whoever may edit people, once the
+  // writer has left or been deleted (a person's own request to have their information deleted)
+  allow delete: if ((mine(resource.data.personId) && (resource.data.hidden == false || bookGone(resource.data.bookId)))
+      || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
     && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
 }
 
@@ -377,7 +380,7 @@ They **can** guarantee:
   child record and is on the active list, on a book that is in the library.
 - Starting from nothing, each book's `s` and `c` are **exactly** the sum and number of its reviews that count – for every
   write by anyone, librarians and Administrators included. Nobody can type an average in.
-- Only librarians hide or show; a writer cannot un-hide their own review; nobody can back-date a review.
+- Only librarians hide or show; a writer cannot un-hide their own review, nor delete it while it is hidden; nobody can back-date a review.
 - Who reads what: everyone signed in reads reviews that are not hidden (attendees only where they may see names); the
   writer reads their own; librarians (and those who may edit people, for tidying) read all.
 

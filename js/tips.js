@@ -17,8 +17,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.142';
+  var NEWS_FOR = '0.143';
   var NEWS = [
+    { date: '2026-12-09', who: ['librarian'], app: 'library', btn: ['Library'], text: TX('Library: librarians can hide or delete a review, see the newest ones on a new Reviews tab, and see who borrowed a book under Borrowing history.') },
+    { date: '2026-12-09', who: ['everyone'], app: 'library', btn: ['Library'], text: TX('Library: books now show their ratings and how often they have been borrowed, you can sort by Most borrowed or Highest rated, and adults can write a review.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Fill the gaps for me no longer puts someone who is still learning on a place alone: a learner is only suggested as an extra beside an experienced person.') },
     { date: '2026-12-08', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'rosters', btn: ['Rosters'], text: TX('Rosters: when you add someone who is already on another team’s draft that day, you now see which team has them.') },
     { date: '2026-12-08', who: ['kids'], app: 'rosters', btn: ['Show other teams’ drafts'], text: TX('Children’s ministry: other teams’ drafts now stay hidden until you tap Show other teams’ drafts, so your page stays tidy.') },
@@ -221,6 +223,8 @@
     { id: 'me-offer', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Would you like to help? Under Me → Serving you can offer to serve in a team.') },
     { id: 'me-lang', who: ['everyone'], app: 'me', href: '#/me', text: TX('Church & Trellis speaks your language. Choose English, Afrikaans, isiZulu, isiXhosa, Sesotho or another language on your Me page.') },
     { id: 'lib-there', btn: ['Library'], who: ['everyone'], not: ['librarian'], app: 'library', href: '#/library/all', text: TX('The church has a library. Open Library to see what is there – what you have borrowed shows on your Me page.') },
+    { id: 'lib-stars', btn: ['Write a review'], who: ['everyone'], app: 'library', href: '#/library/all', text: TX('Tap a book’s title in the Library to see its rating and reviews, and tap Write a review to add yours.') },
+    { id: 'lib-reviews', btn: ['Reviews', 'Hide'], who: ['librarian'], app: 'library', href: '#/library/reviews', text: TX('A review that is unkind or unhelpful? On the Library’s Reviews tab, hide it – its rating stops counting – or delete it.') },
     { id: 'lib-ask', btn: ['Request to borrow'], who: ['everyone'], not: ['librarian'], app: 'library', href: '#/library/all', text: TX('Seen a book you’d like to read? Tap Request to borrow in the Library, and a librarian will get it ready for you.') },
     { id: 'msg-office', who: ['everyone'], app: 'messages', href: '#/messages', text: TX('Messages from the church arrive under Messages. You can write to the church office there too.') },
     { id: 'groups-mine', btn: ['Groups', 'My groups'], who: ['everyone'], app: 'groups', href: '#/groups', text: TX('Groups → My groups shows the groups you belong to.') },

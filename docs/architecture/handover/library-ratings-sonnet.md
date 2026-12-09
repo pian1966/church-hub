@@ -55,3 +55,7 @@ From the design's list (`tests/app/records.js`): a member sees stars on the list
 seeing the notice, edits, deletes; a librarian hides one (the stars change), shows it again, deletes one, sees the Reviews tab and the
 borrowing history; a member sees no history; a child sees no Write a review button; phone width (390px). The data-layer checks are
 already there ("Library reviews, scores and times borrowed"), including that Home reads no `libraryStats` or `bookReviews`.
+
+
+## Built (0.143.0, 9 Dec 2026)
+The screens and words are built (`js/library-reviews-ui.js`, `css/library-reviews.css`, `js/mod-library.js`, `js/polish.js`, `js/sample-books.js`) with the browser checks in `tests/app/records.js` ("Library stars, reviews and the Reviews tab"). No change was needed to `Store`, the rules or the fake Firebase. Words for the other 21 languages: `library-ratings-words.md`. The What's new lines, tips and brochure sentences were drafted for the owner's approval before merging.

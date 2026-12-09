@@ -1,0 +1,50 @@
+/* Church & Trellis – Library: stars, reviews and times borrowed (js/library-reviews-ui.js). Uses the app's colours and spacing. */
+.rv-stars { position: relative; display: inline-block; line-height: 1; letter-spacing: 1px; font-size: 15px; color: var(--line-strong); white-space: nowrap; vertical-align: -1px; }
+.rv-stars i { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; font-style: normal; color: #E8A317; }
+.rv-stars.big { font-size: 24px; }
+.rv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.rv-rate { display: inline-flex; align-items: center; gap: 5px; }
+.rv-avg { font-weight: 700; }
+.rv-on .lib-title { background: none; padding: 0; text-decoration: underline; font-weight: 600; }
+
+/* An item's page */
+.rv { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.rv-score { display: flex; align-items: center; gap: 12px; }
+.rv-big { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+.rv-sc-r { display: flex; flex-direction: column; gap: 3px; }
+.rv-times { margin: 6px 0 0; }
+.rv-empty { margin: 14px 0 4px; padding: 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 12px; }
+.rv-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.rv-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.rv-card.hid { background: var(--line-2); border-style: dashed; }
+.rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rv-who { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; overflow-wrap: anywhere; }
+.rv-mid { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.rv-text { margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.rv-on, .rv-why { margin: 2px 0; }
+.rv-hidden-note { margin: 8px 0 0; }
+.rv-hist { margin-top: 14px; }
+
+/* The review form: five large stars to tap */
+.rv-pick { display: flex; gap: 4px; margin: 6px 0 2px; }
+.rv-star { flex: 0 0 auto; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; color: var(--line-strong); }
+.rv-star svg { fill: currentColor; stroke: currentColor; stroke-width: 1; stroke-linejoin: round; transition: transform .12s; }
+.rv-star.on { color: #E8A317; }
+.rv-star:hover svg { transform: scale(1.12); }
+.rv-star:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.rv-count { text-align: right; display: block; margin-top: 4px; }
+.rv-notice { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--line-2); font-size: .92rem; line-height: 1.45; }
+.rv-form .dlg-foot .grow { flex: 1; }
+
+/* The librarians' Reviews tab */
+.rv-dot { display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 50%; background: #D9480F; vertical-align: 2px; }
+#rv-tab .btns { justify-content: center; margin-top: 12px; }
+.rv-merge { color: #B42318; }
+
+@media (max-width: 480px) {
+  .rv-star { width: 44px; height: 44px; }
+  .rv-big { font-size: 1.9rem; }
+  .rv-head-acts { width: 100%; }
+  .rv-head-acts .btn { width: 100%; justify-content: center; }
+}

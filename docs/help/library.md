@@ -23,8 +23,8 @@ For: Everyone
 Also asked: Is a book available? Find a book. Books by an author.
 
 Open **Library** to browse the church's books, DVDs and other media. Type in the **Search title, author or ISBN** box, or use **Filter by**: title, author and category, with
-subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**. Each item shows **Available** or **On loan**, and its shelf if the church filled
-that in.
+subcategory, media type and ISBN under **More filters** (tap a box and type to narrow its list; each list shows only what your other filters leave; tap the **×** beside a box to clear just that one, or **Clear all** for everything). Choose the order under **Sort by**, including **Most borrowed** and **Highest rated**. Each item shows **Available** or **On loan**, its shelf if the church filled
+that in, and – once someone has rated it – its rating and how many people rated it, with how many times it has been borrowed.
 
 ## How do I borrow a book?
 For: Everyone
@@ -44,6 +44,52 @@ For: Everyone
 Only the librarians and you. Everyone else sees only that the book is on loan. Returned-loan records are automatically
 removed after a year.
 
+## How do I rate or review a book?
+For: Everyone
+Also asked: Give a book stars. Rate a book. Leave a comment about a book. Write a review. Recommend a book.
+
+Tap a book's title, then **Write a review**. Tap one to five stars, write a few words in the comment box (at least two characters), read the short notice about who will see it, and tap **Post with my name**. Each person can write one review of each item. Anyone who is signed in sees the item's average stars and how many people rated it; the reviews are shown on the item's page, newest first. On a shared sign-in, the form says **Posting as** and your name, so check it is you.
+
+## Who can see my review, and can I change or delete it?
+For: Everyone
+
+Your full name, your stars and your comment are shown to everyone who signs in to Church & Trellis at your church (where the church has switched off showing names to Attenders, they see only the rating and how many rated it, not the reviews). They are never shown on the public website or to other churches. To change your review, tap the item's title and then **Change my review**; to delete it, use the ⋯ buttons on your review and tap the bin twice to confirm. If you leave the church, your review stays but your name is taken off it and it reads **A former member**. If you ask for your information to be deleted (Privacy), your reviews are removed.
+
+## Why is there no Write a review button?
+For: Everyone
+Also asked: Can my child write a review? Why can't I rate a book?
+
+Reviews can be written only by adults on the church's list. Children and anyone under 18 can see the rating and reviews but cannot post them, because a full name shown to the whole church needs a parent's or guardian's consent. A book that has been taken out of the library cannot be reviewed either.
+
+## A librarian hid my review. What can I do?
+For: Everyone
+
+A hidden review is kept, but only the librarians and you can see it, and its rating stops counting. Tap the item's title, then **Write a review** (it opens with your words filled in and says it is hidden) to change it. You cannot delete it while it is hidden: ask a librarian to remove it. It is deleted by itself after 90 days.
+
+## What do Most borrowed and Highest rated mean?
+For: Everyone
+Also asked: Popular books. Best books. Sort the library by stars. Sort by rating.
+
+Under **Sort by**, **Most borrowed** puts the books lent most often first (a request that is waiting does not count until a librarian approves it; books never borrowed come last). **Highest rated** puts the best-rated books first; it takes the number of ratings into account, so one lone 5-star review does not beat a book with many good ones. Books nobody has rated come last.
+
+## How do I hide or delete a review?
+For: Librarians
+Also asked: A comment is unkind. Remove a review. Show a review again.
+
+Tap the item's title and use the buttons on a review: **Hide** keeps it but only librarians and its writer can see it, and its rating stops counting (you can add a note for the other librarians); **Show again** puts it back; **Delete** removes it for good (tap it twice to confirm). The writer of a hidden review can still change it but cannot delete it, and it is deleted by itself after 90 days. Hidden reviews are marked **Hidden**.
+
+## Where do I see the newest reviews?
+For: Librarians
+Also asked: Reviews tab. New reviews. Hidden reviews.
+
+On **Library**, open the **Reviews** tab (a dot shows when something new has been rated since you last looked). It lists the newest reviews, 20 at a time (**Load more** for the next 20), with the item each is about. Tap **Hidden** to see the reviews that are hidden; reviews hidden for more than 90 days are deleted when that list opens.
+
+## Who has borrowed this book?
+For: Librarians
+Also asked: Borrowing history. Who had this book before?
+
+Tap the item's title and open **Borrowing history**: each loan still on record, newest first, with the borrower's name, the date out and the date back (or **Out now** or **Lost**). Names are kept for a year after an item comes back; the number of times it has been borrowed is kept after that. Other people see only how many times it has been borrowed.
+
 ## How do I add a book, DVD or CD?
 For: Librarians
 Also asked: A book was donated. We bought new books. Record where a book came from. Add a DVD. Photograph a cover.
@@ -56,7 +102,7 @@ shelf. For books, tick one or more books and tap **Find covers for selected**, o
 **Find missing covers**. Check the preview and save an individual cover or all the covers found. The search uses the ISBN
 first, then the title and author. A missing match or a service limit does not stop the rest of the batch.
 Librarians see a **Library checks** card on Home that says how many possible duplicates and author names spelt more than one way were found; it is kept up to date by itself, about once a week and after a new item is added. Tap a line to open it.
-Use **Find duplicates** (under **Librarian tools**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Point at a button to see what it does. **Same book** combines the two into one item: the one with more details is kept, the copies are added together, any loans move across, and the other leaves the library but stays in the reports. **Make the details match** gives both the same title, author and other details but keeps them as two items. **Ignore this suggestion** hides a false match. The **Reports** also have a **Duplicates** tab, and every report shows each item's author, category, subcategory, ISBN and shelf as well as its title. Tap a book's title to see its details, such as author, category, ISBN, shelf and summary, with a Google Books preview and
+Use **Find duplicates** (under **Librarian tools**) to review items with similar titles or the same ISBN; Church & Trellis also warns you while you type the title of a new item. Librarians also have a **Duplicates** tab beside **All**, with **Review duplicates**. Point at a button to see what it does. **Same book** combines the two into one item: the one with more details is kept, the copies are added together, any loans move across, and the other leaves the library but stays in the reports; if the other item has reviews, you are told before you confirm that they will no longer show (reviews cannot move to another item). **Make the details match** gives both the same title, author and other details but keeps them as two items. **Ignore this suggestion** hides a false match. The **Reports** also have a **Duplicates** tab, and every report shows each item's author, category, subcategory, ISBN and shelf as well as its title. Tap a book's title to see its details, such as author, category, ISBN, shelf and summary, with a Google Books preview and
 direct search links.
 
 ## Can I search for someone who borrowed a book?

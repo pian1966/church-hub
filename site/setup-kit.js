@@ -485,7 +485,7 @@ var SetupKit = (function () {
         ui('More') + ' → ' + ui('Tins…') + ' → ' + ui('Make a tin') + ' – name it, choose who may spend from it, and its usual amount; then ' + ui('Top up') + ' to put the first cash in.',
         'Once a month has ended, the Keeper opens ' + open(c.app('petty/month'), 'Petty cash → Month end') + ' to count the cash and close the month; an Administrator or Council member who did not close it confirms it there.']); } },
     { id: 'library', group: 'records', title: 'The church library', mods: ['library'], since: '0.1',
-      what: 'Books acquired, lent and returned, with gentle reminders.',
+      what: 'Books acquired, lent and returned, with gentle reminders – and ratings and reviews from members.',
       how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' and add the books (or choose librarians to do it). With AI switched on, short book summaries can be written for you.']); } },
     { id: 'archive', group: 'records', title: 'Archives', mods: ['archive'], since: '0.1',
       what: 'Minutes, building plans, contracts and appraisals, each seen only by the right people.',

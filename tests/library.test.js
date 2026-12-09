@@ -288,5 +288,16 @@ console.log('Reviews, scores and times borrowed:');
   ok(L.merge(rich, rated, [], '2026-12-09').keep.id === 'm1' && JSON.stringify(L.merge(rich, rated, [], '2026-12-09').counts) === '{}', 'without the scores it works as before');
 }
 
+// The demo's made-up reviews and times borrowed: the scores are exactly what the visible reviews add up to, as the rules would have it
+{
+  const demo = require('../js/sample-books.js')();
+  const rat = demo.stats.filter(x => x.id === 'ratings')[0], bor = demo.stats.filter(x => x.id === 'borrows')[0];
+  const sums = {}; demo.reviews.filter(r => !r.hidden).forEach(r => { const x = sums[r.bookId] = sums[r.bookId] || { s: 0, c: 0 }; x.s += r.stars; x.c++; });
+  ok(Object.keys(sums).length > 100 && Object.keys(sums).every(id => rat.b[id] && rat.b[id].s === sums[id].s && rat.b[id].c === sums[id].c) && Object.keys(rat.b).length === Object.keys(sums).length, 'the demo’s scores match its visible reviews');
+  ok(demo.reviews.some(r => r.hidden) && demo.reviews.every(r => r.id === r.personId + '~' + r.bookId && r.text.length >= L.REVIEW_MIN && r.stars >= 1 && r.stars <= 5), 'the demo has one hidden review, and every review is well formed');
+  const ids = demo.books.map(x => x.id);
+  ok(ids.filter(id => L.rateScore(rat, id) >= 0).length > 100 && ids.filter(id => L.borrowed(bor, id) > 0).length > 100 && new Set(ids.map(id => L.borrowed(bor, id))).size > 5, 'the demo’s books show the stars and both sorts');
+}
+
 if (fails) { console.log('\n' + fails + ' library test(s) FAILED'); process.exit(1); }
 console.log('\nAll library tests passed');

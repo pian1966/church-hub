@@ -25,11 +25,13 @@ var Polish = (function () {
     link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', join: 'M6 4v3c0 5 6 4 6 9v4M18 4v3c0 5-6 4-6 9M9 17l3 3 3-3',
     chart: 'M4 4v16h16M8 16v-4M12 16V8M16 16v-6', sparkle: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', go: 'M5 12h14M13 6l6 6-6 6',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
-    grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
+    star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', eyeoff: 'M3 3l18 18M10.5 5.2A9.500 9.500 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.700M6.600 6.600C3.700 8.400 2 12 2 12s4 7 10 7a9 9 0 0 0 4-1M9.900 9.900a3 3 0 0 0 4.200 4.200',
+    eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
   };
   // What a button does → its icon. Matched against the action's name only (":save", never the part it belongs to); the first
   // match wins, so the particular come first.
   var RULES = [
+    [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:declinego$/, 'chat'],
     [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
@@ -65,6 +67,10 @@ var Polish = (function () {
     'library:add': TX('Add a book, DVD or other item'),
     'library:duplicates': TX('Looks for the same book entered twice'),
     'library:authors': TX('Looks for one author spelled in different ways'),
+    'library:rwrite': TX('Rate it and say what you thought'),
+    'library:rhide': TX('Keeps the review, but only librarians and its writer see it, and its rating stops counting'),
+    'library:rshow': TX('Shows the review to everyone again'),
+    'library:rdelete': TX('Deletes this review for good'),
     'archive:add': TX('File a document or record'),
     'board:pin': TX('Your notice shows once a keeper has checked it'),
     'market:list': TX('Your listing shows once a keeper has checked it')

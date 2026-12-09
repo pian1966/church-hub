@@ -1,6 +1,7 @@
 # Library: most borrowed, star ratings with comments, and borrowing history – the design
 
 **Written by the Architect (Fable), 9 Dec 2026. A design only: nothing is built and no code, rule or test was changed.**
+**Status 9 Dec 2026: rules and data built (0.142.5, 0.142.7); screens and words built (0.143.0).**
 **The owner answered the questions the same day (section 2); the design below already follows his answers.**
 The owner's decisions and the eight points to settle are in the project note `claude/library-ratings-popularity-plan.md`.
 Checked against `main` at 0.142.4 (`js/library.js`, `js/mod-library.js`, `js/store.js`, `firestore.rules`, `docs/POPIA.md`).

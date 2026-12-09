@@ -1145,7 +1145,12 @@ service cloud.firestore {
       allow create: if robot() && request.resource.data.get('audience', '') == 'dbg6' && id == 'dbg6_' + string(dbgS(request.resource.data).get('asked', []).size());
       allow create: if robot() && request.resource.data.get('audience', '') == 'dbg7' && request.resource.data.get('deliveredBy', []) == [] && request.resource.data.get('readBy', []) == [];
       allow create: if robot() && request.resource.data.get('audience', '') == 'dbg8' && okAt();
-      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg9' && request.resource.data.get('fromName', '') == '' && request.resource.data.get('body', '') == '' && request.resource.data.kind == 'roster' && request.resource.data.fromId == 'robot';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg9' && request.resource.data.get('fromName', '') == '';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg10' && request.resource.data.get('body', '') == '';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg11' && request.resource.data.kind == 'roster';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg12' && request.resource.data.fromId == 'robot';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg13' && request.resource.data.get('title', '') == '';
+      allow create: if robot() && request.resource.data.get('audience', '') == 'dbg14' && request.resource.data.to is list && request.resource.data.get('turns', []).size() == 1;
 
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();

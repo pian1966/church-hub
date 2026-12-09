@@ -1,6 +1,7 @@
 # Library: most borrowed, star ratings with comments, and borrowing history – the design
 
 **Written by the Architect (Fable), 9 Dec 2026. A design only: nothing is built and no code, rule or test was changed.**
+**The owner answered the questions the same day (section 2); the design below already follows his answers.**
 The owner's decisions and the eight points to settle are in the project note `claude/library-ratings-popularity-plan.md`.
 Checked against `main` at 0.142.4 (`js/library.js`, `js/mod-library.js`, `js/store.js`, `firestore.rules`, `docs/POPIA.md`).
 
@@ -8,7 +9,7 @@ Who does what next (`docs/architecture/MODELS.md`):
 
 | Step | Who | What |
 | --- | --- | --- |
-| 1 | **The owner** | Answers the five questions in section 2 (each has a recommended answer) |
+| 1 | **The owner** | Done 9 Dec 2026 – his answers are in section 2 |
 | 2 | **Senior (Opus), high effort, fresh chat** | Section 9: rules, data layer, counters, rules tests. Prompt in section 13 |
 | 3 | **Architect (Fable), short** | Reads Opus's rules diff before the owner publishes it (section 12 says what will be checked) |
 | 4 | **Middle (Sonnet), fresh chat** | Section 10: the screens, five languages, What's new, help page, version, changelog |
@@ -32,8 +33,9 @@ Who does what next (`docs/architecture/MODELS.md`):
 
 1. One review per person per book – yes. The writer can edit or delete it.
 2. A hidden comment's **stars stop counting** until a librarian shows it again. What counts is exactly what readers can see.
-3. Children: they see the stars and reviews but **cannot post** in this first version (question 1 below).
-4. When someone leaves, dies or is deleted, their reviews are **removed** (not kept without a name) – question 3 below.
+3. Children: they see the stars and reviews but **cannot post** in this first version (the owner's answer 1).
+4. When someone leaves or dies, their reviews **stay, with the name taken off** ("A former member"); when a person asks for
+   their information to be deleted, their reviews are **removed** (the owner's answer 3).
 5. Reads: the scores are kept in **two small records beside the books**, not inside each book (the reason is in section 3).
    Opening the Library costs 2 more reads than today. Comments load only when a book that has some is opened.
    Nothing new loads outside the Library.
@@ -47,24 +49,25 @@ Who does what next (`docs/architecture/MODELS.md`):
 
 **Things I found on the way** (section 11): existing weak spots worth fixing, one of them about the 50,000 reads a day.
 
-## 2. Decisions for the owner
+## 2. The owner's decisions (answered 9 Dec 2026)
 
-Each has a recommended answer; "yes to all five" is a complete answer. Numbers 1 to 3 change who sees or may do what, which is
-why they are yours to make.
+Numbers 1 to 3 change who sees or may do what, which is why they were his to make.
 
-1. **Children and under-18s.** A review shows a full name to the whole church, and for a child the law (POPIA s35) wants a
-   parent's or guardian's consent first. *Recommended:* children can read reviews and see stars, but cannot post. Later, if you
-   want it, a parent could switch it on for their child, shown as first name and initial.
-2. **Attendees, when the church has switched off "See the names of Church Partners".** Reviews carry full names. *Recommended:*
-   follow that switch – attendees then see the stars and how many ratings, but not the reviews. With the switch on (the usual
-   setting) attendees see reviews like everyone else. Attendees can post either way, as you decided.
-3. **When someone leaves, dies or is deleted.** *Recommended:* their reviews are removed and their stars leave the average. The
-   other choice is to keep the comment as "A former member", but a comment can identify its writer and they can no longer take it down.
-4. **Borrowing history for librarians: names, or only dates?** *Recommended:* names and dates for loans still on record (a year
-   after return, as now), then only the count. If you prefer dates only, say so and names are simply not shown on that screen.
-5. **The notice people see before posting.** The exact words are yours to approve (they are public wording):
+1. **Children and under-18s: read only.** They see the stars and reviews but cannot post (a full name shown to the whole church
+   needs a parent's or guardian's consent, POPIA s35). A parent's switch, shown as first name and initial, may come later.
+2. **Attendees follow the existing switch.** Where a church has switched off "See the names of Church Partners", attendees see
+   the stars and how many ratings, but not the reviews. With the switch on (the usual setting) they see reviews like everyone
+   else. Attendees can post either way.
+3. **When someone leaves or dies: the review stays, without the name** – shown as "A former member", its stars still counting.
+   This was not the Architect's recommendation (a comment can identify its writer, who can no longer take it down), so two
+   things go with it, both agreed: the notice says so before anyone posts, and **when a person asks for their information to
+   be deleted (Privacy), their reviews are removed.** A librarian can also delete any review when asked.
+4. **Borrowing history: names and dates** for loans still on record (a year after return, as librarians already see in
+   Reports), then only the count.
+5. **The notice people see before posting** (approved; the last sentence follows from answer 3):
    > Your full name, your stars and your comment will be shown to everyone who signs in to Church & Trellis at {church}.
    > You can change or delete your review at any time. A librarian may hide or remove a review that is unhelpful or inappropriate.
+   > If you leave the church, your review stays but your name is taken off it.
 
    The Post button itself reads **Post with my name**.
 
@@ -109,6 +112,7 @@ Nothing existing changes shape. Three additions.
 | `at` | server time | Set by the database on posting and on each edit by the writer (`request.time`), so it cannot be back-dated |
 | `hidden` | true / false | Always present; `false` when posted. Only a librarian changes it |
 | `hiddenBy`, `hiddenAt`, `hiddenWhy` | person id, server time, string up to 200 | Present only while hidden. `hiddenWhy` is a note for the other librarians |
+| `former` | `true` | Present only once the writer has left or died: `name` is then empty and screens show "A former member". The stars and words stay and still count. `personId` stays on the record (never shown) so that a later request to be deleted can still find it |
 
 A review **counts** when it exists and `hidden == false`.
 
@@ -210,12 +214,17 @@ librarians' history, newest first) · `leftShelf(loan)` (a loan that really left
 
 **People who change**
 
-- Marked as left, recorded as having died, erased (Privacy) or deleted for good (Bin): `Store.reviewsForget(personId)` finds
-  their reviews (`where('personId', '==', id)`) and deletes each with its score move. Called from `archive` and the death
-  record in `js/people/edit.js`, `erase` in `js/mod-privacy.js` and `deleteForever` in `js/people/bin.js`.
-  Undo on the person does not bring reviews back; the "mark as left" confirmation should say they will be removed.
-- Safety net: when an Administrator opens a book, any review whose writer is no longer an active person is removed then
-  (Administrators already hold the people list, so it costs nothing).
+- **Marked as left, recorded as having died, or deleted for good from the Bin:** `Store.reviewsUnname(personId)` finds their
+  reviews (`where('personId', '==', id)`) and takes the name off each (`name: ''`, `former: true`). Nothing else changes and
+  the score does not move. Called from `archive` and the death record in `js/people/edit.js` and from `deleteForever` in
+  `js/people/bin.js`.
+- **The person asks for their information to be deleted** (the Privacy page's `erase` action in `js/mod-privacy.js`):
+  `Store.reviewsForget(personId)` deletes each review with its score move. `erase()` is also what the Bin calls for someone
+  with roster or leave history, so it needs to be told which it is (for example `erase(p, true)` from the Privacy page only).
+- Safety net: when an Administrator opens a book, any review whose writer is no longer an active person, and still shows a
+  name, has the name taken off then (Administrators already hold the people list, so it costs nothing).
+- Someone who comes back (marked as left by mistake, or returns): their reviews stay "A former member" until they edit them,
+  which puts their name back.
 - A duplicate person merged into another: the old record's reviews stay until that record is deleted; the person can write afresh.
 - A changed name (marriage, a correction): the review shows the old name until the writer next edits it. Accepted for now.
 - "Download everything held about this person" (`exportPerson` in `js/people/profile.js`) includes their reviews.
@@ -259,14 +268,14 @@ match /bookReviews/{rid} {
   }
   function okReview(d) {
     return d.keys().hasOnly(['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at',
-                             'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy'])
+                             'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
       && rid == d.personId + '~' + d.bookId
       && d.stars is int && d.stars >= 1 && d.stars <= 5
       && d.text is string && d.text.size() >= 2 && d.text.size() <= 1000
-      && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+      && d.name is string && d.name.size() <= 100 && (d.name.size() > 0 || d.get('former', false) == true)
       && d.agreed == true && d.notice is int && d.hidden is bool;
   }
-  function seesNames() { return !attendee() || attendeeCan('names'); }        // owner's question 2
+  function seesNames() { return !attendee() || attendeeCan('names'); }        // the owner's answer 2
   function goneOrLeft(pid) {
     let ref = /databases/$(database)/documents/people/$(pid);
     return !exists(ref) || get(ref).data.get('active', true) == false;
@@ -279,16 +288,17 @@ match /bookReviews/{rid} {
 
   allow create: if anyone() && isMe(request.resource.data.personId) && okReview(request.resource.data)
     && request.resource.data.hidden == false
-    && !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy'])
+    && !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
     && request.resource.data.at == request.time
     && okWriter(request.resource.data.personId, request.resource.data.name)
     && exists(bookPath(request.resource.data.bookId))
     && get(bookPath(request.resource.data.bookId)).data.get('removed', '') == ''
     && moved(request.resource.data.bookId, null, request.resource.data);
 
-  // The writer: stars and words only. A hidden review stays hidden.
+  // The writer: stars and words only. A hidden review stays hidden. (Someone who has come back gets their name back.)
   allow update: if mine(resource.data.personId) && okReview(request.resource.data)
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stars', 'text', 'name', 'notice', 'at'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stars', 'text', 'name', 'notice', 'at', 'former'])
+    && !('former' in request.resource.data)
     && request.resource.data.at == request.time
     && okWriter(resource.data.personId, request.resource.data.name)
     && moved(resource.data.bookId, resource.data, request.resource.data);
@@ -303,7 +313,13 @@ match /bookReviews/{rid} {
         : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']))
     && moved(resource.data.bookId, resource.data, request.resource.data);
 
+  // The writer has left or died: the name comes off, nothing else (the stars and hidden cannot change here, so the score stays)
+  allow update: if may('people') && goneOrLeft(resource.data.personId)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'former'])
+    && request.resource.data.name == '' && request.resource.data.former == true;
+
   // Delete: the writer; a librarian; or whoever may edit people, once the writer has left or been deleted
+  // (a person's own request to have their information deleted)
   allow delete: if (mine(resource.data.personId) || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
     && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
 }
@@ -413,8 +429,12 @@ To go into `docs/POPIA.md` under "Library" when built (Sonnet, from these lines)
 - **Who sees it:** everyone signed in at that church (attendees only where the church lets them see names); never the public
   website, never another church, never AI, never the office. Hidden reviews: the librarians and the writer.
 - **Children:** no reviews from a child's record (rules), nor from anyone the app knows to be under 18.
-- **How long:** while the writer is on the church's active list and the book is in the catalogue. Removed when they are marked as
-  left, have died, are erased or deleted; when the book is purged; and 90 days after being hidden.
+- **How long:** while the book is in the catalogue. When the writer is marked as left or has died, the name is taken off and the
+  stars and words stay as "A former member" – they were told so in the notice before posting. Removed when the writer deletes
+  it, when they ask for their information to be deleted, when the book is purged, and 90 days after being hidden.
+- **After the name is off** the review still carries the writer's person id (never shown on a screen) so that a later request to
+  be deleted can find it, and the words themselves may still point to who wrote them. So it is nameless, not anonymous: a
+  request to delete it is always honoured, by the person's deletion under Privacy or by a librarian deleting that review.
 - **Their rights:** see it (it is on the book, and in "everything held about them"), correct it (edit), delete it (themselves, or on request).
 - **Librarians' actions** on a review are in the audit log by book title, without names.
 - **Borrow counts** are a number per book, not personal information. **Borrowing history** shows librarians nothing they cannot
@@ -437,9 +457,10 @@ Anything in `firestore.rules`, `js/store.js`, `tests/fake-firebase.js` or `tests
    path; the merge adds the two counts. Opus adds the one-line calls in `js/mod-library.js` where a save needs them
    (`doLend`, `duplicatemerge`, `purgeconfirm`), or gives Sonnet a single `Store` call to place.
 5. **Pure helpers** that the data layer depends on (section 4.4) in `js/library.js`, with tests; `Library.merge` preferring the rated record.
-6. **Forgetting people:** call `reviewsForget` from `archive` and the death record (`js/people/edit.js`), `erase`
-   (`js/mod-privacy.js`) and `deleteForever` (`js/people/bin.js`) – **after** the person's own record is saved, because a Pastor
-   who is not a librarian is refused while the writer still counts as active; reviews in `exportPerson` (`js/people/profile.js`).
+6. **People who leave, and people who ask to be deleted** (section 5.2 "People who change"): `reviewsUnname` from `archive` and
+   the death record (`js/people/edit.js`) and from `deleteForever` (`js/people/bin.js`); `reviewsForget` only from the Privacy
+   page's own delete action (`js/mod-privacy.js`) – both **after** the person's own record is saved, because the rules refuse
+   while the writer still counts as active; reviews in `exportPerson` (`js/people/profile.js`).
 7. **`docs/POPIA.md`** "Library" and **`docs/ARCHITECTURE.md`** "Library": the data and rules part.
 8. Hand the owner **both rules links** (below) and say the rules must be published **before** the screens are released.
    Finish with a note for Sonnet of the `Store` functions as built.
@@ -467,6 +488,11 @@ Standing links for the rules:
   librarian, and the writer cannot hide or show. A librarian cannot change stars, words or name.
 - Delete by the writer, by a librarian, and by someone who may edit people once the writer is inactive or gone: allowed with
   the score move. By another member, or by a Pastor while the writer is active: refused. Deleting a hidden review moves nothing.
+- Taking the name off: by someone who may edit people, once the writer is inactive or gone – allowed, and the score does not
+  move. While the writer is active; by a member or a librarian who may not edit people; with the stars, words or `hidden`
+  changed in the same write; with `former` but the name left on, or the name blanked without `former`: all refused. Nobody can
+  post a new review with `former` or an empty name. A writer who is active again edits their review: the name is back and
+  `former` is gone; they cannot keep `former`.
 - A librarian purges a book and its reviews in one write: allowed without a score move.
 - Two members rate one book at the same time with `increment`: both land and `s`, `c` are right.
 - Reading: a member's query with `hidden == false` passes and without it is refused; a member reads their own hidden review
@@ -498,7 +524,7 @@ No file from section 9. If a screen needs a change there, stop and hand it up.
 - **The review form:** stars as five large tappable stars (never radio buttons), the comment box with a character count, the
   notice, **Post with my name**; "Posting as {name}" on a shared sign-in; a kind message when offline; nothing for a child.
 - **Reviews tab** for librarians, with the dot from `ratings.at`, "Load more" and the Hidden filter.
-- The merge dialog's warning and the "mark as left" confirmation's extra line.
+- The merge dialog's warning; "A former member" wherever a review has `former`; the notice's four sentences exactly as in section 2.
 - Pure display helpers and their tests (`history`, star text), `js/sample.js` / `js/sample-books.js` demo reviews and counts
   with made-up names (the demo's 500 books should show the sorts off).
 - Words in `js/i18n/library.js` and `js/lang/st.js` (five languages), then `docs/architecture/handover/library-ratings-words.md`
@@ -531,19 +557,22 @@ No file from section 9. If a screen needs a change there, stop and hand it up.
 ## 12. What the Architect will check in the final read
 
 The diff of `firestore.rules` only, against section 6: the two-way lock (`moved` and `rateMove`) with no third door to the
-`ratings` record; no change to the `books` or `loans` rules; `read` for attendees as the owner answered question 2; children and
+`ratings` record; no change to the `books` or `loans` rules; `read` for attendees following the names switch (answer 2); the name coming off only for a writer who has left or died, by
+someone who may edit people, with nothing else changed (answer 3); children and
 inactive writers refused in the rules, not only on screen; helper functions inside the match blocks; look-ups within limits;
 plain characters; and that the emulator tests above exist and pass.
 
 ## 13. Prompts
 
-**For Opus (paste into a new Opus chat, high effort, once the owner has answered section 2):**
+**For Opus (paste into a new Opus chat, high effort):**
 
 > You are the Senior (Opus) for Church & Trellis (repository pian1966/church-hub). Say which model tier you are running at. Read
 > `CLAUDE.md`, `docs/architecture/MODELS.md` and `docs/architecture/handover/library-ratings-design.md`, then `js/library.js`, the
 > Library parts of `js/store.js` (`plan()`, `lazyRefs`, `requestLibraryLoan`, `verifyLibraryLoan`), `firestore.rules` ("the Library")
 > and `tests/fake-firebase.js`. Build section 9 of the design exactly – rules, data layer, counters, pure helpers and every test
-> listed under "Tests that would prove it" – with the owner's answers: [paste the five answers]. Do not build screens beyond the
+> listed under "Tests that would prove it". The owner's answers are in its section 2 and already worked into the design: children
+> read only; attendees follow the names switch; a leaver's review stays with the name taken off, and is removed only when the
+> person asks for their information to be deleted; borrowing history shows names and dates. Do not build screens beyond the
 > one-line calls section 9 names, and do not change the rules for `books` or `loans`. If the emulator shows the sketch cannot work
 > as written, keep the two-way lock and say what you changed and why. Work on a branch from the latest `main`, run the full tests,
 > open a pull request, give the owner both rules links, and finish with a plain-English summary and a note for Sonnet of the

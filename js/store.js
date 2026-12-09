@@ -3009,7 +3009,7 @@ var Store = (function () {
     function stampText(v) { var ms = atMs(v); return ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : typeof v === 'string' ? v : ''; }
     function revOut(id, d) { var o = Object.assign({}, d); o.id = id; ['at', 'hiddenAt'].forEach(function (k) { if (o[k] !== undefined) o[k] = stampText(o[k]); }); return o; }
     function revList(q) { return q.get().then(function (snap) { took('bookReviews', size(snap)); return { docs: snap.docs, reviews: snap.docs.map(function (d) { return revOut(d.id, d.data()); }) }; }); }
-    function revFail(msg) { var e = new Error(msg); e.code = 'library-review'; return e; }
+    function revFail(msg, code) { var e = new Error(msg); e.code = code; e.told = true; return e; }   // the screen says it in the person's language
     /** One item's reviews: those not hidden (all of them for librarians – all = true), at most 50. */
     function reviewsFor(bookId, all) {
       var q = fs.collection('bookReviews').where('bookId', '==', bookId);
@@ -3034,7 +3034,7 @@ var Store = (function () {
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(ref), tx.get(doc('people/' + pid))]).then(function (got) {
           var before = got[0].exists ? got[0].data() : null, p = got[1].exists ? got[1].data() : null;
-          if (!p || !Library.mayReview(p)) throw revFail('Only adults on the church’s list can post a review.');
+          if (!p || !Library.mayReview(p)) throw revFail('Only adults on the church’s list can post a review.', 'not-allowed');
           var r = Library.review({ bookId: bookId, personId: pid, name: Library.reviewName(p), stars: input.stars, text: input.text });
           var next = before ? Object.assign({}, before, { stars: r.stars, text: r.text, name: r.name, notice: r.notice, at: serverTime() }) : Object.assign(r, { at: serverTime(), hidden: false });
           delete next.former;   // someone who left and came back: their name is on it again
@@ -3042,7 +3042,7 @@ var Store = (function () {
           scoreMove(tx, bookId, rid, before, next);
           out = Object.assign({}, next, { id: rid, at: now() });
         });
-      }).then(function () { return out; }, function (e) { if (e.code !== 'library-review') err(e, 'post this review'); throw e; });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'post this review'); throw e; });
     }
     /** Delete a review, with its score. Resolves the review as it was (null if it had gone already). */
     function reviewDelete(rid) {
@@ -3063,7 +3063,7 @@ var Store = (function () {
       var ref = doc('bookReviews/' + rid), out = null;
       return fs.runTransaction(function (tx) {
         return tx.get(ref).then(function (s) {
-          if (!s.exists) throw revFail('This review has been deleted.');
+          if (!s.exists) throw revFail('This review has been deleted.', 'gone');
           var before = s.data(), next = Object.assign({}, before);
           if (hidden) { next.hidden = true; next.hiddenBy = by; next.hiddenAt = serverTime(); if (why) next.hiddenWhy = String(why).slice(0, 200); else delete next.hiddenWhy; }
           else { next.hidden = false; delete next.hiddenBy; delete next.hiddenAt; delete next.hiddenWhy; }
@@ -3071,7 +3071,7 @@ var Store = (function () {
           scoreMove(tx, before.bookId, rid, before, next);
           out = revOut(rid, next); if (hidden) out.hiddenAt = now();   // the database's own time arrives with the next look
         });
-      }).then(function () { return out; }, function (e) { if (e.code !== 'library-review') err(e, 'change this review'); throw e; });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'change this review'); throw e; });
     }
     /** The writer has left, died or been deleted: their name comes off (the stars and words stay, as "A former member"). Quiet. */
     function reviewUnname(rid) { lastWrite = Date.now(); stats.writes++; return doc('bookReviews/' + rid).update({ name: '', former: true }); }

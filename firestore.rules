@@ -385,9 +385,12 @@ service cloud.firestore {
     }
     match /rosterConfig/{doc} {
       function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
+      // When a roster is due (js/roster.js dueSettings): rosterEvery month or quarter, dueDay and promptDays whole numbers 1 to 28
+      function okDay(x) { return x is int && x >= 1 && x <= 28; }
       function okRosterMain(d, was) {
-        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'createdAt', 'updatedAt'])
+        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
+          && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10))
           && (d.get('draftsOn', false) == was || (admin() && d.draftsOn == true));
       }
       // Everyone named here sees every draft, so nobody can be added to it alone (review of 8 Dec 2026, problem 4): a write is about
@@ -659,17 +662,31 @@ service cloud.firestore {
       allow write: if rosterer();
     }
     // Before planning a term, the roster team asks volunteers whether they'll be away (people = who was asked). Each one
-    // answers by adding themselves to free (no days away) or away (they added days away) - nothing else.
+    // answers by adding themselves to free (no days away) or away (they added days away) - nothing else, and only if they were asked.
+    // The ask holds no dates or reasons: those stay in blockouts, which a leader never reads.
+    // A team's own leaders (a team set to "Team leaders") ask their team before its roster is due (teamId; catch-up plan step 3):
+    // only people on the team's list (teamPools ids, kept by the roster team's app), with nobody answered yet. They read their team's
+    // asks - who was asked and who has answered - and may delete them; they never change one. Office-run teams: the roster team.
     match /awayAsks/{id} {
-      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', [])));
-      allow create, delete: if rosterer();
+      function okDate(x) { return x is string && x.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$'); }
+      function leadsAsk(d) { return anyone() && d.get('teamId', '') is string && d.get('teamId', '') != '' && rostersTeam(d.teamId); }
+      function okTeamAsk(d) {
+        return leadsAsk(d) && d.keys().hasOnly(['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
+          && okDate(d.from) && okDate(d.to) && d.from <= d.to && d.get('free', []) == [] && d.get('away', []) == []
+          && d.fromId is string && weAreIn([d.fromId]) && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120
+          && d.people is list && d.people.size() > 0 && d.people.size() <= 300
+          && d.people.hasOnly(get(/databases/$(database)/documents/teamPools/$(d.teamId)).data.get('ids', []));
+      }
+      function answers(k) {
+        let added = request.resource.data.get(k, []).removeAll(resource.data.get(k, []));
+        return request.resource.data.get(k, []) is list && request.resource.data.get(k, []).hasAll(resource.data.get(k, []))
+          && added.hasOnly(myIds()) && added.hasOnly(resource.data.get('people', []));
+      }
+      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', []))) || leadsAsk(resource.data);
+      allow create: if rosterer() || okTeamAsk(request.resource.data);
+      allow delete: if rosterer() || leadsAsk(resource.data);
       allow update: if rosterer()
-        || (anyone() && meIn(resource.data.get('people', [])) && onlyChanges(['free', 'away', 'updatedAt'])
-            && request.resource.data.get('free', []) is list && request.resource.data.get('away', []) is list
-            && request.resource.data.get('free', []).hasAll(resource.data.get('free', []))
-            && request.resource.data.get('away', []).hasAll(resource.data.get('away', []))
-            && request.resource.data.get('free', []).removeAll(resource.data.get('free', [])).hasOnly(myIds())
-            && request.resource.data.get('away', []).removeAll(resource.data.get('away', [])).hasOnly(myIds()));
+        || (anyone() && meIn(resource.data.get('people', [])) && onlyChanges(['free', 'away', 'updatedAt']) && answers('free') && answers('away'));
     }
     // Serve together / keep apart. Members may set up groups they are part of.
     match /groups/{id} {
@@ -836,6 +853,11 @@ service cloud.firestore {
           && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
           && (isRole(['pastor']) || secretary());
       }
+      // "Are you away soon?" (awayask) from a team's leader: about their own team's ask (turns = [its id]), to people it asked
+      function awayNote(m, tn) {
+        let q = get(/databases/$(database)/documents/awayAsks/$(tn[0])).data;
+        return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
+      }
       // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
       // their place" (covered) comes from whoever said yes
       function mayRosterNote(m, mid) {
@@ -847,7 +869,7 @@ service cloud.firestore {
           : (k == 'cover' ? swapNote(m)
           : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
-          : (k in ['remind', 'awayask'] ? rosterer()
+          : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0]) : leaderNote(m, k, mid)))))));
       }
       function mayWriteTo(m) {

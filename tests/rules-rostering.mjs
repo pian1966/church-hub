@@ -490,4 +490,46 @@ export default async function (x) {
     await can(vol.doc('assignments/c58').update({ status: 'declined', declinedAt: 'z', updatedAt: 'z' }));
     await cannot(vol.doc('serveSwaps/c58').set(ask({ chain: ['p54', 'p53'], before: ['p51'] }))); await can(vol.doc('serveSwaps/c58').set(ask({ chain: ['p53'], toId: 'p53', toName: 'A p53', asked: ['p53'], before: ['p51', 'p54'] })));
   });
+
+  await t('rosters: asking a team for days away – its own leaders, only their team, counts and names but never dates; nobody answers for another', async () => {
+    await seed({ 'teams/raway': { name: 'Away', rosteredBy: 'leaders', leaderIds: ['p50'] }, 'teams/raoff': { name: 'Office team', rosteredBy: 'office', leaderIds: ['p52'] },
+      'teamPools/raway': { ids: ['p51', 'p53', 'p54'], people: [], skills: [], away: [], groups: [] }, 'teamPools/raoff': { ids: ['p51'], people: [], skills: [], away: [], groups: [] },
+      'awayAsks/woff': { from: '2027-01-01', to: '2027-01-31', people: ['p51'], free: [], away: [], fromId: 'p05', teamId: 'raoff' } });
+    const q = (o) => Object.assign({ from: '2027-01-01', to: '2027-01-31', people: ['p51', 'p54'], free: [], away: [], fromId: 'p50', fromName: 'A p50', teamId: 'raway' }, o);
+    await can(lead.doc('awayAsks/w1').set(q()));
+    await can(home.doc('awayAsks/w0').set(q({ fromId: 'p50' }))); await can(home.doc('awayAsks/w0').delete());   // the leader fourth on a shared sign-in
+    await cannot(lead.doc('awayAsks/w2').set(q({ people: ['p51', 'p52'] })));                                      // p52 isn't on the team's list
+    await cannot(lead.doc('awayAsks/w2').set(q({ free: ['p51'] }))); await cannot(lead.doc('awayAsks/w2').set(q({ away: ['p54'] })));   // nobody has answered yet
+    await cannot(lead.doc('awayAsks/w2').set(q({ fromId: 'p51' }))); await cannot(lead.doc('awayAsks/w2').set(q({ teamId: 'rwel' })));
+    await cannot(lead.doc('awayAsks/w2').set(q({ people: [] }))); await cannot(lead.doc('awayAsks/w2').set(q({ to: '2026-12-31' }))); await cannot(lead.doc('awayAsks/w2').set(q({ from: 'soon' })));
+    await cannot(lead.doc('awayAsks/w2').set(q({ reason: 'x' }))); await cannot(lead.doc('awayAsks/w2').set(q({ dates: { p51: '2027-01-10' } })));   // never dates or reasons
+    await cannot(lead2.doc('awayAsks/w3').set(q({ teamId: 'raoff', people: ['p51'], fromId: 'p52' })));            // a team the office rosters: the Roster coordinator asks
+    await cannot(vol.doc('awayAsks/w3').set(q({ fromId: 'p51', people: ['p54'] }))); await cannot(lead.doc('awayAsks/w3').set(q({ teamId: '' })));
+    await can(rosters.doc('awayAsks/w4').set(q({ teamId: '', fromId: 'p05', people: ['p51', 'p52'] })));           // the office's ask, as before
+    // Reading: the leader their own team's asks (to show "1 of 2 have answered"); a volunteer the asks they are in
+    await can(lead.doc('awayAsks/w1').get()); await can(lead.collection('awayAsks').where('teamId', '==', 'raway').get());
+    await cannot(lead.doc('awayAsks/w4').get()); await cannot(lead.collection('awayAsks').where('teamId', '==', 'raoff').get()); await cannot(lead.collection('awayAsks').get());
+    await cannot(lead2.doc('awayAsks/w1').get()); await cannot(visitor.doc('awayAsks/w1').get());
+    await can(vol.doc('awayAsks/w1').get()); await can(vol.collection('awayAsks').where('people', 'array-contains', 'p51').get());
+    // Answering: only for themselves, only if asked, only adding
+    await cannot(vol.doc('awayAsks/w1').update({ free: ['p54'], updatedAt: 'x' }));                                  // not for someone else
+    await cannot(lead.doc('awayAsks/w1').update({ free: ['p51'], updatedAt: 'x' })); await cannot(lead.doc('awayAsks/w1').update({ away: ['p50'], updatedAt: 'x' }));   // nor the leader, for anyone
+    await cannot(visitor.doc('awayAsks/w1').update({ away: ['p53'], updatedAt: 'x' }));                              // on the team, but not asked
+    await can(vol.doc('awayAsks/w1').update({ away: ['p51'], updatedAt: 'x' }));                                     // dates added (the dates go in blockouts)
+    await cannot(vol.doc('awayAsks/w1').update({ away: [], updatedAt: 'y' })); await cannot(vol.doc('awayAsks/w1').update({ people: ['p51'], updatedAt: 'y' }));
+    await can(mate.doc('awayAsks/w1').update({ free: ['p54'], updatedAt: 'y' }));                                   // "no dates"
+    await cannot(lead.doc('awayAsks/w1').update({ to: '2027-03-31' })); await cannot(lead.doc('awayAsks/w1').update({ people: ['p51', 'p54', 'p53'] }));
+    // Reminding the rest: a message from the leader, about their own team's ask, only to people it asked
+    const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Are you away soon?', fromId: 'p50', fromName: 'A p50', to: ['p51'], deliveredBy: [], readBy: [], roster: 'awayask', turns: ['w1'], createdAt: 'x', updatedAt: 'x' }, o);
+    await can(lead.doc('messages/wa1').set(m())); await can(lead.doc('messages/wa2').set(m({ to: ['p51', 'p54'] })));
+    await cannot(lead.doc('messages/wa3').set(m({ to: ['p53'] }))); await cannot(lead.doc('messages/wa3').set(m({ turns: ['w4'], to: ['p51'] })));
+    await cannot(lead.doc('messages/wa3').set(m({ turns: ['w1', 'w4'] }))); await cannot(lead2.doc('messages/wa3').set(m({ fromId: 'p52', fromName: 'A p52' })));
+    await cannot(vol.doc('messages/wa3').set(m({ fromId: 'p51', fromName: 'A p51', to: ['p54'] })));
+    // Switched back to the office: the leader no longer asks, reads or reminds; the roster team still can
+    await can(rosters.doc('teams/raway').update({ rosteredBy: 'office' }));
+    await cannot(lead.doc('awayAsks/w1').get()); await cannot(lead.doc('messages/wa4').set(m())); await cannot(lead.doc('awayAsks/w5').set(q()));
+    await can(rosters.doc('awayAsks/w1').get());
+    await can(rosters.doc('teams/raway').update({ rosteredBy: 'leaders' }));
+    await cannot(vol.doc('awayAsks/w1').delete()); await can(lead.doc('awayAsks/w1').delete()); await can(rosters.doc('awayAsks/w4').delete());
+  });
 }

@@ -408,10 +408,21 @@ await t('are you away? the roster team asks; each person only adds their own ans
   await cannot(db.member.doc('awayAsks/q1').update({ to: '2027-06-30' }));
   await can(db.member.doc('awayAsks/q1').update({ free: ['p14'], updatedAt: 'x' }));
   await cannot(db.member.doc('awayAsks/q1').update({ free: [], updatedAt: 'y' }));                                  // can't take anyone off
+  await cannot(db.member.doc('awayAsks/q1').update({ free: ['p14'], away: ['p14', 'p13'], updatedAt: 'z' }));       // not someone who wasn't asked either
+  await cannot(db.member.doc('awayAsks/q1').delete());
   await can(list(db.rosters.collection('awayAsks')));
   const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Away?', fromName: 'x', deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
   await can(db.rosters.doc('messages/aw1').set(m({ roster: 'awayask', turns: ['q1'], fromId: 'p05', to: ['p14'] })));
   await cannot(db.member.doc('messages/aw2').set(m({ roster: 'awayask', turns: ['q1'], fromId: 'p14', to: ['p15'] })));
+});
+await t('when a roster is due: the roster team sets it (monthly or quarterly, a day and a prompt), within sensible bounds', async () => {
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'quarter', dueDay: 20, promptDays: 10 }, { merge: true }));
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'month', dueDay: 28, promptDays: 1 }, { merge: true }));
+  for (const bad of [{ rosterEvery: 'weekly' }, { dueDay: 29 }, { dueDay: 0 }, { dueDay: 20.5 }, { dueDay: '20' }, { promptDays: 40 }, { promptDays: -1 }])
+    await cannot(db.rosters.doc('rosterConfig/main').set(bad, { merge: true }));
+  await cannot(db.member.doc('rosterConfig/main').set({ dueDay: 15 }, { merge: true })); await cannot(db.pastor.doc('rosterConfig/main').set({ dueDay: 15 }, { merge: true }));
+  await can(read(db.member, 'rosterConfig/main'));
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'month', dueDay: 20, promptDays: 10 }, { merge: true }));
 });
 await t('serving groups: members see and change only groups they are in', async () => {
   await can(list(db.member.collection('groups').where('memberIds', 'array-contains', 'p14')));

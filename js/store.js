@@ -294,6 +294,60 @@ var Store = (function () {
       return { ids: ids };
     });
   }
+  /* ---------- when a roster is due, and asking for days away first (catch-up plan step 3; RosterCore dueFor, awayPrompts; firestore.rules
+   * rosterConfig okRosterMain, awayAsks okTeamAsk; POPIA "Asking a team for days away"). Nothing here reads the database: the rhythm is in
+   * rosterConfig/main and the asks are already on the device (the roster team: all; a team's leaders: their teams'; everyone: their own). */
+  /** The church's rhythm (the roster team): { every: 'month' or 'quarter', day: due on this day of the month before (1–28), before: the prompt, days earlier (1–28) }. */
+  function setRosterDue(o) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var n = function (x) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= 28; }, f = { rosterEvery: o && o.every === 'quarter' ? 'quarter' : 'month', dueDay: o && o.day, promptDays: o && o.before };
+    if (!n(f.dueDay) || !n(f.promptDays)) return refuse('Choose a number from 1 to 28.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    audit('Rosters are made ' + (f.rosterEvery === 'quarter' ? 'every quarter' : 'every month') + ', due on day ' + f.dueDay + ' of the month before; leaders are reminded ' + f.promptDays + ' days earlier', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** The months one roster covers, from any of its months (a quarterly roster: all three), for opening and publishing them together. */
+  function rosterBlock(ym) { return RosterCore.rosterMonths(rosterConfig(), ym); }
+  /** Draft or Ready for every month of the roster ym is part of (one month, or a quarter's three). */
+  function setRosterBlock(ym, state) {
+    var months = rosterBlock(ym); if (!months.length) return refuse('Not a month.');
+    return months.reduce(function (p, m) { return p.then(function () { return setRosterMonth(m, state); }); }, Promise.resolve()).then(function () { return { months: months }; });
+  }
+  /** Publish every month of the roster ym is part of, one after the other. Resolves { months, ids } – every turn that was a draft, for one message each. */
+  function publishRosterBlock(ym) {
+    var months = rosterBlock(ym), ids = []; if (!months.length) return refuse('Not a month.');
+    return months.reduce(function (p, m) { return p.then(function () { return publishRosterMonth(m).then(function (r) { ids = ids.concat(r.ids); }); }); }, Promise.resolve())
+      .then(function () { return { months: months, ids: ids }; });
+  }
+  /** "Ask your team for dates they are away" – what this person is prompted about today (church clock): RosterCore.awayPrompts. */
+  function awayPrompts() {
+    if (!user || previewRole) return [];
+    return RosterCore.awayPrompts({ teams: all('teams'), awayAsks: all('awayAsks') }, { ids: myIds(), office: rosterOffice() }, rosterConfig(), RosterCore.churchDay(Date.now()));
+  }
+  /** Who would be asked: a team's leader – their team's list (teamPools); the office ('') – everyone on the teams it rosters. */
+  function awayAskWho(teamId) {
+    return teamId ? RosterCore.askFromPool(get('teamPools', teamId), myIds()) : RosterCore.askForOffice({ teams: all('teams'), people: all('people'), positions: all('positions'), skills: all('skills') }, myIds());
+  }
+  /**
+   * Ask a team about days away for one roster (due: from RosterCore.dueFor or awayPrompts): its own leaders for a team they roster, the
+   * roster team for '' (the teams the office rosters) or any team. people: who to ask (default awayAskWho – a screen may leave out people
+   * who can't sign in). Reuses the "Are you away soon?" ask (awayAsks): no dates or reasons, nobody answered yet. Returns the saved
+   * record, or null (not allowed, or nobody to ask). The message ('awayask', turns = [its id]) is sent by the screen, as before.
+   */
+  function askAway(teamId, due, people, fromName) {
+    if (blocked() || !user || previewRole || !due || !due.from || !due.to) return null;
+    var t = teamId ? get('teams', teamId) : null, office = rosterOffice();
+    if (teamId && !office && !(t && RosterCore.asksAway(t) === 'leaders' && Access.leadsTeam(t, myIds()))) { tell('Only this team’s leaders or the roster team can do this.'); return null; }
+    if (!teamId && !office) { tell('Only the roster team can change this.'); return null; }
+    var pool = teamId && !office ? RosterCore.askFromPool(get('teamPools', teamId), []) : null;
+    var ids = (people || awayAskWho(teamId)).filter(function (id, i, l) { return id && l.indexOf(id) === i && (!pool || pool.indexOf(id) >= 0); }).slice(0, 300);
+    if (!ids.length) return null;   // the screen says so first (awayAskWho)
+    var q = { from: due.from, to: due.to, people: ids, free: [], away: [], fromId: user.id, fromName: String(fromName || '').slice(0, 120) };
+    if (teamId) q.teamId = teamId;
+    return put('awayAsks', q, 'Asked ' + ids.length + ' volunteers about days away ' + due.from + ' to ' + due.to);
+  }
   /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
   function setTeamLeaders(teamId, ids, rosteredBy) {
     if (blocked()) return false;
@@ -2034,7 +2088,8 @@ var Store = (function () {
         if (!staffNow) { want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
         if (!rosterer()) {
           led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); want['serveSwaps:' + t] = c('serveSwaps').where('teamId', '==', t); });
-          ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); });
+          // …their team's list, and their team's "Are you away soon?" asks (who was asked and who has answered – never dates)
+          ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); want['awayAsks:' + t] = c('awayAsks').where('teamId', '==', t); });
         }
       }
       // Why someone can't make a turn: the people their message went to (Administrators: all, to clear old ones)
@@ -2424,7 +2479,8 @@ var Store = (function () {
       var cgs = merged('careGroupsAll', 'careGroups');   // my own groups, and every group when Settings allows (careAll)
       db.careGroups = Object.keys(cgs).map(function (id) { var o = copy(cgs[id]); o.id = id; return o; });
       var ledSwaps = Object.keys(raw).filter(function (k) { return k.indexOf('serveSwaps:') === 0; });   // a leader's teams (plan(): extras)
-      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'].concat(ledSwaps), ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
+      var ledAsks = Object.keys(raw).filter(function (k) { return k.indexOf('awayAsks:') === 0; });     // the same (days away)
+      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'].concat(ledSwaps), ['awayAsks', 'awayAsksMe'].concat(ledAsks), ['crews', 'crews', 'crewsMe']].forEach(function (x) {
         var all = merged.apply(null, x);
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -3146,7 +3202,7 @@ var Store = (function () {
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
-    rosterConfig: rosterConfig, myIds: myIds, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
+    rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)

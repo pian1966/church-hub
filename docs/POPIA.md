@@ -702,6 +702,26 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 
+## Asking a team for days away before its roster is due (catch-up plan step 3, 9 Dec 2026; `awayAsks`, `rosterConfig/main`, `js/roster.js` dueFor, awayPrompts)
+- **What is kept.** The church's rhythm (`rosterConfig/main`: monthly or quarterly, the due day, how many days before it the prompt comes) – about the church, not a
+  person. Each ask (`awayAsks`): its dates (the first and last day of the roster it is for), the team it is for (none = the teams the office rosters), the record
+  numbers of who was asked, who answered "no dates" (`free`) and who added days away (`away`), and who sent it (record number and name). **No dates away, no
+  reasons and nothing about why** are in it: a person's own days away stay in `blockouts` as before, which a team leader never reads.
+- **Purpose.** So the person who makes a roster knows, before it is due, who has said whether they are away, and can remind the rest – instead of chasing people one by one.
+- **Lawful basis.** The church's legitimate interest in organising volunteers who offered to serve on that team; answering is the person's own choice (they can ignore it).
+- **Who sees what.**
+  - *The person asked*: the ask they are in, and their own answer. Only they can answer, only for themselves (or for someone on the same shared sign-in, as everywhere
+    else in Church & Trellis), only if they were asked, and an answer can't be taken back or changed for anyone else.
+  - *The team's leaders* (only while the team is set to "Team leaders"): their own team's asks – who was asked, how many have answered ("9 of 14 have answered") and
+    which of the team have not, so they can remind them. **Never the dates or reasons anyone gave.** They can ask only people on their team's list, and can't
+    answer, change or add to an ask; they may delete their own team's. A leader of a team the office rosters is not prompted and can't read its asks.
+  - *The roster team* (Administrators, Roster coordinators, Pastors with the rosters tick): every ask, as before; they ask for the teams the office rosters.
+  - *Everyone else*: nothing.
+- **The prompt** ("Ask your team for dates they are away", 10 days before the due date by default) is worked out on the person's own device from the rhythm and the
+  asks it already holds: nothing extra is read or stored for it.
+- **Nothing logged** about a person: the audit log notes only that an ask was sent (how many people, the dates) and a change to the rhythm. Asks are deleted with the
+  person on erasure (their record number is taken out of every ask), and the roster team or the team's leader can delete one.
+
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets

@@ -92,6 +92,44 @@ module.exports = async function (ctx) {
   check(await s.page.evaluate(() => !Store.find('people', p => p.mobile && p.id !== 'p14' && !p.inDirectory).length && !Store.list('blockouts').some(b => b.personId !== 'p14')), '…and has nobody’s contact details or reasons for being away');
   await finish(s);
 
+  /* ---------- when a roster is due, and asking a team for days away first (catch-up plan step 3; no screens yet) ---------- */
+  // Due on the 28th, prompt 28 days before: whatever today is, the next month's prompt is open, so this never depends on the date
+  const due = (more) => drafts(d => {
+    d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 28 };
+    d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }, { id: 'p14', n: 'Tim J.' }], ids: ['p14', 'p20'], skills: [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }, { personId: 'p14', positionId: 'sound', frequency: 'monthly', times: [] }], away: [], groups: [] };
+    d['awayAsks/qWel'] = { from: '2031-01-01', to: '2031-01-31', people: ['p19'], free: [], away: [], fromId: 'p01', teamId: 'welcome', createdAt: 'x' };
+    if (more) more(d);
+  });
+  s = await session('tim.jacobs@example.com', due());
+  let pr = await s.page.evaluate(() => Store.awayPrompts());
+  check(pr.length === 1 && pr[0].teamId === 'tech' && pr[0].ask === null && /^\d{4}-\d{2}-28$/.test(pr[0].due.due) && pr[0].due.months.length === 1, 'a team leader is prompted to ask their own team for days away, from the church’s due date (nothing read for it)');
+  check(await s.page.evaluate(() => Hub.can('rosters.askAway', 'tech') && !Hub.can('rosters.askAway', 'welcome') && JSON.stringify(Store.awayAskWho('tech')) === '["p20"]'), '…may ask only that team, and would ask everyone on its list but themselves');
+  check(await s.page.evaluate(() => !Store.list('awayAsks').some(q => q.id === 'qWel')), '…and never receives another team’s ask');
+  await s.page.evaluate(() => {
+    const p = Store.awayPrompts()[0], q = Store.askAway('tech', p.due, null, 'Tim Jacobs');
+    window.__q = q.id; const m = Msg.rosterNote('awayask', q.people, [q.id], Hub.user(), 'Are you away soon?', 'Please add your days away');
+    if (!m.error) Store.put('messages', m);
+  }); await s.settle(); docs = await s.docsNow();
+  const qid = await s.page.evaluate(() => window.__q), q1 = docs['awayAsks/' + qid] || {};
+  check(q1.teamId === 'tech' && q1.people.join() === 'p20' && !q1.free.length && !q1.away.length && q1.fromId === 'p14' && !/reason|dates/.test(JSON.stringify(q1)), 'Ask my team: one ask for the team – who was asked, nobody answered, no dates or reasons');
+  check(Object.values(docs).some(d => d.roster === 'awayask' && d.turns && d.turns[0] === qid && d.to.join() === 'p20'), '…and the leader’s “Are you away soon?” message reaches the people asked');
+  pr = await s.page.evaluate(() => Store.awayPrompts());
+  check(pr[0].ask && pr[0].ask.id === qid && (await s.page.evaluate(x => JSON.stringify(RosterCore.askCount(Store.get('awayAsks', x))), qid)) === '{"asked":1,"answered":0,"free":0,"away":0,"waiting":["p20"]}', '…after which the prompt shows how many have answered');
+  check(await s.page.evaluate(() => Store.askAway('welcome', Store.awayPrompts()[0].due) === null), 'a leader can’t ask a team they don’t roster');
+  await finish(s);
+  // Next time the app opens, the leader gets their team's asks (one question for the team) – and the Roster coordinator's settings
+  s = await session('tim.jacobs@example.com', due(d => { d['awayAsks/qTech'] = { from: '2031-01-01', to: '2031-01-31', people: ['p20'], free: ['p20'], away: [], fromId: 'p14', teamId: 'tech', createdAt: 'x' }; }));
+  check(await s.page.evaluate(() => Store.list('awayAsks').some(q => q.id === 'qTech') && !Store.list('awayAsks').some(q => q.id === 'qWel')), 'on opening the app a leader has their team’s asks, and only those');
+  check(await s.page.evaluate(() => Store.setRosterDue({ every: 'quarter', day: 20, before: 10 }).then(() => false, () => true)), '…and can’t change when rosters are due');
+  await finish(s);
+  s = await session('linda.pillay@example.com', due());
+  check((await s.page.evaluate(() => Store.awayPrompts().map(x => x.teamId).join('|'))) === '', 'the Administrator (the office) is prompted once, for the teams the office rosters');
+  await s.page.evaluate(() => Store.setRosterDue({ every: 'quarter', day: 20, before: 10 })); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].rosterEvery === 'quarter' && docs['rosterConfig/main'].dueDay === 20 && docs['rosterConfig/main'].promptDays === 10 && docs['rosterConfig/main'].draftsOn === true, 'the roster team sets the rhythm: quarterly, due on the 20th, prompt 10 days before');
+  check((await s.page.evaluate(() => JSON.stringify([Store.rosterBlock('2031-02'), RosterCore.dueFor(Store.rosterConfig(), '2031-02').due]))) === '[["2031-01","2031-02","2031-03"],"2030-12-20"]', '…so January to March is one roster, due on 20 December');
+  check(await s.page.evaluate(() => Store.setRosterDue({ every: 'month', day: 31, before: 10 }).then(() => false, () => true)), '…and a day that not every month has is refused');
+  await finish(s);
+
   /* ---------- the screens (Phase 1, Sonnet): month steps, green light, late changes, decline sheet, team leader ---------- */
   const goJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
   // The Administrator sees the month as a draft, marks it ready, checks and publishes: one message per person, only then

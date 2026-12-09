@@ -147,7 +147,8 @@ var Access = (function () {
     'rosters.appoint': 'May choose a team’s leaders, and who rosters it',
     'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches',
     'rosters.dates': 'May add, change and cancel service dates (the same for every team)',
-    'rosters.onDecline': 'May choose what happens when someone on this team can’t make it (tell the leader, ask the next free person, or ask the whole team)'
+    'rosters.onDecline': 'May choose what happens when someone on this team can’t make it (tell the leader, ask the next free person, or ask the whole team)',
+    'rosters.askAway': 'May ask this team for the dates they are away before its roster is due, remind them, and see how many have answered (never the dates)'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
@@ -170,6 +171,8 @@ var Access = (function () {
     if (perm === 'rosters.leaderReady') return office || open.length > 0;
     // Decided 9 Dec 2026: the office, every Pastor, and the team's own leaders while they roster it (firestore.rules teams onDecline)
     if (perm === 'rosters.onDecline') return office || w.kind === 'pastor' || open.length > 0;
+    // Catch-up plan step 3 (decided 9 Dec 2026): the team's own leaders while they roster it; the office for any team (firestore.rules awayAsks)
+    if (perm === 'rosters.askAway') return office || open.length > 0;
     if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
     return false;
   }

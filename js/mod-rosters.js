@@ -385,7 +385,7 @@
       leave: awayList().filter(function (a) { return a.kind === 'leave'; }) };
     var want = {}; S.list('teams').forEach(function (t) { if (t.rosteredBy === 'leaders' && (t.leaderIds || []).length) want[t.id] = R.teamPool(data, t.id, H.today(), shortName); });
     Object.keys(want).forEach(function (id) {
-      var have = S.get('teamPools', id), w = want[id], sig = function (x) { return JSON.stringify([x.people, x.skills, x.away, x.groups]); };
+      var have = S.get('teamPools', id), w = want[id], sig = function (x) { return JSON.stringify([x.people, x.ids, x.skills, x.away, x.groups]); };   // ids: who a leader may ask about days away
       if (!have || sig(have) !== sig(w)) S.put('teamPools', Object.assign({ id: id }, w));
     });
     S.list('teamPools').slice().forEach(function (x) { if (!want[x.id]) S.remove('teamPools', x.id); });

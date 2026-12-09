@@ -545,6 +545,96 @@ var RosterCore = (function () {
   /** A name the turn's cover list carries (coverNames, kept by the roster team's app), or ''. */
   function coverName(a, id) { var i = ((a && a.cover) || []).indexOf(id); return i >= 0 ? String(((a.coverNames || [])[i]) || '').slice(0, 120) : ''; }
 
+  /* ---------- When a roster is due, and asking a team for their days away first (catch-up plan step 3; the owner's answers of 9 Dec 2026) ----------
+   * One church-wide rhythm in rosterConfig/main (firestore.rules okRosterMain says the same): rosterEvery 'month' (the default) or 'quarter',
+   * dueDay (the day of the month before the roster starts that it is due; 20) and promptDays (how many days before that the person who makes
+   * the roster is reminded to ask for days away; 10). A quarterly roster is the three months of a calendar quarter (Jan–Mar, Apr–Jun,
+   * Jul–Sep, Oct–Dec, as terms() offers), opened and published together; each month keeps its own rosterPeriods record.
+   * Dates are days on the church's own clock (churchDay), as yyyy-mm-dd. Nothing here reads the database. */
+  var DUE = { every: 'month', day: 20, before: 10 }, DUE_MAX = 28;
+  /** The church's rhythm from rosterConfig/main, with the defaults filled in: { every, day, before }. */
+  function dueSettings(cfg) {
+    var c = cfg || {}, n = function (x, d) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= DUE_MAX ? x : d; };
+    return { every: c.rosterEvery === 'quarter' ? 'quarter' : 'month', day: n(c.dueDay, DUE.day), before: n(c.promptDays, DUE.before) };
+  }
+  /** Today on the church's clock (offsetMin: minutes ahead of UTC; South Africa +120, the default – as serviceMs). */
+  function churchDay(nowMs, offsetMin) { return new Date(nowMs + (offsetMin === undefined ? 120 : offsetMin) * 60000).toISOString().slice(0, 10); }
+  function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; return (y + Math.floor(m / 12)) + '-' + ('0' + ((m % 12 + 12) % 12 + 1)).slice(-2); }
+  /** The months one roster covers, for the month ym: ['2027-02'], or the whole quarter ['2027-01', '2027-02', '2027-03']. */
+  function rosterMonths(cfg, ym) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym || '')) return [];
+    if (dueSettings(cfg).every === 'month') return [ym];
+    var first = ymAdd(ym, -((+ym.slice(5, 7) - 1) % 3));
+    return [first, ymAdd(first, 1), ymAdd(first, 2)];
+  }
+  /**
+   * The roster that month ym is part of: { months, from (its first day), to (its last day), due (the dueDay of the month before it starts),
+   * prompt (promptDays before due) }.
+   */
+  function dueFor(cfg, ym) {
+    var s = dueSettings(cfg), months = rosterMonths(cfg, ym); if (!months.length) return null;
+    var first = months[0], last = months[months.length - 1], before = ymAdd(first, -1);
+    var due = before + '-' + ('0' + s.day).slice(-2);
+    return { months: months, from: first + '-01', to: iso(+last.slice(0, 4), +last.slice(5, 7), 0), due: due, prompt: addDays(due, -s.before) };
+  }
+  /** The next roster that is due on or after today (yyyy-mm-dd): dueFor of the first one whose due date hasn't passed. */
+  function nextDue(cfg, today) {
+    for (var k = 0, ym = String(today).slice(0, 7); k < 16; k++, ym = ymAdd(ym, 1)) { var d = dueFor(cfg, ym); if (d && d.months[0] === ym && d.due >= today) return d; }
+    return null;
+  }
+  /**
+   * Is it time to ask for days away? The roster whose prompt date has come and which hasn't started yet (the soonest, if two overlap),
+   * with late: true once its due date has passed; or null.
+   */
+  function askTime(cfg, today) {
+    for (var k = 0, ym = String(today).slice(0, 7); k < 16; k++, ym = ymAdd(ym, 1)) {
+      var d = dueFor(cfg, ym); if (!d || d.months[0] !== ym) continue;
+      if (d.prompt > today) return null;
+      if (d.from > today) return Object.assign(d, { late: today > d.due });
+    }
+    return null;
+  }
+  /** Who is asked to find out a team's days away: 'leaders' when the team's own leaders make its roster (and it has one), else 'office'. */
+  function asksAway(team) { return team && team.rosteredBy === 'leaders' && (team.leaderIds || []).length ? 'leaders' : 'office'; }
+  /** Does this "Are you away soon?" ask (awayAsks) cover that roster for that team ('' = the teams the office rosters)? */
+  function askCovers(q, teamId, due) { return !!q && !!due && (q.teamId || '') === (teamId || '') && q.from <= due.from && q.to >= due.to; }
+  /**
+   * The prompts this person sees now: [{ teamId ('' for the office's), due (askTime), ask (the awayAsks record that covers it, or null) }].
+   * viewer: { ids (their person ids – several on a shared sign-in), office (Administrator, Roster coordinator, Pastor with the rosters tick) }.
+   * A team's leaders for a team they roster; the office once, for every team it rosters. Nothing when it isn't time.
+   */
+  function awayPrompts(data, viewer, cfg, today) {
+    var v = viewer || {}, due = askTime(cfg, today), out = []; if (!due) return out;
+    var asks = data.awayAsks || [], teams = data.teams || [], one = function (teamId) {
+      var q = asks.filter(function (x) { return askCovers(x, teamId, due); }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? 1 : -1; })[0];
+      out.push({ teamId: teamId, due: due, ask: q || null });
+    };
+    teams.filter(function (t) { return asksAway(t) === 'leaders' && (t.leaderIds || []).some(function (x) { return (v.ids || []).indexOf(x) >= 0; }); })
+      .sort(function (a, b) { return a.id < b.id ? -1 : 1; }).forEach(function (t) { one(t.id); });
+    if (v.office && teams.some(function (t) { return asksAway(t) === 'office'; })) one('');
+    return out;
+  }
+  /** Who a team's leader asks: everyone in the team's pool (teamPools) who isn't taking a break, except the leader themselves. */
+  function askFromPool(pool, meIds) {
+    var me = meIds || [];
+    return ((pool && pool.skills) || []).filter(function (k) { return k.frequency !== 'break'; }).map(function (k) { return k.personId; })
+      .filter(function (id, i, l) { return id && me.indexOf(id) < 0 && l.indexOf(id) === i; }).sort();
+  }
+  /** Who the office asks: everyone active on a team the office rosters (asksAway), not taking a break, except the person asking. */
+  function askForOffice(data, meIds) {
+    var me = meIds || [], teams = byId(data.teams), people = byId(data.people), office = {};
+    (data.positions || []).forEach(function (p) { if (p.teamId && teams[p.teamId] && asksAway(teams[p.teamId]) === 'office') office[p.id] = 1; });
+    return oneEach(data.skills).filter(function (k) { var p = people[k.personId]; return office[k.positionId] && k.frequency !== 'break' && p && p.active !== false; })
+      .map(function (k) { return k.personId; }).filter(function (id, i, l) { return me.indexOf(id) < 0 && l.indexOf(id) === i; }).sort();
+  }
+  /** How an ask is going: { asked, answered, free, away, waiting: [ids not answered yet] } – counts and ids only, never dates. */
+  function askCount(q) {
+    var ppl = (q && q.people) || [], free = (q && q.free) || [], away = (q && q.away) || [];
+    var waiting = ppl.filter(function (id) { return free.indexOf(id) < 0 && away.indexOf(id) < 0; });
+    return { asked: ppl.length, answered: ppl.length - waiting.length, free: ppl.filter(function (id) { return free.indexOf(id) >= 0 && away.indexOf(id) < 0; }).length,
+      away: ppl.filter(function (id) { return away.indexOf(id) >= 0; }).length, waiting: waiting };
+  }
+
 
   /**
    * Who is serving at each service, for the volunteers there (Me → Serving, "Who's serving with you"): names and positions only.
@@ -619,7 +709,7 @@ var RosterCore = (function () {
   }
   /**
    * What a leader needs to make their own team's roster (teamPools/{teamId}, kept by the roster team's app), and no more:
-   *   people [{ id, n: short name }], skills [{ personId, positionId, frequency, times, trainee }] for this team's roles,
+   *   people [{ id, n: short name }], ids [the same people's ids], skills [{ personId, positionId, frequency, times, trainee }] for this team's roles,
    *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
    *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
    *   of a "keep apart" group is left out).
@@ -635,6 +725,7 @@ var RosterCore = (function () {
     }).sort(function (a, b) { var x = a.positionId + '|' + a.personId, y = b.positionId + '|' + b.personId; return x < y ? -1 : x > y ? 1 : 0; });
     return {
       people: Object.keys(on).sort().map(function (id) { return { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }; }),
+      ids: Object.keys(on).sort(),   // the same people as a plain list: firestore.rules lets a leader ask only these about days away (awayAsks)
       skills: skills,
       away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
         .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; })
@@ -756,6 +847,8 @@ var RosterCore = (function () {
   return { draftsBetween: draftsBetween, prepareSize: prepareSize, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
+    awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();
 if (typeof module !== 'undefined') module.exports = RosterCore;

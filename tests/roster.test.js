@@ -385,6 +385,7 @@ console.log('Drafts and team leaders');
     leave: [{ personId: 'sam', from: '2027-02-07', to: '2027-02-09', reason: 'On leave: Sick leave – flu', kind: 'leave' }, { personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'On leave', kind: 'leave' }, { personId: 'ann', from: '2027-02-07', to: '2027-02-09', kind: 'leave' }],
     groups: [{ id: 'g1', kind: 'apart', name: 'Not together, please', note: 'private', memberIds: ['tim', 'sam'] }, { id: 'g2', kind: 'together', name: 'Tim & Ann', memberIds: ['tim', 'ann'] }] };
   const pool = R.teamPool(church, 'sound', '2026-12-07');
+  ok(pool.ids.join() === 'sam,tim', '…and the same people as a plain list of ids (what the rules let a leader ask about days away)');
   ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 2 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
   ok(JSON.stringify(pool.away) === '[{"personId":"sam","from":"2027-02-07","to":"2027-02-09"},{"personId":"tim","from":"2027-01-10","to":"2027-01-10"}]', '…staff on the team who are on leave are simply away: dates only, and the same day twice is there once');
   ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
@@ -394,6 +395,59 @@ console.log('Drafts and team leaders');
   ok(fill2.assignments.length === 1 && fill2.assignments[0].personId === 'tim' && !fill2.assignments[0].trainee, '…and on a day nobody is away, Tim fills the place; Sam is kept apart from Tim so is not added as a learner');
 }
 
+
+console.log('When a roster is due, and asking for days away first (catch-up plan step 3)');
+{
+  const month = {}, quarter = { rosterEvery: 'quarter' };
+  ok(JSON.stringify(R.dueSettings()) === '{"every":"month","day":20,"before":10}', 'the owner’s answers are the defaults: monthly, due on the 20th of the month before, prompt 10 days earlier');
+  ok(JSON.stringify(R.dueSettings({ rosterEvery: 'quarter', dueDay: 15, promptDays: 7 })) === '{"every":"quarter","day":15,"before":7}', 'all three can be set');
+  ok(JSON.stringify(R.dueSettings({ rosterEvery: 'weekly', dueDay: 31, promptDays: 0 })) === '{"every":"month","day":20,"before":10}' && R.dueSettings({ dueDay: 2.5 }).day === 20, 'anything else falls back to the defaults (a due day no later than the 28th, so every month has it)');
+  const feb = R.dueFor(month, '2027-02');
+  ok(feb.months.join() === '2027-02' && feb.from === '2027-02-01' && feb.to === '2027-02-28' && feb.due === '2027-01-20' && feb.prompt === '2027-01-10', 'monthly: February’s roster is due on 20 January; the prompt comes on 10 January');
+  const jan = R.dueFor(month, '2027-01');
+  ok(jan.due === '2026-12-20' && jan.prompt === '2026-12-10' && jan.to === '2027-01-31', '…and January’s across the new year: due 20 December');
+  const q = R.dueFor(quarter, '2027-05');
+  ok(q.months.join() === '2027-04,2027-05,2027-06' && q.from === '2027-04-01' && q.to === '2027-06-30' && q.due === '2027-03-20' && q.prompt === '2027-03-10', 'quarterly: any month of April–June gives the whole quarter, due on 20 March (the month before it starts)');
+  ok(R.dueFor(quarter, '2027-01').due === '2026-12-20' && R.dueFor(quarter, '2027-12').months.join() === '2027-10,2027-11,2027-12', '…January–March is due on 20 December; October–December is one roster');
+  ok(R.dueFor({ dueDay: 5, promptDays: 10 }, '2027-03').prompt === '2027-01-26', 'a prompt can fall in the month before the due date');
+  ok(R.rosterMonths(month, '2027-13').length === 0 && R.dueFor(month, 'soon') === null, 'not a month: nothing');
+  ok(R.nextDue(month, '2026-12-09').due === '2026-12-20' && R.nextDue(month, '2026-12-20').due === '2026-12-20' && R.nextDue(month, '2026-12-21').due === '2027-01-20', 'the next due date: today counts, the day after moves on');
+  ok(R.nextDue(quarter, '2026-12-21').due === '2027-03-20' && R.nextDue(quarter, '2026-12-21').months[0] === '2027-04', '…for a quarterly roster, three months on');
+  ok(R.askTime(month, '2026-12-09') === null, 'before the prompt date it isn’t time to ask');
+  const now = R.askTime(month, '2026-12-10');
+  ok(now && now.months.join() === '2027-01' && now.late === false, 'from the prompt date: ask for January');
+  ok(R.askTime(month, '2026-12-21').late === true && R.askTime(month, '2026-12-31').months[0] === '2027-01', 'after the due date it is still shown (late) until the roster starts');
+  ok(R.askTime(month, '2027-01-01') === null && R.askTime(month, '2027-01-10').months[0] === '2027-02', 'once it starts, the next one’s prompt takes over');
+  ok(R.askTime(quarter, '2027-01-15') === null && R.askTime(quarter, '2027-03-10').months.length === 3, 'quarterly: nothing in between, then the whole next quarter');
+  ok(R.churchDay(Date.UTC(2026, 11, 9, 22, 30)) === '2026-12-10' && R.churchDay(Date.UTC(2026, 11, 9, 22, 30), 0) === '2026-12-09', 'today is the church’s day (South Africa by default): 22:30 UTC is already tomorrow');
+
+  // Who is prompted
+  const teams = [{ id: 'sound', rosteredBy: 'leaders', leaderIds: ['lea'] }, { id: 'tea', rosteredBy: 'office', leaderIds: ['ted'] }, { id: 'door', rosteredBy: 'leaders', leaderIds: [] }];
+  ok(R.asksAway(teams[0]) === 'leaders' && R.asksAway(teams[1]) === 'office' && R.asksAway(teams[2]) === 'office' && R.asksAway() === 'office', 'a team its leaders roster asks through them; a team the office runs (or with no leader) through the Roster coordinator');
+  const data = { teams, awayAsks: [] };
+  ok(R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-09').length === 0, 'nobody is prompted before the prompt date');
+  const lp = R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-12');
+  ok(lp.length === 1 && lp[0].teamId === 'sound' && lp[0].ask === null && lp[0].due.due === '2026-12-20', 'the leader of Sound is prompted for Sound');
+  ok(R.awayPrompts(data, { ids: ['ted'] }, month, '2026-12-12').length === 0, 'the leader of a team the office rosters is not');
+  const op = R.awayPrompts(data, { ids: ['co'], office: true }, month, '2026-12-12');
+  ok(op.length === 1 && op[0].teamId === '', 'the Roster coordinator is prompted once, for the teams the office rosters');
+  ok(R.awayPrompts(data, { ids: ['lea', 'ted'], office: true }, month, '2026-12-12').map(x => x.teamId).join('|') === 'sound|', 'someone who is both sees both');
+  data.awayAsks = [{ id: 'q1', teamId: 'sound', from: '2027-01-01', to: '2027-03-31', people: ['a', 'b', 'c'], free: ['a'], away: ['b'], createdAt: '2026-12-11' }];
+  ok(R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-12')[0].ask.id === 'q1', 'an ask that covers the roster’s months answers the prompt (here a whole term)');
+  ok(R.awayPrompts(data, { ids: ['co'], office: true }, month, '2026-12-12')[0].ask === null, '…but only for its own team: the office’s prompt is still open');
+  ok(R.askCovers({ from: '2027-01-01', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')) && !R.askCovers({ from: '2027-01-05', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')), 'an older ask with no team counts for the office, if it covers the whole roster');
+
+  // Who is asked
+  const pool = { skills: [{ personId: 'b', positionId: 'desk', frequency: 'weekly' }, { personId: 'a', positionId: 'desk', frequency: 'monthly' }, { personId: 'a', positionId: 'mic' }, { personId: 'c', positionId: 'desk', frequency: 'break' }, { personId: 'lea', positionId: 'desk' }] };
+  ok(R.askFromPool(pool, ['lea']).join() === 'a,b', 'a leader asks their team (from the team’s list), each once – not anyone taking a break, nor themselves');
+  const church = { teams, people: [{ id: 'a' }, { id: 'b', active: false }, { id: 'c' }, { id: 'd' }, { id: 'co' }],
+    positions: [{ id: 'desk', teamId: 'sound' }, { id: 'cup', teamId: 'tea' }, { id: 'step', teamId: 'door' }],
+    skills: [{ personId: 'a', positionId: 'desk' }, { personId: 'b', positionId: 'cup' }, { personId: 'c', positionId: 'cup' }, { personId: 'd', positionId: 'step', frequency: 'break' }, { personId: 'co', positionId: 'cup' }, { personId: 'c', positionId: 'step' }] };
+  ok(R.askForOffice(church, ['co']).join() === 'c', 'the office asks only the people on its own teams: active, not on a break, not themselves');
+  const n = R.askCount({ people: ['a', 'b', 'c', 'd'], free: ['a', 'x'], away: ['b', 'a'] });
+  ok(n.asked === 4 && n.answered === 2 && n.free === 0 && n.away === 2 && n.waiting.join() === 'c,d', 'how an ask is going: counts and who hasn’t answered (someone who said both is counted as away)');
+  ok(JSON.stringify(R.askCount(null)) === '{"asked":0,"answered":0,"free":0,"away":0,"waiting":[]}', '…and nothing for no ask');
+}
 
 console.log('Who could fill a place: green, amber, red (a leader’s list)');
 {

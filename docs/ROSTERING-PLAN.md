@@ -180,6 +180,30 @@ drafts" is chosen, every time; "Prepare existing rosters" asks first. New boxes:
 | `goneStaff/assignments~{turn}` | `by` | Which leader took the person off a published turn |
 | `messages/welcome_{skill id}` | the id | One welcome for each person and role |
 
+## Replacements: "Ask the next free person" (catch-up plan step 1, built 0.142.6; the owner's answers of 9 Dec 2026)
+Each team chooses what happens when someone says they can't make a turn (`teams/{id}.onDecline`): **Tell my leader** (`leader`, the default and what a
+team with nothing set does), **Ask the next free person** (`next`) or **Ask the whole team** (`team`, as built). Changed by Administrators, Pastors and
+Roster coordinators, and by the team's own leaders while the team is set to "Team leaders" (`Hub.can('rosters.onDecline', teamId)`).
+- **Who may be asked**: the turn's `cover` (`RosterCore.coverFor`, kept by the roster team's app): people on that team who serve at that service, free that
+  day (not away, not already serving, not kept apart), not taking a break and **not still training** (new) – regulars first, then backups. It is frozen
+  as `chain` when the chain starts; the rules accept only people on the turn's `cover`.
+- **The ask** is the turn's `serveSwaps` record with `mode: 'next'`: `chain`, `asked` (in order, always the start of `chain`), `before` (everyone an earlier ask
+  for this turn involved – never asked again, even after the turn changes hands), `untilMs` (24 hours to answer, 6 when the turn is within 3 days, never after
+  it starts: `RosterCore.chainUntil`) and `teamId` (so the team's leaders can read who was asked). Started by the person who can't come, on their own published
+  turn, in the team that chose it. One person at a time: a **no** asks the next at once (their own app moves it on; a plain "no" that would stop the chain is
+  refused); after **3 people**, or when the list runs out, it stops as `needed` and a roster note `needed` tells the roster team and the team's leaders.
+  The person who can't come can stop it (`stopped`) if their turn is theirs again; it is kept, so a new chain never asks the same people. Only the roster
+  team deletes one.
+- **The clock** (decided 9 Dec 2026): moving an ask on when **nobody answered in time** is the **hourly robot**'s job (`robot/roster-reminders.js`, step 6 of
+  the catch-up plan). The rules already let it read chains (`mode == 'next'` only) and move an overdue one on, nothing else; its messages to the next
+  person come with step 5's rules for what the robot may write. Until then, and as a backup, the app of the person who can't come, the team's leaders or the
+  roster team moves an overdue chain on when one of them is open (`RosterCore.chainDue`). Each move is accepted only after `untilMs`.
+- **Privacy**: the reason stays in `declineNotes` and the message to the leader only – never on the turn or the ask. The "Can you take …'s place?" message
+  comes from whoever moved the chain on (the person who said no, the person who can't come, a leader or the roster team).
+- **Pure logic** (`js/roster.js`): `onDecline`, `serviceMs` (the church's clock; South Africa by default), `chainUntil`, `chainStart`, `chainNext`, `chainDue`,
+  `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
+  the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens are step 2 (`docs/architecture/handover/replacements-words.md`).
+
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
 7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,

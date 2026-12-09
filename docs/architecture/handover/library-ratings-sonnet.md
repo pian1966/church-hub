@@ -27,7 +27,7 @@ show your own `T('…')` words by the code.
 | Call | Does | Refused with `error.code` |
 | --- | --- | --- |
 | `Store.reviewSave(bookId, { stars, text }, pid)` | Posts or changes one's own review; the name comes from their record; the score moves with it. Resolves the review | `'words'` (no stars, or comment under 2 characters – check `Library.reviewOk` first), `'not-allowed'` (child, under 18, left), `'gone'` (item taken out), `'not-yours'`; a refusal by the database shows the usual "You don't have permission" toast |
-| `Store.reviewDelete(id)` | The writer, or a librarian (logged by title). Not the writer while it is hidden (0.142.6) | `'not-allowed'`, `'hidden'` (their own hidden review, and they are not a librarian) |
+| `Store.reviewDelete(id)` | The writer, or a librarian (logged by title). Not the writer while it is hidden (0.142.7) | `'not-allowed'`, `'hidden'` (their own hidden review, and they are not a librarian) |
 | `Store.reviewHide(id, true, why)` / `Store.reviewHide(id, false)` | A librarian hides (why: note for the other librarians, up to 200 characters) or shows again. Logged by title | `'not-allowed'`, `'gone'` |
 
 Editing a hidden review keeps it hidden (the writer sees "Hidden by a librarian"). While a review is hidden its writer can change

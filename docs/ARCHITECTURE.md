@@ -799,7 +799,7 @@ the only way to spoil it is editing either by hand in the console. A hidden revi
 in `tests/rules-library.mjs` on the emulator and against `tests/fake-firebase.js`): everyone signed in reads reviews that aren't
 hidden (a query must say `hidden == false`; attendees only with the names switch on); the writer posts, edits and deletes their own
 (a hidden one stays hidden, and while it is hidden its writer can change it but not delete it – a librarian can, a deletion request
-under Privacy removes it, and it is deleted by itself after 90 days; 0.142.6); librarians hide, show again and delete (audit log by title); whoever may edit people takes the name off
+under Privacy removes it, and it is deleted by itself after 90 days; 0.142.7); librarians hide, show again and delete (audit log by title); whoever may edit people takes the name off
 a leaver's review (`Store.reviewsUnname`, from marking as left, a death and the Bin) and deletes the reviews of someone who asked to
 be deleted (`Store.reviewsForget`, Privacy's own delete only); an item deleted for good takes its reviews (`reviewsDropBook`) without a
 score move. **Times borrowed**: `increment(1)` when a librarian lends (`Store.borrowCount` from `doLend`) or approves a request (inside

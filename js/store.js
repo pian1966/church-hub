@@ -2027,12 +2027,13 @@ var Store = (function () {
       }
       // Rosters: volunteers ask only for published turns once drafts are on (before that, older turns have no state and nothing can
       // be a draft). A team's leader sees every team's turns, drafts too, each month's state, and – for the teams they lead – offers to
-      // join and the people they can roster (firestore.rules assignments, rosterPeriods, serveOffers, teamPools)
+      // join and the people they can roster (firestore.rules assignments, rosterPeriods, serveOffers, teamPools) – and who was asked to
+      // take someone's place on their teams' turns ("Ask the next free person": serveSwaps with teamId)
       var drafts = ((raw.rosterConfig || {}).main || {}).draftsOn === true, led = ledTeams(), staffNow = is('admin', 'pastor', 'rosters', 'kids');
       if (led.length && me) {
         if (!staffNow) { want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
         if (!rosterer()) {
-          led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); });
+          led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); want['serveSwaps:' + t] = c('serveSwaps').where('teamId', '==', t); });
           ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); });
         }
       }
@@ -2422,7 +2423,8 @@ var Store = (function () {
       });
       var cgs = merged('careGroupsAll', 'careGroups');   // my own groups, and every group when Settings allows (careAll)
       db.careGroups = Object.keys(cgs).map(function (id) { var o = copy(cgs[id]); o.id = id; return o; });
-      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'], ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
+      var ledSwaps = Object.keys(raw).filter(function (k) { return k.indexOf('serveSwaps:') === 0; });   // a leader's teams (plan(): extras)
+      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'].concat(ledSwaps), ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
         var all = merged.apply(null, x);
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });

@@ -299,5 +299,74 @@ console.log('Reviews, scores and times borrowed:');
   ok(ids.filter(id => L.rateScore(rat, id) >= 0).length > 100 && ids.filter(id => L.borrowed(bor, id) > 0).length > 100 && new Set(ids.map(id => L.borrowed(bor, id))).size > 5, 'the demo’s books show the stars and both sorts');
 }
 
+// The catalogue on a few pages (docs/architecture/handover/library-reads-design.md, sections 3.5 and 12)
+{
+  const demo = require('../js/sample-books.js')().books.map((x, i) => Object.assign({}, x, { createdAt: '2026-0' + (1 + i % 9) + '-01 10:00', updatedAt: '2026-12-01 10:00', out: i % 7 === 0 ? 1 : 0, lastClaimId: i % 11 === 0 ? 'ln' + i : undefined }));
+  const e = L.pageEntry(Object.assign({ out: 3, lastClaimId: 'ln1', createdAt: 'x', updatedAt: 'y' }, demo[0]));
+  const want = L.book(demo[0]); ['id', 'out', 'lastClaimId', 'createdAt', 'updatedAt'].forEach(k => delete want[k]);
+  ok(JSON.stringify(e) === JSON.stringify(want) && !('out' in e) && !('id' in e) && !('lastClaimId' in e) && !('createdAt' in e) && !('updatedAt' in e), 'pageEntry is Library.book() without id, out, lastClaimId, createdAt and updatedAt');
+  // Firestore's own count: a string is its UTF-8 bytes + 1 (a 2-byte é, a 3-byte 漢, a 4-byte emoji), a number 8, a key its bytes + 1
+  const real = s => Buffer.byteLength(s, 'utf8') + 1;
+  ok(['plain', 'Accentué é è', '聖經 漢字 한국어 አማርኛ', 'Emoji 📖🙏'].every(s => L.pageBytes({ t: s }) >= 2 + real(s)) && L.pageBytes({ n: 5 }, 'id') === 3 + 2 + 8, 'pageBytes is never less than Firestore’s own count (plain, accented, 3-byte and 4-byte letters)');
+  const out = {}; demo.forEach(b => { if (b.out) out[b.id] = b.out; });
+  const plan = L.pagesPlan(demo), back = L.booksFromPages(plan, out);
+  const byBack = {}; back.forEach(x => { byBack[x.id] = x; });
+  const same = back.length === demo.length && demo.every(b => {
+    const x = byBack[b.id], w = Object.assign(L.pageEntry(b), { id: b.id, out: b.out });
+    return !!x && Object.keys(w).length === Object.keys(x).length && Object.keys(w).every(k => JSON.stringify(w[k]) === JSON.stringify(x[k]));
+  });
+  ok(same && back.every(x => x.out === (out[x.id] || 0)), 'booksFromPages(pagesPlan(books), out) gives back the same ' + demo.length + ' demo items, box for box, with what is on loan');
+  const ids = plan.reduce((a, p) => a.concat(Object.keys(p.b)), []);
+  ok(ids.length === demo.length && new Set(ids).size === demo.length && plan.every(p => Object.keys(p.b).length <= 200 && L.pageSize(p) <= 600000) && plan[0].id === 'p0001' && plan.every(p => p.v === 1), 'pagesPlan: every item once; no page over 200 items or 600 KB; pages p0001, p0002…');
+  const shuffled = demo.slice().reverse();
+  ok(JSON.stringify(L.pagesPlan(shuffled)) === JSON.stringify(plan), 'pagesPlan: the same answer whatever order the books arrive in');
+  // Every box filled to its limit, in a script of 3 bytes a letter: pages fill by size, and none reaches 1 MB
+  const big = c => 'ሀ'.repeat(c);
+  const full = Array.from({ length: 450 }, (_, i) => ({ id: 'z' + String(i).padStart(4, '0'), createdAt: '2026-01-01', title: big(150), author: big(150), summary: big(1500), cat: big(60), subcat: big(60), from: big(150), shelf: big(60), isbn: '9780000000000', note: big(500), acquired: '2026-01-01', how: 'Donated', copies: 99, cover: 'x'.repeat(40), removed: '2026-01-02', why: 'Other', whyNote: big(200), mergedInto: 'm'.repeat(40) }));
+  const fp = L.pagesPlan(full);
+  ok(fp.length > 3 && fp.every(p => L.pageSize(p) <= 600000 && L.pageSize(p) < 1048576 && Object.keys(p.b).length < 200), 'pagesPlan: items filled to the limit in a 3-byte script still give pages under 1 MB (' + fp.length + ' pages)');
+  // pageFor: the lowest page with room; a new page when all are full; an edit that would pass 900 KB moves
+  const small = L.pageEntry({ title: 'A new book' });
+  const pages = { p0001: { v: 1, b: {} }, p0002: { v: 1, b: {} } };
+  for (let i = 0; i < 200; i++) pages.p0001.b['a' + i] = small;
+  pages.p0002.b.c1 = small;
+  let at = L.pageFor(pages, small, 'new1');
+  ok(at.id === 'p0002' && !at.fresh && at.from === '', 'pageFor: a new item goes to the lowest page with room');
+  for (let i = 0; i < 199; i++) pages.p0002.b['c' + (i + 2)] = small;
+  at = L.pageFor(pages, small, 'new1');
+  ok(at.id === 'p0003' && at.fresh, 'pageFor: a new page when every page is full');
+  ok(L.pageFor(pages, L.pageEntry({ title: 'A new title' }), 'a5').id === 'p0001', 'pageFor: an edited item stays on its page');
+  const heavy = { p0001: { v: 1, b: {} }, p0002: { v: 1, b: { k: small } } };
+  for (let i = 0; i < 160; i++) heavy.p0001.b['h' + i] = { title: 'x', summary: 'y'.repeat(5500) };
+  const grown = { title: 'x', summary: 'y'.repeat(5500), note: 'z'.repeat(20000) };
+  at = L.pageFor(heavy, grown, 'h3');
+  ok(L.pageSize(heavy.p0001) < 900000 && L.pageSize(heavy.p0001) + 20000 > 900000 && at.id === 'p0002' && at.from === 'p0001', 'pageFor: an edit that would take its page past 900 KB moves the item to a page with room');
+  // patchOf: only the boxes that changed; a box taken away is unset; never out or lastClaimId
+  const before = L.book({ id: 'b1', title: 'Knowing God', author: 'Packer', summary: 'About God', cover: 'v1', out: 1, lastClaimId: 'ln1', createdAt: '2026-01-01', updatedAt: '2026-01-02' });
+  const after = Object.assign({}, before, { title: 'Knowing God (2nd ed.)', out: 0, lastClaimId: 'ln9', updatedAt: '2026-12-09' }); delete after.summary;
+  let p = L.patchOf(before, after);
+  ok(JSON.stringify(p) === JSON.stringify({ set: { title: 'Knowing God (2nd ed.)' }, unset: ['summary'] }), 'patchOf: only the boxes that changed; a removed box is an unset');
+  p = L.patchOf(before, Object.assign({}, before, { out: 5, lastClaimId: 'other', id: 'x', createdAt: 'y', updatedAt: 'z' }));
+  ok(L.patchEmpty(p), 'patchOf: never out or lastClaimId (nor id, createdAt, updatedAt), even when they differ');
+  p = L.patchOf(null, before);
+  ok(p.set.title === 'Knowing God' && !('out' in p.set) && !('lastClaimId' in p.set) && !p.unset.length, 'patchOf: a new item sets every catalogue box, still without out');
+  // pagesDiff: a missing item, a differing one, an entry whose book has gone; empty when in step
+  const books3 = demo.slice(0, 5), plan3 = L.pagesPlan(books3);
+  ok(L.diffEmpty(L.pagesDiff(books3, plan3)), 'pagesDiff: empty when in step');
+  const changed = books3.map(b => b.id === books3[1].id ? Object.assign({}, b, { title: 'Changed' }) : b).concat([{ id: 'extra', title: 'Extra' }]);
+  const pl = JSON.parse(JSON.stringify(plan3)); pl[0].b.ghost = small;
+  const d = L.pagesDiff(changed, pl);
+  ok(d.add.length === 1 && d.add[0].id === 'extra' && d.fix.length === 1 && d.fix[0].id === books3[1].id && d.fix[0].entry.title === 'Changed' && d.drop.length === 1 && d.drop[0].id === 'ghost' && d.drop[0].page === 'p0001', 'pagesDiff: finds a missing item, a differing one, and an entry whose book has gone');
+  const twice = JSON.parse(JSON.stringify(plan3)); twice.push({ id: 'p0002', v: 1, b: { [books3[0].id]: L.pageEntry(books3[0]) } });
+  ok(L.pagesDiff(books3, twice).drop.some(x => x.page === 'p0002'), 'pagesDiff: an item on two pages is dropped from the second');
+  // outFix: corrects from the loans (requests waiting count); silent while the record changed under 2 minutes ago
+  const loansF = [{ bookId: 'b1', back: '' }, { bookId: 'b1', back: '', status: 'pending' }, { bookId: 'b2', back: '2026-12-01' }, { bookId: 'b3', back: '' }];
+  const now = Date.parse('2026-12-09T10:00:00Z');
+  ok(JSON.stringify(L.outFix({ b1: 1, b2: 1 }, loansF, now - 5 * 60000, now)) === JSON.stringify({ b1: 2, b2: 0, b3: 1 }), 'outFix: corrects from the loans (a request waiting counts; a returned loan doesn’t)');
+  ok(JSON.stringify(L.outFix({ b1: 1 }, loansF, now - 60000, now)) === '{}', 'outFix: silent while the record is under 2 minutes old');
+  ok(JSON.stringify(L.outFix({ b1: 2, b3: 1 }, loansF, now - 5 * 60000, now)) === '{}' && JSON.stringify(L.outFix({ b1: 1 }, loansF, now - 5 * 60000, now, ['b1'])) === '{"b1":2}', 'outFix: nothing when all is well; only the items asked about');
+  ok(JSON.stringify(L.outFromLoans(loansF)) === JSON.stringify({ b1: 2, b3: 1 }), 'outFromLoans: what is on loan, from the loans');
+}
+
 if (fails) { console.log('\n' + fails + ' library test(s) FAILED'); process.exit(1); }
 console.log('\nAll library tests passed');

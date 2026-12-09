@@ -577,7 +577,137 @@ var Library = (function () {
   /** Newest first. */
   function newestFirst(reviews) { return (reviews || []).slice().sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')) || String(a.id || '').localeCompare(String(b.id || '')); }); }
 
-  return { NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
+  /* ---------- the catalogue on a few pages (docs/architecture/handover/library-reads-design.md, section 3) ----------
+   * libraryCatalogue/{p0001…} = { v: 1, b: { bookId: entry }, off (only while switched off), _at } – a copy of the items for reading,
+   * about 200 to a page, kept in step with books/{id} (still the real record) by the librarians' apps in the same write. What is on
+   * loan is kept apart, as a number per item: libraryStats/out = { o: { bookId: n }, last, at, checked, full }. */
+  var PAGE_ITEMS = 200, PAGE_FULL = 600000, PAGE_MOVE = 900000, PAGE_RULE = 250, OUT_QUIET_MS = 2 * 60000;
+  var OFF_PAGE = ['id', 'out', 'lastClaimId', 'createdAt', 'updatedAt'];   // never on a page (and never part of a catalogue save)
+  /** An item as its page holds it: Library.book() without id, out, lastClaimId, createdAt and updatedAt. */
+  function pageEntry(b) { var x = book(b); OFF_PAGE.forEach(function (k) { delete x[k]; }); return x; }
+  /** Bytes in UTF-8 – as Firestore counts a string (a letter outside the first 65,536 is 4, never less than the true size). */
+  function utf8(s) {
+    s = String(s); var n = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) n += 1; else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) { n += 4; i++; } else n += 3;
+    }
+    return n;
+  }
+  function valBytes(v) {
+    if (v === null || v === undefined || typeof v === 'boolean') return 1;
+    if (typeof v === 'string') return utf8(v) + 1;
+    if (typeof v === 'number') return 8;
+    if (Array.isArray(v)) return v.reduce(function (a, x) { return a + valBytes(x); }, 0);
+    if (typeof v === 'object') return Object.keys(v).reduce(function (a, k) { return a + utf8(k) + 1 + valBytes(v[k]); }, 0);
+    return 16;
+  }
+  /** The size of one entry (with its id as the key, when given), counted the way Firestore counts a record. */
+  function pageBytes(entry, id) { return (id === undefined ? 0 : utf8(id) + 1) + valBytes(entry); }
+  /** The size of a whole page record: its entries, v, off, _at, and a generous allowance for its name. */
+  function pageSize(page) {
+    var p = page || {}, b = p.b || {};
+    return 32 + 120 + 10 + 2 + 12 + (p.off ? 5 : 0) + Object.keys(b).reduce(function (a, id) { return a + pageBytes(b[id], id); }, 0);
+  }
+  function pageId(n) { return 'p' + ('000' + n).slice(-4); }
+  /** The pages as a list in order, from a list or from { pageId: page } as the database gives them. */
+  function pageList(pages) {
+    var list = Array.isArray(pages) ? pages.slice() : Object.keys(pages || {}).map(function (id) { return Object.assign({ id: id }, pages[id]); });
+    return list.filter(function (p) { return p && /^p\d{4}$/.test(p.id || ''); }).sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+  }
+  function hasRoom(p, bytes) { var b = (p && p.b) || {}; return Object.keys(b).length < PAGE_ITEMS && pageSize(p) + bytes <= PAGE_FULL; }
+  /** The pages for a first build: oldest first (by createdAt, then id – so two phones make the same plan), at most 200 items or
+   *  about 600 KB a page. → [{ id: 'p0001', v: 1, b: { bookId: entry } }]. */
+  function pagesPlan(books) {
+    var list = (books || []).filter(function (b) { return b && b.id; }).slice().sort(function (a, b) {
+      var x = String(a.createdAt || ''), y = String(b.createdAt || '');
+      return x < y ? -1 : x > y ? 1 : String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0;
+    });
+    var pages = [], seen = {};
+    list.forEach(function (b) {
+      if (seen[b.id]) return; seen[b.id] = 1;
+      var e = pageEntry(b), bytes = pageBytes(e, b.id), last = pages[pages.length - 1];
+      if (!last || !hasRoom(last, bytes)) { last = { id: pageId(pages.length + 1), v: 1, b: {} }; pages.push(last); }
+      last.b[b.id] = e;
+    });
+    return pages;
+  }
+  /** Which page an item goes on: where it is now, unless this entry would take that page past about 900 KB; otherwise (and for a
+   *  new item) the lowest page with room; a new page when all are full. → { id, fresh (a page that doesn't exist yet), from (the
+   *  page it moves off, '' when it doesn't move) }. */
+  function pageFor(pages, entry, id) {
+    var list = pageList(pages), bytes = pageBytes(entry, id), now = list.filter(function (p) { return p.b && p.b[id] !== undefined; })[0];
+    if (now && pageSize(now) - pageBytes(now.b[id], id) + bytes <= PAGE_MOVE) return { id: now.id, fresh: false, from: '' };
+    var room = list.filter(function (p) { return p !== now && !p.off && hasRoom(p, bytes); })[0];
+    if (room) return { id: room.id, fresh: false, from: now ? now.id : '' };
+    var top = list.reduce(function (n, p) { return Math.max(n, +p.id.slice(1) || 0); }, 0);
+    return { id: pageId(top + 1), fresh: true, from: now ? now.id : '' };
+  }
+  /** The items as the screens use them (id, the entry, out – from libraryStats/out o; 0 when missing). An item found on two pages
+   *  is taken once (the first). */
+  function booksFromPages(pages, out) {
+    var seen = {}, list = [];
+    out = out || {};
+    pageList(pages).forEach(function (p) {
+      var b = p.b || {};
+      Object.keys(b).forEach(function (id) {
+        if (seen[id]) return; seen[id] = 1;
+        var x = copy(b[id]); x.id = id; x.out = Math.max(0, Math.round(+out[id]) || 0); list.push(x);
+      });
+    });
+    return list;
+  }
+  function canon(x) {
+    if (x && typeof x === 'object' && !Array.isArray(x)) return '{' + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(x[k]); }).join(',') + '}';
+    return JSON.stringify(x === undefined ? null : x);
+  }
+  /** What a check must put right on the pages: add (items with no entry: [{ id, entry }]), fix (an entry that differs from its item:
+   *  [{ id, page, entry }]), drop (an entry whose item has gone, or a second entry of one item: [{ id, page }]). Empty when in step. */
+  function pagesDiff(books, pages) {
+    var by = {}, out = { add: [], fix: [], drop: [] }, seen = {};
+    (books || []).forEach(function (b) { if (b && b.id) by[b.id] = b; });
+    pageList(pages).forEach(function (p) {
+      Object.keys(p.b || {}).forEach(function (id) {
+        if (!by[id] || seen[id]) { out.drop.push({ id: id, page: p.id }); return; }
+        seen[id] = p.id;
+        var e = pageEntry(by[id]); if (canon(e) !== canon(p.b[id])) out.fix.push({ id: id, page: p.id, entry: e });
+      });
+    });
+    Object.keys(by).forEach(function (id) { if (!seen[id]) out.add.push({ id: id, entry: pageEntry(by[id]) }); });
+    return out;
+  }
+  function diffEmpty(d) { return !!d && !d.add.length && !d.fix.length && !d.drop.length; }
+  /** The catalogue boxes that changed between two versions of an item: { set: { box: value }, unset: [box] } – never out or
+   *  lastClaimId (nor id, createdAt, updatedAt), whatever the versions say. before null: a new item (everything is set). */
+  function patchOf(before, after) {
+    var a = before ? pageEntry(before) : {}, z = pageEntry(after), out = { set: {}, unset: [] };
+    Object.keys(z).forEach(function (k) { if (!before || canon(a[k]) !== canon(z[k])) out.set[k] = z[k]; });
+    Object.keys(a).forEach(function (k) { if (!(k in z)) out.unset.push(k); });
+    return out;
+  }
+  function patchEmpty(p) { return !p || (!Object.keys(p.set).length && !p.unset.length); }
+  /** The items whose number on loan in libraryStats/out (o) disagrees with the loans (a request waiting counts, as it holds a copy):
+   *  { bookId: the right number }. Nothing while the record changed less than 2 minutes ago (at: milliseconds; now: milliseconds),
+   *  so a request made a moment ago isn't "corrected" away before this phone has its loan. ids: only these items (the ones that exist). */
+  function outFix(o, loans, at, now, ids) {
+    if (!isFinite(+at) || !isFinite(+now) || +now - +at < OUT_QUIET_MS) return {};
+    var seen = {}, fix = {}, keep = ids ? {} : null;
+    (ids || []).forEach(function (id) { keep[id] = 1; });
+    (loans || []).forEach(function (l) { if (isOut(l) && l.bookId) seen[l.bookId] = (seen[l.bookId] || 0) + 1; });
+    Object.keys(o || {}).concat(Object.keys(seen)).forEach(function (id) {
+      if (keep && !keep[id]) return;
+      var want = seen[id] || 0, have = Math.max(0, Math.round(+(o || {})[id]) || 0);
+      if (want !== have) fix[id] = want;
+    });
+    return fix;
+  }
+  /** What is on loan, as libraryStats/out holds it, worked out from the loans: { bookId: n } (only items with something out). */
+  function outFromLoans(loans) { var o = {}; (loans || []).forEach(function (l) { if (isOut(l) && l.bookId) o[l.bookId] = (o[l.bookId] || 0) + 1; }); return o; }
+
+  return { PAGE_ITEMS: PAGE_ITEMS, PAGE_FULL: PAGE_FULL, PAGE_MOVE: PAGE_MOVE, PAGE_RULE: PAGE_RULE, pageEntry: pageEntry, pageBytes: pageBytes, pageSize: pageSize, pageId: pageId, pageList: pageList,
+    pagesPlan: pagesPlan, pageFor: pageFor, booksFromPages: booksFromPages, pagesDiff: pagesDiff, diffEmpty: diffEmpty, patchOf: patchOf, patchEmpty: patchEmpty, outFix: outFix, outFromLoans: outFromLoans,
+    NOTICE: NOTICE, HIDE_DAYS: HIDE_DAYS, REVIEW_MIN: REVIEW_MIN, REVIEW_MAX: REVIEW_MAX, reviewId: reviewId, reviewName: reviewName, reviewText: reviewText, review: review, reviewOk: reviewOk, counts: counts, rateMove: rateMove, rating: rating, rateScore: rateScore, borrowed: borrowed, leftShelf: leftShelf, borrowFix: borrowFix, borrowSince: borrowSince, mayReview: mayReview, history: history, hiddenOld: hiddenOld, newestFirst: newestFirst,
     intl: intl, REMIND_DAYS: REMIND_DAYS, daysOut: daysOut, remindDue: remindDue, REASONS: REASONS, lose: lose, removeItem: removeItem, restore: restore, inLibrary: inLibrary, report: report, reportRows: reportRows, csv: csv,
     parseCSV: parseCSV, columns: columns, isoDate: isoDate, kindOf: kindOf, importPlan: importPlan, sameItem: sameItem, sameBook: sameBook, merge: merge, detailScore: detailScore, openDuplicatePairs: openDuplicatePairs, checkSummary: checkSummary, byMonth: byMonth, sameChecks: sameChecks, checksStale: checksStale, CHECK_DAYS: CHECK_DAYS, duplicatesReport: duplicatesReport, duplicateRows: duplicateRows, bookDetails: bookDetails, policyHtml: policyHtml, LOAN_DAYS: LOAN_DAYS, KEEP_DAYS: KEEP_DAYS, LIBRARIAN_REVIEW_DAYS: LIBRARIAN_REVIEW_DAYS, POLICY_MAX: POLICY_MAX, HOW: HOW, KINDS: KINDS, phone: phone, borrower: borrower, librarianReviewDue: librarianReviewDue, policy: policy, addDays: addDays, book: book, isOut: isOut, isPending: isPending, onLoan: onLoan, overdue: overdue, outCount: outCount, free: free, repair: repair, damage: damage, status: status, STATUSES: STATUSES, lend: lend, giveBack: giveBack, stale: stale, mine: mine, find: find, cats: cats, subcats: subcats, similarTitle: similarTitle, similarTo: similarTo, filedAlike: filedAlike, sameAuthor: sameAuthor, authorVariants: authorVariants, summaryRequest: summaryRequest, summaryRead: summaryRead, isLibrarian: isLibrarian, duplicatePairs: duplicatePairs, normalizedTitle: normalizedTitle };
 })();

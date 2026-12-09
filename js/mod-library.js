@@ -773,23 +773,26 @@
     var box = document.getElementById('lib-run'), run = summaryRun = {};
     var go = document.querySelector('[data-act="library:summariesgo"]'); if (go) go.disabled = true;
     function say(note) { box.textContent = T('{n} of {total}', { n: at, total: todo.length }) + ' · ' + TN('{n} summary saved', '{n} summaries saved', written) + (note ? ' · ' + note : ''); }
+    // Saved in groups of 20 (one write per catalogue page each time), and whatever is left when it stops or the window closes
+    var waiting = [];
+    function flush() { if (!waiting.length) return; var some = waiting; waiting = []; S.booksPatch(some).catch(function (e) { console.warn('Summaries', e); }); }
     function next() {
-      if (summaryRun !== run || !box.isConnected || !librarian()) return;   // closed or started again
-      if (at >= todo.length) { say(T('Finished')); return H.render(); }
+      if (summaryRun !== run || !box.isConnected || !librarian()) { flush(); return; }   // closed or started again
+      if (at >= todo.length) { flush(); say(T('Finished')); return H.render(); }
       var book = todo[at];
       say();
       writeSummary(book).then(function (s) {
         failed = 0;
         var now = S.get('books', book.id);
-        if (s && now && !now.summary) { S.put('books', L.book(Object.assign({}, now, { summary: s, summaryAi: true }))); written++; }
+        if (s && now && !now.summary && !waiting.some(function (x) { return x.id === book.id; })) { waiting.push(L.book(Object.assign({}, now, { summary: s, summaryAi: true }))); written++; if (waiting.length >= 20) flush(); }
         return true;
       }, function (e) {
         console.warn('Summary', e);
         // The free allowance is used up, or the AI keeps failing: stop, so it can be carried on another day
         return !/429/.test(String(e && e.message)) && ++failed < 3;
       }).then(function (carryOn) {
-        if (summaryRun !== run || !box.isConnected) return;
-        if (!carryOn) { say(T('Stopped: the AI can’t be reached or its daily limit is used up. Try again tomorrow.')); return; }
+        if (summaryRun !== run || !box.isConnected) { flush(); return; }
+        if (!carryOn) { flush(); say(T('Stopped: the AI can’t be reached or its daily limit is used up. Try again tomorrow.')); return; }
         at++; window.setTimeout(next, 4500);   // gently: the free tier allows only so many a minute
       });
     }
@@ -1020,12 +1023,15 @@
     var e = document.getElementById('lib-err'), msg = code === 'name' ? T('Type their name') : T('Type a mobile number (7 to 15 digits)');
     if (e) { e.textContent = msg; e.hidden = false; } else H.toast(msg, true);
   }
+  /** A library change that couldn't be saved: the reason the database gave (every copy on loan, no longer in the library…), or a
+   *  general "try again" when it has already been said (Store tells about refusals itself). */
+  function libFailed(e) { if (e && /^(none|gone|done)$/.test(e.code || '')) H.toast(T(e.message), true); else if (e && e.message !== 'view only' && !e.told) H.toast(T('Couldn’t save it. Please try again.'), true); }
   function doLend(b, w) {
     var r = L.lend(b, w, H.today(), val('lib-due'), loans()); if (!r) { H.toast(T('Every copy is on loan.'), true); return false; }
-    S.put('loans', r.loan, w.visitor ? 'Lent “' + b.title + '” to a visitor' : '');
-    S.put('books', r.book);
-    S.borrowCount(b.id);   // one more time borrowed (Most borrowed)
-    H.closeModal(); H.render(); H.toast(T('Lent to {name}', { name: r.loan.name }));
+    // One write: the loan, the book's number on loan and the times borrowed (Most borrowed), from the book as the database has it
+    S.libraryLend(b.id, r.loan, w.visitor ? 'Lent “' + b.title + '” to a visitor' : '').then(function (loan) {
+      H.closeModal(); H.render(); H.toast(T('Lent to {name}', { name: loan.name }));
+    }, libFailed);
     return true;
   }
 
@@ -1355,8 +1361,8 @@
         if (!librarian()) return;
         var g = authorsFound().filter(function (x) { return x.key === el.dataset.key; })[0]; if (!g) return;
         var wrong = g.names.map(function (n) { return n.name; }).filter(function (n) { return n !== el.dataset.name; });
-        S.list('books').forEach(function (b) { if (wrong.indexOf(String(b.author || '').trim()) >= 0) S.put('books', L.book(Object.assign({}, b, { author: el.dataset.name }))); });
-        S.audit('Standardised an author’s name in the library', 'books');
+        var fixed = S.list('books').filter(function (b) { return wrong.indexOf(String(b.author || '').trim()) >= 0; }).map(function (b) { return L.book(Object.assign({}, b, { author: el.dataset.name })); });
+        S.booksPatch(fixed, 'Standardised an author’s name in the library').catch(libFailed);
         H.render(); authorsDialog();
       },
       authorignore: function (el) {
@@ -1379,13 +1385,7 @@
         var type = el.dataset.kind, id = el.dataset.id;
         if (type === 'loan') {
           var l = S.get('loans', id); if (!l) return;
-          var b = S.get('books', l.bookId);
-          if (L.isOut(l) && b) {
-            var remaining = loans().filter(function (x) { return x.id !== l.id; }), updated = JSON.parse(JSON.stringify(b));
-            updated.out = L.outCount(b, remaining);
-            S.put('books', updated);
-          }
-          S.remove('loans', l.id, 'Purged library loan record for “' + l.title + '”');
+          S.libraryLoanPurge(l.id, 'Purged library loan record for “' + l.title + '”').then(function () { H.render(); }, libFailed);   // a loan still out gives its copy back, in the same write
         } else if (type === 'book') {
           var item = S.get('books', id); if (!item) return;
           if (loans().some(function (x) { return x.bookId === item.id && L.isOut(x); })) {
@@ -1438,17 +1438,15 @@
       lost: function (el) {
         var l = S.get('loans', el.dataset.id); if (!l || !librarian()) return;
         if (!H.confirmBtn(el, T('Lost?'))) return;
-        var r = L.lose(l, S.get('books', l.bookId), H.today(), loans());
-        S.put('loans', r.loan); if (r.book) S.put('books', r.book, 'Marked “' + l.title + '” as lost (lent to ' + l.name + ')');
-        H.render(); H.toast(T('Marked as lost'));
+        S.libraryLost(l.id, 'Marked “' + l.title + '” as lost (lent to ' + l.name + ')').then(function () { H.render(); H.toast(T('Marked as lost')); }, libFailed);
       },
       import: function () { if (librarian()) importDialog(); },
       importgo: function () {
         if (!librarian() || !importDraft || (!importDraft.add.length && !importDraft.fill.length)) return;
         var n = importDraft.add.length, f = importDraft.fill.length;
-        importDraft.add.forEach(function (b) { S.put('books', b); });
-        importDraft.fill.forEach(function (x) { var now = S.get('books', x.id); if (now) S.put('books', L.book(Object.assign({}, now, x.changes.reduce(function (o, k) { if (!String(now[k] || '').trim()) o[k] = x.book[k]; return o; }, {})))); });   // only what is still blank
-        S.audit('Imported ' + n + ' items into the library from a spreadsheet' + (f ? ' and added missing details to ' + f + ' items' : ''), 'books');
+        var fills = importDraft.fill.map(function (x) { var now = S.get('books', x.id); return now && L.book(Object.assign({}, now, x.changes.reduce(function (o, k) { if (!String(now[k] || '').trim()) o[k] = x.book[k]; return o; }, {}))); }).filter(Boolean);   // only what is still blank
+        // In batches: up to 400 items, and one write for each catalogue page, at a time
+        S.booksPatch(importDraft.add.concat(fills), 'Imported ' + n + ' items into the library from a spreadsheet' + (f ? ' and added missing details to ' + f + ' items' : '')).catch(libFailed);
         importDraft = null; H.closeModal(); H.render();
         H.toast(n && f ? T('{a} added, {b} updated', { a: n, b: f }) : n ? TN('{n} item added', '{n} items added', n) : TN('{n} item updated', '{n} items updated', f));
       },
@@ -1470,13 +1468,18 @@
       coverpick: function (el) { var d = formChoices[+el.dataset.i]; if (librarian() && d) { newCover = d; coverPreview(formBook); } },
       coverssaveall: function () {
         if (!librarian() || !coverBatch) return;
-        var batch = coverBatch, found = batch.filter(function (x) { return x.data && !x.saved; }), index = 0;
-        function next() {
-          if (index >= found.length || coverBatch !== batch) return;
-          var entry = found[index++];
-          return Promise.resolve(saveBatchCover(entry.book.id)).then(next);
-        }
-        next();
+        var batch = coverBatch, found = batch.filter(function (x) { return x.data && !x.saved; });
+        if (!found.length) return;
+        var show = function (progress) { if (coverBatch !== batch) return; batch.progress = progress; coverBatchDialog(); };
+        found.forEach(function (x) { x.status = T('Saving…'); }); show(T('Saving…'));
+        // Each picture in its own record, then every item's cover stamp together (one write per catalogue page)
+        S.setCovers(found.map(function (x) { return { id: x.book.id, data: x.data }; }), 'Saved ' + found.length + ' book covers').then(function (ids) {
+          found.forEach(function (x) { if (ids.indexOf(x.book.id) < 0) return; x.saved = true; x.status = T('Saved'); coverCache[x.book.id + '|' + (S.get('books', x.book.id) || {}).cover] = x.data; });
+          show(T('Saved'));
+        }, function (error) {
+          console.error(error); found.forEach(function (x) { if (!x.saved) x.status = T('Couldn’t save it. Please try again.'); });
+          show(T('Couldn’t save it. Please try again.'));
+        });
       },
       report: function () { if (librarian()) reportDialog(); },
       timeline: function () { if (librarian()) timelineDialog(); },
@@ -1572,10 +1575,10 @@
       },
       backsave: function (el) {
         var l = S.get('loans', el.dataset.id); if (!l || !librarian()) return;
-        var r = L.giveBack(l, S.get('books', l.bookId), H.today(), loans(), val('lib-backnote')), hurt = document.getElementById('lib-backdamaged');
-        if (r.book && hurt && hurt.checked) r.book = L.damage(r.book, true);   // off the shelf until it is seen to
-        S.put('loans', r.loan); if (r.book) S.put('books', r.book, hurt && hurt.checked ? 'Marked “' + l.title + '” as damaged when it came back' : '');
-        H.closeModal(); H.render(); H.toast(T('Marked as returned'));
+        var hurt = document.getElementById('lib-backdamaged'), damaged = !!(hurt && hurt.checked);   // damaged: off the shelf until it is seen to
+        S.libraryReturn(l.id, val('lib-backnote'), damaged, damaged ? 'Marked “' + l.title + '” as damaged when it came back' : '').then(function () {
+          H.closeModal(); H.render(); H.toast(T('Marked as returned'));
+        }, libFailed);
       },
       policy: function () { if (writesPolicy()) policyDialog(); },
       policynofile: function () { policyDraft = null; showPolicyFile(); },
@@ -1605,10 +1608,9 @@
         if (!pair) return;
         var title = val('lib-dup-title');
         if (!title) { H.toast(T('Give it a title'), true); return; }
-        [pair.first, pair.second].forEach(function (old) {
-          var updated = L.book(Object.assign({}, old, { title: title, author: val('lib-dup-author'), kind: val('lib-dup-kind'), cat: val('lib-dup-cat'), subcat: val('lib-dup-subcat'), isbn: val('lib-dup-isbn') }));
-          S.put('books', updated);
-        });
+        S.booksPatch([pair.first, pair.second].map(function (old) {
+          return L.book(Object.assign({}, old, { title: title, author: val('lib-dup-author'), kind: val('lib-dup-kind'), cat: val('lib-dup-cat'), subcat: val('lib-dup-subcat'), isbn: val('lib-dup-isbn') }));
+        })).catch(libFailed);
         S.put('libraryDuplicateIgnores', { id: 'same:' + pair.key, pair: 'same:' + pair.key }, 'Standardized a suggested library duplicate');
         H.closeModal(); H.render(); H.toast(T('The details now match'));
       },
@@ -1617,9 +1619,10 @@
         if (!librarian() || S.preview()) return;
         var pair = L.duplicatePairs(S.list('books')).filter(function (x) { return x.key === el.dataset.key; })[0]; if (!pair) { duplicateDialog(); return; }
         var m = L.merge(pair.first, pair.second, loans(), H.today(), S.libraryStats());   // keeps the rated one; m.reviewsHidden: reviews that will no longer show
-        S.put('books', m.keep);                                                            // the kept item first, so nothing is ever missing
+        // Both items in one write (the kept one first in it), never their numbers on loan: those move with the loans, below
+        var both = S.booksPatch([m.keep, L.book(m.removed)], 'Combined two library items into one: “' + m.keep.title + '”');
         m.loans.forEach(function (l) { S.put('loans', l); });
-        S.put('books', L.book(m.removed), 'Combined two library items into one: “' + m.keep.title + '”');
+        both.then(function () { return S.libraryOutSync([m.keep.id, m.removed.id]); }).catch(libFailed);   // each one's number on loan, from its loans
         S.borrowsFix(m.counts);                                                            // the times borrowed of both, added together
         H.render(); H.toast(T('Combined into one item')); duplicateDialog();
       },

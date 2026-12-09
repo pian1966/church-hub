@@ -21,7 +21,7 @@ const expect = want => p => { const at = where(); return settled(p).then(got => 
   const t = async (name, fn) => { const was = fails; here = 0; try { await fn(); } catch (e) { fails++; console.log('    ✗ ' + e.message); } console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };
   await (await import('./rules-library.mjs')).default({ t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d),
     peek: async p => F.docs[p] === undefined ? null : JSON.parse(JSON.stringify(F.docs[p])),
-    at: () => FV.serverTimestamp(), inc: n => FV.increment(n), del: () => FV.delete(), as: { admin: user('linda@example.com') } });
+    at: () => FV.serverTimestamp(), inc: n => FV.increment(n), del: () => FV.delete(), fp: (...segs) => new window.firebase.firestore.FieldPath(...segs), as: { admin: user('linda@example.com') } });
   console.log(fails ? `\n${fails} FAILED` : '\nAll library review and score checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

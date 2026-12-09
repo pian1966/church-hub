@@ -10,7 +10,7 @@
  *      as: { admin }, nobody (optional: a database for someone not signed in) }. Made-up people only.
  */
 export default async function (x) {
-  const { t, can, cannot, user, seed, peek, at, inc, del } = x, admin = x.as.admin;
+  const { t, can, cannot, user, seed, peek, at, inc, del, fp } = x, admin = x.as.admin;
   const NAMES = { p70: 'Ann Reader', p71: 'Ben Other', p72: 'Kid Child', p73: 'Lee Left', p74: 'Sam Visitor', p75: 'Cat Couple', p76: 'Dan Couple',
     p77: 'Lyn Librarian', p78: 'Pat Pastor', p79: 'Pip Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second' };
   const person = (pid, cat, more) => { const [first, last] = NAMES[pid].split(' '); return Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more); };
@@ -39,7 +39,8 @@ export default async function (x) {
   const R = (pid, bid, stars, more) => Object.assign({ bookId: bid, personId: pid, name: NAMES[pid], stars, text: 'A good read', agreed: true, notice: 1, at: at(), hidden: false }, more);
   const move = (bid, s, c, last, more) => Object.assign({ b: { [bid]: { s: inc(s), c: inc(c) } }, last, at: at() }, more);
   // One write of several records, as the app sends a review and its score: [['set', path, data], ['merge', path, data], ['update', path, fields], ['delete', path]]
-  const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const ref = db.doc(p); if (k === 'set') b.set(ref, d); else if (k === 'merge') b.set(ref, d, { merge: true }); else if (k === 'update') b.update(ref, d); else b.delete(ref); }); return b.commit(); };
+  // ['paths', path, [field, value, field, value…]]: an update by field path (FieldPath for a box inside a map, as the app writes them)
+  const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const ref = db.doc(p); if (k === 'set') b.set(ref, d); else if (k === 'merge') b.set(ref, d, { merge: true }); else if (k === 'update') b.update(ref, d); else if (k === 'paths') b.update(ref, ...d); else b.delete(ref); }); return b.commit(); };
   const post = (db, pid, bid, stars, more) => write(db, [['set', 'bookReviews/' + rid(pid, bid), R(pid, bid, stars, more)], ['merge', 'libraryStats/ratings', move(bid, stars, 1, rid(pid, bid))]]);
   const score = async bid => { const r = await peek('libraryStats/ratings'), x = ((r || {}).b || {})[bid] || {}; return (x.s || 0) + ',' + (x.c || 0); };
   const same = async (bid, want, what) => { const got = await score(bid); if (got !== want) throw new Error('the score of ' + bid + ' is ' + got + ', not ' + want + (what ? ' (' + what + ')' : '')); };
@@ -274,5 +275,104 @@ export default async function (x) {
     await cannot(del1(reader, 'p70', 'bk4'));
     await can(write(lib, [['delete', 'books/bk4']]));
     await can(del1(reader, 'p70', 'bk4'));
+  });
+
+  /* ---------- the catalogue on a few pages and what is on loan (docs/architecture/handover/library-reads-design.md, sections 5 and 12) ---------- */
+  await seed({
+    'settings/church': church,
+    'books/bkA': { title: 'The Pursuit of God', copies: 3, out: 0 }, 'books/bkB': { title: 'Celebration of Discipline', copies: 1, out: 0 },
+    'books/bk.dot': { title: 'A title with a dot in its id', copies: 1, out: 0 },
+    'libraryStats/out': { o: {}, last: '', at: '2026-12-09 08:00', checked: '2026-12-09 08:00', full: '2026-12-09 08:00' }
+  });
+  const page = (more, b) => Object.assign({ v: 1, b: b || { bkA: { title: 'The Pursuit of God', copies: 3, kind: 'Book' } }, _at: at() }, more);
+  const ask = (pid, bid, lid, n) => [['set', 'loans/' + lid, { bookId: bid, title: 'A book', personId: pid, name: NAMES[pid], mobile: '082 000 0000', visitor: false, out: '2026-12-09', due: '2026-12-30', back: '', note: '', status: 'pending', requestedAt: '2026-12-09T10:00:00Z' }],
+    ['update', 'books/' + bid, { out: n, lastClaimId: lid }]];
+  const mirror = (bid, n, more) => ['paths', 'libraryStats/out', [fp('o', bid), n, 'last', bid, 'at', at()].concat(more || [])];
+  const outOf = async bid => (((await peek('libraryStats/out')) || {}).o || {})[bid];
+
+  await t('library pages: everyone signed in reads them (a member, an attendee, a librarian); someone with no access entry, or not signed in, cannot', async () => {
+    await can(write(lib, [['set', 'libraryCatalogue/p0001', page()]]));
+    for (const db of [reader, att, lib, four]) { await can(db.doc('libraryCatalogue/p0001').get()); await can(db.collection('libraryCatalogue').get()); }
+    await cannot(stranger.doc('libraryCatalogue/p0001').get()); await cannot(stranger.collection('libraryCatalogue').get());
+    if (x.nobody) await cannot(x.nobody.doc('libraryCatalogue/p0001').get());
+  });
+
+  await t('library pages: only librarians write them, always with the server’s time; never an extra box, a bad id or more than 250 entries; nobody deletes one', async () => {
+    await cannot(write(reader, [['set', 'libraryCatalogue/p0002', page()]])); await cannot(write(att, [['set', 'libraryCatalogue/p0002', page()]]));
+    await cannot(write(pastor, [['set', 'libraryCatalogue/p0002', page()]]));                                   // a Pastor who is not a librarian
+    await cannot(write(reader, [['paths', 'libraryCatalogue/p0001', [fp('b', 'bkA', 'title'), 'Mine now', '_at', at()]]]));
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', { v: 1, b: {} }]]));                             // no _at
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', page({ _at: '2026-12-09 10:00' })]]));          // not the server's time
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', page({ junk: 1 })]]));                         // an extra box
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', page({ v: 2 })]]));
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', page({ off: 'yes' })]]));
+    for (const bad of ['page2', 'p02', 'p00021', 'P0002']) await cannot(write(lib, [['set', 'libraryCatalogue/' + bad, page()]]));
+    const many = {}; for (let i = 0; i < 251; i++) many['b' + i] = { title: 'x' };
+    await cannot(write(lib, [['set', 'libraryCatalogue/p0002', page({}, many)]]));                            // more than 250 entries
+    delete many.b250; await can(write(lib, [['set', 'libraryCatalogue/p0002', page({}, many)]]));             // 250 is the most
+    await can(write(admin, [['set', 'libraryCatalogue/p0003', page({ off: true }, {})]]));                    // an Administrator is a librarian; switched off
+    // One box of one entry, by field path: a book id with a dot in it is one key, not a path
+    await can(write(lib, [['paths', 'libraryCatalogue/p0001', [fp('b', 'bk.dot'), { title: 'A title with a dot in its id' }, '_at', at()]]]));
+    await can(write(lib, [['paths', 'libraryCatalogue/p0001', [fp('b', 'bk.dot', 'title'), 'Changed', fp('b', 'bkA', 'author'), 'A. W. Tozer', '_at', at()]]]));
+    const p1 = await peek('libraryCatalogue/p0001');
+    if (!p1 || p1.b['bk.dot'].title !== 'Changed' || p1.b.bkA.author !== 'A. W. Tozer' || p1.b.bk) throw new Error('a field path with a dotted id should change that entry alone: ' + JSON.stringify(p1 && p1.b));
+    await cannot(write(lib, [['paths', 'libraryCatalogue/p0001', [fp('b', 'bkA', 'title'), 'No time']]]));      // an edit without _at
+    for (const db of [reader, lib, admin]) await cannot(write(db, [['delete', 'libraryCatalogue/p0003']]));
+    await can(write(lib, [['set', 'libraryCatalogue/p0002', page({}, {})]]));                                   // emptied, never deleted
+  });
+
+  await t('library on loan: a member’s request writes the loan, the book and the mirror together, to the true number', async () => {
+    await can(write(reader, ask('p70', 'bkA', 'lnA1', 1).concat([mirror('bkA', 1)])));
+    if (await outOf('bkA') !== 1) throw new Error('the mirror should say 1 copy of bkA is out');
+  });
+
+  await t('library on loan: the mirror alone, the wrong number, a lower one, two items, an item with no request, checked/full, or not the server’s time: refused', async () => {
+    await cannot(write(reader, [mirror('bkA', 2)]));                                                            // alone
+    await cannot(write(reader, [mirror('bkB', 1)]));
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 3)])));                      // not what the book says
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 1)])));                      // lower than the book
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([['paths', 'libraryStats/out', [fp('o', 'bkA'), 2, fp('o', 'bkB'), 1, 'last', 'bkA', 'at', at()]]])));   // a second item touched
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkB', 1)])));                      // an item with no request in this write
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 2, ['checked', '2026-12-09 11:00'])])));
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 2, ['full', '2026-12-09 11:00'])])));
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([['paths', 'libraryStats/out', [fp('o', 'bkA'), 2, 'last', 'bkA', 'at', '2026-12-09 11:00']]])));
+    await cannot(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([['paths', 'libraryStats/out', [fp('o', 'bkA'), 2, 'last', 'bkA', 'at', at(), 'extra', 1]]])));
+    await cannot(write(other, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 2)])));                       // a request in someone else's name
+    if (await outOf('bkA') !== 1 || await outOf('bkB') !== undefined) throw new Error('nothing should have moved');
+    await can(write(reader, ask('p70', 'bkA', 'lnA2', 2).concat([mirror('bkA', 2)])));
+  });
+
+  await t('library on loan: only a librarian creates it or changes it freely (with a lend and a return); nobody deletes it', async () => {
+    const now = await peek('libraryStats/out');
+    await cannot(write(reader, [['set', 'libraryStats/out', Object.assign({}, now, { at: at() })]]));                  // a member's whole-record write
+    await cannot(write(pastor, [['paths', 'libraryStats/out', [fp('o', 'bkA'), 0, 'last', 'bkA', 'at', at()]]]));
+    // A librarian lends a copy: the loan, the book's number and the mirror in one write
+    await can(write(lib, [['set', 'loans/lnL1', { bookId: 'bkA', title: 'The Pursuit of God', personId: 'p71', name: 'Ben Other', mobile: '082 000 0001', visitor: false, out: '2026-12-09', due: '2026-12-30', back: '' }],
+      ['update', 'books/bkA', { out: 3 }], mirror('bkA', 3)]));
+    // …and takes it back
+    await can(write(lib, [['update', 'loans/lnL1', { back: '2026-12-10', mobile: '' }], ['update', 'books/bkA', { out: 2 }], mirror('bkA', 2)]));
+    await can(write(lib, [['paths', 'libraryStats/out', ['checked', '2026-12-10 09:00', 'full', '2026-12-10 09:00', 'at', at()]]]));   // the catalogue check
+    await cannot(write(lib, [['paths', 'libraryStats/out', ['checked', '2026-12-10 09:00']]]));                    // without the server's time
+    await cannot(write(lib, [['paths', 'libraryStats/out', ['at', at(), 'junk', 1]]]));
+    for (const db of [reader, lib, admin]) await cannot(write(db, [['delete', 'libraryStats/out']]));
+    if (await outOf('bkA') !== 2) throw new Error('the mirror should say 2 copies of bkA are out');
+  });
+
+  await t('library on loan: a member can’t create the mirror (only with an existing one) – a librarian can', async () => {
+    await seed({ 'libraryStats/out': null });
+    await cannot(write(reader, ask('p70', 'bkB', 'lnB1', 1).concat([['set', 'libraryStats/out', { o: { bkB: 1 }, last: 'bkB', at: at() }]])));
+    await can(write(lib, [['set', 'libraryStats/out', { o: { bkA: 2 }, last: '', at: at(), checked: '', full: '' }]]));
+  });
+
+  await t('library, older copies of the app: a member’s request without the mirror, and a librarian’s whole-record save, are still accepted', async () => {
+    await can(write(reader, ask('p70', 'bkB', 'lnB1', 1)));
+    const bk = await peek('books/bkB');
+    await can(write(lib, [['set', 'books/bkB', Object.assign({}, bk, { title: 'Celebration of Discipline (older app)' })]]));
+    if ((await peek('books/bkB')).out !== 1) throw new Error('the whole-record save should still carry the number on loan');
+  });
+
+  await t('library on loan: four people on one sign-in making a request with the mirror stay inside the database’s limits', async () => {
+    await can(write(four, ask('p83', 'bkA', 'lnF1', 3).concat([mirror('bkA', 3)])));
+    if (await outOf('bkA') !== 3) throw new Error('the mirror should say 3 copies of bkA are out');
   });
 }

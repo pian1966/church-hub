@@ -6,6 +6,7 @@ function makeDemoData() {
   var data = makeSampleData(), made = demoBooks();
   data.settings.modules.library = true;
   data.books = made.books; data.loans = made.loans;
+  data.bookReviews = made.reviews; data.libraryStats = made.stats;   // made-up stars, comments and times borrowed, so the stars and both sorts show
   return data;
 }
 function demoBooks() {
@@ -50,6 +51,26 @@ function demoBooks() {
     b.out = 1;
     loans.push({ id: 'demo-l' + j, bookId: b.id, title: b.title, personId: '', name: 'Demo visitor ' + (j + 1), mobile: '000 000 0000', visitor: true, out: day(-30 + j * 2), due: day(-9 + j * 2), back: '', note: '' });
   });
-  return { books: books, loans: loans };
+  // Made-up reviews (by people in the sample list; one is hidden, which does not count) and times borrowed
+  var who = [['p14', 'Tim Jacobs'], ['p15', 'Clare Jacobs'], ['p17', 'Megan Smith'], ['p18', 'David Smith'], ['p19', 'Sam Peters'], ['p20', 'Kavi Govender'], ['p21', 'Thabo Nkosi'], ['p22', 'Ayanda Nkosi'], ['p25', 'Faith Adams'], ['p27', 'Ruth Daniels']];
+  var words = ['Clear and kind. I read it twice.', 'Helpful for our home group.', 'A bit slow at the start, then it opened up.', 'Gave me a lot to pray about.', 'Short chapters, easy to pick up again.', 'Not for me, but others may like it.', 'Honest and encouraging.', 'I lent my own copy to a friend afterwards.'];
+  var reviews = [], ratings = { id: 'ratings', b: {}, last: '', at: '' }, borrows = { id: 'borrows', n: {}, since: '2025-12-01' };
+  books.forEach(function (b, i) {
+    if (b.removed || i < 8) return;
+    var count = i % 7 === 0 ? 0 : 1 + (i * 3) % 6;   // how many reviews it has (some none)
+    for (var k = 0; k < count && k < who.length; k++) {
+      var w = who[(i + k * 3) % who.length], stars = 1 + ((i * 5 + k * 3) % 5);
+      if (stars < 3 && (i + k) % 4) stars += 2;
+      var r = { id: w[0] + '~' + b.id, bookId: b.id, personId: w[0], name: w[1], stars: stars, text: words[(i + k) % words.length], agreed: true, notice: 1, hidden: false,
+        at: '2026-11-' + pad(1 + (i + k) % 28, 2) + ' 1' + (k % 10) + ':' + pad((i * 7) % 60, 2) };
+      if (i === 17 && k === 1) { r.hidden = true; r.hiddenBy = 'p14'; r.hiddenAt = '2026-12-01 09:00'; r.text = 'Hidden in the demo, so the librarians can see how that looks.'; }
+      reviews.push(r);
+      if (!r.hidden) { var x = ratings.b[b.id] = ratings.b[b.id] || { s: 0, c: 0 }; x.s += stars; x.c++; ratings.last = r.id; ratings.at = r.at; }
+    }
+    var times = (i * 13) % 17; if (i % 5 === 0) times += 9;
+    if (times > 3) borrows.n[b.id] = times;
+  });
+  loans.forEach(function (l) { borrows.n[l.bookId] = Math.max(borrows.n[l.bookId] || 0, 1); });
+  return { books: books, loans: loans, reviews: reviews, stats: [ratings, borrows] };
 }
 if (typeof module !== 'undefined') module.exports = demoBooks;

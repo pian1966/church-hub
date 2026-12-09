@@ -618,7 +618,7 @@ Still to come: the What's new sentence, when Sonnet proposes it.
 
 > You are the Middle model (Sonnet) for Church & Trellis (repository pian1966/church-hub). Say which model tier you are running at.
 > Read `CLAUDE.md`, `docs/architecture/handover/library-reads-design.md` (sections 1, 8, 11, 14 and 17) and Opus's note of the
-> `Store` functions. Build section 14, including the donor's name shown to everyone who opens an item (the owner's decision 3:
+> `Store` functions (`docs/architecture/handover/library-reads-store-note.md`). Build section 14, including the donor's name shown to everyone who opens an item (the owner's decision 3:
 > show him the wording, and ask whether shop names should show too, before it goes in). Do not touch `firestore.rules`, `js/store.js`, `tests/fake-firebase.js` or the rules
 > tests – stop and say so if you need a change there. Confirm the What's new wording with the owner before it goes in. Work on
 > a branch from the latest `main` and open a pull request.

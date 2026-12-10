@@ -1,0 +1,712 @@
+/* Church & Trellis – browser test, part: draft rosters and team leaders, the data layer (docs/ROSTERING-PLAN.md, Phase 1; js/store.js).
+ * What each person's app asks the database for and receives, before and after the existing rosters are prepared. Who may do what is
+ * tested in tests/rules-rostering.mjs. One part of tests/app.test.js: node tests/app.test.js (or PARTS=rostering). */
+'use strict';
+module.exports = async function (ctx) {
+  const { check, finish, seedDocs, session } = ctx;
+  console.log('Draft rosters and team leaders:');
+  const turns = s => s.page.evaluate(() => Store.list('assignments').map(a => a.id));
+  const has = async (s, id, want) => { for (let i = 0; i < 40; i++) { if ((await turns(s)).includes(id) === want) return true; await s.page.waitForTimeout(50); } return false; };
+
+  /* ---------- an Administrator prepares the existing rosters, opens a month, publishes it ---------- */
+  const seed = seedDocs();   // Pieter (p03, staff) is on the sound desk and has approved sick leave
+  Object.assign(seed, { 'skills/kLv': { personId: 'p03', positionId: 'sound', frequency: 'monthly' }, 'leaveRequests/Lv9': { staffId: 'p03', type: 'SL', status: 'Approved', start: '2031-01-04', end: '2031-01-06', half: 'None', reason: 'An operation' }, 'away/Lv9': { personId: 'p03', from: '2031-01-04', to: '2031-01-06' } });
+  let s = await session('linda.pillay@example.com', seed);
+  // The window before it: how many turns, what to know first; nothing happens until Yes
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.click('[data-act="rosters:prepareask"]'); await s.page.waitForSelector('#pp-n');
+  const none = Object.values(await s.docsNow()).filter(d => d.serviceId && d.positionId && d.status && !d.state && !d.fromId).length, ask = await s.page.textContent('#modal');
+  check((await s.page.textContent('#pp-n')).includes('About ' + none + ' turns') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
+  check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
+  await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
+  let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length;
+  check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
+  const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
+  docs = await s.docsNow();
+  check(first.count === n && Object.keys(docs).filter(k => k.startsWith('assignments/')).every(k => docs[k].state === 'published') && docs['rosterConfig/main'].draftsOn === true, 'Prepare existing rosters: every turn is published (' + n + '), and drafts are on');
+  check((await s.page.evaluate(() => Store.backfillAssignmentState())).count === 0, '…and running it again changes nothing');
+  await s.page.evaluate(() => {
+    Store.put('services', { id: 'svJan', date: '2031-01-05', time: '09:30', name: 'Morning service' });
+    Store.setTeamLeaders('tech', ['p14'], 'leaders'); Store.setTeamLeaders('welcome', ['p15']);
+    return Store.setRosterMonth('2031-01', 'draft');
+  }); await s.settle();
+  docs = await s.docsNow();
+  check(docs['teams/tech'].leaderIds.join() === 'p14' && docs['teams/tech'].rosteredBy === 'leaders' && docs['rosterConfig/leaders'].by.tech === 'p14' && docs['rosterConfig/leaders'].by.welcome === 'p15' && docs['rosterConfig/leaders'].lastTeam === 'welcome', 'a team’s leaders are saved with the list of leaders');
+  await s.page.evaluate(() => { Store.put('assignments', { id: '', serviceId: 'svJan', positionId: 'door', personId: 'p19', status: 'pending', source: 'manual' }); }); await s.settle();
+  docs = await s.docsNow(); let id = Object.keys(docs).find(k => k.startsWith('assignments/') && docs[k].serviceId === 'svJan'), t = docs[id];
+  check(t.state === 'draft' && t.teamId === 'welcome' && t.periodId === '2031-01' && t.updatedBy === 'p01', 'a new turn in a draft month is a draft, with its team and month, and who put them on it');
+  await s.page.evaluate(() => RosterHelpers.syncCrews()); await s.page.evaluate(() => RosterHelpers.syncPools()); await s.settle();
+  docs = await s.docsNow();
+  check(!docs['crews/svJan'] && !!docs['teamPools/tech'] && !docs['teamPools/welcome'], 'a draft is never in “who’s serving with you”; only a team its leaders roster gets a list for them');
+  check(docs['teamPools/tech'].away.some(a => a.personId === 'p03' && a.from === '2031-01-04' && a.to === '2031-01-06' && Object.keys(a).length === 3) && !/operation|"SL"|leave/i.test(JSON.stringify(docs['teamPools/tech'])),
+    'a leader’s list says staff on leave are away on those dates – never the kind of leave or why');
+  const pub = await s.page.evaluate(() => Store.publishRosterMonth('2031-01')); await s.settle();
+  docs = await s.docsNow();
+  check(pub.ids.length === 1 && docs[id].state === 'published' && docs['rosterPeriods/2031-01'].state === 'published' && docs['rosterPeriods/2031-01'].publishedBy === 'p01', 'Publish: the month and its turns');
+  check(typeof docs[id].askedAt === 'number' && Math.abs(docs[id].askedAt - Date.now()) < 600000, '…each turn notes when its person was asked (the 7-day reminder counts from it)');
+  await s.page.evaluate(() => { Store.dropTeamLeader('p15'); Store.remove('teams', 'tech'); }); await s.settle();
+  docs = await s.docsNow();
+  check(!docs['teams/welcome'].leaderIds.length && !docs['teams/tech'] && !Object.keys(docs['rosterConfig/leaders'].by).length, 'someone who leaves leads no team any more; a team that goes takes its leaders off the list');
+  await finish(s);
+
+  /* ---------- a volunteer: before (as always) and after (published turns only) ---------- */
+  s = await session('tim.jacobs@example.com', seedDocs());
+  check(await has(s, 'kTim', true), 'before the rosters are prepared a volunteer still sees their turns');
+  await finish(s);
+  // The app can arrive before its rules are published: the switches are refused, and turns load as they always did
+  s = await session('tim.jacobs@example.com', seedDocs(), { older: true });
+  check(await has(s, 'kTim', true), '…also while the database still has the older rules');
+  await s.close();
+  const drafts = (more) => {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; });
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'draft', teams: {} }, 'services/svJan': { date: '2031-01-05', time: '09:30', name: 'Morning service' },
+      'assignments/dTim': { serviceId: 'svJan', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' } });
+    d['teams/tech'] = Object.assign({}, d['teams/tech'], { leaderIds: ['p14'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { tech: 'p14' } };
+    d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }], skills: [], away: [], groups: [] };
+    d['serveOffers/oTech'] = { personId: 'p20', positionId: 'sound', teamId: 'tech', kind: 'join', status: 'waiting', frequency: 'monthly', createdAt: 'x' };
+    if (more) more(d); return d;
+  };
+  const nobodyLeads = d => { delete d['teams/tech'].leaderIds; d['rosterConfig/leaders'] = { by: {} }; };
+  s = await session('tim.jacobs@example.com', drafts(nobodyLeads));
+  check(await has(s, 'kTim', true) && !(await turns(s)).includes('dTim'), 'a volunteer gets their published turns and never a draft, even their own');
+  await s.go('me/serve'); await s.page.waitForSelector('main h1'); await s.go('home'); await s.page.waitForSelector('main h1');
+  check(!/2031/.test(await s.text()), '…nor a to-do about one');
+  await s.page.evaluate(() => { const a = JSON.parse(JSON.stringify(Store.get('assignments', 'kTim'))); a.status = 'declined'; Store.put('assignments', a); }); await s.settle();
+  docs = await s.docsNow();
+  check(docs['assignments/kTim'].status === 'declined' && !!docs['assignments/kTim'].declinedAt, 'saying no still works, and notes when');
+  await finish(s);
+
+  /* ---------- a team leader who isn't on the staff ---------- */
+  s = await session('tim.jacobs@example.com', drafts());
+  check(await has(s, 'dTim', true), 'a team leader sees draft turns, every team’s');
+  const can = (...a) => s.page.evaluate(x => Hub.can(...x), a);
+  check(await can('rosters.leaderEdit', 'tech', '2031-01') && !(await can('rosters.leaderEdit', 'welcome', '2031-01')) && !(await can('rosters.leaderEdit', 'tech', '2030-01')) && !(await can('rosters.publish')) && !(await can('rosters.manage')), 'Hub.can: their own team, in a draft month – nothing more');
+  check(await s.page.evaluate(() => Store.list('teamPools').length === 1 && Store.list('serveOffers').some(o => o.id === 'oTech')), '…with that team’s list and the offers to join it');
+  await s.page.evaluate(() => { window.__t = Store.put('assignments', { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', source: 'manual' }).id; return Store.markRosterTeam('2031-01', 'tech', 'ready'); }); await s.settle();
+  id = await s.page.evaluate(() => window.__t); docs = await s.docsNow();
+  check((docs['assignments/' + id] || {}).state === 'draft' && docs['assignments/' + id].updatedBy === 'p14' && docs['rosterPeriods/2031-01'].teams.tech === 'ready' && docs['rosterPeriods/2031-01'].state === 'draft', 'a leader adds a turn and marks the team ready; the month stays a draft');
+  await s.page.evaluate(x => Store.remove('assignments', x), id); await s.settle(); docs = await s.docsNow();
+  check(!docs['assignments/' + id], '…and takes it away again');
+  // Their own answer isn't a change of who serves, also for a leader
+  await s.page.evaluate(() => { const a = JSON.parse(JSON.stringify(Store.get('assignments', 'kTim'))); a.status = 'accepted'; Store.put('assignments', a); }); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/kTim'].status === 'accepted' && !docs['assignments/kTim'].updatedBy, '…a leader’s answer to their own turn is only an answer');
+  check(await s.page.evaluate(() => !Store.find('people', p => p.mobile && p.id !== 'p14' && !p.inDirectory).length && !Store.list('blockouts').some(b => b.personId !== 'p14')), '…and has nobody’s contact details or reasons for being away');
+  await finish(s);
+
+  /* ---------- when a roster is due, and asking a team for days away first (catch-up plan step 3; no screens yet) ---------- */
+  // Due on the 28th, prompt 28 days before: whatever today is, the next month's prompt is open, so this never depends on the date
+  const due = (more) => drafts(d => {
+    d['rosterConfig/main'] = { draftsOn: true, dueDay: 28, promptDays: 28 };
+    d['teamPools/tech'] = { people: [{ id: 'p20', n: 'Kavi G.' }, { id: 'p14', n: 'Tim J.' }], ids: ['p14', 'p20'], skills: [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }, { personId: 'p14', positionId: 'sound', frequency: 'monthly', times: [] }], away: [], groups: [] };
+    d['awayAsks/qWel'] = { from: '2031-01-01', to: '2031-01-31', people: ['p19'], free: [], away: [], fromId: 'p01', teamId: 'welcome', createdAt: 'x' };
+    if (more) more(d);
+  });
+  s = await session('tim.jacobs@example.com', due());
+  let pr = await s.page.evaluate(() => Store.awayPrompts());
+  check(pr.length === 1 && pr[0].teamId === 'tech' && pr[0].ask === null && /^\d{4}-\d{2}-28$/.test(pr[0].due.due) && pr[0].due.months.length === 1, 'a team leader is prompted to ask their own team for days away, from the church’s due date (nothing read for it)');
+  check(await s.page.evaluate(() => Hub.can('rosters.askAway', 'tech') && !Hub.can('rosters.askAway', 'welcome') && JSON.stringify(Store.awayAskWho('tech')) === '["p20"]'), '…may ask only that team, and would ask everyone on its list but themselves');
+  check(await s.page.evaluate(() => !Store.list('awayAsks').some(q => q.id === 'qWel')), '…and never receives another team’s ask');
+  await s.page.evaluate(() => {
+    const p = Store.awayPrompts()[0], q = Store.askAway('tech', p.due, null, 'Tim Jacobs');
+    window.__q = q.id; const m = Msg.rosterNote('awayask', q.people, [q.id], Hub.user(), 'Are you away soon?', 'Please add your days away');
+    if (!m.error) Store.put('messages', m);
+  }); await s.settle(); docs = await s.docsNow();
+  const qid = await s.page.evaluate(() => window.__q), q1 = docs['awayAsks/' + qid] || {};
+  check(q1.teamId === 'tech' && q1.people.join() === 'p20' && !q1.free.length && !q1.away.length && q1.fromId === 'p14' && !/reason|dates/.test(JSON.stringify(q1)), 'Ask my team: one ask for the team – who was asked, nobody answered, no dates or reasons');
+  check(Object.values(docs).some(d => d.roster === 'awayask' && d.turns && d.turns[0] === qid && d.to.join() === 'p20'), '…and the leader’s “Are you away soon?” message reaches the people asked');
+  pr = await s.page.evaluate(() => Store.awayPrompts());
+  check(pr[0].ask && pr[0].ask.id === qid && (await s.page.evaluate(x => JSON.stringify(RosterCore.askCount(Store.get('awayAsks', x))), qid)) === '{"asked":1,"answered":0,"free":0,"away":0,"waiting":["p20"]}', '…after which the prompt shows how many have answered');
+  check(await s.page.evaluate(() => Store.askAway('welcome', Store.awayPrompts()[0].due) === null), 'a leader can’t ask a team they don’t roster');
+  await finish(s);
+  // Next time the app opens, the leader gets their team's asks (one question for the team) – and the Roster coordinator's settings
+  s = await session('tim.jacobs@example.com', due(d => { d['awayAsks/qTech'] = { from: '2031-01-01', to: '2031-01-31', people: ['p20'], free: ['p20'], away: [], fromId: 'p14', teamId: 'tech', createdAt: 'x' }; }));
+  check(await s.page.evaluate(() => Store.list('awayAsks').some(q => q.id === 'qTech') && !Store.list('awayAsks').some(q => q.id === 'qWel')), 'on opening the app a leader has their team’s asks, and only those');
+  check(await s.page.evaluate(() => Store.setRosterDue({ every: 'quarter', day: 20, before: 10 }).then(() => false, () => true)), '…and can’t change when rosters are due');
+  await finish(s);
+  s = await session('linda.pillay@example.com', due());
+  check((await s.page.evaluate(() => Store.awayPrompts().map(x => x.teamId).join('|'))) === '', 'the Administrator (the office) is prompted once, for the teams the office rosters');
+  await s.page.evaluate(() => Store.setRosterDue({ every: 'quarter', day: 20, before: 10 })); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].rosterEvery === 'quarter' && docs['rosterConfig/main'].dueDay === 20 && docs['rosterConfig/main'].promptDays === 10 && docs['rosterConfig/main'].draftsOn === true, 'the roster team sets the rhythm: quarterly, due on the 20th, prompt 10 days before');
+  check((await s.page.evaluate(() => JSON.stringify([Store.rosterBlock('2031-02'), RosterCore.dueFor(Store.rosterConfig(), '2031-02').due]))) === '[["2031-01","2031-02","2031-03"],"2030-12-20"]', '…so January to March is one roster, due on 20 December');
+  check(await s.page.evaluate(() => Store.setRosterDue({ every: 'month', day: 31, before: 10 }).then(() => false, () => true)), '…and a day that not every month has is refused');
+  await finish(s);
+
+  /* ---------- blockout requests: the screens (catch-up plan step 4) ---------- */
+  // A card on Home while a prompt is open, the confirm window, "2 of 3 have answered" with Remind; the roster team's settings; a quarter opened and published together.
+  const RC = require('../../js/roster.js'), cfgDue = { draftsOn: true, dueDay: 28, promptDays: 28 }, dueNow = RC.askTime(cfgDue, RC.churchDay(Date.now()));
+  const homeAsk = (more) => due(d => { d['rosterConfig/main'] = Object.assign({}, cfgDue); if (more) more(d); });
+  const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
+  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
+  let card = await s.page.textContent('.away-home');
+  check(/Ask your team for dates they are away/.test(card) && /Ask my team/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+    'a team leader sees “Ask your team for dates they are away” on Home, with the roster’s due date and one main button');
+  check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
+  if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"], #at-none');
+  const ask1 = await s.page.textContent('#modal');
+  check(/1 volunteer will be asked in Messages/.test(ask1) && !/dates?:|reason/i.test(ask1) && !!(await s.page.$('#modal [data-act="rosters:askteamgo"]')), 'the confirm window says how many will be asked');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-confirm.png' });
+  await s.page.click('#modal [data-act="rosters:askteamgo"]'); await s.settle(); docs = await s.docsNow();
+  const aq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].teamId === 'tech' && docs[k].fromId === 'p14'), amsg = Object.values(docs).filter(m => m.roster === 'awayask');
+  check(!!aq && docs[aq].people.join() === 'p20' && amsg.length === 1 && amsg[0].turns[0] === aq.slice(9) && amsg[0].to.join() === 'p20', 'Ask my team: the ask is saved for the team, then the “Are you away soon?” message goes to the people asked');
+  await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
+  check(/0 of 1 have answered/.test(card) && /Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'the same card now shows how many have answered, and who hasn’t');
+  await s.page.click('.away-home [data-act="rosters:awayremind"]'); await s.settle(); docs = await s.docsNow();
+  const rem = Object.values(docs).filter(m => m.roster === 'awayask' && /Reminder/.test(m.subject || m.title || ''));
+  check(Object.values(docs).filter(m => m.roster === 'awayask').length === 2 && (!rem.length || rem.every(m => m.to.join() === 'p20')), 'Remind the others: a second message, only to the person who hasn’t answered');
+  await finish(s);
+  // Some have answered: counts, and names only of those who haven't; never anyone’s days away
+  s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qHalf'] = Object.assign({}, away1, { free: ['p20'], away: ['p21'] }); }));
+  await s.go('home'); await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
+  if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-answered.png' }); }
+  check(/2 of 3 have answered/.test(card) && /1 hasn’t answered yet/.test(card) && /Sam Peters/.test(card) && !/Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), '“2 of 3 have answered”, with the name of the one who hasn’t (and only that one)');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qAll'] = Object.assign({}, away1, { free: ['p19', 'p20'], away: ['p21'] }); }));
+  await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
+  check(/Everyone has answered/.test(card) && !(await s.page.$('.away-home .btn')), 'when everyone has answered the card says so and has no button');
+  await finish(s);
+  // Late: due on the 1st of this month, so the next roster’s date has passed (not on the 1st itself)
+  if (!RC.churchDay(Date.now()).endsWith('-01')) {
+    s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 1, promptDays: 1 }; }));
+    await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
+    check(/was due on/.test(card) && /not too late to ask/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'a roster that is late says so gently, and still offers Ask my team');
+    await finish(s);
+  }
+  // Nothing to ask, nothing on Home: not the time, and someone who leads no team
+  s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 20, promptDays: 1 }; }));
+  await s.go('home'); await s.page.waitForSelector('.app main');
+  check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.app main');
+  check(!(await s.page.$('.away-home')), '…and none for someone who is not a leader or on the roster team');
+  await finish(s);
+  // The roster team asks for the teams the office makes the roster for
+  s = await session('linda.pillay@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
+  card = await s.page.textContent('.away-home');
+  check(/The teams the office rosters/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"]');
+  const nOffice = await s.page.evaluate(() => Store.awayAskWho('').length), shown = await s.page.textContent('#at-n');
+  check(shown.includes(String(nOffice)) || /volunteers? will be asked/.test(shown), 'the confirm window counts the people it would ask (' + nOffice + ' on the office’s teams)');
+  await s.page.click('#modal [data-act="rosters:askteamgo"]'); await s.settle(); docs = await s.docsNow();
+  const oq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].fromId === 'p01' && !docs[k].teamId);
+  check(!!oq && docs[oq].from === dueNow.from && docs[oq].to === dueNow.to && Object.values(docs).some(m => m.roster === 'awayask' && m.turns[0] === oq.slice(9)), '…and the ask is saved for the roster’s dates, then the message is sent');
+  await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]');
+  check(/of \d+ have answered/.test(await s.page.textContent('.away-home')), '…and the card then follows who has answered');
+  await finish(s);
+  // On a phone (390px wide)
+  s = await session('tim.jacobs@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('home'); await s.page.waitForSelector('.away-home');
+  const fitH = await s.page.evaluate(() => { const b = document.querySelector('.away-home [data-act="rosters:askteam"]').getBoundingClientRect(); return { w: innerWidth, over: document.documentElement.scrollWidth > innerWidth, in: b.right <= innerWidth && b.left >= 0 }; });
+  check(fitH.w === 390 && !fitH.over && fitH.in, 'phone width (390px): the Home card fits');
+  await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal .dlg-foot [data-act="rosters:askteamgo"]');
+  const fitD = await s.page.evaluate(() => { const b = document.querySelector('#modal [data-act="rosters:askteamgo"]').getBoundingClientRect(); return { over: document.documentElement.scrollWidth > innerWidth, in: b.bottom <= innerHeight && b.right <= innerWidth }; });
+  check(!fitD.over && fitD.in, '…and so does the confirm window, with its button in view');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-phone.png' }); }
+  await finish(s);
+
+  // Roster settings: only the roster team; every month or every quarter, the due day and the reminder days (1 to 28)
+  s = await session('linda.pillay@example.com', homeAsk()); await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  let rs = await s.page.textContent('#modal');
+  check(/Rosters are made/.test(rs) && /Every month/.test(rs) && /Every quarter/.test(rs) && /Due on day/.test(rs) && /of the month before/.test(rs) && /Remind leaders/.test(rs) && /days before/.test(rs) && (await s.page.inputValue('#rs-day')) === '28' && (await s.page.inputValue('#rs-before')) === '28' && /is due on/.test(await s.page.textContent('#rs-next')),
+    'Roster settings has the rhythm: every month or quarter, the due day, the reminder days, and the next due date');
+  await s.page.fill('#rs-day', '29'); await s.page.click('#modal [data-act="rosters:settingssave"]');
+  check(!(await s.page.$('#rs-err[hidden]')) && /1 to 28/.test(await s.page.textContent('#rs-err')) && (await s.docsNow())['rosterConfig/main'].dueDay === 28, 'a day past the 28th is refused with a plain message, and nothing is saved');
+  await s.page.click('#rs-every [data-v="quarter"]'); await s.page.fill('#rs-day', '15'); await s.page.fill('#rs-before', '5'); await s.page.click('#modal [data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].rosterEvery === 'quarter' && docs['rosterConfig/main'].dueDay === 15 && docs['rosterConfig/main'].promptDays === 5 && docs['rosterConfig/main'].draftsOn === true, 'Save: quarterly, due on the 15th, leaders reminded 5 days before');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', homeAsk()); await s.go('rosters');
+  check(await s.page.evaluate(() => !Hub.can('rosters.publish')) && !(await s.page.$('[data-act="rosters:rostersettings"]')), 'a team leader doesn’t get the roster team’s settings');
+  await finish(s);
+  s = await session('linda.pillay@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('rosters'); await s.page.waitForSelector('.ro-bar, .page-head');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-every');
+  const fitS = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('#rs-every .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
+  check(!fitS.over && fitS.chips, 'phone width (390px): the settings fit');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(400); await s.page.screenshot({ path: process.env.SHOTS + '/roster-settings-phone.png' }); }
+  await finish(s);
+
+  // A quarterly roster: its three months are opened, marked ready and published together, with one message for each person
+  const openJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
+  const quarter = more => drafts(d => {
+    d['rosterConfig/main'] = { draftsOn: true, rosterEvery: 'quarter' };
+    d['services/svFeb'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' };
+    d['assignments/dTim2'] = { serviceId: 'svFeb', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-02' };
+    d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} }; d['rosterPeriods/2031-03'] = { state: 'draft', teams: {} };
+    if (more) more(d);
+  });
+  s = await session('linda.pillay@example.com', quarter()); await openJan(s);
+  check(/January 2031 to March 2031/.test(await s.page.textContent('.ro-month')), 'a quarterly roster shows its three months as one');
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'ready'), 'Mark ready: all three months are ready');
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  check(/January 2031 to March 2031/.test(await s.page.textContent('#modal')), 'Check and publish is for the whole quarter');
+  await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
+  check(qm.length === 1 && qm[0].to.join() === 'p14' && qm[0].turns.includes('dTim') && qm[0].turns.includes('dTim2'), '…and the person with turns in two of its months gets one message, not two');
+  await finish(s);
+  // Starting a quarter from nothing opens its three months; a quarter whose first month is already published opens only the month asked
+  s = await session('linda.pillay@example.com', quarter(d => { ['2031-01', '2031-02', '2031-03'].forEach(m => delete d['rosterPeriods/' + m]); })); await openJan(s);
+  check(/Start a draft for January 2031 to March 2031/.test(await s.page.textContent('[data-act="rosters:startdraft"]')), 'with no month opened yet the main button starts the whole quarter');
+  await s.page.click('[data-act="rosters:startdraft"]'); await s.settle(); docs = await s.docsNow();
+  check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m] && docs['rosterPeriods/2031-' + m].state === 'draft'), 'Start a draft: all three months become drafts');
+  await finish(s);
+  s = await session('linda.pillay@example.com', quarter(d => { d['rosterPeriods/2031-01'] = { state: 'published', teams: {} }; })); await s.go('rosters'); await s.page.waitForSelector('#ro-date');
+  await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-02-02'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle();
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].state === 'published' && docs['rosterPeriods/2031-02'].state === 'ready' && docs['rosterPeriods/2031-03'].state === 'draft', 'a published month in the quarter is never turned back into a draft: only the month asked is marked ready');
+  await finish(s);
+
+  /* ---------- the screens (Phase 1, Sonnet): month steps, green light, late changes, decline sheet, team leader ---------- */
+  const goJan = async (s) => { await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await s.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-01-05'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await s.settle(); };
+  // The Administrator sees the month as a draft, marks it ready, checks and publishes: one message per person, only then
+  s = await session('linda.pillay@example.com', drafts(d => { d['messages/none'] = undefined; delete d['messages/none']; }));
+  await goJan(s);
+  let t2 = await s.text();
+  check(!!(await s.page.$('.ro-month .ro-steps li.on')) && /Draft/.test(await s.page.textContent('.ro-month .ro-steps li.on')) && t2.includes('January 2031'), 'the roster shows the month as a draft, with its steps');
+  check(!!(await s.page.$('.chip.draft')) && !(await s.page.$('.chip.pending[data-id="dTim"]')), 'a draft turn is a plain grey name – never “waiting for a reply”');
+  await s.page.click('[data-act="rosters:monthready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].state === 'ready' && !!(await s.page.$('[data-act="rosters:greenlight"]')), 'Mark the month ready: the main button becomes Check and publish');
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.waitForSelector('#modal [data-act="rosters:publishgo"]');
+  t2 = await s.page.textContent('#modal');
+  check(/aren’t ready yet/.test(t2), 'the check says which teams are not ready yet');
+  check(!Object.values(await s.docsNow()).some(d => d.roster === 'ask'), 'nothing is sent while the month is a draft or ready');
+  await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
+  const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
+  check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
+  check(!(await s.page.$('.ro-month-teams')) && !!(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and a month ahead still offers its own draft');
+  // After publishing, a change waits: Send updates / Keep quiet
+  const published = (d) => { d['rosterPeriods/2031-01'].state = 'published'; d['assignments/dTim'].state = 'published'; d['messages/mTimAsk'] = { kind: 'roster', roster: 'ask', turns: ['dTim'], groupId: '', audience: '', title: 'x', body: 'y', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], readBy: ['p01', 'p14'], deliveredBy: ['p01', 'p14'], createdAt: '2031-01-01 08:00' }; };
+  const takeOff = async (s) => { await s.page.click('.chip[data-id="dTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:remove"]'); for (let i = 0; i < 4 && (await s.page.$('#modal [data-act="rosters:remove"]')); i++) { await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.waitForTimeout(150); } await s.settle(); };
+  await goJan(s); await takeOff(s);
+  check(!!(await s.page.$('.ro-late [data-act="rosters:sendupdates"]')) && (await s.page.textContent('.ro-late')).includes('Tim Jacobs') && !Object.values(await s.docsNow()).some(d => d.roster === 'off'), 'a change after publishing waits, showing exactly who will be told');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle(); docs = await s.docsNow();
+  check(!(await s.page.$('.ro-late')) && !Object.values(docs).some(d => d.roster === 'ask' && d.turns.includes('dTim')), 'Send updates: a message they hadn’t opened is quietly taken back');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle(); docs = await s.docsNow();
+  const offs = Object.values(docs).filter(d => d.roster === 'off');
+  check(offs.length === 1 && offs[0].to.join() === 'p14' && !(await s.page.$('.ro-late')), 'Send updates tells only the people named (they had read it, so they are told they are no longer needed)');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await s.settle(); docs = await s.docsNow();
+  check(!Object.values(docs).some(d => d.roster === 'off') && !(await s.page.$('.ro-late')), 'Keep quiet: nobody is told');
+  await finish(s);
+
+  /* ---------- waiting changes are kept on this device until someone chooses ---------- */
+  // A reload, with the database as it is now (the stand-in starts again from what it is given)
+  const reload = async (s) => {
+    await s.settle(); const now = await s.docsNow();
+    await s.page.addInitScript(d => { Object.keys(window.__fake.docs).forEach(k => delete window.__fake.docs[k]); window.__fake.seed(d); }, now);
+    await s.page.reload(); await s.page.waitForSelector('.app'); await s.settle();
+  };
+  const notes = async (s, kind) => Object.values(await s.docsNow()).filter(d => d.roster === kind);
+  const kept = s => s.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('church_hub_late:')).map(k => localStorage.getItem(k)).join(''));
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await reload(s); await goJan(s);
+  let bar = (await s.page.$('.ro-late')) ? await s.page.textContent('.ro-late') : '';
+  check(/January 2031/.test(bar) && /Tim Jacobs/.test(bar) && !!(await s.page.$('.ro-late [data-act="rosters:sendupdates"]')) && !!(await s.page.$('.ro-late [data-act="rosters:keepquiet"]')), 'after a reload the waiting change is still at the top, with the month, who will be told and both buttons');
+  await s.go('home'); await s.go('rosters'); await s.page.waitForSelector('.ro-late');
+  check(!(await notes(s, 'off')).length, '…and nothing has been sent by itself');
+  check(!/Jacobs/.test(await kept(s)), '…and what is kept on the device holds no names');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await reload(s); await goJan(s);
+  check((await notes(s, 'off')).length === 1 && !(await s.page.$('.ro-late')) && !(await kept(s)), 'Send updates after a reload tells them once, and the list is cleared');
+  await finish(s);
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s); await reload(s); await goJan(s);
+  await s.page.click('.ro-late [data-act="rosters:keepquiet"]'); await reload(s); await goJan(s);
+  check(!(await notes(s, 'off')).length && !(await s.page.$('.ro-late')) && !(await kept(s)), 'Keep quiet after a reload: nobody is told, and the list stays cleared');
+  await finish(s);
+
+  // Someone put on after publishing: never told twice
+  const addOne = async (s) => {
+    await s.page.click('[data-act="rosters:assign"][data-s="svJan"]'); await s.page.waitForSelector('#modal [data-act="rosters:pick"]');
+    const who = await s.page.getAttribute('#modal [data-act="rosters:pick"]', 'data-person');
+    await s.page.click('#modal [data-act="rosters:pick"]'); await s.settle();
+    const d = await s.docsNow(), id = Object.keys(d).find(k => /^assignments\//.test(k) && d[k].serviceId === 'svJan' && d[k].personId === who && k !== 'assignments/dTim').split('/')[1];
+    return { who, id };
+  };
+  const asksFor = async (s, x) => (await notes(s, 'ask')).concat(await notes(s, 'remind')).filter(m => m.turns.includes(x.id)).length;
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); let x = await addOne(s);
+  await reload(s); await goJan(s);
+  check(!!(await s.page.$('.ro-late')) && !(await asksFor(s, x)), 'someone added after publishing waits too, through a reload');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:remind"]');
+  await s.page.waitForTimeout(200);
+  if (await s.page.$('#modal [data-act="rosters:remindnow"]')) await s.page.click('#modal [data-act="rosters:remindnow"]');
+  await s.settle();
+  check(!(await asksFor(s, x)), 'Remind leaves out someone who hasn’t been asked yet');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await reload(s); await goJan(s);
+  check((await asksFor(s, x)) === 1 && !(await s.page.$('.ro-late')), 'Send updates asks them once');
+  await s.page.click('[data-act="rosters:startdraft"]').catch(() => {});
+  await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'ready')); await s.settle(); await goJan(s);
+  await s.page.click('[data-act="rosters:greenlight"]'); await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle();
+  check((await asksFor(s, x)) === 1, 'publishing the month again doesn’t ask them a second time');
+  await finish(s);
+  // Already told by the time they come back (here: a message is there): not listed, not sent again
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); x = await addOne(s);
+  await s.page.evaluate(v => { Store.put('messages', Msg.rosterNote('ask', [v.who], [v.id], Hub.user(), 'x', 'y')); }, x);
+  await reload(s); await goJan(s);
+  check(!(await s.page.$('.ro-late')) && (await asksFor(s, x)) === 1, 'someone who already has the message is not listed again');
+  await finish(s);
+
+  // Signing out warns, and forgets; a shared or public computer keeps nothing
+  s = await session('linda.pillay@example.com', drafts(published));
+  await goJan(s); await takeOff(s);
+  await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'hub:signout'; b.id = 't-out'; document.querySelector('main').appendChild(b); b.click(); });
+  await s.page.waitForSelector('#modal [data-act="hub:signoutyes"]');
+  check(/1 roster change is still waiting/.test(await s.page.textContent('#modal')), 'signing out says a roster change is still waiting');
+  await s.page.click('#modal [data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card h1');
+  check(!(await kept(s)), '…and forgets it');
+  await s.close();
+  s = await session('linda.pillay@example.com', drafts(published));
+  await s.page.evaluate(() => localStorage.setItem('church_hub_shared_computer', '1'));
+  await goJan(s); await takeOff(s);
+  check(/shared or public computer/.test(await s.page.textContent('.ro-late')) && !(await kept(s)), 'on a shared or public computer nothing is kept, and the bar says to choose now');
+  await finish(s);
+
+  /* ---------- taking someone off a role (Gemini’s review) ---------- */
+  const onDoor = d => { published(d); d['skills/kDoorTim'] = { personId: 'p14', positionId: 'door', frequency: 'monthly' };
+    d['services/svFeb'] = { date: '2031-02-02', time: '09:30', name: 'Morning service' }; d['rosterPeriods/2031-02'] = { state: 'draft', teams: {} };
+    d['assignments/dFeb'] = { serviceId: 'svFeb', positionId: 'door', personId: 'p14', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-02' }; };
+  s = await session('linda.pillay@example.com', drafts(onDoor));
+  await s.go('rosters/teams'); await s.page.waitForSelector('.pos-names');
+  const openX = async () => { await s.page.evaluate(() => document.querySelectorAll('.pos-names').forEach(d => { d.open = true; })); await s.page.click('[data-act="rosters:unskill"][data-id="kDoorTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:unskillgo"]'); };
+  await openX();
+  let said = await s.page.textContent('#modal'); docs = await s.docsNow();
+  check(/Take Tim Jacobs off/.test(said) && /1 turn not yet published/.test(said) && /Send updates/.test(said) && !!docs['skills/kDoorTim'] && !!docs['assignments/dFeb'], 'taking someone off a role asks first, and says what happens to their turns');
+  await s.page.click('#modal [data-act="rosters:unskillgo"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['skills/kDoorTim'] && !docs['assignments/dFeb'] && !docs['assignments/dTim'] && !(await notes(s, 'off')).length, 'their draft and published turns for the role go, and nobody is told yet');
+  await goJan(s);
+  check(/Tim Jacobs/.test(await s.page.textContent('.ro-late')), '…the published one waits for Send updates');
+  check((await s.page.$$('.ro-late')).length === 1, '…and a turn nobody was ever sent a message about is not listed as someone who will be told');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  const off = await notes(s, 'off');
+  check(off.length === 1 && off[0].turns.join() === 'dTim', '…and only that one is told about');
+  await finish(s);
+  // Cancelling a service in a month not yet published tells nobody
+  s = await session('linda.pillay@example.com', drafts());
+  await goJan(s);
+  await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  check(!(await s.page.$('#cx-tell')), 'cancelling a service nobody has been told about offers no message');
+  await finish(s);
+
+  // Per-team switch and roster settings
+  s = await session('linda.pillay@example.com', drafts());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.team-who');
+  check((await s.page.textContent('.team-who')).includes('Who rosters this team?'), 'Teams: “Who rosters this team?” on each team');
+  await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.waitForSelector('#rs-late');
+  await s.page.check('#rs-late'); await s.page.click('[data-act="rosters:settingssave"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].allowLeaderPostPublishEdits === true, 'Roster settings: allow leaders to edit after publishing');
+  await finish(s);
+
+  // The volunteer's "I can't make it" sheet
+  s = await session('tim.jacobs@example.com', (() => { const d = drafts(); d['assignments/kTim'].cover = ['p15', 'p20']; d['assignments/kTim'].coverNames = ['Clare Jacobs', 'Kavi G.']; d['assignments/kTim'].state = 'published'; return d; })());
+  await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal input[name=cv-who]');
+  t2 = await s.page.textContent('#modal');
+  check(t2.includes('Just tell my leader') && t2.includes('Ask a person') && t2.includes('Ask the whole team') && !/decline|slot/i.test(t2), 'the sheet offers three choices, in plain words');
+  await s.page.check('#modal input[name=cv-who][value="*"]'); await s.page.fill('#cv-note', 'Away at a wedding'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  const dm = Object.keys(docs).find(k => /^messages\//.test(k) && docs[k].roster === 'declined');
+  check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === '' && docs['serveSwaps/kTim'].toIds.join() === 'p15,p20', 'Ask the whole team: everyone free is asked at once');
+  check(!!dm && !/wedding/.test(docs[dm].body) && !/wedding/.test(JSON.stringify(docs['assignments/kTim'])) && docs['declineNotes/' + dm.split('/')[1]] && /wedding/.test(docs['declineNotes/' + dm.split('/')[1]].text), 'the reason is only in the note for the people who hear, never in the message or on the turn');
+  await finish(s);
+  // …the first to say yes takes the turn
+  s = await session('clare.jacobs@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeyes"][data-id="kTim"]');
+  await s.page.click('[data-act="rosters:takeyes"][data-id="kTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/kTim'].personId === 'p15' && docs['assignments/kTim'].status === 'accepted' && docs['serveSwaps/kTim'].status === 'taken' && docs['serveSwaps/kTim'].toId === 'p15', 'the first yes gets the turn');
+  await finish(s);
+
+  // Printing: drafts stay off paper until someone asks, every time
+  const printOpen = async s => { await s.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'rosters:print'; document.querySelector('main').appendChild(b); b.click(); }); await s.page.waitForSelector('#ro-pr'); };
+  const printFrom = (s, d) => s.page.evaluate(v => { const i = document.getElementById('ro-pstart'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, d);
+  const paper = async s => { await s.page.evaluate(() => { window.print = () => {}; }); await s.page.click('#ro-pgo'); await s.page.waitForTimeout(150); return s.page.evaluate(() => { const b = document.getElementById('print-only'), t = b.textContent; window.dispatchEvent(new Event('afterprint')); return t; }); };
+  s = await session('linda.pillay@example.com', drafts(d => { d['assignments/pSam'] = { serviceId: 'svJan', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: '2031-01' }; }));
+  await s.go('rosters'); await s.page.waitForSelector('#ro-date'); await printOpen(s); await printFrom(s, '2031-01-19');
+  check(!(await s.page.$('#ro-pdr')), 'Print: no “Include drafts” when the dates hold none');
+  await printFrom(s, '2031-01-01'); await s.page.waitForSelector('#ro-pdr');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/print-drafts.png' });
+  let page1 = await paper(s);
+  check(/Sam Peters/.test(page1) && !/Tim Jacobs|DRAFT|draft/.test(page1), '…left alone, a draft name isn’t printed');
+  await printOpen(s); await s.page.click('#ro-pdr .pchip'); page1 = await paper(s);
+  check(/DRAFT/.test(page1) && /Tim Jacobs \(draft\)/.test(page1) && /Sam Peters(?! \(draft)/.test(page1), '…Include drafts: the page says DRAFT and the name is marked');
+  await printOpen(s);
+  check((await s.page.getAttribute('#ro-pdr .pchip', 'aria-pressed')) === 'false', '…and it is off again the next time');
+  await finish(s);
+
+  // A leader with someone in mind who hasn't offered: the roster team is asked; a month nobody has opened says so
+  // A leader whose team has a draft month lands on it, without moving
+  s = await session('tim.jacobs@example.com', drafts());
+  await s.go('rosters/team'); await s.page.waitForSelector('.ro-month');
+  check((await s.page.textContent('.ro-month')).includes('January 2031') && !(await s.page.$('#lm-closed')), 'a leader with a draft month lands on it, not on the next service’s month');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', drafts(d => { delete d['rosterPeriods/2031-01']; }));
+  await s.go('rosters/team'); await s.page.waitForSelector('#lm-closed');
+  check(/hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record: the leader reads that the coordinator hasn’t opened it, and can’t change it');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-closed.png' });
+  await s.page.click('[data-act="rosters:askjoin"]'); await s.page.fill('#aj-who', 'Jason Naidoo'); await s.page.fill('#aj-note', 'He did sound at his last church'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/ask-join.png' });
+  await s.page.click('[data-act="rosters:askjoingo"]'); await s.settle(); docs = await s.docsNow();
+  const wish = Object.values(docs).filter(d => d.roster === 'lead'), hears = docs['settings/church'].rosterTeam;
+  check(wish.length === hears.length && wish.every(m => m.to.length === 1 && hears.includes(m.to[0]) && /Jason Naidoo/.test(m.body) && /last church/.test(m.body)) && !Object.values(docs).some(d => d.personId === 'p10' && d.positionId === 'sound'), 'Ask for someone to join: the roster team hears, and nobody is added');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', docs); await s.go('messages'); await s.page.click('text=Someone for a team');
+  check(/Jason Naidoo/.test(await s.text()), '…and the coordinator reads it in Messages'); await finish(s);
+
+  // A team leader's own roster
+  s = await session('tim.jacobs@example.com', drafts(d => { d['teamPools/tech'].skills = [{ personId: 'p20', positionId: 'sound', frequency: 'monthly', times: [] }]; }));
+  await s.go('rosters'); await s.page.waitForSelector('.ro-month');
+  for (let i = 0; i < 90 && !(await s.page.textContent('.ro-month')).includes('January 2031'); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+  check((await s.page.textContent('.ro-month')).includes('January 2031') && !!(await s.page.$('.lsvc')), 'a team leader opens their team’s roster by month');
+  check(!!(await s.page.$('.lsvc .chip.gap[data-p="sound"]')) && !(await s.page.$('.lsvc .lpos:has-text("Door")')), '…sees only their own team’s roles');
+  await s.page.click('.lsvc .chip.gap[data-p="sound"]'); await s.page.waitForSelector('#modal .cand');
+  check(!!(await s.page.$('#modal .cand .dot')) && !/\+27|@/.test(await s.page.textContent('#modal')), 'who could serve: coloured, with no phone numbers');
+  await s.page.click('#modal .cand .btn[data-act="rosters:lpickgo"]'); await s.settle(); docs = await s.docsNow();
+  const added = Object.keys(docs).find(k => /^assignments\//.test(k) && docs[k].positionId === 'sound' && docs[k].serviceId === 'svJan');
+  check(!!added && docs[added].state === 'draft' && !Object.values(docs).some(d => d.roster === 'ask' && d.turns && d.turns.includes(added.split('/')[1])), 'a leader adds someone: it is a draft, and nobody is asked');
+  await s.page.click('[data-act="rosters:lready"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterPeriods/2031-01'].teams.tech === 'ready' && !!(await s.page.$('[data-act="rosters:lunready"]')), 'Mark my team ready');
+  await finish(s);
+
+  /* ---------- “no longer needed” from someone who didn't send the first message (they can't see it) ---------- */
+  const offTo = async (s, pid, id) => { const l = await notes(s, 'off'); return l.length === 1 && l[0].to.join() === pid && l[0].turns.join() === id; };
+  const asked = (d, more) => { published(d); Object.assign(d['messages/mTimAsk'], more); };
+  for (const [more, what] of [[{}, 'they had opened it'], [{ readBy: ['p01'] }, 'not opened yet, and not theirs to take back']]) {
+    s = await session('sipho.dlamini@example.com', drafts(d => asked(d, more)));
+    await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+    check(await offTo(s, 'p14', 'dTim'), 'a Roster coordinator takes someone off whom another person asked: they are told (' + what + ')');
+    await finish(s);
+  }
+  s = await session('sipho.dlamini@example.com', drafts(d => { published(d); d['messages/mTimRem'] = Object.assign({}, d['messages/mTimAsk'], { roster: 'remind', fromId: 'p05', fromName: 'Sipho Dlamini', readBy: ['p05'], deliveredBy: ['p05'] }); }));
+  await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(await offTo(s, 'p14', 'dTim') && !(await notes(s, 'remind')).length, '…also when their own reminder is taken back, as the first message is still there');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts(d => { published(d); Object.assign(d['messages/mTimAsk'], { fromId: 'p05', fromName: 'Sipho Dlamini', readBy: ['p05'], deliveredBy: ['p05'] }); }));
+  await goJan(s); await takeOff(s); await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(!(await notes(s, 'off')).length && !(await notes(s, 'ask')).length, '…their own unopened message is still quietly taken back');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', drafts());
+  await goJan(s); await takeOff(s);
+  check(!(await s.docsNow())['assignments/dTim'] && !(await s.page.$('.ro-late')) && !(await notes(s, 'off')).length, '…and nobody is ever told about a draft');
+  await finish(s);
+  // A team leader, after publishing: the turn is gone from the database before they choose Send updates
+  const leads = d => { published(d); d['rosterConfig/main'].allowLeaderPostPublishEdits = true; d['teamPools/tech'].skills = [{ id: 'kp20', personId: 'p20', positionId: 'sound', frequency: 'monthly' }];
+    d['assignments/dKavi'] = { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'accepted', state: 'published', teamId: 'tech', periodId: '2031-01' };
+    d['messages/mKaviAsk'] = Object.assign({}, d['messages/mTimAsk'], { turns: ['dKavi'], to: ['p20'], readBy: ['p01', 'p20'], deliveredBy: ['p01', 'p20'] }); };
+  const myTeam = async s => { await s.go('rosters'); await s.page.waitForSelector('.ro-month'); for (let i = 0; i < 90 && !/January 2031/.test(await s.page.textContent('.ro-month')); i++) { await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); } };
+  s = await session('tim.jacobs@example.com', drafts(leads)); await myTeam(s);
+  await s.page.click('.chip[data-id="dKavi"]'); await s.page.click('#modal [data-act="rosters:lremove"]'); await s.settle(); docs = await s.docsNow();
+  check(!docs['assignments/dKavi'] && docs['goneStaff/assignments~dKavi'].personId === 'p20' && !(await notes(s, 'off')).length, 'a team leader takes someone off after publishing: the turn goes, and nobody is told yet');
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check(await offTo(s, 'p20', 'dKavi') && !(await s.page.$('.ro-late')), '…and Send updates tells that person, and only them');
+  await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="sound"]'); await s.page.click('#modal .cand .btn[data-act="rosters:lpickgo"]'); await s.settle();
+  await s.page.click('.ro-late [data-act="rosters:sendupdates"]'); await s.settle();
+  check((await notes(s, 'ask')).some(m => m.fromId === 'p14' && m.to.join() === 'p20'), '…and someone they add is asked');
+  await finish(s);
+
+  /* ---------- why someone can't make it: the roster team, never a Pastor ---------- */
+  const reason = d => { d['messages/mNo'] = { kind: 'roster', roster: 'declined', turns: ['kTim'], groupId: '', audience: '', title: '', body: 'Can’t serve', fromId: 'p14', fromName: 'Tim Jacobs', to: ['p01', 'p05'], readBy: ['p14'], deliveredBy: ['p14'], createdAt: '2031-01-01 08:00' };
+    d['declineNotes/mNo'] = { fromId: 'p14', to: ['p01', 'p05'], text: 'In hospital', createdAt: '2031-01-01 08:00' }; };
+  for (const [email, sees, who] of [['thandi.mokoena@example.com', false, 'a Pastor'], ['sipho.dlamini@example.com', true, 'a Roster coordinator']]) {
+    s = await session(email, drafts(reason)); await s.page.waitForTimeout(300);
+    check((await s.page.evaluate(() => Store.list('declineNotes').length === 1)) === sees, who + (sees ? ' gets the reason' : ' never receives the reason'));
+    await finish(s);
+  }
+
+  /* ---------- Children's ministry: other teams' drafts only when asked; the amber “is on a draft for…” warning ---------- */
+  // Grace (Children's ministry) leads Children. Tim (p14) is on a Welcome draft at 9:30, Kavi (p20) on a Welcome draft at 8:00 the same day.
+  const kidsLead = d => {
+    d['teams/kids'] = Object.assign({}, d['teams/kids'], { leaderIds: ['p04'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { tech: 'p14', kids: 'p04' } };
+    d['services/svJanE'] = { date: '2031-01-05', time: '08:00', name: 'Early service' };
+    d['assignments/dKavi2'] = { serviceId: 'svJanE', positionId: 'door', personId: 'p20', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' };
+    d['teamPools/kids'] = { people: [{ id: 'p14', n: 'Tim J.' }, { id: 'p20', n: 'Kavi G.' }, { id: 'p21', n: 'Free F.' }], away: [], groups: [],
+      skills: ['p14', 'p20', 'p21'].map(id => ({ id: 'k' + id, personId: id, positionId: 'ss', frequency: 'weekly', times: [] })) };
+  };
+  s = await session('grace.ndlovu@example.com', drafts(kidsLead)); await myTeam(s);
+  check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', 'Children’s ministry: other teams’ drafts are hidden when Rosters opens, and the switch is off');
+  const sw = await s.page.$eval('#ro-others', e => ({ t: e.textContent, title: e.title, svg: !!e.querySelector('svg'), more: /More|▾/.test(e.textContent) }));
+  check(/Show other teams’ drafts/.test(sw.t) && sw.svg && !sw.more && /hidden to keep this page tidy/.test(sw.title), '…a switch with an icon and a tooltip, not a “More” menu');
+  await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .cand');   // the 9:30 service
+  let cand = n => s.page.$$eval('#modal .cand', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, cls: e.className, tag: !!e.querySelector('.tag.warn'), add: !!e.querySelector('[data-act="rosters:lpickgo"]') }))[0], n);
+  let tim = await cand('Tim J.'), kavi = await cand('Kavi G.'), free = await cand('Free F.');
+  check(tim && /amber/.test(tim.cls) && /is on a draft for Welcome/.test(tim.t) && !/is on a draft for Welcome ·/.test(tim.t) && tim.tag && tim.add && !/serving/.test(tim.t), 'with the drafts hidden, someone on another team’s draft at this service is still amber: “is on a draft for Welcome”, never “serving”, and can still be added');
+  check(kavi && /amber/.test(kavi.cls) && /is on a draft for Welcome · 08:00/.test(kavi.t) && kavi.add && free && /green/.test(free.cls) && !/draft/.test(free.t), '…and one on a draft at another service the same day says which (08:00); someone free is green');
+  await s.page.click('#modal [data-act="hub:close"]');
+  await s.page.click('#ro-others'); await s.settle();
+  check((await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'true' && /Tim J\. · Welcome/.test(await s.page.textContent('.lsvc:has-text("Morning service") .lother')) && /Kavi G\. · Welcome/.test(await s.page.textContent('.lsvc:has-text("Early service") .lother')), 'Show other teams’ drafts: they appear, marked as drafts');
+  await s.go('home'); await s.page.waitForSelector('main h1'); await myTeam(s);
+  check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', '…and it is off again the next time the page opens');
+  await s.page.click('[data-act="rosters:lfill"]'); await s.page.waitForSelector('.lsvc .chip.auto');
+  const marks = await s.page.$$eval('.lsvc .chip.auto.drafted', els => els.map(e => e.textContent));
+  check(marks.length > 0 && marks.every(t => /is on a draft for Welcome/.test(t) && !/serving/.test(t)), 'Fill the gaps: a suggestion for someone already on another team’s draft that day carries the same mark (' + marks.length + ')');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/kids-drafts.png' });
+  await finish(s);
+
+  // The office’s Add someone window agrees: amber with the same words, still pickable; a real turn at the same service still blocks
+  const officeSkills = d => { kidsLead(d); d['assignments/pSam'] = { serviceId: 'svJan', positionId: 'door', personId: 'p19', status: 'accepted', state: 'published', teamId: 'welcome', periodId: '2031-01' };
+    ['p14', 'p20', 'p19'].forEach(id => { d['skills/kO' + id] = { personId: id, positionId: 'ss', frequency: 'weekly' }; }); };
+  s = await session('linda.pillay@example.com', drafts(officeSkills)); await goJan(s);
+  await s.page.click('.chip.gap[data-act="rosters:assign"][data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .list .item');
+  const row = n => s.page.$$eval('#modal .list .item', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, off: e.disabled, warn: !!e.querySelector('.tag.warn') }))[0], n);
+  const oTim = await row('Tim Jacobs'), oKavi = await row('Kavi Govender'), oSam = await row('Sam Peters');
+  check(oTim && !oTim.off && oTim.warn && /is on a draft for Welcome/.test(oTim.t) && !/serving/.test(oTim.t) && oKavi && !oKavi.off && /is on a draft for Welcome · 08:00/.test(oKavi.t), 'the office’s Add someone: someone on another team’s draft is a warning, not a block – the same words as a leader’s list');
+  check(oSam && oSam.off && /Already serving that day/.test(oSam.t), '…and someone with a real turn at that service is still not offered');
+  if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/office-add.png' });
+  await finish(s);
+
+  // The month shown is published and is this month: the button offers the first later month with no record, never this month
+  const pad = n => String(n).padStart(2, '0'), nowD = new Date(), todayIso = nowD.getFullYear() + '-' + pad(nowD.getMonth() + 1) + '-' + pad(nowD.getDate());
+  const ymAhead = k => { const x = new Date(nowD.getFullYear(), nowD.getMonth() + k, 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1); };
+  const thisOnly = d => { Object.keys(d).filter(k => /^(services|assignments|rosterPeriods)\//.test(k)).forEach(k => delete d[k]); d['services/svNow'] = { date: todayIso, time: '06:00', name: 'Early service' }; };
+  const startFor = async (more) => { const x = await session('linda.pillay@example.com', drafts(d => { thisOnly(d); if (more) more(d); })); await x.go('rosters'); await x.page.waitForSelector('.ro-month'); const m = await x.page.getAttribute('.ro-month [data-act="rosters:startdraft"]', 'data-m'); await finish(x); return m; };
+  check((await startFor()) === ymAhead(1), 'this month is published: Start a draft is offered for next month, never this month');
+  check((await startFor(d => { d['rosterPeriods/' + ymAhead(1)] = { state: 'draft', teams: {} }; })) === ymAhead(2), '…and skips a month that already has a record');
+
+  /* ---------- "Ask the next free person" (catch-up plan step 2: the screens; the rules and logic are step 1) ---------- */
+  console.log('Ask the next free person:');
+  const chainSeed = (more) => {
+    const d = seedDocs();
+    Object.keys(d).filter(k => k.startsWith('assignments/') || k.startsWith('serveSwaps/')).forEach(k => { delete d[k]; });
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-03': { state: 'published', teams: {} }, 'services/svNx': { date: '2031-03-02', time: '09:30', name: 'Morning service' },
+      'assignments/tTim': { serviceId: 'svNx', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: '2031-03', cover: ['p19', 'p20', 'p10'], coverNames: ['Sam Peters', 'Kavi Govender', 'Jason Naidoo'] } });
+    d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders' }); d['rosterConfig/leaders'] = { by: { welcome: 'p15' } }; d['teamPools/welcome'] = { people: [], skills: [], away: [], groups: [] };
+    if (more) more(d); return d;
+  };
+  // The team setting: the office and the Pastors see it; a volunteer doesn't; choosing writes it on the team
+  s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  let chips = await s.page.$$eval('.team-panel[data-sort="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
+  check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask the whole team', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
+  await s.page.click('.team-panel[data-sort="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
+  let docs2 = await s.docsNow();
+  check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.team-panel[data-sort="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when.png' }); }
+  await finish(s);
+  s = await session('tim.jacobs@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForTimeout(150);
+  check(!(await s.page.$('.team-when')) && !(await s.page.evaluate(() => Hub.can('rosters.onDecline', 'welcome'))), 'a volunteer doesn’t see the setting, and Hub.can says no');
+  await finish(s);
+  const nextSeed = more => chainSeed(d => { d['teams/welcome'].onDecline = 'next'; if (more) more(d); });
+
+  // A volunteer who can't come: the turn first, then the ask, then the message – the reason only to the people who hear about it
+  s = await session('tim.jacobs@example.com', nextSeed()); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  const dlg = await s.page.textContent('#modal');
+  check(/ask the next free person to take your place, one at a time/.test(dlg) && !/Ask a person|whole team|decline/i.test(dlg) && (await s.page.$$('#modal .btn.primary')).length === 1, 'Can’t make it?: nothing to choose, one main button, no “decline” – “We’ll ask the next free person…”');
+  await s.page.fill('#cv-note', 'Away with the flu'); await s.page.click('#modal [data-act="rosters:asknext"]'); await s.settle();
+  docs = await s.docsNow();
+  const chainAsk = docs['serveSwaps/tTim'], msgs1 = Object.values(docs).filter(d => d.kind === 'roster');
+  check(docs['assignments/tTim'].status === 'declined' && chainAsk && chainAsk.mode === 'next' && chainAsk.status === 'asked' && chainAsk.toId === 'p19' && chainAsk.asked.join() === 'p19' && chainAsk.chain.join() === 'p19,p20,p10' && chainAsk.teamId === 'welcome' && chainAsk.untilMs > Date.now(), 'the turn is saved as declined, then the ask starts with the first free person (Sam)');
+  const cover1 = msgs1.filter(m => m.roster === 'cover'), told = msgs1.filter(m => m.roster === 'declined');
+  check(cover1.length === 1 && cover1[0].to.join() === 'p19' && /Can you take Tim Jacobs’s place\?/.test(cover1[0].title) && told.length === 1 && told[0].to.includes('p15') && told[0].to.includes('p01') && /Sam Peters/.test(told[0].body), 'Sam gets “Can you take Tim Jacobs’s place?”; the leader and the office are told who was asked');
+  check(!JSON.stringify(docs['assignments/tTim']).includes('flu') && !JSON.stringify(chainAsk).includes('flu') && !JSON.stringify(cover1).includes('flu') && Object.values(docs).some(d => d.text === 'Away with the flu'), 'the reason is only with the people who hear about it (never on the turn, the ask or the message to Sam)');
+  await s.go('me/serve'); await s.page.waitForSelector('.turn-more');
+  const mine = await s.page.textContent('.turn-more');
+  check(/Sam Peters has until .* to answer/.test(mine) && !!(await s.page.$('[data-act="rosters:chainstop"][data-id="tTim"]')), 'Tim sees who has until when to answer, and a way back (“I can come after all”)');
+  await finish(s);
+  const afterTim = docs;
+
+  // The first person (Sam) says no: the second (Kavi) is asked – by Sam's app, with the card on Me and in Messages
+  s = await session('sam.peters@example.com', afterTim); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeno"][data-id="tTim"]');
+  check(/Tim Jacobs asks if you can take their place/.test(await s.page.textContent('.swap-card')), 'Sam sees the card on Me');
+  await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].toId === 'p20' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20' && docs['serveSwaps/tTim'].status === 'asked' && Object.values(docs).some(m => m.roster === 'cover' && m.fromId === 'p19' && m.to.join() === 'p20'), 'Sam says no: the ask moves to Kavi, with the message from Sam');
+  check(!Object.values(docs).some(m => m.roster === 'cover' && m.to.join() === 'p14' && m.fromId === 'p19'), '…and Tim isn’t told about each no');
+  await finish(s);
+
+  // Kavi gets the card in Messages too (the message comes from Sam, not from Tim), says no there: the third (Jason) is asked
+  s = await session('kavi.govender@example.com', docs); await s.go('messages'); await s.page.waitForSelector('.swap-card');
+  check(/Can you take Tim Jacobs’s place\?/.test(await s.page.textContent('main')) && !!(await s.page.$('.msg [data-act="rosters:takeno"], article [data-act="rosters:takeno"]')), 'Kavi sees the card in Messages although the message came from Sam');
+  await s.page.click('article [data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].toId === 'p10' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20,p10', 'Kavi says no: the third person (Jason) is asked');
+  await finish(s);
+
+  // The third says no: nobody is asked again; a place is needed, and the leader and the office are told
+  s = await session('jason.naidoo@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:takeno"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
+  const need = Object.values(docs).filter(m => m.roster === 'needed');
+  check(docs['serveSwaps/tTim'].status === 'needed' && docs['serveSwaps/tTim'].toId === '' && need.length === 1 && need[0].to.includes('p15') && need[0].to.includes('p01') && !need[0].to.includes('p14'), 'the third says no: the ask ends as needed and the leader and the office are told (“a place is needed”)');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', docs); await s.go('messages'); await s.page.waitForSelector('article');
+  check(/A place is needed/.test(await s.page.textContent('main')) && /Nobody could take Tim Jacobs’s place/.test(await s.page.textContent('main')), 'the leader (Clare) reads “A place is needed” in Messages');
+  await finish(s);
+  const goMar = async (x) => { await x.go('rosters'); await x.page.waitForSelector('#ro-date'); await x.page.evaluate(() => { const i = document.getElementById('ro-date'); i.value = '2031-03-02'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await x.settle(); };
+  s = await session('linda.pillay@example.com', docs); await goMar(s); await s.page.waitForSelector('[data-act="rosters:slot"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:slot"][data-id="tTim"]'); await s.page.waitForSelector('#modal .chain-view');
+  const view = await s.page.textContent('#modal .chain-view');
+  check(/Asked: Sam Peters, Kavi Govender, Jason Naidoo/.test(view) && /A place is needed/.test(view) && !(await s.page.$('#modal [data-act="rosters:chainstop"]')), 'the office sees, on the turn, who was asked in order and that a place is needed');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/chain-needed.png' }); }
+  await finish(s);
+
+  // Who is being asked now and by when; and "they can come after all" stops it (the turn is theirs again, then the ask is stopped)
+  s = await session('linda.pillay@example.com', afterTim); await goMar(s); await s.page.waitForSelector('[data-act="rosters:slot"][data-id="tTim"]');
+  await s.page.click('[data-act="rosters:slot"][data-id="tTim"]'); await s.page.waitForSelector('#modal .chain-view');
+  check(/Sam Peters has until .* to answer/.test(await s.page.textContent('#modal .chain-view')) && !!(await s.page.$('#modal [data-act="rosters:chainstop"]')), 'the office sees who is being asked now and by when, and “They can come after all”');
+  await s.page.click('#modal [data-act="rosters:chainstop"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/tTim'].status === 'accepted' && docs['serveSwaps/tTim'].status === 'stopped', '“They can come after all”: the turn is accepted again, then the ask is stopped');
+  await finish(s);
+
+  // Nobody answered in time: the app of the person who can't come moves it on, as a no does
+  const late = Object.assign({}, afterTim, { 'serveSwaps/tTim': Object.assign({}, afterTim['serveSwaps/tTim'], { untilMs: Date.now() - 60000 }) });
+  s = await session('tim.jacobs@example.com', late); await s.go('me/serve'); await s.page.waitForFunction(() => { const w = Store.get('serveSwaps', 'tTim'); return w && w.toId === 'p20'; }, null, { timeout: 8000 }); await s.settle();
+  docs = await s.docsNow();
+  check(docs['serveSwaps/tTim'].asked.join() === 'p19,p20' && docs['serveSwaps/tTim'].untilMs > Date.now(), 'nobody answered in time: Tim’s open app moves it on to Kavi');
+  await finish(s);
+
+  // On a phone (390px wide): the window and the turn's list fit, Send is in view, and the team setting wraps instead of overflowing
+  const PHONE = 'Mozilla/5.0 (Linux; Android 14) Mobile';
+  s = await session('tim.jacobs@example.com', nextSeed(), { ua: PHONE }); await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]');
+  await s.page.click('[data-act="rosters:reply"][data-id="tTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:asknext"]');
+  const fit = await s.page.evaluate(() => { const m = document.querySelector('#modal'), b = document.querySelector('#modal [data-act="rosters:asknext"]').getBoundingClientRect(); return { w: innerWidth, over: document.documentElement.scrollWidth > innerWidth, in: b.bottom <= innerHeight && b.right <= innerWidth && b.left >= 0, small: m.scrollHeight <= innerHeight }; });
+  check(fit.w === 390 && !fit.over && fit.in && fit.small, 'phone width (390px): Can’t make it? fits and Send is in view');
+  if (process.env.SHOTS) { await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/cant-make-it-phone.png' }); }
+  await finish(s);
+  s = await session('linda.pillay@example.com', nextSeed(), { ua: PHONE }); await s.go('rosters/teams'); await s.page.waitForSelector('.team-when');
+  const fit2 = await s.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, chips: [...document.querySelectorAll('.team-panel[data-sort="welcome"] .team-when .pchip')].every(c => c.getBoundingClientRect().right <= innerWidth) }));
+  check(!fit2.over && fit2.chips, '…and the team setting fits too');
+  if (process.env.SHOTS) { await s.page.locator('.team-panel[data-sort="welcome"] .team-when').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(500); await s.page.screenshot({ path: process.env.SHOTS + '/team-when-phone.png' }); }
+  await finish(s);
+  /* ---------- roster reminders (catch-up plan step 5; js/remind.js): each person's own app, into their own Messages ---------- */
+  console.log('Roster reminders:');
+  const Remind = require('../../js/remind.js');
+  const dayN = n => new Date(Date.now() + 120 * 60000 + n * 864e5).toISOString().slice(0, 10);   // the church's clock
+  let pick = null;   // a service soon enough that a reminder is due now, whatever the day and time the test runs
+  for (let n = 1; n <= 8 && !pick; n++) {
+    const svc = { id: 'svRm', date: dayN(n), time: '18:00' }, k = Remind.due({ id: 'rmTim', serviceId: 'svRm', personId: 'p14', status: 'pending', state: 'published' }, { svc, cfg: { remindOn: true } }, Date.now(), []);
+    if (k) pick = { svc, k };
+  }
+  const remindSeed = on => {
+    const d = seedDocs(); Object.keys(d).filter(k => k.startsWith('assignments/')).forEach(k => { d[k].state = 'published'; });
+    d['rosterConfig/main'] = { draftsOn: true, remindOn: on }; d['services/svRm'] = { date: pick.svc.date, time: '18:00', name: 'Evening service' };
+    d['assignments/rmTim'] = { serviceId: 'svRm', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: pick.svc.date.slice(0, 7) };
+    return d;
+  };
+  s = await session('tim.jacobs@example.com', remindSeed(false));
+  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'reminders off (as every church starts): nothing is written');
+  await s.settle(); docs = await s.docsNow();
+  check(!Object.keys(docs).some(k => k.startsWith('messages/rr_')) && !docs['remindTo/p14'], '…not a message, not a copy for the robot');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', remindSeed(true));
+  const wrote = await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  const rmId = 'messages/rr_' + pick.k + '_rmTim_p14';
+  check(wrote >= 1 && !!docs[rmId] && docs[rmId].to.join() === 'p14' && docs[rmId].fromId === 'p14' && docs[rmId].kind === 'roster', 'reminders on: their own reminder, from them to their own Messages');
+  check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email && docs['remindTo/p14'].mobile === '' && docs['remindTo/p14'].lang === 'en', '…and the robot’s copy of their email address, never their number');
+  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'never twice');
+  await s.page.evaluate(() => Store.setRemindPrefs('p14', { email: false })); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].email === false && !docs['remindTo/p14'], 'email switched off: the robot’s copy goes');
+  await s.page.evaluate(() => Store.setRemindPrefs('p14', { sms: true })); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'me' && docs['remindPrefs/p14'].smsBy === 'p14' && !!docs['remindPrefs/p14'].smsAt && !docs['remindTo/p14'],
+    'agreed to SMS on their own page, kept with the date – but with an email address on People, the robot still gets no number');
+  await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-03', reason: 'Away: a wedding' })); await s.settle(); docs = await s.docsNow();
+  check(JSON.stringify(docs['remindPrefs/p14'].away) === JSON.stringify(['2031-06-01~2031-06-03']), 'their days away are kept with their choices as dates only – never the reason');
+  await finish(s);
+  s = await session('linda.pillay@example.com', remindSeed(true));
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  const copies = Object.keys(docs).filter(k => k.startsWith('remindTo/'));
+  check(copies.includes('remindTo/p14') && copies.every(k => !docs[k].mobile && docs[k].email === docs['people/' + k.slice(9)].email),
+    'the roster team’s app keeps the robot’s copies for everyone serving soon: exactly the email on People');
+  await finish(s);
+};

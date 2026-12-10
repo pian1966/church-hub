@@ -23,10 +23,10 @@ var Help = (function () {
   'use strict';
   var TX = function (x) { return x; };   // marks a text that is translated where it is shown (tests/i18n.test.js looks for these)
   /** The help pages (docs/help/<file>.md) and the short name each is shown under. */
-  var PAGES = [['getting-started', TX('Getting started'), ''], ['me', TX('Me'), 'me'], ['rosters', TX('Rosters'), 'rosters'], ['leave', TX('Leave'), 'leave'], ['care-groups', TX('Care Groups'), 'care'],
-    ['midweek-groups', TX('Midweek Groups'), 'life'], ['leadership', TX('Leadership'), 'leaders'], ['archive', TX('Archives'), 'archive'], ['library', TX('Library'), 'library'], ['messages', TX('Messages'), 'messages'],
-    ['people', TX('People'), 'people'], ['events', TX('Events'), 'events'], ['community-board', TX('Community board'), 'board'], ['marketplace', TX('Marketplace'), 'market'],
-    ['subscription', TX('Subscription'), 'support'], ['privacy', TX('Privacy'), 'privacy'], ['settings', TX('Settings'), 'settings'], ['translations', TX('Translations'), 'words']];
+  var PAGES = [['getting-started', TX('Finding your way around'), ''], ['me', TX('Me'), 'me'], ['serve', TX('Serve'), 'serve'], ['rosters', TX('Rosters'), 'rosters'], ['leave', TX('Leave'), 'leave'], ['care-groups', TX('Care Groups'), 'care'],
+    ['midweek-groups', TX('Midweek Groups'), 'life'], ['leadership', TX('Leadership'), 'leaders'], ['archive', TX('Archives'), 'archive'], ['library', TX('Library'), 'library'], ['petty-cash', TX('Petty cash'), 'petty'], ['messages', TX('Messages'), 'messages'],
+    ['people', TX('People'), 'people'], ['events', TX('Events'), 'events'], ['bible-reading', TX('Bible reading'), 'reading'], ['community-board', TX('Community board'), 'board'], ['marketplace', TX('Marketplace'), 'market'],
+    ['subscription', TX('Subscription'), 'support'], ['privacy', TX('Privacy'), 'privacy'], ['settings', TX('Settings'), 'settings'], ['translations', TX('Translations'), 'words'], ['usage', TX('Usage'), 'usage'], ['undo', TX('Undo and Version history'), '']];
   /** The screen an answer takes a person to (the id of a part of the app): the answer's own "Go:" line, else the one its page is about. */
   function goOf(e) { var p = PAGES.filter(function (x) { return x[0] === e.page; })[0]; return e.go || (p && p[2]) || ''; }
 

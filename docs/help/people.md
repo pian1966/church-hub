@@ -16,16 +16,40 @@ For: Administrators, Pastors
 Also asked: New member. Add a newcomer. Add a child.
 
 Tap **Add person**. Fill in the shaded boxes (first and last name, category, marital status – or **Not known** – and their
-household, or **+ New household…** if they live on their own). Choose whether they're an adult or a **Child (under 18)** in
+household, or **They live on their own (new household)** if they live on their own). Choose whether they're an adult or a **Child (under 18)** in
 the household. Only add what the church needs, and ask for their consent when you add them. Church & Trellis warns you as you
 type if a similar person is already there.
+If an adult's email address or mobile number isn't known, tap **Not known** beside the box (on the same line as its name); tap **Add it** later to type it in.
 
 ## How do I change someone's details?
 For: Administrators, Pastors
 
 Open the person and tap **Edit details**. Save when you're done. Boxes that don't apply are greyed out with the reason –
 for example **Wedding anniversary** when the marital status is Single, Engaged, Partner or Divorced. Whatever was saved in a
-greyed-out box is kept.
+greyed-out box is kept. **Edit details** is the first button in the row under the person's name.
+
+## How do I add a latitude and longitude to someone's address?
+For: Administrators, Pastors
+Also asked: GPS. Coordinates. Latitude. Longitude. Plus Code. Pin. What are latitude and longitude. No street address. Township, informal settlement, farm or rural address. Map link. Google Maps. Apple Maps. iPhone. Go straight to someone's home. Minus sign. South Africa is negative.
+
+Open the person, tap **Edit details**, and type or paste the two numbers into **Latitude and longitude** under **Home address** (for example
+-29.4833, 30.2333). To find them in Google Maps, press and hold the spot and tap the numbers shown to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap **Copy Coordinates**. Tap the little **i** beside **Latitude and longitude** for a short explanation. They are especially useful in townships, informal settlements and rural or farming areas, where there may be no street name or house number: they take a visitor, a carer or a driver straight to the door or gate. Save. On the person's page the numbers show under their address with a **Google Maps** and an **Apple Maps** link, and anyone who can see the address can tap one to open that exact spot.
+
+Church & Trellis checks the numbers when you save. It needs two decimal numbers (not degrees and minutes), latitude between -90 and 90 and longitude between -180 and 180. It also checks them against the person's country: **south of the equator the first number has a minus sign, and west of Greenwich the second one does**. In South Africa, for example, the first number starts with a minus (-29.4833) and the second does not (30.2333). If the spot isn't in the person's country, Church & Trellis says so and, when a missing minus sign or two numbers the wrong way round would put it there, suggests the fix. Tap **Save** again to keep what you typed.
+
+## What if a husband and wife (or partners) have different addresses?
+For: Administrators, Pastors
+Also asked: Spouses at different addresses. Change my wife's address too. Partners at different addresses. Keep two addresses. Couple lives apart.
+
+Married couples and partners normally share one home address. When you change someone's address in **Edit details** and
+**Save**, and their spouse or partner has a different address (or none), Church & Trellis asks **Change … address too?**
+Tap **Yes, change … address** to give them the same address, or **No, leave it** to keep them different this time. Tap
+**Keep both addresses** when the two should always have their own (for example one is in a care home): Church & Trellis
+never asks about that couple again. The **Latitude and longitude** go across with the address. If both of them have them and the two spots
+are more than 100 metres apart, the couple is listed too. Nothing changes unless you say yes. Under **People** → **Households**, **Couples with
+different addresses** lists every couple whose addresses don't match, and your to-do list on People counts them. On that list, only
+the part that differs (the street, the town or the postcode, for example) is shown in **bold**, so you can see at a glance what to fix.
+The **Church health tests** card on your Home counts these couples too, and tapping that line opens the same list.
 
 ## Where do I record a married woman's maiden name?
 For: Administrators, Pastors
@@ -33,7 +57,7 @@ Also asked: Née. Surname before marriage. Previous surname. Find someone by her
 
 **Edit details** → **Maiden name**. The box appears once Gender is Female (or not recorded) and Marital status is Married,
 Separated, Divorced or Widowed. It shows on her page under **Contact and details**, People's search box finds her by it, and
-Advanced search has it under Personal. Brought across from Elvanto's **Maiden Name** column too. Like the middle name, only
+Advanced search has it under Personal. Brought across from your old system's maiden name column too. Like the middle name, only
 Administrators, Pastors and she herself see it.
 
 ## How do I add a note about someone for the church office?
@@ -42,7 +66,7 @@ Also asked: Admin note. Office note. Note on a person's record.
 
 On the person's page, **Church office notes** is near the top, beside their details: type in **Add a note** and tap
 **Save note**. Each note shows who wrote it and when, and can be deleted. Administrators and Pastors see these notes (notes
-brought across from Elvanto land here too); pastoral matters go in **Pastoral notes**, which only Pastors see.
+brought across from your old system land here too); pastoral matters go in **Pastoral notes**, which only Pastors see.
 
 ## How do I link a spouse or partner?
 For: Administrators, Pastors
@@ -51,7 +75,7 @@ Also asked: Add a husband or wife. Couple who live apart. Wrong person shown as 
 Usually there's nothing to do: Church & Trellis works couples out from each household (two adults, both **Married** or both
 **Partner**) and asks you to confirm them (**Yes, married to each other** on their page, or **Households → Couples to
 confirm**). To choose by hand – a couple who live apart, or when the household leaves Church & Trellis guessing – open either
-person → **Edit details** → **Spouse or partner**, choose the other person and **Save**: both records are linked, and their
+person → **Edit details** → **Spouse or partner**, choose the other person (or tap a name under **Suggested:** – people in the same household, or with the same surname) and **Save**: both records are linked, and their
 pages show each other as Spouse (or Partner). Choose **Going by their household** to undo it. The box is greyed out when the
 marital status is Single, Engaged, Divorced or Widowed (for someone who has died, use **Late spouse**).
 
@@ -62,7 +86,7 @@ Also asked: Sign-in code. Member without email. PIN. Forgot PIN. Church number. 
 Open the person → under **App access**, tap **Give a sign-in code** → **Make the code**. Church & Trellis shows a QR code and an
 8-character code: **Send by WhatsApp** (to their mobile), **Print** a slip, or show them the screen. It works once, for 14 days;
 once you close the window it can't be shown again – give a new one if it's lost (the old one stops working). With the code
-the person chooses a 6-digit PIN, then signs in on any phone with their cellphone number (or a church number, if they have
+the person chooses an 8-digit PIN (PINs chosen before 2 December 2026 have 6 digits and still work), then signs in on any phone with their cellphone number (or a church number, if they have
 no number of their own) and PIN. You don't need to keep a record of numbers or PINs: nobody can see a PIN, and the church
 number is under **Cellphone sign-in**. A **forgotten PIN** or a **new number**: give a new code – it switches off the old PIN.
 Codes only ever give **Member** access, and only to an adult whose App access is Member. **Cellphone sign-in** shows how they
@@ -94,8 +118,10 @@ opens with the message ready, greeting them by name; tap Send there. People with
 
 The link opens a welcome on the sign-in screen and, on an Android phone, **Get the app for Android**; on an iPhone it says
 how to **Add to Home Screen**. **People → Invitations** lists who was invited but hasn't signed in yet (with **Remind** and
-**Remind all**) and who has started; Home reminds you a week after an invitation. Advanced search can also find
-**Using Church & Trellis**: Signed in, Invited – not signed in yet, or Not invited yet.
+**Remind all**) and who has started; Home reminds you a week after an invitation. Advanced search has a **Usage** group
+(Administrators and Pastors): **Using Church & Trellis** (Signed in, Invited – not signed in yet, or Not invited yet),
+**Has been invited**, **Date invited** and **First signed in**, **How much they use it** (Not on the app
+yet … Power user), **Slipping away** and **Last opened the app**.
 
 ## How do I add a child's parents, guardians, and who may collect them?
 For: Administrators, Pastors, Children's ministry

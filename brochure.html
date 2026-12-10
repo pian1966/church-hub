@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Church & Trellis brochures: ?for=members (our congregation) or ?for=churches (other churches). Opened from About (admins).
-     KEEP UP TO DATE: when a release adds a feature (the middle number in js/version.js goes up), read both brochures, add or
-     change what members or other churches would notice, then set reviewed-for below to that version's first two numbers.
+<!-- Church & Trellis brochures: ?for=members (our congregation), ?for=churches (other churches) or ?for=tech (administrators and the technically curious). Opened from About (admins).
+     KEEP UP TO DATE: when a release adds a feature (the middle number in js/version.js goes up), read all three brochures, add or
+     change what members, other churches or administrators would notice, then set reviewed-for below to that version's first two numbers.
      node tests/versions.test.js fails until you do. Keep each panel to what fits on its A4 third (check Print preview).
      The church can change the wording, hide blocks, and choose the colour and font in Church & Trellis (About → Brochures → Edit;
      js/brochure-kit.js, js/mod-about.js). Their edits are matched by place AND the original wording, so changing a line here makes
      their edit of that line stop applying (Church & Trellis then lists it for them). Shown inside Church & Trellis with ?embed=1. -->
-<meta name="reviewed-for" content="0.115">
+<meta name="reviewed-for" content="0.145">
 <title>Church & Trellis brochure</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&amp;display=swap" rel="stylesheet">
 <style>
-  :root { --accent: #E8590C; --ink: #B8430A; --soft: #FFE8D9; --paper: #FFF8F2; --text: #22201E; --grey: #4A4440; --on-accent: #fff; --font: 'Nunito'; }
+  :root { --accent: #24584D; --ink: #24584D; --soft: #E0E8E6; --paper: #F7F9F9; --text: #22201E; --grey: #4A4440; --on-accent: #fff; --font: 'Nunito'; }
   * { box-sizing: border-box; }
   body { margin: 0; background: #E9E4DF; font-family: var(--font), 'Nunito', system-ui, sans-serif; color: var(--text); }
   .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: #fff; border-bottom: 1px solid #ddd; font-size: 15px; }
@@ -56,7 +56,7 @@
   .cover > * { position: relative; }
   .logo { width: 88px; height: 88px; border-radius: 24px; background: #fff; display: flex; align-items: center; justify-content: center; margin-top: 30px; }
   .amp { color: var(--accent); }
-  .cover .amp { color: #231E1A; }   /* the cover is orange: the "&" stands out in dark there */
+  .cover .amp { color: #F08A3C; }   /* the cover is green: the "&" stands out in orange there */
   .cover h1 { margin: 0 0 18px; font-size: 64px; line-height: 1; font-weight: 900; letter-spacing: -.02em; }
   .cover .tag { font-size: 30px; line-height: 1.2; font-weight: 800; color: var(--on-accent); text-wrap: balance; }
   .cover .strip { background: var(--ink); border-radius: 16px; padding: 16px 20px; }
@@ -89,6 +89,7 @@
   <b>Church & Trellis brochure</b>
   <a href="?for=members" data-for="members">For our members</a>
   <a href="?for=churches" data-for="churches">For other churches</a>
+  <a href="?for=tech" data-for="tech">For administrators</a>
   <button class="go" type="button" onclick="window.print()">Print or save as PDF</button>
   <small>Click the dashed text to type your own contact details first. Print on A4, landscape, both sides, flipping on the short edge, then fold in three.</small>
 </div>
@@ -123,7 +124,7 @@
   <div class="pn fold">
     <p class="eyebrow">Getting started</p>
     <h2>Three easy steps</h2>
-    <div class="step"><span class="num">1</span><div><h3>Open Church & Trellis</h3><p>On your phone or computer: <span class="keep"><span class="url" data-fill="link">pian1966.github.io/church-hub</span>.</span> Android phones can also get the app.</p></div></div>
+    <div class="step"><span class="num">1</span><div><h3>Open Church & Trellis</h3><p>On your phone or computer: <span class="keep"><span class="url" data-fill="link">app.churchandtrellis.com</span>.</span> Android phones can also get the app.</p></div></div>
     <div class="step"><span class="num">2</span><div><h3>Sign in</h3><p>Use the email address the church office has for you. No email? Ask the office for a sign-in code, then sign in with your cellphone number and a PIN.</p></div></div>
     <div class="step"><span class="num">3</span><div><h3>Check your page</h3><p>Open <b>Me</b>, make sure your details are right, and choose what others may see.</p></div></div>
     <div class="box"><h3>Need a hand?</h3><p contenteditable="true" spellcheck="false">Speak to the church office: [phone] · [email]</p></div>
@@ -142,22 +143,23 @@
     <p class="eyebrow">Your own page</p>
     <h2>Everything about you, in one place</h2>
     <div class="item"><span class="ic"><svg><use href="#i-user"/></svg></span><div><h3>Keep your details up to date</h3><p>Change your phone number, address or household yourself – and apply to become a Church Partner.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-cal"/></svg></span><div><h3>Away for a Sunday?</h3><p>Add the days you'll be away, so nobody rosters you by mistake.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-heart"/></svg></span><div><h3>See when you're serving</h3><p>Your dates arrive in Messages to accept – or, if you can't, ask someone free that day to take your place – and see who's serving with you. Print or download the whole roster – a cancelled service stays marked – and offer to help too.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-cal"/></svg></span><div><h3>Away for a Sunday?</h3><p>Add the days you'll be away, so nobody rosters you by mistake – and answer when your team asks before a roster is due.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-heart"/></svg></span><div><h3>See when you're serving</h3><p>Say yes with one tap – or, if you can't, ask a person or the whole team to take your place – and see who's serving with you. Your team may ask the next free person if you can't come. Print or download the roster, and join a team on Serve.</p></div></div>
   </div>
   <div class="pn fold">
     <p class="eyebrow">Stay connected</p>
     <h2>Closer to your church family</h2>
-    <div class="item"><span class="ic"><svg><use href="#i-users"/></svg></span><div><h3>Your groups and events</h3><p>Your Care Group, Midweek Groups and leadership roles, Join the meeting on study night – and church events in one tap, with reminders.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-book"/></svg></span><div><h3>Directory, library and community board</h3><p>Find other members, borrow books from the church library, and ask for or offer help on the Community board or Marketplace.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-users"/></svg></span><div><h3>Your groups and events</h3><p>Your Care Group, Midweek Groups and leadership roles, Join the meeting on study night – church events in one tap, and a daily Bible reading plan to tick off.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-book"/></svg></span><div><h3>Directory, library and community board</h3><p>Find other members, read about, rate and borrow library books, and ask for or offer help on the Community board or Marketplace.</p></div></div>
     <div class="item"><span class="ic"><svg><use href="#i-msg"/></svg></span><div><h3>Messages</h3><p>News from the church and your groups, with replies and a way to message the Office or a minister, right inside the app, with ticks that show when your message has arrived and been read.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-globe"/></svg></span><div><h3>Praying with the world church</h3><p>Each week Home shows a prayer card from another church, and others pray for ours. Pray for a different country each day with Pray for the nations.</p></div></div>
   </div>
   <div class="pn">
     <p class="eyebrow">Safe and private</p>
     <h2>Your information, your choice</h2>
     <div class="item"><span class="ic"><svg><use href="#i-lock"/></svg></span><div><h3>You decide what's shared</h3><p>Each person sees only what their role needs, and what you've agreed to.</p></div></div>
     <div class="item"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><h3>Built for privacy law</h3><p>Made to follow your country's privacy law, with a clear record of who has looked at sensitive details.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-phone"/></svg></span><div><h3>Easy on your data</h3><p>Works offline; small updates.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-phone"/></svg></span><div><h3>Easy on your data</h3><p>Works offline and sends later; small updates.</p></div></div>
     <div class="card"><h3>Light or dark, in your language</h3><p>Switch to dark mode in the evening, and use Church & Trellis in the language you know best: more than 20 to choose from.</p></div>
   </div>
 </section>
@@ -176,9 +178,9 @@
     <p class="eyebrow">See it for yourself</p>
     <h2>Try the demo today</h2>
     <p>A full church of made-up people: nothing to install, nothing kept.</p>
-    <div class="demo"><p class="eyebrow">Demo</p><p class="url" style="color:var(--text)"><span data-fill="link">pian1966.github.io/church-hub</span><span class="keep">/?demo</span></p></div>
+    <div class="demo"><p class="eyebrow">Demo</p><p class="url" style="color:var(--text)"><span data-fill="link">app.churchandtrellis.com</span><span class="keep">/?demo</span></p></div>
     <div><h3>Your data stays yours</h3><p>Each church keeps its records in its own Google account, set up with a friendly step-by-step guide.</p></div>
-    <div><h3>For every church</h3><p>No church is turned away: a church that can't pay prays for another church each month instead.</p></div>
+    <div><h3>Everything included, for every church</h3><p>Every church gets the whole of Church & Trellis, with no add-ons or extra charges for more features, apart from any licence fee a future feature (such as music) might owe someone else. A church that can't pay prays for another church each month instead.</p></div>
     <div class="box"><h3>Let's talk</h3><p contenteditable="true" spellcheck="false">[your name] · [phone] · [email]</p></div>
   </div>
   <div class="pn cover">
@@ -186,7 +188,7 @@
     <div class="logo"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8v32M13 19h22" fill="none" stroke="#E8590C" stroke-width="6" stroke-linecap="round"/></svg></div>
     <div><h1>Church <span class="amp">&amp;</span> Trellis</h1><p class="tag">Everything your church runs on, in one friendly place.</p></div>
     <div class="strip"><p>People · Groups · Rosters · Staff leave · Messages · Library · Privacy</p></div>
-    <p class="who" data-fill="origin">Every church, however small, deserves great church software.</p>
+    <p class="who" data-fill="origin">Every church, however big or small, deserves great church software.</p>
   </div>
 </section>
 
@@ -196,22 +198,73 @@
     <h2>Know and care for your people</h2>
     <div class="item"><span class="ic"><svg><use href="#i-users"/></svg></span><div><h3>A directory that makes sense</h3><p>Households kept together and consent recorded, invitations to start using the app by email or WhatsApp, membership applications, and name badges printed on your own labels.</p></div></div>
     <div class="item"><span class="ic"><svg><use href="#i-heart"/></svg></span><div><h3>Groups, and a church that helps itself</h3><p>Every group at a glance, events with reminders, chat-style messages, and a Community board and Marketplace where keepers check every post first.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-search"/></svg></span><div><h3>Tidy records, fast</h3><p>Say a name to find someone, read sign-up sheets from a photo, ask in everyday words and fix duplicates.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-search"/></svg></span><div><h3>Tidy records, fast</h3><p>Say a name to find someone, read sign-up sheets from a photo, fix duplicates, undo a mistake or go back to an earlier version, and let Church health tests point out what needs a look.</p></div></div>
   </div>
   <div class="pn fold">
     <p class="eyebrow">Serving and staff</p>
     <h2>Sundays that run smoothly</h2>
-    <div class="item"><span class="ic"><svg><use href="#i-cal"/></svg></span><div><h3>Rosters that keep families together</h3><p>Families serve together, volunteers are asked about days away before each term, away days are skipped, communion roles only on communion Sundays, replies in Messages, a cancelled service marked with a kind note, and the roster to print or download as a PDF, portrait or landscape.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-phone"/></svg></span><div><h3>Members help themselves</h3><p>Everyone updates their own details, privacy choices, days away and serving – on the web or the Android app, even without email – and Home shows each person a tip for the parts they can use, and a warm card on their birthday or anniversary (if they wish).</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-house"/></svg></span><div><h3>Leadership, records and library</h3><p>Leadership terms and reminders, Archives filed by year and month, and a church library with loans, requests and reminders.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-cal"/></svg></span><div><h3>Rosters that keep families together</h3><p>Families serve together, volunteers are asked about days away before each term, away days are skipped, communion roles only on communion Sundays, replies in Messages, month drafts nobody sees until you publish, team leaders who roster their own team, and the roster to print as a PDF.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-phone"/></svg></span><div><h3>Members help themselves</h3><p>Everyone updates their own details, privacy choices, days away and serving, and join teams – on the web or the Android app, even without email – and Home shows each person a tip for the parts they can use, and a warm card on their birthday or anniversary (if they agreed).</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-house"/></svg></span><div><h3>Leadership, records and library</h3><p>Leadership terms and reminders, Archives filed by year and month, a library with a borrowing graph and reviews, and petty cash.</p></div></div>
   </div>
   <div class="pn">
     <p class="eyebrow">Made to fit</p>
     <h2>Your church, your way</h2>
-    <div class="item"><span class="ic"><svg><use href="#i-house"/></svg></span><div><h3>Your colours and words</h3><p>Your church's colour and roles – and only the parts you need. Each person can choose their own colour and page pictures too.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-house"/></svg></span><div><h3>Your colours and words</h3><p>Your church's colour, roles and parts – and each person's own colour and page pictures.</p></div></div>
     <div class="item"><span class="ic"><svg><use href="#i-globe"/></svg></span><div><h3>Every church, in every nation, in (nearly) every language</h3><p>More than 20 languages, and each person picks their own.</p></div></div>
-    <div class="item"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><h3>Privacy built in</h3><p>Access by role, consent for each person, and privacy pages for your country's law, from POPIA to GDPR.</p></div></div>
-    <div class="card"><h3>Offline, light on data</h3><p>No signal in the hall? It still opens, and updates download only what changed – photos are made small to save data.</p></div>
+    <div class="item"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><h3>Privacy built in</h3><p>Access by role, consent for each person, and privacy pages for your country's law.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-heart"/></svg></span><div><h3>A church family worldwide</h3><p>Each week your people pray for another church and are prayed for, and you help churches with few resources.</p></div></div>
+    <div class="card"><h3>Offline, light on data</h3><p>No signal in the hall? It opens and keeps your changes to send later; updates download only what changed.</p></div>
+  </div>
+</section>
+
+<!-- ================= For administrators and the technically curious ================= -->
+<section class="sheet" data-show="tech" aria-label="Outside">
+  <span class="updated" data-file="brochure.html"></span>
+  <div class="pn fold">
+    <p class="eyebrow">How it's built</p>
+    <h2>Plain, small and tested</h2>
+    <div class="item"><span class="ic"><svg><use href="#i-search"/></svg></span><div><h3>Plain web technology</h3><p>HTML, CSS and JavaScript, with no build step. One web app for phones and computers, with nothing to install.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-house"/></svg></span><div><h3>Built in parts</h3><p>People, Rosters, Groups, Messages, Leave, Library and the rest are separate modules. Switch each on or off in Settings; what is off leaves the menus.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><h3>Tested before it ships</h3><p>The rules have unit tests, the security rules are tested on Google's own database emulator, and a browser test signs in as every role. GitHub runs all of it on every code change before it reaches the main code.</p></div></div>
+  </div>
+  <div class="pn fold">
+    <p class="eyebrow">Where the data lives</p>
+    <h2>Your church owns its records</h2>
+    <div class="item"><span class="ic"><svg><use href="#i-lock"/></svg></span><div><h3>Your own Google project</h3><p>Records live in Google Firebase (Firestore and sign-in) in a project owned by the church's own Google account, not ours. The data location follows your country; South African churches use Johannesburg.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-shield"/></svg></span><div><h3>Rules decide who sees what</h3><p>Database security rules, written by role, are checked on every change and can be published automatically from GitHub. The account that does it can only publish rules; it cannot read church information.</p></div></div>
+    <div class="box"><h3>Read the code</h3><p>The code is public: <span class="keep"><span class="url">github.com/pian1966/church-hub</span></span>. It holds no real church data or passwords, and is free to read under a noncommercial licence. Demo: <span class="keep"><span class="url" data-fill="link">app.churchandtrellis.com</span><span class="url">/?demo</span></span></p></div>
+  </div>
+  <div class="pn cover">
+    <span class="o1"></span><span class="o2"></span>
+    <div class="logo"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8v32M13 19h22" fill="none" stroke="#E8590C" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <div><h1>Church <span class="amp">&amp;</span> Trellis</h1><p class="tag">Under the hood.</p></div>
+    <div class="strip"><p>HTML, CSS and JavaScript · Google Firebase · GitHub Pages and Actions · no build step</p></div>
+    <p class="who">For administrators and the technically curious</p>
+  </div>
+</section>
+
+<section class="sheet" data-show="tech" aria-label="Inside">
+  <div class="pn fold">
+    <p class="eyebrow">People and access</p>
+    <h2>Everyone can get in, and only where they should</h2>
+    <div class="item"><span class="ic"><svg><use href="#i-user"/></svg></span><div><h3>Three ways to sign in</h3><p>Google, or an emailed link. Members with no email get a one-time code from the office, then sign in with their cellphone number and a PIN.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-users"/></svg></span><div><h3>Access in one place</h3><p>Roles, what Pastors can do and what attendees may do are set on one page, Settings → Access and roles. Team leaders can roster their own team as a draft until you publish. Pastors and the secretary can set service dates.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-book"/></svg></span><div><h3>A record of changes</h3><p>Sensitive views are logged. Undo takes back a mistake at once; Version history on a person's page keeps earlier versions for 90 days, but never medical notes, photos, ID numbers or PINs.</p></div></div>
+  </div>
+  <div class="pn fold">
+    <p class="eyebrow">On every device</p>
+    <h2>Works where your people are</h2>
+    <div class="item"><span class="ic"><svg><use href="#i-phone"/></svg></span><div><h3>Browser, Android, home screen</h3><p>Any modern browser, an Android app that shows the same site with Google sign-in built in, and an icon on the home screen of an iPhone or iPad.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-globe"/></svg></span><div><h3>Opens with no signal</h3><p>The app's files and a copy of your data are kept on the device, so it works offline. Everyday changes wait on the device and are sent, box by box, once back online.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-search"/></svg></span><div><h3>Small updates</h3><p>Each file is fingerprinted, so a new version downloads only the files that changed. About → Check for updates shows what you have.</p></div></div>
+  </div>
+  <div class="pn">
+    <p class="eyebrow">Setting up, keeping up</p>
+    <h2>Ready in about an hour</h2>
+    <div class="item"><span class="ic"><svg><use href="#i-cal"/></svg></span><div><h3>A guided setup</h3><p>A step-by-step page takes a church from nothing: its Google account, its own copy on GitHub, Firebase and the first sign-in. It never asks for a password and sends nothing anywhere. Afterwards it keeps a list of what else you can switch on.</p></div></div>
+    <div class="item"><span class="ic"><svg><use href="#i-heart"/></svg></span><div><h3>Optional: ask in your own words</h3><p>Off until an Administrator switches it on. It uses Google's Gemini through Firebase, sending your question and the names of fields, never people or records.</p></div></div>
+    <div class="card"><h3>Everything included</h3><p>Every church gets every part, with no add-ons. Only a feature that carries someone else's licence fee, such as music, would be your choice.</p></div>
   </div>
 </section>
 </main>
@@ -238,7 +291,7 @@
 <script>
   // ?for=members|churches, &church=<name> (from Settings), &link=<the church's Church & Trellis address>. Only text is filled in.
   (function () {
-    var q = new URLSearchParams(location.search), who = q.get('for') === 'churches' ? 'churches' : 'members';
+    var q = new URLSearchParams(location.search), who = q.get('for') === 'churches' ? 'churches' : q.get('for') === 'tech' ? 'tech' : 'members';
     if (q.get('embed')) { document.body.classList.add('embed'); document.querySelectorAll('[contenteditable]').forEach(function (e) { e.removeAttribute('contenteditable'); }); }
     document.querySelectorAll('[data-show]').forEach(function (s) { s.hidden = s.getAttribute('data-show') !== who; });
     document.querySelectorAll('.bar a[data-for]').forEach(function (a) {
@@ -276,7 +329,7 @@
     new MutationObserver(later).observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'hidden'] });
     new MutationObserver(later).observe(document.documentElement, { attributeFilter: ['style'] });   // the church's font and colour
     later();
-    document.title = who === 'churches' ? 'Church & Trellis – brochure for other churches' : 'Church & Trellis – brochure for our members';
+    document.title = who === 'churches' ? 'Church & Trellis – brochure for other churches' : who === 'tech' ? 'Church & Trellis – under the hood' : 'Church & Trellis – brochure for our members';
   })();
 </script>
 </body>

@@ -75,6 +75,10 @@ ok(S.orderTeams(TM).map(t => t.name).join() === 'Welcome,Operational,Extra Slot,
 const mv = S.moveTeam(TM, 't0', -1), byId = Object.fromEntries(mv.map(x => [x.id, x.order]));
 const moved = S.orderTeams(TM.map(t => Object.assign({}, t, { order: byId[t.id] })));
 ok(moved.map(t => t.name).slice(7, 9).join() === 'Technical,Teens' && S.moveTeam(TM, 't8', -1).length === 0, 'a team moves up one place (and the first can’t go higher)');
+const DR = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, order: i })), dragged = shown => S.arrangeTeams(DR, shown).map(x => x.id).join();
+ok(dragged(['d', 'a', 'b', 'c']) === 'd,a,b,c', 'a team dragged to the front');
+ok(dragged(['c', 'a']) === 'c,b,a,d', 'with a service chosen, the teams not shown stay where they are');
+ok(dragged(['zz', 'b', 'b']) === 'a,b,c,d', 'unknown or repeated ids change nothing');
 const MP = [{ id: 'a', teamId: 'm1', name: 'Singers', needed: 2 }, { id: 'b', teamId: 'm2', name: 'singers', needed: 3 }, { id: 'c', teamId: 'm2', name: 'Keyboard', needed: 1 }];
 const MK = [{ id: 'k1', positionId: 'a', personId: 'p1' }, { id: 'k2', positionId: 'b', personId: 'p1' }, { id: 'k3', positionId: 'b', personId: 'p2' }];
 const mg = S.mergeTeam('m2', 'm1', MP, MK, [{ id: 'x', positionId: 'b', personId: 'p2' }]);
@@ -88,8 +92,11 @@ const nm2 = S.mergeTeam('w2', 'w1', [{ id: 'e1', teamId: 'w1', name: 'Keys', nee
 ok(!nm2.positions.length, '… and changes nothing when the position already there needs as many everywhere');
 
 console.log('Volunteering in plain words');
-ok(S.freqShort('quarterly') === 'Once a quarter' && S.freqShort('break') === 'Taking a break' && S.fillCount([{ positionId: 'door', frequency: 'break' }], { id: 'door' }).resting === 1, 'once a quarter, and taking a break (counted apart)');
-ok(S.freqShort('weekly') === 'Any week' && S.freqShort('emergency') === 'Backup only' && S.freqShort('monthly') === 'Once a month' && S.freqShort('fortnightly') === 'Every 2 weeks' && S.freqShort('occasional') === 'Now and then', 'how often, in a few words (never a code such as “emergency”)');
+ok(S.fillCount([{ positionId: 'door', frequency: 'break' }], { id: 'door' }).resting === 1, 'taking a break is counted apart');
+const OLD = { weekly: 'Weekly', fortnightly: 'Every 2 weeks', monthly: 'Monthly', quarterly: 'Quarterly', emergency: 'Emergency only', occasional: 'Now and then', break: 'Taking a break' };
+ok(Object.keys(OLD).every(f => S.freqShort(f) === OLD[f]) && S.freqShort('') === 'Every 2 weeks' && S.freqShort(undefined) === 'Every 2 weeks', 'every value ever saved still shows in words (never a code such as “emergency”)');
+ok(S.FREQUENCIES.map(f => f[1]).join() === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && S.USUAL_FREQ === 'fortnightly', 'one list of how often, “Every 2 weeks” filled in');
+ok(S.freqChoices('occasional')[0][0] === 'occasional' && S.freqChoices('break').length === 6 && S.freqChoices('monthly').length === 5 && S.freqChoices().length === 5, 'a saved value that isn’t on the list is kept as a choice');
 const door = { id: 'door', name: 'Door', times: [] }, kids = { id: 'kids', name: 'Creche', times: ['08:00'] }, off = { id: 'off', name: 'Old', times: ['none'] };
 ok(S.positionSlots(door, {}).map(x => x.id).join() === '08:00,10:00,17:00' && S.positionSlots(kids, {}).map(x => x.id).join() === '08:00' && !S.positionSlots(off, {}).length, 'a position’s services are always spelt out (no services ticked = every Sunday service)');
 ok(S.skillSlots({ times: ['10:00'] }, door, {}).map(x => x.id).join() === '10:00' && S.skillSlots({ times: [] }, door, {}).length === 3 && S.skillSlots({ times: ['10:00'] }, kids, {}).length === 0, 'a volunteer’s services: the ones they chose, where the position runs');

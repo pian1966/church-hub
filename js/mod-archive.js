@@ -87,8 +87,8 @@
       '<span class="grow ar-body"><b data-own-words>' + esc(r.title) + '</b>' + (where ? '<small class="ar-where-tag">' + H.icon(FOLDER, 13) + ' ' + esc(place(r.cat, r.date)) + '</small>' : '') +
       '<small class="ar-meta">' + bits.map(esc).join(' · ') + '</small>' + (r.note ? (window.RichText && RichText.formatted(r.note) ? '<div class="rich small ar-note" data-own-words>' + RichText.html(r.note) + '</div>' : '<small class="ar-note" data-own-words>' + esc(r.note) + '</small>') : '') +
       (edit ? '<small class="ar-tags"><span class="tag grey">' + H.icon(H.ICON.lock, 12) + ' ' + esc(accessText(r)) + '</span>' + (r.shownTo ? ' <span class="tag grey">' + esc(T('Shown to {name}', { name: r.aboutName })) + '</span>' : '') + '</small>' : '') + '</span><span class="rec-acts">' +
-      (mayPreview(r) ? '<button class="btn small primary" data-act="archive:preview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
-      (A.embedUrl(r.link) ? '<button class="btn small primary" data-act="archive:linkpreview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
+      (mayPreview(r) && !S.offline() ? '<button class="btn small primary" data-act="archive:preview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
+      (A.embedUrl(r.link) && !S.offline() ? '<button class="btn small primary" data-act="archive:linkpreview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
       (r.file ? '<button class="btn small" data-act="archive:open" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download') + '</button>' : '') +
       (A.link(r.link) ? '<a class="btn small" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.link, 16) + T('Open the link') + '</a>' : '') +
       (edit ? '<button class="icon-btn ghost" data-act="archive:edit" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Edit {name}', { name: r.title })) + '" title="' + esc(T('Edit')) + '">' + H.icon(PEN, 16) + '</button>' +
@@ -182,7 +182,7 @@
   }
 
   /* ---------- adding and changing a record ---------- */
-  function staff(keep) { return S.find('people', function (p) { return p.id === keep || (p.category === 'Staff' && p.active !== false && !p.binnedAt && !p.mergedInto); }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); }); }
+  function staff(keep) { return S.find('people', function (p) { return p.id === keep || ((p.staff || p.category === 'Staff') && p.category !== 'Deceased' && p.active !== false && !p.binnedAt && !p.mergedInto); }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); }); }
   function showParts() {
     var c = A.cat(S.settings(), val('ar-cat')), body = document.getElementById('ar-body-wrap'), about = document.getElementById('ar-about-wrap'); if (!body) return;
     body.hidden = val('ar-access') !== 'body';
@@ -248,9 +248,10 @@
   function linkedPreviewDialog(r) {
     var embed = A.embedUrl(r.link); if (!embed) return;
     H.modal(H.dialogHead(T('Preview'), r.title) + '<div class="dlg-body ar-preview-body"><p class="ar-preview-meta">' + esc(catName(r.cat) + ' · ' + H.fmt(r.date, true)) + '</p>' +
-      '<p id="ar-doc-loading" class="note" role="status" aria-live="polite">' + T('Loading preview…') + '</p>' +
-      '<p id="ar-doc-fallback" class="note warn" role="status" hidden>' + T('The preview did not load. Check the document’s sharing settings, or open it in Google Docs.') + '</p>' +
-      '<iframe id="ar-doc-preview" class="ar-preview-frame" src="' + esc(embed) + '" title="' + esc(r.title) + '" loading="eager" referrerpolicy="no-referrer"></iframe>' +
+      (S.offline() ? H.noConnection('') :   // no internet: a warm message, never the phone's own error in the frame
+        '<p id="ar-doc-loading" class="note" role="status" aria-live="polite">' + T('Loading preview…') + '</p>' +
+        '<p id="ar-doc-fallback" class="note warn" role="status" hidden>' + T('The preview did not load. Check the document’s sharing settings, or open it in Google Docs.') + '</p>' +
+        '<iframe id="ar-doc-preview" class="ar-preview-frame" src="' + esc(embed) + '" title="' + esc(r.title) + '" loading="eager" referrerpolicy="no-referrer"></iframe>') +
       '<p class="hint">' + T('If you cannot see the document, check its sharing settings or open it in Google Docs.') + '</p></div>' +
       '<div class="dlg-foot"><a class="btn" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + T('Open in Google Docs') + '</a>' +
       '<button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Preview'), true);

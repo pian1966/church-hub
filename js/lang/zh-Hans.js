@@ -421,7 +421,7 @@ I18n.add('zh-Hans', {
     "For our members": "给我们的会友",
     "How to start, and what members can do": "如何开始，以及会友可以做什么",
     "For other churches": "给其他教会",
-    "Every church, however small, deserves great church software.": "每个教会，无论多小，都配得上出色的教会软件。",
+    "Every church, however big or small, deserves great church software.": "每个教会，无论大小，都配得上出色的教会软件。",
     "What Church & Trellis offers, and the demo": "Church & Trellis 提供什么，以及演示",
     "Version": "版本",
     "Released": "发布日期",

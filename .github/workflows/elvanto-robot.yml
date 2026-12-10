@@ -1,7 +1,7 @@
 # Church & Trellis → Elvanto robot (see robot/robot.js; adapted from Leave Manager's robot).
 # Every 15 minutes it checks Church & Trellis's Elvanto list (Leave → Elvanto) for approved, changed or cancelled leave,
 # and if there is any, logs into Elvanto and updates the Unavailable Volunteers list.
-# Every night (about 3am) it reads Elvanto's whole Unavailable Volunteers list – names and dates only – for an
+# Every day at about 10:37 it reads Elvanto's whole Unavailable Volunteers list – names and dates only – for an
 # Administrator to check and apply in Church & Trellis (Import → Unavailable dates from Elvanto), if switched on in Church & Trellis.
 #
 # Repository secrets (Settings → Secrets and variables → Actions) – see docs/ELVANTO-ROBOT.md:
@@ -13,7 +13,7 @@ name: Elvanto robot
 on:
   schedule:
     - cron: '*/15 * * * *'
-    - cron: '7 1 * * *'        # 03:07 in Johannesburg: read Elvanto's unavailable dates
+    - cron: '37 8 * * *'       # 10:37 in Johannesburg: read Elvanto's unavailable dates – just after the free daily database allowance starts again (midnight in California), so it is never used up yet
   workflow_dispatch:
     inputs:
       mode:
@@ -42,7 +42,7 @@ jobs:
 
       - name: Which job
         id: mode
-        run: echo "mode=${{ github.event.inputs.mode || (github.event.schedule == '7 1 * * *' && 'read') || 'run' }}" >> "$GITHUB_OUTPUT"
+        run: echo "mode=${{ github.event.inputs.mode || (github.event.schedule == '37 8 * * *' && 'read') || 'run' }}" >> "$GITHUB_OUTPUT"
 
       - name: Anything to do?
         id: check

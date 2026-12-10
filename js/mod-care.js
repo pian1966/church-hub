@@ -104,7 +104,11 @@
   function mePanel() {
     var u = me(); if (!u || !H.isOn('care')) return '';
     var pc = S.previewCare(), gs = pc ? [S.get('careGroups', pc)].filter(Boolean) : Care.groupsOf(S.list('careGroups'), u.id); if (!gs.length) return '';
-    return '<div id="my-care">' + gs.map(function (g) { return oneGroup(g, u, !!pc); }).join('') + '</div>';
+    return mineHtml(gs, u, !!pc);
+  }
+  /** "My Care Group(s)" heading with the person's groups under it, laid out like My Midweek Groups. */
+  function mineHtml(gs, u, asCarer) {
+    return '<h2 class="sect-h">' + T(gs.length > 1 ? 'My Care Groups' : 'My Care Group') + '</h2><div id="my-care" class="grid2">' + gs.map(function (g) { return oneGroup(g, u, asCarer); }).join('') + '</div>';
   }
   function oneGroup(g, u, asCarer) {
     var lead = asCarer || Care.isLeader(g, u.id), cards = {};   // "View as" a carer: an Administrator sees the group as its carer does
@@ -114,7 +118,7 @@
       var la = Care.isLeader(g, a) ? 0 : 1, lb = Care.isLeader(g, b) ? 0 : 1; if (la !== lb) return la - lb;
       return String((g.names || {})[a] || '').localeCompare(String((g.names || {})[b] || ''));
     });
-    return '<section class="panel my-care" data-g="' + esc(g.id) + '"><div class="row"><h2 class="grow" style="margin:0">' + T('My Care Group') + ': ' + esc(g.name) + '</h2>' + H.icon(HEART, 18) + '</div>' +
+    return '<section class="panel my-care" data-g="' + esc(g.id) + '"><div class="row"><h2 class="grow" style="margin:0">' + esc(g.name) + '</h2>' + H.icon(HEART, 18) + '</div>' +
       '<p class="hint" style="margin:4px 0 10px">' + T('People in your Care Group see your details only if you agreed (under Consent).') + (all ? '' : ' ' + T('The church shows you your carers here; they can see everyone in the group.')) + '</p>' +
       fold('me-' + g.id, ids.map(function (pid) { return Care.isLeader(g, pid); }), ids.map(function (pid) {
         var c = cards[pid] || { firstName: ((g.names || {})[pid] || '').split(' ')[0], lastName: ((g.names || {})[pid] || '').split(' ').slice(1).join(' ') }, isL = Care.isLeader(g, pid), you = pid === u.id;
@@ -124,7 +128,7 @@
         if (c.email) bits.push('<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>');
         if (c.address) { var at = [c.address.street, c.address.street2, [c.address.city, c.address.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', '); bits.push(esc(at) + ' ' + H.mapLink([at, c.address.province, c.address.country].filter(Boolean).join(', '))); }
         if (c.birthday) bits.push(T('Birthday') + ' ' + esc(birthday(c.birthday)));
-        return '<div class="item" style="align-items:flex-start">' + pic(c, 44) + '<span class="grow"><b>' + esc(name) + (window.CelebrateUI ? CelebrateUI.cake(c.birthday, c.quiet) : '') + (you ? ' <span class="muted">(' + T('you') + ')</span>' : '') + (isL ? ' <span class="tag ok">' + T('Carer') + '</span>' : '') + '</b>' +
+        return '<div class="item" style="align-items:flex-start">' + pic(c, 44) + '<span class="grow"><b>' + esc(name) + (window.CelebrateUI ? CelebrateUI.cake(c.birthday) : '') + (you ? ' <span class="muted">(' + T('you') + ')</span>' : '') + (isL ? ' <span class="tag ok">' + T('Carer') + '</span>' : '') + '</b>' +
           '<small>' + (bits.length ? bits.join(' · ') : (cards[pid] ? T('Details not shared') : T('Details appear when they next sign in'))) + '</small></span>' +
           (lead && !you && !isL ? '<button class="icon-btn ghost" data-act="care:mineout" data-g="' + esc(g.id) + '" data-id="' + esc(pid) + '" aria-label="' + esc(T('Take {name} out of the group', { name: name })) + '" title="' + esc(T('Take {name} out of the group', { name: name })) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
       }), ids.map(function (pid) { var c = cards[pid] || {}; return ((c.preferredName || c.firstName || '') + ' ' + (c.lastName || '')).trim() || (g.names || {})[pid] || ''; })) +
@@ -138,7 +142,7 @@
     var gs = groups(), mine = p.id ? Care.groupsOf(gs, p.id) : [], on = mine.length > 0, inIt = {};
     mine.forEach(function (g) { inIt[g.id] = Care.isLeader(g, p.id); });
     return '<fieldset class="panel" style="padding:12px 14px;margin:6px 0 14px"><label class="check" style="margin:0"><input type="checkbox" id="pf-care"' + (on ? ' checked' : '') + '><span><b>' + T('Care Group member') + '</b><br><span class="muted small">' + T('In one or more of the church’s Care Groups (tick which).') + '</span></span></label>' +
-      '<div id="pf-care-f"' + (on ? '' : ' hidden') + ' style="margin-top:10px">' + (gs.length ? '<div class="field req" style="margin:0"><span>' + T('Which Care Groups') + '</span><div class="list" id="pf-care-gs">' + gs.map(function (x) {
+      '<div id="pf-care-f"' + (on ? '' : ' hidden') + ' style="margin-top:10px">' + (gs.length ? '<div class="field req" style="margin:0"><span>' + T('Which Care Groups') + '</span>' + (gs.length > 4 ? '<input type="search" id="pf-care-q" class="cg-search" placeholder="' + esc(T('Find a Care Group…')) + '" autocomplete="off" aria-controls="pf-care-gs"><p class="hint cg-none" id="pf-care-none" hidden>' + T('No Care Group matches that.') + '</p>' : '') + '<div class="list cg-list" id="pf-care-gs">' + gs.map(function (x) {
         var has = Object.prototype.hasOwnProperty.call(inIt, x.id);
         // The group on its own line; "leads it" under it, shown only once the group is ticked (no greyed-out boxes on a phone)
         return '<div class="item pf-cg-item"><label class="check" style="margin:0"><input type="checkbox" class="pf-cg" value="' + esc(x.id) + '"' + (has ? ' checked' : '') + '><span>' + esc(x.name) + '</span></label>' +
@@ -148,6 +152,15 @@
   function wireFields() {
     var b = document.getElementById('pf-care'), f = document.getElementById('pf-care-f');
     if (b && f) b.addEventListener('change', function () { f.hidden = !b.checked; });
+    var q = document.getElementById('pf-care-q');   // a search box above the groups: they narrow as you type (the list is read from the church's groups each time the window opens, so new groups appear by themselves)
+    if (q) q.addEventListener('input', function () {
+      var t = q.value.trim().toLowerCase(), shown = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('.pf-cg-item'), function (row) {
+        var name = (row.querySelector('.pf-cg + span') || row).textContent.toLowerCase(), on = !t || name.indexOf(t) > -1;
+        row.hidden = !on; if (on) shown++;
+      });
+      var none = document.getElementById('pf-care-none'); if (none) none.hidden = shown > 0;
+    });
     Array.prototype.forEach.call(document.querySelectorAll('.pf-cg'), function (c) {
       c.addEventListener('change', function () { var l = document.querySelector('.pf-cgl[data-g="' + c.value + '"]'); if (l) { l.closest('.pf-cgl-row').hidden = !c.checked; if (!c.checked) l.checked = false; } });
     });
@@ -310,7 +323,7 @@
   function partnerOnly() {
     var u = me(), mine = u ? Care.groupsOf(S.list('careGroups'), u.id) : [], all = seeAllGroups(), gs = all ? partnerGroups() : [];
     // Their own group(s) first, as on the Me page; then every group when Settings allows it
-    var own = mine.length ? '<div id="my-care">' + mine.map(function (g) { return oneGroup(g, u, false); }).join('') + '</div>'
+    var own = mine.length ? mineHtml(mine, u, false)
       : '<p class="empty">' + T('You’re not in a Care Group yet.') + '</p>';
     return '<div class="page-head"><div><h1>' + T('Care Groups') + '</h1>' + (all ? '<p class="lead">' + T('Which Care Group each person in the church directory is in, and who the carers are.') + '</p>' : '') + '</div></div>' +
       own + (!all ? '' : '<h2 style="margin:22px 0 10px">' + T('All Care Groups') + '</h2>') +

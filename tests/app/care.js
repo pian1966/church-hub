@@ -46,7 +46,11 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', rSeed); await s.go('home');
   check(await s.page.isVisible('[data-act="hub:viewaspick"]'), 'the Senior Pastor has a “View as” switch');
   await s.page.click('[data-act="hub:viewaspick"]');
-  check(await s.page.$$eval('[data-act="hub:viewas"]', b => b.map(x => x.dataset.r).join()) === 'admin,rosters,kids,carer,member,attendee', 'they can view as a Roster coordinator, Children’s ministry, a carer, a Church Partner or an attendee (not as an Administrator)');
+  check(await s.page.$$eval('[data-act="hub:viewas"]', b => b.map(x => x.dataset.r).join()) === 'admin,pastor,rosters,kids,carer,member,attendee', 'they can view as another Pastor, a Roster coordinator, Children’s ministry, a carer, a Church Partner or an attendee (not as an Administrator)');
+  await s.page.click('[data-act="hub:viewas"][data-r="pastor"]'); await s.page.waitForSelector('.viewas'); await s.settle();
+  check((await s.page.textContent('.viewas')).includes('Assistant Pastor') && await s.page.evaluate(() => Store.preview() === 'pastor' && !Store.list('notes').length), 'as an Assistant Pastor, with pastoral notes hidden');
+  await s.page.click('.viewas [data-act="hub:viewas"][data-r="admin"]'); await s.page.waitForSelector('.viewas', { state: 'detached' }); await s.settle();
+  await s.page.click('[data-act="hub:viewaspick"]');
   await s.page.click('[data-act="hub:viewas"][data-r="rosters"]'); await s.page.waitForSelector('.viewas'); await s.settle();
   t = await s.page.textContent('.viewas');
   check(t.includes('Roster coordinator') && t.includes('Back to Senior Pastor') && await s.page.evaluate(() => Hub.can('rosters.manage') && !Hub.can('notes') && !Store.list('notes').length), 'as a Roster coordinator: what they see, pastoral notes hidden, and “Back to Senior Pastor”');
@@ -194,7 +198,7 @@ module.exports = async function (ctx) {
   check(t.includes('Clare') && t.includes('David') && t.includes('082 000 1888'), 'by default: everyone in their own group');
   check((await s.page.textContent('.me-chips').catch(() => '')).includes('Care Group member · Hilton'), 'their Me page shows chips like the staff see: their care group');
   await s.go('care'); t = await s.text();
-  check(!!(await inGroups(s, 'care')) && t.includes('My Care Group: Hilton') && !t.includes('All Care Groups'), '“Their own group” ticked: Care groups in the menu, showing their own group (not all groups)');
+  check(!!(await inGroups(s, 'care')) && t.includes('My Care Group') && t.includes('Hilton') && !t.includes('All Care Groups'), '“Their own group” ticked: Care groups in the menu, showing their own group (not all groups)');
   await s.go('people/p/p14'); check(!(await s.text()).includes('From Elvanto'), 'no “From Elvanto” chip for anyone but Administrators');
   await finish(s);
   const neither = JSON.parse(JSON.stringify(pSeed)); neither['settings/church'].seeCareOwn = false; neither['settings/church'].seeCare = [];

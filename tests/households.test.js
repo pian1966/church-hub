@@ -170,5 +170,81 @@ console.log('A home address from the family');
   const copy = sug('ann')[0].address; copy.street = 'changed'; ok(ppl[0].address.street === '4 Cormorant Close', 'the suggestion is a copy (changing it leaves the original alone)');
 }
 
+console.log('Spouses who should share an address');
+{
+  const ad = (street, city) => ({ street, city: city || 'Howick', postcode: '3290' });
+  const m = (id, extra) => Object.assign({ id, familyRole: 'adult', familyId: 'h', maritalStatus: 'Married' }, extra);
+  const fams = [{ id: 'h' }];
+  const ppl = [
+    m('a1', { address: ad('1 Main Rd'), spouseId: 'a2' }), m('a2', { address: ad('1 MAIN rd.') }),                      // same address, written differently
+    m('b1', { address: ad('2 Oak St'), spouseId: 'b2', familyId: 'h2' }), m('b2', { address: ad('9 Elm St'), familyId: 'h2' }),   // different
+    m('c1', { address: ad('3 Pine Ave'), spouseId: 'c2', familyId: 'h3' }), m('c2', { familyId: 'h3' }),                  // one has none
+    m('d1', { address: ad('4 Fir Ln'), spouseId: 'd2', familyId: 'h4', liveApart: ['d2'] }), m('d2', { address: ad('5 Fir Ln'), familyId: 'h4' }),   // live apart
+    m('e1', { address: ad('6 Ash Rd'), spouseId: 'e2', familyId: 'h5', maritalStatus: 'Partner' }), m('e2', { address: ad('7 Ash Rd'), familyId: 'h5', maritalStatus: 'Partner' }),   // partners
+    m('f1', { address: ad('8 Yew Rd'), spouseId: 'f2', familyId: 'h6' }), m('f2', { address: ad('9 Yew Rd'), familyId: 'h6', deceasedAt: '2024-01-01' }),   // one has died
+    m('g1', { spouseId: 'g2', familyId: 'h7' }), m('g2', { familyId: 'h7' })                                             // neither has one
+  ];
+  const mm = HS.addressMismatches(ppl, fams), by = a => mm.find(x => x.a === a || x.b === a);
+  ok(!by('a1'), 'the same address written differently (capitals, full stops) is the same address');
+  ok(by('b1') && by('b1').why === 'differ' && by('b1').from === null, 'two different addresses are flagged');
+  ok(by('c1') && by('c1').why === 'missing' && by('c1').from === 'c1' && by('c1').to === 'c2', 'one spouse with no address: flagged, copying from the one who has it');
+  ok(!by('d1'), 'couples set to keep two addresses are not flagged');
+  ok(by('e1') && by('e1').why === 'differ', 'partners are checked too');
+  ok(!by('f1'), 'a spouse who has died is not flagged');
+  ok(!by('g1'), 'two spouses with no address at all: nothing to compare');
+  ok(mm.length === 3, 'only the three that need attention');
+  const byId = id => ppl.find(x => x.id === id);
+  ok(HS.differentAddress(byId('b1'), byId('b2')) && HS.differentAddress(byId('e1'), byId('e2')), 'different addresses: the note shows for married couples and partners');
+  ok(HS.differentAddress(byId('d1'), byId('d2')), 'also for a couple an Administrator chose to keep apart');
+  ok(!HS.differentAddress(byId('a1'), byId('a2')) && !HS.differentAddress(byId('c1'), byId('c2')) && !HS.differentAddress(byId('g1'), byId('g2')), 'no note when the address is the same or one is missing');
+  const so = id => HS.spouseToOffer(ppl.find(x => x.id === id), ppl, fams);
+  ok(so('b1') && so('b1').id === 'b2', 'after b1 changes address: offer it to b2');
+  ok(so('c1') && so('c1').id === 'c2', 'also when the spouse has no address yet');
+  ok(so('e1') && so('e1').id === 'e2', 'partners are offered it too');
+  ok(!so('a1') && !so('d1') && !so('f1'), 'nothing to offer when it is the same, they were set to keep two addresses, or the spouse has died');
+  ok(!so('c2'), 'nobody to offer to when the person has no address themselves');
+}
+
+console.log('Spouses and latitude/longitude');
+{
+  const ad = g => Object.assign({ street: '1 Main Rd', city: 'Howick', postcode: '3290' }, g ? { lat: g[0], lng: g[1] } : {});
+  const HOME = [-29.4833, 30.2333];
+  const m = (id, extra) => Object.assign({ id, familyRole: 'adult', familyId: 'h', maritalStatus: 'Married' }, extra);
+  const ppl = [
+    m('p1', { address: ad(HOME), spouseId: 'p2' }), m('p2', { address: ad([-29.48335, 30.23338]) }),            // same spot, a few metres apart
+    m('q1', { address: ad(HOME), spouseId: 'q2', familyId: 'h2' }), m('q2', { address: ad([-29.4933, 30.2333]), familyId: 'h2' }),   // about 1 km apart
+    m('r1', { address: ad(HOME), spouseId: 'r2', familyId: 'h3' }), m('r2', { address: ad(null), familyId: 'h3' }),          // only one has a spot
+    m('s1', { address: ad(null), spouseId: 's2', familyId: 'h4' }), m('s2', { address: ad(HOME), familyId: 'h4' })           // only the other has a spot
+  ];
+  const fams = [{ id: 'h' }, { id: 'h2' }, { id: 'h3' }, { id: 'h4' }];
+  const mm = HS.addressMismatches(ppl, fams), by = a => mm.find(x => x.a === a || x.b === a);
+  ok(!by('p1'), 'a few metres apart: the same address');
+  ok(by('q1') && by('q1').why === 'differ', 'both have a latitude and longitude and the two spots are far apart: flagged');
+  ok(!by('r1') && !by('s1'), 'a spot on only one of them is not flagged as a difference');
+  const byId = id => ppl.find(x => x.id === id), so = id => HS.spouseToOffer(byId(id), ppl, fams);
+  ok(HS.differentAddress(byId('q1'), byId('q2')) && !HS.differentAddress(byId('p1'), byId('p2')), 'the \u201cdifferent address\u201d note follows the same rule');
+  ok(so('q1') && so('q1').id === 'q2', 'a changed spot is offered to the spouse');
+  ok(so('r1') && so('r1').id === 'r2', 'a spot only the changed person has is offered to the spouse');
+  ok(!so('s1') && !so('p1'), 'nothing offered when it would wipe out the spouse\u2019s spot, or when they match');
+  ok(HS.addressKey(byId('p1').address) !== HS.addressKey(ad(null)), 'adding a latitude and longitude counts as changing the address');
+}
+
+console.log('Suggested spouse or partner');
+{
+  const P = [
+    { id: 'd', firstName: 'David', lastName: 'Wharton', familyRole: 'adult', familyId: 'h1' },
+    { id: 'r', firstName: 'Rosemary', lastName: 'Wharton', familyRole: 'adult', familyId: 'h1' },
+    { id: 'k', firstName: 'Kim', lastName: 'Other', familyRole: 'adult', familyId: 'h1' },
+    { id: 'r2', firstName: 'Ruth', lastName: 'Wharton', familyRole: 'adult', familyId: 'h2' },
+    { id: 'kid', familyRole: 'child', familyId: 'h1' },
+    { id: 'gone', lastName: 'Wharton', familyRole: 'adult', familyId: 'h1', active: false },
+    { id: 'taken', lastName: 'Wharton', familyRole: 'adult', familyId: 'h3', spouseId: 'zz' }
+  ];
+  const ss = id => HS.spouseSuggestions(P.find(x => x.id === id), P);
+  ok(ss('d').map(s => s.id + ':' + s.why).join() === 'r:household,k:household,r2:surname', 'the household first, then the same surname elsewhere');
+  ok(!ss('d').some(s => ['kid', 'gone', 'taken', 'd'].includes(s.id)), 'not a child, someone who has left, someone linked to another person, or themselves');
+  ok(ss('kid').length === 0, 'none for a child');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll household tests passed');
 process.exit(fails ? 1 : 0);

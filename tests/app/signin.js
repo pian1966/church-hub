@@ -151,29 +151,31 @@ module.exports = async function (ctx) {
     await s.page.fill('#si-pin', a); await s.page.fill('#si-pin2', b); await s.page.click('[data-act="hub:pinset"]');
     return (await s.page.textContent('#si-err')) || '';
   };
-  check((await pinErr('082 555 0101', '123456', '123456')).includes('easy to guess') && (await pinErr(null, '111111', '111111')).includes('easy to guess'), 'an easy PIN (123456, 111111) is refused');
-  check((await pinErr(null, '480215', '480216')).includes('aren’t the same') && (await pinErr(null, '48021', '48021')).includes('6 numbers'), 'the two PINs must match and have 6 numbers');
-  await s.page.fill('#si-pin', '480215'); await s.page.fill('#si-pin2', '480215'); await s.page.click('[data-act="hub:pinset"]');
+  check((await pinErr('082 555 0101', '12345678', '12345678')).includes('easy to guess') && (await pinErr(null, '11111111', '11111111')).includes('easy to guess'), 'an easy PIN (12345678, 11111111) is refused');
+  check((await pinErr(null, '48021597', '48021598')).includes('aren’t the same') && (await pinErr(null, '48021', '48021')).includes('8 numbers'), 'the two PINs must match and new PINs have 8 numbers');
+  await s.page.fill('#si-pin', '48021597'); await s.page.fill('#si-pin2', '48021597'); await s.page.click('[data-act="hub:pinset"]');
   await s.page.waitForSelector('.app', { timeout: 8000 }).catch(() => {}); await s.settle();
   docs = await s.docsNow();
   const PIN_DOC = /^roles\/c?\d+-\d+@pin\.church-hub\.invalid$/;
-  const dev = 'roles/27825550101-1@pin.church-hub.invalid', uid1 = (docs[dev] || {}).uid;
+  // The address's version is hard to guess (rules review S3): find it by the number
+  const dev = Object.keys(docs).filter(k => PIN_DOC.test(k) && docs[k].login === '27825550101')[0] || '', uid1 = (docs[dev] || {}).uid, addr1 = dev.replace('roles/', '');
   check(!!(await s.page.$('.app')) && uid1 && docs[dev].personId === 'p17' && docs[dev].role === 'member' && docs[dev].login === '27825550101' && docs['invites/' + plain].usedBy === uid1
-    && JSON.stringify(docs['pinLogins/27825550101']) === JSON.stringify({ v: 1, uid: uid1 }), 'the PIN is set: Member access for that person, their number recorded, the code spent');
+    && JSON.stringify(docs['pinLogins/27825550101']) === JSON.stringify({ v: docs[dev].pinV, uid: uid1 }) && docs[dev].pinV > 1 && addr1 === '27825550101-' + docs[dev].pinV + '@pin.church-hub.invalid',
+    'the PIN is set: Member access for that person, their number recorded (at an address that is hard to guess), the code spent');
   const accounts = await s.page.evaluate(() => window.__fake.accounts);
-  check(accounts['27825550101-1@pin.church-hub.invalid'] && accounts['27825550101-1@pin.church-hub.invalid'].uid === uid1, 'their sign-in is the same account, now with the number and PIN');
+  check(accounts[addr1] && accounts[addr1].uid === uid1, 'their sign-in is the same account, now with the number and PIN');
   await s.page.click('.side [data-act="hub:signout"]');
   check((await s.page.textContent('#modal')).includes('cellphone number and PIN'), 'signing out says they’ll sign in again with their number and PIN');
   await s.page.click('[data-act="hub:signoutyes"]'); await s.settle();
   docs = await s.docsNow();
   check(!!docs[dev], 'signing out leaves the PIN sign-in working');
-  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', '082 555 0101'); await s.page.fill('#si-pin', '999999'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', '082 555 0101'); await s.page.fill('#si-pin', '99999999'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('#si-err:not([hidden])', { timeout: 5000 }).catch(() => {});
   check((await s.page.textContent('.signin-card')).includes('isn’t right'), 'a wrong PIN is turned away');
-  await s.page.fill('#si-num', '084 000 0000'); await s.page.fill('#si-pin', '480215'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.fill('#si-num', '084 000 0000'); await s.page.fill('#si-pin', '48021597'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('#si-err:not([hidden])', { timeout: 5000 }).catch(() => {});
   check((await s.page.textContent('.signin-card')).includes('no Church & Trellis sign-in for that number'), 'a number with no PIN is told so');
-  await s.page.fill('#si-num', '+27 82 555 0101'); await s.page.fill('#si-pin', '480215'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.fill('#si-num', '+27 82 555 0101'); await s.page.fill('#si-pin', '48021597'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('.app', { timeout: 8000 }).catch(() => {}); await s.settle();
   check(!!(await s.page.$('.app')) && (await s.page.textContent('.side')).includes('Megan'), 'their number (in either form) and PIN sign them in again – as on a new phone');
   await s.page.click('.side [data-act="hub:signout"]'); await s.page.click('[data-act="hub:signoutyes"]'); await s.settle();
@@ -201,14 +203,14 @@ module.exports = async function (ctx) {
   const withCode2 = docs; await finish(s);
   s = await session('', withCode2);
   await s.page.evaluate(a => { window.__fake.accounts = a; }, accounts);
-  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', '0825550101'); await s.page.fill('#si-pin', '480215'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', '0825550101'); await s.page.fill('#si-pin', '48021597'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('.signin-card .note.bad', { timeout: 5000 }).catch(() => {}); await s.page.waitForTimeout(200);
   check((await s.page.textContent('.signin-card')).includes('switched off') && !(await s.page.$('.app')), 'the old PIN no longer opens Church & Trellis');
   await s.page.click('[data-act="hub:havecode"]'); await s.page.fill('#si-code', code2); await s.page.click('[data-act="hub:claimcode"]');
   await s.page.waitForSelector('[data-act="hub:codeyes"]', { timeout: 5000 }); await s.page.click('[data-act="hub:codeyes"]');
   await s.page.click('[data-act="hub:pinnonumber"]');
   check((await s.page.textContent('.signin-card')).includes('church number'), '“I don’t have my own number”: Church & Trellis will give them a church number');
-  await s.page.fill('#si-pin', '730518'); await s.page.fill('#si-pin2', '730518'); await s.page.click('[data-act="hub:pinset"]');
+  await s.page.fill('#si-pin', '73051862'); await s.page.fill('#si-pin2', '73051862'); await s.page.click('[data-act="hub:pinset"]');
   await s.page.waitForSelector('[data-act="hub:pinbegin"]', { timeout: 8000 }).catch(() => {});
   const shown = ((await s.page.textContent('.signin-card .code-big').catch(() => '')) || '').trim();
   check(/^[1-9]\d\d \d{3}$/.test(shown), 'their church number is shown to write down (' + shown + ')');
@@ -219,8 +221,35 @@ module.exports = async function (ctx) {
   await s.page.click('.side [data-act="hub:signout"]');
   check((await s.page.textContent('#modal')).includes(shown), 'signing out reminds them of their church number');
   await s.page.click('[data-act="hub:signoutyes"]'); await s.settle();
-  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', shown); await s.page.fill('#si-pin', '730518'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', shown); await s.page.fill('#si-pin', '73051862'); await s.page.click('[data-act="hub:pinsignin"]');
   await s.page.waitForSelector('.app', { timeout: 8000 }).catch(() => {});
   check(!!(await s.page.$('.app')), 'the church number and PIN sign them in');
+  // A PIN chosen before 8 digits (rules review S2) still signs in
+  await s.page.click('.side [data-act="hub:signout"]'); await s.page.click('[data-act="hub:signoutyes"]'); await s.settle();
+  await s.page.evaluate(() => {
+    const F = window.__fake, addr = '27825550199-1@pin.church-hub.invalid';
+    F.accounts[addr] = { uid: 'old-pin-uid', password: '480215' };
+    F.docs['roles/' + addr] = { role: 'member', roles: ['member'], personId: 'p17', also: [], people: {}, invite: 'OLDCODE1', name: 'x', login: '27825550199', pinV: 1, uid: 'old-pin-uid' };
+    F.docs['pinLogins/27825550199'] = { v: 1, uid: 'old-pin-uid' };
+  });
+  await s.page.click('[data-act="hub:pinstart"]'); await s.page.fill('#si-num', '082 555 0199'); await s.page.fill('#si-pin', '480215'); await s.page.click('[data-act="hub:pinsignin"]');
+  await s.page.waitForSelector('.app', { timeout: 8000 }).catch(() => {});
+  check(!!(await s.page.$('.app')), 'a 6-digit PIN chosen before still signs in');
+
+  /* ---------- The day's free data allowance is used up (roadmap 031) ---------- */
+  console.log('Data allowance used up:');
+  s = await session('tim.jacobs@example.com', seedDocs());
+  await s.page.selectOption('.side-lang .lang-sel', 'af'); await s.settle();
+  // The database answers "resource-exhausted" to every save
+  await s.page.evaluate(() => {
+    const D = window.firebase.firestore().doc('x').constructor.prototype, no = () => { const e = new Error('Quota exceeded'); e.code = 'resource-exhausted'; return Promise.reject(e); };
+    D.set = no; D.update = no;
+    Store.put('dsr', { id: 'q1', personId: 'p14', kind: 'Access', received: '2026-12-01', status: 'Open', notes: '' });
+  });
+  await s.page.waitForFunction(() => /datatoelaag/.test(document.getElementById('toast').textContent), null, { timeout: 5000 }).catch(() => {});
+  const quotaToast = await s.page.textContent('#toast');
+  check(/datatoelaag/.test(quotaToast) && /Niks gaan verlore nie/.test(quotaToast) && !/\{time\}/.test(quotaToast), 'the used-up data allowance is explained calmly, in Afrikaans');
+  check(!(await s.page.getAttribute('#toast', 'class')).includes('bad'), 'and it is not shown as a red error');
+  s.errs.length = 0;   // the refused save is logged on purpose
   await finish(s);
 };

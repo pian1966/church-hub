@@ -14,6 +14,13 @@ ok(!R.datesIn('Decline 3 things', 2026).length && !R.datesIn('31/02/2026').lengt
   ok(!JSON.stringify(rr).includes('Hospital'), 'the reason is never kept');
   ok(!rr.entries.some(e => e.name === 'Ben Example') && rr.entries[1].fromLeave === true && rr.unread === 1, 'past entries left out; entries made for leave marked; rows not understood counted');
 }
+{
+  // 1 Dec 2026: Elvanto's name cell also holds a hidden menu, which came out as "Sue Hillman ActivityNotesFamilyAccount"
+  const rr = R.readRows([['Sue Example\nActivityNotesFamilyAccount', 'Tuesday, 15 September, 2026 -\nThursday, 31 December, 2026', '', 'Tuesday, 15 September, 2026 11:23 AM'],
+    ['Ben Example ActivityNotesFamilyAccount', '3 Nov 2026', '5 Nov 2026']], '2026-10-29');
+  ok(rr.entries.length === 2 && rr.entries[0].name === 'Sue Example' && rr.entries[0].to === '2026-12-31' && rr.entries[1].name === 'Ben Example',
+    'a name cell’s hidden menu (Activity, Notes, Family Account) is not part of the name');
+}
 
 console.log('Converting values');
 const sample = { a: 'x', n: 3, f: 1.5, b: true, z: null, m: { k: 'v' }, l: ['p', 1] };
@@ -42,6 +49,7 @@ const srv = http.createServer((req, res) => {
       return b.email === 'robot@example.com' && b.password === 'secret' && u.searchParams.get('key') === 'test-key' ? send(200, { idToken: 'TOKEN' }) : send(400, { error: { message: 'INVALID_PASSWORD' } });
     }
     if (req.headers.authorization !== 'Bearer TOKEN') return send(403, { error: { message: 'PERMISSION_DENIED' } });
+    if (overQuota) return send(429, { error: { code: 429, message: 'Quota exceeded.', status: 'RESOURCE_EXHAUSTED' } });   // the free daily allowance used up
     const m = u.pathname.match(/\/documents\/?(.*)$/), p = m ? decodeURIComponent(m[1]) : '';
     if (u.pathname.endsWith(':runQuery')) {
       const rows = Object.keys(DB).filter(k => k.startsWith('elvantoSync/') && DB[k].data.status === 'Waiting').map(k => ({ document: docJSON(k) }));
@@ -60,6 +68,7 @@ const srv = http.createServer((req, res) => {
   });
 });
 
+let overQuota = false;
 function runRobot(mode, extraEnv) {
   const outFile = path.join(os.tmpdir(), 'robot-out-' + Date.now());
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'robot.js')], {
@@ -77,7 +86,7 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(true);
     let r = await runRobot('check');
     ok(/jobs=2/.test(r.out), 'finds the 2 waiting entries (not the one already done)');
-    ok(calls.every(c => c.referer === 'https://pian1966.github.io/church-hub/'), 'says it comes from the church’s website (the key only works from there)');
+    ok(calls.every(c => c.referer === 'https://app.churchandtrellis.com/'), 'says it comes from the church’s website (the key only works from there)');
     ok(DB['robotStatus/elvanto'] && DB['robotStatus/elvanto'].data.lastCheck, 'records that it is alive');
     reset(false); r = await runRobot('check');
     ok(/jobs=0/.test(r.out), 'nothing to do while switched off in Church & Trellis');
@@ -107,6 +116,13 @@ srv.listen(0, '127.0.0.1', async () => {
     changeDuringRun = () => { DB['elvantoSync/LA'].data.end = '2026-11-06'; DB['elvantoSync/LA'].updateTime = stamp(); };
     r = await runRobot('run');
     ok(DB['elvantoSync/LA'].data.status === 'Waiting' && DB['elvantoSync/LA'].data.end === '2026-11-06', 'its result isn’t written over the change – the entry stays waiting for the next run');
+    console.log('The free daily allowance used up (roadmap 031)');
+    reset(true); overQuota = true;
+    r = await runRobot('check');
+    ok(!r.err && /jobs=0/.test(r.out) && /free data allowance/.test(r.stdout) && /about 10:00/.test(r.stdout) && !/HTTP 429/.test(r.stdout), 'the 15-minute check says so in plain words and waits for the next run (no failure)');
+    r = await runRobot('read');
+    ok(!!r.err && /free data allowance/.test(r.stdout), 'the daily read of Elvanto’s dates says so plainly, and still shows as failed so it is noticed');
+    overQuota = false;
   } finally {
     fs.unlinkSync(cfgPath);
     srv.close();

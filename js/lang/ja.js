@@ -421,7 +421,7 @@ I18n.add('ja', {
     "For our members": "メンバー向け",
     "How to start, and what members can do": "始め方と、メンバーができること",
     "For other churches": "ほかの教会向け",
-    "Every church, however small, deserves great church software.": "どんなに小さな教会にも、すばらしい教会ソフトウェアがふさわしい。",
+    "Every church, however big or small, deserves great church software.": "大きな教会にも小さな教会にも、すばらしい教会ソフトウェアがふさわしい。",
     "What Church & Trellis offers, and the demo": "Church & Trellis でできることとデモ",
     "Version": "バージョン",
     "Released": "リリース日",

@@ -16,13 +16,15 @@
  *            written by the person's own Church & Trellis into their own inbox (from and to themselves; it counts as a new
  *            message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
  *   direct   one person: a reply to a message (replyTo: its id) goes back to its sender only; or a new message to a
- *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group)
+ *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group); or, about 'petty', a
+ *            message Petty cash sends for someone (js/petty.js notices: petty = what it says, aboutId = the entry or the tin) –
+ *            one person each, its id made from what it is about, so it is never sent twice (firestore.rules pettyNote)
  * Attendees (Basic access, not Church Partners or staff – Hub.attendee()) only do what Settings → Attendees allows
  * (settings.attendeeCan, default ATTENDEE_CAN): 'write' – the Office, the ministers and their Midweek Group leaders;
  * 'reply' – reply to any message sent to them. Without 'reply' they may still reply to a minister when they may write.
  * Anyone sending to a group may also tick only some of its people (some: true); carers and leaders still only reach
  * people in their own group.
- * messages/{id} = { kind, groupId, audience (its name when sent; one chosen person's name), some, replyTo, roster, turns, about, aboutId, showFrom, title, body, fromId, fromName, to: [personIds], deliveredBy: [personIds], readBy: [personIds] }
+ * messages/{id} = { kind, groupId, audience (its name when sent; one chosen person's name), some, replyTo, roster, turns, about, aboutId, petty, showFrom, title, body, fromId, fromName, to: [personIds], deliveredBy: [personIds], readBy: [personIds] }
  * msgGroups/{id} = { name, memberIds, leaderIds, names: { personId: name } } – leaders are members too; names so leaders who
  *   aren't staff can tick people when writing.
  * The list of people (to) is worked out when the message is sent, so someone who joins a group later doesn't see older
@@ -33,7 +35,7 @@
 var Msg = (function () {
   'use strict';
   var KINDS = ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event'];
-  var ROSTER_NOTES = ['ask', 'remind', 'declined', 'off', 'awayask', 'cover', 'covered', 'cancelled', 'back'], MAX_TURNS = 100;
+  var ROSTER_NOTES = ['ask', 'remind', 'declined', 'off', 'awayask', 'cover', 'covered', 'cancelled', 'back', 'lead', 'offer', 'welcome', 'joined', 'needed'], MAX_TURNS = 100;
   var MAX_BODY = 4000, MAX_TITLE = 120;
   /** What attendees may do (Settings → Attendees): the choices and the default are kept with the rest of "who can see what"
    *  in js/access.js. */
@@ -149,6 +151,9 @@ var Msg = (function () {
    * A message about serving turns (kind 'roster'), ready to save; or { error }. note: 'ask' | 'remind' | 'declined' | 'off' (taken off a turn)
    * | 'awayask' (are you away? turns = [the awayAsks id]) | 'cover' (can you take my place? and the answer; turns = [the turn]) | 'covered' (to the roster team)
    * | 'cancelled' (the service you were on is cancelled) | 'back' (it is back on) – turns = the person's turns at that service, the words are made in the reader's language;
+   * | to and from team leaders (firestore.rules leaderNote): 'lead' (to another team's leader or the roster team, about someone both want; turns = [the service or turn])
+   * | 'offer' (the answer to an offer to serve; turns = [the offer]) | 'welcome' (to someone new on a team) and 'joined' (someone joined an open role; to its leaders) – turns = [the skill];
+   * | 'needed' ("Ask the next free person" asked 3 people and nobody could: to the roster team and the team's leaders; turns = [the turn]);
    * to: who gets it (the sender is left out); turns: assignment ids; title and body in the sender's language (the inbox
    * shows the turns in the reader's own).
    */
@@ -232,7 +237,8 @@ var Msg = (function () {
   function inApp(ids, people) {
     return (ids || []).filter(function (id) { var p = byId(people, id); return !!p && !!p.email && !!p.appRole && p.appRole !== 'none'; });
   }
-  function mayDelete(m, who) { return !!who.manager || m.fromId === who.id; }
+  /** The sender, Administrators and Pastors; a welcome to a team only Administrators and Pastors, as it is sent once (firestore.rules messages). */
+  function mayDelete(m, who) { return !!who.manager || (m.fromId === who.id && m.roster !== 'welcome'); }
 
   /* ---------- message groups ---------- */
   /** Add someone to a group, as a leader or not (a copy), or null when nothing changes. name: their name, kept for leaders. */

@@ -21,5 +21,8 @@ window.CHURCH_HUB_FIREBASE = window.CHURCH_HUB_FIREBASE || {
   // Empty = no AI; Ask uses Church & Trellis's own rules. appCheckEnterprise: true if the key is a reCAPTCHA Enterprise key.
   // Not a password either: every visitor's browser receives it.
   appCheckKey: '6LdLIhkuAAAAAHvT7dL7BUAZkTOc76NgGYWl8N0G',
-  appCheckEnterprise: true
+  appCheckEnterprise: true,
+  // App Check for the database as well (sign-in by number, everything else): false until the church follows docs/FIREBASE-SETUP.md
+  // "App Check" – the robots must be able to prove themselves first, or switching on enforcement would stop them.
+  appCheckFirestore: false
 };

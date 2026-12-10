@@ -34,9 +34,11 @@
     if (hasHistory(p) && window.PrivacyErase) { window.PrivacyErase(p); S.audit('Emptied from the Bin (' + why + '): ' + name + ' – served or took leave, so an anonymous record is kept', 'people'); return; }
     S.purge(p.id);                                   // pastoral and medical notes, which even Administrators can't read
     ['guardians', 'noCollect'].forEach(function (c) { S.find(c, function (l) { return l.childId === p.id || l.adultId === p.id || l.personId === p.id; }).forEach(function (l) { S.remove(c, l.id); }); });
+    S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
+    S.find('declineNotes', function (n) { return n.fromId === p.id; }).forEach(function (n) { S.remove('declineNotes', n.id); });
     ['consents', 'notes', 'skills', 'blockouts', 'serveOffers', 'detailChanges', 'wordIdeas', 'partnerApps'].forEach(function (c) { S.find(c, function (x) { return x.personId === p.id; }).forEach(function (x) { S.remove(c, x.id); }); });
     // Taking someone's place and "Are you away?": the asks they made or were sent, and their answers (0.108.0)
-    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
+    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id || (x.toIds || []).indexOf(p.id) >= 0; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
     S.find('awayAsks', function (q) { return ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
       q = JSON.parse(JSON.stringify(q)); ['people', 'free', 'away'].forEach(function (k) { q[k] = (q[k] || []).filter(function (m) { return m !== p.id; }); }); S.put('awayAsks', q);
     });
@@ -50,6 +52,7 @@
       });
     });
     S.remove('people', p.id, 'Deleted forever from the Bin (' + why + '): ' + name);
+    S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (only a request to be deleted removes them: Privacy)
   }
   /** On an Administrator's sign-in: people in the Bin for more than 30 days are deleted. */
   function emptyOld() {

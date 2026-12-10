@@ -53,6 +53,7 @@
   }
 
   function updatePanel() {
+    if (Store.offline()) return '';   // checking needs the internet: nothing to offer until it is back
     var out = '', app = appVersion();
     if (check.state === 'checking') out = '<p class="muted">' + T('Checking…') + '</p>';
     else if (check.state === 'failed') out = '<p class="note bad">' + T('Couldn’t check for updates. Check your internet connection and try again.') + '</p>';
@@ -88,10 +89,14 @@
       '</div></section>' + brochures() + speedPanel() + '</div>';
   }
 
+  // Speed details stay unfolded when About is drawn again (toggle doesn't bubble, so listen while it is captured)
+  var speedOpen = false;
+  document.addEventListener('toggle', function (e) { if (e.target.id === 'about-speed') speedOpen = e.target.open; }, true);
+
   /** Administrators: how fast Church & Trellis is on this computer or phone – to send to whoever looks after Church & Trellis when it
    *  feels slow. In English, like the other Administrator-only screens. Nothing here is personal information. */
   function speedPanel() {
-    if (!H.can('*') || !H.speed) return '';
+    if (!(H.can('*') || Store.isPastor()) || !H.speed) return '';
     var sp = H.speed(), st = Store.stats ? Store.stats() : {}, sec = function (ms) { return (Math.round(ms / 100) / 10) + ' s'; };
     var rows = [];
     var began = (window.performance && performance.timeOrigin) || sp.opened;
@@ -99,15 +104,31 @@
     rows.push(['Browser too busy to respond', sec(sp.busyMs) + ' in all since opening' + (sp.busyLongest ? ' · longest ' + sec(sp.busyLongest) : '')]);
     if (st.start) rows.push(['Updates from the database', st.snaps + ' · redone ' + st.rebuilds + ' times, ' + sec(st.rebuildMs) + ' in all, slowest ' + sec(st.slowestRebuild)]);
     if (st.start) rows.push(['Saved from this device', String(st.writes)]);
+    // What the database has sent (and charged against the church's free 50,000 a day): an estimate, worked out on this device
+    var rd = st.reads;
+    if (rd) {
+      var n = function (x) { return Number(x || 0).toLocaleString('en-ZA'); }, byList = rd.by || {};
+      rows.push(['Records downloaded (estimate)', n(rd.total) + ' since this page opened · ' + n(rd.today) + ' on this device since the free allowance started again (it starts again at about ' + rd.reset + ')']);
+      var per = Object.keys(byList).sort(function (a, b) { return byList[b] - byList[a]; }).map(function (k) { return k + ' ' + n(byList[k]); }).join(' · ');
+      if (per) rows.push(['Downloaded per list', per]);
+      rows.push(['Re-downloads after a long break', rd.wakes ? rd.wakes + ' – each time this device was asleep or offline for more than 30 minutes, every list was sent again' : 'none since this page opened']);
+      var held = rd.lists || {}, heldBig = Object.keys(held).sort(function (a, b) { return held[b] - held[a]; }).slice(0, 10).map(function (k) { return k + ' ' + n(held[k]); }).join(' · ');
+      if (heldBig) rows.push(['Lists kept up to date now', heldBig]);
+      rows.push(['Lists that download only what changed', (rd.changedOnly || []).length ? rd.changedOnly.join(' · ') : (rd.stamps ? 'none yet – each list does after one full load (Administrators’ apps first add a change time to older records, a few thousand a day)' : 'not yet – the database rules need publishing again (roadmap 032)')]);
+    }
+    // The Library's catalogue: on a few pages (the quick way) or still one record per item (the old way)
+    var lp = Store.libraryPagesState && Store.isLive && Store.isLive() ? Store.libraryPagesState() : null;
+    if (lp && lp.items) rows.push(['Library', lp.mode === 'pages' ? lp.items + ' items on ' + lp.pages + ' pages' : lp.items + ' items, loaded one by one (the old way)']);
     var mk = st.marks || {}, tl = [['app code ready', sp.appJs], ['Firebase loaded', mk.sdk], ['signed in', mk.signedIn], ['offline copy open', mk.copyOpen], ['copy checked', mk.copyChecked], ['access known', mk.accessKnown], ['records loaded', mk.ready]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sec(x[1]); }).join(' → ');
     if (tl) rows.push(['Timeline (seconds after opening)', tl]);
     if ((sp.longs || []).length) rows.push(['Longest busy spells', sp.longs.map(function (x) { return 'at ' + sec(x.at) + ' for ' + sec(x.ms); }).join(' · ')]);
     rows.push(['Open for', sec(Date.now() - sp.opened)]);
     var c = st.counts || {}, big = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 8).map(function (k) { return k + ' ' + c[k]; }).join(' · ');
     var pages = sp.pages.filter(function (x) { return x.page !== '#/about'; }).map(function (x) { return '<tr><td>' + esc(x.page) + '</td><td style="text-align:right">' + x.ms + ' ms</td></tr>'; }).join('');
-    return '<section class="panel"><h2>Speed check</h2><p class="hint" style="margin-top:0">If Church & Trellis feels slow, open this page straight afterwards and send a screenshot to whoever looks after Church & Trellis.</p>' +
+    return '<section class="panel"><h2>Speed check</h2><p class="hint" style="margin-top:0">If Church & Trellis feels slow, open this page straight afterwards, tap <b>Speed details</b> below to unfold them, and send a screenshot to whoever looks after Church & Trellis.</p>' +
+      '<details class="sub" id="about-speed"' + (speedOpen ? ' open' : '') + '><summary>Speed details</summary>' +
       '<dl class="kv">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '<dt>Records</dt><dd>' + esc(big) + '</dd></dl>' +
-      (pages ? '<h3 style="margin:14px 0 6px">Last pages drawn</h3><table class="table small"><tbody>' + pages + '</tbody></table>' : '') + '</section>';
+      (pages ? '<h3 style="margin:14px 0 6px">Last pages drawn</h3><table class="table small"><tbody>' + pages + '</tbody></table>' : '') + '</details></section>';
   }
 
   /** Administrators and the Rector: the two printable brochures (brochure.html), filled in with the church's name and this
@@ -122,6 +143,7 @@
     return '<section class="panel" id="about-brochures"><h2>' + T('Brochures') + '</h2><p class="hint">' + T('Fold-out A4 brochures about Church & Trellis to print or save as PDF. They are kept up to date as new features are added.') + '</p><div class="list">' +
       a('members', T('For our members'), T('How to start, and what members can do')) +
       a('churches', T('For other churches'), T('What Church & Trellis offers, and the demo')) +
+      a('tech', T('For administrators'), T('How it is built, and what it takes to run it')) +
       '</div><p class="hint" style="margin-bottom:0">' + (Store.isAdmin() ? 'Open one to print it, or to change its wording, colour and font (Edit).' : 'Open one to print it or save it as a PDF. Administrators can change its wording, colour and font.') +
       (window.BrochureKit && BrochureKit.changed(Store.brochures()) ? ' <b>Your church has changed them.</b>' : '') + '</p></section>';
   }
@@ -146,22 +168,40 @@
    * by themselves. The page isn't redrawn while it is open (data-keep), so typing isn't lost. */
   var bro = { edit: false };
   function broSaved() { return BrochureKit.tidy(Store.brochures()); }
+  /** Which brochure: members (our congregation), churches (other churches) or tech (administrators and the technically curious). */
+  function broWho(x) { return x === 'churches' || x === 'tech' ? x : 'members'; }
+  function broTitle(who) { return who === 'churches' ? T('For other churches') : who === 'tech' ? T('For administrators') : T('For our members'); }
+  function broNav(who) {
+    return '<nav class="seg" style="margin-bottom:14px">' + ['members', 'churches', 'tech'].map(function (w) {
+      return '<a href="#/about/brochure/' + w + '" class="' + (who === w ? 'on' : '') + '">' + broTitle(w) + '</a>';
+    }).join('') + '</nav>';
+  }
   function broSrc(who) {
     var st = Store.settings() || {}, link = location.origin + location.pathname.replace(/index\.html$/, '');
     return 'brochure.html?for=' + who + '&embed=1&v=' + encodeURIComponent(V.version) + (st.churchName ? '&church=' + encodeURIComponent(st.churchName) : '') + '&link=' + encodeURIComponent(link);
   }
+  /** Can the brochure page be reached (the internet, or the copy this device kept)? If not, the frame would show the phone's own
+   *  error ("Web page not available"): put a warm message there instead, and try again by itself when the connection returns. */
+  function broReach(who) {
+    var lost = function () {
+      var w = document.querySelector('.bro-wrap'); if (!w || !document.getElementById('bro-frame')) return;
+      w.innerHTML = H.noConnection('about:broretry');
+      window.addEventListener('online', function () { if (/^#\/about\/brochure/.test(location.hash)) H.render(); }, { once: true });
+    };
+    try { fetch(broSrc(who)).then(function (r) { if (!r.ok) lost(); }, lost); } catch (e) { lost(); }
+  }
   function renderBrochure(who) {
-    who = who === 'churches' ? 'churches' : 'members';
+    who = broWho(who);
     var admin = Store.isAdmin(), b = broSaved(), d = b.design, st = Store.settings() || {}, lang = I18n.get(), own = st.theme && st.theme.id === 'custom' && st.theme.color ? String(st.theme.color).toUpperCase() : '';
     var sw = function (c, label) { return '<button type="button" class="bro-sw' + (d.accent === c ? ' on' : '') + '" data-act="about:brocolour" data-c="' + c + '" style="--c:' + c + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"></button>'; };
     if (!admin) bro.edit = false;
-    var nav = '<nav class="seg" style="margin-bottom:14px"><a href="#/about/brochure/members" class="' + (who === 'members' ? 'on' : '') + '">' + T('For our members') + '</a><a href="#/about/brochure/churches" class="' + (who === 'churches' ? 'on' : '') + '">' + T('For other churches') + '</a></nav>';
-    var frame = '<div class="bro-wrap" data-keep><iframe id="bro-frame" title="' + esc(who === 'members' ? T('For our members') : T('For other churches')) + '" src="' + esc(broSrc(who)) + '"></iframe></div>';
+    var nav = broNav(who);
+    var frame = '<div class="bro-wrap" data-keep><iframe id="bro-frame" title="' + esc(broTitle(who)) + '" src="' + esc(broSrc(who)) + '"></iframe></div>';
     if (!admin) return '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF.</p></div>' +   // the Rector: open and print
       '<div class="btns"><a class="btn" href="#/about">' + H.icon(H.ICON.back, 18) + T('About') + '</a><button class="btn primary" data-act="about:broprint">Print or save as PDF</button></div></div>' + nav + frame;
     return '<div class="page-head"><div><h1>' + T('Brochures') + '</h1><p class="lead">Fold-out A4 brochures to print or save as PDF. Change the wording, colour and font to suit your church.</p></div>' +
       '<div class="btns"><a class="btn" href="#/about">' + H.icon(H.ICON.back, 18) + T('About') + '</a></div></div>' +
-      '<nav class="seg" style="margin-bottom:14px"><a href="#/about/brochure/members" class="' + (who === 'members' ? 'on' : '') + '">' + T('For our members') + '</a><a href="#/about/brochure/churches" class="' + (who === 'churches' ? 'on' : '') + '">' + T('For other churches') + '</a></nav>' +
+      broNav(who) +
       '<section class="panel bro-tools" data-noauto>' +
         '<div class="btns" style="margin:0"><button class="btn' + (bro.edit ? '' : ' primary') + '" data-act="about:broedit">' + (bro.edit ? H.icon(H.ICON.check, 18) + 'Done editing' : 'Edit the wording') + '</button>' +
         '<button class="btn' + (bro.edit ? '' : ' primary') + '" data-act="about:broprint">Print or save as PDF</button></div>' +
@@ -174,7 +214,7 @@
           ((lang === 'en' ? BrochureKit.changed(b, who) : BrochureKit.changed(b[who].translations[lang], who)) ? '<button class="btn small" data-act="about:broreset" data-w="' + who + '">Back to the original wording</button>' : '') +
           (d.accent !== BrochureKit.DEFAULT.accent || d.font !== BrochureKit.DEFAULT.font ? '<button class="btn small" data-act="about:brodesign">Back to Church & Trellis’s colour and font</button>' : '') + '</div>' +
       '</section>' +
-      '<div class="bro-wrap" data-keep><iframe id="bro-frame" title="' + esc(who === 'members' ? T('For our members') : T('For other churches')) + '" src="' + esc(broSrc(who)) + '"></iframe></div>';
+      '<div class="bro-wrap" data-keep><iframe id="bro-frame" title="' + esc(broTitle(who)) + '" src="' + esc(broSrc(who)) + '"></iframe></div>';
   }
 
   /** The brochure in the frame: remember Church & Trellis's own wording, lay the church's over it, and (editing) make it editable. */
@@ -217,7 +257,7 @@
     var st = Store.settings() || {}, link = (location.origin + location.pathname.replace(/index\.html$/, '')).replace(/^https?:\/\//, '').replace(/\/+$/, '');
     doc.querySelectorAll('[data-fill="church"]').forEach(function (e) { if (st.churchName) e.textContent = st.churchName; });
     doc.querySelectorAll('[data-fill="link"]').forEach(function (e) { e.innerHTML = BrochureKit.linkHtml(link); });
-    doc.querySelectorAll('[data-fill="origin"]').forEach(function (e) { e.textContent = I18n.t('Every church, however small, deserves great church software.'); });
+    doc.querySelectorAll('[data-fill="origin"]').forEach(function (e) { e.textContent = I18n.t('Every church, however big or small, deserves great church software.'); });
   }
   function broDesign(doc, d) {
     var c = BrochureKit.colours(d.accent), r = doc.documentElement.style;
@@ -287,18 +327,20 @@
     render: function (parts) { return parts && parts[0] === 'brochure' && mayOpenBrochures() && window.BrochureKit ? renderBrochure(parts[1]) : render(); },
     after: function (parts) {
       if (parts && parts[0] === 'brochure') {
-        var fr = document.getElementById('bro-frame'), who = parts[1] === 'churches' ? 'churches' : 'members';
+        var fr = document.getElementById('bro-frame'), who = broWho(parts[1]);
         if (fr) fr.addEventListener('load', function () { broLoad(who); });
+        broReach(who);
         return;
       }
       bro.edit = false;
-      if (!check.state) runCheck();   // check as soon as the page opens
+      if (!check.state && !Store.offline()) runCheck();   // check as soon as the page opens
     },
     actions: {
       check: function () { runCheck(); },
       // Back to where About was opened from (or Home), so About never leaves anyone stuck – on the Android app there is no browser Back button
       close: function () { if (back) history.back(); else location.hash = '#/home'; },
       broedit: function () { if (!Store.isAdmin()) return; bro.edit = !bro.edit; if (!bro.edit) Store.audit('Changed the brochures (wording, colour or font)', 'brochures/church'); H.render(); },
+      broretry: function () { H.render(); },
       broprint: function () { var fr = document.getElementById('bro-frame'); if (fr && fr.contentWindow) { fr.contentWindow.focus(); fr.contentWindow.print(); } },
       brocolour: function (el) { broSetDesign({ accent: el.dataset.c }); },
       brodesign: function () { broSetDesign({ accent: BrochureKit.DEFAULT.accent, font: BrochureKit.DEFAULT.font }); H.render(); },
@@ -312,7 +354,7 @@
       },
       brostale: function () {
         if (!Store.isAdmin()) return;
-        var fr = document.getElementById('bro-frame'), doc = fr && fr.contentDocument, who = /churches/.test(location.hash) ? 'churches' : 'members', b = broSaved(), mine = b[who];
+        var fr = document.getElementById('bro-frame'), doc = fr && fr.contentDocument, who = broWho((/brochure\/(\w+)/.exec(location.hash) || [])[1]), b = broSaved(), mine = b[who];
         if (!doc) return;
         var lang = I18n.get(), target = lang === 'en' ? mine : (mine.translations[lang] || { texts: {}, hidden: {} });
         Object.keys(target.texts).forEach(function (k) { var e = doc.querySelector('[data-bk="' + k + '"]'); if (!e || e.getAttribute('data-bo') !== target.texts[k].o) delete target.texts[k]; });

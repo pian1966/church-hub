@@ -19,21 +19,26 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
-  var previewRole = '', previewCare = '', PREVIEW_MSG = 'You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.';
+  var previewRole = '', previewCare = '', previewLib = false, PREVIEW_MSG = 'You’re only viewing Church & Trellis as another role – nothing is saved. Switch back to Administrator to make changes.';
   function previewing() { if (!previewRole) return false; tell(PREVIEW_MSG); return true; }
   function tell(msg) { errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } }); }
   /** No internet (live mode): Church & Trellis shows the copy kept on this device and is view-only – nothing can be changed,
    *  so nobody's change waits on a phone and later overwrites someone else's. The demo keeps working as normal. */
   var OFFLINE_MSG = 'You’re offline – Church & Trellis is view-only until you’re back online.', toldOffline = 0;
+  /** The church's free daily allowance of the database is used up (roadmap 031). {time}: when it starts again, in this device's
+   *  own time (Store.quotaReset()). The screens show it in the person's language (js/app.js). Wording to be confirmed by the owner. */
+  var QUOTA_MSG = 'Church & Trellis has used today’s free data allowance. It starts again at about {time}. Nothing is lost.';
   function offline() { return LIVE && typeof navigator !== 'undefined' && navigator.onLine === false; }
   /** Saving isn't possible now (viewing as another role, or offline): says why, at most every few seconds for offline. */
-  function blocked() {
+  function blocked(c, obj) {
     if (previewing()) return true;
+    if (LIVE && Live.quotaView()) { tell(QUOTA_MSG.replace('{time}', Live.quotaReset())); return true; }   // opened from this device's copy: the day's allowance is used up
     if (!offline()) return false;
+    if (c && LIVE && Live.waits(c, obj)) return false;   // offline, but this change may wait (js/offline.js; docs/OFFLINE-SAVING-PLAN.md)
     if (Date.now() - toldOffline > 4000) { toldOffline = Date.now(); tell(OFFLINE_MSG); }
     return true;
   }
@@ -56,17 +61,20 @@ var Store = (function () {
   /* ================= shared interface ================= */
   function save() { if (!LIVE) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* private window: keep in memory */ } } }
 
-  function load(sampleFactory) {
+  /** The demo keeps its own copy in this browser. It is made afresh when asked (`fresh`: ?demo=fresh, the website's button) or when
+   *  the sample data has changed since the copy was made (`mark`). Says true when an older copy was replaced for that reason. */
+  function load(sampleFactory, mark, fresh) {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || !db.version) { db = sampleFactory(); save(); }
+    var outdated = !!(db && db.version && mark && db.sampleMark !== mark);
+    if (!db || !db.version || fresh || outdated) { db = sampleFactory(); db.sampleMark = mark || ''; save(); }
     COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; });
     db.brochures = db.brochures || (db.settings && db.settings.brochures) || {};
     if (db.settings) delete db.settings.brochures;
     snapLeave(); rev++;
-    save();
-    return db;
+    save(); rememberAll();
+    return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; db = sampleFactory(); COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -114,29 +122,450 @@ var Store = (function () {
     delete byIdCache[c]; return list(c).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
   }
   function find(c, fn) { return list(c).filter(fn); }
+  /* Roster changes made after publishing that nobody has been told about yet (js/mod-rosters.js: Send updates / Keep quiet). Kept
+   * on this device the same way as the changes waiting to send: for one sign-in and person, never on a shared or public computer
+   * (in memory only there, as when the browser has no room), and wiped at sign-out (Live outClear). Ids only, never names.
+   * Nothing is kept or shown while viewing as another role. Call with a list to save it; always returns what is kept. */
+  var LATE_KEY = 'church_hub_late:', lateHere = {};
+  function lateKey() {
+    if (!user || previewRole) return '';
+    if (!LIVE) return LATE_KEY + 'demo:' + user.id;
+    return Live.session() ? LATE_KEY + Live.session().email + ':' + user.id : '';
+  }
+  function lateOnDevice() { return !(LIVE && Live.sharedComputer()); }
+  function rosterLate(list) {
+    var k = lateKey(); if (!k) return [];
+    if (arguments.length) {
+      lateHere[k] = copy(list);
+      if (lateOnDevice()) try { if (list.length) localStorage.setItem(k, JSON.stringify(list)); else localStorage.removeItem(k); delete lateHere[k]; } catch (e) { /* no room: this page keeps it */ }
+    }
+    if (lateHere[k]) return copy(lateHere[k]);
+    if (!lateOnDevice()) return [];
+    try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; }
+  }
+  /** Forget them: for one sign-in (email), or all of them. */
+  function lateWipe(email) {
+    var start = LATE_KEY + (email ? email + ':' : '');
+    Object.keys(lateHere).forEach(function (k) { if (k.indexOf(start) === 0) delete lateHere[k]; });
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(start) === 0) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
+  }
+
+  /* Petty cash: told once the database has an entry's change – saved now, or sent later from a phone's waiting list – with
+   * { id, prev, next, tins: { tinId: { before, after, steps, low } } }. js/mod-petty.js sends the messages from it. */
+  var pettyHooks = [];
+  /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
+  function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
+  function pettySaved(info) { pettyHooks.forEach(function (fn) { try { fn(info); } catch (e) { console.error('petty', e); } }); }
   function put(c, obj, auditText) {
-    if (blocked()) return obj;
+    if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
-    if (!obj.id) obj.id = uid(c.slice(0, 2));
+    var brandNew = !obj.id; if (brandNew) obj.id = uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
+    if (c === 'assignments') turnFields(obj, brandNew);
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
+    var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
     obj.updatedAt = now();
     if (i >= 0) arr[i] = obj; else { obj.createdAt = obj.createdAt || now(); arr.push(obj); }
     if (LIVE) Live.put(c, obj, prev);
     if (auditText) audit(auditText, c + '/' + obj.id);
+    if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
     save(); changed();
+    remindAfter(c, obj, prev);
     return obj;
   }
   function remove(c, id, auditText) {
-    if (blocked()) return;
+    if (blocked(real(c), get(c, id))) return;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
+    if (c === 'services' && all('assignments').some(function (a) { return a.serviceId === id; })) {   // never leaves turns behind (Undo of a service just added, too)
+      removeServices([id]).catch(function () { tell('Couldn’t delete this. Please try again.'); }); return;
+    }
+    var was = prev && keepsHistory(c) ? lastSaved(c, id, prev) : null;
     db[c] = all(c).filter(function (x) { return x.id !== id; });
+    if (was) { versioned(c, was, null); delete shadow[c + '/' + id]; }
     if (LIVE && prev) Live.remove(c, prev);
     if (c === 'archive') delete demoFiles[id];
+    if (c === 'messages' && prev && prev.roster === 'declined') {   // why they couldn't make it goes with the message
+      db.declineNotes = all('declineNotes').filter(function (n) { return n.id !== id; });
+      if (LIVE) Live.dropDeclineNote(id);
+    }
     if (auditText) audit(auditText, c + '/' + id);
     save(); changed();
+    if (c === 'blockouts' && prev && prev.personId) { try { syncAwayDates(prev.personId); } catch (e) { console.error('reminders', e); } }   // their dates away, for reminders
+  }
+  /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
+   * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
+   * it has no record. Nothing can be a draft until an Administrator has prepared the existing rosters once (backfillAssignmentState):
+   * until then everything works as before, whichever of the rules or the app arrives first. */
+  function rosterConfig() { return Object.assign({ allowLeaderPostPublishEdits: false, draftsOn: false }, (db && db.rosterConfig) || {}); }
+  /** The signed-in person's ids (the others too, when several people share one sign-in – as the rules see it). */
+  function myIds() {
+    var ids = user ? [user.id] : [];
+    if (LIVE && Live.session()) [Live.session().personId].concat(Live.household().map(function (h) { return h.personId; })).forEach(function (x) { if (x && ids.indexOf(x) < 0) ids.push(x); });
+    return ids;
+  }
+  /** Administrators, Roster coordinators and Pastors with the "rosters" tick (firestore.rules rosterer()). */
+  function rosterOffice() {
+    if (previewRole || !user) return false;
+    if (LIVE) return Live.rosterer();
+    return user.appRole === 'admin' || user.appRole === 'rosters' || (user.appRole === 'pastor' && Access.pastorTicks(db.settings, user.id).indexOf('rosters') >= 0);
+  }
+  /** Every turn says which team and month it is for and whether it is a draft. Filled in for a new turn, and by the roster team –
+   *  never when a volunteer answers or takes someone's place (they may change nothing else). */
+  function turnFields(a, brandNew) {
+    var office = rosterOffice(), sv = get('services', a.serviceId), po = get('positions', a.positionId);
+    if (brandNew || office) {
+      if (po && po.teamId) a.teamId = po.teamId;
+      if (sv) a.periodId = RosterCore.monthOf(sv.date);
+      if (!a.state) a.state = brandNew && rosterConfig().draftsOn && RosterCore.periodState(all('rosterPeriods'), a.periodId) !== 'published' ? 'draft' : 'published';
+    }
+    // When they said no, so late ones can be counted; the reason is never kept on the turn
+    if (a.status !== 'declined') delete a.declinedAt; else if (!a.declinedAt && rosterConfig().draftsOn) a.declinedAt = now();
+    whoSet(a, brandNew, office);
+    askedWhen(a, brandNew, office);
+  }
+  /** askedAt: when this person was asked about a published turn (milliseconds) – the 7-day "you haven't answered" reminder counts from it
+   *  (js/remind.js askedMs). Set by the roster team or the team's leader when they put someone on a published turn, or ask them again;
+   *  publishing a month sets it on every turn it publishes (publishRosterMonth). Never when a person answers or takes someone's place. */
+  function askedWhen(a, brandNew, office) {
+    if (a.status !== 'pending' || RosterCore.isDraft(a) || !user || previewRole) return;
+    if (!(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
+    if (brandNew) { a.askedAt = Date.now(); return; }
+    var was = lastSaved('assignments', a.id, get('assignments', a.id));
+    if (!was || was === a) return;   // the demo keeps no "before" for a record changed in place: then only its answer changed
+    if (was.personId !== a.personId || RosterCore.isDraft(was) || was.status !== 'pending') a.askedAt = Date.now();
+  }
+  /** updatedBy: who last set who serves on this turn – a team leader or someone on the roster team (firestore.rules okLeaderTurn insists
+   *  on it from a leader). Left alone when a person answers their own turn or takes someone's place, and by what the app works out
+   *  itself (cover, the team and month of an older turn). */
+  function whoSet(a, brandNew, office) {
+    if (!user || previewRole || !(office || Access.leadsTeam(get('teams', a.teamId), myIds()))) return;
+    if (!brandNew) {
+      var was = lastSaved('assignments', a.id, get('assignments', a.id)), skip = ['id', 'teamId', 'periodId', 'state', 'cover', 'coverNames', 'declinedAt', 'updatedBy', 'createdAt', 'updatedAt'];
+      // The demo holds no "before" for a record changed in place: then only its answer changed
+      var did = !was || was === a ? ['status'] : Object.keys(Object.assign({}, was, a)).filter(function (k) { return skip.indexOf(k) < 0 && !same(was[k], a[k]); });
+      var answer = did.every(function (k) { return k === 'status' || k === 'personId'; }) && a.status !== 'pending' && myIds().indexOf(a.personId) >= 0;
+      if (!did.length || answer) return;
+    }
+    a.updatedBy = user.id;
+  }
+  function refuse(msg) { return Promise.reject(new Error(msg)); }
+  /** Once, by an Administrator: every turn without a state becomes published, and drafts can be used from then on. Safe to run
+   *  again. Resolves { count } – how many turns were changed. */
+  function backfillAssignmentState() {
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can prepare the rosters.');
+    if (!RosterCore.prepareSize(all('assignments')).fits) return refuse('There are too many turns to prepare in one day on the free plan.');
+    var done = function (n) { audit('Prepared the existing rosters for drafts: ' + n + ' turns', 'assignments'); save(); changed(); return { count: n }; };
+    if (LIVE) return Live.backfillTurns().then(done);
+    var todo = all('assignments').filter(function (a) { return !a.state; });
+    todo.forEach(function (a) { a.state = 'published'; });
+    all('serveSwaps').forEach(function (x) { if (x.turn && !x.turn.state) x.turn.state = 'published'; });
+    db.rosterConfig = Object.assign({}, db.rosterConfig, { draftsOn: true });
+    return Promise.resolve(done(todo.length));
+  }
+  /** The church's switch: may leaders change their own team's roster after it is published? */
+  function setLeaderLateEdits(on) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, { allowLeaderPostPublishEdits: !!on });
+    audit('Team leaders may ' + (on ? '' : 'not ') + 'change their roster after it is published', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch({ allowLeaderPostPublishEdits: !!on }) : Promise.resolve();
+  }
+  /** Draft or Ready for a whole month (the roster team). Turns already published stay published; new ones are drafts. */
+  function setRosterMonth(ym, state) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(ym) || ['draft', 'ready'].indexOf(state) < 0) return refuse('Not a month or a state: use publishRosterMonth to publish.');
+    if (!rosterConfig().draftsOn) return refuse('An Administrator must prepare the existing rosters first.');
+    var p = Object.assign({ id: ym, teams: {} }, copy(get('rosterPeriods', ym)), { state: state });
+    put('rosterPeriods', p, 'Roster ' + ym + ': ' + state);
+    return Promise.resolve(p);
+  }
+  /** A team's part of a month: 'ready' or 'draft' again. The team's own leaders (a team set to "Team leaders") or the roster team. */
+  function markRosterTeam(ym, teamId, state) {
+    if (blocked()) return refuse('view only');
+    var p = get('rosterPeriods', ym), t = get('teams', teamId);
+    if (!p || p.state === 'published' || ['draft', 'ready'].indexOf(state) < 0) return refuse('This month is not a draft.');
+    if (!rosterOffice() && !(t && t.rosteredBy === 'leaders' && Access.leadsTeam(t, myIds()) && !previewRole)) return refuse('Only this team’s leaders or the roster team can do this.');
+    p = copy(p); p.teams = p.teams || {}; p.teams[teamId] = state; p.lastTeam = teamId;
+    localUpsert('rosterPeriods', p);
+    audit('Roster ' + ym + ': a team marked ' + state, 'rosterPeriods/' + ym);
+    return LIVE ? Live.markTeam(ym, teamId, state) : Promise.resolve();
+  }
+  /** Publish a month: every draft turn in it, then the month itself. Safe to run again (it picks up anything left as a draft).
+   *  Resolves { ids } – the turns that were drafts, for the one message each person gets (RosterCore.byPerson). */
+  function publishRosterMonth(ym) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can publish a roster.');
+    var ids = all('assignments').filter(function (a) { var s = get('services', a.serviceId); return RosterCore.isDraft(a) && s && RosterCore.monthOf(s.date) === ym; }).map(function (a) { return a.id; });
+    var p = Object.assign({ id: ym, teams: {} }, copy(get('rosterPeriods', ym)), { state: 'published', publishedAt: now(), publishedBy: user.id });
+    return (LIVE ? Live.publishTurns(ids) : Promise.resolve()).then(function () {
+      var asked = Date.now();
+      ids.forEach(function (id) { var a = get('assignments', id); if (a) { a.state = 'published'; a.askedAt = asked; } });
+      put('rosterPeriods', p, 'Published the roster for ' + ym + ': ' + ids.length + ' turns');
+      return { ids: ids };
+    });
+  }
+  /* ---------- when a roster is due, and asking for days away first (catch-up plan step 3; RosterCore dueFor, awayPrompts; firestore.rules
+   * rosterConfig okRosterMain, awayAsks okTeamAsk; POPIA "Asking a team for days away"). Nothing here reads the database: the rhythm is in
+   * rosterConfig/main and the asks are already on the device (the roster team: all; a team's leaders: their teams'; everyone: their own). */
+  /** The church's rhythm (the roster team): { every: 'month' or 'quarter', day: due on this day of the month before (1–28), before: the prompt, days earlier (1–28) }. */
+  function setRosterDue(o) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var n = function (x) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= 28; }, f = { rosterEvery: o && o.every === 'quarter' ? 'quarter' : 'month', dueDay: o && o.day, promptDays: o && o.before };
+    if (!n(f.dueDay) || !n(f.promptDays)) return refuse('Choose a number from 1 to 28.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    audit('Rosters are made ' + (f.rosterEvery === 'quarter' ? 'every quarter' : 'every month') + ', due on day ' + f.dueDay + ' of the month before; leaders are reminded ' + f.promptDays + ' days earlier', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** The months one roster covers, from any of its months (a quarterly roster: all three), for opening and publishing them together. */
+  function rosterBlock(ym) { return RosterCore.rosterMonths(rosterConfig(), ym); }
+  /** Draft or Ready for every month of the roster ym is part of (one month, or a quarter's three). */
+  function setRosterBlock(ym, state) {
+    var months = rosterBlock(ym); if (!months.length) return refuse('Not a month.');
+    return months.reduce(function (p, m) { return p.then(function () { return setRosterMonth(m, state); }); }, Promise.resolve()).then(function () { return { months: months }; });
+  }
+  /** Publish every month of the roster ym is part of, one after the other. Resolves { months, ids } – every turn that was a draft, for one message each. */
+  function publishRosterBlock(ym) {
+    var months = rosterBlock(ym), ids = []; if (!months.length) return refuse('Not a month.');
+    return months.reduce(function (p, m) { return p.then(function () { return publishRosterMonth(m).then(function (r) { ids = ids.concat(r.ids); }); }); }, Promise.resolve())
+      .then(function () { return { months: months, ids: ids }; });
+  }
+  /** "Ask your team for dates they are away" – what this person is prompted about today (church clock): RosterCore.awayPrompts. */
+  function awayPrompts() {
+    if (!user || previewRole) return [];
+    return RosterCore.awayPrompts({ teams: all('teams'), awayAsks: all('awayAsks') }, { ids: myIds(), office: rosterOffice() }, rosterConfig(), RosterCore.churchDay(Date.now()));
+  }
+  /** Who would be asked: a team's leader – their team's list (teamPools); the office ('') – everyone on the teams it rosters. */
+  function awayAskWho(teamId) {
+    return teamId ? RosterCore.askFromPool(get('teamPools', teamId), myIds()) : RosterCore.askForOffice({ teams: all('teams'), people: all('people'), positions: all('positions'), skills: all('skills') }, myIds());
+  }
+  /**
+   * Ask a team about days away for one roster (due: from RosterCore.dueFor or awayPrompts): its own leaders for a team they roster, the
+   * roster team for '' (the teams the office rosters) or any team. people: who to ask (default awayAskWho – a screen may leave out people
+   * who can't sign in). Reuses the "Are you away soon?" ask (awayAsks): no dates or reasons, nobody answered yet. Returns the saved
+   * record, or null (not allowed, or nobody to ask). The message ('awayask', turns = [its id]) is sent by the screen, as before.
+   */
+  function askAway(teamId, due, people, fromName) {
+    if (blocked() || !user || previewRole || !due || !due.from || !due.to) return null;
+    var t = teamId ? get('teams', teamId) : null, office = rosterOffice();
+    if (teamId && !office && !(t && RosterCore.asksAway(t) === 'leaders' && Access.leadsTeam(t, myIds()))) { tell('Only this team’s leaders or the roster team can do this.'); return null; }
+    if (!teamId && !office) { tell('Only the roster team can change this.'); return null; }
+    var pool = teamId && !office ? RosterCore.askFromPool(get('teamPools', teamId), []) : null;
+    var ids = (people || awayAskWho(teamId)).filter(function (id, i, l) { return id && l.indexOf(id) === i && (!pool || pool.indexOf(id) >= 0); }).slice(0, 300);
+    if (!ids.length) return null;   // the screen says so first (awayAskWho)
+    var q = { from: due.from, to: due.to, people: ids, free: [], away: [], fromId: user.id, fromName: String(fromName || '').slice(0, 120) };
+    if (teamId) q.teamId = teamId;
+    return put('awayAsks', q, 'Asked ' + ids.length + ' volunteers about days away ' + due.from + ' to ' + due.to);
+  }
+  /* ---------- roster reminders (catch-up plan step 5; the rules of what is due when: js/remind.js; firestore.rules "Roster reminders";
+   * POPIA "Roster reminders"). Messages: each person's own app writes their reminders into their own inbox (remindTick, fixed ids, so
+   * never twice), as event reminders are. Email and SMS: the reminder robot (step 6), which reads the church's settings and everyone's
+   * choices (remindPrefs) and opens one person's address at a time (remindTo) – the copy this part keeps in step with People.
+   * Nothing at all is sent until the roster team switches reminders on (rosterConfig/main remindOn; Settings → Reminders, step 7). ---------- */
+  /** The church's reminder settings, with the defaults filled in (Remind.settings). */
+  function reminders() { return Remind.settings(rosterConfig()); }
+  var REMIND_KEYS = ['remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt', 'nudgeDays', 'quietFrom', 'quietTo'];
+  /** The roster team: reminders on or off, and when they go ({ remindOn, firstDay, firstAt, lastDay, lastAt, nudgeDays, quietFrom, quietTo }). */
+  function setReminders(o) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var f = {}; REMIND_KEYS.forEach(function (k) { if (o && o[k] !== undefined) f[k] = o[k]; });
+    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('That isn’t a day or a time Church & Trellis can use.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    var r = reminders();
+    audit('Roster reminders ' + (r.remindOn ? 'on' : 'off') + ': day ' + r.firstDay + ' at ' + r.firstAt + ', day ' + r.lastDay + ' at ' + r.lastAt + ', a nudge after ' + r.nudgeDays + ' days, quiet ' + r.quietFrom + ' to ' + r.quietTo, 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** Administrators only (SMS cost money): SMS on or off ({ smsOn }) and the monthly limit ({ smsLimit }, 0 to 5000). */
+  function setSms(o) {
+    if (blocked()) return refuse('view only');
+    if (!isAdmin()) return refuse('Only an Administrator can change this.');
+    var f = {}; if (o && o.smsOn !== undefined) f.smsOn = o.smsOn; if (o && o.smsLimit !== undefined) f.smsLimit = o.smsLimit;
+    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('Choose a number from 0 to ' + Remind.SMS_MAX + '.');
+    db.rosterConfig = Object.assign({}, db.rosterConfig, f);
+    var r = reminders();
+    audit('Roster reminders by SMS ' + (r.smsOn ? 'on' : 'off') + ', at most ' + r.smsLimit + ' a month', 'rosterConfig/main');
+    save(); changed();
+    return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
+  }
+  /** Administrators, Pastors and Roster coordinators (firestore.rules remindPrefs office): they see People already. */
+  function remindOffice() {
+    if (previewRole || !user) return false;
+    if (LIVE) return Live.remindOffice();
+    return ['admin', 'pastor', 'rosters'].indexOf(user.appRole) >= 0;
+  }
+  /** How someone wants to be reminded (remindPrefs): {} when they haven't chosen – email on, no SMS. */
+  function remindPrefs(pid) { return copy(get('remindPrefs', pid || (user && user.id))) || {}; }
+  /**
+   * Change how someone is reminded. change: { email: true or false } – the person or the office; { sms: true or false } – the person,
+   * the office, or a leader of the team in via ({ teamId, positionId }: the role the person has on that team). An agreement is kept with
+   * the server's time, who recorded it and how (on their Me page, told a team leader, told the office); withdrawing it keeps that and adds
+   * when and by whom. Then the robot's copy of their address follows (syncRemindCopy). Resolves the saved choices.
+   */
+  function setRemindPrefs(pid, change, via) {
+    if (blocked() || !user || previewRole || !pid) return refuse('view only');
+    var c = change || {}, was = get('remindPrefs', pid) || {}, f = {};
+    var how = myIds().indexOf(pid) >= 0 ? 'me' : remindOffice() ? 'office' : via && via.teamId && via.positionId && Access.leadsTeam(get('teams', via.teamId), myIds()) ? 'leader' : '';
+    if (!how) return refuse('Only the person, their team’s leader or the church office can change this.');
+    if (c.email !== undefined) { if (how === 'leader') return refuse('Only the person or the church office can change this.'); if ((was.email !== false) !== !!c.email) f.email = !!c.email; }
+    if (c.sms !== undefined && !!c.sms !== (was.sms === true)) {
+      if (c.sms) Object.assign(f, { sms: true, smsAt: now(), smsBy: how === 'me' ? pid : user.id, smsHow: how, smsTeam: how === 'leader' ? via.teamId : '', smsPos: how === 'leader' ? via.positionId : '' });
+      else Object.assign(f, { sms: false, smsOffAt: now(), smsOffBy: user.id });
+    }
+    if (!Object.keys(f).length) return Promise.resolve(remindPrefs(pid));
+    var next = Object.assign({ id: pid }, copy(was), f);
+    localUpsert('remindPrefs', next);
+    audit('Reminders for ' + personName(pid) + ': ' + (f.email !== undefined ? 'email ' + (f.email ? 'on' : 'off') + ' ' : '') + (f.sms !== undefined ? 'SMS ' + (f.sms ? 'agreed (' + how + ')' : 'withdrawn') : ''), 'remindPrefs/' + pid);
+    save(); changed();
+    return (LIVE ? Live.remindPrefs(pid, f) : Promise.resolve()).then(function () { syncRemindCopy(pid); return remindPrefs(pid); });
+  }
+  function personName(pid) { var p = get('people', pid); return p ? ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim() : pid; }
+  /**
+   * Keep the robot's copy of this person's address (remindTo) in step with People and their choices (Remind.copyFor): written when it
+   * differs from what this device last wrote (live: merged, so the robot's pointer stays), deleted when no email or SMS can go.
+   * Only the person themselves and Administrators, Pastors and Roster coordinators may (they see People already).
+   */
+  function syncRemindCopy(pid, lang) {
+    if (!user || previewRole || !pid || offline() || !(myIds().indexOf(pid) >= 0 || remindOffice())) return false;
+    var p = get('people', pid); if (!p || p.nameOnly) return false;   // their own record, or People as the office sees it (the rules check it against People)
+    var want = Remind.copyFor(p, get('remindPrefs', pid) || {}, lang === undefined ? (copyMemo()[pid] || {}).lang || '' : lang);
+    var memo = copyMemo(), key = want ? fingerprint(canon(want)) : '';
+    if (memo[pid] && memo[pid].k === key) return false;
+    memo[pid] = { k: key, lang: want ? want.lang : '' }; copyMemoSave();
+    if (!LIVE) { db.remindTo = (db.remindTo || []).filter(function (x) { return x.id !== pid; }); if (want) db.remindTo.push(Object.assign({ id: pid }, want)); save(); return true; }
+    Live.remindCopy(pid, want).catch(function () { delete copyMemo()[pid]; copyMemoSave(); });
+    return true;
+  }
+  /** What this device last wrote to each copy ({ personId: { k: a fingerprint – never the address itself, lang } }), per sign-in; kept
+   *  with the device's own data and wiped with it at sign-out, never on a shared computer (there it is only for this visit). */
+  var copyMemoCache = null;
+  function memoKey() { return LIVE && Live.session() ? 'church_hub_remind:' + Live.session().email : ''; }
+  function copyMemo() {
+    var k = memoKey();
+    if (copyMemoCache && copyMemoCache.key === k) return copyMemoCache.v;
+    var v = {}; if (k && !Live.sharedComputer()) { try { v = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (x) { v = {}; } }
+    copyMemoCache = { key: k, v: v }; return v;
+  }
+  function copyMemoSave() { var k = memoKey(); if (k && !Live.sharedComputer() && copyMemoCache) { try { localStorage.setItem(k, JSON.stringify(copyMemoCache.v)); } catch (x) { /* full: written again next time */ } } }
+  function fingerprint(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + str.length; }
+  /** The roster team's app: copies for everyone with a published turn in the next 8 weeks (or asked to take one), once each per device. */
+  function syncRemindCopies() {
+    if (!rosterOffice() || offline() || (LIVE && Live.sharedComputer())) return 0;
+    var today = RosterCore.churchDay(Date.now()), until = RosterCore.addDays(today, 56), who = {};
+    all('assignments').forEach(function (a) {
+      var sv = get('services', a.serviceId);
+      if (a.personId && !RosterCore.isDraft(a) && a.status !== 'declined' && sv && sv.date >= today && sv.date <= until) who[a.personId] = 1;
+    });
+    all('serveSwaps').forEach(function (w) { if (w.mode === 'next' && w.status === 'asked' && w.toId) who[w.toId] = 1; });
+    return Object.keys(who).filter(function (pid) { return myIds().indexOf(pid) < 0 && syncRemindCopy(pid); }).length;
+  }
+  /** Their dates away, as dates only (never a reason), kept with their choices so the robot doesn't remind them while away. */
+  function syncAwayDates(pid) {
+    if (!user || previewRole || !pid || offline() || !(myIds().indexOf(pid) >= 0 || remindOffice())) return false;
+    var was = get('remindPrefs', pid) || {}, want = Remind.awayDates(all('blockouts').filter(function (b) { return b.personId === pid; }), RosterCore.churchDay(Date.now()));
+    if (Remind.sameAway(was.away || [], want) || (!was.id && !want.length)) return false;
+    localUpsert('remindPrefs', Object.assign({ id: pid }, copy(was), { away: want }));
+    if (LIVE) Live.remindPrefs(pid, { away: want });
+    save();
+    return true;
+  }
+  /** After any save: a person's address or name changed (their copy), or someone's days away (theirs, as dates). */
+  function remindAfter(c, obj, prev) {
+    if (!obj || previewRole) return;
+    try {
+      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);
+      if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
+    } catch (e) { console.error('reminders', e); }
+  }
+  var remindWritten = {};
+  /**
+   * Called by the app every so often (js/mod-rosters.js): this person's own reminders into their own Messages, the "still to answer"
+   * message for a team's leaders (or the roster team) once the last reminder has gone, their own copy for the robot, and – the roster
+   * team's app – the copies of everyone serving soon. lang: the language the app is in (for the robot's emails). Returns how many
+   * messages it wrote. Nothing while reminders are off, offline, or viewing as someone else.
+   */
+  function remindTick(lang) {
+    if (!user || previewRole || offline() || (LIVE && Live.quotaView()) || !reminders().remindOn) return 0;
+    var me = user.id, t = Date.now(), cfg = rosterConfig(), shown = all('assignments').filter(function (a) { return !RosterCore.isDraft(a); });
+    var have = all('messages').map(function (m) { return m.id; }).concat(Object.keys(remindWritten)), n = 0;
+    var away = all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; });
+    var write = function (m) { remindWritten[m.id] = 1; n++; var id = m.id; put('messages', m); return id; };
+    Remind.toWrite(me, { turns: shown, services: all('services'), periods: all('rosterPeriods'), away: away, cfg: cfg }, t, have).forEach(function (x) {
+      write(Remind.message(x.turn, x.kind, me, personName(me)));
+    });
+    Remind.leaderNotices(myIds(), { turns: shown, services: all('services'), teams: all('teams'), positions: all('positions'), cfg: cfg, rosterTeam: rosterTeam() }, t, have).forEach(function (x) {
+      write(Remind.notice(x, me, personName(me)));
+    });
+    syncRemindCopy(me, lang === undefined ? undefined : String(lang || '').slice(0, 10));
+    syncRemindCopies();
+    return n;
+  }
+  /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
+  function setTeamLeaders(teamId, ids, rosteredBy) {
+    if (blocked()) return false;
+    var t = get('teams', teamId); if (!t || previewRole || !(rosterOffice() || isPastor())) return false;
+    t = copy(t); t.leaderIds = (ids || []).filter(function (x, i) { return x && ids.indexOf(x) === i; });
+    if (rosteredBy) t.rosteredBy = rosteredBy === 'leaders' ? 'leaders' : 'office';
+    put('teams', t, 'Team ' + t.name + ': ' + t.leaderIds.length + ' leader(s), rostered by ' + (t.rosteredBy === 'leaders' ? 'its leaders' : 'the office'));
+    return true;
+  }
+  /** Someone left, died or was deleted: they lead no team any more. keepId: a duplicate's other record, which leads instead. */
+  function dropTeamLeader(personId, keepId) {
+    all('teams').slice().forEach(function (t) {
+      if ((t.leaderIds || []).indexOf(personId) < 0) return;
+      setTeamLeaders(t.id, t.leaderIds.map(function (x) { return x === personId ? keepId || '' : x; }));
+    });
+  }
+  /** Yes to someone who offered to join a team (the roster team, or that team's leader): the skill and the end of the offer in one
+   *  write, so the offer can't go without the person being on the team. The rules look the offer up (offerId). Resolves the skill. */
+  function acceptJoin(offerId, frequency, auditText) {
+    if (blocked()) return refuse('view only');
+    var o = get('serveOffers', offerId); if (!o) return refuse('That didn’t work – please try again');
+    var k = { id: o.personId + '_' + o.positionId, personId: o.personId, positionId: o.positionId, frequency: o.frequency || frequency || '', times: (o.times || []).slice(), offerId: o.id, createdAt: now(), updatedAt: now() };
+    return (LIVE ? Live.joinTeam(k, o.id) : Promise.resolve()).then(function () {
+      db.skills = all('skills').filter(function (x) { return x.id !== k.id; }).concat([k]);
+      db.serveOffers = all('serveOffers').filter(function (x) { return x.id !== o.id; });
+      if (auditText) audit(auditText, 'serveOffers/' + o.id);
+      save(); changed(); return k;
+    });
+  }
+  /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
+   *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices
+   *  (goneNote), which takes a look-up each, and Firestore allows 20 in a batch. If it stops halfway the service is still there:
+   *  press again. Rejects when something couldn't be deleted. */
+  function removeServices(ids) {
+    if (blocked('services')) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var one = function (id) {
+      var turns = all('assignments').filter(function (a) { return a.serviceId === id; }).map(function (a) { return a.id; });
+      if (!turns.length) { remove('services', id, 'Removed a service'); return Promise.resolve(); }
+      return (LIVE ? Live.dropTurns(turns) : Promise.resolve()).then(function () {
+        db.assignments = all('assignments').filter(function (a) { return turns.indexOf(a.id) < 0; });
+        return one(id);   // someone may have been added meanwhile
+      });
+    };
+    return Promise.all(ids.map(one)).then(function () { return ids.length; });
+  }
+  /** A message whose id is made from what it is about, so the database refuses it when it was already sent – quietly, as nothing went
+   *  wrong (Petty cash's notes, the welcome to a team). Resolves true when it was sent. Never waits on the phone. */
+  function noteOnce(m, auditText) {
+    if (quietNo() || !m || !m.id || get('messages', m.id)) return Promise.resolve(false);
+    var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
+    var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); if (auditText) audit(auditText, 'messages/' + o.id); save(); changed(); return true; };
+    return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
+  }
+  /** Why someone can't make a turn, for the people their message went to (Pastors can open every message, so it isn't in it).
+   *  Call with the saved 'declined' message. */
+  function saveDeclineNote(message, text) {
+    text = String(text || '').trim().slice(0, 300); if (!text || !message || !message.id || message.roster !== 'declined') return null;
+    return put('declineNotes', { id: message.id, fromId: message.fromId, to: message.to.slice(), text: text });
   }
   /** Delete a person's restricted information (medical and pastoral notes) – used for POPIA deletion requests.
    *  Works even for an Administrator, who cannot read these notes. */
@@ -146,13 +575,70 @@ var Store = (function () {
     db.officeNotes = list('officeNotes').filter(function (n) { return n.personId !== personId; });
     if (db.idNumbers) db.idNumbers = db.idNumbers.filter(function (x) { return x.id !== personId; });
     var p = get('people', personId); if (p) delete p.medical;
+    if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
     save();
   }
+  /* ---------- Version history and Undo (rules: js/history.js; screens: js/history-ui.js; POPIA "Version history") ----------
+   * Every put / remove of a record in History.COVER, made on this device, becomes a version: kept in `history` (live: history/{id},
+   * written only by people the rules let write it, quietly; demo: db.history) and passed to Store.onVersion listeners (the Undo bar).
+   * Changes that arrive from other devices are not versions here – their own device wrote them. Nothing while viewing as another
+   * role or offline (put/remove stop first). "Before" is what was last saved, not the screen's copy: screens often change a record in place. */
+  var versionListeners = [], lastVersion = {}, shadow = {}, restoring = false;
+  function keepsHistory(c) { return typeof History !== 'undefined' && History.covered(c); }
+  /** The demo: each covered record as last saved (a string, so changing the record in place doesn't change this). */
+  function remember(c, rec) { if (!LIVE && rec && rec.id) shadow[c + '/' + rec.id] = JSON.stringify(rec); }
+  function rememberAll() {
+    shadow = {}; lastVersion = {};
+    if (LIVE || typeof History === 'undefined' || !db) return;
+    Object.keys(History.COVER).forEach(function (c) { all(c).forEach(function (r) { remember(c, r); }); });
+  }
+  function lastSaved(c, id, prev) {
+    if (LIVE) return Live.saved(c, id) || prev;
+    var s = shadow[c + '/' + id]; return s ? JSON.parse(s) : prev;
+  }
+  function versioned(c, before, after) {
+    if (previewRole || !user) return;
+    var e = History.entry(c, before, after, { id: user.id, name: ((user.preferredName || user.firstName || '') + ' ' + (user.lastName || '')).trim() }, now(), uid('hv'));
+    if (!e) return;
+    if (restoring && e.kind === 'edit') e.kind = 'restore';
+    var k = c + '/' + e.rid, kept = (e.kind === 'edit' && History.merge(lastVersion[k], e)) || e;   // saving as you type: one version
+    lastVersion[k] = kept;
+    if (LIVE) Live.historySave(kept);
+    else {
+      var h = db.history = db.history || [], i = h.findIndex(function (x) { return x.id === kept.id; });
+      if (i >= 0) h[i] = kept; else h.push(kept);
+      var gone = History.prune(h, now()); if (gone.length) db.history = h.filter(function (x) { return gone.indexOf(x.id) < 0; });
+    }
+    versionListeners.forEach(function (fn) { try { fn(kept); } catch (x) { console.error(x); } });
+  }
+  /** Who may see earlier versions: Administrators and Pastors (as firestore.rules). */
+  function historyCan() { return !!user && (isAdmin() || isPastor()); }
+  function versions(c, id) {
+    if (!historyCan()) return Promise.resolve([]);
+    if (!LIVE) return Promise.resolve(History.forRecord(db.history || [], c, id));
+    if (offline()) return Promise.reject(new Error('offline'));
+    return Live.historyFor(c, id);
+  }
+  /** Changes made inside fn are marked "Put back" in the history (Undo, Version history). */
+  function asRestore(fn) { restoring = true; try { return fn(); } finally { restoring = false; } }
+  /** A once-a-day job on this device (e.g. the "new version?" check): has it been done today, and note that it was. Not personal; kept per device. */
+  function doneToday(name) { try { return localStorage.getItem('church_hub_pref_' + name) === todaySA(); } catch (e) { return false; } }
+  function markToday(name) { try { localStorage.setItem('church_hub_pref_' + name, todaySA()); } catch (e) { /* private window */ } }
+  function todaySA() { return new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); }   // the day in South African time
+  /** Clearing out versions older than 90 days: once a day, by an Administrator's app (live), quietly. */
+  function historyTidy() {
+    if (!LIVE || !isAdmin() || previewRole || offline() || typeof History === 'undefined') return Promise.resolve(0);
+    var day = now().slice(0, 10), k = 'church_hub_pref_historyTidy';
+    try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (e) { /* private window */ }
+    return Live.historyTidy(History.cutoff(now()));
+  }
+
   /** POPIA accountability: who did what to whose information, and when. */
   function audit(action, target) {
     if (previewRole) action = '(viewing as ' + previewRole + ') ' + action;
-    var entry = { id: uid('au'), at: now(), who: user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System', action: action, target: target || '' };
+    var entry = { id: uid('au'), at: now(), who: String(user ? ((user.preferredName || user.firstName) + ' ' + user.lastName) : 'System').slice(0, 200),
+      action: String(action).slice(0, 4000), target: String(target || '').slice(0, 500) };   // the sizes the rules allow (firestore.rules, audit)
     db.audit.unshift(entry);
     if (db.audit.length > 5000) db.audit.length = 5000;
     if (LIVE) Live.audit(entry);
@@ -237,6 +723,21 @@ var Store = (function () {
     if (LIVE) return ((db.settings || {}).rosterTeam || []).slice();
     return rosterTeamNow(db.settings);
   }
+  /** Petty cash's second approvers (js/mod-petty.js tells them when a second approval is needed): { admins, council } person ids –
+   *  the Administrators and the Council members (a Leadership group with "council" in its name). Live, kept in Settings by
+   *  Administrators (settings.pettyApprovers), as a Keeper who isn't on the staff can't read who is an Administrator; in the demo,
+   *  from the people. Ids only. The database rules still check each person told (firestore.rules pettyNote). */
+  function pettyApproversNow() {
+    var alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
+    var admins = all('people').filter(function (p) { return p.appRole === 'admin' && alive(p); }).map(function (p) { return p.id; }).sort();
+    var council = [];
+    all('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) (b.memberIds || []).forEach(function (id) { if (council.indexOf(id) < 0) council.push(id); }); });
+    return { admins: admins, council: council.sort() };
+  }
+  function pettyApprovers() {
+    var x = LIVE ? (db.settings || {}).pettyApprovers || {} : pettyApproversNow();
+    return { admins: (x.admins || []).slice(), council: (x.council || []).slice() };
+  }
   /** Settings -> Church Services: the extra people who hear about roster replies (Administrators and Pastors with "settings"). */
   function setRosterExtra(ids, auditText) {
     if (blocked()) return;
@@ -279,12 +780,354 @@ var Store = (function () {
       localUpsert('loans', result.loan); if (result.book) localUpsert('books', result.book); return result.loan;
     });
     put('loans', nextLoan); if (nextBook) put('books', nextBook);
+    if (approved) borrowCount(loan.bookId);
     return Promise.resolve(nextLoan);
+  }
+
+  /* ================= the Library: saving books safely, and the catalogue on a few pages =================
+   * docs/architecture/handover/library-reads-design.md (job 1). books/{id} stays the real record. Live:
+   *  - a catalogue save (put / booksPatch) sends only the boxes that changed – never `out` or `lastClaimId` – with the item's page
+   *    (libraryCatalogue/{p0001…}) in the same write while the pages are in use;
+   *  - everything that changes how many copies are out (lending, returns, lost, a request, rejecting one, deleting an active loan)
+   *    is one transaction that reads the book first, and moves libraryStats/out (the mirror) with it once it exists.
+   * The demo keeps whole records, as before. Each function below resolves when the database has the change, or rejects with an
+   * Error whose message the screens can show (code: 'none' – every copy is on loan; 'gone' – no longer in the library or deleted;
+   * 'done' – already returned); offline or "View as": 'view only'. */
+  var libPagesHooks = [];
+  function libFail(msg, code) { var e = libErr(msg, code); e.told = true; return e; }
+  /** Lend a copy: the loan (from Library.lend's loan, or any loan record), the book's number and the times borrowed, in one write.
+   *  Refused (nothing written) when no copy is free. Resolves the loan as saved. */
+  function libraryLend(bookId, loan, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var next = copy(loan); next.id = next.id || uid('ln'); next.bookId = bookId; next.createdAt = next.createdAt || now(); next.updatedAt = now();
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryLend(bookId, next.id, next).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var b = get('books', bookId);
+    if (!b || b.removed) return Promise.reject(libFail('This item is no longer in the library.', 'gone'));
+    if (b.repairing || (+b.out || 0) >= Math.max(1, +b.copies || 1)) return Promise.reject(libFail('Every copy is on loan.', 'none'));
+    var nb = copy(b); nb.out = (+b.out || 0) + 1;
+    put('loans', next); put('books', nb); borrowCount(bookId);
+    return Promise.resolve(done(next));
+  }
+  /** An item came back (note: the librarian's note; damaged: off the shelf until it is seen to): the loan, the book's number (and its
+   *  damaged mark, on its page too) in one write. Resolves the loan as saved. */
+  function libraryReturn(loanId, note, damaged, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryReturn(loanId, today(), note, !!damaged).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var l = get('loans', loanId); if (!l) return Promise.reject(libFail('This loan has been deleted.', 'gone'));
+    if (l.back) return Promise.reject(libFail('This item has already been returned.', 'done'));
+    var r = Library.giveBack(l, get('books', l.bookId), today(), all('loans'), note);
+    if (r.book && damaged) r.book = Library.damage(r.book, true);
+    put('loans', r.loan); if (r.book) put('books', r.book);
+    return Promise.resolve(done(r.loan));
+  }
+  /** A borrowed item won't come back: the loan closed as lost, the book with one copy fewer (or taken out, when it was the last), in
+   *  one write. Resolves the loan as saved. */
+  function libraryLost(loanId, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var done = function (l) { if (auditText) audit(auditText, 'loans/' + l.id); return l; };
+    if (LIVE) return Live.libraryLost(loanId, today()).then(function (r) { localUpsert('loans', r.loan); if (r.book) localUpsert('books', r.book); return done(r.loan); });
+    var l = get('loans', loanId); if (!l) return Promise.reject(libFail('This loan has been deleted.', 'gone'));
+    var r = Library.lose(l, get('books', l.bookId), today(), all('loans'));
+    put('loans', r.loan); if (r.book) put('books', r.book);
+    return Promise.resolve(done(r.loan));
+  }
+  /** Delete a loan record for good; one still out gives its copy back to the shelf, in the same write. */
+  function libraryLoanPurge(loanId, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var l = get('loans', loanId); if (!l) return Promise.resolve();
+    var done = function () { db.loans = all('loans').filter(function (x) { return x.id !== loanId; }); if (auditText) audit(auditText, 'loans/' + loanId); save(); changed(); };
+    if (LIVE) return Live.libraryLoanPurge(loanId).then(function (r) { if (r && r.book) localUpsert('books', r.book); done(); });
+    var b = get('books', l.bookId);
+    if (Library.isOut(l) && b) { var nb = copy(b); nb.out = Library.outCount(b, all('loans').filter(function (x) { return x.id !== loanId; })); put('books', nb); }
+    done();
+    return Promise.resolve();
+  }
+  /** Save many items at once (import, summaries, an author's name, covers, "Same book"): each like put('books', …) – only the boxes
+   *  that changed, never `out` – but live in batches of up to 400 items with one write per page per batch. A new item has no id.
+   *  Resolves how many were saved. */
+  function booksPatch(items, auditText) {
+    if (blocked('books')) return Promise.reject(new Error('view only'));
+    var work = [];
+    (items || []).forEach(function (obj) {
+      if (!obj) return;
+      if (!obj.id) obj.id = uid('bo');
+      var arr = all('books'), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
+      var was = keepsHistory('books') ? lastSaved('books', obj.id, prev) : null;
+      obj.updatedAt = now();
+      if (i >= 0) arr[i] = obj; else { obj.createdAt = obj.createdAt || now(); arr.push(obj); }
+      if (keepsHistory('books')) { versioned('books', was, obj); remember('books', obj); }
+      work.push({ obj: copy(obj), prev: prev });
+    });
+    if (auditText) audit(auditText, 'books');
+    save(); changed();
+    return LIVE ? Live.booksWrite(work).then(function () { return work.length; }) : Promise.resolve(work.length);
+  }
+  /** Save several found covers ([{ id, data }]): each picture in its own record (they are large), then every item's cover stamp in one
+   *  booksPatch. Resolves the ids saved. */
+  function setCovers(list, auditText) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var ok = (list || []).filter(function (x) { return x && x.data && get('books', x.id); });
+    var pics = ok.map(function (x) {
+      if (LIVE) return Live.coverSet(x.id, x.data);
+      db.covers = (db.covers || []).filter(function (o) { return o.id !== x.id; }); db.covers.push({ id: x.id, data: x.data }); return Promise.resolve();
+    });
+    return Promise.all(pics).then(function () {
+      return booksPatch(ok.map(function (x) { var b = copy(get('books', x.id)); b.cover = now() + ' ' + Math.random().toString(36).slice(2, 6); return b; }), auditText);
+    }).then(function () { return ok.map(function (x) { return x.id; }); });
+  }
+  /** After moving loans between items ("Same book"): each item's number on loan, from the loans, on the book and its mirror. */
+  function libraryOutSync(ids) {
+    if (silentNo()) return Promise.resolve();
+    if (!LIVE) return Promise.resolve();   // the demo's records already carry the right numbers
+    var o = Library.outFromLoans(all('loans'));
+    return Promise.all((ids || []).map(function (id) { return Live.outSet(id, o[id] || 0); }));
+  }
+  /** The catalogue's pages, for the screens: { on (the Library opens from the pages), mode ('pages' | 'books' | '' not opened yet),
+   *  pages, items, off (switched off by an Administrator), checked, full (when the catalogue was last checked) }. */
+  function libraryPagesState() {
+    if (!LIVE) return { on: false, mode: 'books', pages: 0, items: all('books').length, off: false, checked: '', full: '' };
+    return Live.pagesState();
+  }
+  /** The move (Administrators): the catalogue onto pages, checked by reading it back. Happens by itself the first time an
+   *  Administrator opens the Library; this turns the pages on again after they were switched off. Resolves { ok, pages, items }. */
+  function libraryPagesBuild() {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!isAdmin()) return Promise.reject(libFail('Only an Administrator can do this.', 'not-allowed'));
+    return LIVE ? Live.pagesBuild(false) : Promise.resolve({ ok: false, demo: true });
+  }
+  /** "Use the old way of loading" (Administrators): every page switched off in one write; each phone reads `books` again at its next opening. */
+  function libraryPagesOff() {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!isAdmin()) return Promise.reject(libFail('Only an Administrator can do this.', 'not-allowed'));
+    return LIVE ? Live.pagesOff('Switched the Library’s catalogue pages off (the old way of loading)') : Promise.resolve({ ok: false, demo: true });
+  }
+  /** Librarians: put the pages right from the books (full: read every item; otherwise only those saved since the last check), and the
+   *  numbers on loan from the loans. Runs by itself (quick) when a librarian opens the Library. Resolves { added, fixed, dropped, out }. */
+  function libraryCatalogueCheck(full) {
+    if (!librarianNow() || silentNo()) return Promise.resolve(null);
+    return LIVE ? Live.catalogueCheck(!!full) : Promise.resolve({ added: 0, fixed: 0, dropped: 0, out: 0, demo: true });
+  }
+  /** Told of the pages' news: fn({ kind: 'moved' | 'failed' | 'off' | 'checked', pages, items, fixed }) – e.g. to tell the Administrator. */
+  function onLibraryPages(fn) { libPagesHooks.push(fn); }
+  function libPagesNews(x) { libPagesHooks.forEach(function (fn) { try { fn(x); } catch (e) { console.error(e); } }); }
+
+  /* ================= the Library: reviews (stars with a comment), scores and times borrowed =================
+   * docs/architecture/handover/library-ratings-design.md; the rules: js/library.js and firestore.rules (bookReviews, libraryStats).
+   * Live, a review and its item's score are saved together (Live.reviewSave…); reviews are fetched when a page asks and kept for the
+   * visit; the scores arrive with the books. None of it waits offline, and "View as" saves nothing. Each returns a promise. */
+  function libErr(msg, code) { var e = new Error(msg); e.code = code; return e; }
+  function today() { return now().slice(0, 10); }
+  /** Nothing may be saved now – without telling anyone (for what runs by itself as a page is shown). */
+  function silentNo() { return !!previewRole || offline() || (LIVE && Live.quotaView()); }
+  /** The scores: { ratings: { b: { bookId: { s, c } }, last, at }, borrows: { n: { bookId: n }, since } } – read them with
+   *  Library.rating(stats.ratings, id), Library.rateScore(…) and Library.borrowed(stats.borrows, id). ratings.at changes with every rating. */
+  function libraryStats() {
+    var r = get('libraryStats', 'ratings'), b = get('libraryStats', 'borrows');
+    return { ratings: r ? copy(r) : { b: {} }, borrows: b ? copy(b) : { n: {} } };
+  }
+  /** Is the signed-in person (or anyone sharing the sign-in) a librarian, as firestore.rules librarian() sees it? */
+  function librarianNow() {
+    if (previewRole) return !!previewLib;
+    var st = (db && db.settings) || {};
+    return isAdmin() || myIds().some(function (id) { return (st.librarianIds || []).indexOf(id) >= 0; });
+  }
+  /** May they edit people (Administrators; Pastors with the "people" tick)? They take a leaver's name off their reviews. */
+  function editsPeople() {
+    if (previewRole) return false;
+    if (LIVE) return Live.mayPeople();
+    return !!user && (user.appRole === 'admin' || (user.appRole === 'pastor' && typeof Access !== 'undefined' && Access.pastorTicks(db.settings, user.id).indexOf('people') >= 0));
+  }
+  /** May this person (the one using Church & Trellis, by default) post a review? An adult on the active list (Library.mayReview). */
+  function reviewAllowed(pid) { var p = get('people', pid || (user && user.id)); return Library.mayReview(p, today()); }
+  // Live: each item's reviews as last fetched, kept for the visit (bookId: those not hidden; bookId + '*': all, for librarians)
+  var reviewCache = {};
+  function cacheReview(r, gone) {
+    if (!r) return;
+    [r.bookId, r.bookId + '*'].forEach(function (k) {
+      if (!reviewCache[k]) return;
+      var list = reviewCache[k].filter(function (x) { return x.id !== r.id; });
+      if (!gone && (k.slice(-1) === '*' || r.hidden !== true)) list.push(copy(r));
+      reviewCache[k] = Library.newestFirst(list);
+    });
+  }
+  /** The person has left, died or been deleted (an Administrator holds everyone's record). */
+  function personGone(pid) { var p = get('people', pid); return !p || p.active === false; }
+  /** An item's reviews, newest first: those not hidden – and, for librarians, the hidden ones too (hidden: true). Live: no question
+   *  is asked when nobody has rated it (except by librarians); asked once a visit (fresh: ask again). */
+  function reviewsFor(bookId, fresh) {
+    var lib = librarianNow(), key = bookId + (lib ? '*' : '');
+    if (!LIVE) return Promise.resolve(Library.newestFirst(all('bookReviews').filter(function (r) { return r.bookId === bookId && (lib || r.hidden !== true); })).map(copy));
+    if (!lib && !Library.rating(libraryStats().ratings, bookId).count) return Promise.resolve([]);
+    if (reviewCache[key] && !fresh) return Promise.resolve(copy(reviewCache[key]));
+    if (offline()) return Promise.resolve([]);
+    return Live.reviewsFor(bookId, lib).then(function (list) {
+      reviewCache[key] = Library.newestFirst(list);
+      // The safety net: an Administrator opening an item takes the name off reviews by people who have left (it costs nothing more)
+      if (isAdmin() && !offline()) list.filter(function (r) { return r.name && personGone(r.personId); }).forEach(function (r) {
+        Live.reviewUnname(r.id).then(function () { r.name = ''; r.former = true; cacheReview(r); changed(); }, function () {});
+      });
+      return copy(reviewCache[key]);
+    }, function (e) { console.warn('reviews', e && e.code); return []; });
+  }
+  /** One's own review of an item (pid: whose, when several people share the sign-in), hidden or not; null when there is none. */
+  function myReview(bookId, pid) {
+    pid = pid || (user && user.id);
+    var rid = Library.reviewId(pid, bookId);
+    if (!LIVE) return Promise.resolve(copy(get('bookReviews', rid)));
+    if (offline()) return Promise.resolve(null);
+    return Live.reviewGet(rid).catch(function () { return null; });
+  }
+  // The demo: a review and its item's score change together, as the database's rules make them
+  function demoReview(rid, bookId, before, after) {
+    db.bookReviews = all('bookReviews').filter(function (r) { return r.id !== rid; });
+    if (after) db.bookReviews.push(after);
+    var mv = Library.rateMove(before, after);
+    if (mv.s || mv.c) {
+      var st = get('libraryStats', 'ratings');
+      if (!st) { st = { id: 'ratings', b: {} }; all('libraryStats').push(st); }
+      st.b = st.b || {}; var x = st.b[bookId] = st.b[bookId] || { s: 0, c: 0 };
+      x.s += mv.s; x.c += mv.c; st.last = rid; st.at = now();
+    }
+    save(); changed();
+  }
+  function libAudit(what, bookId) { var b = get('books', bookId); audit(what + ' “' + (b ? b.title : bookId) + '”', 'books/' + bookId); }   // by title, never a name
+  /** Post or change one's own review: input { stars 1–5, text 2–1,000 characters }; pid: whose (the person using it, by default).
+   *  The name is taken from their own record. Refused (error.code): 'not-yours', 'gone' (not in the library), 'not-allowed'
+   *  (a child, someone under 18 or not on the active list), 'words' (stars or comment missing); offline or "View as": 'view only'. */
+  function reviewSave(bookId, input, pid) {
+    pid = pid || (user && user.id); input = input || {};
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var b = get('books', bookId), p = get('people', pid);
+    if (!pid || myIds().indexOf(pid) < 0) return Promise.reject(libErr('You can only post your own review.', 'not-yours'));
+    if (!b || b.removed) return Promise.reject(libErr('This item is no longer in the library.', 'gone'));
+    if (!Library.mayReview(p, today())) return Promise.reject(libErr('Only adults on the church’s list can post a review.', 'not-allowed'));
+    if (!Library.reviewOk(input)) return Promise.reject(libErr('Choose the stars and write a comment.', 'words'));
+    if (LIVE) return Live.reviewSave(pid, bookId, input).then(function (r) { cacheReview(r); return copy(r); });
+    var rid = Library.reviewId(pid, bookId), before = copy(get('bookReviews', rid)) || null;
+    var r = Library.review({ bookId: bookId, personId: pid, name: Library.reviewName(p), stars: input.stars, text: input.text });
+    var next = before ? Object.assign(copy(before), { stars: r.stars, text: r.text, name: r.name, notice: r.notice, at: now() }) : Object.assign(r, { id: rid, at: now(), hidden: false });
+    delete next.former;
+    demoReview(rid, bookId, before, next);
+    return Promise.resolve(copy(next));
+  }
+  var HIDDEN_MSG = 'A librarian has hidden this review. You can change it, or ask a librarian to remove it. It is deleted after 90 days.';
+  /** Delete a review (the writer, or a librarian – logged by title when it isn't their own), with its score. The writer can't delete
+   *  their own review while it is hidden (error.code 'hidden'), unless they are a librarian themselves. */
+  function reviewDelete(rid) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var own = myIds().indexOf(String(rid).split('~')[0]) >= 0;
+    if (!own && !librarianNow()) return Promise.reject(libErr('Only the writer or a librarian can delete a review.', 'not-allowed'));
+    var keepHidden = own && !librarianNow();   // the writer can't delete their own review while a librarian has hidden it (firestore.rules)
+    if (LIVE) return Live.reviewDelete(rid, keepHidden).then(function (was) { if (was) { cacheReview(was, true); if (!own) libAudit('Deleted a review of', was.bookId); changed(); } });
+    var before = get('bookReviews', rid); if (!before) return Promise.resolve();
+    if (keepHidden && before.hidden === true) return Promise.reject(libErr(HIDDEN_MSG, 'hidden'));
+    before = copy(before); demoReview(rid, before.bookId, before, null);
+    if (!own) libAudit('Deleted a review of', before.bookId);
+    return Promise.resolve();
+  }
+  /** A librarian hides a review (why: a short note for the other librarians, up to 200 characters) or shows it again (hidden false).
+   *  Its stars stop counting while it is hidden. Logged by title. Resolves the review as it now is. */
+  function reviewHide(rid, hidden, why) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (!librarianNow() || !user) return Promise.reject(libErr('Only librarians can hide a review.', 'not-allowed'));
+    why = String(why || '').trim().slice(0, 200);
+    var done = function (r) { libAudit(hidden ? 'Hid a review of' : 'Showed again a review of', r.bookId); return copy(r); };
+    if (LIVE) return Live.reviewHide(rid, !!hidden, why, user.id).then(function (r) { cacheReview(r); changed(); return done(r); });
+    var before = get('bookReviews', rid); if (!before) return Promise.reject(libErr('This review has been deleted.', 'gone'));
+    before = copy(before); var next = copy(before);
+    if (hidden) { next.hidden = true; next.hiddenBy = user.id; next.hiddenAt = now(); if (why) next.hiddenWhy = why; else delete next.hiddenWhy; }
+    else { next.hidden = false; delete next.hiddenBy; delete next.hiddenAt; delete next.hiddenWhy; }
+    demoReview(rid, before.bookId, before, next);
+    return Promise.resolve(done(next));
+  }
+  /** The librarians' Reviews tab: the newest 20 (more: the next 20) → { reviews, more }. */
+  var demoShown = 0;
+  function reviewsLatest(more) {
+    if (!librarianNow()) return Promise.resolve({ reviews: [], more: false });
+    if (LIVE) return offline() ? Promise.resolve({ reviews: [], more: false }) : Live.reviewsLatest(!!more);
+    var list = Library.newestFirst(all('bookReviews')), from = more ? demoShown : 0;
+    demoShown = from + 20;
+    return Promise.resolve({ reviews: list.slice(from, from + 20).map(copy), more: list.length > from + 20 });
+  }
+  /** The librarians' Hidden list. Reviews hidden for more than 90 days (Library.HIDE_DAYS) are deleted as it is opened. */
+  function reviewsHidden() {
+    if (!librarianNow()) return Promise.resolve([]);
+    var got = LIVE ? (offline() ? Promise.resolve([]) : Live.reviewsHidden()) : Promise.resolve(all('bookReviews').filter(function (r) { return r.hidden === true; }).map(copy));
+    return got.then(function (list) {
+      var old = silentNo() ? [] : Library.hiddenOld(list, today()), ids = old.map(function (r) { return r.id; });
+      old.forEach(function (r) { if (LIVE) Live.reviewDrop(r.id).then(function () { cacheReview(r, true); }, function () {}); else demoReview(r.id, r.bookId, r, null); });
+      return Library.newestFirst(list.filter(function (r) { return ids.indexOf(r.id) < 0; }));
+    });
+  }
+  /** Someone has been marked as left, recorded as having died, or deleted from the Bin: their name comes off their reviews, which
+   *  stay as "A former member" (the owner's decision). Call it after their own record is saved: the rules wait for it. Quiet;
+   *  only those who may edit people can do it (otherwise an Administrator's next look at the item does). Resolves how many. */
+  function reviewsUnname(pid) {
+    if (!pid || silentNo()) return Promise.resolve(0);
+    if (!LIVE) {
+      var n = 0; all('bookReviews').forEach(function (r) { if (r.personId === pid && r.name) { r.name = ''; r.former = true; n++; } });
+      if (n) { save(); changed(); }
+      return Promise.resolve(n);
+    }
+    if (!editsPeople()) return Promise.resolve(0);
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('personId', pid); }).then(function (list) {
+      return Promise.all(list.filter(function (r) { return r.name; }).map(function (r) { return Live.reviewUnname(r.id).then(function () { r.name = ''; r.former = true; cacheReview(r); return 1; }, function () { return 0; }); }));
+    }).then(function (done) { return done.reduce(function (a, b) { return a + b; }, 0); }, function () { return 0; });
+  }
+  /** Someone asked for their information to be deleted (Privacy): their reviews go, with their scores. After their record is saved. */
+  function reviewsForget(pid) {
+    if (!pid || silentNo()) return Promise.resolve(0);
+    var mine = all('bookReviews').filter(function (r) { return r.personId === pid; });
+    if (!LIVE) { mine.forEach(function (r) { demoReview(r.id, r.bookId, copy(r), null); }); return Promise.resolve(mine.length); }
+    if (!editsPeople()) return Promise.resolve(0);
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('personId', pid); }).then(function (list) {
+      var n = 0;
+      return list.reduce(function (p, r) { return p.then(function () { return Live.reviewDelete(r.id).then(function () { n++; cacheReview(r, true); }, function () {}); }); }, Promise.resolve()).then(function () { return n; });
+    }, function () { return 0; });
+  }
+  /** A librarian has deleted an item for good (purged): its reviews go too, without touching the score. After the item is deleted. */
+  function reviewsDropBook(bookId) {
+    if (!bookId || silentNo() || !librarianNow()) return Promise.resolve(0);
+    if (!LIVE) { var gone = all('bookReviews').filter(function (r) { return r.bookId === bookId; }); db.bookReviews = all('bookReviews').filter(function (r) { return r.bookId !== bookId; }); if (gone.length) { save(); changed(); } return Promise.resolve(gone.length); }
+    return Live.whenSaved(15000).then(function () { return Live.reviewsWhere('bookId', bookId); }).then(function (list) {
+      return Promise.all(list.map(function (r) { return Live.reviewDrop(r.id).then(function () { cacheReview(r, true); return 1; }, function () { return 0; }); }));
+    }).then(function (d) { return d.length; }, function () { return 0; });
+  }
+  /** Everything one person has written (for "Download everything held about this person"). */
+  function reviewsBy(pid) {
+    if (!LIVE) return Promise.resolve(all('bookReviews').filter(function (r) { return r.personId === pid; }).map(copy));
+    return offline() ? Promise.resolve([]) : Live.reviewsWhere('personId', pid).catch(function () { return []; });
+  }
+  function demoBorrows() { var st = get('libraryStats', 'borrows'); if (!st) { st = { id: 'borrows', n: {} }; all('libraryStats').push(st); } st.n = st.n || {}; return st; }
+  /** One more time borrowed: a librarian lent an item (an approved request is counted by verifyLibraryLoan). Never for a request. */
+  function borrowCount(bookId) {
+    if (!bookId || silentNo()) return;
+    if (LIVE) { Live.borrowCount(bookId); return; }
+    var st = demoBorrows(); st.n[bookId] = (st.n[bookId] || 0) + 1; st.updatedAt = now(); save();
+  }
+  /** Set times borrowed ({ bookId: n }) – e.g. two records of one book combined (Library.merge's counts). Librarians only. */
+  function borrowsFix(n, since) {
+    if (!n || !Object.keys(n).length || silentNo() || !librarianNow()) return;
+    var st = demoBorrows(); Object.assign(st.n, n); if (since) st.since = since;   // this device's copy at once, so it isn't saved twice
+    if (LIVE) Live.borrowsFix(n, since); else save();
+  }
+  /** On a librarian's Library page (books, loans and scores here): no item counts fewer times borrowed than the loans still on record
+   *  for it (Library.borrowFix). On the first day this fills the counts from the past year's loans; later it repairs a count missed by
+   *  an older copy of the app. Saves only when something is wrong. → the counts it raised. */
+  function borrowsCheck(loans) {
+    if (!librarianNow() || silentNo() || (LIVE && !Live.needed('books'))) return {};
+    loans = loans || all('loans');
+    var st = libraryStats().borrows, fix = Library.borrowFix(st.n || {}, loans);
+    if (!Object.keys(fix).length) return {};
+    borrowsFix(fix, st.since ? '' : Library.borrowSince(loans));
+    return fix;
   }
   function leave() { return db.leave; }
   /** Save leave. Tells onLeaveChange listeners which requests changed (e.g. to update Elvanto), unless opts.quiet (imports). */
   function saveLeave(auditText, opts) {
-    if (blocked()) return;
+    if (blocked('leaveRequests')) return;
     var changes = [];
     ((db.leave && db.leave.requests) || []).forEach(function (r) {
       if (r.synthetic) return;
@@ -330,15 +1173,97 @@ var Store = (function () {
     var extraSubs = {};   // the Archive and a librarian's loans: asked for once the settings are known (extras())
     var local = {};   // path → what we last wrote (null = deleted), until the server confirms it
 
+    /* ---------- the free daily allowance (Spark plan: 50,000 records read a day; roadmap 031 and 032) ----------
+     * Firebase charges one read for every record it sends: a whole list the first time, then only what changed – unless this
+     * device was away (asleep, offline, closed) for more than about 30 minutes, when every list is charged again in full.
+     * reads: an estimate of what this device has been charged, for About → Speed check (records downloaded this session, per
+     * list, and on this device since the allowance last started again). The allowance starts again at midnight in California. */
+    var GAP_MS = 30 * 60000, LIVE_KEY = 'church_hub_last_live:', DAY_KEY = 'church_hub_reads_day';
+    var reads = { total: 0, by: {}, wakes: 0, today: 0, since: 0 }, sizes = {}, wasLive = 0, beat = 0, beatTimer = null;
+    function pacificDay(t) {
+      try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)); }
+      catch (x) { return new Date(t - 8 * 3600e3).toISOString().slice(0, 10); }
+    }
+    /** When the allowance starts again, in this device's own time ("10:00" in South Africa). */
+    function quotaReset(t) {
+      t = t || Date.now(); var day = pacificDay(t), lo = t, hi = t + 26 * 3600e3;
+      while (hi - lo > 60000) { var mid = Math.floor((lo + hi) / 2); if (pacificDay(mid) === day) lo = mid; else hi = mid; }
+      var d = new Date(hi); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
+    function listName(key) { return key.indexOf('share:') === 0 ? 'careShare' : keyColl[key] || key.split(':')[0]; }
+    function took(key, n) {
+      if (!n) return;
+      var c = listName(key); reads.total += n; reads.by[c] = (reads.by[c] || 0) + n;
+      var d = pacificDay(Date.now()), rec = { day: d, n: 0 };
+      try { rec = JSON.parse(localStorage.getItem(DAY_KEY) || 'null') || rec; } catch (x) {}
+      if (rec.day !== d) rec = { day: d, n: 0 };
+      rec.n += n; reads.today = rec.n;
+      try { localStorage.setItem(DAY_KEY, JSON.stringify(rec)); } catch (x) {}
+    }
+    /** What one answer from the database cost: a list's first answer is charged in full unless this device was here (listening)
+     *  less than 30 minutes ago; after that, only the records that changed. A list with nothing in it still costs one read. */
+    function size(snap) { return snap && snap.docs ? Math.max(1, snap.docs.length) : 1; }
+    var costs = {};   // each list's memory for Offline.cost (reset when its listener starts)
+    function answer(snap) {
+      var md = (snap && snap.metadata) || {};
+      return { cache: !!md.fromCache, docs: snap && snap.docs ? snap.docs.length : 1, pending: !!md.hasPendingWrites,
+        changes: snap && typeof snap.docChanges === 'function'
+          ? snap.docChanges().map(function (c) { return !!(c && c.doc && c.doc.metadata && c.doc.metadata.hasPendingWrites); }) : null };
+    }
+    function counted(key, snap, first, full) {
+      sizes[key] = snap && snap.docs ? snap.docs.length : snap && snap.exists ? 1 : 0;
+      if (first || !costs[key]) costs[key] = {};
+      var t = Date.now();
+      took(key, Offline.cost(answer(snap), costs[key], full === undefined ? t - wasLive >= GAP_MS : full, t));
+    }
+    /** A heartbeat while signed in. A gap of more than 30 minutes means this device was asleep or offline that long, so Firebase
+     *  sent (and charged) every list again when it woke: counted as a "re-download after a long break". */
+    function heartbeat() {
+      if (!session || offlineNow()) return;
+      var t = Date.now();
+      if (beat && ready && t - beat > GAP_MS) { reads.wakes++; Object.keys(sizes).forEach(function (k) { took(k, Math.max(1, sizes[k])); }); }
+      beat = t;
+      if (!sharedComputer()) try { localStorage.setItem(LIVE_KEY + session.email, String(t)); } catch (x) {}
+      if (ready && typeof syncSave === 'function') syncSave();
+    }
+    function beatStart() {
+      if (beatTimer) return;
+      beatTimer = setInterval(heartbeat, 60000);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (!document.hidden) heartbeat(); });
+      if (typeof window !== 'undefined') window.addEventListener('online', heartbeat);
+    }
+    /** When this device last had Church & Trellis open and listening (this sign-in), to tell a cheap reopen from a full one. */
+    function lastLive() {
+      if (!session || sharedComputer()) return 0;
+      try { return +localStorage.getItem(LIVE_KEY + session.email) || 0; } catch (x) { return 0; }
+    }
+    /** The database refused because the day's free allowance is used up (Firestore: resource-exhausted; over REST: 429). */
+    function overQuota(e) { return !!e && (e.code === 'resource-exhausted' || e.status === 429 || /quota|resource.exhausted/i.test(e.message || '')); }
+    var quotaHit = 0;
+    function quotaTell() {
+      if (Date.now() - quotaHit < 60000) return;
+      quotaHit = Date.now();
+      var msg = QUOTA_MSG.replace('{time}', quotaReset());
+      errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } });
+    }
+
     function err(e, what) {
       console.error(what, e);
+      if (overQuota(e)) return quotaTell();
       var msg = e && e.code === 'permission-denied' ? 'You don’t have permission to ' + what + '.' :
         e && e.code === 'unavailable' ? 'No connection – ' + what + ' will be tried again when you’re back online.' : 'Couldn’t ' + what + '. Please try again.';
       errorListeners.forEach(function (fn) { try { fn(msg); } catch (x) { console.error(x); } });
     }
     function clean(o) { var c = copy(o); if (c) delete c.id; return c; }
     function doc(path) { return fs.doc(path); }
-    function write(path, data) { lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(clean(data)).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    function write(path, data) { if (offlineNow() && outboxOn()) return queue(path, data); lastWrite = Date.now(); local[path] = clean(data); return doc(path).set(stamped(path, clean(data))).catch(function (e) { delete local[path]; err(e, 'save this'); }); }
+    /** A write that may be refused without anyone being told (a Petty cash message already sent, a name already there): it is
+     *  only kept on this device once the database has it. Never waits offline. */
+    function quietWrite(path, data) {
+      if (offlineNow()) return Promise.resolve(false);
+      lastWrite = Date.now(); stats.writes++;
+      return doc(path).set(stamped(path, clean(data))).then(function () { local[path] = clean(data); return true; }, function (e) { console.warn('Not sent: ' + path.split('/')[0], e && e.code); return false; });
+    }
     /** Change only some fields of a document (for someone allowed to change only those, e.g. the Senior Pastor choosing librarians). */
 
     function patch(path, data) { lastWrite = Date.now(); return doc(path).update(clean(data)).catch(function (e) { err(e, 'save this'); }); }
@@ -375,11 +1300,116 @@ var Store = (function () {
     function migrateBrochure(value) {
       return doc('brochures/church').set(clean(value)).then(clearLegacyBrochure, function (e) { err(e, 'move the brochure wording to its private settings'); });
     }
-    function del(path) { lastWrite = Date.now(); local[path] = null; return doc(path).delete().catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
+    /* ---------- rosters: drafts, publishing, team leaders (see the shared part above) ---------- */
+    function rosterer() { return !!session && !previewRole && (is('admin', 'rosters') || may('rosters')); }
+    /** Many turns, a few fields each, in batches; keeps _at so other devices fetch only these. */
+    function patchTurns(ids, fields) {
+      var left = ids.slice(), step = function () {
+        var part = left.splice(0, 400); if (!part.length) return Promise.resolve();
+        var b = fs.batch(); part.forEach(function (id) { b.update(doc('assignments/' + id), stamped('assignments/' + id, fields)); });
+        lastWrite = Date.now(); stats.writes += part.length;
+        return b.commit().then(function () { part.forEach(function (id) { var p = 'assignments/' + id; if (local[p]) local[p] = Object.assign({}, local[p], fields); }); return step(); });
+      };
+      return step();
+    }
+    /** Every turn that has no state, as the database holds them now, becomes published; then drafts are switched on; then once more,
+     *  for a turn an older app may have added meanwhile (after the switch the rules refuse turns without a state).
+     *  The second full read stays (looked at 8 Dec 2026). A turn left without a state vanishes from its volunteer's list, and nothing
+     *  cheaper is sure to find one: Firestore can't ask for records that lack a box; asking for what changed since the first read
+     *  needs _at, which older apps don't write (firestore.rules okAt allows that); updatedAt is the phone's own clock; and this
+     *  version of the Firebase library can't ask the database to count. */
+    function backfillTurns() {
+      var n = 0, pass = function () {
+        return fs.collection('assignments').get({ source: 'server' }).then(function (snap) {
+          took('assignments', size(snap));
+          var ids = snap.docs.filter(function (d) { return !(d.data() || {}).state; }).map(function (d) { return d.id; });
+          n += ids.length; return patchTurns(ids, { state: 'published' });
+        });
+      };
+      var swaps = function () {   // an ask to take someone's place carries a copy of the turn
+        return fs.collection('serveSwaps').where('status', '==', 'asked').get({ source: 'server' }).then(function (snap) {
+          var b = fs.batch(), any = false;
+          snap.docs.forEach(function (d) { var t = (d.data() || {}).turn; if (t && !t.state) { any = true; b.update(doc('serveSwaps/' + d.id), { turn: Object.assign({}, t, { state: 'published' }) }); } });
+          return any ? b.commit() : null;
+        });
+      };
+      return pass().then(swaps).then(function () { return rosterSwitch({ draftsOn: true }, true); }).then(pass).then(function () { return n; });
+    }
+    function rosterSwitch(fields, strict) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('rosterConfig/main').set(fields, { merge: true }).catch(function (e) { err(e, 'save this'); if (strict) throw e; });
+    }
+    function publishTurns(ids) { return patchTurns(ids, { state: 'published', askedAt: Date.now() }).catch(function (e) { err(e, 'publish the roster'); throw e; }); }   // askedAt: for the 7-day reminder
+    /* ---------- roster reminders (see the shared part: reminders, setRemindPrefs, syncRemindCopy) ---------- */
+    function remindOffice() { return !!session && !previewRole && is('admin', 'pastor', 'rosters'); }
+    /** Someone's choices, merged (an agreement or its withdrawal carries the server's time: firestore.rules smsOn, smsOff). */
+    function remindPrefsSave(pid, fields) {
+      var d = copy(fields); ['smsAt', 'smsOffAt'].forEach(function (k) { if (d[k] !== undefined) d[k] = serverTime(); });
+      lastWrite = Date.now(); stats.writes++;
+      return doc('remindPrefs/' + pid).set(d, { merge: true }).catch(function (e) { err(e, 'save this'); throw e; });
+    }
+    /** The robot's copy of one address (merged, so its pointer stays), or deleted (null). Quiet when refused – a copy that doesn't match
+     *  People exactly as the database has it now is refused by the rules, and is simply written again next time. */
+    function remindCopy(pid, fields) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('remindTo/' + pid);
+      return (fields ? ref.set(fields, { merge: true }) : ref.delete()).catch(function (e) { console.warn('reminder copy', e && (e.code || e.message)); throw e; });
+    }
+    /** Only this team's mark changes (two leaders at once don't undo each other). */
+    function markTeam(ym, teamId, state) {
+      var t = {}; t[teamId] = state; lastWrite = Date.now(); stats.writes++;
+      return doc('rosterPeriods/' + ym).set({ teams: t, lastTeam: teamId, updatedAt: now() }, { merge: true }).catch(function (e) { err(e, 'mark the team'); throw e; });
+    }
+    /** A team whose leaders change (or a led team that goes) is saved together with rosterConfig/leaders – the rules insist on it.
+     *  Only this team's line there is touched. null: nothing about its leaders changes, so it is saved as any other record. */
+    function putTeam(id, team) {
+      var path = 'teams/' + id, was = known(path), before = ((was || {}).leaderIds || []), after = ((team || {}).leaderIds || []);
+      if (same(before, after)) return null;
+      var b = fs.batch(), by = {}; by[id] = after.length ? after.join(' ') : fb.firestore.FieldValue.delete();
+      if (team) b.set(doc(path), stamped(path, clean(team))); else b.delete(doc(path));
+      if (!team && stamps(path)) b.set(doc(GONE_TIER.teams + '/teams~' + id), { c: 'teams', id: id, _at: serverTime() });
+      b.set(rosterLeadersRef(), { by: by, lastTeam: id }, { merge: true });   // lastTeam: the one team this is about (firestore.rules okLeaders)
+      lastWrite = Date.now(); local[path] = team ? clean(team) : null;
+      return b.commit().catch(function (e) { delete local[path]; err(e, 'save this'); });
+    }
+    function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
+    /** Someone's offer becomes their place on the team, in one write (acceptJoin). */
+    function joinTeam(k, offerId) {
+      var p = 'skills/' + k.id, q = 'serveOffers/' + offerId, b = fs.batch();
+      b.set(doc(p), stamped(p, clean(k))); b.delete(doc(q));
+      lastWrite = Date.now(); stats.writes += 2;
+      return b.commit().then(function () { local[p] = clean(k); local[q] = null; });
+    }
+    /** Delete these turns, each with its note for other devices; rejects if any is refused or fails (removeServices). */
+    function dropTurns(ids) {
+      lastWrite = Date.now();
+      return Promise.all(ids.map(function (id) {
+        var p = 'assignments/' + id, was = known(p); local[p] = null;
+        return delDoc(p, was !== null, was).catch(function (e) { delete local[p]; throw e; });
+      }));
+    }
+    /** The reason that went with a "can't make it" message (there may be none, or this person may not have seen it). */
+    function dropDeclineNote(id) { if (offlineNow()) return; local['declineNotes/' + id] = null; doc('declineNotes/' + id).delete().catch(function () {}); }
+    /** Administrators, once a day: reasons older than 90 days are cleared. */
+    function declineTidy() {
+      if (previewRole || !session || !is('admin') || offlineNow()) return;
+      var k = 'church_hub_pref_declineTidy', day = now().slice(0, 10);
+      try { if (localStorage.getItem(k) === day) return; localStorage.setItem(k, day); } catch (e) { /* private window */ }
+      var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+      all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
+    }
+    /** The teams this person leads, as the rules see it (their sign-in may be shared); none while viewing as another role. */
+    function ledTeams(openOnly) {
+      var t = raw.teams || {}, me = session && !previewRole ? myIds() : [];
+      return Object.keys(t).filter(function (id) { return (t[id].leaderIds || []).some(function (x) { return me.indexOf(x) >= 0; }) && (!openOnly || t[id].rosteredBy === 'leaders'); }).sort();
+    }
+
+    function del(path) { if (offlineNow() && outboxOn()) return queue(path, null); lastWrite = Date.now(); var was = known(path), had = was !== null; local[path] = null; return delDoc(path, had, was).catch(function (e) { delete local[path]; err(e, 'delete this'); }); }
     /** What the database holds for one document, as far as we know (our own unconfirmed writes count). */
     function known(path) {
       if (path in local) return local[path];
-      var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'] }[s[0]] || [s[0]];
+      var s = path.split('/'), from = { people: ['people'], details: ['details', 'detailsMe'], medical: ['medical'], directory: ['directory'], names: ['names'],
+        assignments: ['assignments', 'assignments:own', 'assignments:pub', 'assignments:all'] }[s[0]] || [s[0]];
       var v;   // later collections win, as in merged(), but without copying every record just to read one
       from.forEach(function (k) { var m = raw[k]; if (m && m[s[1]] !== undefined) v = m[s[1]]; });
       return v === undefined ? null : v;
@@ -390,6 +1420,11 @@ var Store = (function () {
     function may(x) { var r = role(); return r === 'admin' || (r === 'pastor' && !previewRole && (session.can || []).indexOf(x) >= 0); }
     /** The stand-in leave approver, between their dates (on their access-list entry, as the rules see it). */
     function standingIn() { var t = Date.now(); return !previewRole && session.standInFrom <= t && t <= session.standInTo; }
+    /** The Rector (Senior Pastor), as the rules see it (firestore.rules rector()); known once the settings are. */
+    function rectorNow() { var st = (raw.settings && raw.settings.church) || {}; return is('pastor') && !previewRole && !!session.personId && st.seniorPastorId === session.personId; }
+    /** Leave (decided 4 Dec 2026, firestore.rules leaveAll/leaveMay): everyone's leave is seen by Administrators and the Rector;
+     *  it is managed by Administrators and by the Rector with the "leave" tick – never by other Pastors. */
+    function leaveMay() { return is('admin') || (rectorNow() && may('leave')); }
     /** Midnight at the start of a date, and the last moment of a date, in this computer's time (milliseconds). */
     function dayMs(ds, end) { var p = String(ds).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0).getTime(); }
     /** A stand-in approver's dates go on their access-list entry, for the rules; empty dates take them off. */
@@ -457,10 +1492,13 @@ var Store = (function () {
      *  It is wiped when they sign out, and before someone else signs in on the same device (docs/POPIA.md, Data on devices). */
     function openDb() {
       fs = fb.firestore();
+      if (sharedComputer()) return;   // a shared or public computer: nothing kept on it
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
-      try { localStorage.removeItem(OWNER_KEY); } catch (x) {}
+      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0 || k.indexOf('church_hub_remind:') === 0) localStorage.removeItem(k); }); } catch (x) {}
+      coverSeen = null;
+      if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
       var old = fs;
       // Another Church & Trellis tab still open keeps the copy in use: it is wiped at the next sign-in instead (OWNER_KEY)
@@ -474,6 +1512,102 @@ var Store = (function () {
     }
     function offlineNow() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
 
+    /* ---------- changes made offline, waiting to send (js/offline.js; docs/OFFLINE-SAVING-PLAN.md) ---------- */
+    // A change that may wait (Offline.mayWait) isn't handed to the database while offline: it goes on this device's list, with the
+    // record as last seen from the database (before) and as the person left it (mine). The screens show it at once (overlaid()).
+    // Back online, each is merged box by box with the record as it is now (Offline.merge); a box both changed differently is a
+    // clash, which the person settles (onClash). Kept per sign-in in this browser's storage; wiped at sign-out and never kept on
+    // a shared or public computer (no copy at all there, so it stays view-only offline).
+    var OUT_KEY = 'church_hub_waiting:', SHARED_KEY = 'church_hub_shared_computer';
+    var outbox = [], keyColl = {}, sending = false, clashFn = null, outListeners = [];
+    function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
+    function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
+    function myIds() { return session ? [session.personId].concat(session.household.map(function (h) { return h.personId; })) : []; }
+    function waits(c, obj) { return outboxOn() && Offline.mayWait(c, obj, myIds()); }
+    function outLoad() {
+      outbox = [];
+      if (session && !sharedComputer()) try { outbox = JSON.parse(localStorage.getItem(OUT_KEY + session.email) || '[]') || []; } catch (x) { outbox = []; }
+      outTell();
+    }
+    function outSave() {
+      if (!session) return;
+      try { if (outbox.length) localStorage.setItem(OUT_KEY + session.email, JSON.stringify(outbox)); else localStorage.removeItem(OUT_KEY + session.email); }
+      catch (x) { err({}, 'keep this change on the device (it is full)'); }
+      outTell();
+    }
+    function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
+    function outClear(email) {
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
+      lateWipe(email);
+      outbox = []; outTell();
+    }
+    function queue(path, data) {
+      var mine = data === null ? null : clean(data);
+      outbox = Offline.add(outbox, path, known(path), mine, now());
+      local[path] = mine; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve();
+    }
+    /** The raw records with the waiting changes laid on top, so the screens show them (rebuild() uses this while offline). */
+    function overlaid(r) {
+      var out = Object.assign({}, r), touched = {};
+      outbox.forEach(function (x) {
+        var bits = x.path.split('/'); if (bits.length !== 2) return;
+        var c = bits[0], id = bits[1];
+        var keys = Object.keys(out).filter(function (k) { return (keyColl[k] || k.split(':')[0]) === c; });
+        var hit = keys.filter(function (k) { return out[k] && out[k][id] !== undefined; });
+        (hit.length ? hit : (keys.length ? keys.slice(0, 1) : [c])).forEach(function (k) {
+          if (!touched[k]) { out[k] = Object.assign({}, out[k] || {}); touched[k] = 1; }
+          if (x.mine === null) delete out[k][id]; else out[k][id] = x.mine;
+        });
+      });
+      return out;
+    }
+    /** Back online: send what waited, oldest first. A clash waits for the person; a refusal stays on the list with its reason. */
+    function sendWaiting() {
+      if (sending || !session || !fs || offlineNow() || sharedComputer()) return Promise.resolve();
+      var todo = function () { return outbox.filter(function (x) { return !x.error && !(x.clash && !clashFn); })[0]; };
+      if (!todo()) return Promise.resolve();
+      sending = true;
+      var step = function () { var x = todo(); return x ? sendOne(x).then(step) : null; };
+      return Promise.resolve().then(step).catch(function (e) { console.warn('Changes still waiting to send', e && e.code); })
+        .then(function () { sending = false; outTell(); if (ready) rebuildSoon(true); });
+    }
+    function sendOne(x) {
+      if (x.petty) return pettySend(x);
+      var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
+        : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
+      return fresh.then(function (nowDoc) {
+        var m = Offline.merge(x.before, x.mine, nowDoc);
+        x.existed = nowDoc !== null;   // for a delete: leave a note only for a record that is really there (G2)
+        if (!m.clashes.length) return sendDoc(x, m.doc);
+        if (!clashFn) { x.clash = true; outSave(); return null; }   // asked when the screens are ready
+        return new Promise(function (res) {
+          clashFn({ path: x.path, what: Offline.what(x.path), at: x.at, clashes: m.clashes }, function (choices) { res(sendDoc(x, Offline.resolve(m, choices))); });
+        });
+      }, function (e) { return refused(x, e); });
+    }
+    function sendDoc(x, d) {
+      var done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      if (d === undefined) { done(); return Promise.resolve(); }
+      lastWrite = Date.now(); stats.writes++;
+      local[x.path] = d === null ? null : d;
+      return (d === null ? delDoc(x.path, !!x.existed, x.before) : doc(x.path).set(stamped(x.path, d))).then(done, function (e) { return refused(x, e); });
+    }
+    function refused(x, e) {
+      if (offlineNow() || (e && e.code === 'unavailable')) throw e;   // the signal went again: stop, and try again later
+      delete local[x.path];
+      x.error = e && e.code === 'permission-denied' ? 'not-allowed' : 'failed'; x.clash = false; outSave();
+      return null;
+    }
+    if (typeof window !== 'undefined') window.addEventListener('online', function () { setTimeout(sendWaiting, 1500); });
+    /** A shared or public computer: keep no copy of the church's records on it (and so no saving offline). Chosen at sign-in. */
+    function setShared(on) {
+      try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
+      if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
+      return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
+    }
+
     /* ---------- sign-in ---------- */
     function boot(stateFn) {
       onState = stateFn;
@@ -483,6 +1617,9 @@ var Store = (function () {
         stats.marks.sdk = Math.round(performance.now());
         fb = window.firebase;
         if (!fb.apps.length) fb.initializeApp(cfg);
+        // App Check for the database too (rules review S1/S2), only when the church switches it on in firebase-config.js
+        // (appCheckFirestore: true – docs/FIREBASE-SETUP.md "App Check"): every phone then loads Google's reCAPTCHA, which costs data
+        if (cfg.appCheckFirestore && cfg.appCheckKey) appCheck().catch(function (x) { console.warn('App Check', x && x.message); });
         auth = fb.auth(); openDb();
         if (auth.isSignInWithEmailLink(location.href)) {
           var email = ''; try { email = localStorage.getItem(EMAIL_KEY) || ''; } catch (x) {}
@@ -554,6 +1691,7 @@ var Store = (function () {
       var flushed = fs ? Promise.race([fs.waitForPendingWrites().catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]) : Promise.resolve();
       // A shared sign-in: the next person signing in on this device chooses again
       try { if (session && session.household.length) localStorage.removeItem(WHO_KEY + session.email); } catch (x) {}
+      outClear(session && session.email);   // changes still waiting are lost (the screens warn first)
       return flushed.then(function () { session = null; db = blank(); return auth ? auth.signOut() : null; }).then(wipe);
     }
 
@@ -565,7 +1703,8 @@ var Store = (function () {
       onState({ stage: 'loading', email: email, step: 'checking' });
       if (!u.emailVerified) return onState({ stage: 'noAccess', email: email, reason: 'unverified' });
       // Offline: straight from the copy on this device (otherwise Firestore first waits to be sure there's no connection)
-      var role = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get(); };
+      // The day's free allowance used up: the copy on this device still opens Church & Trellis (roadmap 031)
+      var role = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get().catch(function (e) { if (overQuota(e)) { quotaTell(); return doc('roles/' + email).get({ source: 'cache' }); } throw e; }); };
       ownCopy(email).then(function () { stats.marks.copyChecked = Math.round(performance.now()); return role(); }).then(function (snap) {
         stats.marks.accessKnown = Math.round(performance.now());
         if (g !== authGen) return;   // signed out or switched account while this was being looked up
@@ -595,6 +1734,7 @@ var Store = (function () {
         subscribe();
       }).catch(function (e) {
         if (g !== authGen) return;
+        if (overQuota(e)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
         onState(e && e.code === 'permission-denied' ? { stage: 'noAccess', email: email } : { stage: 'error', message: offlineNow() ?
           'You’re offline, and this device has no copy of Church & Trellis yet. Connect to the internet once, then it will open offline too.' :
           'Church & Trellis couldn’t load. Check your internet connection and refresh the page.' });
@@ -660,7 +1800,9 @@ var Store = (function () {
         login = l; if (!login) throw fail('pin/number');
         return doc('pinLogins/' + login).get();
       }).then(function (s) {
-        had = s.exists ? s.data() : null; if (had) v = (+had.v || 0) + 1;
+        // The next version of the address is hard to guess, so nobody can take it first (rules review S3); the rules only ask that it is larger
+        var r = new Uint32Array(1); (window.crypto || window.msCrypto).getRandomValues(r);
+        had = s.exists ? s.data() : null; v = (had ? (+had.v || 0) : 0) + 1 + (r[0] % 1000000);
         var tries = 0;
         // Link the PIN to this account (the same account id). If someone took that address first, the next version is used.
         var link = function () {
@@ -698,17 +1840,30 @@ var Store = (function () {
     }
     /** Sign in with a number (or church number) and PIN. Rejects 'pin/number' | 'pin/unknown' | 'pin/wrong' | 'pin/busy' | 'pin/off' | … */
     function signInPin(rawNumber, pin) {
-      return doc('pinLogins/dial').get().then(function (s) { return s.exists ? s.data().dial : ''; }, function () { return ''; }).then(function (dial) {
+      // The number is looked up only once the phone has signed in (anonymously, as for a code): a stranger can't simply ask
+      // whether a number belongs to the church (rules review S1). That sign-in opens nothing (claiming) and goes again on a mistake.
+      claiming = true;
+      var anon = auth.currentUser ? Promise.resolve() : auth.signInAnonymously().catch(function (e) {
+        throw fail(e && (e.code === 'auth/admin-restricted-operation' || e.code === 'auth/operation-not-allowed') ? 'pin/off' : e && e.code === 'auth/too-many-requests' ? 'pin/busy' : 'pin/error');
+      });
+      return anon.then(function () {
+        return doc('pinLogins/dial').get().then(function (s) { return s.exists ? s.data().dial : ''; }, function () { return ''; });
+      }).then(function (dial) {
         var login = pinLogin(rawNumber, dial); if (!login) throw fail('pin/number');
         return doc('pinLogins/' + login).get().then(function (s) {
           if (!s.exists) throw fail('pin/unknown');
+          claiming = false;
           return auth.signInWithEmailAndPassword(pinAddress(login, s.data().v), String(pin || '')).catch(function (e) {
             var c = e && e.code;
             throw fail(c === 'auth/too-many-requests' ? 'pin/busy' : c === 'auth/operation-not-allowed' ? 'pin/off' :
               /wrong-password|invalid-credential|invalid-login-credentials|user-not-found|invalid-password/.test(c || '') ? 'pin/wrong' : c || 'pin/error');
           });
         });
-      }).catch(function (e) { throw e && /^pin\//.test(e.code || '') ? e : fail(e && e.code === 'unavailable' ? 'pin/offline' : 'pin/error'); });
+      }).catch(function (e) {
+        claiming = false;
+        var u = auth.currentUser, out = u && u.isAnonymous ? (codeQuiet = true, auth.signOut().catch(function () {})) : Promise.resolve();
+        return out.then(function () { throw e && /^pin\//.test(e.code || '') ? e : fail(e && e.code === 'unavailable' ? 'pin/offline' : 'pin/error'); });
+      });
     }
     var claiming = false, codeQuiet = false;   // while a code is being used, its sign-in doesn't open a session yet
     function startCodeSession(u) {
@@ -716,7 +1871,7 @@ var Store = (function () {
       if (u.isAnonymous) { codeQuiet = true; return auth.signOut().then(function () { onState({ stage: 'signedOut' }); }); }   // a code left half-used
       var email = String(u.email).toLowerCase(), g = authGen;
       onState({ stage: 'loading', email: '', step: 'checking' });
-      var get = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get(); };
+      var get = function () { return offlineNow() ? doc('roles/' + email).get({ source: 'cache' }).catch(function () { return doc('roles/' + email).get(); }) : doc('roles/' + email).get().catch(function (e) { if (overQuota(e)) { quotaTell(); return doc('roles/' + email).get({ source: 'cache' }); } throw e; }); };
       ownCopy(email).then(get).then(function (snap) {
         if (g !== authGen) return;
         if (!snap.exists) {   // switched off by the church (or never finished): they need a new code
@@ -730,6 +1885,7 @@ var Store = (function () {
       }).catch(function (e) {
         if (g !== authGen) return;
         if (e && e.code === 'permission-denied') { codeQuiet = true; return auth.signOut().then(function () { onState({ stage: 'signedOut', message: 'unlinked' }); }); }
+        if (overQuota(e)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
         onState({ stage: 'error', message: offlineNow() ? 'You’re offline, and this device has no copy of Church & Trellis yet. Connect to the internet once, then it will open offline too.' :
           'Church & Trellis couldn’t load. Check your internet connection and refresh the page.' });
       });
@@ -788,7 +1944,7 @@ var Store = (function () {
     }
     function choose(pid) {
       var h = session && session.household.filter(function (x) { return x.personId === pid; })[0]; if (!h) return;
-      stop(); previewRole = ''; previewCare = '';
+      stop(); previewRole = ''; previewCare = ''; previewLib = false;
       onState({ stage: 'loading', email: session.email });
       usePerson(h);
     }
@@ -798,9 +1954,10 @@ var Store = (function () {
     /** What to load for each role – mirrors firestore.rules, so no request is refused. */
     function plan() {
       var me = session.personId, r = role(), staff = is('admin', 'pastor', 'rosters', 'kids'), p = [];
-      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', awayAsksMe: 'awayAsks', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
-      var add = function (key, ref) { p.push({ key: key, ref: ref, coll: COLL[key] || key }); };
-      var coll = function (c) { return fs.collection(c); }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
+      var COLL = { leaveConfig: 'leave', detailsMe: 'details', consentsMe: 'consents', consentsMed: 'consents', consentsPhotos: 'consents', messagesTo: 'messages', messagesFrom: 'messages', serveSwapsFrom: 'serveSwaps', serveSwapsTo: 'serveSwaps', serveSwapsTeam: 'serveSwaps', awayAsksMe: 'awayAsks', remindPrefsMe: 'remindPrefs', crewsMe: 'crews', leaderBodiesOpen: 'leaderBodies', leaderBodiesMine: 'leaderBodies', loansMe: 'loans' };
+      // whole: a whole list (no condition), which may be opened from the device's copy and what changed (032)
+      var add = function (key, ref) { var c = COLL[key] || key; p.push({ key: key, ref: ref, coll: c, whole: wholeRefs.indexOf(ref) >= 0 && !!GONE_LISTS[c] }); };
+      var coll = function (c) { var r = fs.collection(c); wholeRefs.push(r); return r; }, own = function (c, field) { return fs.collection(c).where(field || 'personId', '==', me); };
       add('settings', doc('settings/church'));
       if (is('admin') && !previewRole) add('brochure', doc('brochures/church'));
       add('leaveConfig', doc('leave/config'));
@@ -821,14 +1978,25 @@ var Store = (function () {
       }
       add('applicationDocuments', coll('applicationDocuments'));
       if (staff) add('contacts', coll('contacts'));   // staff and leaders: home address and spouse of people who agreed to share them
-      ['teams', 'positions', 'services', 'away'].forEach(function (c) { add(c, coll(c)); });
+      ['teams', 'positions', 'services'].forEach(function (c) { add(c, coll(c)); });
+      add('rosterConfig', doc('rosterConfig/main'));                  // the roster's own switches (one record)
+      // Roster reminders (js/remind.js): their own choices; Administrators, Pastors and Roster coordinators everyone's, to keep the robot's
+      // copy of each address right (firestore.rules remindPrefs). No address or number is in these.
+      if (is('admin', 'pastor', 'rosters')) add('remindPrefs', coll('remindPrefs')); else add('remindPrefsMe', doc('remindPrefs/' + me));
+      if (staff) add('rosterPeriods', coll('rosterPeriods'));         // each month's state; team leaders who aren't staff: extras()
+      // Dates away (approved leave, dates only): Administrators, the people who make rosters (shown there only as "Away") and the
+      // stand-in approver see everyone's; the Rector too, once the settings are known (extras()); everyone else only their own
+      add('away', is('admin', 'rosters', 'kids') || may('rosters') || standingIn() ? coll('away') : own('away'));
       if (staff) {
         add('people', coll('people'));
         add('families', coll('families'));
         ['skills', 'assignments', 'groups', 'blockouts'].forEach(function (c) { add(c, coll(c)); });
       } else {
         add('people', doc('people/' + me));
-        ['skills', 'assignments', 'blockouts'].forEach(function (c) { add(c, own(c)); });
+        ['skills', 'blockouts'].forEach(function (c) { add(c, own(c)); });
+        // Never drafts: their own published turns. Until the existing rosters are prepared (rosterConfig draftsOn) older turns have no
+        // state, so those are asked for as before – see extras(), once that is known
+        add('assignments', own('assignments').where('state', '==', 'published'));
         add('groups', coll('groups').where('memberIds', 'array-contains', me));
       }
       // Care groups: Administrators and Pastors see all; everyone else their own group (and its members' cards, loaded
@@ -842,11 +2010,10 @@ var Store = (function () {
       // The Archive follows from them and from the settings, so it is asked for once those are known – see extras().
       if (is('admin', 'pastor')) add('leaderBodies', coll('leaderBodies'));
       else { add('leaderBodiesOpen', coll('leaderBodies').where('open', '==', true)); add('leaderBodiesMine', coll('leaderBodies').where('memberIds', 'array-contains', me)); }
-      // Library (js/library.js): everyone sees the books; Administrators every loan, everyone else their own
+      // Library (js/library.js): everyone sees the books – asked for only when the Library opens (need('books'), with the
+      // librarians' "not a duplicate" list); Administrators every loan, everyone else their own
       // (a librarian who isn't an Administrator: every loan, once the settings say who the librarians are – see extras())
-      add('books', coll('books'));
       if (is('admin')) add('loans', coll('loans')); else add('loansMe', own('loans'));
-      if (is('admin')) add('libraryDuplicateIgnores', coll('libraryDuplicateIgnores'));
       // Offers to serve: roster coordinators and Administrators answer them all; everyone else sees their own
       // ("View as" by the Rector: everyone's offers only if they may answer them themselves – the rules check their own sign-in)
       var realRoster = !previewRole || session.role === 'admin' || (session.can || []).indexOf('rosters') >= 0;
@@ -854,9 +2021,9 @@ var Store = (function () {
       // Taking someone's place on a turn (serveSwaps, id = the turn's id) and "Are you away?" before planning (awayAsks):
       // the roster team sees them all; everyone else the ones they asked or were asked, and the asks sent to them
       // Who's serving at each service (crews, id = the service's id: names and positions only), for the people serving there
-      if ((is('admin', 'rosters') || may('rosters')) && realRoster) { add('serveSwaps', coll('serveSwaps')); add('awayAsks', coll('awayAsks')); add('crews', coll('crews')); }
+      if ((is('admin', 'rosters') || may('rosters')) && realRoster) { add('serveSwaps', coll('serveSwaps')); add('awayAsks', coll('awayAsks')); add('crews', coll('crews')); add('teamPools', coll('teamPools')); }
       else {
-        add('serveSwapsFrom', own('serveSwaps', 'fromId')); add('serveSwapsTo', coll('serveSwaps').where('toId', '==', me)); add('awayAsksMe', coll('awayAsks').where('people', 'array-contains', me));
+        add('serveSwapsFrom', own('serveSwaps', 'fromId')); add('serveSwapsTo', coll('serveSwaps').where('toId', '==', me)); add('serveSwapsTeam', coll('serveSwaps').where('toIds', 'array-contains', me)); add('awayAsksMe', coll('awayAsks').where('people', 'array-contains', me));
         if ((lastSettings || {}).crewView !== false) add('crewsMe', coll('crews').where('people', 'array-contains', me));
       }
       // Changes to family details people asked for: Administrators check them all; everyone else sees their own
@@ -888,52 +2055,265 @@ var Store = (function () {
       if (is('admin', 'pastor')) add('officeNotes', coll('officeNotes'));
       if (may('import')) { add('elvantoSync', coll('elvantoSync')); add('robotStatus', coll('robotStatus')); add('elvantoFound', coll('elvantoFound')); }
       else add('elvantoSync', own('elvantoSync'));
-      if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log (1000 entries) is only for Privacy: asked for a few seconds later, see lateAudit()
+      if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log: only when Privacy → Audit log opens, a page at a time (auditPage())
       if (may('settings')) add('emailPrompts', coll('emailPrompts'));
-      if (may('leave')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
+      // Everyone's leave: Administrators; the Rector once the settings are known (extras()); the stand-in approver while standing in
+      if (is('admin')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
       else if (standingIn()) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       else { add('leaveRequests', own('leaveRequests', 'staffId')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       return p;
     }
 
     var lastSettings = null;   // the church's settings as last loaded (for "View as" an attendee)
+    var quotaLoad = false;     // this load was refused (in part) because the day's free allowance is used up
+    /* ---------- "download only what changed" (roadmap 032; docs/architecture/tasks/032-only-what-changed.md) ----------
+     * The lists in GONE_LISTS carry _at on every record: the server's time of its last change (firestore.rules okAt). A list that
+     * this device has loaded before (same sign-in, person and access) is opened from the device's own copy, and the database is
+     * asked only for records with _at after the newest one this device has seen (minus a minute), plus the gone/ records of what
+     * was deleted meanwhile. Firebase charges only for those, however long the device was away. A full load as before: the first
+     * time, every 3 days, after any change of access, while viewing as another role, on a shared or public computer, offline, and
+     * whenever the copy looks wrong (fewer or more records than last time, or records without _at, which the Administrator's app
+     * then stamps – a few thousand a day). Everything here is only about when a list is downloaded, never about who may see it. */
+    var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
+      assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
+    var SYNC_KEY = 'church_hub_sync:', STAMP_KEY = 'church_hub_stamps', FULL_EVERY = 3 * 864e5, EARLIER = 60000;
+    var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
+    try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
+    function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
+    /** Does a save to this path carry _at (and leave a gone/ record when deleted)? Only once the database's rules know them. */
+    function stamps(path) { var b = String(path).split('/'); return stampOn && b.length === 2 && !!GONE_LISTS[b[0]]; }
+    /* Where a list's deleted-record notes go, so only people who may read the whole list read them (rules review G1; firestore.rules
+     * goneNote): gone – anyone; goneStaff – the staff; goneOffice – Administrators and Pastors (person-keyed lists they alone read). */
+    var GONE_TIER = { teams: 'gone', positions: 'gone', services: 'gone', away: 'gone', groups: 'gone', directory: 'gone', names: 'gone',
+      people: 'goneStaff', families: 'goneStaff', consents: 'goneStaff', skills: 'goneStaff', assignments: 'goneStaff', guardians: 'goneStaff',
+      messages: 'goneStaff', blockouts: 'goneStaff', pickNames: 'goneStaff', contacts: 'goneStaff', details: 'goneOffice', officeNotes: 'goneOffice' };
+    function tierReadable(t) { return t === 'gone' ? true : t === 'goneStaff' ? is('admin', 'pastor', 'rosters', 'kids') : t === 'goneOffice' ? is('admin', 'pastor') : false; }
+    function stamped(path, data) { return stamps(path) && data ? Object.assign({}, data, { _at: serverTime() }) : data; }
+    /** Delete a record; one of the GONE_LISTS leaves gone/{list}~{id} in the same write, so other devices drop it too. */
+    function delDoc(path, had, was) {
+      // A note only with a record this device knows exists (the rules allow one only in the write that deletes a real record, G2);
+      // if the note is refused anyway, the record is still deleted (other devices catch up at their next full load).
+      // had: whether it existed, when the caller has already marked it deleted here (del)
+      // was: the record, when the caller has it (a team leader's turn: the note then also says who was on it, see takenOff)
+      var there = had === undefined ? known(path) !== null : had, b = path.split('/'), off = there ? takenOff(b, was) : null;
+      var withNote = function (more) {
+        var w = fs.batch();
+        w.delete(doc(path)); w.set(doc(GONE_TIER[b[0]] + '/' + b[0] + '~' + b[1]), Object.assign({ c: b[0], id: b[1], _at: serverTime() }, more));
+        return w.commit();
+      };
+      var orElse = function (next) { return function (e) { if (e && e.code === 'permission-denied') return next(); throw e; }; };
+      var alone = function () { return doc(path).delete(); };
+      var usual = function () { return there && stamps(path) ? withNote().catch(orElse(alone)) : alone(); };
+      return off ? withNote(off).catch(orElse(usual)) : usual();   // refused: the database still has the older rules
+    }
+    /** A team leader (not the roster team) takes someone off a published turn: who was on it, its team and which leader, so the rules can check the
+     *  "no longer needed" message once the turn is gone (firestore.rules goneStaff takenOff). Never a draft, nor someone who said no. */
+    function takenOff(b, was) {
+      if (b.length !== 2 || b[0] !== 'assignments' || !was || rosterer() || RosterCore.isDraft(was) || was.status === 'declined' || !was.personId || !was.teamId) return null;
+      return { personId: was.personId, teamId: was.teamId, by: user ? user.id : session.personId };
+    }
+    function atMs(v) { return !v ? 0 : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? Math.round(v.seconds * 1000) : 0; }
+    /** A record as the screens see it: without _at (noted per list, for the next "what changed" question). */
+    function plain(key, id, d) {
+      if (!d || d._at === undefined) { if (d && GONE_LISTS[listName(key)]) { noAt[key] = (noAt[key] || 0) + 1; if ((noAtIds[key] = noAtIds[key] || []).length < 3000) noAtIds[key].push(id); } return d; }
+      var t = atMs(d._at); (atOf[key] = atOf[key] || {})[id] = t; if (t > (atMax[key] || 0)) atMax[key] = t;
+      var o = {}; Object.keys(d).forEach(function (k) { if (k !== '_at') o[k] = d[k]; }); return o;
+    }
+    /** All the records of an answer (a list, or one document), without _at. */
+    function fromSnap(key, snap) {
+      var m = {}; noAt[key] = 0; noAtIds[key] = [];
+      if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = plain(key, d.id, d.data()); });
+      else if (snap.exists) m[snap.id] = plain(key, snap.id, snap.data());
+      return m;
+    }
+    function syncKey() { return SYNC_KEY + session.email + ':' + session.personId + ':' + session.role + ':' + (session.can || []).slice().sort().join(','); }
+    function syncLoad() {
+      syncRecs = {};
+      if (!session || sharedComputer()) return;
+      try { syncRecs = JSON.parse(localStorage.getItem(syncKey()) || '{}') || {}; } catch (x) { syncRecs = {}; }
+    }
+    function syncSave() {
+      if (!session || !syncReal || sharedComputer() || !stampOn) return;   // never what was loaded while viewing as another role
+      try {
+        Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });   // another person or access: not reused
+        localStorage.setItem(syncKey(), JSON.stringify(syncRecs));
+      } catch (x) { /* full: the next opening is a full load */ }
+    }
+    /** What a full answer tells us: the newest change, how many records – unless some have no _at yet. */
+    function noteFull(key, snap) {
+      if (previewRole || !stampOn || noAt[key] || !GONE_LISTS[listName(key)]) { delete syncRecs[key]; return; }
+      syncRecs[key] = { at: atMax[key] || 0, n: Object.keys(raw[key] || {}).length, full: (syncRecs[key] && syncRecs[key].full) || Date.now(), dead: {} };
+    }
+    /** Can this list be opened from the copy on this device and what changed? */
+    function deltaOk(s) {
+      var r = syncRecs[s.key];
+      return !!s.whole && stampOn && tierReadable(GONE_TIER[s.coll]) && !previewRole && !sharedComputer() && !offlineNow() && !!r && r.at > 0 && Date.now() - r.full < FULL_EVERY;
+    }
+    /** Is the database's newer rules in place (gone/ readable)? Then saves carry _at, and gone/ says what was deleted since `since`. */
+    function goneSince(since, tiers) {
+      if (offlineNow()) return Promise.resolve(null);
+      var ask = function (t) {
+        var q = fs.collection(t);
+        q = since ? q.where('_at', '>', fb.firestore.Timestamp.fromMillis(since)) : q.limit(1);
+        return q.get().then(function (snap) { took(t, size(snap)); return snap.docs.map(function (d) { return d.data() || {}; }); });
+      };
+      // The public place always (it tells us the newer rules are in place); the others only when a list of theirs is opened this way
+      var list = ['gone'].concat((tiers || []).filter(function (t) { return t !== 'gone'; }));
+      return ask('gone').then(function (first) {
+        stampOn = true; try { localStorage.setItem(STAMP_KEY, '1'); } catch (x) {}
+        return Promise.all(list.slice(1).map(function (t) { return ask(t).catch(function () { return null; }); })).then(function (rest) {
+          if (rest.some(function (r) { return r === null; })) return null;   // couldn't read one: load those lists in full
+          var m = {}; [first].concat(rest).forEach(function (notes) { notes.forEach(function (g) { m[g.c + '~' + g.id] = atMs(g._at); }); });
+          return m;
+        });
+      }, function (e) {
+        if (e && e.code === 'permission-denied') { stampOn = false; try { localStorage.removeItem(STAMP_KEY); } catch (x) {} }   // older rules: as before
+        if (overQuota(e)) quotaTell();
+        return null;
+      });
+    }
+
+    /** Administrators: records saved before _at existed get one (once; at most STAMP_A_DAY a day, so the change itself – which every
+     *  open device receives – stays well inside the day's free allowance). Until a list is done it simply keeps loading in full. */
+    var STAMPED_KEY = 'church_hub_stamped_day', STAMP_A_DAY = 2500, stamping = false;
+    function stampOld() {
+      if (stamping || !stampOn || previewRole || !session || !is('admin') || offlineNow() || quotaLoad || !ready) return Promise.resolve(0);
+      var day = pacificDay(Date.now()), done = { day: day, n: 0 };
+      try { done = JSON.parse(localStorage.getItem(STAMPED_KEY) || 'null') || done; } catch (x) {}
+      if (done.day !== day) done = { day: day, n: 0 };
+      var left = STAMP_A_DAY - done.n, todo = [], have = {};
+      if (left <= 0) return Promise.resolve(0);
+      Object.keys(noAtIds).forEach(function (key) {
+        var c = listName(key); if (!GONE_LISTS[c] || mode[key] !== 'full') return;
+        noAtIds[key].forEach(function (id) { var p = c + '/' + id; if (todo.length < left && !have[p] && raw[key] && raw[key][id]) { have[p] = 1; todo.push(p); } });
+      });
+      if (!todo.length) return Promise.resolve(0);
+      stamping = true;
+      var n = 0, step = function () {
+        var part = todo.splice(0, 200); if (!part.length || !session) return n;
+        var w = fs.batch(); part.forEach(function (p) { w.update(doc(p), { _at: serverTime() }); });
+        lastWrite = Date.now();
+        return w.commit().then(function () {
+          n += part.length; done.n += part.length; try { localStorage.setItem(STAMPED_KEY, JSON.stringify(done)); } catch (x) {}
+          return step();
+        });
+      };
+      return step().catch(function (e) { console.warn('Stamping older records', e && (e.code || e.message)); return n; }).then(function (x) { stamping = false; return x; });
+    }
+    /** Administrators, once a day: gone/ records older than 90 days are cleared (every device has looked since, or loads in full). */
+    function goneTidy() {
+      if (!stampOn || previewRole || !session || !is('admin') || offlineNow()) return Promise.resolve(0);
+      var k = 'church_hub_gone_tidy', day = now().slice(0, 10);
+      try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (x) {}
+      var old = fb.firestore.Timestamp.fromMillis(Date.now() - 90 * 864e5), n = 0;
+      var drop = function (t, snap, keep) { took(t, size(snap)); snap.docs.forEach(function (d) { if (keep && keep(d.data() || {})) return; n++; doc(t + '/' + d.id).delete().catch(function () {}); }); };
+      return Promise.all(['gone', 'goneStaff', 'goneOffice'].map(function (t) {
+        return fs.collection(t).where('_at', '<', old).limit(300).get().then(function (snap) { drop(t, snap); }, function () {});
+      }).concat([
+        // Notes from before the three places (0.128.2–0.134.1) about lists that aren't public: anyone could read them there
+        fs.collection('gone').limit(500).get().then(function (snap) { drop('gone', snap, function (g) { return GONE_TIER[g.c] === 'gone'; }); }, function () {})
+      ])).then(function () { return n; });
+    }
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', function () { if (session && ready) syncSave(); });
+
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
-      db = blank(); raw = {}; ready = false; local = {};
-      var sources = plan(); pending = sources.length;
+      db = blank(); raw = {}; ready = false; local = {}; quotaLoad = false; sizes = {};
+      atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
+      var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
       stats.start = Date.now(); stats.loaded = 0;
+      // Here (listening) less than 30 minutes ago: Firebase sends only what changed since, so it isn't charged in full
+      wasLive = sharedComputer() ? 0 : Math.max(lastLive(), beat); beatStart(); heartbeat();   // a shared computer keeps no copy: always a full download
       onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: 0, total: total });
-      sources.forEach(function (s) {
-        var first = true;
-        unsubs.push(s.ref.onSnapshot(function (snap) {
-          var m = {};
-          if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); });
-          else if (snap.exists) m[snap.id] = snap.data();
-          raw[s.key] = m; stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
-          if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
-          if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key.indexOf('leaderBodies') === 0) extras();
-          if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
-          if (!snap.metadata.hasPendingWrites) forget(s.coll);
-          if (first) {
-            first = false;
-            var loaded = total - pending;
-            if (--pending === 0) whenLoaded();
-            else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
-          }
-          else if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
-        }, function (e) {
-          // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
-          if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
-          raw[s.key] = raw[s.key] || {};
-          if (first) {
-            first = false;
-            var loaded = total - pending;
-            if (--pending === 0) whenLoaded();
-            else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
-          }
-        }));
+      syncLoad(); syncReal = !previewRole;
+      var since = 0, tiers = {};
+      sources.forEach(function (s) { if (deltaOk(s)) { var t = syncRecs[s.key].at - EARLIER; since = since ? Math.min(since, t) : t; tiers[GONE_TIER[s.coll]] = 1; } });
+      goneSince(since, Object.keys(tiers)).then(function (gone) {
+        if (gen !== subGen) return;   // stopped meanwhile (signed out, "View as")
+        sources.forEach(function (s) {
+          keyColl[s.key] = s.coll;
+          if (gone && since && deltaOk(s)) startDelta(s, gone, gen, total); else startFull(s, gen, total);
+        });
       });
+    }
+    /** One list has given its first answer (or failed): count it towards "loading…", and open Church & Trellis after the last. */
+    function firstDone(total) {
+      var loaded = total - pending;
+      if (--pending === 0) whenLoaded();
+      else onState({ stage: 'loading', email: session ? session.email : '', step: 'syncing', done: loaded + 1, total: total });
+    }
+    /** What happens after any answer about a list (both ways of loading). */
+    function arrived(s, m, snap, first, total) {
+      stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
+      if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
+      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key === 'teams' || s.key === 'rosterConfig' || s.key.indexOf('leaderBodies') === 0) extras();
+      if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
+      if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
+      if (first) firstDone(total);
+      else if (ready) rebuildSoon(!(snap.metadata && snap.metadata.hasPendingWrites));
+    }
+    /** The whole list, listened to (as before 032): the first time, every 3 days, and whenever the copy can't be trusted. */
+    function startFull(s, gen, total, counted1) {
+      var first = !counted1; mode[s.key] = 'full';
+      if (s.whole) delete syncRecs[s.key];   // a fresh full load: its own record (time of this load) from its first answer
+      unsubs.push(s.ref.onSnapshot(function (snap) {
+        if (gen !== subGen) return;
+        var m = fromSnap(s.key, snap);
+        raw[s.key] = m; counted(s.key, snap, first); seen(s.key, snap);
+        if (s.whole) noteFull(s.key, snap);
+        var was = first; first = false;
+        arrived(s, m, snap, was, total);
+      }, function (e) {
+        if (gen !== subGen) return;
+        // An attendee isn't allowed the church directory (or names) unless Settings → Attendees says so: expected, not an error
+        if (s.key === 'directory' || s.key === 'names') console.warn('Not loaded (not allowed): ' + s.key); else console.error('Could not load ' + s.key, e);
+        var gotIt = function () {
+          raw[s.key] = raw[s.key] || {};
+          if (s.key === 'rosterConfig') extras();   // refused by older database rules: turns are asked for as before drafts
+          if (first) { first = false; firstDone(total); }
+        };
+        if (!overQuota(e)) return gotIt();
+        // The day's free allowance is used up: what this device already has is shown (it may still save – writes have their own allowance)
+        quotaLoad = true; quotaTell();
+        if (!first || raw[s.key]) return gotIt();
+        s.ref.get({ source: 'cache' }).then(function (snap) { raw[s.key] = fromSnap(s.key, snap); }, function () {}).then(gotIt);
+      }));
+    }
+    /** The copy on this device, then only the records changed since this device last looked (and what was deleted meanwhile). */
+    function startDelta(s, gone, gen, total) {
+      var rec = syncRecs[s.key], first = true; rec.dead = rec.dead || {};
+      s.ref.get({ source: 'cache' }).then(function (snap) {
+        if (gen !== subGen) return;
+        var m = fromSnap(s.key, snap), dead = rec.dead || {}, ats = atOf[s.key] || {};
+        Object.keys(m).forEach(function (id) {   // deleted meanwhile (gone/), or earlier on this device: unless saved again since
+          var g = Math.max(gone[s.coll + '~' + id] || 0, dead[id] || 0);
+          if (g && g >= (ats[id] || 0)) { delete m[id]; rec.dead[id] = g; }
+        });
+        var n = Object.keys(m).length;
+        // The copy looks wrong (records missing or too many, or saved before _at): load the whole list instead
+        if (noAt[s.key] || n < rec.n * 0.9 - 2 || n > rec.n * 1.1 + 5) { delete syncRecs[s.key]; return startFull(s, gen, total); }
+        raw[s.key] = m; mode[s.key] = 'delta';
+        unsubs.push(s.ref.where('_at', '>', fb.firestore.Timestamp.fromMillis(rec.at - EARLIER)).onSnapshot(function (dsnap) {
+          if (gen !== subGen) return;
+          var all = Object.assign({}, raw[s.key] || {}), seen = {}, before = deltaIds[s.key] || {};
+          dsnap.docs.forEach(function (d) { seen[d.id] = 1; all[d.id] = plain(s.key, d.id, d.data()); });
+          // A record that drops out of "changed since" was deleted while we watched
+          Object.keys(before).forEach(function (id) { if (!seen[id]) { delete all[id]; rec.dead[id] = atMax[s.key] || rec.at; } });
+          deltaIds[s.key] = seen; raw[s.key] = all;
+          rec.at = Math.max(rec.at, atMax[s.key] || 0); rec.n = Object.keys(all).length;
+          counted(s.key, dsnap, first, true); sizes[s.key] = rec.n;   // only what changed since: charged once, however it reaches the screen
+          var dk = Object.keys(rec.dead); if (dk.length > 2000) dk.sort(function (a, b) { return rec.dead[a] - rec.dead[b]; }).slice(0, dk.length - 2000).forEach(function (id) { delete rec.dead[id]; });
+          var was = first; first = false;
+          arrived(s, all, dsnap, was, total);
+        }, function (e) {
+          if (gen !== subGen) return;
+          console.warn('Only-what-changed didn’t work for ' + s.key + ', loading it all', e && e.code);
+          if (overQuota(e)) { quotaLoad = true; quotaTell(); if (first) { first = false; firstDone(total); } return; }
+          delete syncRecs[s.key];
+          startFull(s, gen, total, !first); first = false;   // already counted towards "loading…" if it had answered
+        }));
+      }, function () { if (gen === subGen) { delete syncRecs[s.key]; startFull(s, gen, total); } });
     }
     /** The cards of the people in my care group(s): careGroups/{id}/share, followed as my groups change. */
     var shareSubs = {};
@@ -955,16 +2335,17 @@ var Store = (function () {
         shareKeys[g] = k;
         var changed = function () { if (ready) rebuildSoon(true); };
         if (!ids) {
+          var firstS = true;
           shareSubs[g] = fs.collection('careGroups/' + g + '/share').onSnapshot(function (snap) {
-            var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw['share:' + g] = m; changed();
+            var m = fromSnap('share:' + g, snap); raw['share:' + g] = m; counted('share:' + g, snap, firstS); firstS = false; changed();
           }, function (e) { console.error('Could not load care group ' + g, e); });
           return;
         }
         raw['share:' + g] = {};
         var offs = ids.map(function (pid) {
           return doc('careGroups/' + g + '/share/' + pid).onSnapshot(function (snap) {
-            var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = snap.data(); else delete m[pid];
-            raw['share:' + g] = m; changed();
+            var m = Object.assign({}, raw['share:' + g] || {}); if (snap.exists) m[pid] = plain('share:' + g, pid, snap.data()); else delete m[pid];
+            raw['share:' + g] = m; took('share:' + g, 1); changed();
           }, function (e) { console.error('Could not load a card in care group ' + g, e); });
         });
         shareSubs[g] = function () { offs.forEach(function (o) { try { o(); } catch (e) {} }); };
@@ -977,8 +2358,9 @@ var Store = (function () {
       var want = (is('rosters') || is('kids')) && !previewCare && ((st && st.seeCare) || []).indexOf(role()) >= 0;
       if (!want && careAllSub) { try { careAllSub(); } catch (e) {} careAllSub = null; delete raw.careGroupsAll; if (ready) { rebuild(); remoteChanged(); } }
       if (!want || careAllSub) return;
+      var firstC = true;
       careAllSub = fs.collection('careGroups').onSnapshot(function (snap) {
-        var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.careGroupsAll = m;
+        var m = fromSnap('careGroupsAll', snap); raw.careGroupsAll = m; keyColl.careGroupsAll = 'careGroups'; counted('careGroupsAll', snap, firstC); firstC = false;
         if (ready) rebuildSoon(true);
       }, function (e) { console.warn('Could not load every care group (re-publish the database rules?)', e && e.code); careAllSub = null; });
     }
@@ -1004,6 +2386,24 @@ var Store = (function () {
           myBodies().forEach(function (g) { want['archive:g:' + g] = c('archive').where('bodyId', '==', g); });
         }
       }
+      // Rosters: volunteers ask only for published turns once drafts are on (before that, older turns have no state and nothing can
+      // be a draft). A team's leader sees every team's turns, drafts too, each month's state, and – for the teams they lead – offers to
+      // join and the people they can roster (firestore.rules assignments, rosterPeriods, serveOffers, teamPools) – and who was asked to
+      // take someone's place on their teams' turns ("Ask the next free person": serveSwaps with teamId)
+      var drafts = ((raw.rosterConfig || {}).main || {}).draftsOn === true, led = ledTeams(), staffNow = is('admin', 'pastor', 'rosters', 'kids');
+      if (led.length && me) {
+        if (!staffNow) { want['assignments:all'] = c('assignments'); want['rosterPeriods:lead'] = c('rosterPeriods'); }
+        if (!rosterer()) {
+          led.forEach(function (t) { want['serveOffers:' + t] = c('serveOffers').where('teamId', '==', t); want['serveSwaps:' + t] = c('serveSwaps').where('teamId', '==', t); });
+          // …their team's list, and their team's "Are you away soon?" asks (who was asked and who has answered – never dates)
+          ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); want['awayAsks:' + t] = c('awayAsks').where('teamId', '==', t); });
+        }
+      }
+      // Why someone can't make a turn: the people their message went to (Administrators: all, to clear old ones)
+      if (me && !previewRole) {
+        if (is('admin')) want['declineNotes:all'] = c('declineNotes');
+        else if (led.length || is('rosters') || (st.rosterTeam || []).indexOf(me) >= 0) want['declineNotes:to'] = c('declineNotes').where('to', 'array-contains', me);
+      }
       // Basic access: Church Partners (and staff) see the church directory; attendees what Settings → Attendees allows
       var mine = (raw.people || {})[me];
       if (role() === 'member' && me && mine && raw.settings) {
@@ -1011,18 +2411,22 @@ var Store = (function () {
         if (partner || ac.indexOf('directory') >= 0) want.directory = c('directory');
         if (partner || ac.indexOf('names') >= 0 || ac.indexOf('directory') >= 0) {
           want.names = c('names');
-          if (st.crewView !== false) want['assignments:all'] = c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
+          // A team leader already has every turn (above): never asked for twice
+          if (st.crewView !== false && raw.rosterConfig && !want['assignments:all']) want[drafts ? 'assignments:pub' : 'assignments:all'] = drafts ? c('assignments').where('state', '==', 'published') : c('assignments');   // who is serving where, so any volunteer can print the whole roster (names come from names); the same switch as Who's serving with you
         }
       }
+      if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
+      // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
+      if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); }
       // A Midweek Group's leader (not an Administrator or Pastor): every adult's name, to add people to their group
       var cgRaw = raw.careGroups || {};
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))
         want['pickNames:lead'] = c('pickNames');
       if (is('pastor') && !previewRole && me && st.seniorPastorId === me) want['brochure:rector'] = fs.doc('brochures/church');   // the Rector reads the brochure wording
-      if (!is('admin') && !previewRole && me && (st.librarianIds || []).indexOf(me) >= 0) {
-        want['loans:all'] = c('loans');
-        want['libraryDuplicateIgnores:all'] = c('libraryDuplicateIgnores');
-      }
+      if (!is('admin') && (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0))) want['loans:all'] = c('loans');   // their "not a duplicate" list: with the books (lazyRefs)
+      // The Library checks note (libraryChecks/summary, one record): Administrators and librarians see it on Home – one read,
+      // never the books (those are only fetched when the Library opens, need('books'))
+      if ((st.modules || {}).library === true && me && (previewLib || (!previewRole && (is('admin') || (st.librarianIds || []).indexOf(me) >= 0)))) want.libraryChecks = c('libraryChecks');
       // Community board and Marketplace (js/community.js): Church Partners and staff, never attendees, once switched on –
       // what is live or sorted/sold, their own, and everything for keepers (firestore.rules seesItem, keepsPart)
       var partnerHere = role() !== 'attendee' && (role() !== 'member' || (!!mine && (!window.Msg || Msg.partnerLevel(mine))));
@@ -1052,15 +2456,26 @@ var Store = (function () {
           want['eventSignups:in'] = c('eventSignups').where('people', 'array-contains', me);
         }
       }
+      // Petty cash (js/petty.js; firestore.rules "Petty cash"): once switched on – Keepers, Administrators and Council members every
+      // tin and entry, and the names on them (pettyNames); everyone else the tins they use and their own entries. Slip photos are
+      // fetched only when opened.
+      if (me && (st.modules || {}).petty === true) {
+        var pk = (st.keepers || {}).petty, pettyAll = !previewRole && (is('admin') || (Array.isArray(pk) ? pk.indexOf(me) >= 0 : (st.rosterExtra || []).indexOf(me) >= 0)
+          || myBodies().some(function (id) { var b = get('leaderBodies', id); return b && /council/i.test(b.name || ''); }));
+        if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); want['pettyMonths:all'] = c('pettyMonths'); want['pettyNames:all'] = c('pettyNames'); }
+        else { want['pettyTins:mine'] = c('pettyTins').where('users', 'array-contains', me); want['pettyEntries:mine'] = c('pettyEntries').where('by', '==', me); }
+      }
       var gone = false;
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
       if (gone && ready) { rebuild(); remoteChanged(); }
       Object.keys(want).forEach(function (k) {
         if (extraSubs[k]) return;
+        var firstX = true;
         extraSubs[k] = want[k].onSnapshot(function (snap) {
-          var m = {}; if (snap.docs) snap.docs.forEach(function (d) { m[d.id] = d.data(); }); else if (snap.exists) m[snap.id] = snap.data(); raw[k] = m;   // a collection, or one document
+          var m = fromSnap(k, snap); raw[k] = m;   // a collection, or one document
+          counted(k, snap, firstX); firstX = false; seen(k, snap);
           if (ready) rebuildSoon(!snap.metadata.hasPendingWrites);
-        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); delete extraSubs[k]; });
+        }, function (e) { console.warn('Could not load ' + k + ' (re-publish the database rules?)', e && e.code); if (overQuota(e)) quotaTell(); delete extraSubs[k]; });
       });
     }
     function stopExtras() { Object.keys(extraSubs).forEach(function (k) { try { extraSubs[k](); } catch (e) {} }); extraSubs = {}; }
@@ -1130,24 +2545,163 @@ var Store = (function () {
       });
     }
     function forget(coll) { Object.keys(local).forEach(function (k) { if (k.split('/')[0] === coll) delete local[k]; }); }
-    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
+    function stop() { if (session && ready) syncSave(); subGen++; unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; shares([]); careAll(null); stopExtras(); stopLazy(); auditLast = null; auditMore = false; ready = false; clearTimeout(rebuildTimer); rebuildTimer = null; rebuildWantsRemote = false; }
     function remoteChanged() {
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(function () { remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }, 300);
     }
-    /** The audit log is only shown under Privacy, so it is fetched after the first screen is up and the phone has had a moment to settle. */
-    function lateAudit() {
-      if (previewRole || !may('privacy')) return;
-      setTimeout(function () {
-        if (!ready || !session || previewRole || raw.audit) return;
-        unsubs.push(fs.collection('audit').orderBy('ts', 'desc').limit(1000).onSnapshot(function (snap) {
-          var m = {}; snap.docs.forEach(function (d) { m[d.id] = d.data(); }); raw.audit = m; stats.sizes.audit = snap.docs.length;
-          if (ready) rebuildSoon(false);
-        }, function (e) { console.warn('Audit log not loaded', e && e.code); }));
-      }, 6000);
+    /* ---------- the audit log: only under Privacy → Audit log, a page at a time (it was 1,000 records on every sign-in) ----------
+     * auditPage(false): the newest AUDIT_PAGE entries; auditPage(true): the next page ("Load more"). Asked once, not listened to:
+     * entries written on this device are added as they are written (auditEntry); others' appear when the page is opened again. */
+    var AUDIT_PAGE = 150, auditLast = null, auditMore = false, auditAsking = null;
+    function auditPage(more) {
+      if (!session || previewRole || !may('privacy')) return Promise.resolve({ more: false });
+      if (auditAsking) return auditAsking;
+      if (more && !auditLast) more = false;
+      var q = fs.collection('audit').orderBy('ts', 'desc');
+      if (more) q = q.startAfter(auditLast);
+      return (auditAsking = q.limit(AUDIT_PAGE).get().then(function (snap) {
+        auditAsking = null;
+        var m = more ? Object.assign({}, raw.audit || {}) : {};
+        snap.docs.forEach(function (d) { m[d.id] = d.data(); });
+        raw.audit = m; took('audit', size(snap));
+        if (snap.docs.length) auditLast = snap.docs[snap.docs.length - 1];
+        auditMore = snap.docs.length >= AUDIT_PAGE;
+        if (ready) { rebuild(); remoteChanged(); }
+        return { more: auditMore };
+      }, function (e) { auditAsking = null; if (overQuota(e)) quotaTell(); throw e; }));
+    }
+    /** Every audit entry about one record (e.g. 'people/p12'), for a person's "everything held about them" download. */
+    function auditFor(target) {
+      if (!session || previewRole || !may('privacy')) return Promise.resolve([]);
+      return fs.collection('audit').where('target', '==', target).get().then(function (snap) {
+        took('audit', size(snap));
+        return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; delete o.ts; return o; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+      });
+    }
+
+    /* ---------- lists asked for only when a page needs them (need(c)), then kept up to date for the rest of the visit ----------
+     * The books (701 at Christ Church Howick) are only shown in the Library, so they aren't part of every sign-in. */
+    var lazySubs = {}, lazyWait = {};
+    function lazyRefs(c) {
+      var st = (raw.settings && raw.settings.church) || {}, me = session.personId, out = {};
+      if (c === 'books') {
+        out.books = fs.collection('books');
+        out.libraryStats = fs.collection('libraryStats');   // the stars and the times borrowed: two small records, only with the books
+        // The librarians' "these aren't duplicates" list: Administrators, and librarians (firestore.rules)
+        if (is('admin')) out.libraryDuplicateIgnores = fs.collection('libraryDuplicateIgnores');
+        else if (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0)) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
+      }
+      return out;
+    }
+    function need(c) {
+      if (!session || !fs) return Promise.resolve();
+      if (c === 'books' && lazyWait.books) pagesRefresh();
+      if (lazyWait[c]) return lazyWait[c];
+      var p = lazyWait[c] = (c === 'books' ? booksNeed() : listenLazy(c, lazyRefs(c))).then(function () {
+        p.ready = true;
+        if (ready) { rebuild(); clearTimeout(remoteTimer); remoteListeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }   // the page waiting for it is drawn at once
+      });
+      return p;
+    }
+    /** Listen to lists asked for with need(): resolves once each has answered (or been refused). */
+    function listenLazy(c, refs) {
+      var keys = Object.keys(refs);
+      if (!keys.length) return Promise.resolve();
+      return new Promise(function (done) {
+        var waiting = keys.length, once = {};
+        var arrived = function (k) { if (once[k]) return; once[k] = 1; if (--waiting === 0) done(); };
+        keys.forEach(function (k) {
+          keyColl[k] = k.split(':')[0];
+          lazySubs[k] = refs[k].onSnapshot(function (snap) {
+            var m = fromSnap(k, snap); raw[k] = m; seen(k, snap);
+            counted(k, snap, !once[k]);
+            if (once[k]) { if (ready) rebuildSoon(!snap.metadata.hasPendingWrites); } else arrived(k);
+          }, function (e) {
+            console.warn('Could not load ' + k, e && e.code); if (overQuota(e)) quotaTell();
+            raw[k] = raw[k] || {}; delete lazySubs[k]; arrived(k);
+          });
+        });
+      });
+    }
+
+    /* ---------- the Library's catalogue on a few pages (docs/architecture/handover/library-reads-design.md, job 1) ----------
+     * Opening the Library asks for libraryCatalogue once (get(), never listened to). Pages there and none switched off: the books
+     * list is made from them and from libraryStats/out (what is on loan, listened to with the scores), and `books` is not asked for.
+     * No pages, a page switched off, or the pages can't be read: `books` is listened to exactly as before. Fetched again on the next
+     * opening after 30 minutes (librarians 5), so new and corrected books show then. The librarians' apps keep the pages in step
+     * (booksWrite, pagesWrite) and put them right (catalogueCheck); an Administrator's app makes them the first time (pagesBuild). */
+    var catSt = { mode: '', at: 0, asking: null, ok: false, auto: false };
+    var MEMBER_REFETCH = 30 * 60000, LIBRARIAN_REFETCH = 5 * 60000, LIB_FULL_DAYS = 30, LIB_TRIED = 'church_hub_pref_libraryMove';
+    function catOn() { return catSt.mode === 'pages'; }
+    function outRec() { return (raw.libraryStats || {}).out || null; }
+    function fpath() { var F = fb.firestore.FieldPath, a = Array.prototype.slice.call(arguments); return new (Function.prototype.bind.apply(F, [null].concat(a)))(); }
+    function fvDel() { return fb.firestore.FieldValue.delete(); }
+    // Which lists have answered from the database itself (not only from this device's copy): the move waits for the books and loans
+    var serverSeen = {};
+    function seen(k, snap) { if (snap && !(snap.metadata && snap.metadata.fromCache) && !(snap.metadata && snap.metadata.hasPendingWrites)) serverSeen[k] = true; }
+    /** Ask for the pages once (from this device's copy when the day's allowance is used up, or offline). Resolves { pageId: page },
+     *  or null when they can't be read (older rules, an error). */
+    function pagesFetch() {
+      if (catSt.asking) return catSt.asking;
+      var q = fs.collection('libraryCatalogue'), fromCopy = quotaLoad || offlineNow();
+      var got = function (snap) {
+        catSt.asking = null; keyColl.libraryCatalogue = 'libraryCatalogue';
+        raw.libraryCatalogue = fromSnap('libraryCatalogue', snap); sizes.libraryCatalogue = snap.docs.length; catSt.ok = true;
+        if (!(snap.metadata && snap.metadata.fromCache)) { took('libraryCatalogue', size(snap)); catSt.at = Date.now(); }
+        return raw.libraryCatalogue;
+      };
+      return (catSt.asking = (fromCopy ? q.get({ source: 'cache' }) : q.get()).then(got, function (e) {
+        if (!overQuota(e)) throw e;
+        quotaTell(); return q.get({ source: 'cache' }).then(got);
+      }).catch(function (e) { catSt.asking = null; console.warn('Library pages not read', e && e.code); return null; }));
+    }
+    function pagesUsable(pages) { var l = Library.pageList(pages || {}); return l.length > 0 && !l.some(function (p) { return p.off; }); }
+    function booksNeed() {
+      return pagesFetch().then(function (pages) {
+        catSt.mode = pagesUsable(pages) ? 'pages' : 'books';
+        var refs = lazyRefs('books');
+        if (catOn()) delete refs.books;   // the pages instead of 701 records
+        return listenLazy('books', refs);
+      }).then(function () { catSt.auto = false; setTimeout(libAuto, 1500); });
+    }
+    /** Listen to `books` again (the pages were switched off, or found switched off at a later opening). */
+    function booksListen() {
+      catSt.mode = 'books';
+      if (lazySubs.books) return Promise.resolve();
+      return listenLazy('books', { books: fs.collection('books') }).then(function () { if (ready) { rebuild(); remoteChanged(); } });
+    }
+    /** Back on the Library page later in the visit: fetch the pages again when the last fetch is old enough (members 30 minutes,
+     *  librarians 5) – new and corrected books show then. */
+    function pagesRefresh() {
+      if (!catOn() || catSt.asking || offlineNow() || quotaLoad || !lazyWait.books || !lazyWait.books.ready) return;
+      if (Date.now() - catSt.at < (librarianNow() ? LIBRARIAN_REFETCH : MEMBER_REFETCH)) return;
+      pagesFetch().then(function (pages) {
+        if (!pages) return;
+        if (!pagesUsable(pages)) return booksListen();
+        if (ready) { rebuild(); remoteChanged(); }
+        catSt.auto = false; libAuto();
+      });
+    }
+    /** What happens by itself when the Library opens: the move on an Administrator's phone (no pages yet), or the quick check on a
+     *  librarian's. Once each opening; never while viewing as someone else, offline, or with the day's allowance used up. */
+    function libAuto() {
+      if (catSt.auto || !session || !ready || previewRole || offlineNow() || quotaLoad || !fs) return;
+      catSt.auto = true;
+      if (catSt.mode === 'books' && catSt.ok && !Library.pageList(raw.libraryCatalogue || {}).length && is('admin')) { pagesBuild(true); return; }
+      if (catOn() && librarianNow() && Date.now() - (catSt.checkedAt || 0) > MEMBER_REFETCH) { catSt.checkedAt = Date.now(); catalogueCheck(false); }
+    }
+    /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
+    function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
+    var LAZY_LISTS = { books: 1 };
+    function stopLazy() {
+      Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
+      delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};
     }
     function whenLoaded() {
+      outLoad();
       rebuild();
+      if (outbox.length && !offlineNow()) setTimeout(sendWaiting, 1000);
       var legacySettings = (raw.settings || {}).church;
       if (role() === 'admin' && legacySettings && Object.prototype.hasOwnProperty.call(legacySettings, 'brochures')) {
         var savedBrochure = (raw.brochure || {}).church;
@@ -1155,10 +2709,17 @@ var Store = (function () {
         else Live.clearLegacyBrochure();
       }
       var meP = get('people', session.personId);
+      // Refused for the day's allowance, with no copy on this device: say so – never "set up your church" or "no access"
+      if (quotaLoad && (!db.settings || !meP)) return onState({ stage: 'error', reason: 'quota', message: QUOTA_MSG.replace('{time}', quotaReset()) });
       if (!db.settings && role() === 'admin') return onState({ stage: 'setup', email: session.email, needChurch: true });
       if (!db.settings) return onState({ stage: 'noAccess', email: session.email, reason: 'notReady' });
       if (!meP) return onState(role() === 'admin' ? { stage: 'setup', email: session.email } : { stage: 'noAccess', email: session.email, reason: 'noPerson' });
       ready = true; stats.loaded = Date.now(); stats.marks.ready = Math.round(performance.now());
+      // Opened from this device's copy because the allowance is used up: some lists may be missing, so nothing is tidied or
+      // kept in step automatically (that could take people out of the directory), and changes wait until it starts again (blocked())
+      if (quotaLoad) return onState({ stage: 'ready', person: meP, email: session.email, role: role() });
+      syncSave();
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
@@ -1186,8 +2747,7 @@ var Store = (function () {
         if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor')) return;
         syncLifeLeaders();
       }, 1700);
-      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); } }, 2000);
-      lateAudit();
+      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); } }, 2000);
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
@@ -1198,6 +2758,14 @@ var Store = (function () {
       db.settings.ministers = now; patch('settings/church', { ministers: now });
     }
 
+    /** Administrators: Petty cash's second approvers (settings.pettyApprovers), so a Keeper who isn't on the staff can ask them. Only
+     *  once Petty cash is switched on. */
+    function syncPettyApprovers() {
+      if (!db.settings || ((raw.settings || {}).church || {}).brochures || ((db.settings || {}).modules || {}).petty !== true) return;
+      var now = pettyApproversNow(), was = (db.settings || {}).pettyApprovers || {};
+      if (JSON.stringify(now) === JSON.stringify({ admins: was.admins || [], council: was.council || [] })) return;
+      db.settings.pettyApprovers = now; patch('settings/church', { pettyApprovers: now });
+    }
     /** Administrators: who hears about roster replies (settings.rosterTeam), so volunteers may tell them. */
     function syncRosterTeam() {
       if (!db.settings || ((raw.settings || {}).church || {}).brochures) return;
@@ -1227,7 +2795,8 @@ var Store = (function () {
     }
     function rebuild() {
       var t0 = Date.now();
-      rebuildAll();
+      if (outbox.length) { var real = raw; raw = overlaid(real); try { rebuildAll(); } finally { raw = real; } }
+      else rebuildAll();
       var ms = Date.now() - t0; stats.rebuilds++; stats.rebuildMs += ms; if (ms > stats.slowestRebuild) stats.slowestRebuild = ms;
     }
     function rebuildAll() {
@@ -1261,10 +2830,20 @@ var Store = (function () {
       var bro = role() === 'admin' ? raw.brochure : raw['brochure:rector'];   // the Rector's copy is asked for in extras()
       db.brochures = bro && bro.church ? copy(bro.church) : {};
       if (db.settings) delete db.settings.brochures;
-      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'books', 'applicationDocuments'].forEach(function (c) { db[c] = arr(c); });
+      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      // The Library: from its pages and what is on loan, while the pages are in use; otherwise the books themselves (catSt)
+      db.books = catOn() ? Library.booksFromPages(raw.libraryCatalogue || {}, (outRec() || {}).o) : arr('books');
+      db.libraryStats.forEach(function (x) { if (x.at !== undefined) x.at = stampText(x.at); });   // the screens see plain times
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
-      var asg = merged('assignments', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
+      ['rosterPeriods', 'teamPools', 'declineNotes', 'serveOffers'].forEach(function (c) {   // each may be asked for in parts (plan(), extras())
+        var m = merged.apply(null, Object.keys(raw).filter(function (k) { return k === c || k.indexOf(c + ':') === 0; }));
+        db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
+      });
+      db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
+      var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
+      db.remindPrefs = Object.keys(rps).map(function (id) { var o = copy(rps[id]); o.id = id; return o; });
+      var asg = merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
       db.assignments = Object.keys(asg).map(function (id) { var o = copy(asg[id]); o.id = id; return o; });
       var picks = merged('pickNames', 'pickNames:lead');   // every adult's name (Administrators, Pastors, Midweek Group leaders)
       db.pickNames = Object.keys(picks).map(function (id) { var o = copy(picks[id]); o.id = id; return o; });
@@ -1274,7 +2853,7 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events (extras())
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -1288,7 +2867,9 @@ var Store = (function () {
       });
       var cgs = merged('careGroupsAll', 'careGroups');   // my own groups, and every group when Settings allows (careAll)
       db.careGroups = Object.keys(cgs).map(function (id) { var o = copy(cgs[id]); o.id = id; return o; });
-      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo'], ['awayAsks', 'awayAsksMe'], ['crews', 'crews', 'crewsMe']].forEach(function (x) {
+      var ledSwaps = Object.keys(raw).filter(function (k) { return k.indexOf('serveSwaps:') === 0; });   // a leader's teams (plan(): extras)
+      var ledAsks = Object.keys(raw).filter(function (k) { return k.indexOf('awayAsks:') === 0; });     // the same (days away)
+      [['serveSwaps', 'serveSwapsFrom', 'serveSwapsTo', 'serveSwapsTeam'].concat(ledSwaps), ['awayAsks', 'awayAsksMe'].concat(ledAsks), ['crews', 'crews', 'crewsMe']].forEach(function (x) {
         var all = merged.apply(null, x);
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -1311,13 +2892,15 @@ var Store = (function () {
     function rebuildLeave() {
       var cfgDoc = raw.leaveConfig && raw.leaveConfig.config ? copy(raw.leaveConfig.config) : { settings: {}, rules: [], terms: [], types: [], levels: [], holidays: [] };
       delete cfgDoc.autoApprove;
-      var requests = arr('leaveRequests'), adjustments = arr('leaveAdjustments');
+      var asList = function (m) { return Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; }); };
+      var requests = asList(merged('leaveRequests', 'leaveRequests:all')), adjustments = asList(merged('leaveAdjustments', 'leaveAdjustments:all'));
       savedLeave = { requests: {}, adjustments: {}, config: JSON.stringify(cfgDoc) };
       requests.forEach(function (r) { savedLeave.requests[r.id] = JSON.stringify(r); });
       adjustments.forEach(function (a) { savedLeave.adjustments[a.id] = JSON.stringify(a); });
       if (role() !== 'admin') {                // others' approved leave, as dates only (no type or reason)
         var own = {}; requests.forEach(function (r) { own[r.id] = 1; });
-        arr('away').forEach(function (a) {
+        var awayAll = merged('away', 'away:all');
+        Object.keys(awayAll).map(function (id) { var o = copy(awayAll[id]); o.id = id; return o; }).forEach(function (a) {
           if (!own[a.id] && a.personId !== session.personId) requests.push({ id: a.id, staffId: a.personId, type: '', start: a.from, end: a.to, half: 'None', status: 'Approved', reason: '', synthetic: true });
         });
       }
@@ -1347,7 +2930,7 @@ var Store = (function () {
       syncDirectory(p.id);
       if (is('admin') || may('access')) syncRole(p, was.card);
       if (is('admin') && !previewRole && ((was.card || {}).appRole === 'pastor') !== (p.appRole === 'pastor' && p.active !== false)) syncMinisters();
-      if (is('admin') && !previewRole) syncRosterTeam();
+      if (is('admin') && !previewRole) { syncRosterTeam(); syncPettyApprovers(); }
     }
     /** Keep the members' directory in step with consent: name and phone only, adults who agreed. */
     /** Contact details (consent "Church directory", shown as Contact details): what other people may see of someone who agreed.
@@ -1548,19 +3131,22 @@ var Store = (function () {
       if (c === 'people') return putPerson(obj);
       if (c === 'careShare') { var d = copy(obj); delete d.groupId; delete d.personId; return write('careGroups/' + obj.groupId + '/share/' + obj.personId, d); }   // one card per group: id = group:person
       if (c === 'notes' || c === 'officeNotes') return putNotes(obj.personId, c);
+      if (c === 'teams') return putTeam(obj.id, obj) || write('teams/' + obj.id, obj);
+      if (c === 'books') return booksWrite([{ obj: copy(obj), prev: prev }]).catch(function () {});   // only the boxes that changed (told already)
       write(c + '/' + obj.id, obj);
       if (c === 'careGroups') careDirectory(prev, obj);
-      if (c === 'leaderBodies') syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || []));
+      if (c === 'leaderBodies') { syncCouncilPreviewMembers(((prev && prev.memberIds) || []).concat(obj.memberIds || [])); if (is('admin') && !previewRole) syncPettyApprovers(); }
       if (c === 'consents' && obj.purpose === DIRECTORY) syncDirectory(obj.personId);
     }
     function remove(c, prev) {
       if (c === 'careShare') return del('careGroups/' + prev.groupId + '/share/' + prev.personId);
       if (c === 'notes' || c === 'officeNotes') return putNotes(prev.personId, c);
+      if (c === 'teams') return putTeam(prev.id, null) || del('teams/' + prev.id);
       if (c === 'careGroups') { del(c + '/' + prev.id); careDirectory(prev, null); return; }
       if (c === 'people') { ['people', 'details', 'directory', 'pickNames', 'photos', 'officeNotes', 'idNumbers'].forEach(function (x) { del(x + '/' + prev.id); }); return; }
       if (c === 'archive') fileSave(prev.id, [], (prev.file && prev.file.parts) || 0).catch(function (e) { console.error('delete the file', e); });   // its file goes too
       if (c === 'leaderBodies') syncCouncilPreviewMembers(prev.memberIds || []);
-      if (c === 'books' && prev.cover) del('covers/' + prev.id);   // and a library item's cover picture
+      if (c === 'books') return bookDrop(prev);   // with its cover picture, its page entry and its number on loan
       del(c + '/' + prev.id);
     }
     /** A care group changed: its people's directory entries show their groups (only where this person may write them). */
@@ -1572,25 +3158,207 @@ var Store = (function () {
     /** I opened a message: add me to its readBy (arrayUnion, so two people opening it at once don't undo each other). */
     function markRead(id) {
       var path = 'messages/' + id; if (local[path]) local[path] = Object.assign({}, local[path], { readBy: (local[path].readBy || []).concat([session.personId]) });
-      return doc(path).update({ readBy: fb.firestore.FieldValue.arrayUnion(session.personId) }).catch(function (e) { console.error('markRead', e); });
+      return doc(path).update(stamped(path, { readBy: fb.firestore.FieldValue.arrayUnion(session.personId) })).catch(function (e) { console.error('markRead', e); });
     }
     /** A recipient's inbox received the message on this device. */
     function markDelivered(id) {
       var path = 'messages/' + id; if (local[path]) local[path] = Object.assign({}, local[path], { deliveredBy: (local[path].deliveredBy || []).concat([session.personId]) });
-      return doc(path).update({ deliveredBy: fb.firestore.FieldValue.arrayUnion(session.personId) }).catch(function (e) { console.error('markDelivered', e); });
+      return doc(path).update(stamped(path, { deliveredBy: fb.firestore.FieldValue.arrayUnion(session.personId) })).catch(function (e) { console.error('markDelivered', e); });
     }
     function unshare(gid, pid) { return del('careGroups/' + gid + '/share/' + pid); }
-    function purge(pid) { ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); }); }
+    /** Version history (history/{id}; firestore.rules okHist). saved(): a record as the database holds it (a person: their card and
+     *  details together, never medical notes) – the "before" of a change, whatever the screen did to its copy. */
+    function saved(c, id) {
+      var o;
+      if (c === 'people') { var card = known('people/' + id), det = known('details/' + id); if (!card && !det) return null; o = Object.assign({}, copy(det || {}), copy(card || {})); }
+      else { var k = known(c + '/' + id); if (!k) return null; o = copy(k); }
+      o.id = id; return o;
+    }
+    /** Only records the rules let this person keep versions of (Administrators and Pastors; roster coordinators services, positions and
+     *  teams; anyone their own person record). Quiet: a version that can't be kept never stops the change itself or shows an error. */
+    function historyMay(c, rid) {
+      if (!session || previewRole) return false;
+      if (is('admin', 'pastor')) return true;
+      if (['services', 'positions', 'teams'].indexOf(c) >= 0) return is('rosters') || may('rosters');
+      return c === 'people' && !!rid && rid === session.personId;
+    }
+    function historySave(e) {
+      if (!historyMay(e.c, e.rid)) return Promise.resolve();
+      lastWrite = Date.now(); stats.writes++;
+      return doc('history/' + e.id).set(copy(e)).catch(function (x) { console.warn('history', x && (x.code || x.message)); });
+    }
+    function historyFor(c, rid) {
+      return fs.collection('history').where('c', '==', c).where('rid', '==', rid).get()
+        .then(function (snap) { took('history', size(snap)); return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
+    }
+    function historyTidy(cut) {
+      return fs.collection('history').where('at', '<', cut).limit(300).get().then(function (snap) {
+        snap.docs.forEach(function (d) { doc('history/' + d.id).delete().catch(function () {}); }); return snap.docs.length;
+      }, function (x) { console.warn('history tidy', x && (x.code || x.message)); return 0; });
+    }
+    function purge(pid) {
+      ['medical', 'notes', 'directory', 'photos', 'officeNotes', 'idNumbers', 'appUse', 'remindPrefs', 'remindTo'].forEach(function (x) { if (is('admin') || ['medical', 'notes'].indexOf(x) >= 0) del(x + '/' + pid); });
+      // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
+      if (is('admin')) fs.collection('turnReminders').where('personId', '==', pid).get().then(function (snap) { snap.docs.forEach(function (d) { doc('turnReminders/' + d.id).delete().catch(function () {}); }); }, function () {});
+      if (is('admin')) historyFor('people', pid).then(function (l) { l.forEach(function (e) { doc('history/' + e.id).delete().catch(function () {}); }); }, function () {});   // their earlier versions
+    }
+    /** How Church & Trellis is used (appUse/{personId}; js/usage.js, js/usage-record.js; POPIA "Usage").
+     *  useAll: everyone's records, for the Usage page – Administrators and Pastors only, fetched when the page asks (never kept
+     *  listening, so a busy Sunday doesn't redraw their screens, and nobody else downloads them).
+     *  useSave: the person's own record, read and written in one step (two devices of the same person don't lose each other's
+     *  counts). build(stored or null) gives the record to write. Quiet: a refusal or no signal is not shown to anyone. */
+    function useAll() {
+      return fs.collection('appUse').get().then(function (snap) { took('appUse', size(snap)); return snap.docs.map(function (d) { var o = d.data() || {}; o.id = d.id; return o; }); });
+    }
+    function useSave(pid, build) {
+      if (!session || !pid || previewRole) return Promise.resolve(false);
+      var ref = doc('appUse/' + pid);
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (snap) { tx.set(ref, build(snap.exists ? snap.data() : null)); });
+      }).then(function () { return true; }, function (e) { console.warn('usage', e && (e.code || e.message)); return false; });
+    }
     /** ID numbers: Administrators (and the person themself) only, fetched one at a time when someone asks to see one. */
     function idGet(pid) { return doc('idNumbers/' + pid).get().then(function (s) { return s.exists ? (s.data().value || '') : ''; }); }
     /** Every ID number at once, { personId: value } – only for an Administrator's advanced search on ID number (logged there). */
     function idAll() { return fs.collection('idNumbers').get().then(function (s) { var o = {}; s.docs.forEach(function (d) { o[d.id] = (d.data() || {}).value || ''; }); return o; }); }
     function idSet(pid, v) { return v ? write('idNumbers/' + pid, { value: v, updatedAt: now() }) : del('idNumbers/' + pid); }
     /** A person's photo (a small JPEG as a data: address), fetched only when it is shown. '' when there is none or it may not be seen. */
-    function photoGet(pid) { return doc('photos/' + pid).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function photoGet(pid) { return doc('photos/' + pid).get().then(function (s) { took('photos', 1); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
     function photoSet(pid, data) { return data ? write('photos/' + pid, { data: data, updatedAt: now() }) : del('photos/' + pid); }
     /** A library item's cover picture (covers/{id}), and the library's policy (libraryPolicy/policy): fetched only when shown. */
-    function coverGet(id) { return doc('covers/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    // A cover is fetched from the database once per version (the item's `cover` stamp): this device remembers which version it last
+    // fetched and takes an unchanged one from its own copy for 0 reads (section 4.5). Never on a shared or public computer (there is
+    // no copy there); forgotten with the copy at sign-out (wipe).
+    var COVERS_KEY = 'church_hub_covers:', coverSeen = null;
+    function coversKnown() {
+      if (!session || sharedComputer()) return {};
+      if (coverSeen && coverSeen.email === session.email) return coverSeen.v;
+      var v = {}; try { v = JSON.parse(localStorage.getItem(COVERS_KEY + session.email) || '{}') || {}; } catch (x) { v = {}; }
+      coverSeen = { email: session.email, v: v }; return v;
+    }
+    function coverNote(id, version) {
+      if (!session || sharedComputer() || !version) return;
+      var v = coversKnown(); v[id] = version;
+      try { localStorage.setItem(COVERS_KEY + session.email, JSON.stringify(v)); } catch (x) { /* full: fetched again next time */ }
+    }
+    function coverGet(id, version) {
+      var fromDb = function () { return doc('covers/' + id).get().then(function (s) { took('covers', 1); coverNote(id, version); return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); };
+      if (!version || sharedComputer() || coversKnown()[id] !== version) return fromDb();
+      return doc('covers/' + id).get({ source: 'cache' }).then(function (s) { return s.exists ? (s.data().data || '') : fromDb(); }, fromDb);
+    }
+    /**
+     * Petty cash: save an entry, moving the tin's running total with it (js/petty.js tinMove) and adding the slip's photo, all in
+     * one transaction – it reads the tin as the database holds it now, so two people spending from one tin at once can't
+     * overwrite each other's total (the rules refuse a total that doesn't add up). isNew: the entry isn't in the database yet.
+     */
+    // expect (a spend sent from the waiting list): the status it had when the person changed it offline ('' for a new one) –
+    // if someone has changed it since (voided it, marked its slip lost), nothing is saved and the person is told.
+    // A transfer between tins (stage 3) reads and moves both tins in the same transaction (Petty.transferMove).
+    function pettySave(id, entry, isNew, slip, allowBelow, expect) {
+      lastWrite = Date.now(); stats.writes++;
+      var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin), t2Ref = entry.type === 'transfer' ? doc('pettyTins/' + entry.toTin) : null;
+      var info = null;   // what changed, for pettySaved once the database has it (the last try of the transaction is the one kept)
+      var moved = function (t, tinId, after, steps) { info.tins[tinId] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef), t2Ref ? tx.get(t2Ref) : Promise.resolve(null)]).then(function (got) {
+          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This wallet no longer exists.');
+          var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
+          if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
+          info = { id: id, prev: prev ? Object.assign({ id: id }, prev) : null, next: null, tins: {} };
+          if (t2Ref) {
+            var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This wallet no longer exists.');
+            var mv = Petty.transferMove(tin, to, prev, next, id);
+            next.step = mv ? mv.from.steps : (prev ? prev.step || 0 : 0); next.toStep = mv ? mv.to.steps : (prev ? prev.toStep || 0 : 0);
+            tx.set(eRef, next);
+            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); moved(tin, entry.tin, mv.from.cash, mv.from.steps); moved(to, entry.toTin, mv.to.cash, mv.to.steps); }
+            info.next = Object.assign({ id: id }, next);
+            return next;
+          }
+          var move = Petty.tinMove(tin, prev, next, id, allowBelow);
+          next.step = move ? move.steps : (prev ? prev.step || 0 : 0);
+          if (move && move.cash < 0) next.belowZero = true;
+          if (slip) tx.set(doc('pettySlips/' + id), { data: slip, at: now() });
+          tx.set(eRef, next);
+          if (move) { tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() }); moved(tin, entry.tin, move.cash, move.steps); }
+          info.next = Object.assign({ id: id }, next);
+          return next;
+        });
+      }).then(function (next) { if (info && info.next) pettySaved(info); return next; });
+    }
+    /** A tin: a new one starts empty (its float goes in as a top-up); changing one never touches its running total. */
+    function pettyTinSave(tin, isNew) {
+      lastWrite = Date.now(); stats.writes++;
+      var d = clean(tin), ref = doc('pettyTins/' + tin.id);
+      if (isNew) { d.cash = 0; d.steps = 0; d.lastEntry = ''; return ref.set(d); }
+      var f = {}; ['name', 'kind', 'users', 'float', 'low', 'colour', 'active', 'by', 'updatedAt'].forEach(function (k) { if (d[k] !== undefined) f[k] = d[k]; });
+      f.selfApprove = typeof d.selfApprove === 'boolean' ? d.selfApprove : fb.firestore.FieldValue.delete();
+      return ref.update(f);
+    }
+    /** A tin's own-spend switch (stage 3): selfApprove only (true, false, or taken away so the tin follows the church). */
+    function pettyTinSwitch(id, value) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('pettyTins/' + id).update({ selfApprove: value === null ? fb.firestore.FieldValue.delete() : value, updatedAt: now() });
+    }
+    function pettySlipGet(id) { var w = pettyWaiting(id); if (w && w.slip) return Promise.resolve(w.slip); return doc('pettySlips/' + id).get().then(function (s) { return s.exists ? (s.data().data || '') : ''; }, function () { return ''; }); }
+    function pettyDraftDelete(id, hadSlip) {
+      lastWrite = Date.now(); var b = fs.batch();
+      if (hadSlip) b.delete(doc('pettySlips/' + id));
+      b.delete(doc('pettyEntries/' + id));
+      return b.commit();
+    }
+    /** Close a month (Petty.closeMonth): in one transaction with the tin as the database has it now – its running total is what
+     *  the count is compared with – the month's record, the tin's closedTo and, when the count differs, the adjustment. */
+    function pettyClose(tinId, make) {
+      lastWrite = Date.now(); stats.writes++;
+      var tRef = doc('pettyTins/' + tinId);
+      return fs.runTransaction(function (tx) {
+        return tx.get(tRef).then(function (snap) {
+          if (!snap.exists) throw pettyFail('This wallet no longer exists.');
+          var tin = Object.assign({ id: tinId }, snap.data()), r = make(tin), adjId = r.adjust ? uid('pa') : '';
+          if (adjId) { r.month.adjust = adjId; tx.set(doc('pettyEntries/' + adjId), Object.assign({}, r.adjust, { createdAt: now(), updatedAt: now() })); }
+          tx.set(doc('pettyMonths/' + tinId + '_' + r.month.month), Object.assign({}, r.month, { createdAt: now(), updatedAt: now() }));
+          tx.update(tRef, { closedTo: r.month.month, updatedAt: now() });
+          return { month: r.month, adjust: r.adjust ? Object.assign({ id: adjId }, r.adjust) : null };
+        });
+      });
+    }
+    function pettyConfirm(id, confirmedBy) { lastWrite = Date.now(); stats.writes++; return doc('pettyMonths/' + id).update({ confirmedBy: confirmedBy, updatedAt: now() }); }
+    function pettyFail(msg) { var e = new Error(msg); e.petty = true; return e; }
+    /* A petty cash spend made offline (Offline.mayWait 'pettyEntries'): it waits on this device as a whole – the entry and its
+     * slip photo – and is saved with pettySave when back online, so the tin's total is worked out from the database as it is
+     * then (one transaction). Waiting items: { path, petty: true, before, mine, slip, at } (mine null: a draft thrown away). */
+    function pettyWaiting(id) { var p = 'pettyEntries/' + id; return outbox.filter(function (x) { return x.path === p; })[0] || null; }
+    /** What the person's waiting spends do to a tin's cash (Petty.pendingFor), so the tin card shows it at once. */
+    function pettyPending(tinId) { return Petty.pendingFor(outbox.filter(function (x) { return x.petty; }), tinId); }
+    function pettyQueue(id, entry, slip) {
+      var path = 'pettyEntries/' + id, was = pettyWaiting(id), mine = clean(entry);
+      var before = was ? was.before : known(path), tin = get('pettyTins', mine.tin);
+      if (!tin) return Promise.reject(pettyFail('This wallet no longer exists.'));
+      try {   // the same sum the database will do, on what this phone knows (the tin's total and what is already waiting)
+        Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
+      } catch (x) { return Promise.reject(x); }
+      var item = { path: path, petty: true, before: before === undefined ? null : before, mine: mine, slip: slip || (was && was.slip) || '', at: was ? was.at : now(), tries: 0 };
+      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([item]);
+      local[path] = mine; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve(mine);
+    }
+    function pettyQueueDelete(id, hadSlip) {
+      var path = 'pettyEntries/' + id, was = pettyWaiting(id), before = was ? was.before : known(path);
+      outbox = outbox.filter(function (x) { return x.path !== path; });
+      if (before) outbox.push({ path: path, petty: true, before: before, mine: null, slip: '', hadSlip: !!hadSlip || !!before.slipAt, at: now(), tries: 0 });
+      local[path] = null; outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve();
+    }
+    function pettySend(x) {
+      var id = x.path.split('/')[1], done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      var go = x.mine === null ? pettyDraftDelete(id, x.hadSlip) : pettySave(id, x.mine, !x.before, x.slip, false, x.before ? x.before.status : '');   // made offline: new (reading a record that isn't there yet is refused)
+      return go.then(done, function (e) {
+        if (e && e.petty) { delete local[x.path]; x.error = 'failed'; x.reason = e.message; x.clash = false; outSave(); return null; }
+        return refused(x, e);
+      });
+    }
     function picsGet(id) { return doc('marketPhotos/' + id).get().then(function (s) { return s.exists ? (s.data().data || []) : []; }, function () { return []; }); }
     function picsSet(id, list) { return list && list.length ? write('marketPhotos/' + id, { data: list, updatedAt: now() }) : del('marketPhotos/' + id); }
     function coverSet(id, data) { return data ? write('covers/' + id, { data: data, updatedAt: now() }) : del('covers/' + id); }
@@ -1601,6 +3369,7 @@ var Store = (function () {
     function reqSet(p) { return p ? write('partnerInfo/requirements', p) : del('partnerInfo/requirements'); }
     function auditEntry(entry) {
       var e = clean(entry); e.byEmail = session ? session.email : ''; e.ts = fb.firestore.FieldValue.serverTimestamp();
+      if (raw.audit) { raw.audit = Object.assign({}, raw.audit); raw.audit[entry.id] = clean(entry); }   // an audit page is open: show it there too
       fs.collection('audit').doc(entry.id).set(e).catch(function (x) { console.error('audit', x); });
     }
     function saveLeave() {
@@ -1615,7 +3384,7 @@ var Store = (function () {
         if (r.status === 'Approved') write('away/' + r.id, { personId: r.staffId, from: r.start, to: r.end });
         else if (wasApproved) del('away/' + r.id);
       });
-      if (may('leave')) {   // Administrators, and Pastors with the leave tick
+      if (leaveMay()) {   // Administrators, and the Rector with the leave tick
         (lv.adjustments || []).forEach(function (a) { var j = JSON.stringify(a); if (j !== savedLeave.adjustments[a.id]) { savedLeave.adjustments[a.id] = j; write('leaveAdjustments/' + a.id, a); } });
         var conf = leaveConfig(lv);
         if (JSON.stringify(conf) !== savedLeave.config) { savedLeave.config = JSON.stringify(conf); write('leave/config', withAutoApprove(conf)); }
@@ -1630,7 +3399,7 @@ var Store = (function () {
     /** First Administrator: create the church settings, leave rules, starter teams and their own person record. */
     function setup(info, sampleFactory) {
       var t = sampleFactory(), batch = fs.batch(), pid = session.personId || uid('pe');
-      var set = function (path, data) { batch.set(doc(path), clean(data)); };
+      var set = function (path, data) { batch.set(doc(path), stamped(path, clean(data))); };
       if (info.churchName) {
         var st = copy(t.settings); st.demo = false; st.churchName = info.churchName;
         st.informationOfficer = { name: '', email: '', phone: '', deputy: '', registered: false };   // no demo placeholders
@@ -1659,21 +3428,120 @@ var Store = (function () {
       if (email && uid) return write('roles/' + email, { role: 'robot', uid: String(uid).trim(), name: 'Elvanto robot' });
       return Promise.resolve();
     }
+    /* ---------- the Library: saving books box by box, with their page; one transaction for every change of `out` ----------
+     * docs/architecture/handover/library-reads-design.md sections 4.2, 4.3 and 4.6. Field paths inside a page or the mirror are
+     * always FieldPath('b', id, box) / FieldPath('o', id) – a book id with a dot or a dash in it is one key, never a path. */
+    /** The boxes of a patch (Library.patchOf) as an update: changed boxes set, removed ones deleted. */
+    function patchFields(p) { var u = {}; Object.keys(p.set).forEach(function (k) { u[k] = p.set[k]; }); p.unset.forEach(function (k) { u[k] = fvDel(); }); return u; }
+    /** Put changes on the pages in `w` (a batch or a transaction): work = [{ id, next: the item (null: take it off), page: only that
+     *  page (a second entry found by a check) }]. One write per page touched; a full page sends a new item to a new page. This
+     *  phone's own copy of the pages changes at once. → how many writes were added. */
+    function pagesWrite(w, work) {
+      var pages = raw.libraryCatalogue = raw.libraryCatalogue || {}, ops = {}, fresh = {}, n = 0;
+      var op = function (pid, f, v) { (ops[pid] = ops[pid] || []).push(f, v); };
+      var holder = function (id) { return Library.pageList(pages).filter(function (p) { return p.b && p.b[id] !== undefined; })[0]; };
+      work.forEach(function (it) {
+        var id = it.id;
+        if (!it.next) {
+          var from = it.page ? Object.assign({ id: it.page }, pages[it.page]) : holder(id);
+          if (from && from.b && from.b[id] !== undefined) { op(from.id, fpath('b', id), fvDel()); delete pages[from.id].b[id]; }
+          return;
+        }
+        var e = Library.pageEntry(it.next), now = holder(id), to = Library.pageFor(pages, e, id);
+        if (to.from) { op(to.from, fpath('b', id), fvDel()); delete pages[to.from].b[id]; now = null; }
+        if (to.fresh || fresh[to.id]) {
+          fresh[to.id] = fresh[to.id] || { v: 1, b: {} }; fresh[to.id].b[id] = e;
+        } else if (!now) op(to.id, fpath('b', id), e);
+        else {
+          var p = Library.patchOf(now.b[id], e);
+          Object.keys(p.set).forEach(function (k) { op(to.id, fpath('b', id, k), p.set[k]); });
+          p.unset.forEach(function (k) { op(to.id, fpath('b', id, k), fvDel()); });
+        }
+        pages[to.id] = pages[to.id] || { v: 1, b: {} }; pages[to.id].b = pages[to.id].b || {}; pages[to.id].b[id] = e;
+      });
+      Object.keys(ops).forEach(function (pid) { w.update.apply(w, [doc('libraryCatalogue/' + pid)].concat(ops[pid], ['_at', serverTime()])); n++; });
+      Object.keys(fresh).forEach(function (pid) { w.set(doc('libraryCatalogue/' + pid), { v: 1, b: fresh[pid].b, _at: serverTime() }); n++; });
+      return n;
+    }
+    /** The pages can't be trusted on this phone (a write was refused): fetch them again. */
+    function pagesReload() { if (!catOn()) return; catSt.at = 0; pagesFetch().then(function () { if (ready) { rebuild(); remoteChanged(); } }); }
+    /** Save items: [{ obj: the item, prev: as this phone last had it (null: a new one) }]. Each book gets only its changed boxes
+     *  (never out or lastClaimId); a new one is created without them. While the pages are in use, the pages change in the same batch.
+     *  Batches of 400 items, one write per page per batch. Rejects (after telling) when the database refuses. */
+    function booksWrite(items) {
+      var parts = []; for (var i = 0; i < items.length; i += 400) parts.push(items.slice(i, i + 400));
+      var step = function () {
+        var part = parts.shift(); if (!part) return Promise.resolve();
+        var b = fs.batch(), n = 0, work = [];
+        part.forEach(function (it) {
+          var obj = it.obj, ref = doc('books/' + obj.id);
+          if (!it.prev) {
+            // A new item: nothing of it can be out yet, so it starts at 0 (never a number carried over from the screen)
+            var rec = clean(Library.book(obj)); rec.out = 0; delete rec.lastClaimId;
+            rec.createdAt = obj.createdAt || now(); rec.updatedAt = obj.updatedAt || now();
+            b.set(ref, rec); n++;
+          } else {
+            var p = Library.patchOf(it.prev, obj);
+            if (!Library.patchEmpty(p)) { var u = patchFields(p); u.updatedAt = obj.updatedAt || now(); b.update(ref, u); n++; }
+          }
+          work.push({ id: obj.id, next: obj });
+        });
+        if (catOn()) n += pagesWrite(b, work);
+        if (!n) return step();
+        lastWrite = Date.now(); stats.writes += n;
+        return b.commit().then(step);
+      };
+      return step().catch(function (e) { err(e, 'save this'); pagesReload(); e.told = true; throw e; });
+    }
+    /** Delete an item for good: the book, its cover picture, its page entry and its number on loan, in one write. */
+    function bookDrop(prev) {
+      lastWrite = Date.now(); local['books/' + prev.id] = null;
+      if (!catOn()) { if (prev.cover) del('covers/' + prev.id); return doc('books/' + prev.id).delete().catch(function (e) { delete local['books/' + prev.id]; err(e, 'delete this'); }); }
+      var b = fs.batch(), n = 1;
+      b.delete(doc('books/' + prev.id));
+      if (prev.cover) { b.delete(doc('covers/' + prev.id)); n++; }
+      n += pagesWrite(b, [{ id: prev.id, next: null }]);
+      if (outRec()) { b.update(doc('libraryStats/out'), fpath('o', prev.id), fvDel(), 'last', prev.id, 'at', serverTime()); n++; }
+      stats.writes += n;
+      return b.commit().catch(function (e) { delete local['books/' + prev.id]; err(e, 'delete this'); pagesReload(); });
+    }
+    /** The mirror's new number for one item, in transaction `tx` (got: the mirror as read in it; nothing until the pages exist). */
+    function mirrorMove(tx, got, bookId, n) {
+      if (!got || !got.exists) return;
+      tx.update(doc('libraryStats/out'), fpath('o', bookId), n > 0 ? n : fvDel(), 'last', bookId, 'at', serverTime());
+    }
+    function outRef() { return doc('libraryStats/out'); }
+    /** Reads the mirror in the transaction too, once it exists (so it is written from the truth). */
+    function mirrorGet(tx) { return outRec() ? tx.get(outRef()) : Promise.resolve(null); }
+    /** The book's own update: its number on loan, and any catalogue boxes that changed (then also its page, and updatedAt). */
+    function bookMove(tx, ref, bookId, before, after) {
+      var p = Library.patchOf(before, after), u = patchFields(p);
+      u.out = Math.max(0, +after.out || 0);
+      if (!Library.patchEmpty(p)) { u.updatedAt = now(); if (catOn()) pagesWrite(tx, [{ id: bookId, next: Object.assign({}, after, { id: bookId }) }]); }
+      tx.update(ref, u);
+    }
+    function libDone(what) { return function (e) { if (!e.told && !(e.code && /^(none|gone|done)$/.test(e.code))) err(e, what); throw e; }; }
     function requestLibraryLoan(bookId, id, loan) {
       var bookRef = doc('books/' + bookId), loanRef = doc('loans/' + id);
+      lastWrite = Date.now(); stats.writes += 3;
       return fs.runTransaction(function (tx) {
-        return tx.get(bookRef).then(function (snap) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          var snap = got[0];
           if (!snap.exists) throw new Error('This item is no longer in the library.');
           var book = snap.data(), copies = Math.max(1, +book.copies || 1), out = Math.max(0, +book.out || 0);
           if (book.removed || book.repairing || out >= copies) throw new Error('Every copy is on loan.');
           tx.set(loanRef, clean(loan));
           tx.update(bookRef, { out: out + 1, lastClaimId: id });
+          mirrorMove(tx, got[1], bookId, out + 1);   // to the book's own number: the rules check it
           return { loan: Object.assign({}, clean(loan), { id: id }), book: Object.assign({}, book, { id: bookId, out: out + 1, lastClaimId: id }) };
         });
       }).catch(function (e) { err(e, 'request a library item'); throw e; });
     }
-    function verifyLibraryLoan(id, approved, today, verifiedBy) {
+    // noCount: approve without counting the loan (only when the database refused the count – its rules are older than this app;
+    // Library.borrowFix puts the count right later)
+    function verifyLibraryLoan(id, approved, today, verifiedBy, noCount) {
       var loanRef = doc('loans/' + id);
+      lastWrite = Date.now(); stats.writes += 2;
       return fs.runTransaction(function (tx) {
         return tx.get(loanRef).then(function (snap) {
           if (!snap.exists || snap.data().status !== 'pending' || snap.data().back) throw new Error('This checkout is no longer waiting for verification.');
@@ -1681,27 +3549,336 @@ var Store = (function () {
           if (approved) {
             var accepted = { status: 'approved', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '' };
             tx.update(loanRef, accepted);
+            if (!noCount) tx.set(doc('libraryStats/borrows'), borrowInc(loan.bookId), { merge: true });   // it has left the shelf: one more time borrowed
             return { loan: Object.assign({ id: id }, loan, accepted), book: null };
           }
-          return tx.get(bookRef).then(function (bookSnap) {
-            var rejected = { status: 'rejected', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '', back: today, mobile: '' };
+          return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+            var bookSnap = got[0], rejected = { status: 'rejected', verifiedAt: new Date().toISOString(), verifiedBy: verifiedBy || '', back: today, mobile: '' };
             tx.update(loanRef, rejected);
             var book = bookSnap.exists ? bookSnap.data() : null, updated = null;
             if (book) {
               updated = Object.assign({}, book, { out: Math.max(0, (+book.out || 0) - 1) });
               tx.update(bookRef, { out: updated.out });
+              mirrorMove(tx, got[1], loan.bookId, updated.out);
             }
             return { loan: Object.assign({ id: id }, loan, rejected), book: updated && Object.assign({ id: loan.bookId }, updated) };
           });
         });
-      }).catch(function (e) { err(e, 'verify this checkout'); throw e; });
+      }).catch(function (e) {
+        if (approved && !noCount && e && e.code === 'permission-denied') return verifyLibraryLoan(id, approved, today, verifiedBy, true);
+        err(e, 'verify this checkout'); throw e;
+      });
+    }
+    /** A librarian lends a copy: the loan, the book's number, the mirror and the times borrowed – one write, from the book as the
+     *  database holds it now. No copy free: nothing is written. */
+    function libraryLend(bookId, id, loan) {
+      var bookRef = doc('books/' + bookId), res = null;
+      lastWrite = Date.now(); stats.writes += 4;
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          if (!got[0].exists) throw libFail('This item is no longer in the library.', 'gone');
+          var book = got[0].data(), copies = Math.max(1, +book.copies || 1), out = Math.max(0, +book.out || 0);
+          if (book.removed) throw libFail('This item is no longer in the library.', 'gone');
+          if (book.repairing || out >= copies) throw libFail('Every copy is on loan.', 'none');
+          tx.set(doc('loans/' + id), clean(loan));
+          tx.update(bookRef, { out: out + 1 });
+          mirrorMove(tx, got[1], bookId, out + 1);
+          tx.set(doc('libraryStats/borrows'), borrowInc(bookId), { merge: true });   // one more time borrowed
+          res = { loan: Object.assign({}, clean(loan), { id: id }), book: Object.assign({}, book, { id: bookId, out: out + 1 }) };
+        });
+      }).then(function () { return res; }, libDone('lend this'));
+    }
+    /** Loan, book (and its page, when marked damaged) and mirror, after reading the loan, then the book. */
+    function loanMove(loanId, what, change) {
+      var loanRef = doc('loans/' + loanId), res = null;
+      lastWrite = Date.now(); stats.writes += 3;
+      return fs.runTransaction(function (tx) {
+        return tx.get(loanRef).then(function (ls) {
+          if (!ls.exists) throw libFail('This loan has been deleted.', 'gone');
+          var loan = Object.assign({ id: loanId }, ls.data()), bookRef = doc('books/' + loan.bookId);
+          return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+            var before = got[0].exists ? Object.assign({ id: loan.bookId }, got[0].data()) : null, r = change(loan, before);
+            if (r.loan === null) tx.delete(loanRef); else { r.loan.updatedAt = now(); tx.set(loanRef, clean(r.loan)); }
+            if (before && r.book) { bookMove(tx, bookRef, loan.bookId, before, r.book); mirrorMove(tx, got[1], loan.bookId, r.book.out); }
+            res = { loan: r.loan, book: before && r.book ? Object.assign({}, before, r.book, { id: loan.bookId }) : null };
+          });
+        });
+      }).then(function () { return res; }, libDone(what));
+    }
+    function libraryReturn(loanId, today, note, damaged) {
+      return loanMove(loanId, 'mark this as returned', function (loan, book) {
+        if (loan.back) throw libFail('This item has already been returned.', 'done');
+        var g = Library.giveBack(loan, book, today, null, note);
+        if (g.book && damaged) g.book = Library.damage(g.book, true);
+        return g;
+      });
+    }
+    function libraryLost(loanId, today) {
+      return loanMove(loanId, 'mark this as lost', function (loan, book) {
+        if (loan.back) throw libFail('This item has already been returned.', 'done');
+        return Library.lose(loan, book, today, null);
+      });
+    }
+    function libraryLoanPurge(loanId) {
+      return loanMove(loanId, 'delete this', function (loan, book) {
+        if (!Library.isOut(loan) || !book) return { loan: null, book: null };
+        var x = copy(book); x.out = Math.max(0, (+book.out || 0) - 1);
+        return { loan: null, book: x };
+      });
+    }
+    /** One item's number on loan set to `n` on the book and the mirror, reading both first (the catalogue check, "Same book", the move).
+     *  guard(book, mirror's number): false leaves it alone – something changed since this phone looked. Quiet. */
+    function outSet(bookId, n, guard) {
+      var bookRef = doc('books/' + bookId);
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(bookRef), mirrorGet(tx)]).then(function (got) {
+          var book = got[0].exists ? got[0].data() : null, o = got[1] && got[1].exists ? (got[1].data().o || {}) : {};
+          if (guard && !guard(book, Math.max(0, +o[bookId] || 0))) return false;
+          if (book && Math.max(0, +book.out || 0) !== n) tx.update(bookRef, { out: n });
+          if (got[1] && got[1].exists && (Math.max(0, +o[bookId] || 0) !== n || (!book && o[bookId] !== undefined))) mirrorMove(tx, got[1], bookId, book ? n : 0);
+          return true;
+        });
+      }).then(function (did) { if (did) { lastWrite = Date.now(); stats.writes += 2; } return did; }, function (e) { console.warn('Library on loan', e && e.code); return false; });
+    }
+
+    /** The move (docs/architecture/handover/library-reads-design.md section 6): every page and the mirror in one batch, read back and
+     *  compared; if anything is off, the pages are switched off again and the Library works as before. auto: by itself, the first
+     *  time an Administrator opens the Library (only once the books and loans have come from the database, nothing waiting to send,
+     *  and not again the same day after a failure). Nothing is moved away: books/{id} stays the real record. */
+    function pagesBuild(auto) {
+      var fail = function (why) { return { ok: false, why: why }; };
+      if (!session || previewRole || !is('admin') || offlineNow() || quotaLoad) return Promise.resolve(fail('not now'));
+      if (auto) {
+        var day = ''; try { day = localStorage.getItem(LIB_TRIED) || ''; } catch (x) {}
+        if (day === now().slice(0, 10)) return Promise.resolve(fail('tried today'));
+        if (!serverSeen.books || !(serverSeen.loans || serverSeen['loans:all']) || outbox.length) return Promise.resolve(fail('not ready'));
+      }
+      if (catOn()) return Promise.resolve(fail('already on'));
+      if (!lazySubs.books || !raw.books) return Promise.resolve(fail('no books'));
+      var books = arr('books'), loans = all('loans'), ids = {};
+      books.forEach(function (b) { ids[b.id] = 1; });
+      var plan = Library.pagesPlan(books), had = Library.pageList(raw.libraryCatalogue || {}), at = now();
+      var o = Library.outFromLoans(loans.filter(function (l) { return ids[l.bookId]; }));
+      var items = books.length, b = fs.batch(), n = 0;
+      if (plan.length + had.length + 1 > 450) return Promise.resolve(fail('too big'));
+      plan.forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: p.b, _at: serverTime() }); n++; });
+      had.filter(function (p) { return !plan.some(function (q) { return q.id === p.id; }); }).forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: {}, _at: serverTime() }); n++; });   // pages beyond the plan: emptied, never deleted
+      b.set(outRef(), { o: o, last: '', at: serverTime(), checked: at, full: at }); n++;
+      lastWrite = Date.now(); stats.writes += n;
+      var told = function (x) { libPagesNews(x); return x; };
+      var giveUp = function (why) {
+        try { localStorage.setItem(LIB_TRIED, now().slice(0, 10)); } catch (x) {}
+        audit('Tried to put the Library catalogue on pages; it didn’t check out, so the Library works as before (' + why + ')', 'libraryCatalogue');
+        return told({ kind: 'failed', ok: false, why: why, pages: plan.length, items: items });
+      };
+      var offAgain = function (why) {   // written but not as planned: switched off again (and emptied), so every phone reads books
+        var list = plan.map(function (p) { return { id: p.id }; }).concat(had.filter(function (p) { return !plan.some(function (q) { return q.id === p.id; }); }));
+        return pagesOffWrite(list, true).catch(function () {}).then(function () {
+          list.forEach(function (p) { (raw.libraryCatalogue = raw.libraryCatalogue || {})[p.id] = { v: 1, b: {}, off: true }; });
+          return giveUp(why);
+        });
+      };
+      return b.commit().then(function () {
+        return fs.collection('libraryCatalogue').get({ source: 'server' }).then(function (snap) {
+          took('libraryCatalogue', size(snap));
+          var back = fromSnap('libraryCatalogue', snap), list = Library.pageList(back);
+          var good = list.length >= plan.length && !list.some(function (p) { return p.off; }) && Library.diffEmpty(Library.pagesDiff(books, back)) && Library.booksFromPages(back, o).length === items;
+          if (!good) return offAgain('read back differs');
+          raw.libraryCatalogue = back; catSt.mode = 'pages'; catSt.at = Date.now(); catSt.ok = true; sizes.libraryCatalogue = list.length;
+          if (lazySubs.books) { try { lazySubs.books(); } catch (x) {} delete lazySubs.books; delete raw.books; }   // the pages from now on
+          audit('Moved the Library catalogue onto ' + plan.length + ' page' + (plan.length === 1 ? '' : 's') + ' (' + items + ' item' + (items === 1 ? '' : 's') + ')', 'libraryCatalogue');
+          if (ready) { rebuild(); remoteChanged(); }
+          // A book whose own number disagrees with the loans: put right, one small transaction each, unless it changed meanwhile
+          books.forEach(function (bk) { var want = o[bk.id] || 0; if (Math.max(0, +bk.out || 0) !== want) outSet(bk.id, want, function (cur) { return !!cur && (+cur.out || 0) === (+bk.out || 0); }); });
+          return told({ kind: 'moved', ok: true, pages: plan.length, items: items });
+        }, function (e) { console.warn('Library pages not read back', e && e.code); return offAgain('read back failed'); });
+      }, function (e) {
+        console.warn('Library pages not made', e && e.code);
+        return giveUp(e && e.code || 'refused');   // nothing was written
+      });
+    }
+    /** Every page switched off (and emptied) in one write. */
+    function pagesOffWrite(list, quiet) {
+      var b = fs.batch(); list.forEach(function (p) { b.set(doc('libraryCatalogue/' + p.id), { v: 1, b: {}, off: true, _at: serverTime() }); });
+      lastWrite = Date.now(); stats.writes += list.length;
+      return list.length ? b.commit().catch(function (e) { if (!quiet) err(e, 'switch the pages off'); throw e; }) : Promise.resolve();
+    }
+    /** "Use the old way of loading": the pages off; this phone listens to `books` again at once, every other at its next opening. */
+    function pagesOff(auditText) {
+      if (!session || previewRole || !is('admin')) return Promise.resolve({ ok: false });
+      var list = Library.pageList(raw.libraryCatalogue || {});
+      return pagesOffWrite(list).then(function () {
+        list.forEach(function (p) { raw.libraryCatalogue[p.id] = { v: 1, b: {}, off: true }; });
+        if (auditText) audit(auditText, 'libraryCatalogue');
+        libPagesNews({ kind: 'off', ok: true, pages: list.length, items: 0 });
+        return booksListen().then(function () { return { ok: true, pages: list.length }; });
+      });
+    }
+    function pagesState() {
+      var list = Library.pageList(raw.libraryCatalogue || {}), out = outRec() || {};
+      return { on: catOn(), mode: catSt.mode, pages: list.length, items: catOn() ? Library.booksFromPages(raw.libraryCatalogue, {}).length : Object.keys(raw.books || {}).length,
+        off: list.some(function (p) { return p.off; }), checked: out.checked || '', full: out.full || '' };
+    }
+    /** The catalogue check (librarians; section 4.4). Quick: the books saved since the last check (minus 2 hours), each compared with its
+     *  page entry – 1 read when nothing was saved. Full (when asked, or when the last full check is missing or 30 days old): every book,
+     *  and entries whose book has gone are dropped. Then the numbers on loan are compared with the loans this phone holds. */
+    function catalogueCheck(full) {
+      if (!catOn() || !session || previewRole || offlineNow() || quotaLoad) return Promise.resolve(null);
+      var o = outRec() || {}, stamp = function (t) { var ms = Date.parse(String(t || '').replace(' ', 'T') + 'Z'); return isFinite(ms) ? ms : 0; };
+      var whole = !!full || !o.checked || !o.full || Date.now() - stamp(o.full) > LIB_FULL_DAYS * 864e5;
+      var since = new Date(stamp(o.checked) - 2 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+      var q = whole ? fs.collection('books') : fs.collection('books').where('updatedAt', '>=', since);
+      var res = { added: 0, fixed: 0, dropped: 0, out: 0, full: whole };
+      return q.get({ source: 'server' }).then(function (snap) {
+        took('books', size(snap));
+        var books = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), by = {};
+        books.forEach(function (bk) { by[bk.id] = bk; });
+        var d = Library.pagesDiff(books, raw.libraryCatalogue || {});
+        if (!whole) d.drop = [];   // only some books were read: an entry not among them isn't gone
+        res.added = d.add.length; res.fixed = d.fix.length; res.dropped = d.drop.length;
+        var work = d.add.concat(d.fix).map(function (x) { return { id: x.id, next: by[x.id] }; })
+          .concat(d.drop.map(function (x) { return { id: x.id, next: null, page: x.page }; }));
+        if (!work.length) return null;
+        var b = fs.batch(), n = pagesWrite(b, work);
+        lastWrite = Date.now(); stats.writes += n;
+        return n ? b.commit() : null;
+      }).then(function () {
+        // What is on loan: the mirror against the loans (0 reads: this phone already holds them), one small transaction each
+        var haveLoans = !!(raw.loans || raw['loans:all']), rec = outRec();
+        if (!haveLoans || !rec) return;
+        var ids = Library.booksFromPages(raw.libraryCatalogue || {}, {}).map(function (x) { return x.id; });
+        var fix = Library.outFix(rec.o || {}, all('loans'), atMs(rec.at), Date.now(), ids.concat(Object.keys(rec.o || {})));
+        res.out = Object.keys(fix).length;
+        return Promise.all(Object.keys(fix).map(function (id) { var seenN = Math.max(0, +(rec.o || {})[id] || 0); return outSet(id, fix[id], function (bk, mirrorN) { return mirrorN === seenN; }); }));
+      }).then(function () {
+        var t = now(), u = { checked: t, at: serverTime() }; if (whole) u.full = t;
+        lastWrite = Date.now(); stats.writes++;
+        return outRef().update(u);
+      }).then(function () {
+        if (whole && (res.added || res.fixed || res.dropped || res.out)) audit('Checked the Library catalogue: ' + res.added + ' added, ' + res.fixed + ' corrected, ' + res.dropped + ' taken off the pages, ' + res.out + ' numbers on loan put right', 'libraryCatalogue');
+        if (ready) { rebuild(); remoteChanged(); }
+        libPagesNews(Object.assign({ kind: 'checked', ok: true }, res));
+        return res;
+      }, function (e) { console.warn('Library catalogue check', e && e.code); pagesReload(); return null; });
+    }
+
+    /* ---------- the Library's reviews (stars with a comment), scores and times borrowed (js/library.js; firestore.rules bookReviews,
+     * libraryStats). A review and its item's score are always written together, in one transaction: the rules refuse either alone.
+     * Reviews are fetched when asked for (get(), never listened to); the scores arrive with the books (lazyRefs). Nothing here waits
+     * offline. ---------- */
+    function inc(n) { return fb.firestore.FieldValue.increment(n); }
+    function borrowInc(bookId) { var n = {}; n[bookId] = inc(1); return { n: n, updatedAt: now() }; }
+    /** A server time as the screens see it: 'YYYY-MM-DD HH:MM' (UTC, like now()). */
+    function stampText(v) { var ms = atMs(v); return ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') : typeof v === 'string' ? v : ''; }
+    function revOut(id, d) { var o = Object.assign({}, d); o.id = id; ['at', 'hiddenAt'].forEach(function (k) { if (o[k] !== undefined) o[k] = stampText(o[k]); }); return o; }
+    function revList(q) { return q.get().then(function (snap) { took('bookReviews', size(snap)); return { docs: snap.docs, reviews: snap.docs.map(function (d) { return revOut(d.id, d.data()); }) }; }); }
+    function revFail(msg, code) { var e = new Error(msg); e.code = code; e.told = true; return e; }   // the screen says it in the person's language
+    /** One item's reviews: those not hidden (all of them for librarians – all = true), at most 50. */
+    function reviewsFor(bookId, all) {
+      var q = fs.collection('bookReviews').where('bookId', '==', bookId);
+      if (!all) q = q.where('hidden', '==', false);
+      return revList(q.limit(50)).then(function (r) { return r.reviews; });
+    }
+    function reviewsWhere(field, value) { return revList(fs.collection('bookReviews').where(field, '==', value)).then(function (r) { return r.reviews; }); }
+    /** One review by its id (null when there is none – looking for one's own before posting is allowed). */
+    function reviewGet(rid) { return doc('bookReviews/' + rid).get().then(function (s) { took('bookReviews', 1); return s.exists ? revOut(s.id, s.data()) : null; }); }
+    /** The score move that goes with a review's change, in the same transaction (nothing when the change is worth nothing). */
+    function scoreMove(tx, bookId, rid, before, after) {
+      var mv = Library.rateMove(before, after);
+      if (!mv.s && !mv.c) return;
+      var b = {}; b[bookId] = { s: inc(mv.s), c: inc(mv.c) };
+      tx.set(doc('libraryStats/ratings'), { b: b, last: rid, at: serverTime() }, { merge: true });
+    }
+    /** Post or change one's own review. The name comes from the writer's own record as the database holds it now (the rules check
+     *  it against that record), so it always matches. Resolves the review as saved. */
+    function reviewSave(pid, bookId, input) {
+      lastWrite = Date.now(); stats.writes++;
+      var rid = Library.reviewId(pid, bookId), ref = doc('bookReviews/' + rid), out = null;
+      return fs.runTransaction(function (tx) {
+        return Promise.all([tx.get(ref), tx.get(doc('people/' + pid))]).then(function (got) {
+          var before = got[0].exists ? got[0].data() : null, p = got[1].exists ? got[1].data() : null;
+          if (!p || !Library.mayReview(p)) throw revFail('Only adults on the church’s list can post a review.', 'not-allowed');
+          var r = Library.review({ bookId: bookId, personId: pid, name: Library.reviewName(p), stars: input.stars, text: input.text });
+          var next = before ? Object.assign({}, before, { stars: r.stars, text: r.text, name: r.name, notice: r.notice, at: serverTime() }) : Object.assign(r, { at: serverTime(), hidden: false });
+          delete next.former;   // someone who left and came back: their name is on it again
+          tx.set(ref, next);
+          scoreMove(tx, bookId, rid, before, next);
+          out = Object.assign({}, next, { id: rid, at: now() });
+        });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'post this review'); throw e; });
+    }
+    /** Delete a review, with its score. Resolves the review as it was (null if it had gone already). */
+    // keepHidden: the writer's own delete, refused while a librarian has hidden it ('hidden')
+    function reviewDelete(rid, keepHidden) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('bookReviews/' + rid), was = null;
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          if (!s.exists) return;
+          var before = s.data();
+          if (keepHidden && before.hidden === true) throw revFail(HIDDEN_MSG, 'hidden');
+          was = revOut(rid, before);
+          tx.delete(ref);
+          scoreMove(tx, before.bookId, rid, before, null);
+        });
+      }).then(function () { return was; }, function (e) { if (!e.told) err(e, 'delete this review'); throw e; });
+    }
+    /** A librarian hides a review (by: their own person id; why: a note for the other librarians) or shows it again. */
+    function reviewHide(rid, hidden, why, by) {
+      lastWrite = Date.now(); stats.writes++;
+      var ref = doc('bookReviews/' + rid), out = null;
+      return fs.runTransaction(function (tx) {
+        return tx.get(ref).then(function (s) {
+          if (!s.exists) throw revFail('This review has been deleted.', 'gone');
+          var before = s.data(), next = Object.assign({}, before);
+          if (hidden) { next.hidden = true; next.hiddenBy = by; next.hiddenAt = serverTime(); if (why) next.hiddenWhy = String(why).slice(0, 200); else delete next.hiddenWhy; }
+          else { next.hidden = false; delete next.hiddenBy; delete next.hiddenAt; delete next.hiddenWhy; }
+          tx.set(ref, next);
+          scoreMove(tx, before.bookId, rid, before, next);
+          out = revOut(rid, next); if (hidden) out.hiddenAt = now();   // the database's own time arrives with the next look
+        });
+      }).then(function () { return out; }, function (e) { if (!e.told) err(e, 'change this review'); throw e; });
+    }
+    /** The writer has left, died or been deleted: their name comes off (the stars and words stay, as "A former member"). Quiet. */
+    function reviewUnname(rid) { lastWrite = Date.now(); stats.writes++; return doc('bookReviews/' + rid).update({ name: '', former: true }); }
+    /** Delete a review without its score: the item itself has gone (purged), or the review is hidden (it doesn't count). */
+    function reviewDrop(rid) { lastWrite = Date.now(); stats.writes++; return doc('bookReviews/' + rid).delete(); }
+    /** The librarians' Reviews tab: the newest 20, then the next 20 (more). */
+    var latestCursor = null;
+    function reviewsLatest(more) {
+      var q = fs.collection('bookReviews').orderBy('at', 'desc').limit(20);
+      if (more && latestCursor) q = q.startAfter(latestCursor);
+      return revList(q).then(function (r) { if (r.docs.length) latestCursor = r.docs[r.docs.length - 1]; return { reviews: r.reviews, more: r.docs.length === 20 }; });
+    }
+    function reviewsHidden() { return revList(fs.collection('bookReviews').where('hidden', '==', true).limit(200)).then(function (r) { return r.reviews; }); }
+    /** One more time borrowed (a librarian lent it). Quiet: a count missed is put right later by Library.borrowFix. */
+    function borrowCount(bookId) {
+      lastWrite = Date.now(); stats.writes++;
+      return doc('libraryStats/borrows').set(borrowInc(bookId), { merge: true }).catch(function (e) { console.warn('borrow count', e && e.code); });
+    }
+    /** Set times borrowed ({ bookId: n }; a librarian's own count), and the day counting started (since, once). */
+    function borrowsFix(n, since) {
+      lastWrite = Date.now(); stats.writes++;
+      var d = { n: n, updatedAt: now() }; if (since) d.since = since;
+      return doc('libraryStats/borrows').set(d, { merge: true }).catch(function (e) { console.warn('borrow counts', e && e.code); });
     }
     return { claimCode: claimCode, confirmCode: confirmCode, begin: begin, signInPin: signInPin, cancelCode: cancelCode, isCodeSession: isCodeSession, codeGive: codeGive, devicesOf: devicesOf, deviceRemove: deviceRemove, codesDrop: codesDrop,
       choose: choose, household: household, boot: boot, google: google, emailLink: emailLink, finishEmailLink: finishEmailLink, isEmailLink: isEmailLink, pendingEmail: pendingEmail, signOut: signOut, setup: setup, setRobot: setRobot,
-      stats: function () { return JSON.parse(JSON.stringify(stats)); },
+      stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
+      stampOld: stampOld,
+      quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
+      auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
+      need: need, needed: needed,
       aiAsk: aiAsk,
-      put: put, remove: remove, purge: purge, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
-      requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan,
+      rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
+      put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
+      outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
+      libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
+      reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
+      reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, borrowCount: borrowCount, borrowsFix: borrowsFix, mayPeople: function () { return may('people'); },
       /** Resolves once everything written so far has reached the database (at most `ms` milliseconds, e.g. when offline). */
       /** "View as": load what that role would see (an Administrator only; '' = back to normal). */
       preview: function () { stop(); subscribe(); },
@@ -1728,10 +3905,56 @@ var Store = (function () {
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
-    settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
+    rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
+    // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
+    reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
+    acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
+    // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
+    libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,
+    libraryPagesBuild: libraryPagesBuild, libraryPagesOff: libraryPagesOff, libraryCatalogueCheck: libraryCatalogueCheck, libraryPagesState: libraryPagesState, onLibraryPages: onLibraryPages,
+    libraryStats: libraryStats, isLibrarian: librarianNow, reviewAllowed: reviewAllowed, reviewsFor: reviewsFor, myReview: myReview, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide,
+    reviewsLatest: reviewsLatest, reviewsHidden: reviewsHidden, reviewsUnname: reviewsUnname, reviewsForget: reviewsForget, reviewsDropBook: reviewsDropBook, reviewsBy: reviewsBy,
+    borrowCount: borrowCount, borrowsFix: borrowsFix, borrowsCheck: borrowsCheck,
     isLive: function () { return LIVE; }, defaultRole: defaultRole, version: version,
-    /** No internet (live mode only): Church & Trellis is view-only, showing the copy kept on this device. */
+    /** Usage (js/usage-record.js, js/mod-usage.js): everyone's records (live: Administrators and Pastors only; demo: none) and
+     *  the signed-in person's own record. Both resolve quietly – null / false when they can't. */
+    onVersion: function (fn) { versionListeners.push(fn); }, versions: versions, historyCan: historyCan, asRestore: asRestore, historyTidy: historyTidy, doneToday: doneToday, markToday: markToday,
+    usageAll: function () { return LIVE && !offline() ? Live.useAll().catch(function () { return null; }) : Promise.resolve(null); },
+    usageSave: function (pid, build) { return LIVE && !offline() ? Live.useSave(pid, build) : Promise.resolve(false); },
+    /** No internet (live mode only): Church & Trellis shows the copy kept on this device. Stage 1's everyday changes may still be
+     *  made (they wait on the device and are sent when back online – js/offline.js); everything else is view-only until then. */
     offline: offline, OFFLINE_MSG: OFFLINE_MSG,
+    /** The day's free data allowance is used up (roadmap 031): the message (with {time}) and when it starts again, in this
+     *  device's own time ("10:00"). quotaView(): opened from this device's copy meanwhile, so it is view-only. */
+    QUOTA_MSG: QUOTA_MSG, quotaReset: function () { return LIVE ? Live.quotaReset() : '10:00'; }, quotaView: function () { return LIVE && Live.quotaView(); },
+    /** Privacy → Audit log: fetch the newest page of entries (more: the next page, "Load more"). Resolves { more } – are there
+     *  older ones? Live, only when the page asks (it used to be 1,000 records on every sign-in); the demo has them all. */
+    auditLoad: function (more) { return LIVE ? Live.auditPage(!!more) : Promise.resolve({ more: false }); },
+    auditLoaded: function () { return !LIVE || Live.auditLoaded(); },
+    auditMore: function () { return LIVE && Live.auditMore(); },
+    /** Every audit entry about one record (e.g. 'people/p12'), newest first – for a person's "everything held about them". */
+    auditFor: function (target) {
+      if (!LIVE) return Promise.resolve(all('audit').filter(function (a) { return a.target === target; }));
+      return offline() ? Promise.resolve(all('audit').filter(function (a) { return a.target === target; })) : Live.auditFor(target).catch(function () { return all('audit').filter(function (a) { return a.target === target; }); });
+    },
+    /** A list that is only fetched when a page needs it (live: 'books' – the Library). need() asks for it (once a visit; resolves when
+     *  it has arrived), needed() says whether it has. The demo has everything already. */
+    need: function (c) { return LIVE ? Live.need(c) : Promise.resolve(); },
+    needed: function (c) { return !LIVE || Live.needed(c); },
+    /** Can changes wait on this device while offline? (Not on a shared or public computer, not in the demo.) */
+    savesOffline: function () { return LIVE && !Live.sharedComputer(); },
+    /** The changes waiting to send: [{ path, what, at, error ('not-allowed' | 'failed'), clash }] (the person's own, on this device). */
+    waiting: function () { return LIVE ? Live.outbox().map(function (x) { return { path: x.path, what: Offline.what(x.path), at: x.at, error: x.error || '', reason: x.reason || '', clash: !!x.clash }; }) : []; },
+    onWaiting: function (fn) { if (LIVE) Live.onOut(fn); },
+    /** Two people changed the same box: fn({ what, at, clashes: [{ key, mine, theirs }] }, answer) – answer({ key: 'mine' | 'theirs' }). */
+    onClash: function (fn) { if (LIVE) Live.onClash(fn); },
+    /** Throw away a waiting change that couldn't be sent. */
+    dropWaiting: function (path) { if (LIVE) Live.outDrop(path); },
+    sendWaiting: function () { return LIVE ? Live.sendWaiting() : Promise.resolve(); },
+    /** "This is a shared or public computer – don't keep a copy on it" (remembered on this device only). */
+    sharedComputer: function () { return LIVE && Live.sharedComputer(); },
+    setSharedComputer: function (on) { return LIVE ? Live.setShared(!!on) : Promise.resolve(); },
     /** The languages the signed-in person checks translations for (their access-list entry; none while viewing as someone else). */
     reviewLangs: function () {
       if (previewRole) return [];
@@ -1771,19 +3994,22 @@ var Store = (function () {
     },
     /** "View as": an Administrator sees Church & Trellis as another role would (Pastor, Roster coordinator, Children's ministry, Member).
      *  Live, only what that role may load is loaded (less, never more: not pastoral or medical notes, which Administrators may not
-     *  read). Nothing can be saved meanwhile. Not remembered: signing in again or refreshing returns to Administrator. */
-    preview: function (r, careGroup) {
+     *  read). Nothing can be saved meanwhile. librarian: as a Church Partner who is a librarian (Administrators only). Not remembered: signing in again or refreshing returns to Administrator. */
+    preview: function (r, careGroup, librarian) {
       if (arguments.length) {
-        var was = previewRole, wasCare = previewCare; r = r === 'admin' ? '' : r || ''; careGroup = r ? careGroup || '' : '';
-        // Administrators, and the Senior Pastor (Rector, Settings → What Pastors can do) – only for roles below their own
+        var was = previewRole, wasCare = previewCare, wasLib = previewLib; r = r === 'admin' ? '' : r || ''; careGroup = r ? careGroup || '' : '';
+        librarian = !!r && !!librarian && !careGroup;
+        // Administrators, and the Senior Pastor (Rector, Settings → What Pastors can do) – never as an Administrator
         var real = LIVE ? Live.session() || {} : {}, rector = real.role === 'pastor' && !!real.personId && real.personId === ((db.settings || {}).seniorPastorId || '');
-        if (r && LIVE && real.role !== 'admin' && !(rector && r !== 'pastor')) return previewRole;
-        if (r !== was || careGroup !== wasCare) {
-          var who = function (x, g) { return g ? 'carer of the care group ' + ((get('careGroups', g) || {}).name || g) : x; };
-          if (was) audit('Stopped viewing as ' + who(was, wasCare), 'settings');
-          previewRole = ''; previewCare = '';
-          if (r) audit('Started viewing Church & Trellis as ' + who(r, careGroup) + ' (nothing saved meanwhile)', 'settings');
-          previewRole = r; previewCare = careGroup;
+        if (r && LIVE && real.role !== 'admin' && !rector) return previewRole;
+        // a librarian sees every loan and the library checks: only someone whose own sign-in may read those (firestore.rules librarian())
+        if (librarian && LIVE && real.role !== 'admin' && ((db.settings || {}).librarianIds || []).indexOf(real.personId) < 0) return previewRole;
+        if (r !== was || careGroup !== wasCare || librarian !== wasLib) {
+          var who = function (x, g, lib) { return g ? 'carer of the care group ' + ((get('careGroups', g) || {}).name || g) : lib ? 'librarian (' + x + ')' : x; };
+          if (was) audit('Stopped viewing as ' + who(was, wasCare, wasLib), 'settings');
+          previewRole = ''; previewCare = ''; previewLib = false;
+          if (r) audit('Started viewing Church & Trellis as ' + who(r, careGroup, librarian) + ' (nothing saved meanwhile)', 'settings');
+          previewRole = r; previewCare = careGroup; previewLib = librarian;
           if (LIVE) Live.preview(); else changed();
         }
       }
@@ -1791,6 +4017,9 @@ var Store = (function () {
     },
     /** "View as" a carer: the care group being looked at ('' otherwise). */
     previewCare: function () { return previewCare; },
+    /** "View as" a librarian: true while an Administrator looks at Church & Trellis as a librarian (a Church Partner named in
+     *  settings.librarianIds) would – every loan, Librarian tools, the Library checks card. Read-only like every preview. */
+    previewLibrarian: function () { return previewLib; },
     whenSaved: function (ms) { return LIVE ? Live.whenSaved(ms) : Promise.resolve(); },
     /** Photos are kept apart from the person (photos/{id}) and fetched only when shown; the person's card says which version there is. */
     photo: function (pid) {
@@ -1837,7 +4066,7 @@ var Store = (function () {
     },
     /** A library item's cover picture (a small JPEG as a data: address), fetched only when it is shown. '' when there is none. */
     cover: function (id) {
-      if (LIVE) return Live.coverGet(id);
+      if (LIVE) return Live.coverGet(id, (get('books', id) || {}).cover || '');
       var x = ((db && db.covers) || []).filter(function (o) { return o.id === id; })[0]; return Promise.resolve(x ? x.data : '');
     },
     /** Change a library item's cover ('' = take it away); the item records which version it has, so phones fetch the new one. */
@@ -1850,6 +4079,139 @@ var Store = (function () {
       })());
       put('books', b, auditText);
       return done;
+    },
+    /**
+     * Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md). The screens make every change with Petty (Petty.submit, Petty.approve…)
+     * and save it here. Saving moves the tin's running total in the same write. opts: { slip: the slip's photo (a small JPEG as a
+     * data: address, about 300 KB at most), allowBelow: a Keeper lets the tin go below zero }. Resolves with the entry as saved;
+     * rejects (with a message to show) when the rules or the tin's cash refuse it. Works only online (as every change does).
+     */
+    pettySave: function (entry, opts) {
+      opts = opts || {};
+      // Offline, a spender's own spend (a draft, cash taken, sent with its slip) waits on the phone; anything else needs a connection
+      var was = entry.id ? get('pettyEntries', entry.id) : null;
+      if (was && ['draft', 'cash-out', 'sent-back'].indexOf(was.status) < 0 ? blocked() : blocked('pettyEntries', entry)) return Promise.reject(new Error('view only'));
+      var e = copy(entry), isNew = !e.id || !get('pettyEntries', e.id), tinNow = get('pettyTins', e.tin);
+      // a closed month is locked (the rules refuse it too): say so here rather than send it to be refused
+      var toNow = e.type === 'transfer' ? get('pettyTins', e.toTin) : null;
+      if ((tinNow && (!Petty.isOpen(tinNow, e.date) || (was && was.status !== 'draft' && !Petty.isOpen(tinNow, was.date)))) || (toNow && !Petty.isOpen(toNow, e.date))) {
+        var shut = new Error('Its month is closed: put it right in this month instead.'); shut.petty = true; return Promise.reject(shut);
+      }
+      if (!e.id) e.id = uid('pc');
+      e.updatedAt = now(); if (isNew) e.createdAt = e.createdAt || now();
+      if (opts.slip) e.slipAt = now();
+      if (opts.slip && opts.slip.length > 400000) return Promise.reject(new Error('The photo is too big. Please take it again.'));
+      var done = function (saved) {
+        var o = copy(saved); o.id = e.id;
+        db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== e.id; }).concat([o]);
+        if (!LIVE && opts.slip) demoFiles['petty:' + e.id] = opts.slip;
+        // a transfer is a Keeper's change to two tins: it goes into the audit log (spends carry their own record on the entry)
+        if (o.type === 'transfer') audit('Petty cash: a transfer between wallets was ' + (o.status === 'approved' ? 'approved' : o.status === 'voided' ? 'voided' : (was ? 'given its first approval' : 'recorded')), 'pettyEntries/' + e.id);
+        save(); changed(); return o;
+      };
+      if (LIVE && offline()) return Live.pettyQueue(e.id, e, opts.slip || '').then(done);
+      // Live: the tin's new total comes back from the database by itself (its listener)
+      if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
+      try {   // the demo: the same sums on this browser's copy
+        var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This wallet no longer exists.');
+        var info = { id: e.id, prev: isNew ? null : copy(get('pettyEntries', e.id)), next: null, tins: {} };
+        var moved = function (t, after, steps) { info.tins[t.id] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
+        var told = function (o) { info.next = o; pettySaved(info); return o; };
+        if (e.type === 'transfer') {
+          var to = get('pettyTins', e.toTin); if (!to) throw new Error('This wallet no longer exists.');
+          var old = isNew ? null : get('pettyEntries', e.id), mv = Petty.transferMove(tin, to, old, e, e.id);
+          e.step = mv ? mv.from.steps : (old ? old.step || 0 : 0); e.toStep = mv ? mv.to.steps : (old ? old.toStep || 0 : 0);
+          if (mv) { moved(tin, mv.from.cash, mv.from.steps); moved(to, mv.to.cash, mv.to.steps); Object.assign(tin, mv.from); Object.assign(to, mv.to); }
+          return Promise.resolve(told(done(e)));
+        }
+        var move = Petty.tinMove(tin, isNew ? null : get('pettyEntries', e.id), e, e.id, !!opts.allowBelow);
+        e.step = move ? move.steps : (isNew ? 0 : (get('pettyEntries', e.id).step || 0));
+        if (move) { moved(tin, move.cash, move.steps); if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
+        return Promise.resolve(told(done(e)));
+      } catch (x) { return Promise.reject(x); }
+    },
+    /** Petty cash: fn({ id, prev, next, tins }) is called once the database has an entry's change (js/mod-petty.js sends the
+     *  messages) – also for a spend sent later from the phone's waiting list. */
+    onPettySaved: function (fn) { pettyHooks.push(fn); },
+    /** A Petty cash message (js/petty.js notices): sent once, quietly (noteOnce). */
+    pettyNote: function (m) { return noteOnce(m); },
+    /** The name shown on petty cash records for a person (pettyNames/{id}): written by the person, or by a Keeper or Administrator. */
+    pettyName: function (id, name) {
+      name = String(name || '').trim().slice(0, 100);
+      var was = get('pettyNames', id); if (!id || !name || quietNo() || (was && was.name === name)) return Promise.resolve(false);
+      var o = { id: id, name: name, updatedAt: now() }; if (!was) o.createdAt = o.updatedAt; else o.createdAt = was.createdAt || o.updatedAt;
+      var keep = function () { db.pettyNames = all('pettyNames').filter(function (x) { return x.id !== id; }).concat([o]); save(); changed(); return true; };
+      return LIVE ? Live.quietWrite('pettyNames/' + id, o).then(function (ok) { return ok ? keep() : false; }) : Promise.resolve(keep());
+    },
+    /** Create or change a tin (Keepers and Administrators). Its running total is never changed here. */
+    pettyTinSave: function (tin, auditText) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var t = copy(tin), old = t.id ? get('pettyTins', t.id) : null;
+      if (!t.id) t.id = uid('pt');
+      t.updatedAt = now(); if (!old) { t.createdAt = now(); t.cash = 0; t.steps = 0; t.lastEntry = ''; } else { t.cash = old.cash || 0; t.steps = old.steps || 0; t.lastEntry = old.lastEntry || ''; }
+      t.by = user ? user.id : '';
+      db.pettyTins = all('pettyTins').filter(function (x) { return x.id !== t.id; }).concat([t]);
+      audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the wallet "' + t.name + '"'), 'pettyTins/' + t.id);
+      save(); changed();
+      return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this wallet'); throw x; }) : Promise.resolve(t);
+    },
+    /**
+     * A tin's own-spend switch (stage 3; Administrators and the Rector – the rules say so too). value: true (allowed on this tin),
+     * false (not on this tin) or null (the tin follows the church's setting). Audit-logged. Needs a connection.
+     */
+    pettyTinSwitch: function (tinId, value) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var t = get('pettyTins', tinId); if (!t) return Promise.reject(new Error('This wallet no longer exists.'));
+      var n = copy(t); if (value === null) delete n.selfApprove; else n.selfApprove = !!value; n.updatedAt = now();
+      db.pettyTins = all('pettyTins').map(function (x) { return x.id === tinId ? n : x; });
+      audit('Petty cash: own-spend approval on the wallet "' + (t.name || '') + '" set to ' + (value === null ? 'the church’s setting' : value ? 'allowed' : 'not allowed'), 'pettyTins/' + tinId);
+      save(); changed();
+      return LIVE ? Live.pettyTinSwitch(tinId, value === null ? null : !!value).then(function () { return n; }, function (x) { err(x, 'save this'); throw x; }) : Promise.resolve(n);
+    },
+    /**
+     * Close a month on a tin after counting the cash (a Keeper; stage 2). make(tin) is Petty.closeMonth for the tin as the database
+     * has it now; resolves to { month, adjust }. Needs a connection.
+     */
+    pettyClose: function (tinId, make) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      var done = function (r) {
+        db.pettyMonths = all('pettyMonths').filter(function (x) { return x.id !== r.month.tin + '_' + r.month.month; }).concat([Object.assign({ id: r.month.tin + '_' + r.month.month }, r.month)]);
+        if (r.adjust) db.pettyEntries = all('pettyEntries').concat([r.adjust]);
+        db.pettyTins = all('pettyTins').map(function (t) { return t.id === tinId ? Object.assign({}, t, { closedTo: r.month.month }) : t; });
+        audit('Petty cash: closed ' + r.month.month + ' on a wallet' + (r.month.difference ? ' (the count differed)' : ''), 'pettyTins/' + tinId);
+        save(); changed(); return r;
+      };
+      if (LIVE) return Live.pettyClose(tinId, make).then(done, function (x) { if (!x || !x.petty) err(x, 'close this month'); throw x; });
+      try {
+        var tin = get('pettyTins', tinId); if (!tin) throw new Error('This wallet no longer exists.');
+        var r = make(tin); if (r.adjust) { r.adjust = Object.assign({ id: uid('pa') }, r.adjust); r.month.adjust = r.adjust.id; }
+        return Promise.resolve(done(r));
+      } catch (x) { return Promise.reject(x); }
+    },
+    /** The second person confirms a closed month (Petty.confirmMonth gives the record as it becomes). */
+    pettyConfirm: function (m) {
+      if (blocked()) return Promise.reject(new Error('view only'));
+      db.pettyMonths = all('pettyMonths').map(function (x) { return x.id === m.id ? copy(m) : x; });
+      audit('Petty cash: confirmed the count for ' + m.month, 'pettyMonths/' + m.id);
+      save(); changed();
+      return LIVE ? Live.pettyConfirm(m.id, m.confirmedBy).catch(function (x) { err(x, 'confirm this month'); throw x; }) : Promise.resolve();
+    },
+    /** What this person's spends waiting on the phone will do to a tin's cash (0 when nothing waits). */
+    pettyPending: function (tinId) { return LIVE ? Live.pettyPending(tinId) : 0; },
+    /** A spend's slip photo (a data: address), fetched only when it is opened; '' when there is none or it may not be seen. */
+    pettySlip: function (id) {
+      if (LIVE) return Live.pettySlipGet(id);
+      return Promise.resolve(demoFiles['petty:' + id] || '');
+    },
+    /** Throw away one's own draft (and its photo). Anything sent for approval is never deleted – it is voided instead. */
+    pettyDeleteDraft: function (id) {
+      var e = get('pettyEntries', id);
+      if (blocked('pettyEntries', e)) return Promise.reject(new Error('view only'));
+      if (!e || e.status !== 'draft') return Promise.reject(new Error('Only a draft can be thrown away.'));
+      db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== id; }); delete demoFiles['petty:' + id];
+      save(); changed();
+      if (LIVE && offline()) return Live.pettyQueueDelete(id, !!e.slipAt);
+      return LIVE ? Live.pettyDraftDelete(id, !!e.slipAt) : Promise.resolve();
     },
     /** A Marketplace listing's photos (small JPEGs as data: addresses), fetched only when it is opened. [] when there are none. */
     listingPhotos: function (id) {
@@ -1952,7 +4314,7 @@ var Store = (function () {
     onRemoteChange: function (fn) { remoteListeners.push(fn); }, onError: function (fn) { errorListeners.push(fn); },
     onLeaveChange: function (fn) { leaveHooks.push(fn); },
     setRobot: function (email, uid, oldEmail) { if (blocked()) return Promise.resolve(); return LIVE ? Live.setRobot(email, uid, oldEmail) : Promise.resolve(); },
-    live: { claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
+    live: { stampOld: function () { return Live.stampOld(); }, claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
       choose: Live.choose, household: Live.household, boot: Live.boot, google: Live.google, emailLink: Live.emailLink, finishEmailLink: Live.finishEmailLink, isEmailLink: Live.isEmailLink, pendingEmail: Live.pendingEmail, signOut: Live.signOut,
       setup: Live.setup, session: Live.session } };
 })();

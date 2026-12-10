@@ -40,7 +40,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); check(JSON.stringify(docs['people/p16'].householdIds) === '["f3"]', 'a child can be added to another household');
   await s.go('people'); await s.page.fill('#pp-q', 'jacobs'); await s.page.waitForTimeout(500); t = await s.text();
   check(t.includes('Jacobs, Tim') && t.includes('Jacobs, Clare') && t.includes('Jacobs, Liam'), 'People search finds everyone in a family by the family’s name');
-  await s.page.evaluate(() => { Store.get('people', 'p14').preferredName = 'TJ'; });   // Tim Jacobs, known as TJ
+  await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.preferredName = 'TJ'; Store.put('people', p); }); await s.settle();   // Tim Jacobs, known as TJ – saved properly, so a late refresh of the list can't undo it
   await s.go('people'); await s.page.fill('#pp-q', 'tim jacobs'); await s.page.waitForTimeout(500); const t1 = await s.text();
   await s.page.fill('#pp-q', 'tj'); await s.page.waitForTimeout(500); const t2 = await s.text();
   check(t1.includes('Jacobs, TJ (Tim)') && t2.includes('Jacobs, TJ (Tim)'), 'People search finds someone by first name and by what they are known as');
@@ -67,7 +67,10 @@ module.exports = async function (ctx) {
   await s.go('people/families'); await s.page.fill('#fm-q', 'Liam'); await s.page.waitForTimeout(500); t = await s.text();
   check(t.includes('Tim & Clare Jacobs') && !t.includes('Naidoo'), 'Households page: search by household or anyone in it');
   await s.go('people'); t = await s.text();
-  check(t.includes('Church Partners') && t.includes('Visiting ministers') && !/\bMembers\b/.test(t), 'categories are called Church Partner, Attender, Visiting Minister');
+  check(t.includes('Church Partners') && t.includes('Roster Volunteers') && !t.includes('Visiting ministers') && !/\bMembers\b/.test(t), 'People tabs: Church Partners, Attenders, Roster Volunteers');
+  await s.page.click('button[data-f="roster"]'); await s.page.waitForTimeout(300); t = await s.text();
+  check(t.includes('Volunteers') && /\d+ (person|people)/.test(t), 'the Roster Volunteers tab lists the people on the serving teams');
+  await s.page.click('button[data-f="all"]'); await s.page.waitForTimeout(300);
   await finish(s);
 
   console.log('Roster coordinator and member – no access to children’s responsible adults:');
@@ -206,9 +209,9 @@ module.exports = async function (ctx) {
     const q = JSON.parse(JSON.stringify(Store.get('people', 'p19'))); q.familyId = ''; q.householdIds = []; Store.put('people', q); }); await s.settle();
   await s.go('people'); await s.go('people/search'); await s.page.click('[data-act="people:advreset"]');
   await s.page.fill('input.adv-v[data-i="0"]', 'Jacobs'); await s.page.click('[data-act="people:advrun"]'); await s.page.check('#adv-selall');
-  await s.page.click('#adv-bulk'); await s.page.selectOption('.bk-f[data-i="0"]', 'email'); await s.page.selectOption('#bk-v-0', 'Unknown');
+  await s.page.click('#adv-bulk'); await s.page.selectOption('.bk-f[data-i="0"]', 'email'); await s.page.selectOption('#bk-v-0', 'Not known');
   await s.page.click('[data-act="people:bulksave"]'); await s.page.click('[data-act="people:bulksave"]'); await s.settle(); docs = await s.docsNow(); tt = await s.text();
-  check((docs['details/p15'] || {}).emailUnknown === true && !(docs['details/p14'] || {}).emailUnknown && docs['people/p14'].email && tt.includes('already have an email address'), 'missing email → “Unknown” for those without one (shown as Unknown); anyone with an email is left alone');
+  check((docs['details/p15'] || {}).emailUnknown === true && !(docs['details/p14'] || {}).emailUnknown && docs['people/p14'].email && tt.includes('already have an email address'), 'missing email → “Not known” for those without one (shown as Not known); anyone with an email is left alone');
   await s.page.fill('input.adv-v[data-i="0"]', 'Peters'); await s.page.click('[data-act="people:advrun"]'); await s.page.check('#adv-selall');
   await s.page.click('#adv-bulk'); await s.page.selectOption('.bk-f[data-i="0"]', 'household'); await s.page.selectOption('#bk-v-0', { index: 1 });
   await s.page.click('[data-act="people:bulksave"]'); await s.page.click('[data-act="people:bulksave"]'); await s.settle(); docs = await s.docsNow();
@@ -303,34 +306,31 @@ module.exports = async function (ctx) {
   const slotsNow = docs['settings/church'].serviceSlots || [];
   const hilton = slotsNow.filter(x => x.venue === 'Hilton hall')[0];
   check(slotsNow.filter(x => !x.special).length === 4 && hilton && hilton.time === '09:30' && hilton.id !== '09:30' && (await s.text()).includes('Hilton hall'), 'an Administrator can add a service at another time and venue');
-  await s.page.selectOption('#sv-slot', hilton.id); await s.page.selectOption('#sv-n', '4'); await s.page.click('[data-act="settings:addsvc"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('rosters/dates'); await s.page.click('[data-act="rosters:adddates"]'); await s.page.selectOption('#sv-slot', hilton.id); await s.page.selectOption('#sv-n', '4'); await s.page.click('[data-act="rosters:addsvc"]'); await s.settle(); docs = await s.docsNow();
   const hs = Object.keys(docs).filter(k => k.startsWith('services/') && docs[k].slot === hilton.id);
   check(hs.length === 4 && hs.every(k => docs[k].time === '09:30' && docs[k].venue === 'Hilton hall'), 'services that need a roster can be added for the new service and venue');
-  await s.page.type('#sp-name', 'Good Friday');
+  await s.page.click('[data-act="rosters:adddates"]'); await s.page.click('#modal [data-k="special"]'); await s.page.type('#sp-name', 'Good Friday');
   check(await s.page.inputValue('#sp-date') === Serving.specialDate('Good Friday', new Date().toISOString().slice(0, 10)), 'choosing Good Friday fills in its date (worked out from Easter)');
-  await s.page.fill('#sp-time', '09:00'); await s.page.click('[data-act="settings:addspecial"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.fill('#sp-time', '09:00'); await s.page.click('[data-act="rosters:addspecial"]'); await s.settle(); docs = await s.docsNow();
   const gf = Object.keys(docs).filter(k => k.startsWith('services/') && docs[k].name === 'Good Friday' && docs[k].special);
-  if (await s.page.$('[data-act="settings:allsvc"]')) { await s.page.click('[data-act="settings:allsvc"]'); await s.settle(); }
+  if (await s.page.$('[data-act="rosters:alldates"]')) { await s.page.click('[data-act="rosters:alldates"]'); await s.settle(); }
   check(gf.length === 1 && docs[gf[0]].time === '09:00' && (await s.text()).includes('Special'), 'a special service can be added, and shows as Special');
   const hiltonLeft = async () => Object.entries(await s.docsNow()).some(([k, d]) => k.startsWith('services/') && d.slot === hilton.id && !d.special);
   let stopNote = '';
   for (let i = 0; i < 3 && await hiltonLeft(); i++) {   // the screen may redraw between steps on a slow computer
     await s.settle();
-    if (!(await s.page.$eval('details.sub', d => d.open).catch(() => false))) await s.page.click('details.sub summary');
-    await s.page.selectOption('#sv-stop', hilton.id); await s.page.click('[data-act="settings:stopsvc"]');
-    const go = await s.page.waitForSelector('[data-act="settings:stopsvcgo"]', { timeout: 5000 }).catch(() => null);
+    if (!(await s.page.$eval('#sv-stopper', d => d.open).catch(() => false))) await s.page.click('#sv-stopper summary');
+    await s.page.selectOption('#sv-stop', hilton.id); await s.page.click('[data-act="rosters:stopsvc"]');
+    const go = await s.page.waitForSelector('[data-act="rosters:stopsvcgo"]', { timeout: 5000 }).catch(() => null);
     if (go) { await go.click(); await s.settle(); } else stopNote = ' (no dialog; message: ' + (await s.page.textContent('#toast').catch(() => '')) + ')';
   }
   docs = await s.docsNow();
   check(!(await hiltonLeft()) && gf.every(k => docs[k]), 'stopping a regular service removes its upcoming services (special ones stay)' + stopNote);
   await finish(s);
   s = await session('tim.jacobs@example.com', (() => { const d = seedDocs(); d['settings/church'] = Object.assign({}, d['settings/church'], { serviceSlots: slotsNow }); return d; })());
-  await s.go('me/serve'); await s.page.click('[data-act="me:offer"][data-p="tea"]');
-  check(await s.page.$$eval('.mo-t', b => b.length === 4 && b.filter(x => x.checked).length === 1) && (await s.page.textContent('body')).includes('Hilton hall'), 'offering to help asks at which services – the new venue included, the service they chose ticked');
-  await s.page.uncheck('.mo-t[value="08:00"]'); await s.page.uncheck('.mo-t[value="10:00"]'); await s.page.uncheck('.mo-t[value="17:00"]'); await s.page.uncheck('.mo-t[value="' + hilton.id + '"]');
-  await s.page.check('input[name=mo-f][value=monthly]'); await s.page.click('[data-act="me:send"]');
-  check((await s.page.textContent('body')).includes('Please tick at least one service'), 'at least one service must be ticked');
-  await s.page.check('.mo-t[value="' + hilton.id + '"]'); await s.page.click('[data-act="me:send"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]');
+  check(await s.page.$$eval('#sv-t option', o => o.length === 5 && o[0].selected && o.some(x => x.textContent.includes('Hilton hall'))), 'offering to help asks which service – the new venue included, “Any of them” filled in');
+  await s.page.selectOption('#sv-t', hilton.id); await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   const hOff = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea')[0];
   check(hOff && JSON.stringify(docs[hOff].times) === JSON.stringify([hilton.id]), 'the offer remembers which services they chose');
   await finish(s);
@@ -356,7 +356,7 @@ module.exports = async function (ctx) {
   check(ms < 1500, 'drawing Home again is quick (' + Math.round(ms) + ' ms)');
   await finish(s);
 
-  console.log('The church’s colours (Settings → Themes)');
+  console.log('The church’s colours (Settings → Appearance)');
   s = await session('linda.pillay@example.com', seedDocs()); await s.go('settings');
   check(await s.page.$$eval('.set-link', a => a.length) === 8 && await s.page.isVisible('.set-link.on[href="#/settings/general"]') && await s.page.isVisible('#st-name') && !(await s.page.$('#see-others')),
     'Settings: a list of topics down the left, and one topic at a time (General first)');
@@ -375,7 +375,7 @@ module.exports = async function (ctx) {
   const accent = () => s.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase());
   check(await s.page.$$eval('.th-sw', b => b.length) >= 16 && await s.page.isVisible('#th-prev .th-pcross svg') && await s.page.isVisible('#st-th-c'), 'round colour swatches, any colour, and a live sample with the turning cross');
   await s.page.click('.th-sw[data-c="#2E7D4F"]');
-  check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#E8590C' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
+  check(await s.page.$eval('#th-prev', e => e.getAttribute('style').includes('--a:#2E7D4F')) && await accent() === '#24584D' && (await s.page.textContent('#th-hex')) === '#2E7D4F', 'picking a colour changes only the sample until Save');
   await s.page.click('[data-act="settings:theme"]'); await s.settle(); docs = await s.docsNow();
   check(JSON.stringify(docs['settings/church'].theme) === '{"id":"custom","color":"#2E7D4F"}' && await accent() === '#2E7D4F' && await s.page.evaluate(() => getComputedStyle(document.querySelector('.mark')).backgroundColor) === 'rgb(46, 125, 79)', 'Save: buttons, the cross, the logo and the menu turn that colour, for everyone');
   await s.page.$eval('#st-th-c', e => { e.value = '#ffe14d'; e.dispatchEvent(new Event('input', { bubbles: true })); });

@@ -1,0 +1,307 @@
+# Volunteering and rostering – the plan (decided 7 December 2026)
+
+One roster engine, two ways of working: the **office** rosters everyone, or **team leaders** roster their own teams. Nobody hears anything
+until the roster is **published**. Most of the engine already exists (`js/roster.js`); Phase 1 adds the publishing steps, safe per-team leader
+permissions, a proper decline flow and a Serve page. The owner answered all eight open questions on 7 December 2026 (see "Decisions").
+Mock-up screens were reviewed with the owner; they are not kept in the repository.
+
+## Already built – reuse, never rebuild
+| Already working | Where | Use |
+|---|---|---|
+| Fair auto-fill, together/apart groups, plain-English reason | `js/roster.js` `autoFill` | The only scheduling engine; leaders and the office both call it |
+| Away dates, `check()` clashes, `overcommitted()` (staff excluded), `awayReason()`, `neededFor()`, `byPerson()` | `js/roster.js` | Also drive the green/amber/red candidate list |
+| Accept/decline, cover requests (`serveSwaps`), "Are you away?" (`awayAsks`), who is serving with you (`crews/{serviceId}`) | `js/mod-rosters.js`, rules | Kept as they are |
+| Offers to serve (`serveOffers`) | `js/mod-me.js`, `js/mod-rosters.js` | Move to a Serve page |
+| Roster messages: ask, remind, declined, covered, cover, off, awayask | `js/messages.js`, `settings.rosterTeam` | Get a draft gate and targeted updates |
+
+Three facts shape the plan:
+- **Nothing is held back today.** `+ Add someone` in `pick()` messages at once, so adding a person to four Sundays sends four notices.
+- **Any partner can read who serves where** (`crewView`). A draft kept in the same collection would be visible to every partner, so "draft" needs a
+  real rule, not just a hidden button.
+- **`crews` is taken** as a collection name; new rotating-team features must use another name.
+
+## The volunteer journey
+1 Discover (Serve page) → 2 Offer (Offer to join / Ask to join) → 3 Train (trainee flag now, workflow in Phase 3) → 4 Say when (away dates now; richer
+availability in Phase 2) → 5 Roster (leader or office; everything stays Draft) → 6 Ready (leader marks their team ready) → 7 Green light (coordinator or
+Administrator checks all teams and publishes; one message each) → 8 Answer (one-tap Yes / "I can't make it") → 9 Late changes (tell only those affected)
+→ 10 Remind (Phase 3) → 11 Sunday (Who's serving today, later) → 12 Care (counts only: over-use, late declines, thin teams).
+
+## Keeping it clean and simple (applies to every screen)
+1. One question per screen, one main button per card. 2. Defaults filled in. 3. Say what happens next ("Sipho says yes first."). 4. Three choices at most.
+5. Plain words, verbs first: Yes, I can't make it, Ask, Offer to join. Never "decline", "skill", "slot" or "safeguarding" in front of a volunteer.
+6. Colour means one thing: green yes/free, amber needs a look, red a problem. Volunteers see green and amber only. 7. Never show a volunteer another
+volunteer's reasons or fatigue. 8. Room for longer languages (Afrikaans, isiZulu, isiXhosa, Sesotho): buttons wrap, check in the longest language.
+9. Phone first for volunteers, grid for leaders.
+
+Tap budget (release targets, counted from opening Me or the message): accept a turn 1; accept a month 1; can't make it and someone takes my place 3;
+can't make it, just tell my leader 2; offer to join an open team 3; add days away 3 (3 is for ticking service days; a longer time away needs its two dates); swap two turns 4.
+Before release, show the screens to three volunteers who are not on the roster team and ask "How would you say you can't come?" and "How would you
+offer to help with tea?". If anyone hesitates more than five seconds, rewrite the screen.
+
+## Phase 1 – one release, five pieces
+Anything touching publication state, `allowLeaderPostPublishEdits`, team leaders or trainees changes four things together: `js/access.js`,
+`firestore.rules`, `plan()` in `js/store.js` and `tests/fake-firebase.js` (with `tests/rules.test.mjs`). Nothing ships with one of the four missing.
+
+**Brief conflict, resolved.** The brief's Phase 1 has leaders edit their team and mark it ready; its Phase 3 has full per-team leader permissions.
+Marking a team ready is impossible without a per-team leader, so Phase 1 builds the foundation (leaders per team, own-team editing, mark ready,
+post-publish edits when allowed). Phase 3 adds trainee sign-off by leaders, the profile tag, the "all team leaders" group and planning deadlines.
+
+### The per-team switch: who rosters each team
+`teams/{id}.rosteredBy` = `office` (default) or `leaders`. Changed by Administrators, Pastors and Roster coordinators under **Rosters → Teams**.
+Two choices, not three (coordinators and Administrators can always edit every team, so "both" would blur who is responsible). Enforced in the rules:
+a leader can create or edit turns only in a team set to `leaders`. A team with no leader works as the office-run roster does today. Switching back to
+`office` keeps appointments but removes edit rights; nothing already marked ready changes. If a leader is appointed to a team still set to `office`,
+the screen offers to switch it.
+
+### Data model (all new fields optional so old records keep working)
+| Where | Field | Meaning |
+|---|---|---|
+| `rosterPeriods/{yyyy-mm}` (new, readable by all signed-in people) | `state` draft/ready/published; `teams` {teamId: draft or ready}; `publishedAt`, `publishedBy` | The month's life cycle. **No record = published.** |
+| `assignments/{id}` | `state` draft or published; `periodId`; `teamId`; `declinedAt`; `trainee` | Draft turns are hidden from volunteers. **The decline reason is never stored here** (every partner can read assignments) |
+| `teams/{id}` | `leaderIds` [person ids]; `rosteredBy` | Who leads the team; the per-team switch |
+| `positions/{id}` | `signup` open or approval; `requirements` [text] | Drives "Offer to join" vs "Ask to join" and the child-protection line |
+| `skills/{id}` | `trainee` true or absent | Excluded from the "needed" count until signed off |
+| `rosterConfig/main` (new; written by Administrators and Roster coordinators) | `allowLeaderPostPublishEdits` (default false) | Kept out of `settings/church` because coordinators cannot open Settings |
+
+### Backward compatibility
+A month with no `rosterPeriods` record counts as published; an assignment with no `state` counts as published. Because Firestore rules cannot filter a
+list on their own, volunteers' queries must ask for published turns only, so a **one-off backfill** (run by an Administrator from the app, covered by a
+test) writes `state: published` onto every existing assignment. Strict hiding by rule plus backfill was chosen over hiding drafts only in the app, which
+would still show drafts to anyone with `crewView`.
+
+### Rules (a sketch for Opus, not final)
+```
+function leadsTeam(teamId) { return isMe in get(teams/$(teamId)).data.get('leaderIds', []) }
+function periodState(p)    { return exists(rosterPeriods/$(p)) ? get(...).data.state : 'published' }
+allow read assignments:
+  staff() || any team leader   // leaders see all teams so clashes stay visible
+  || (mine(personId) && state == 'published')
+  || (partner names rule && state == 'published')
+allow create/update assignments:
+  rosterer()
+  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && state == 'draft')
+  || (leadsTeam(teamId) && team.rosteredBy == 'leaders' && periodState == 'published'   // its record says so (8 Dec 2026)
+      && rosterConfig.allowLeaderPostPublishEdits)   // own team only
+allow update rosterPeriods:
+  rosterer() on any change
+  || leader: only teams.<ownTeam> draft <-> ready, never state
+```
+Volunteers keep answering their own turns exactly as today (`status` and `updatedAt` only). Leaders see names, positions and dates but not `people`,
+contacts or pastoral records; those stay staff-only and no leader rule touches them.
+
+### The notification gate
+`tell()` and `pick()` in `js/mod-rosters.js` check the period first: while draft or ready they send nothing and say so on screen. **Publish** sends one
+message per person with all their turns (`Roster.byPerson`). After publishing each edit is queued as a change; **Send updates** messages only the people
+those changes name; **Don’t tell them** is there for tiny fixes; the screen shows exactly who will be told.
+
+### Declined offers and declined turns
+- When a coordinator answers a serving offer "Not now", the volunteer gets a normal in-app message **and** a prominent card on Me with the reply.
+- A declined turn offers an optional reason, kept **in the message** to the roster team and the team's leaders only. Leaders become allowed recipients of
+  `declined` roster messages (change to `mayRosterNote`). Reasons are seen by the team leader, Roster coordinators, Administrators and the church
+  secretary; Pastors see counts only.
+- Late declines (under a day) are derived from `declinedAt` and shown as counts to coordinators and Pastors. Never a volunteer scorecard.
+
+### Leaders and other teams' drafts
+Leaders see other teams' drafts (names, positions, dates, marked draft). A candidate already rostered elsewhere shows amber with who is rostering them
+and a **Message** button to that leader through in-app Messages. No phone numbers.
+
+### Me and Serve
+- **Me** keeps: my status, my turns, my answers, notifications, days away, declined-offer notes.
+- **Serve** is a new page under "Church family and serving", built from position tooltips, teams and service slots: what the role involves, services,
+  how often, who leads, child-protection check where required, trainees. Buttons: **Offer to join** (open roles) or **Ask to join** (needs approval).
+  Existing positions start as Needs approval until a coordinator opens them. Trainees never reduce the "needed" number (`neededFor()` ignores them).
+- The 5 December roadmap fixes land here: basic attendees stop seeing "Leave", and a Volunteer chip appears on Me.
+- Word for a position on screens: **role** (each church can change it in its own words, `js/wording.js`). Safety wording for volunteers:
+  **child-protection check**; leader screens keep "safeguarding".
+
+### Tests that must pass
+`roster.test.js` (trainees excluded from headcount; legacy months read as published; candidate colours match `overcommitted()` and `check()`),
+`access.test.js` (leaders per team; a leader of Sound cannot act on Welcomers), `rules.test.mjs` and `fake-firebase.js` in step (a volunteer cannot read
+a draft; a leader edits only their own team and only if it is set to leaders; a leader cannot publish; post-publish edits only when the switch is on;
+legacy records stay readable; a leader of an office team is refused), `messages.test.js` (nothing while draft or ready; publish sends one per person;
+post-publish edits message only the named people), `serving.test.js` (Serve cards, trainee counts, open vs approval buttons).
+
+## Phase 2 – availability, calendar and swaps
+Each step ships alone: 1 part-day unavailability tied to real service ids; 2 repeating patterns (every 3rd Sunday, every December); 3 recurring
+exceptions (not 8:00 in winter); 4 household-away switch through the together/apart groups; 5 automatic away from event sign-ups. Availability replaces
+date-only blockouts but must keep working with `awayReason()`, `check()` and auto-fill, so old `blockouts` stay readable and are converted on read.
+Also: a private `.ics` calendar link for published turns (prepared by the robot, not read live, to spare the daily reads); peer-to-peer swaps inside the
+same qualified position, validated by `check()` and `overcommitted()`, the leader told and nobody else; a reply-by date and "18 of 24 have answered".
+
+## Phase 3 – delegation and reminders
+Leader extras: trainee sign-off workflow, a profile tag, an "all team leaders" message group, planning deadlines with gentle nudges. Reminders in the app
+and as Android push: 3 days before to people who have not confirmed, morning-of to everyone serving, each containing only that person's turn and its
+preparation notes. Roster health beyond declines (serving too often, thin teams, trainees never signed off): counts for coordinators and Pastors; names
+only behind a Review button. **Out of scope:** WhatsApp, reading volunteers' own calendars, fifth-Sunday rules, storing Bible text, lyrics or chord sheets.
+
+## Which model does which task
+Tiers follow `docs/architecture/MODELS.md`; every feature is split in two (its rule 2); each task has a handover file in `docs/architecture/handover/`.
+| Task | Model |
+|---|---|
+| P1 rules, `access.js`, `plan()`, fake-Firebase, rules tests, backfill, roster message rules | Opus (high effort) – `rostering-phase1-opus.md` |
+| P1 final read of the whole rules diff | Fable (once, at the end of Phase 1 and of Phase 3) |
+| P1 `roster.js` logic and tests, screens, notification gate | Sonnet – `rostering-phase1-sonnet.md` |
+| P1 Me and Serve pages | Sonnet – `rostering-phase1-me-serve-sonnet.md` |
+| P1 sample data, language files, What's new, help, changelog, version, brochure and website wording | Light (Haiku, Jules or Gemini free tier) |
+| P2 data model, swap rules, `.ics` robot | Opus; screens and swap logic Sonnet |
+| P3 leader tag and group, push reminders | Opus; reminder wording and health card screens Sonnet |
+
+Saving tokens: one chat per task, started from its handover file; light models grep a neighbouring line in the language files and never read a whole one;
+one pull request at a time on shared files (`js/mod-rosters.js`, language files); light models run the quick tests only; a model that fails a task twice
+moves up one tier. Wording and layout reviews: Sonnet at its highest effort, not Opus; a second Sonnet pass in a fresh chat that sees only the screens.
+
+## Decisions (7 December 2026)
+1. **Joining**: each role (position), not each team, is Open or Needs approval. Open roles (Tea) put the person on the team at once and tell the leader;
+   approval roles (Children's Ministry, soloist) wait for a leader or the office. Existing roles start as Needs approval until a coordinator opens them.
+2. **Hiding drafts**: strict, by the security rules, with a one-off backfill.
+3. **Post-publish switch**: under Rosters, in `rosterConfig/main`.
+4. **Leaders' view**: leaders see other teams' drafts, with an amber "already rostered by …" and a Message button; no phone numbers.
+5. **Decline reasons** go to the team leader, Roster coordinators, Administrators and the church secretary; Pastors see counts only.
+6. **Release**: Phase 1 all at once; Fable reads the whole rules change once.
+7. **Word for a position**: "role".
+8. **Safety wording on Serve**: "child-protection check".
+
+## Decisions after the final review (the owner, 8 December 2026)
+Fable's review of `d4afd4b` found six problems at the edges; they were fixed on `rostering-fixes-opus`.
+1. **A team leader may not add someone who hasn't offered.** They say yes to people who offered to join their own team, and otherwise work through the Roster
+   coordinator (My team → **Ask for someone to join**, a `lead` roster note to each person on the roster team).
+2. **A leader may not roster straight to published in a month nobody has opened.** The roster team opens and publishes every month. "No record = published"
+   stays true for reading and for the roster team; for a leader a month with no record is closed.
+3. **Children's ministry sees other teams' drafts only when they ask, and anyone rostering a person already on a draft that day gets a warning.** Both are screens
+   (Sonnet, `docs/architecture/handover/rostering-fixes-sonnet.md`); who can read drafts in the rules stays as it is.
+
+Also since then: only the roster team deletes a service date (Pastors and the secretary cancel); drafts stay off the printed roster and the PDF unless "Include
+drafts" is chosen, every time; "Prepare existing rosters" asks first. New boxes:
+| Where | Field | Meaning |
+|---|---|---|
+| `skills/{personId_positionId}` | the id; `offerId` | One per person and role (anyone but the roster team must use this id); the waiting offer a leader said yes to. Older random ids still count |
+| `assignments/{id}` | `updatedBy` | Who last set who serves on the turn: a leader (the rules insist) or the roster team. A person's own answer, or taking someone's place, leaves it |
+| `rosterConfig/leaders` | `lastTeam` | The one team a write is about: only its line may change, and it must say what `teams/{id}.leaderIds` says |
+| `goneStaff/assignments~{turn}` | `by` | Which leader took the person off a published turn |
+| `messages/welcome_{skill id}` | the id | One welcome for each person and role |
+
+## Replacements: "Ask the next free person" (catch-up plan step 1, built 0.142.6; the owner's answers of 9 Dec 2026)
+Each team chooses what happens when someone says they can't make a turn (`teams/{id}.onDecline`): **Tell my leader** (`leader`, the default and what a
+team with nothing set does), **Ask the next free person** (`next`) or **Ask the whole team** (`team`, as built). Changed by Administrators, Pastors and
+Roster coordinators, and by the team's own leaders while the team is set to "Team leaders" (`Hub.can('rosters.onDecline', teamId)`).
+- **Who may be asked**: the turn's `cover` (`RosterCore.coverFor`, kept by the roster team's app): people on that team who serve at that service, free that
+  day (not away, not already serving, not kept apart), not taking a break and **not still training** (new) – regulars first, then backups. It is frozen
+  as `chain` when the chain starts; the rules accept only people on the turn's `cover`.
+- **The ask** is the turn's `serveSwaps` record with `mode: 'next'`: `chain`, `asked` (in order, always the start of `chain`), `before` (everyone an earlier ask
+  for this turn involved – never asked again, even after the turn changes hands), `untilMs` (24 hours to answer, 6 when the turn is within 3 days, never after
+  it starts: `RosterCore.chainUntil`) and `teamId` (so the team's leaders can read who was asked). Started by the person who can't come, on their own published
+  turn, in the team that chose it. One person at a time: a **no** asks the next at once (their own app moves it on; a plain "no" that would stop the chain is
+  refused); after **3 people**, or when the list runs out, it stops as `needed` and a roster note `needed` tells the roster team and the team's leaders.
+  The person who can't come can stop it (`stopped`) if their turn is theirs again; it is kept, so a new chain never asks the same people. Only the roster
+  team deletes one.
+- **The clock** (decided 9 Dec 2026): moving an ask on when **nobody answered in time** is the **hourly robot**'s job (`robot/roster-reminders.js`, step 6 of
+  the catch-up plan). The rules already let it read chains (`mode == 'next'` only) and move an overdue one on, nothing else; its messages to the next
+  person come with step 5's rules for what the robot may write. Until then, and as a backup, the app of the person who can't come, the team's leaders or the
+  roster team moves an overdue chain on when one of them is open (`RosterCore.chainDue`). Each move is accepted only after `untilMs`.
+- **Privacy**: the reason stays in `declineNotes` and the message to the leader only – never on the turn or the ask. The "Can you take …'s place?" message
+  comes from whoever moved the chain on (the person who said no, the person who can't come, a leader or the roster team).
+- **Pure logic** (`js/roster.js`): `onDecline`, `serviceMs` (the church's clock; South Africa by default), `chainUntil`, `chainStart`, `chainNext`, `chainDue`,
+  `chainTries`, `chainBefore`. Rules: `firestore.rules` teams, serveSwaps (`startsChain`, `movesChain`, `stopsChain`), messages (`swapNote`, `neededNote`);
+  the copy in `tests/fake-firebase.js`; checks in `tests/rules-rostering.mjs`. Screens (step 2, built): the setting `teamWhen` and the volunteer's `nextDialog` / `asknext`, `startChain`, `chainMove`, `chainStop`, `moveDue` and `chainView` in `js/mod-rosters.js`; the card in `js/mod-messages.js` (`rosterPart`, `rosterTitle`) and `js/mod-me.js` (`swapBit`); see `docs/architecture/handover/replacements-words.md`. Only the person who can't come and the roster team can stop a chain (the rules), so a team leader sees the list but has no stop button.
+
+## Asking for days away before a roster is due (catch-up plan step 3, rules and data built; the owner's answers of 9 Dec 2026)
+**What the app did before (checked 9 Dec 2026).** Each month is its own record, `rosterPeriods/{yyyy-mm}` (draft → ready → published; no record = published).
+The roster team opens one month at a time (`Store.setRosterMonth`) and publishes one month at a time (`Store.publishRosterMonth`, which publishes that month's
+draft turns, then the record); a leader marks their own team ready in one month (`markRosterTeam`). Every turn carries its month (`periodId`) and the rules check
+it against the month's record. "Are you away soon?" (`awayAsks`) already asked for any stretch of dates – a term was the usual choice (`RosterCore.terms`: the four
+calendar quarters) – but only the roster team could send one, to everyone on any team.
+
+**The design chosen, and why.**
+- **A quarterly roster is three ordinary months, opened and published together** – not a new kind of record. Every rule, the screens, the print and the
+  "no record = published" behaviour already work month by month and stay exactly as they are; a quarter is just which months are handled together.
+  `Store.setRosterBlock(ym, state)` and `Store.publishRosterBlock(ym)` do the three months one after the other (the second resolves every draft turn,
+  for one message each). A church can switch between monthly and quarterly at any time without anything to convert. A quarter is a calendar quarter
+  (Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec), the same as the terms already offered when asking about days away and printing.
+- **The rhythm is one church-wide setting** in `rosterConfig/main` (already read by everyone, so no extra reads): `rosterEvery` (`month`, the default, or
+  `quarter`), `dueDay` (20) and `promptDays` (10), whole numbers 1–28 so every month has the day. Set by the roster team (`Store.setRosterDue`; `Hub.can('rosters.publish')`).
+- **The date rules are pure** (`js/roster.js`, tested in `tests/roster.test.js`): `dueSettings`, `rosterMonths` (the months a roster covers), `dueFor`
+  (its first and last day, due date and prompt date), `nextDue`, `askTime` (the roster whose prompt has come and which hasn't started; `late` after the due
+  date), on the church's clock (`churchDay`, South Africa by default, as `serviceMs`).
+- **Who is prompted** (`asksAway`, `awayPrompts`, `Store.awayPrompts()`): a team its own leaders roster (set to "Team leaders" and with a leader) prompts those
+  leaders, for that team; every other team is the office's, and the roster team gets one prompt for all of them. Worked out on the device from data it already holds.
+- **The same ask as before** (`awayAsks`), with one new optional field, `teamId`. An ask covers a roster when it is for the same team ('' = the office's) and its
+  dates cover the roster's (`askCovers`), so an older term-long ask still counts. Who is asked: a leader – everyone on the team's list who isn't on a break
+  (`askFromPool`; the list, `teamPools`, now carries `ids`); the office – everyone on the teams it rosters (`askForOffice`). `Store.askAway(teamId, due)` saves it;
+  the screen sends the "Are you away soon?" message (roster note `awayask`) as before, and "Remind the rest" is the same message to `askCount(q).waiting`.
+  Someone on an office team and a leaders' team can get two asks; one answer marks every open ask they haven't answered (`markAsks`, as before).
+- **Rules** (`firestore.rules` awayAsks and messages `awayNote`; the copy in `tests/fake-firebase.js`; `tests/rules-rostering.mjs`, `tests/rules.test.mjs`): a leader
+  of a team they roster may create an ask for it – only people on the team's list (`teamPools.ids`), nobody answered, no other fields –, read and delete their
+  team's asks, and send `awayask` about one only to people it asked. They never change an ask or answer for anyone. A person adds only themselves, only if asked.
+  `Hub.can('rosters.askAway', teamId)`.
+- **Reads**: none for the prompt; a leader's app asks for its teams' asks once per team (`plan()`, `awayAsks:<teamId>`). The office already had every ask.
+- **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
+  needs a sender, so it can come from the hourly robot (step 6) – until then the prompt is the Home card.
+
+## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026)
+Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.
+
+**The church's settings** (`rosterConfig/main`, already read by everyone, so no extra reads; `Store.setReminders`, `Hub.can('rosters.reminders')` – the roster team):
+`remindOn` (false), `firstDay`/`firstAt` (3, '10:00' – Wednesday), `lastDay`/`lastAt` (5, '10:00' – Friday), `nudgeDays` (7), `quietFrom`/`quietTo` ('20:00', '07:00'),
+on the church's clock (South Africa). `smsOn` (false) and `smsLimit` (100, 0–5000) only an Administrator changes (`Store.setSms`, `Hub.can('rosters.sms')`; the rules
+refuse anyone else). `firestore.rules` okRosterMain checks every shape.
+
+**What is due when** (`js/remind.js`, pure, `tests/remind.test.js`): kinds `nudge`, `first`, `last`.
+- Only a published turn its person hasn't declined, on a service that isn't cancelled and hasn't started.
+- `first`: the latest firstDay at firstAt strictly before the service's day (every service gets one, 1–7 days before – a Sunday's is the Wednesday). `last`: the latest
+  lastDay before the service's day, only when it comes after `first` (a Thursday service has none) and only while the person hasn't said yes. Then the leader is told.
+- `nudge`: `nudgeDays` after they were asked (`assignments.askedAt`, written when a turn is published to them – publishing a month sets it on each turn; the roster
+  team or a leader putting someone on a published turn sets it; older turns fall back to the month's `publishedAt`, then `createdAt`), only while unanswered and
+  only when it comes before `first`.
+- Away on the service's day (leave or blockouts): nothing. A reminder that falls while they are away waits until the morning after (at firstAt), if still before the
+  service. Quiet hours move a reminder to quietTo. Several due at once: only the latest; one sent (or a later one) means the earlier are past.
+
+**Ways.** Messages always; email unless switched off; SMS only for someone with **no email address** on People who **agreed**, while `smsOn` and under the limit.
+- **Messages are written by each person's own app**, as event reminders are: `Store.remindTick` (called by `js/mod-rosters.js` 4 seconds after sign-in and every
+  15 minutes) writes `Remind.toWrite` into their own inbox – kind `roster`, `roster` `soon` (first) or `answer` (nudge, last), `turns: [turn]`, from them to them,
+  id `rr_<kind>_<turn>_<person>`. The rules (`selfNote`) allow a roster reminder only to oneself, with that id. A second write of an id that exists is an update,
+  which the rules refuse for anything but read and delivered marks: so two devices, or the app and itself, never write one twice.
+- **The leader is told** the same way: once a turn's last reminder (or its first, when it has none) has gone and it is still unanswered, the app of each of its team's
+  leaders (when they roster it) or of each person on the roster team (`settings.rosterTeam`, for the teams the office rosters) writes one message to themselves for
+  that week (`roster` `unanswered`, the turns, id `rl_<week's Wednesday>_<person>`). Needs no robot and no reads.
+- **Kept ids.** Nobody may save another message under an id starting `chain_`, `needed_`, `rr_` or `rl_` (`firestore.rules`, on the allow line of
+  messages), so nobody can take the robot's note or someone's reminder first.
+- **Email and SMS are the robot's** (step 6), never the app's – so the app and the robot can never both send the same one: the app only ever writes Messages, the robot
+  never writes a reminder in Messages. The robot notes each one on the turn **before** sending: `turnReminders/{turn}` lists `mail` and `sms` of `kind:person`
+  (`first:p51`, `ask:p54` for "can you take their place?") and `fail`; the lists only grow, have no repeats, never share an entry (one reminder, one way),
+  hold only letters, digits, `:`, `_` and `-`, and `v` must go up by exactly one each write, so a second run that read the note before the first wrote it is
+  refused (it skips). One write claims SMS for one person only. An SMS noted there must be counted in `smsUse/{yyyy-mm}` (the server's month) in
+  the same write, and that count's own rule never lets it pass `smsLimit` or go up while `smsOn` is false. `Remind.robotWork`, `askWork`, `pickWay`, `smsLeft`
+  are its decisions; `Remind.sentBy` reads a note.
+
+**Each person's choices** (`remindPrefs/{person}`; `Store.remindPrefs`, `setRemindPrefs`): `email` (missing = on), `sms`, `smsAt` (server time), `smsBy`, `smsHow`
+(`me` – then `smsBy` is the person themselves, even on a shared sign-in – `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
+`away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
+and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
+rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through (the whole record: email on or off and dates
+away too). `away` is kept as text `yyyy-mm-dd~yyyy-mm-dd` (`Remind.awayDates`; `Remind.awayRanges` reads it back), which the rules check. Deleted only by an
+Administrator's deletion request, never by the person (it is the record of consent). Loaded: one record for most people, all of them for Administrators,
+Pastors and Roster coordinators (`plan()`).
+
+**The robot's copy of an address** (`remindTo/{person}`: `email`, `mobile`, `name`, `lang`, and the robot's pointer `forTurn`, `forAt`; `Remind.copyFor`,
+`Store.syncRemindCopy`): exactly what People says – the email unless switched off; the mobile only with no email and an agreement. Written (merged, keeping the
+pointer) by the person's own app and by the roster team's app for everyone serving in the next 8 weeks or asked to cover, whenever it differs from what that
+device last wrote (a fingerprint on the device, never the address; wiped at sign-out); and after a change to someone's email, mobile or name. **Nobody reads it
+but the person and the robot.** The robot may: write `forTurn` (a turn id) and `forAt` (server time) and nothing else, for a turn of theirs that is published,
+not past, not cancelled and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
+it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
+
+**What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig/main` (not `leaders`), published
+`assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`
+(mode next, as step 1), `turnReminders`, `smsUse`, and its own messages; opens one `remindTo` at a time as above. Writes `turnReminders`, `smsUse`, the
+pointer on `remindTo`, the chain moves of step 1, and two messages with no words of their own: `cover` to the person a chain now asks (id
+`chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
+exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
+
+**Not in this step.** The robot (step 6: `robot/roster-reminders.js`, its workflow, the BulkSMS and Gmail senders, the words of the emails and SMS, the setup page);
+the screens (step 7: Me page choice, recording an agreement, Settings → Reminders, Church health lines; the words for messages `soon`, `answer`, `unanswered`, and
+the robot's `cover`/`needed` with no body). Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
+
+## Sources
+Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
+7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,
+`js/store.js`, `firestore.rules`, `tests/fake-firebase.js`.

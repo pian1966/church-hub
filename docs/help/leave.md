@@ -3,6 +3,8 @@
 Leave is for church staff (people marked as staff on their record). It works like the old Leave Manager: the same
 allowances, pro-rata for new staff, carry-over rules, public holidays and church closures. Only your working days are
 counted. Approved leave automatically stops you being put on the roster on those days.
+Other people see your leave only as **Away**: Roster coordinators and Pastors who make rosters see just the dates, and a team leader
+who makes their own team's roster sees staff on their own team only as **Away** on those dates – never the kind of leave or why.
 
 ## How do I apply for leave?
 For: Staff
@@ -26,11 +28,20 @@ Also asked: Move my leave. I don't need the day off any more.
 Open **Leave → My leave**. Under **Your upcoming leave**, tap **Change** or **Cancel** next to it (tap Cancel again to
 confirm). Changing leave that's already approved sends it back to the Administrator for approval.
 
+## Who can see my leave?
+For: Staff, Pastors, Administrators
+Also asked: Can other staff see my leave? Is my sick leave private? Who sees everyone's leave?
+
+You always see your own leave. Everyone's leave is seen only by Administrators and the Senior Pastor (the Rector) – and by a
+stand-in approver, only between their dates. Other Pastors and staff see only their own. The people who make rosters (Roster
+coordinators, Children's ministry and Pastors who manage rosters) see on **Rosters → Away dates** only that you are **Away**
+on those days, so you aren't rostered – not that it is leave, nor the kind of leave or the reason.
+
 ## Who is away this week?
-For: Staff
+For: Administrators, the Senior Pastor
 Also asked: Staff calendar. Who's on leave? Wallchart.
 
-Open **Leave → Who's away**. Choose **Wallchart**, **Calendar** or **List**. On the **Wallchart**, point at (or tap) a
+Open **Leave → Who's away** (only Administrators, the Senior Pastor and a stand-in approver have it). Choose **Wallchart**, **Calendar** or **List**. On the **Wallchart**, point at (or tap) a
 coloured day to see the person's name, the kind of leave and the reason they gave, if any. The **List** shows the kind of
 leave to Administrators only.
 
@@ -79,12 +90,12 @@ closures**, **School terms**, and **Cover rules and blocked days** (e.g. *A past
 away to everyone's balances. Public holidays are South Africa's for now.
 
 ## How do I see everyone's balances or print reports?
-For: Administrators
+For: Administrators, the Senior Pastor
 Also asked: Leave report. Payroll. Download balances.
 
 - **Leave → Dashboard**: who's away, what's waiting, leave about to be lost, the weekly "who's away" email, and
   **Payroll: unpaid leave**.
-- **Leave → Team balances**: everyone's balances – **Download team balances**, **Print: all staff summary** or **Print: all
+- **Leave → Team balances** (Administrators and the Senior Pastor): everyone's balances – **Download team balances**, **Print: all staff summary** or **Print: all
   staff in full**. Click a name for that person's leave in detail, with **Print report** and **Download report**.
 
 ## Does leave still go into Elvanto?

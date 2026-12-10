@@ -121,7 +121,8 @@ var SetupKit = (function () {
       "  googleWebClientId: '',\n" +
       '  // For "Ask in your own words" with AI (docs/AI-SEARCH-SETUP.md). Empty = no AI.\n' +
       "  appCheckKey: '',\n" +
-      '  appCheckEnterprise: false\n' +
+      '  appCheckEnterprise: false,\n' +
+      '  appCheckFirestore: false\n' +
       '};\n';
   }
 
@@ -334,7 +335,7 @@ var SetupKit = (function () {
           'Wait two minutes after the last step, then ' + open(c.app(), 'Open Church & Trellis') + '. You should see ' + ui('Sign in') + '.',
           'Click ' + ui('Sign in with Google') + ' and choose ' + (c.adminEmail ? ui(c.adminEmail) : 'the email from “first Administrator”') + ' (or use ' + ui('Email me a link') + ').',
           'Church & Trellis says ' + ui('Set up Church & Trellis') + ': check the church’s name, type your name and click ' + ui('Set up') + '.'
-        ]) + note('Seeing the demo instead? The browser kept the old page – wait a minute and refresh. Seeing “No access yet”? Check the email in the first-Administrator step matches exactly.');
+        ]) + note('Bookmark this page – it is your church’s own Church & Trellis. When you invite people from inside Church & Trellis, the invitation carries this address for you, so there is nothing to copy.') + note('Seeing the demo instead? The browser kept the old page – wait a minute and refresh. Seeing “No access yet”? Check the email in the first-Administrator step matches exactly.');
       } },
 
     { id: 'privacy', chapter: 'first', title: 'Privacy first', mins: 10, mods: ['privacy'],
@@ -351,8 +352,8 @@ var SetupKit = (function () {
       why: 'Church & Trellis speaks your church’s language – Rector or Pastor, Parishioner or Member.',
       body: function (c) {
         return ol([
-          open(c.app('settings/general'), 'Name and country') + ' – check the church’s name and country.',
-          open(c.app('settings/colours'), 'Themes') + ' – choose the church’s colour and page pictures (each person can then choose their own under ' + ui('Me → Themes') + ').',
+          open(c.app('settings/general'), 'Name, country and where the church is') + ' – check the church’s name and country, then give the spot where it meets as latitude and longitude (Church & Trellis checks it with OpenStreetMap, so even a church with no street address can be found by the churches that pray for it).',
+          open(c.app('settings/colours'), 'Appearance') + ' – choose the church’s colour and page pictures (each person can then choose their own under ' + ui('Me → Appearance') + ').',
           open(c.app('settings/terminology'), 'Church words') + ' – choose your kind of church, then change any word.'
         ]);
       } },
@@ -398,8 +399,8 @@ var SetupKit = (function () {
     { id: 'extras', title: 'Extras' }, { id: 'care', title: 'Keep it up to date' }
   ];
   var GROW = [
-    { id: 'elvanto', group: 'people', title: 'Bring people across from Elvanto', mods: ['import'], since: '0.1',
-      what: 'Moving from Elvanto? Bring everyone across, with households, groups and serving, in one go.',
+    { id: 'elvanto', group: 'people', title: 'Bring people across from your old system', mods: ['import'], since: '0.1',
+      what: 'Moving from another church management system? Bring everyone across, with households, groups and serving, in one go.',
       how: function (c) { return ol([open(c.app('import'), 'Open Import') + ' and follow the steps on the screen.']); } },
     { id: 'people', group: 'people', title: 'Add the church’s people and households', mods: ['people'], since: '0.1',
       what: 'Everyone in one place: households, children with their guardians, birthdays and anniversaries.',
@@ -449,16 +450,50 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Events') + '.',
         open(c.app('events'), 'Open Events') + ' → ' + ui('More') + ' → ' + ui('Event organisers…') + ' – the pastors, the Administrators and the church secretary put events up until you choose others.',
         'Reminders in Messages need nothing more. For reminders by email too, follow ' + open(DOCS + 'EVENT-EMAILS.md', 'Event reminders by email') + ' (about 15 minutes, once).']); } },
+    { id: 'reading', group: 'talk', title: 'Bible reading plan', mods: ['reading'], since: '0.126',
+      what: 'M’Cheyne’s Bible reading plan: each day it shows where to read in your own Bible, people tick each reading, and see how the year is going. Only they see their ticks.',
+      how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Bible reading') + '.', 'Nothing more to set up – each person starts the plan themselves.']); } },
+    { id: 'prayer', group: 'talk', title: 'Pray for the nations', mods: ['prayer'], since: '0.121',
+      what: 'A page where people pray each day for a different country, shown by Operation World’s own website. It loads only when a person taps Show today’s prayer.',
+      how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Pray for the nations') + '.',
+        'Nothing more to set up. Before you offer it to other churches, check that Operation World is happy for it to be shown inside an app.']); } },
     { id: 'sheets', group: 'talk', title: 'Sign-up sheets and visitor cards from a photo', mods: ['events', 'people'], since: '0.106',
       what: 'Take a photo of a paper sign-up sheet (Events) or of visitor cards (People → From a photo): Church & Trellis reads the handwriting, finds each name in People, and someone checks every name before it is added – with guests for each person. On Android, Choose a photo also opens Google Photos. Names can also be typed or said with the microphone.',
       how: function () { return ol(['Reading photos uses the same AI as Ask in your own words: ' + open(DOCS + 'AI-SEARCH-SETUP.md', 'follow the AI setup guide') + ' if you haven’t, then switch AI on in Settings → Apps.',
         'Tell your privacy notice that photos of sign-up sheets and visitor cards are read by Google’s Gemini (and not kept). Without AI, people can still type or say the names.']); } },
+    { id: 'service-dates', group: 'serving', title: 'Choose who sets service dates', mods: ['rosters'], since: '0.142',
+      what: 'Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates. Administrators, Roster coordinators and Pastors can do this already; add the church secretary if she is not one of them.',
+      how: function (c) { return ol([open(c.app('settings/services'), 'Open Settings → Church Services') + ' and, under ' + ui('Who hears about roster replies') + ', add the church secretary. Everyone added there can also set service dates and hears when a volunteer can’t serve.',
+        open(c.app('rosters/dates'), 'Open Rosters → Service dates') + ' to add the coming weeks.']); } },
+    { id: 'roster-drafts', group: 'serving', title: 'Draft rosters and team leaders', mods: ['rosters'], since: '0.139',
+      what: 'Make next month’s roster as a draft that nobody sees or hears about until you check it and publish. Each team can be rostered by its own leaders, who see only their team’s roles (and other days away as “Away”, never why). After publishing, changes wait for you to choose Send updates or Keep quiet.',
+      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + ' → ' + ui('More') + ' → ' + ui('Roster settings…') + ', and an Administrator taps ' + ui('Prepare existing rosters') + ' once. Nothing changes for anyone, and nobody is told.',
+        open(c.app('rosters/teams'), 'Open Rosters → Teams') + ' and, for a team whose leaders should roster it, choose ' + ui('Team leaders') + ' under ' + ui('Who rosters this team?') + ' and ' + ui('Add a leader') + '.',
+        'Decide whether ' + ui('Allow leaders to edit after publishing') + ' should be on (in ' + ui('Roster settings…') + ').']); } },
+    { id: 'team-decline', group: 'serving', title: 'What happens when someone can’t make it', mods: ['rosters'], since: '0.144',
+      what: 'Each team chooses what happens when someone on it can’t make a turn: tell their leader, ask the next free person one at a time, or ask the whole team. Roster coordinators, Administrators, Pastors and a team’s own leaders can change it. “Ask the next free person” works only when Messages is switched on.',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → Teams') + ' and open the team.',
+        'Under ' + ui('When someone can’t make it') + ', choose ' + ui('Tell my leader') + ', ' + ui('Ask the next free person') + ' or ' + ui('Ask the whole team') + '.']); } },
+    { id: 'roster-rhythm', group: 'serving', title: 'How often rosters are made, and asking teams for days away', mods: ['rosters'], since: '0.145',
+      what: 'Choose whether rosters are made every month or every quarter, the day each one is due, and how many days before to remind leaders. Team leaders and the roster team then see a card on Home to ask their team for dates they are away.',
+      how: function (c) { return ol([open(c.app('rosters'), 'Open Rosters') + ' → ☰ → ' + ui('Roster settings…') + ' and choose ' + ui('Every month') + ' or ' + ui('Every quarter') + '.', 'Check the due day and the reminder days, then tap ' + ui('Save') + '.']); } },
+    { id: 'serve', group: 'serving', title: 'Serve: people offer to join a team', mods: ['serve'], since: '0.140',
+      what: 'Everyone gets a Serve page with a card for each role. They ask to join, and the team’s leader or the roster coordinator says yes or not now – or, for roles you open to all, they are on the team at once. Someone new gets a welcome with three things to do.',
+      how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → Teams') + ' and, in the ⋯ beside a position, choose ' + ui('How people join…') + '.',
+        'Pick ' + ui('Anyone can join') + ' for roles that need no check, and tick ' + ui('Needs a child-protection check first') + ' for roles with children.',
+        'Add a tooltip to each position (the same ⋯ menu): it is the description people read on ' + ui('Serve') + '.']); } },
     { id: 'leave', group: 'office', title: 'Staff leave', mods: ['leave'], since: '0.1',
       what: 'Staff ask for leave, it is approved in one tap, and rosters know who is away.',
       how: function (c) { return ol([open(c.app('leave'), 'Open Leave') + ' and check the leave rules.', 'Coming from Leave Manager? ' + open(c.app('import/leave'), 'Import its records') + '.']); } },
+    { id: 'petty', group: 'office', title: 'Petty cash', mods: ['petty'], since: '0.132',
+      what: 'Cash wallets for small spends: staff record each spend with a photo of the slip, the Keeper approves it (a second approver over the level you choose), tops the wallet up and pays people back. Spends from a wallet that people paid for themselves leave the wallet only when the Keeper pays them back. Each month the Keeper counts the cash and closes the month, an Administrator approves any difference, and a second person confirms the count. Cash moved between wallets is approved by someone else, and you can allow or refuse own-spend approval wallet by wallet. Reports for any financial year, quarter, month or dates can be printed or downloaded. With Messages switched on, the Keeper is told when a spend is waiting, a second approver when one is needed, and each person when their spend is approved, sent back or paid back.',
+      how: function (c) { return ol([open(c.app('settings/apps'), 'Open Settings → Apps') + ' and switch on ' + ui('Petty cash') + '.',
+        open(c.app('petty'), 'Open Petty cash') + ' → ' + ui('More') + ' → ' + ui('Petty cash settings…') + ' – choose the Keeper (the church secretary until you do), the amount over which a second approver is needed, and whether people may approve their own spends (off to begin with) – for the whole church, and below it wallet by wallet if one wallet should differ. An Administrator can also choose the month the financial year starts in there (May until you do).',
+        ui('More') + ' → ' + ui('Wallets…') + ' → ' + ui('Make a wallet') + ' – name it, choose who may spend from it, and its usual amount; then ' + ui('Top up') + ' to put the first cash in.',
+        'Once a month has ended, the Keeper opens ' + open(c.app('petty/month'), 'Petty cash → Month end') + ' to count the cash and close the month; an Administrator or Council member who did not close it confirms it there.']); } },
     { id: 'library', group: 'records', title: 'The church library', mods: ['library'], since: '0.1',
-      what: 'Books acquired, lent and returned, with gentle reminders.',
-      how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' and add the books (or choose librarians to do it).']); } },
+      what: 'Books acquired, lent and returned, with gentle reminders – and ratings and reviews from members.',
+      how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' and add the books (or choose librarians to do it). With AI switched on, short book summaries can be written for you.']); } },
     { id: 'archive', group: 'records', title: 'Archives', mods: ['archive'], since: '0.1',
       what: 'Minutes, building plans, contracts and appraisals, each seen only by the right people.',
       how: function (c) { return ol([open(c.app('library'), 'Open Library') + ' → ' + ui('Archives') + '.']); } },
@@ -478,7 +513,7 @@ var SetupKit = (function () {
       what: 'Send people their invitation by email or WhatsApp – one person, a Care Group, a Midweek Group, a serving team or everyone. It gives them access, and its link shows them how to get the app on their phone. People → Invitations shows who hasn’t started yet, with Remind.',
       how: function (c) { return ol([open(c.app('people/search'), 'Open Advanced search') + ', find the people (for example Care Group is …) and choose ' + ui('Invite everyone found to Church & Trellis') + '. For one person, open their page → ' + ui('Invite to Church & Trellis') + '.', 'Send the email, or tap ' + ui('WhatsApp') + ' for each person. People with no email address get a sign-in code instead.', 'A week later, ' + open(c.app('people/welcome'), 'open Invitations') + ' and remind anyone who hasn’t started.']); } },
     { id: 'celebrate', group: 'people', title: 'Birthdays and wedding anniversaries', mods: ['people'], since: '0.114',
-      what: 'A little celebration on the day: a card on the person’s own Home and Me page, and 🎂 or 💍 beside their name where the church already shows that date. Pastors, carers and Midweek Group leaders see Birthdays this week on Home. Only the day is shared, never the year or age, and only for people who agreed to the church directory. Anyone can switch it off under Me → My details.',
+      what: 'A little celebration on the day: a card on the person’s own Home and Me page, and 🎂 or 💍 beside their name where the church already shows that date. Pastors, carers and Midweek Group leaders see Birthdays this week on Home. Only the day is shared, never the year or age, and only for people who agreed to the church directory. Anyone who would rather be left out changes their Church directory choice under Me → Consent.',
       how: function (c) { return ol(['Nothing to switch on. It works once people’s birthdays, marital status and wedding anniversaries are filled in – ' + open(c.app('people'), 'open People') + ' and add what is missing (Church & Trellis never celebrates an anniversary for someone who is widowed, divorced or separated).',
         'Ask people to check their ' + ui('Church directory') + ' choice under ' + ui('Me → Consent') + ': only those who agreed appear in the church directory.']); } },
     { id: 'help', group: 'extras', title: 'Help: questions and answers for everyone', mods: ['help'], since: '0.111',
@@ -489,6 +524,11 @@ var SetupKit = (function () {
     { id: 'share', group: 'extras', title: 'Tell the church', mods: [], since: '0.1',
       what: 'Share the church’s address; people can add it to their phone’s home screen like an app.',
       how: function (c) { return (c.site ? '<p>' + copy(c.site) + '</p>' : '') + '<div class="qr" data-qr="' + esc(c.site || '') + '"></div>'; } },
+    { id: 'location', group: 'extras', title: 'Where your church is (every church gives it)', mods: [], since: '0.122',
+      what: 'Every church gives the spot where it meets as two numbers (latitude and longitude), checked with OpenStreetMap, so that other churches can pray for it knowing its place – even a small rural church with no street address. A church that could be in danger if found may keep its location from other churches, but says why, and is asked again every 90 days.',
+      how: function (c) { return ol([open(c.app('settings/general'), 'Open Settings → General') + ' and find ' + ui('Where your church is') + '.',
+        'Copy the latitude and longitude from Google Maps or Apple Maps (the little “i” shows how) and tap ' + ui('Check and save') + '.',
+        'Only if being found could put people in danger: switch on ' + ui('Keep our location from other churches') + ' and say why.']); } },
     { id: 'coffee', group: 'extras', title: 'A coffee a month (or a prayer)', mods: ['support'], since: '0.98',
       what: 'Church & Trellis costs one cup of coffee a month for your whole church, at a suggested local price – paid through PayFast by card, Instant EFT or SnapScan – or nothing, if your church promises to pray each month for another church. A hard month? A church that gives monthly can take a payment holiday whenever it needs one, no questions asked.',
       how: function (c) { return ol([open(c.app('support'), 'Open Support Church & Trellis') + ' and choose what suits your church.']); } },
@@ -513,8 +553,9 @@ var SetupKit = (function () {
   ];
   /** App parts with nothing for an Administrator to set up (and why) – the test accepts these. */
   var NOT_SETUP = {
+    usage: 'Nothing to set up – the Usage page fills in by itself as people open the app (Administrators and Pastors).',
     me: 'Each member’s own page – covered by Church Partners.',
-    import: 'Covered by Bring people across from Elvanto.'
+    import: 'Covered by Bring people across from your old system.'
   };
   /** Not in Church & Trellis yet – shown so the church knows what is coming. Move an item to GROW when it is built. */
   var COMING = [

@@ -13,11 +13,11 @@ const IMG = p => path.join(__dirname, 'img', p);
 const THEME = {
   name: 'Church & Trellis',
   headFontFace: 'Inter', bodyFontFace: 'Inter',
-  colors: { dk1: '1D1B19', lt1: 'FFFFFF', dk2: '231E1A', lt2: 'F6F4F1', accent1: 'E8590C', accent2: 'B8430A', accent3: '1F6B3A', accent4: '4A8AD4', accent5: 'F59E0B', accent6: '6D5BD0', hlink: 'B8430A', folHlink: '9A3F06' }
+  colors: { dk1: '1D1B19', lt1: 'FFFFFF', dk2: '14302B', lt2: 'F6F4F1', accent1: '24584D', accent2: '1B463D', accent3: '1F6B3A', accent4: '4A8AD4', accent5: 'F59E0B', accent6: '6D5BD0', hlink: '1B463D', folHlink: '14302B' }
 };
-/** The name as rich text: Church & Trellis with its "&" in the brand orange. */
-const NAME = () => [{ text: 'Church ' }, { text: '&', options: { color: 'E8590C' } }, { text: ' Trellis' }];
-const HEX = { ink: '1D1B19', dark: '231E1A', warm: 'F6F4F1', orange: 'E8590C', orangeDk: 'B8430A', soft: 'FFE8D9', muted: '645B53', line: 'E7E1DA', white: 'FFFFFF', night2: '3A322C', nightInk: 'E9E2DB', nightMuted: 'B7ADA4', green: '1F6B3A' };
+/** The name as rich text: Church & Trellis with its "&" in the brand orange (the one touch of orange on green). */
+const NAME = () => [{ text: 'Church ' }, { text: '&', options: { color: 'E0701F' } }, { text: ' Trellis' }];
+const HEX = { ink: '1D1B19', dark: '14302B', warm: 'F6F4F1', orange: '24584D', orangeDk: '1B463D', soft: 'E1EEE9', muted: '645B53', line: 'E7E1DA', white: 'FFFFFF', night2: '1F433C', nightInk: 'E9F0EC', nightMuted: 'B5C6C1', green: '1F6B3A', glow: 'F08A3C' };
 
 async function icon(Comp, color, px = 256) {
   const svg = ReactDOMServer.renderToStaticMarkup(React.createElement(Comp, { color: '#' + color, size: px, strokeWidth: 1.75 }));
@@ -28,7 +28,7 @@ async function icon(Comp, color, px = 256) {
 (async () => {
   const pres = new pptxgen();
   pres.layout = 'LAYOUT_WIDE';   // 13.333 x 7.5 in
-  pres.title = 'Church & Trellis – every church, however small, deserves great church software';
+  pres.title = 'Church & Trellis – every church, however big or small, deserves great church software';
   pres.author = 'Church & Trellis';
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
   const C = pres.SchemeColor;
@@ -80,7 +80,7 @@ async function icon(Comp, color, px = 256) {
     s.addShape(pres.shapes.OVAL, { x, y, w: d, h: d, fill: { color: bg || HEX.soft }, line: { color: bg || HEX.soft } });
     s.addImage({ data: await icon(Comp, fg || HEX.orangeDk), x: x + d * 0.24, y: y + d * 0.24, w: d * 0.52, h: d * 0.52 });
   }
-  // The Church & Trellis mark: an orange rounded square with a thin white cross
+  // The Church & Trellis mark: a green rounded square with a thin white cross (the 'orange' names below now hold the Trellis green)
   function mark(s, x, y, d) {
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: d, h: d, rectRadius: d * 0.22, fill: { color: HEX.orange }, line: { color: HEX.orange }, objectName: 'Church & Trellis mark' });
     // the app's mark (M12 3v18 M6 9h12, stroke 2, on a 24 grid drawn half the tile wide)
@@ -95,10 +95,10 @@ async function icon(Comp, color, px = 256) {
   let s = pres.addSlide({ masterName: 'Dark', sectionTitle: 'Opening' });
   mark(s, 0.8, 1.1, 0.95);
   s.addText(NAME(), { placeholder: 'title' });
-  s.addText('Every church, however small, deserves great church software.', { placeholder: 'body' });
+  s.addText('Every church, however big or small, deserves great church software.', { placeholder: 'body' });
   T(s, 'Made for every church, in every nation, in (nearly) every language', { x: 0.8, y: 5.9, w: 7, h: 0.5, fontSize: 14, color: HEX.nightMuted });
   phone(s, 'm-home.jpg', 9.35, 0.75, 6.0, 'Church & Trellis Home on a phone');
-  s.addNotes('Welcome. Church & Trellis is church management software built by a church, for every church – however small, wherever it is, whatever it can afford. In the next few minutes: what a church management system is, why your church needs one, why we built our own, and what it can do for you.');
+  s.addNotes('Welcome. Church & Trellis is church management software built by a church, for every church – however big or small, wherever it is, whatever it can afford. In the next few minutes: what a church management system is, why your church needs one, why we built our own, and what it can do for you.');
 
   // ========== 2. What is a church management system? ==========
   pres.addSection({ title: 'What and why' });
@@ -163,7 +163,7 @@ async function icon(Comp, color, px = 256) {
       T(s, rows[i][2], { x: 1.75, y: y + 0.52, w: 5.6, h: 0.9, fontSize: 16, color: HEX.muted });
     }
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.85, y: 1.6, w: 4.85, h: 4.6, rectRadius: 0.2, fill: { color: HEX.dark }, line: { color: HEX.dark } });
-    T(s, '“', { x: 8.25, y: 1.75, w: 1, h: 1, fontSize: 80, bold: true, color: HEX.orange });
+    T(s, '“', { x: 8.25, y: 1.75, w: 1, h: 1, fontSize: 80, bold: true, color: HEX.glow });
     T(s, 'Why should a poor church pay more – or get less?', { x: 8.25, y: 2.75, w: 4.1, h: 2.0, fontSize: 30, bold: true, color: HEX.white });
     T(s, 'Church & Trellis competes with the best church software in the world – at a price every church can afford.', { x: 8.25, y: 4.75, w: 4.1, h: 1.2, fontSize: 15, color: HEX.nightInk });
   }
@@ -172,7 +172,7 @@ async function icon(Comp, color, px = 256) {
   // ========== 5. Who it's for ==========
   s = content('Our story', 'Who it’s for: every church', true);
   {
-    const stats = [['Any size', 'From forty people in a village hall to suburban and city churches with multiple services and teams of volunteers'], ['20+', 'languages – and each person chooses their own'], ['Offline', 'still opens with no signal, and updates use very little data']];
+    const stats = [['Any size', 'From forty people in a village hall to suburban and city churches with multiple services and teams of volunteers'], ['20+', 'languages – and each person chooses their own'], ['Offline', 'keeps working with no signal, and updates use very little data']];
     for (let i = 0; i < 3; i++) {
       const x = 0.6 + i * 4.1;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 3.85, h: 3.0, rectRadius: 0.16, fill: { color: HEX.white }, line: { color: HEX.line, width: 0.75 } });
@@ -181,10 +181,11 @@ async function icon(Comp, color, px = 256) {
     }
     T(s, [
       { text: 'Anglican, Catholic, Methodist, Presbyterian, Baptist, Pentecostal, Lutheran', options: { bold: true, breakLine: true } },
-      { text: 'Church & Trellis speaks your tradition: Rector or Senior Pastor, Parishioner or Member, Home group or Cell group – and you can rename any word.' }
-    ], { x: 0.6, y: 5.0, w: 12.1, h: 1.4, fontSize: 17, color: HEX.ink, paraSpaceAfter: 6 });
+      { text: 'Church & Trellis speaks your tradition: Rector or Senior Pastor, Parishioner or Member, Home group or Cell group – and you can rename any word.', options: { breakLine: true } },
+      { text: 'Using it also helps put great software into the hands of pastors and missionaries in churches with few resources, and links churches across the world in prayer.', options: { italic: true, color: HEX.orangeDk } }
+    ], { x: 0.6, y: 4.85, w: 12.1, h: 1.95, fontSize: 17, color: HEX.ink, paraSpaceAfter: 6 });
   }
-  s.addNotes('Who is it for? Every church. The same Church & Trellis runs a congregation of forty in a rural village and suburban and city churches with several services and teams of volunteers. More than twenty languages, and each person picks their own. It works with a weak signal, and it uses very little data. And it speaks your tradition’s words.');
+  s.addNotes('Who is it for? Every church. The same Church & Trellis runs a congregation of forty in a rural village and suburban and city churches with several services and teams of volunteers. More than twenty languages, and each person picks their own. It works with a weak signal, and it uses very little data. And it speaks your tradition’s words. And there is a bigger reason to choose it: every church that uses Church & Trellis helps provide excellent software to churches that could never afford anything like it on their own – a practical tool for a pastor or missionary working with few resources, to do the work more effectively. And it is more than a church management system: it links churches around the world, so yours is prayed for and you pray for others.');
 
   // ========== 6. Everything in one place ==========
   pres.addSection({ title: 'What it does' });
@@ -205,7 +206,7 @@ async function icon(Comp, color, px = 256) {
   shot(s, 'd-apps-c.jpg', 0.68, 1.58, 6.2, 6.2 * 1800 / 2416, 'Settings, Apps: switching parts on and off');
   T(s, 'Start with People and Rosters. Switch on the rest when your church is ready – one switch each in Settings.', { x: 7.4, y: 1.6, w: 5.3, h: 1.5, fontSize: 20, bold: true });
   {
-    const parts = ['People', 'Rosters', 'Groups', 'Messages', 'Staff leave', 'Library', 'Archives', 'Leadership', 'Events', 'Community board', 'Marketplace', 'Privacy', 'Ask in your own words'];
+    const parts = ['People', 'Rosters', 'Groups', 'Messages', 'Staff leave', 'Library', 'Archives', 'Leadership', 'Events', 'Community board', 'Marketplace', 'Petty cash', 'Privacy', 'Ask in your own words'];
     let x = 7.4, y = 3.35;
     for (const p of parts) {
       const w = 0.35 + p.length * 0.105;
@@ -216,7 +217,7 @@ async function icon(Comp, color, px = 256) {
     }
     T(s, 'What you don’t use stays out of the way – a small church sees a small, simple app.', { x: 7.4, y: y + 0.85, w: 5.3, h: 0.9, fontSize: 16, color: HEX.muted });
   }
-  s.addNotes('Church & Trellis is built in parts. A small church might use only People and Rosters. Switch on Groups, Messages, staff Leave, the Library or Archives when you are ready – one switch each in Settings. New: Events – people tap I’ll be there and are reminded 3 days and 1 day before, in Messages and by email if they like. And a Community board, like a corkboard of sticky notes where people ask for or offer help, and a Marketplace to buy, sell and give away within the church – a keeper checks everything before anyone sees it. What you don’t use disappears from the menus.');
+  s.addNotes('Church & Trellis is built in parts. A small church might use only People and Rosters. Switch on Groups, Messages, staff Leave, the Library or Archives when you are ready – one switch each in Settings. New: Events – people tap I’ll be there and are reminded 3 days and 1 day before, in Messages and by email if they like. And a Community board, like a corkboard of sticky notes where people ask for or offer help, and a Marketplace to buy, sell and give away within the church – a keeper checks everything before anyone sees it. And Petty cash: cash wallets for small spends, each spend with a photo of its slip, approved by the Keeper (and a second person when it is a larger amount) – Messages tells the Keeper when a spend is waiting and the person when it is approved or paid back; cash moved between wallets is approved by someone else too, and the Keeper counts the cash and closes each month. What you don’t use disappears from the menus.');
 
   // ========== 8. The essential modules ==========
   s = content('What it does', 'The essential parts');
@@ -254,7 +255,7 @@ async function icon(Comp, color, px = 256) {
     { text: 'Duplicates spotted as you type', options: { bold: true, breakLine: true } },
     { text: 'And name badges printed on your own labels', options: { color: HEX.muted } }
   ], { x: 0.6, y: 1.6, w: 4.2, h: 4.6, fontSize: 18 });
-  s.addNotes('People: households kept together, consent recorded for each person, duplicates spotted as you type, and name badges printed on your own labels. Looking for someone? Tap the microphone and say their name – names that sound like it come up too. And a paper sign-up sheet or a pile of visitor cards? Take a photo: Church & Trellis reads the names, finds them, and you check each one before anyone is added. Pastoral notes stay with the pastors, children’s medical notes with the children’s ministry. To get everyone started, invite people by email or WhatsApp – one person, or a whole Care Group or serving team – and see who hasn’t begun yet. And a small celebration: on someone’s birthday or wedding anniversary a little cake or ring symbol shows beside their name, the day only – never the year or age – and only for people who agreed, and each person can switch it off.');
+  s.addNotes('People: households kept together – a couple shares one home address, so when one changes it the other is offered the same, and any couple whose addresses differ is listed with just the differing part in bold – consent recorded for each person, duplicates spotted as you type, and name badges printed on your own labels. Administrators also get Church health tests on Home – a short list of what is worth a look, such as people who cannot be reached or groups without a leader. Made a mistake? Tap Undo straight after it – and Version history on a person’s page puts back an earlier version, much like Google Docs. Looking for someone? Tap the microphone and say their name – names that sound like it come up too. And a paper sign-up sheet or a pile of visitor cards? Take a photo: Church & Trellis reads the names, finds them, and you check each one before anyone is added. Pastoral notes stay with the pastors, children’s medical notes with the children’s ministry. To get everyone started, invite people by email or WhatsApp – one person, or a whole Care Group or serving team – and see who hasn’t begun yet. And a small celebration: on someone’s birthday or wedding anniversary a little cake or ring symbol shows beside their name, the day only – never the year or age – and only for people who agreed to the church directory. Administrators and Pastors also have a Usage page: how many people are on the app, who is on right now, which Church Partners have not started yet, and which parts are used most – counts only, with names shown just to those who care for the church.');
 
   // ========== 10. Ask in your own words (clip) ==========
   s = content('What it does', 'Ask in your own words');
@@ -272,10 +273,10 @@ async function icon(Comp, color, px = 256) {
     { text: 'Families and friends serve together', options: { bullet: true, breakLine: true } },
     { text: 'Ask who’s away before each term – days away and leave are skipped', options: { bullet: true, breakLine: true } },
     { text: 'Communion roles only on communion Sundays', options: { bullet: true, breakLine: true } },
-    { text: 'Change a name in one tap – they’re told', options: { bullet: true, breakLine: true } },
+    { text: 'Draft the month first – nobody hears until you publish', options: { bullet: true, breakLine: true } },
     { text: 'Print or download it – cancelled services stay marked', options: { bullet: true } }
   ], { x: 0.6, y: 1.6, w: 3.2, h: 4.8, fontSize: 16, paraSpaceAfter: 10 });
-  s.addNotes('[Clip plays] Fill the gaps for me. Church & Trellis suggests who serves where, shares the turns fairly, keeps families together, skips people who are away (before planning a term, one tap asks every volunteer whether they’ll be away), and only asks for communion roles when there is communion. Keep the suggestions, and everyone is asked in Messages. For the noticeboard, anyone can print or download the roster as a PDF – a month up to a year, portrait or landscape, every Sunday across the top in each service’s colours, and a Sunday with no service – or a cancelled one – stays as a narrow column that says so instead of disappearing.');
+  s.addNotes('[Clip plays] Fill the gaps for me. Church & Trellis suggests who serves where, shares the turns fairly, keeps families together, skips people who are away (when a roster is due, a team leader taps Ask my team on Home and the team is asked whether they’ll be away), and only asks for communion roles when there is communion. Keep the suggestions, and they stay a draft – nobody sees them or is asked – until you check the month and publish it; each person then gets one message. A team can also be rostered by its own leaders, who see only their own team. For the noticeboard, anyone can print or download the roster as a PDF – a month up to a year, portrait or landscape, every Sunday across the top in each service’s colours, and a Sunday with no service – or a cancelled one – stays as a narrow column that says so instead of disappearing.');
 
   // ========== 12. Volunteers reply (clip) ==========
   s = content('What it does', 'Volunteers reply from their phone');
@@ -286,11 +287,11 @@ async function icon(Comp, color, px = 256) {
     T(s, [
       { text: 'Requests arrive in Messages', options: { bullet: true, breakLine: true } },
       { text: 'Accept or say you can’t make it – one tap', options: { bullet: true, breakLine: true } },
-      { text: 'Can’t make it? Ask someone free that day to take your place', options: { bullet: true, breakLine: true } },
+      { text: 'Can’t make it? Your team can ask the next free person to take your place', options: { bullet: true, breakLine: true } },
       { text: 'See who’s serving with you that Sunday', options: { bullet: true } }
     ], { x: 0.6, y: 2.5, w: 4.8, h: 3.5, fontSize: 17, color: HEX.ink, paraSpaceAfter: 12 });
   }
-  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept. If they can’t make it, they can ask someone on the same team who is free that day to take their place – that person says yes with one tap and the turn is theirs – and the roster team hears about it at once. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied.');
+  s.addNotes('[Clip plays] The volunteer sees the request in Messages and taps Accept – it also waits at the top of their own Me page, with one tap to say yes to the whole month. If they can’t make it, the team’s own setting decides what happens: tell their leader, ask the next free person one at a time (each has 24 hours to answer, or 6 hours when the turn is within 3 days, and the roster team can stop it), or ask the whole team (the first yes takes the turn). Under the turn, the roster team sees who has been asked so far. Under each turn they can see who else is serving at that service – names and jobs only – and coordinators can send a gentle reminder to anyone who hasn’t replied. And anyone who would like to help opens Serve, sees each role and who leads it, and offers to join.');
 
   // ========== 13. Members help themselves ==========
   s = content('What it does', 'Members help themselves', true);
@@ -302,14 +303,14 @@ async function icon(Comp, color, px = 256) {
       T(s, labels[i][1], { x: x - 0.4, y: 1.5 + h + 0.25, w: h * 390 / 844 + 0.8, h: 0.45, fontSize: 17, bold: true, align: 'center' });
     }
   }
-  s.addNotes('Members look after their own details, privacy choices, days away and serving – here in isiZulu, and in dark mode in the evening. There is also a Help page: they type or say a question about using Church & Trellis and get an answer written for them, in their own language, from the church’s help pages. Fewer requests for the church office, and records that stay up to date. Each person can also choose their own colour and page pictures, and on their own birthday or anniversary Home greets them with a warm card – or they can turn that off.');
+  s.addNotes('Members look after their own details, privacy choices, days away and serving – here in isiZulu, and in dark mode in the evening. There is also a Help page: they type or say a question about using Church & Trellis and get an answer written for them, in their own language, from the church’s help pages. Fewer requests for the church office, and records that stay up to date. Each person can also choose their own colour and page pictures, and on their own birthday or anniversary Home greets them with a warm card – or they can turn that off. And there is a Bible reading plan – M’Cheyne’s – that shows where to read each day in their own Bible, with a tick for each reading and a picture of how the year is going. Only they can see it.');
 
   // ========== 14. Privacy ==========
   pres.addSection({ title: 'Trust' });
   s = content('Trust', 'Safe, private and yours');
   shot(s, 'd-privacy.jpg', 6.0, 1.55, 6.7, 6.7 * 900 / 1440, 'Privacy tools');
   {
-    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuWifiOff, 'Works offline', 'Still opens with no signal; easy on data']];
+    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuWifiOff, 'Works offline', 'Changes wait and send later; easy on data']];
     for (let i = 0; i < rows.length; i++) {
       const y = 1.6 + i * 1.2;
       await badge(s, rows[i][0], 0.6, y, 0.75);
@@ -321,11 +322,11 @@ async function icon(Comp, color, px = 256) {
 
   // ========== 15. Price (dark, impact) ==========
   s = pres.addSlide({ masterName: 'Dark', sectionTitle: 'Trust' });
-  await badge(s, Lu.LuCoffee, 0.8, 0.8, 1.0, HEX.night2, HEX.orange);
+  await badge(s, Lu.LuCoffee, 0.8, 0.8, 1.0, HEX.night2, HEX.glow);
   T(s, 'The price of one cup of coffee a month', { x: 0.8, y: 2.0, w: 7.4, h: 1.6, fontSize: 40, bold: true, color: HEX.white });
   T(s, 'For your whole church – not per person. A suggested price, in your own money: whatever a cup costs where you live.', { x: 0.8, y: 3.7, w: 7.2, h: 1.2, fontSize: 18, color: HEX.nightInk });
   {
-    const cards = [['Every feature, for everyone', 'No paid tiers. No charge per member, group or language.'], ['A hard month?', 'Take a payment holiday. Nothing is ever locked or deleted.'], ['Can’t pay at all?', 'Pray for another church instead. Every week, Home shows one to pray for.']];
+    const cards = [['Every feature, for everyone', 'No paid tiers or add-ons. No charge per member, group or language.'], ['A hard month?', 'Take a payment holiday. Nothing is ever locked or deleted.'], ['Can’t pay at all?', 'Pray for another church instead. Every week, Home shows one to pray for.']];
     for (let i = 0; i < 3; i++) {
       const y = 1.0 + i * 1.95;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 8.75, y, w: 3.95, h: 1.7, rectRadius: 0.14, fill: { color: HEX.night2 }, line: { color: HEX.night2 } });
@@ -333,8 +334,8 @@ async function icon(Comp, color, px = 256) {
       T(s, cards[i][1], { x: 9.05, y: y + 0.72, w: 3.4, h: 0.85, fontSize: 14, color: HEX.nightInk });
     }
   }
-  T(s, 'A low price doesn’t mean less: every church gets all of Church & Trellis.', { x: 0.8, y: 5.6, w: 7.2, h: 0.8, fontSize: 16, italic: true, color: HEX.orange });
-  s.addNotes('And the price: one cup of coffee a month, for your whole church – not per person – at whatever a cup costs where you live. It is a suggested price; choose what is honest for your church. Every church gets every feature. A hard month? A church that gives monthly can take a payment holiday – a free month, no questions asked – whenever it needs one. Paying is through PayFast: card, Instant EFT or SnapScan. A church that can’t pay at all can pledge to pray for another church each month instead. No church is turned away. And every church is in the prayer circle: each church shares a prayer card – a photo and two things to pray for – and looks at it once a month, and every week Home shows everyone another church to pray for. So Church & Trellis doesn’t only run your church: it makes sure your church is prayed for.');
+  T(s, 'Not free to build, but cheap for you: every church gets all of Church & Trellis. Pay or pray.', { x: 0.8, y: 5.6, w: 7.2, h: 0.8, fontSize: 16, italic: true, color: HEX.glow });
+  s.addNotes('And the price: one cup of coffee a month, for your whole church – not per person – at whatever a cup costs where you live. It is a suggested price; choose what is honest for your church. Every church gets every feature. A hard month? A church that gives monthly can take a payment holiday – a free month, no questions asked – whenever it needs one. Paying is through PayFast: card, Instant EFT or SnapScan. A church that can’t pay at all can pledge to pray for another church each month instead. No church is turned away. And every church is in the prayer circle: each church shares a prayer card – a photo and two things to pray for – and looks at it once a month, and every week Home shows everyone another church to pray for. So Church & Trellis doesn’t only run your church: it makes sure your church is prayed for. If someone asks why it isn’t free: it isn’t free to build or to run. There is hardware, the AI tools used to build it, website and database hosting, and the Apple and Google app stores, which all charge the developer every month. So it is not cheap for us, but it is cheap for you – and it is the whole of Church & Trellis, with no add-ons. The one exception would be a future feature that carries someone else’s licence fee, such as royalties for music; if that ever happens, we will say so and it will be your choice. Paying even a small amount is a partnership rather than charity: it keeps us independent of advertisers, it keeps Church & Trellis going, and it helps keep it open to churches that cannot pay. Pay or pray.');
 
   // ========== 16. Moving from another system ==========
   s = content('Trust', 'Moving from another system?', true);
@@ -351,7 +352,7 @@ async function icon(Comp, color, px = 256) {
     }
     T(s, 'A step-by-step setup guide takes a church from nothing to its first sign-in – about an hour, no technical knowledge needed.', { x: 0.6, y: 5.85, w: 12.1, h: 0.8, fontSize: 16, color: HEX.ink });
   }
-  s.addNotes('Moving from another church management system? Import your people, households and staff leave, run both systems side by side while everyone settles in, then switch over. The setup guide takes a church office volunteer from nothing to the first sign-in in about an hour.');
+  s.addNotes('Moving from another church management system? Import your people, households and staff leave, run both systems side by side while everyone settles in, then switch over. The setup guide takes a church office volunteer from nothing to the first sign-in in about an hour. If someone asks why they would switch from what they use now: they do not have to if they are happy. But by choosing Church & Trellis a church helps provide excellent software to churches that could never afford it, puts a practical tool in the hands of pastors and missionaries in hard places, and joins a worldwide church family in prayer. For the technically curious there is a third brochure, For administrators, under About: plain HTML, CSS and JavaScript with no build step, Google Firebase owned by the church, tested on every change.');
 
   // ========== 17. Try it ==========
   pres.addSection({ title: 'Close' });
@@ -359,9 +360,9 @@ async function icon(Comp, color, px = 256) {
   mark(s, 0.8, 0.9, 0.8);
   T(s, 'See your church in Church & Trellis', { x: 0.8, y: 2.0, w: 6.8, h: 1.6, fontSize: 44, bold: true, color: HEX.white });
   T(s, 'Try the demo – a whole church of made-up people. Nothing to install, nothing you change is kept.', { x: 0.8, y: 3.75, w: 6.6, h: 1.1, fontSize: 18, color: HEX.nightInk });
-  T(s, 'Every church, however small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.orange });
+  T(s, 'Every church, however big or small, deserves great church software.', { x: 0.8, y: 5.6, w: 6.8, h: 0.8, fontSize: 18, italic: true, color: HEX.glow });
   {
-    const qr = [['qr-demo.png', 'Try the demo', 'pian1966.github.io/church-hub/?demo'], ['qr-site.png', 'The website', 'pian1966.github.io/church-hub/site']];
+    const qr = [['qr-demo.png', 'Try the demo', 'app.churchandtrellis.com/?demo'], ['qr-site.png', 'The website', 'app.churchandtrellis.com/site']];
     for (let i = 0; i < 2; i++) {
       const x = 8.0 + i * 2.55;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: 2.3, h: 3.6, rectRadius: 0.16, fill: { color: HEX.white }, line: { color: HEX.white } });
@@ -375,7 +376,7 @@ async function icon(Comp, color, px = 256) {
     const when = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' });
     T(s, 'Slides for Church & Trellis ' + v + ' · ' + when, { x: 8.0, y: 6.85, w: 4.9, h: 0.35, fontSize: 9, color: '5E554E', align: 'right' });   // dark grey on the dark slide: discreet
   }
-  s.addNotes('Thank you. Scan the code to try the demo now – a whole church of made-up people, nothing to install. The website has the price, the setup guide and the answers to the questions churches ask. Every church, however small, deserves great church software.');
+  s.addNotes('Thank you. Scan the code to try the demo now – a whole church of made-up people, nothing to install. The website has the price, the setup guide and the answers to the questions churches ask. Every church, however big or small, deserves great church software.');
 
   const out = path.join(__dirname, 'church-and-trellis-presentation.pptx');
   await pres.writeFile({ fileName: out });

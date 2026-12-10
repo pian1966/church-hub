@@ -54,7 +54,7 @@ var Hub = (function () {
   function attendeeCan(x) { return !attendee() || Msg.attendeeCan(Store.settings()).indexOf(x) >= 0; }
   /** Really an Administrator (also while viewing as someone else), so "View as" is offered. */
   function realAdmin() { return !!user && (Store.isLive() ? (Store.live.session() || {}).role === 'admin' : (Store.get('people', user.id) || user).appRole === 'admin'); }
-  var VIEW_AS = ['pastor', 'rosters', 'kids', 'carer', 'member', 'attendee'], switching = null;   // carer: a Member who leads a care group; attendee: Basic access, not a Church Partner
+  var VIEW_AS = ['pastor', 'rosters', 'kids', 'carer', 'librarian', 'member', 'attendee'], switching = null;   // carer: a Member who leads a care group; librarian: a Member named a librarian (Administrators, Library switched on); attendee: Basic access, not a Church Partner
   /** Really the Senior Pastor (Rector), also while viewing as someone else: they may use "View as" for the roles below theirs. */
   function realRector() {
     if (!user) return false;
@@ -64,14 +64,18 @@ var Hub = (function () {
   /** Who may use "View as", and the role they come back to: Administrators, and the Rector. */
   function viewHome() { return realAdmin() ? 'admin' : realRector() ? 'pastor' : ''; }
   function canViewAs() { return !!viewHome(); }
-  function viewChoices() { return viewHome() === 'admin' ? VIEW_AS : VIEW_AS.filter(function (r) { return r !== 'pastor'; }); }
+  /** "View as" is offered online (and while already viewing, so the way back stays): it needs the internet to load the other role's information. */
+  function viewAsOffered() { return canViewAs() && (!!Store.preview() || !Store.offline()); }
+  // The Rector has the Administrator's choices. Librarian only if their own sign-in may read the loans (they are on the librarian list).
+  function viewChoices() { var lib = libraryOn() && (viewHome() === 'admin' || ((Store.settings() || {}).librarianIds || []).indexOf(user.id) >= 0); return VIEW_AS.filter(function (r) { return r !== 'librarian' || lib; }); }
+  function libraryOn() { var m = moduleById('library'); return !!m && ((Store.settings() || {}).modules || {}).library === true; }
   /** "Back to Administrator", or for the Rector "Back to Senior Pastor" (the church's own word, e.g. Rector). */
   function backLabel() {
     if (viewHome() === 'admin') return T('Back to Administrator');
     return T('Back to {role}', { role: personRole(Object.assign({}, Store.get('people', user.id) || user, { appRole: 'pastor', active: true })) });
   }
-  function viewLabel(r) { return r === 'carer' ? T('Carer') + ' (' + roleLabel('member') + ')' : r === 'member' ? partnerAccess() : r === 'attendee' ? T('Attendee') + ' (' + roleLabel('member') + ')' : roleLabel(r); }
-  function viewingAs() { var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : viewLabel(Store.preview() || myRole()); }
+  function viewLabel(r) { return r === 'carer' ? T('Carer') + ' (' + roleLabel('member') + ')' : r === 'librarian' ? T('Librarian') + ' (' + roleLabel('member') + ')' : r === 'member' ? partnerAccess() : r === 'attendee' ? T('Attendee') + ' (' + roleLabel('member') + ')' : roleLabel(r); }
+  function viewingAs() { if (Store.preview() === 'pastor' && viewHome() === 'pastor') return T('Assistant Pastor'); var g = Store.previewCare(); return g ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : Store.previewLibrarian() ? viewLabel('librarian') : viewLabel(Store.preview() || myRole()); }
   /** What Pastors can do (Settings → What Pastors can do): the ticks and what each allows are in js/access.js (ABILITIES).
    *  The database rules check the same ticks (may('…') in firestore.rules), copied onto each Pastor's access-list entry. */
   var TX = function (x) { return x; };   // a text kept in a list, translated where it is shown (the language test checks it)
@@ -82,8 +86,16 @@ var Hub = (function () {
     return Access.pastorTicks(Store.settings(), isSenior(me) ? me.id : '');
   }
   function pastorPerms() { return Access.abilityPerms(pastorTicks()); }
-  function can(perm) {
+  /** May the signed-in person do this? A team leader's permissions (Access.TEAM_PERMS, 'rosters.lead…') are asked for one team, and
+   *  for a month where it matters: can('rosters.leaderEdit', teamId, '2027-01'), and for one turn already on the roster:
+   *  can('rosters.leaderEdit', teamId, '2027-01', turn); without a team: in any team. */
+  function can(perm, teamId, ym, turn) {
     if (!user) return false;
+    if (Access.isTeamPerm(perm)) {
+      var period = ym ? Store.get('rosterPeriods', ym) : null;
+      return Access.teamAllows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [], ids: Store.preview() ? [] : Store.myIds(), extra: (Store.settings() || {}).rosterExtra },
+        Store.list('teams').filter(function (t) { return !teamId || t.id === teamId; }), ym ? function (t) { return RosterCore.canLeaderEdit(t, Store.rosterConfig(), period, turn); } : null);
+    }
     var p = (ROLES[myRole()] || ROLES.member).perms;
     if (myRole() === 'pastor' && pastorPerms().indexOf(perm) >= 0) return true;
     // Settings → Who can see what: Roster coordinators, Children's ministry and Church Partners may see the care groups
@@ -254,6 +266,14 @@ var Hub = (function () {
   function icon(path, size) {
     return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"></path></svg>';
   }
+  /** The Church & Trellis mark for the little square badges: a mug with a cross cut out of it, steam and a saucer, in the badge's own writing colour. */
+  function brandMark(size) {
+    return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="8 18 82 86" fill="none" aria-hidden="true">' +
+      '<path d="M43 38c-4.5-5.5 4.5-8.5 0-15M64 38c-4.5-5.5 4.5-8.5 0-15" stroke="currentColor" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/>' +
+      '<path fill="currentColor" fill-rule="evenodd" d="M28 47H78V76A14 14 0 0 1 64 90H42A14 14 0 0 1 28 76ZM49.5 52H56.5V62H66V69H56.5V84H49.5V69H40V62H49.5Z"/>' +
+      '<path d="M78 55.5h5a9.5 9.5 0 0 1 0 19h-5" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>' +
+      '<path d="M27.3 95.2H78.7" stroke="currentColor" stroke-opacity=".75" stroke-width="4.5" stroke-linecap="round"/></svg>';
+  }
   /** A small map-pin button that opens an address in Google Maps (a new tab). The address goes to Google only when tapped. */
   function mapLink(address) {
     var q = String(address || '').replace(/\s+/g, ' ').trim(); if (!q) return '';
@@ -359,11 +379,20 @@ var Hub = (function () {
   }
   /** A placeholder for a part not built yet (js/access.js PARTS, soon: true): its menu entry is ready but nobody sees it. */
   function built(m) { return !(Access.part(m.id) || {}).soon; }
-  function opens(m) { return built(m) && isOn(m.id) && (!m.roles || m.roles.indexOf(myRole()) >= 0 || can('*') || (m.perm && can(m.perm)) || (m.also && m.also())) && (!m.show || m.show()); }
+  /** Parts that can only work with the internet (their pages fetch, pay or count live): no menu entry, Home card or All apps tile while offline. */
+  var ONLINE_ONLY = ['usage', 'import', 'support'];
+  function opens(m) { return built(m) && !(ONLINE_ONLY.indexOf(m.id) >= 0 && Store.offline()) && isOn(m.id) && (!m.roles || m.roles.indexOf(myRole()) >= 0 || can('*') || (m.perm && can(m.perm)) || (m.also && m.also())) && (!m.show || m.show()); }
   function enabled() { return modules.filter(opens); }
   function moduleById(id) { return modules.filter(function (m) { return m.id === id; })[0]; }
   /** What the menu, Home and All apps list: the kinds of group sit under Groups instead. */
-  function listed() { return enabled().filter(function (m) { return !m.inGroups && !m.inLibrary && !(m.offMenu && m.offMenu()); }); }   // offMenu: opens, but has no menu entry of its own (e.g. Rosters for members: theirs is on Me)
+  /** The order apps are shown in – on Home (under these headings), in the menu and in All apps: what is yours, then church life,
+   * then caring for people, then running the church, then help. Within a band, the order below. An app not named here
+   * (a new one) goes at the end of Church life until it is given a place. */
+  var APP_BANDS = Access.MENU, bandOf = Access.bandOf;   // the menu's order is kept in js/access.js
+  function listed() {
+    return enabled().filter(function (m) { return !m.inGroups && !m.inLibrary && !(m.offMenu && m.offMenu()); }).map(function (m, i) { return { m: m, i: i, k: bandOf(m.id) }; })
+      .sort(function (a, b) { return a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i; }).map(function (x) { return x.m; });
+  }   // offMenu: opens, but has no menu entry of its own (e.g. Rosters for members: theirs is on Me)
   /** The kinds of group this person may open (Groups → its tabs), in menu order. */
   function groupMods() {
     var priority = { care: 0, life: 1, staffgroup: 2, leaders: 3 };
@@ -378,11 +407,12 @@ var Hub = (function () {
   function go(path) { location.hash = '#/' + path; }
 
   /* ---------- rendering ---------- */
-  /* ---------- the church's colours (Settings → Themes) ----------
+  /* ---------- the church's colours (Settings → Appearance) ----------
    * Each theme: the accent (buttons, links, the turning cross, the logo), a darker shade for writing on light backgrounds,
    * a pale shade, and the menu's own dark colour. "Your own colour" works out the shades, darkened if needed so white
    * writing on buttons stays readable. Remembered on each device (Store.pref) so the sign-in screen has it too. */
   var THEMES = [
+    { id: 'trellis', name: TX('Trellis'), accent: '#24584D', ink: '#1B463D', soft: '#E1EEE9', side: '#14302B', side2: '#1F433C' },
     { id: 'orange', name: TX('Orange'), accent: '#E8590C', ink: '#B8430A', soft: '#FFE8D9', side: '#231E1A', side2: '#3A322C' },
     { id: 'blue', name: TX('Blue'), accent: '#1D5FB8', ink: '#164A8F', soft: '#E1ECFA', side: '#16202D', side2: '#26354A' },
     { id: 'green', name: TX('Green'), accent: '#2E7D4F', ink: '#23613D', soft: '#E0F2E7', side: '#17241C', side2: '#263A2D' },
@@ -410,7 +440,7 @@ var Hub = (function () {
     if (t.id === 'custom' && hexRgb(t.color)) return themeFrom(t.color);
     return THEMES.filter(function (x) { return x.id === t.id; })[0] || THEMES[0];
   }
-  /** Each person's own theme on this device (Me → Themes): their colour and their page pictures. Empty = the church's choice. */
+  /** Each person's own theme on this device (Me → Appearance): their colour and their page pictures. Empty = the church's choice. */
   function myColor() { var c = Store.pref('myColor'); return hexRgb(c) ? c.toUpperCase() : ''; }
   function myLook() { var l = Store.pref('myLook'); return l === 'plain' || l === 'line' || l === 'watercolour' ? l : ''; }
   /** The theme in use: the person's own colour if they chose one, otherwise the church's. */
@@ -430,6 +460,14 @@ var Hub = (function () {
   if (typeof window !== 'undefined' && window.matchMedia) {
     try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (!modeChoice()) applyMode(); }); } catch (e) { /* older browsers */ }
   }
+  /** A colour that clashes with the church's (the opposite side of the colour wheel), so a message about something to fix stands out from the theme: --alert (strong), --alert-soft (background), --alert-ink (writing). */
+  function rgbHsl(c) { var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+    if (d) { s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
+  function hslRgb(h, s, l) { h = ((h % 360) + 360) % 360 / 360; if (!s) return [l * 255, l * 255, l * 255];
+    var q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = function (t) { t = (t + 1) % 1; return 255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p); };
+    return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; }
+  function alertColours(accent, dark) { var a = hexRgb(accent); if (!a) return null; var x = rgbHsl(a), h = x[0] + 180, s = Math.max(.55, Math.min(.85, x[1]));
+    return dark ? { strong: rgbHex(hslRgb(h, s, .6)), soft: rgbHex(hslRgb(h, s * .6, .2)), ink: rgbHex(hslRgb(h, s, .82)) } : { strong: rgbHex(hslRgb(h, s, .42)), soft: rgbHex(hslRgb(h, Math.min(1, s + .1), .94)), ink: rgbHex(hslRgb(h, s, .26)) }; }
   var themeKey = '';
   function applyTheme(t) {
     if (!t) { try { t = JSON.parse(Store.pref('theme') || 'null'); } catch (e) { t = null; } if (!t) t = THEMES[0]; }
@@ -440,6 +478,7 @@ var Hub = (function () {
     var ink = dark && a ? rgbHex(mix(a, [255, 255, 255], 0.45)) : t.ink, soft = dark && a ? rgbHex(mix(a, [30, 26, 23], 0.76)) : t.soft;
     r.setProperty('--accent', t.accent); r.setProperty('--accent-on', t.on || '#FFFFFF'); r.setProperty('--accent-ink', ink); r.setProperty('--accent-soft', soft);
     r.setProperty('--side', t.side); r.setProperty('--side-2', t.side2);
+    var al = alertColours(t.accent, dark); if (al) { r.setProperty('--alert', al.strong); r.setProperty('--alert-soft', al.soft); r.setProperty('--alert-ink', al.ink); }
     var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t.side);
     Store.pref('theme', JSON.stringify({ accent: t.accent, on: t.on || '#FFFFFF', ink: t.ink, soft: t.soft, side: t.side, side2: t.side2 }));
   }
@@ -473,6 +512,7 @@ var Hub = (function () {
   }
   function draw() {
     if (switching) return;   // "View as": the right information is still loading
+    if (Polish.hold()) return;   // something is being dragged: drawn when it is let go
     if (!document.documentElement.getAttribute('data-mode')) applyMode();
     if (Store.settings && Store.settings()) applyTheme(themeFor(Store.settings())); else applyTheme();
     if (!user) return renderSignIn();
@@ -487,7 +527,7 @@ var Hub = (function () {
     var body = mod ? mod.render(p.slice(1)) : renderHome();
     if (mod && mod.inGroups) { var gm = moduleById('groups'); if (gm && gm.tabs) body = gm.tabs(mod.id) + body; }   // Groups: its tabs on each kind of group (moved under the title below)
     if (!mod || (mod.id === 'me' && !p[1])) body = prompts() + body;   // Home and My details
-    var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() : ''); };
+    var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() || sm.getAttribute('aria-label') || sm.getAttribute('data-tip') || '' : ''); };
     var wasOpen = [].map.call(root.querySelectorAll('details[open]'), keyOf).filter(Boolean), samePage = root.dataset.page === location.hash;
     var hadMsgs = samePage ? [].map.call(root.querySelectorAll('.msg-chat [data-id]'), function (x) { return x.dataset.id; }) : null;
     root.innerHTML = shell(mod, body);
@@ -499,7 +539,7 @@ var Hub = (function () {
     var gt = root.querySelector('main .groups-tabs'), ph = root.querySelector('main .page-head');
     if (gt && ph && (gt.compareDocumentPosition(ph) & 4)) ph.parentNode.insertBefore(gt, ph.nextSibling);
     if (samePage && wasOpen.length) root.querySelectorAll('details').forEach(function (d) { if (wasOpen.indexOf(keyOf(d)) >= 0) d.open = true; });   // a refresh keeps unfolded sections open
-    if (window.Banners) Banners.decorate(root, location.hash, lookSettings(Store.settings && Store.settings()));   // the picture behind the page's heading (Me → Themes, or the church's choice in Settings → Themes)
+    if (window.Banners) Banners.decorate(root, location.hash, lookSettings(Store.settings && Store.settings()));   // the picture behind the page's heading (Me → Appearance, or the church's choice in Settings → Appearance)
     ourWords(root);
     wirePrompts();
     if (mod && mod.after) mod.after(p.slice(1));
@@ -516,9 +556,14 @@ var Hub = (function () {
     return '<p class="improve"><a href="#/words/page">' + icon('M4 20h4L19 9l-4-4L4 16v4z', 16) + T('Help improve the {lang} wording on this page', { lang: esc(I18n.name(I18n.get())) }) + '</a></p>';
   }
   function navItems(active) {
-    var items = [{ id: 'home', name: T('Home'), icon: ICON.home }].concat(listed().map(function (m) { return { id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m) }; }));
-    return items.map(function (it) {
-      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
+    function link(it) {
+      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
+    }
+    var apps = listed(), head = -1;
+    return link({ id: 'home', name: T('Home'), icon: ICON.home }) + apps.map(function (m) {
+      var band = bandOf(m.id)[0], title = '';
+      if (band !== head) { head = band; if (APP_BANDS[band].name) title = '<h3 class="nav-head">' + esc(T(APP_BANDS[band].name)) + '</h3>'; }
+      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m), tip: m.desc ? T(m.desc) : '' });
     }).join('');
   }
   /** A module's count (e.g. unread messages): a small number on its menu entry and phone tab. */
@@ -531,25 +576,25 @@ var Hub = (function () {
     var on = listed().map(function (m) { return m.id; });
     var tabs = ['home'].concat(order.filter(function (id) { return on.indexOf(id) >= 0; })).slice(0, 4);
     return '<div class="app">' +
-      '<aside class="side" aria-label="' + T('Main menu') + '"><div class="brand"><span class="mark">' + icon('M12 3v18M6 9h12', 18) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
+      '<aside class="side" aria-label="' + T('Main menu') + '"><div class="brand"><span class="mark">' + brandMark(18) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
       '<nav>' + navItems(active) + '</nav>' + '<div class="side-lang">' + I18n.picker() + '<div class="side-mode">' + modePicker() + '</div>' +
-      (canViewAs() && !Store.preview() ? '<button class="side-viewas" data-act="hub:viewaspick" title="' + esc(T('See Church & Trellis as another role would')) + '">' + icon(ICON.eye, 16) + T('View as…') + '</button>' : '') + '</div>' +
+      (viewAsOffered() && !Store.preview() ? '<button class="side-viewas" data-act="hub:viewaspick" title="' + esc(T('See Church & Trellis as another role would')) + '">' + icon(ICON.eye, 16) + T('View as…') + '</button>' : '') + '</div>' +
       '<div class="who">' + avatar(user) + '<span><b>' + esc(name(user)) + '</b><small>' + esc(myLabel()) + '</small></span>' +
       (shared() ? '<button class="icon-btn ghost" data-act="hub:switchwho" aria-label="' + T('Switch person') + '" title="' + T('Switch person') + '">' + icon(ICON.people) + '</button>' : '') +
       '<button class="icon-btn ghost" data-act="hub:signout" aria-label="' + T('Sign out') + '" title="' + T('Sign out') + '">' + icon(ICON.out) + '</button></div></aside>' +
       '<div class="main-col">' +
-      '<header class="top"><a href="#/home" class="brand small"><span class="mark">' + icon('M12 3v18M6 9h12', 16) + '</span><b>Church <span class="amp">&amp;</span> Trellis</b></a>' +
-      '<span class="top-r">' + (canViewAs() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
-      '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon(ICON.menu) + '</button></span></header>' +
-      (s.demo ? '<div class="demo">' + T('Demo with made-up people. Changes stay in this browser.') + ' <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></div>' : '') +
-      (Store.offline() ? '<div class="offline-bar" role="status">' + icon(ICON.eye, 18) + '<span>' + T('You’re offline – Church & Trellis is view-only until you’re back online.') + '</span></div>' : '') +
+      '<header class="top"><a href="#/home" class="brand small"><span class="mark">' + brandMark(16) + '</span><b>Church <span class="amp">&amp;</span> Trellis</b></a>' +
+      '<span class="top-r">' + (viewAsOffered() ? '<button class="icon-btn" data-act="hub:viewaspick" aria-label="' + esc(T('View as another role')) + '" title="' + esc(T('View as another role')) + '">' + icon(ICON.eye) + '</button>' : '') +
+      '<button class="icon-btn" data-act="hub:menu" aria-label="' + T('All apps') + '">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') + '</button></span></header>' +
+      (s.demo ? '<div class="demo" role="status"><span class="demo-icon" aria-hidden="true">🚧</span> <span><b>' + T('Demo mode — any changes will not be saved.') + '</b> <button class="link" data-act="hub:reset">' + T('Reset demo') + '</button> · <button class="link" data-act="hub:signout">' + T('Switch person') + '</button></span></div>' : '') +
+      '<div id="offline-slot">' + updateBar() + offlineBar() + '</div>' +
       (Store.preview() ? '<div class="viewas" role="status">' + icon(ICON.eye, 18) + '<span>' + T('Viewing as {role} – this is what they see. Nothing you do here is saved.', { role: '<b>' + esc(viewingAs()) + '</b>' }) + '</span>' +
         '<button class="btn small" data-act="hub:viewas" data-r="admin">' + esc(backLabel()) + '</button></div>' : '') +
       '<main id="main" tabindex="-1"><div class="page-body">' + body + '</div>' + improveLink(mod) + '</main></div>' +
       '<nav class="tabbar" aria-label="' + T('Quick menu') + '">' + tabs.map(function (id) {
         var m = id === 'home' ? { name: 'Home', icon: ICON.home } : moduleById(id);
         return '<a href="#/' + id + '" class="' + (id === active ? 'on' : '') + '"><span class="tab-ic">' + icon(m.icon, 22) + badge(id === 'home' ? 0 : badgeOf(m)) + '</span><span>' + esc(T(m.name)) + '</span></a>';
-      }).join('') + '<button data-act="hub:menu">' + icon(ICON.menu, 22) + '<span>' + T('More') + '</span></button></nav>' +
+      }).join('') + '<button data-act="hub:menu">' + icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 22) + '<span>' + T('All apps') + '</span></button></nav>' +
       '</div>';
   }
 
@@ -559,7 +604,7 @@ var Hub = (function () {
   function homeTags() {
     var tags = ['everyone', myRole()], me = Store.get('people', user.id) || user;
     if (can('people.basic') || can('people.view') || can('*')) tags.push('staffwork');
-    if (typeof Library !== 'undefined' && Library.isLibrarian(Store.settings(), user.id, can('*')) && (can('*') || !Store.preview())) tags.push('librarian');
+    if (Store.previewLibrarian() || typeof Library !== 'undefined' && Library.isLibrarian(Store.settings(), user.id, can('*')) && (can('*') || !Store.preview())) tags.push('librarian');
     if (Store.previewCare() || (!Store.preview() && typeof Care !== 'undefined' && Store.list('careGroups').some(function (g) { return Care.isLeader(g, user.id); }))) tags.push('carer');
     if (!Store.preview() && typeof Care !== 'undefined' && Store.list('lifeGroups').some(function (g) { return Care.isLeader(g, user.id); })) tags.push('lifelead');
     if (!Store.preview() && isSenior(me)) tags.push('senior');
@@ -571,11 +616,23 @@ var Hub = (function () {
    * what to look for. The names are found in the line as it is shown, in the person's language, through T(); a name that
    * is worded differently in a translation is simply left plain. */
   function withButtons(item, text) {
-    var out = esc(text), names = (item.btn || []).map(function (b) { return esc(T(b)); }).filter(Boolean);
+    var out = esc(text), byShown = {}, names = (item.btn || []).map(function (b) { var shown = esc(T(b)); if (shown) byShown[shown] = b; return shown; }).filter(Boolean);
     if (!names.length) return out;
     names.sort(function (a, b) { return b.length - a.length; });
     var re = new RegExp('(?<![\\p{L}\\p{N}])(' + names.map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![\\p{L}\\p{N}])', 'gu');
-    return out.replace(re, '<span class="ui-name">$1</span>');
+    return out.replace(re, function (m) { return nameChip(m, byShown[m]); });
+  }
+  /** The page a button name stands for (a page of the app the person can open, by its English name), or '' if it is a button or menu inside a page. */
+  function pageOf(english) {
+    english = String(english).split(' → ')[0];   // "Me → My details" opens Me
+    if (english === 'Home') return '#/home';
+    var m = modules.filter(function (x) { return String(x.name) === english; })[0];
+    return m && opens(m) ? '#/' + m.id : '';
+  }
+  /** A button's name as a little button; where the name is a page of the app it is a link to that page. */
+  function nameChip(shown, english) {
+    var href = english ? pageOf(english) : '';
+    return href ? '<a class="ui-name" href="' + href + '">' + shown + '</a>' : '<span class="ui-name">' + shown + '</span>';
   }
   function tipCtx() { return { tags: homeTags(), on: function (id) { var m = moduleById(id); return !!m && opens(m); } }; }
   function tipsCard() {
@@ -600,6 +657,15 @@ var Hub = (function () {
   /** A card on your own birthday or wedding anniversary (js/celebrate-ui.js). */
   function celebrateCard() { try { return window.CelebrateUI ? CelebrateUI.card(Store.get('people', user.id) || user) : ''; } catch (e) { console.error('celebrate', e); return ''; } }
   function celebrateWeek() { try { return window.CelebrateUI ? CelebrateUI.weekCard() : ''; } catch (e) { console.error('celebrate week', e); return ''; } }
+  /** Home's apps under soft headings (Access.MENU; Me has none); a band nobody here can open is left out, and with only one band there is no heading. */
+  function homeBands() {
+    var apps = listed(), bands = APP_BANDS.map(function (b, n) { return { name: b.name, mods: apps.filter(function (m) { return bandOf(m.id)[0] === n; }) }; }).filter(function (b) { return b.mods.length; });
+    return bands.map(function (b) {
+      return '<div class="band">' + (bands.length > 1 && b.name ? '<h3 class="band-head">' + T(b.name) + '</h3>' : '') + '<div class="cards">' + b.mods.map(function (m) {
+        return '<a class="appcard" href="#/' + m.id + '"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(m.stat ? m.stat(user) : T(m.desc)) + '</span></a>';
+      }).join('') + '</div></div>';
+    }).join('');
+  }
   function renderHome() {
     var todos = [];
     enabled().forEach(function (m) { if (m.todos) (m.todos(user) || []).forEach(function (t) { t.mod = m; todos.push(t); }); });
@@ -609,9 +675,7 @@ var Hub = (function () {
       '<section class="block"><h2>' + T('To do') + '</h2>' + (todos.length ? '<ul class="todo">' + todos.slice(0, 8).map(function (t) {
         return '<li><a href="' + esc(t.href) + '"><span class="dot" style="--c:' + t.mod.tint + '"></span><span class="grow">' + esc(t.text) + '</span><span class="tag" style="--c:' + t.mod.tint + '">' + esc(T(t.tag || t.mod.name)) + '</span></a></li>';
       }).join('') + '</ul>' : '<p class="empty">' + T('Nothing needs you right now.') + '</p>') + '</section>' +
-      '<section class="block"><h2>' + T('Apps') + '</h2><div class="cards">' + listed().map(function (m) {
-        return '<a class="appcard" href="#/' + m.id + '"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(m.stat ? m.stat(user) : T(m.desc)) + '</span></a>';
-      }).join('') + '</div></section>';
+      '<section class="block"><h2>' + T('Apps') + '</h2>' + homeBands() + '</section>';
   }
 
   /* ---------- live sign-in (Firebase) ---------- */
@@ -625,7 +689,7 @@ var Hub = (function () {
   }
   function liveCard(inner) {
     return '<div class="signin"><div class="signin-card">' +
-      '<div class="brand big"><span class="mark">' + icon('M12 3v18M6 9h12', 22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc((Store.settings() || {}).churchName || 'Christ Church Howick') + '</small></span></div>' +
+      '<div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc((Store.settings() || {}).churchName || 'Christ Church Howick') + '</small></span></div>' +
       '<div class="signin-lang">' + I18n.picker() + '</div>' + inner + '</div></div>';
   }
   /** Opened from an invitation (…#/start, People → Invitations): a welcome, and how to get Church & Trellis on this phone. */
@@ -638,10 +702,9 @@ var Hub = (function () {
   }
   function splashHtml() {
     return '<div class="splash" role="status" aria-label="' + esc(T('Loading…')) + '"><div class="splash-in">' +
-      '<div class="mark splash-mark">' + icon('M12 3v18M6 9h12', 28) + '</div>' +
+      '<img class="splash-mark" src="assets/icons/icon-192.png" width="96" height="96" alt="">' +
       '<h1>Church <span class="amp">&amp;</span> Trellis</h1>' +
       '<div class="splash-loader" id="splash-loader">' +
-      '<svg class="busy-cross splash-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>' +
       '<div class="splash-bar"><div class="splash-fill indeterminate" id="splash-fill"></div></div>' +
       '<p class="splash-msg" id="splash-msg">' + esc(T('Loading…')) + '</p>' +
       '<p class="splash-slow" id="splash-slow" hidden></p>' +
@@ -699,6 +762,7 @@ var Hub = (function () {
     // also when the sign-in link from the email opens Church & Trellis again without it
     if (/^#\/\w/.test(location.hash) && location.hash !== '#/home') Store.pref('afterSignIn', location.hash + '|' + Date.now());
     if (st.stage === 'loading') { updateSplash(st); return; }
+    else if (st.stage === 'error' && st.reason === 'quota') html = '<h1>' + T('Please come back a little later') + '</h1><p class="note">' + esc(T(Store.QUOTA_MSG, { time: Store.quotaReset() })) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
     else if (st.stage === 'error') html = '<h1>' + T('Something went wrong') + '</h1><p class="note bad">' + esc(st.message) + '</p><button class="btn" onclick="window.churchHubReload()">' + T('Try again') + '</button>';
     else if (st.stage === 'linkSent' && phoneApp()) html = '<h1>' + T('Check your email') + '</h1><p class="lead">' + T('We sent a sign-in link to {email}. It may take a minute, and could land in your spam folder.', { email: '<b>' + esc(st.email) + '</b>' }) + '</p>' +
       '<ol class="steps"><li>' + T('Open the email on this phone.') + '</li><li>' + T('Press and hold the sign-in link, then choose Copy link.') + '</li><li>' + T('Come back here, paste it in the box and tap Sign in.') + '</li></ol>' +
@@ -716,18 +780,18 @@ var Hub = (function () {
     else if (st.stage === 'codeYou') html = '<h1>' + T('Is this you?') + '</h1><p class="lead">' + T('You’re signing in as {name}', { name: '<b>' + esc(st.name) + '</b>' }) + '</p>' +
       '<p class="muted">' + T('Only say yes if this is your name. Next you’ll choose a PIN to sign in with.') + '</p>' +
       '<div class="btns"><button class="btn primary big-btn" data-act="hub:codeyes">' + T('Yes, that’s me') + '</button> <button class="btn" data-act="hub:codeno">' + T('No, that isn’t me') + '</button></div>';
-    else if (st.stage === 'choosePin') html = '<h1>' + T('Choose your PIN') + '</h1><p class="lead">' + T('From now on you’ll sign in with your number and a 6-digit PIN, on any phone.') + '</p>' +
+    else if (st.stage === 'choosePin') html = '<h1>' + T('Choose your PIN') + '</h1><p class="lead">' + T('From now on you’ll sign in with your number and an 8-digit PIN, on any phone.') + '</p>' +
       '<form id="si-form" novalidate>' + (st.noNumber ?
         '<p class="note">' + T('Church & Trellis will give you a church number to sign in with.') + ' <button class="link" type="button" data-act="hub:pinnumber">' + T('I do have a number') + '</button></p>' :
         '<label class="field req">' + T('Your cellphone number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(st.number || '') + '"></label>' +
         '<p style="margin:-4px 0 12px"><button class="link" type="button" data-act="hub:pinnonumber">' + T('I don’t have my own number') + '</button></p>') +
-      pinBox('si-pin', T('PIN (6 numbers)'), 'new-password') + pinBox('si-pin2', T('Type the PIN again'), 'new-password') +
+      pinBox('si-pin', T('PIN (8 numbers)'), 'new-password') + pinBox('si-pin2', T('Type the PIN again'), 'new-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
       '<button class="btn primary" data-act="hub:pinset">' + T('Done') + '</button> <button class="btn" type="button" data-act="hub:restart">' + T('Cancel') + '</button></form>';
     else if (st.stage === 'churchNumber') html = '<h1>' + T('Your church number') + '</h1><p class="code-big" style="text-align:center">' + esc(churchNumber(st.login)) + '</p>' +
       '<p class="lead">' + T('Write it down. You’ll sign in with this number and your PIN. The church office can also look it up for you.') + '</p>' +
       '<button class="btn primary big-btn" data-act="hub:pinbegin">' + T('Continue') + '</button>';
-    else if (st.stage === 'pin') html = '<h1>' + T('Sign in with your number') + '</h1><p class="lead">' + T('Use your cellphone number (or church number) and your 6-digit PIN.') + '</p>' +
+    else if (st.stage === 'pin') html = '<h1>' + T('Sign in with your number') + '</h1><p class="lead">' + T('Use your cellphone number (or church number) and your PIN.') + '</p>' +
       '<form id="si-form" novalidate><label class="field">' + T('Cellphone or church number') + '<input id="si-num" type="tel" inputmode="tel" autocomplete="username" value="' + esc(st.number || '') + '"></label>' +
       pinBox('si-pin', T('PIN'), 'current-password') +
       '<p id="si-err" class="note bad"' + (st.message ? '' : ' hidden') + '>' + esc(st.message || '') + '</p>' +
@@ -752,10 +816,13 @@ var Hub = (function () {
       (phoneApp() && Store.live.pendingEmail() ? '<p style="margin:10px 0 0"><button class="link" data-act="hub:havelink">' + T('I already have a sign-in link') + '</button></p>' : '') +
       '<p class="muted" style="text-align:center;margin:18px 0 6px">' + T('No email? Sign in with your cellphone number and PIN.') + '</p>' +
       '<button class="btn" style="width:100%" data-act="hub:pinstart">' + T('Sign in with my number') + '</button>' +
+      '<label class="check shared-pc"><input type="checkbox" id="si-shared"' + (Store.sharedComputer() ? ' checked' : '') + '> <span>' + T('This is a shared or public computer – don’t keep a copy on it') +
+        '<small class="muted">' + T('Tick this on a computer other people use too, such as the church office, a library or an internet café. Nothing is kept on it after you sign out, and it can’t save changes offline.') + '</small></span></label>' +
       '<p style="margin:10px 0 0;text-align:center"><button class="link" data-act="hub:havecode">' + T('I have a sign-in code') + '</button></p>' +
       '<p class="fine">' + esc(((Store.settings() || {}).privacyNotice || T('The church keeps your information secure and stores it in South Africa')).split('.')[0]) + '. ' + T('Want to look around first?') + ' <a href="?demo">' + T('Try the demo with made-up people') + '</a>.</p>';
     root.innerHTML = liveCard(html);
     var f = root.querySelector('input'); if (f) f.focus();
+    var sh = document.getElementById('si-shared'); if (sh) sh.addEventListener('change', function () { Store.setSharedComputer(sh.checked); });
     langWire();
   }
   /** A sign-in code, typed or from its link (?j=…): check it, then ask "is this you?" */
@@ -776,13 +843,13 @@ var Hub = (function () {
   }
   /** A PIN box: numbers only, shown as dots, big enough to read. */
   function pinBox(id, label, ac) {
-    return '<label class="field">' + label + '<input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="' + ac + '" style="font-size:1.4rem;letter-spacing:.3em"></label>';
+    return '<label class="field">' + label + '<input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="' + ac + '" style="font-size:1.4rem;letter-spacing:.3em"></label>';
   }
   /** A church number (stored as c482913) as people read it: 482 913. */
   function churchNumber(login) { var d = String(login || '').replace(/\D/g, ''); return d.slice(0, 3) + ' ' + d.slice(3); }
   /** Is this PIN too easy to guess? (111111, 123456, 654321, 121212 …) */
   function weakPin(pin) {
-    if (/^(\d)\1+$/.test(pin) || /^(\d\d)\1+$/.test(pin) || /^(\d\d\d)\1$/.test(pin)) return true;
+    if (/^(\d)\1+$/.test(pin) || /^(\d\d)\1+$/.test(pin) || /^(\d\d\d)\1$/.test(pin) || /^(\d\d\d\d)\1$/.test(pin)) return true;
     return '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0;
   }
   function pinMessage(c) {
@@ -845,7 +912,7 @@ var Hub = (function () {
     people.forEach(function (p) { (byRole[p.appRole] = byRole[p.appRole] || []).push(p); });
     var order = ['admin', 'pastor', 'rosters', 'kids', 'member'];
     root.innerHTML = '<div class="signin"><div class="signin-card">' +
-      '<div class="brand big"><span class="mark">' + icon('M12 3v18M6 9h12', 22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
+      '<div class="brand big"><span class="mark">' + brandMark(22) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
       '<div class="signin-lang">' + I18n.picker() + '</div><h1>' + T('Sign in') + '</h1>' +
       '<p class="lead">' + T('This is a demo with made-up people. Choose who to be: each role sees different things.') + '</p>' +
       order.filter(function (r) { return byRole[r]; }).map(function (r) {
@@ -1071,6 +1138,7 @@ var Hub = (function () {
     });
   }
   function closeModal() {
+    if (clashPending) { var keepTheirs = clashPending; clashPending = null; keepTheirs({}); }   // closed without choosing: theirs stays
     var m = document.getElementById('modal'), ov = m.firstChild;
     if (ov && !autoFlush(m)) return;   // saving as you go: the last change couldn't be saved – the note says why
     // A copy of the window fades away by itself (the real one is gone at once, so a new window can open straight away)
@@ -1132,14 +1200,39 @@ var Hub = (function () {
 
   /* ---------- events ---------- */
   var hubActions = {
+    update: function () {
+      // Reload the same page (keeping ?demo, ?c=… and the rest) with a new address, so the browser fetches the new files
+      var q = location.search.replace(/([?&])u=\d+&?/, '$1').replace(/[?&]$/, '');
+      location.replace(location.pathname + (q ? q + '&' : '?') + 'u=' + Date.now() + location.hash);
+    },
+    updatelater: function () { updateHidden = true; barRefresh(); },
     signin: function (el) { var p = Store.get('people', el.dataset.id); user = p; Store.setUser(p); try { sessionStorage.setItem('hub_user', p.id); } catch (e) {} Store.audit('Signed in (demo)', 'people/' + p.id); runUpgrades(); go('home'); render(); },
     signinany: function () { hubActions.signin({ dataset: { id: document.getElementById('si-any').value } }); },
+    clashdone: function () {
+      var choices = {}; document.querySelectorAll('#modal input[type=radio]:checked').forEach(function (r) { choices[r.dataset.k] = r.value; });
+      var a = clashPending; clashPending = null; closeModal(); if (a) a(choices);
+    },
+    /** The changes that couldn't be sent, and why: copy what you need, then throw them away. */
+    unsent: function () {
+      var bad = Store.waiting().filter(function (x) { return x.error; });
+      modal(dialogHead(T('Changes that couldn’t be sent')) + '<div class="dlg-body">' + (bad.length ? bad.map(function (x) {
+        return '<div class="row"><div><b>' + esc(T(x.what)) + '</b> <span class="muted">' + esc(x.at || '') + '</span><br><span class="muted">' +
+          (x.reason ? T(x.reason) : x.error === 'not-allowed' ? T('You no longer have permission to make this change.') : T('It couldn’t be saved.')) + '</span></div>' +
+          '<button class="btn small" data-act="hub:dropunsent" data-p="' + esc(x.path) + '">' + T('Throw away') + '</button></div>';
+      }).join('') : '<p>' + T('All your changes have been sent.') + '</p>') + '</div>', T('Changes that couldn’t be sent'));
+    },
+    dropunsent: function (el) { Store.dropWaiting(el.dataset.p); hubActions.unsent(); barRefresh(); },
     /** Signing out asks first (not in the demo, where it means "switch person"). */
     signout: function () {
       if (!Store.isLive()) return hubActions.signoutyes();
+      var unsent = Store.waiting().length, untold = window.RosterHelpers ? RosterHelpers.lateCount() : 0;
       var pinNo = Store.live.isCodeSession();
       modal(dialogHead(T('Sign out of Church & Trellis?')) + '<div class="dlg-body"><p style="margin:0">' + (/^c\d/.test(pinNo) ? T('You’ll sign in again with your church number ({number}) and PIN.', { number: churchNumber(pinNo) }) :
-        pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p></div>' +
+        pinNo ? T('You’ll sign in again with your cellphone number and PIN.') : T('You will need to sign in again next time.')) + '</p>' +
+        (unsent ? '<p class="note bad">' + esc(TN('{n} of your changes hasn’t been sent yet. If you sign out now it will be lost – connect to the internet first to send it.',
+          '{n} of your changes haven’t been sent yet. If you sign out now they will be lost – connect to the internet first to send them.', unsent)) + '</p>' : '') +
+        (untold ? '<p class="note bad">' + esc(TN('{n} roster change is still waiting for Send updates or Don’t tell them. Signing out forgets it, and nobody is told.',
+          '{n} roster changes are still waiting for Send updates or Don’t tell them. Signing out forgets them, and nobody is told.', untold)) + '</p>' : '') + '</div>' +
         '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="hub:signoutyes">' + T('Sign out') + '</button></div>', T('Sign out'));
     },
     /** Someone sharing the sign-in: choose who is using Church & Trellis now. */
@@ -1209,8 +1302,8 @@ var Hub = (function () {
       var num = live.noNumber ? '' : v('si-num'), pin = v('si-pin'), pin2 = v('si-pin2'), errEl = document.getElementById('si-err');
       var say = function (m) { errEl.textContent = m; errEl.hidden = false; };
       if (!live.noNumber && !num) return say(T('Type your cellphone number.'));
-      if (!/^\d{6}$/.test(pin)) return say(T('Your PIN must be 6 numbers.'));
-      if (weakPin(pin)) return say(T('Choose a PIN that isn’t easy to guess (not 123456 or 111111).'));
+      if (!/^\d{8}$/.test(pin)) return say(T('Your PIN must be 8 numbers.'));   // new PINs: 8 digits (rules review S2); 6-digit PINs still sign in
+      if (weakPin(pin)) return say(T('Choose a PIN that isn’t easy to guess (not 12345678 or 11111111).'));
       if (pin !== pin2) return say(T('The two PINs aren’t the same.'));
       var back = { stage: 'choosePin', number: num, noNumber: !!live.noNumber, code: live.code };
       el.disabled = true; live = { stage: 'loading', email: '' }; renderLive();
@@ -1255,13 +1348,17 @@ var Hub = (function () {
       Store.live.setup({ churchName: live.needChurch ? v('su-church') : '', firstName: v('su-first'), lastName: v('su-last') }, makeSampleData)
         .catch(function (e) { el.disabled = false; errEl.textContent = T('Setting up didn’t work ({code}). Check the rules were published (setup guide, step 7).', { code: (e && e.code) || 'error' }); errEl.hidden = false; });
     },
-    reset: function () { if (confirmBtn(this)) { Store.reset(makeSampleData); user = Store.get('people', user.id) || null; render(); toast(T('Demo data reset')); } },
+    reset: function () { if (confirmBtn(this)) { Store.reset(makeDemoData); user = Store.get('people', user.id) || null; render(); toast(T('Demo data reset')); } },
     mode: function (el) { Store.pref('mode', el.dataset.m || ''); applyMode(); var inMenu = !!el.closest('#modal'); if (inMenu) closeModal(); render(); if (inMenu) hubActions.menu(); },
     menu: function () {
-      modal(dialogHead(T('All apps')) + '<div class="cards in-dialog">' + [{ id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' }].concat(listed()).map(function (m) {
-        return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>';
-      }).join('') + '</div>' +
-        (canViewAs() ? '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + (Store.preview() ? '<button class="btn" data-act="hub:viewas" data-r="admin">' + icon(ICON.eye, 18) + esc(backLabel()) + '</button>' : '<button class="btn" data-act="hub:viewaspick">' + icon(ICON.eye, 18) + T('View as another role…') + '</button>') + '</div>' : '') +
+      var home = { id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' };
+      function card(m) { return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>'; }
+      var apps = listed();
+      modal(dialogHead(T('All apps')) + APP_BANDS.map(function (b, n) {
+        var mods = (n === 0 ? [home] : []).concat(apps.filter(function (m) { return bandOf(m.id)[0] === n; }));
+        return !mods.length ? '' : '<div class="band">' + (b.name ? '<h3 class="band-head">' + esc(T(b.name)) + '</h3>' : '') + '<div class="cards in-dialog">' + mods.map(card).join('') + '</div></div>';
+      }).join('') +
+        (viewAsOffered() ? '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + (Store.preview() ? '<button class="btn" data-act="hub:viewas" data-r="admin">' + icon(ICON.eye, 18) + esc(backLabel()) + '</button>' : '<button class="btn" data-act="hub:viewaspick">' + icon(ICON.eye, 18) + T('View as another role…') + '</button>') + '</div>' : '') +
         '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + modePicker() + '</div>' +
         '<div class="dlg-foot" style="justify-content:space-between">' + I18n.picker('lang-menu') + '<span>' + (shared() ? '<button class="btn" data-act="hub:switchwho">' + icon(ICON.people, 18) + T('Switch person') + '</button> ' : '') +
         '<button class="btn" data-act="hub:signout">' + icon(ICON.out, 18) + T('Sign out') + '</button></span></div>', T('All apps'));
@@ -1271,11 +1368,12 @@ var Hub = (function () {
     /** "View as": an Administrator sees Church & Trellis the way a Pastor, Roster coordinator, Children's ministry or a Member would. */
     viewaspick: function () {
       var home = viewHome(); if (!home) return;
-      var cur = Store.previewCare() ? 'carer' : Store.preview() || home;
+      var cur = Store.previewCare() ? 'carer' : Store.previewLibrarian() ? 'librarian' : Store.preview();   // '': yourself
       modal(dialogHead(T('View as another role'), T('See what other people see when they sign in')) + '<div class="dlg-body"><p class="muted" style="margin-top:0">' + T('You stay signed in as yourself, but Church & Trellis shows only what that role may see.') + ' ' +
         T('Nothing you do is saved while you’re viewing. Pastoral and medical notes stay hidden – only Pastors and Children’s ministry may see those.') + '</p><div class="viewas-pick">' +
-        [home].concat(viewChoices()).map(function (r) {
-          return '<button class="btn' + (r === cur ? ' primary' : '') + '" data-act="hub:viewas" data-r="' + (r === home ? 'admin' : r) + '"' + (r === cur ? ' aria-current="true"' : '') + '>' + esc(viewLabel(r)) + (r === home ? ' (' + T('you') + ')' : '') + '</button>';
+        [''].concat(viewChoices()).map(function (r) {   // '' is yourself; the Rector also has "Pastor" (the other Pastors)
+          var name = r ? (r === 'pastor' && home === 'pastor' ? T('Assistant Pastor') : viewLabel(r)) : home === 'admin' ? viewLabel(home) : personRole(Object.assign({}, Store.get('people', user.id) || user, { appRole: 'pastor', active: true }));
+          return '<button class="btn' + (r === cur ? ' primary' : '') + '" data-act="hub:viewas" data-r="' + (r || 'admin') + '"' + (r === cur ? ' aria-current="true"' : '') + '>' + esc(name) + (r ? '' : ' (' + T('you') + ')') + '</button>';
         }).join('') + '</div></div>', T('View as another role'));
     },
     viewas: function (el) {
@@ -1288,14 +1386,14 @@ var Hub = (function () {
           gs.map(function (x) { return '<button class="btn" data-act="hub:viewas" data-r="carer" data-g="' + esc(x.id) + '">' + esc(x.name) + ' <span class="muted small">(' + (x.memberIds || []).length + ')</span></button>'; }).join('') + '</div></div>', T('View as a carer'));
         return;
       }
-      var role = r === 'carer' ? 'member' : r;
-      if (role === Store.preview() && g === Store.previewCare()) { closeModal(); return; }
+      var role = r === 'carer' || r === 'librarian' ? 'member' : r, lib = r === 'librarian';
+      if (role === Store.preview() && g === Store.previewCare() && lib === Store.previewLibrarian()) { closeModal(); return; }
       closeModal();
       var label = r === 'carer' ? T('Carer') + ' · ' + ((Store.get('careGroups', g) || {}).name || '') : viewLabel(r);
       var after = function () { location.hash = r === 'carer' ? '#/me' : '#/home'; render(); toast(r ? T('Viewing as {role} – nothing is saved', { role: label }) : backLabel()); };
-      if (!Store.isLive()) { Store.preview(role, g); after(); return; }
+      if (!Store.isLive()) { Store.preview(role, g, lib); after(); return; }
       busy(r ? T('Loading what {role} sees…', { role: label }) : backLabel() + '…', function () {
-        return new Promise(function (done) { switching = done; Store.preview(role, g); });
+        return new Promise(function (done) { switching = done; Store.preview(role, g, lib); });
       }).then(after);
     },
     stay: function () { closeModal(); try { history.pushState({ hubTop: 1 }, ''); } catch (e) {} },
@@ -1315,12 +1413,16 @@ var Hub = (function () {
     return false;
   }
 
-  /** A "More ▾" button with a short list of less-used actions (each an HTML <button> or <a>). It closes when one is chosen,
-   *  or on a click anywhere else (onClick below), so pages can keep one main button and tuck the rest away. */
+  /** The page's or row's other actions (each an HTML <button> or <a>). Up to three are laid out as buttons with icons
+   *  (small icon buttons on a row); four or more go behind a ☰ (js/polish.js has both). No "More ▾".
+   *  label: T('More'), another name for the group, or '⋯' for a row; cls: 'row-menu' for a row; aria: what a row's actions are for. */
+  var BURGER = 'M4 6h16M4 12h16M4 18h16';
   function menu(label, items, cls, aria) {
-    var dots = label === '⋯';
-    return '<details class="menu' + (cls ? ' ' + cls : '') + '"><summary class="' + (dots ? 'icon-btn ghost' : 'btn') + '"' + (aria ? ' aria-label="' + esc(aria) + '" title="' + esc(aria) + '"' : '') + '>' +
-      esc(label) + (dots ? '' : ' <span aria-hidden="true">▾</span>') + '</summary><div class="menu-list" role="menu">' + items.join('') + '</div></details>';
+    var row = label === '⋯', plain = row || label === T('More');
+    if (Polish.count(items) < 4) return Polish.actions(items, row, cls, row ? aria : label);
+    var name = aria || (row ? T('More') : label);
+    return '<details class="menu' + (cls ? ' ' + cls : '') + '"><summary class="' + (row ? 'icon-btn ghost' : 'btn burger') + '"' + (plain ? ' aria-label="' + esc(name) + '" title="' + esc(name) + '"' : '') + '>' +
+      icon(BURGER, 18) + (plain ? '' : '<span>' + esc(label) + '</span>') + '</summary><div class="menu-list" role="menu">' + Polish.withIcons(items) + '</div></details>';
   }
   /** A menu that would open past the edge of the screen (a "More" button near the middle of a phone) is moved back in. */
   if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {
@@ -1417,12 +1519,92 @@ var Hub = (function () {
       var urls = [location.href.split('#')[0]].concat(performance.getEntriesByType('resource').filter(function (r) {
         return /^(script|link|css|img|other)$/.test(r.initiatorType);
       }).map(function (r) { return r.name; }));
+      // The help pages too (docs/help/*.md, about 55 KB once), so Help answers without a signal – not only after Help was opened online
+      if (window.Help && Help.PAGES) urls = urls.concat(Help.PAGES.map(function (p) { return new URL('docs/help/' + p[0] + '.md', location.href).href; }));
       sw.postMessage({ keep: urls });
     }).catch(function () {});
   }
+  /** A warm stand-in for a part of a page that needs the internet (an embedded page, a preview…) when it can't be reached, so
+   *  nobody ever sees the phone's own error ("Web page not available", net::ERR_FAILED…). `act` is the button that tries again. */
+  function noConnection(act, extra) {
+    return '<div class="no-connection" role="status">' + icon('M2 8.8a15 15 0 0 1 4.2-2.4M22 8.8a15 15 0 0 0-8.4-3.7M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2-1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20', 28) +
+      '<p><b>' + T('We can’t reach the internet just now') + '</b></p>' +
+      '<p>' + T('No worries – this will be here as soon as your connection is back.') + '</p>' +
+      (extra || '') + (act ? '<button type="button" class="btn" data-act="' + act + '">' + T('Try again') + '</button>' : '') + '</div>';
+  }
+  /* ---------- saving offline (js/offline.js; docs/OFFLINE-SAVING-PLAN.md) ---------- */
+  /** The bar under the title: offline, what can still be changed, and the changes waiting to send (or that couldn't be). */
+  function offlineBar() {
+    if (!Store.isLive()) return '';
+    var w = Store.waiting(), wait = w.filter(function (x) { return !x.error; }), bad = w.length - wait.length, off = Store.offline();
+    if (Store.quotaView() && !off) return '<div class="offline-bar" role="status" data-quota-bar>' + icon(ICON.eye, 18) + '<span>' + esc(T('Today’s free data allowance is used up – you can look, but changes wait until about {time}.', { time: Store.quotaReset() })) + '</span></div>';
+    if (!off && !w.length) return '';
+    var txt = off ? (Store.savesOffline() ? T('You’re offline – your changes are kept on this device and sent when you’re back online. Some things can only be changed online.')
+      : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : '';
+    var old = wait.length && Offline.oldestDays(wait, new Date().toISOString()) > 7;
+    return '<div class="offline-bar" role="status">' + icon(ICON.eye, 18) + '<span>' + txt +
+      (wait.length ? ' <b>' + esc(TN('{n} change waiting to send', '{n} changes waiting to send', wait.length)) + '</b>' : '') +
+      (old ? ' ' + T('Some have waited more than a week – please connect to the internet to send them.') : '') +
+      (bad ? ' <button class="link" data-act="hub:unsent">' + esc(T('{n} couldn’t be sent', { n: bad })) + '</button>' : '') + '</span></div>';
+  }
+  function barRefresh() { var slot = document.getElementById('offline-slot'); if (slot) slot.innerHTML = updateBar() + offlineBar(); }
+  /* ---------- a new version is ready (once a day, when the app opens; js/version.js on the website) ---------- */
+  var updateWeb = '', updateHidden = false;
+  function cmpVersion(a, b) {
+    var x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; }
+    return 0;
+  }
+  /** One small fetch per day at most (data use stays low): when the website's version is newer, the bar shows at the top of every page. */
+  function checkUpdate() {
+    if (!/^https?:$/.test(location.protocol) || Store.doneToday('updateCheck')) return;
+    var mine = (window.ChurchHubVersion || {}).version || '';
+    fetch('js/version.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+      var m = /version:\s*'(\d+(?:\.\d+)*)'/.exec(t || '');
+      if (!m) throw new Error('no version');
+      Store.markToday('updateCheck');   // only once it worked: with no signal, the next opening tries again
+      if (mine && cmpVersion(m[1], mine) > 0) { updateWeb = m[1]; barRefresh(); }
+    }).catch(function () {});
+  }
+  function updateBar() {
+    if (!updateWeb || updateHidden) return '';
+    return '<div class="update-bar" role="status"><span class="update-dot" aria-hidden="true">↑</span><span class="update-txt"><b>' + esc(T('Version {v} is ready.', { v: updateWeb })) + '</b></span>' +
+      '<button class="btn small primary" data-act="hub:update">' + esc(T('Update now')) + '</button>' +
+      '<button class="update-x" data-act="hub:updatelater" aria-label="' + esc(T('Close')) + '">×</button></div>';
+  }
+  var waitingWas = 0;
+  function waitingChanged(n) {
+    if (waitingWas && !n && !Store.offline()) toast(T('All your changes have been sent.'));
+    waitingWas = n; barRefresh();
+  }
+  /** Names for the boxes people see in a clash (else the box's own name, in words). */
+  var BOX = { firstName: 'First name', lastName: 'Last name', preferredName: 'Preferred name', mobile: 'Cellphone', email: 'Email', address: 'Address',
+    status: 'Status', note: 'Note', reason: 'Reason', start: 'Start', from: 'From', to: 'To', date: 'Date', title: 'Title', body: 'Message' };
+  function boxName(k) { return BOX[k] ? T(BOX[k]) : String(k).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }
+  function boxValue(v) {
+    if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return '<i>' + T('(empty)') + '</i>';
+    return esc((typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : JSON.stringify(v)) : String(v)).slice(0, 300));
+  }
+  var clashPending = null;
+  /** Two people changed the same box: show both, side by side, and keep what the person chooses. */
+  function clashAsk(c, answer) {
+    clashPending = answer;
+    var rows = c.clashes.map(function (x, i) {
+      if (x.key === '*') return '<fieldset class="clash"><legend>' + T('You deleted this; someone else changed it meanwhile.') + '</legend>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="mine" data-k="*"> ' + T('Delete it') + '</label>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="theirs" data-k="*" checked> ' + T('Keep theirs') + '</label></fieldset>';
+      return '<fieldset class="clash"><legend>' + esc(boxName(x.key)) + '</legend>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="mine" data-k="' + esc(x.key) + '" checked> ' + T('Yours') + ': ' + boxValue(x.mine) + '</label>' +
+        '<label class="check"><input type="radio" name="cl' + i + '" value="theirs" data-k="' + esc(x.key) + '"> ' + T('Theirs') + ': ' + boxValue(x.theirs) + '</label></fieldset>';
+    }).join('');
+    modal('<header class="dlg-h"><div><h2>' + T('Someone else changed this too') + '</h2><p>' + esc(T(c.what)) + (c.at ? ' · ' + esc(c.at) : '') + '</p></div></header>' +
+      '<div class="dlg-body"><p style="margin-top:0">' + T('While you were offline, someone else changed the same thing. Choose what to keep for each.') + '</p>' + rows + '</div>' +
+      '<div class="dlg-foot"><button class="btn primary" data-act="hub:clashdone">' + T('Keep my choices') + '</button></div>', T('Someone else changed this too'));
+  }
   function onlineChanged() {
     if (!Store.isLive() || !user) return;
-    if (!Store.offline()) toast(T('Back online – you can make changes again.'));
+    if (!Store.offline()) toast(Store.waiting().some(function (x) { return !x.error; }) ? T('Back online – sending your changes…') : T('Back online – you can make changes again.'));
+    barRefresh();
     var a = document.activeElement;
     if (!document.querySelector('#modal .overlay') && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render();
     else { var bar = document.querySelector('.offline-bar'); if (bar && !Store.offline()) bar.remove(); }
@@ -1479,8 +1661,14 @@ var Hub = (function () {
     });
     window.addEventListener('hashchange', function () { if (!user) return; closeModal(); render(); var m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); window.scrollTo(0, 0); });
     Store.onChange(function () { if (user) user = Store.get('people', user.id) || user; });
-    Store.onError(function (msg) { toast(msg === Store.OFFLINE_MSG ? T('You’re offline – Church & Trellis is view-only until you’re back online.') : msg, true); });
+    Store.onError(function (msg) {
+      // The day's free data allowance is used up: a calm notice in the person's language (it is nobody's fault), not a red error
+      if (msg === Store.QUOTA_MSG.replace('{time}', Store.quotaReset())) { toast(T(Store.QUOTA_MSG, { time: Store.quotaReset() })); barRefresh(); return; }
+      toast(msg === Store.OFFLINE_MSG ? (Store.savesOffline() ? T('You’re offline – this can only be changed once you’re back online.') : T('You’re offline – Church & Trellis is view-only until you’re back online.')) : msg, true);
+    });
+    if (Store.isLive()) { Store.onWaiting(waitingChanged); Store.onClash(clashAsk); }
     workOffline();
+    checkUpdate();
     if (Store.isLive()) {
       // Someone else changed something: refresh the screen, unless this person is typing or has a dialog open.
       Store.onRemoteChange(function () {
@@ -1496,18 +1684,25 @@ var Hub = (function () {
       Store.live.boot(onLiveState);
       return;
     }
-    Store.load(makeSampleData);
+    // The demo: ?demo=fresh (the website's "Try the demo") starts afresh once; a copy made from older sample data is replaced.
+    var fresh = /[?&]demo=fresh(&|$)/.test(location.search);
+    // the sample files' fingerprints in index.html: they change whenever the sample data does, so nobody has to remember a number
+    var mark = Array.prototype.map.call(document.querySelectorAll('script[src*="js/sample"]'), function (s) { return s.getAttribute('src'); }).join(' ');
+    var renewed = Store.load(makeDemoData, mark, fresh);
+    if (fresh) {
+      try { sessionStorage.removeItem('hub_user'); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search.replace(/([?&]demo)=fresh(?=&|$)/, '$1') + location.hash);   // a reload keeps what is tried now
+    }
     try { var id = sessionStorage.getItem('hub_user'); if (id) { user = Store.get('people', id); Store.setUser(user); } } catch (e) {}
     if (user) runUpgrades();
     render();
+    if (renewed) toast(T('The demo has new sample data, so it has started afresh.'));
   }
 
   /** The name of a screen this person may open (by the id of its part of the app), or '' if there is none for them – Help's "Open …" buttons. */
   function openName(id) { if (id === 'home') return T('Home'); var m = moduleById(id); return m && opens(m) ? T(m.name) : ''; }
-  /** The id of the screen a name like "Library" or "Me" belongs to, if this person may open it (Help makes such names in an answer tappable). */
-  function openIdByName(name) { if (name === 'Home') return 'home'; var m = modules.filter(function (x) { return x.name === name && !x.inGroups; })[0] || modules.filter(function (x) { return x.name === name; })[0]; return m && opens(m) ? m.id : ''; }
-  return { openIdByName: openIdByName, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
-    menu: menu, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
+  return { nameChip: nameChip, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
+    menu: menu, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
     THEMES: THEMES, themeOf: themeOf, themeFrom: themeFrom, themeFor: themeFor, myColor: myColor, myLook: myLook, applyTheme: applyTheme,
-    dialogHead: dialogHead, toast: toast, busy: busy, matches: matches, markRequired: markRequired, reqKey: reqKey, download: download, confirmBtn: confirmBtn, MON: MON, DOW: DOW, roleLabel: roleLabel, personRole: personRole, tags: function () { return user ? homeTags() : ['everyone']; }, myLabel: myLabel, attendee: attendee, attendeeCan: attendeeCan, partnerAccess: partnerAccess, isRector: function () { return realRector() && !Store.preview(); }, canViewAs: function () { return canViewAs() && !Store.preview(); }, viewChoices: function () { return canViewAs() ? viewChoices() : []; }, isSenior: isSenior, PASTOR_CAN: PASTOR_CAN, T: T, mon: function () { return I18n.mon(); } };
+    dialogHead: dialogHead, noConnection: noConnection, toast: toast, busy: busy, matches: matches, markRequired: markRequired, reqKey: reqKey, download: download, confirmBtn: confirmBtn, MON: MON, DOW: DOW, roleLabel: roleLabel, personRole: personRole, tags: function () { return user ? homeTags() : ['everyone']; }, myLabel: myLabel, attendee: attendee, attendeeCan: attendeeCan, partnerAccess: partnerAccess, isRector: function () { return realRector() && !Store.preview(); }, canViewAs: function () { return canViewAs() && !Store.preview(); }, viewChoices: function () { return canViewAs() ? viewChoices() : []; }, isSenior: isSenior, PASTOR_CAN: PASTOR_CAN, T: T, mon: function () { return I18n.mon(); } };
 })();

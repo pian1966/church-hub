@@ -43,5 +43,5 @@ For: Administrators, Pastors, Keepers
 Also asked: Approve a listing. Waiting for a keeper.
 
 On **Marketplace**, listings **waiting for a keeper** are listed at the top. Tap **Approve**, or **Ask for a change** (write a short
-note – it goes to the person in **Messages**), or **Decline**. Administrators choose the keepers under **More → Keepers…** and can
-write the rules everyone accepts under **More → Marketplace rules…**.
+note – it goes to the person in **Messages**), or **Decline**. Administrators choose the keepers under **Keepers…** and can
+write the rules everyone accepts under **Marketplace rules…**.

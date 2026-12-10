@@ -1,7 +1,7 @@
 /*
  * Church & Trellis – the brochure editor's rules (About → Brochures → Edit). The brochures themselves are brochure.html; the church's
  * own wording and design are kept in the private `brochures/church` document and laid over it when shown in Church & Trellis:
- *   { design: { accent: '#E8590C', font: 'Nunito' },
+ *   { design: { accent: '#24584D', font: 'Nunito' },
  *     members:  { texts: { key: { o: original text, h: their wording } }, hidden: { key: original text } },
  *     churches: { … } }
  * A text is found by its place (sheet and position) and is only replaced while the original there is still the same, so when
@@ -10,7 +10,7 @@
  */
 var BrochureKit = (function () {
   'use strict';
-  var DEFAULT = { accent: '#E8590C', font: 'Nunito' };
+  var DEFAULT = { accent: '#24584D', font: 'Nunito' };
   // Friendly fonts from Google Fonts that read well in print; the first is the brochure's own
   var FONTS = [['Nunito', 'Nunito – rounded and friendly'], ['Poppins', 'Poppins – modern'], ['Open Sans', 'Open Sans – plain and clear'],
     ['Lato', 'Lato – light and neat'], ['Merriweather', 'Merriweather – a classic book style'], ['Lora', 'Lora – elegant'], ['Playfair Display', 'Playfair Display – formal headings']];
@@ -63,7 +63,7 @@ var BrochureKit = (function () {
   /** The saved settings, tidied: only what the editor makes. */
   function tidy(b) {
     b = b || {}; var out = { design: { accent: hex((b.design || {}).accent) || DEFAULT.accent, font: font((b.design || {}).font) } };
-    ['members', 'churches'].forEach(function (w) {
+    ['members', 'churches', 'tech'].forEach(function (w) {
       var x = b[w] || {}, t = {}, hd = {}, translations = {};
       function takeWords(src, target) {
         Object.keys(src || {}).forEach(function (k) { var v = src[k]; if (v && typeof v.h === 'string' && typeof v.o === 'string') target[k] = { o: norm(v.o), h: clean(v.h) }; });
@@ -88,7 +88,7 @@ var BrochureKit = (function () {
       return !!(Object.keys(b.texts || {}).length || Object.keys(b.hidden || {}).length);
     }
     b = tidy(b);
-    if (!who) return b.design.accent !== DEFAULT.accent || b.design.font !== DEFAULT.font || changed(b, 'members') || changed(b, 'churches');
+    if (!who) return b.design.accent !== DEFAULT.accent || b.design.font !== DEFAULT.font || changed(b, 'members') || changed(b, 'churches') || changed(b, 'tech');
     return !!(Object.keys(b[who].texts).length || Object.keys(b[who].hidden).length ||
       Object.keys(b[who].translations).some(function (code) {
         return Object.keys(b[who].translations[code].texts).length || Object.keys(b[who].translations[code].hidden).length;

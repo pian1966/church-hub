@@ -106,14 +106,14 @@ module.exports = async function (ctx) {
   await s.page.evaluate(d => { const el = document.getElementById('ro-date'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2);
   await s.page.waitForSelector('th.svc-col');
   const cancelFirst = async (why, tell) => {
-    await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"]');
+    await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"]');
     if (why !== null) await s.page.fill('#cx-why', why);
-    if (tell) await s.page.check('#cx-tell');
+    await s.page.setChecked('#cx-tell', !!tell);
     await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle();
   };
   const sv2first = await s.page.evaluate(() => document.querySelector('th.svc-col .muted').textContent);
-  await s.page.click('th.svc-col details.menu > summary'); await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
-  check(/Let the people serving know/.test(await s.page.textContent('.dlg-body')) && !(await s.page.isChecked('#cx-tell')), 'Cancel this service: asks why, and offers to tell the people serving (not ticked until the planner ticks it)');
+  await s.page.click('th.svc-col [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('#cx-why');
+  check(/Let the people serving know/.test(await s.page.textContent('.dlg-body')) && (await s.page.isChecked('#cx-tell')), 'Cancel this service: asks why, with “Let the people serving know” already ticked');
   await s.page.click('[data-act="hub:close"]');
   await cancelFirst('Public holiday', true); docs = await s.docsNow();
   check(docs['services/sv2'].cancelled === true && docs['services/sv2'].cancelReason === 'Public holiday' && docs['services/sv3'] === undefined || docs['services/sv2'].cancelled === true, 'the service is marked cancelled, with its reason – not deleted');
@@ -140,7 +140,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { Hub.closeModal && Hub.closeModal(); });
   // put it back: everyone is back, and told
   await s.go('rosters'); await s.page.evaluate(d => { const el = document.getElementById('ro-date'); el.value = d; el.dispatchEvent(new Event('change', { bubbles: true })); }, sv2); await s.page.waitForSelector('th.svc-col.cx');
-  await s.page.click('th.svc-col.cx details.menu > summary'); await s.page.click('th.svc-col.cx [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"][data-back="1"]');
+  await s.page.click('th.svc-col.cx [data-act="rosters:cancelsvc"]'); await s.page.waitForSelector('[data-act="rosters:cancelsave"][data-back="1"]');
   check(/Put this service back/.test(await s.page.textContent('.dlg-h')) && !(await s.page.$('#cx-why')), 'Put back: no reason to give');
   await s.page.check('#cx-tell'); await s.page.click('[data-act="rosters:cancelsave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['services/sv2'].cancelled === undefined && docs['services/sv2'].cancelReason === undefined && !(await s.page.$('th.svc-col.cx')), 'putting it back clears the mark and the column is whole again');
@@ -158,23 +158,28 @@ module.exports = async function (ctx) {
   // Teams: always clear which service each position is for
   await s.go('rosters/teams');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 5 && rs.every(r => !!r.querySelector('.svc-chip') || r.textContent.includes('Not used at any service'))), 'Teams: every position names the services it is needed at (a chip per service)');
-  check(!(await s.page.$('[data-act="rosters:teammove"]')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… the move arrows wait under More → Rearrange teams, and no codes such as “(emergency)” show');
+  check((await s.page.$$('.team-panel .drag-grip')).length > 2 && !(await s.page.$('.page-head details.menu')) && !(await s.text()).match(/\((weekly|emergency|fortnightly)\)/), '… each team has a handle to drag it by, with no More menu, and no codes such as “(emergency)” show');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s="08:00"]');
   check(await s.page.$$eval('.pos-row', rs => rs.length > 0 && rs.every(r => [...r.querySelectorAll('.svc-chip')].some(c => c.textContent === '8am'))), 'Show the teams for 8am: only the positions needed at 8am');
   await s.page.click('.team-filter [data-act="rosters:teamslot"][data-s=""]');
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:arrange"]');
-  check((await s.page.$$('[data-act="rosters:teammove"]')).length > 2, 'Rearrange teams shows the arrows');
-  await s.page.click('.note [data-act="rosters:arrange"]');
+  // Drag the first team onto the second: they swap places
+  const names = () => s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
+  await s.settle();
+  const was = await names();
+  await s.page.$eval('.team-panel .drag-grip', e => e.scrollIntoView({ block: 'center' }));
+  const grips = await s.page.$$('.team-panel .drag-grip'), from = await grips[0].boundingBox(), to = await grips[1].boundingBox();
+  await s.page.mouse.move(from.x + 8, from.y + 8); await s.page.mouse.down(); await s.page.mouse.move(from.x + 30, from.y + 8, { steps: 3 });
+  await s.page.evaluate(() => Hub.render());   // someone else's change arrives while the finger is still down
+  await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
+  check((await names()).slice(0, 2).join() === [was[1], was[0]].join(), 'a team dragged by its handle takes its new place, even if the page is refreshed mid-drag – ' + was.slice(0, 3).join() + ' became ' + (await names()).slice(0, 3).join());
   check(!(await s.page.$('nav.seg a[href="#/rosters/mine"]')), 'Rosters has no “My serving” tab: everyone’s own serving is on Me → Serving');
   // Teams: names fold away, the tooltip is set from the ⋯ menu, and a position can be deleted
   await s.page.evaluate(() => { Store.put('positions', { id: 'zzold', teamId: Store.list('teams')[0].id, name: 'Zzold position', needed: 1 }); Store.put('skills', { id: 'zzsk', personId: 'p15', positionId: 'zzold', frequency: 'weekly' }); });
   await s.go('rosters'); await s.go('rosters/teams');
   check(await s.page.evaluate(() => { const d = document.querySelector('details.pos-names'); return !!d && !d.open; }), 'Teams: each position’s names are folded away until tapped');
-  check(!(await s.page.$('[data-act="rosters:settooltip"]:not(.menu-list *)')) , 'the tooltip pencil under the position name is gone');
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll('h2.team-h ~ div')].find(d => d.textContent.includes('Zzold position')); b.querySelector('details.menu > summary').click(); });
+  check(!(await s.page.$('.pos-row > .hint [data-act="rosters:settooltip"], .need-line [data-act="rosters:settooltip"]')), 'the tooltip pencil under the position name is gone');
   await s.page.click('[data-act="rosters:settooltip"][data-p="zzold"]'); await s.page.fill('#tt-text', 'Only for the old hall'); await s.page.click('[data-act="rosters:savetooltip"]'); await s.settle();
   docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'the tooltip is saved from a small box');
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll('h2.team-h ~ div')].find(d => d.textContent.includes('Zzold position')); b.querySelector('details.menu > summary').click(); });
   await s.page.click('[data-act="rosters:posdel"][data-p="zzold"]');
   check((await s.page.textContent('.dialog')).includes('1 person is on this position'), 'deleting says what goes with the position');
   await s.page.click('[data-act="rosters:posdelgo"]'); await s.settle();
@@ -267,32 +272,142 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:delaway"]'); await s.settle(); docs = await s.docsNow();
   check(Object.keys(docs).filter(k => k.startsWith('blockouts/') && docs[k].personId === 'p14').length === 2, 'they can remove a day away');
   await s.go('me/serve'); t = await s.text();
-  check(t.includes('Sound desk') && t.includes('Every 2 weeks') && t.includes('Where would you like to help?') && t.includes('Tea & coffee'), 'Serving shows where they serve and where they could help');
+  check(t.includes('Sound desk') && t.includes('Every 2 weeks') && t.includes('See where you could help') && !t.includes('Where would you like to help?'), 'Me → Serving shows where they serve; finding somewhere new is on Serve');
   check(await s.page.$$eval('.my-pos', rs => rs.length > 0 && rs.every(r => !!r.querySelector('.svc-chip'))) && t.includes('When I can serve') && t.includes('Days away') && t.includes('Serve with family or friends'), 'Serving: each position names its services, with days away and serving together on the same page');
-  check(!(await s.page.$('nav a[href="#/rosters"]')), 'a member has no separate Rosters entry: their serving is all on Me');
-  await s.page.click('[data-act="me:offer"][data-p="tea"]');
-  check(await s.page.$$eval('input[name="mo-f"]', xs => xs.map(x => x.value).join() === 'weekly,monthly,quarterly,emergency') &&
-    (await s.page.locator('#modal').textContent()).includes('Whenever necessary (could be every week)') &&
-    (await s.page.locator('#modal').textContent()).includes('Only now and then in emergencies'),
-  'Serving offers show the frequency choices (any week, monthly, once a quarter, backup)');
+  check(!(await s.page.$('nav a[href="#/rosters"]')), 'a member has no separate Rosters entry: their serving is on Me and Serve');
+  await s.go('serve'); t = await s.text();
+  check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role they aren’t in yet, with no “Open” or “Needs approval” chips');
+  check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Ask to join', 'a role with nothing set asks first');
+  await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');
+  check(await s.page.$$eval('#sv-f option', xs => xs.map(x => x.textContent).join()) === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && await s.page.inputValue('#sv-f') === 'fortnightly', 'two questions, already filled in: how often (the one shared list)');
+  await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle();
+  docs = await s.docsNow(); let offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
+  check(offs.length === 1 && docs[offs[0]].kind === 'join' && docs[offs[0]].positionId === 'tea' && !!docs[offs[0]].teamId && docs[offs[0]].frequency === 'monthly' && docs[offs[0]].status === 'waiting', 'asking to join saves an offer for the team’s leader or the coordinator');
+  check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('Waiting for an answer'), 'the card shows it is waiting');
+  await s.go('me/serve');
+  await s.page.click('[data-act="me:change"][data-p="sound"]');
+  check(await s.page.$$eval('input[name="mo-f"]', xs => xs.map(x => x.value).join() === 'weekly,fortnightly,monthly,quarterly,emergency,break,stop') &&
+    (await s.page.locator('#modal').textContent()).includes('Emergency only'), 'changing how often offers the same list, a break, or stopping');
   check((await s.page.locator('#modal').textContent()).includes('You won’t be asked or scheduled to serve then.'),
     'the frequency form explains that away days are not scheduled');
-  await s.page.check('input[name=mo-f][value=monthly]'); await s.page.fill('#mo-note', 'After the 9:30'); await s.page.click('[data-act="me:send"]'); await s.settle();
-  docs = await s.docsNow(); let offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
-  check(offs.length === 1 && docs[offs[0]].kind === 'join' && docs[offs[0]].positionId === 'tea' && docs[offs[0]].frequency === 'monthly' && docs[offs[0]].note === 'After the 9:30' && docs[offs[0]].status === 'waiting', 'offering to help saves an offer for the roster coordinator');
-  check((await s.text()).includes('Waiting for the roster coordinator'), 'the offer shows as waiting');
-  check((await s.page.$$('.svc-card')).length >= 3 && (await s.page.$('.svc-card.on[aria-pressed="true"]')), 'first they choose a service (cards in each service’s colours)');
-  await s.page.click('.svc-card[data-s="17:00"]'); await s.settle();
-  check(await s.page.$('.svc-card.on[data-s="17:00"]'), 'tapping another service shows its departments and positions');
-  await s.page.click('[data-act="me:offer"][data-p="door"]');
-  check(await s.page.$$eval('.mo-t', b => b.filter(x => x.checked).map(x => x.value).join() === '17:00'), 'offering from the 5pm service ticks 5pm');
-  await s.page.click('[data-act="hub:close"]');
-  await s.page.click('[data-act="me:change"][data-p="sound"]'); await s.page.check('input[name=mo-f][value=stop]'); await s.page.click('[data-act="me:send"]'); await s.settle();
+  await s.page.check('input[name=mo-f][value=stop]'); await s.page.click('[data-act="me:send"]'); await s.settle();
   docs = await s.docsNow(); offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
   check(offs.some(k => docs[k].kind === 'stop' && docs[k].positionId === 'sound') && docs['skills/kp14sound'], 'asking to stop is a request – the team is unchanged until the coordinator says yes');
-  await s.page.click('[data-act="me:withdraw"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.my-pos [data-act="me:withdraw"]'); await s.settle(); docs = await s.docsNow();
   check(Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14').length === 1, 'they can withdraw an offer');
   check(await s.page.evaluate(() => Store.list('serveOffers').every(o => o.personId === 'p14')), 'they see only their own offers');
+  await finish(s);
+
+  /* ---------- Serving, counted in taps (docs/ROSTERING-PLAN.md "Keeping it clean and simple") ---------- */
+  console.log('Serving: the tap budget (Tim):');
+  const tapSeed = seedDocs();
+  const svcs = Object.keys(tapSeed).filter(k => k.startsWith('services/')).map(k => Object.assign({ id: k.split('/')[1] }, tapSeed[k]))
+    .filter(x => x.date >= tapSeed['services/' + tapSeed['assignments/kTim'].serviceId].date).sort((a, b) => a.date < b.date ? -1 : 1);
+  const turn = (id, sv, pid, extra) => { tapSeed['assignments/' + id] = Object.assign({}, tapSeed['assignments/kTim'], { serviceId: sv.id, positionId: pid }, extra || {}); };
+  const month = svcs[0].date.slice(0, 7);
+  const same = svcs.filter(x => x.date.slice(0, 7) === month && x.id !== tapSeed['assignments/kTim'].serviceId);
+  const later = svcs.filter(x => x.date.slice(0, 7) > month);
+  turn('kLater1', later[0], 'sound'); turn('kLater2', later[1], 'sound'); turn('kLater3', later[2], 'sound', { trainee: true });
+  tapSeed['assignments/kTeacher'] = Object.assign({}, tapSeed['assignments/kLater3'], { personId: 'p15', trainee: false, status: 'accepted' });
+  tapSeed['assignments/kLater1'].cover = ['p15']; tapSeed['assignments/kLater1'].coverNames = ['Clare J.'];
+  tapSeed['positions/tea'].signup = 'open';
+  tapSeed['positions/ss'].requirements = ['child-protection'];
+  s = await session('tim.jacobs@example.com', tapSeed);
+  let taps = 0; const tap1 = async sel => { taps++; await s.page.click(sel); await s.settle(); };
+  const budget = (n, what) => { check(taps <= n, what + ': ' + taps + ' tap' + (taps === 1 ? '' : 's') + ' (budget ' + n + ')'); taps = 0; };
+  await s.go('me');
+  const mains = await s.page.$$eval('main .btn.primary', b => b.map(x => x.textContent.trim()));
+  check(!!(await s.page.$('.answer-card')) && mains.join() === 'Yes' && !!(await s.page.$('.vol-chip')), 'Me: one card to answer a turn, one main button, and the Volunteer chip (' + mains.join(', ') + ')');
+  const first = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
+  await tap1('.answer-card .btn.primary'); budget(1, 'accept a turn');
+  docs = await s.docsNow(); check(docs['assignments/' + first].status === 'accepted', '…and it is accepted');
+  // Answer what is left of the first month, so the next month (two or more turns) is on the card
+  while (await s.page.$('.answer-card') && !(await s.page.$('.answer-card [data-act="me:yesall"]'))) { await s.page.click('.answer-card .btn.primary'); await s.settle(); }
+  check((await s.page.textContent('.answer-card [data-act="me:yesall"]')).startsWith('Yes to all'), 'several turns in a month: Yes to all');
+  const waitingSound = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
+  check(waitingSound === 'kLater1', 'the soonest turn is on the card');
+  await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('.cv-person input'); await tap1('[data-act="rosters:declinego"]'); budget(3, 'can’t make it and ask someone to take my place');
+  docs = await s.docsNow(); check(docs['assignments/kLater1'].status === 'declined' && docs['serveSwaps/kLater1'].toId === 'p15', '…they are asked');
+  const monthLeft = await s.page.$$eval('.answer-card .answer-btns [data-s="accepted"]', x => x.length);
+  if (await s.page.$('.answer-card [data-act="me:yesall"]')) { await tap1('[data-act="me:yesall"]'); budget(1, 'accept a month'); }
+  else if (monthLeft) { await tap1('.answer-card .btn.primary'); budget(1, 'accept a month'); }
+  // A trainee's turn says who they are learning with
+  await s.go('me/serve');
+  check((await s.text()).includes('You’re learning with Clare'), 'a trainee’s turn says who they are learning with');
+  await s.go('me');
+  await tap1('.soon-all [data-act="rosters:addaway"]'); await s.page.locator('.aw-d').first().check(); taps++; await tap1('[data-act="rosters:saveaway"]'); budget(3, 'add days away');
+  await s.go('me');
+  await tap1('.soon-all a[href="#/serve"]');
+  check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Offer to join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first'), 'an open role says Offer to join; a role with a check says so');
+  await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'offer to join an open role');
+  docs = await s.docsNow();
+  const joined = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea');
+  const note = Object.values(docs).filter(d => d.roster === 'joined')[0];
+  check(joined.length === 1 && !!note && note.to.length > 0, 'they are on the team at once, and the leaders are told');
+  check((await s.page.textContent('#modal')).includes('Add any days you’re away.') && (await s.page.$$('#modal .welcome-list li')).length === 3, '…and see the three things to do');
+  await finish(s);
+
+  console.log('Serving: just tell my leader (Tim):');
+  s = await session('tim.jacobs@example.com', seedDocs());
+  await s.go('me'); taps = 0;
+  await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('[data-act="rosters:declinego"]'); budget(2, 'just tell my leader');
+  docs = await s.docsNow(); check(docs['assignments/kTim'].status === 'declined', '…and the turn is marked');
+  await finish(s);
+
+  console.log('Serving: welcome and “Not now” (Sipho, then Tim):');
+  const nn = seedDocs();
+  nn['serveOffers/soTim'] = { personId: 'p14', positionId: 'tea', teamId: nn['positions/tea'].teamId, kind: 'join', frequency: 'monthly', times: [], note: '', status: 'waiting', createdAt: new Date().toISOString() };
+  nn['serveOffers/soYes'] = Object.assign({}, nn['serveOffers/soTim'], { personId: 'p15' });
+  s = await session('sipho.dlamini@example.com', nn);
+  await s.go('rosters/teams');
+  await s.page.click('[data-act="rosters:offeryes"][data-id="soYes"]'); await s.settle(); docs = await s.docsNow();
+  const wel = Object.values(docs).filter(d => d.roster === 'welcome')[0];
+  check(!!wel && wel.to.join() === 'p15' && /1\. .*\n2\. .*\n3\. /.test(wel.body), 'saying yes sends the welcome with its three-line checklist');
+  await s.page.click('[data-act="rosters:offerno"][data-id="soTim"]'); await s.page.fill('#of-reply', 'The team is full for now.'); await s.page.click('[data-act="rosters:offernosend"]'); await s.settle();
+  docs = await s.docsNow(); const no = Object.values(docs).filter(d => d.roster === 'offer')[0];
+  check(!!no && no.to.join() === 'p14' && no.body.includes('The team is full for now.'), '“Not now” also sends a normal message');
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:joinhow"][data-p="tea"]'); b.click(); });
+  await s.page.check('input[name=jh][value=open]'); await s.page.check('#jh-check'); await s.page.click('[data-act="rosters:savejoinhow"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['positions/tea'].signup === 'approval' && docs['positions/tea'].requirements.join() === 'child-protection', 'How people join: a role needing a child-protection check always asks first');
+  const after = docs;
+  await finish(s);
+  s = await session('tim.jacobs@example.com', after);
+  await s.go('me');
+  check((await s.page.textContent('.offer-answer')).includes('The team is full for now.') && (await s.page.$$('.offer-answer')).length === 1, 'Me shows one clear note with the reply');
+  await s.page.click('.offer-answer [data-act="me:withdraw"]'); await s.settle();
+  check(!(await s.page.$('.offer-answer')), '…and OK puts it away');
+  await finish(s);
+
+  console.log('Serving: a team leader answers their own team’s offers (Tim leads Hospitality):');
+  const lead = seedDocs();
+  lead['teams/hosp'] = Object.assign({}, lead['teams/hosp'], { leaderIds: ['p14'], rosteredBy: 'leaders' });
+  lead['positions/tea'].signup = 'open';
+  lead['serveOffers/soL'] = { personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', times: [], note: '', status: 'waiting', createdAt: new Date().toISOString() };
+  lead['serveOffers/soM'] = Object.assign({}, lead['serveOffers/soL'], { personId: 'p10' });
+  delete lead['serveOffers/so1'];
+  lead['teamPools/hosp'] = { people: [{ id: 'p15', n: 'Clare J.' }], skills: [], away: [], groups: [] };   // kept by the roster team’s app
+  s = await session('tim.jacobs@example.com', lead);
+  await s.go('rosters/team'); await s.page.waitForSelector('[data-act="rosters:offeryes"][data-id="soL"]');
+  await s.page.click('[data-act="rosters:offeryes"][data-id="soL"]'); await s.settle();
+  await s.page.click('[data-act="rosters:offerno"][data-id="soM"]'); await s.page.fill('#of-reply', 'Next term, please.'); await s.page.click('[data-act="rosters:offernosend"]'); await s.settle();
+  docs = await s.docsNow();
+  check(!docs['serveOffers/soL'] && Object.values(docs).some(d => d.positionId === 'tea' && d.personId === 'p15' && d.frequency === 'monthly' && !d.serviceId && !d.kind) && Object.values(docs).some(d => d.roster === 'welcome' && d.to[0] === 'p15'), 'Yes: on the team, with the welcome');
+  check(!!docs['skills/p15_tea'] && docs['skills/p15_tea'].offerId === 'soL' && !!docs['messages/welcome_p15_tea'], '…one place per person and role, made from their offer, and one welcome');
+  check(docs['serveOffers/soM'].status === 'declined' && Object.values(docs).some(d => d.roster === 'offer' && d.to[0] === 'p10'), 'Not now: the reply is saved and sent');
+  await finish(s);
+  // Someone joins an open role: their leader gets the message, with Send a welcome
+  const j = seedDocs();
+  j['teams/hosp'] = Object.assign({}, j['teams/hosp'], { leaderIds: ['p14'], rosteredBy: 'leaders' });
+  j['positions/tea'].signup = 'open';
+  delete j['serveOffers/so1'];
+  j['teamPools/hosp'] = lead['teamPools/hosp'];
+  s = await session('clare.jacobs@example.com', j);
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
+  await finish(s);
+  s = await session('tim.jacobs@example.com', docs);
+  await s.go('messages'); await s.page.click('text=Someone has joined your team'); await s.page.click('[data-act="rosters:welcome"]'); await s.settle(); docs = await s.docsNow();
+  check(Object.values(docs).some(d => d.roster === 'welcome' && d.fromId === 'p14' && d.to[0] === 'p15') && (await s.text()).includes('Welcome sent'), 'the leader sends the welcome from the message');
+  check(!!docs['skills/p15_tea'] && !!docs['messages/welcome_p15_tea'], '…about the place whose id is the person and the role');
   await finish(s);
 
   console.log('Visitor (Jason):');
@@ -399,7 +514,7 @@ module.exports = async function (ctx) {
   console.log('Member: an answer from the roster coordinator');
   const answered = seedDocs(); answered['serveOffers/soA'] = { personId: 'p14', positionId: 'door', kind: 'join', frequency: 'monthly', note: '', status: 'declined', reply: 'The door team is full until January' };
   s = await session('tim.jacobs@example.com', answered);
-  await s.go('home'); check((await s.text()).includes('The roster coordinator answered 1 of your serving offers'), 'Home tells them the roster coordinator answered');
+  await s.go('home'); check((await s.text()).includes('You have an answer to 1 of your offers to help'), 'Home tells them the church office answered');
   await s.go('me/serve'); t = await s.text(); check(t.includes('Not now') && t.includes('The door team is full until January'), 'they see the reply under the position');
   await s.page.click('[data-act="me:withdraw"][data-id="soA"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['serveOffers/soA'], 'OK clears the answer');
@@ -407,7 +522,7 @@ module.exports = async function (ctx) {
 
   console.log('Pastor offering to serve (staff, not a roster coordinator):');
   s = await session('thandi.mokoena@example.com', seedDocs());
-  await s.go('me/serve'); await s.page.click('[data-act="me:offer"][data-p="door"]'); await s.page.click('[data-act="me:send"]'); await s.settle();
+  await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="door"]'); await s.page.click('[data-act="serve:send"]'); await s.settle();
   docs = await s.docsNow(); check(Object.keys(docs).some(k => k.startsWith('serveOffers/') && docs[k].personId === 'p02' && docs[k].positionId === 'door'), 'a Pastor can offer to serve too');
   await finish(s);
 
@@ -427,8 +542,8 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', docs); await s.go('me/serve');
   check(await s.page.isVisible('.away-ask [data-act="rosters:awayfree"]'), 'Me → Serving asks whether they’re away before the roster is made');
   const others = docs['crews/' + sv].list.filter(x => x.id !== 'p14').length;
-  if (others) { await s.page.click('.item:has([data-id="kTim"]) .crew > summary'); t = await s.text(); }
-  check(others > 0 && (await s.page.isVisible('.item:has([data-id="kTim"]) .crew-team')) && t.includes(docs['crews/' + sv].list.find(x => x.id !== 'p14').n), 'under their turn: who else is serving at that service (' + others + ')');
+  if (others) { await s.page.click(':is(.item, .answer-card):has([data-id="kTim"]) .crew > summary'); t = await s.text(); }
+  check(others > 0 && (await s.page.isVisible(':is(.item, .answer-card):has([data-id="kTim"]) .crew-team')) && t.includes(docs['crews/' + sv].list.find(x => x.id !== 'p14').n), 'under their turn: who else is serving at that service (' + others + ')');
   await s.page.click('.away-ask [data-act="rosters:awayfree"]'); await s.settle(); docs = await s.docsNow();
   check(docs[ask].free.includes('p14') && !(await s.page.$('.away-ask [data-act="rosters:awayfree"]')), '“I’m free” answers it');
   await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('input[name=cv-who][value="p15"]');
@@ -442,6 +557,17 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:takeyes"][data-id="kTim"]'); await s.settle(); docs = await s.docsNow();
   check(docs['assignments/kTim'].personId === 'p15' && docs['assignments/kTim'].status === 'accepted' && docs['serveSwaps/kTim'].status === 'taken'
     && Object.values(docs).some(d => d.roster === 'covered') && Object.values(docs).some(d => d.roster === 'cover' && d.to[0] === 'p14'), 'Yes: the turn is theirs, accepted – and both the one who asked and the roster team are told');
+  await finish(s);
+
+  /* ---------- Can't make it: a long list of people to ask shows three, the rest behind Show more ---------- */
+  const longSeed = seedDocs(), longIds = Object.keys(longSeed).filter(k => k.startsWith('people/') && k !== 'people/p14').map(k => k.split('/')[1]).slice(0, 8);
+  Object.keys(longSeed).filter(k => k.startsWith('assignments/') && longSeed[k].personId === 'p14').forEach(k => { longSeed[k].cover = longIds; longSeed[k].coverNames = longIds.map((x, i) => 'Person ' + (i + 1)); });
+  s = await session('tim.jacobs@example.com', longSeed); await s.go('me');
+  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal .cv-person', { state: 'attached' });
+  const visNames = async () => s.page.$$eval('#modal .cv-person', e => e.filter(x => !x.hidden).length), allNames = await s.page.$$eval('#modal .cv-person', e => e.length);
+  check(allNames > 3 && (await visNames()) === 3 && !!(await s.page.$('[data-act="rosters:cvmore"]')), 'Can’t make it with many people free: three names show, and Show more (' + allNames + ' in all)');
+  await s.page.click('[data-act="rosters:cvmore"]');
+  check((await visNames()) === allNames && !(await s.page.$('[data-act="rosters:cvmore"]')), '…Show more reveals the rest');
   await finish(s);
 
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */

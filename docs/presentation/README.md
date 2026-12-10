@@ -12,7 +12,7 @@ price and how to move across. Speaker notes are on every slide.
 | `img/` | The screenshots (`d-…` computer, `m-…` phone), the clips (`fill.gif`, `ask.gif`, `accept.gif`) and the QR codes |
 
 ## The slides
-1. Church & Trellis – every church, however small, deserves great church software
+1. Church & Trellis – every church, however big or small, deserves great church software
 2. What is a church management system? 3. Why your church needs one
 4. Why we built Church & Trellis 5. Who it's for: every church
 6. Everything in one place 7. Built in parts – use only what you need 8. The essential parts
@@ -20,7 +20,7 @@ price and how to move across. Speaker notes are on every slide.
 13. Members help themselves 14. Safe, private and yours 15. The price of one cup of coffee a month
 16. Moving from another system? 17. See your church in Church & Trellis (QR codes to the demo and the website)
 
-Design: Church & Trellis's own colours (orange `E8590C`, dark `231E1A`) and font (Inter, which Google Slides has too). Animation is
+Design: Church & Trellis's own colours (Trellis green `24584D`, dark green `14302B`, a touch of orange) and font (Inter, which Google Slides has too). Animation is
 kept to the three clips, on the screens that matter most; there are no slide transitions or build animations.
 
 ## Keeping it up to date

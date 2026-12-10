@@ -21,7 +21,7 @@ module.exports = async function (ctx) {
   let docs = await s.docsNow();
   check(docs['roles/sam.peters@example.com'] && docs['roles/sam.peters@example.com'].role === 'rosters' && docs['roles/sam.peters@example.com'].personId === 'p19', 'giving Sam “Roster coordinator” access writes the access list');
   await s.go('people/p/p27'); await s.page.click('[data-act="people:edit"]'); await fillHome(s); await s.page.selectOption('#pf-role', 'none'); await s.page.click('[data-act="people:save"]');
-  check(await s.page.isVisible('#pf-err') && (await s.page.textContent('#pf-err')).includes('marital'), 'marital status must be chosen for adults');
+  check((await s.page.textContent('#pf-err')).includes('marital') && await s.page.isVisible('#pf-marital-f .field-err') && await s.page.evaluate(() => { var a = document.activeElement; return !!a && !!a.closest('#pf-marital-f'); }), 'marital status must be chosen for adults: the message sits under the box and the cursor is in it');
   await s.page.selectOption('#pf-marital', 'Not known'); await s.page.click('[data-act="people:save"]'); await s.settle();
   docs = await s.docsNow(); check(!docs['roles/ruth.daniels@example.com'], 'choosing “No access” removes their sign-in');
   check(docs['details/p27'].maritalStatus === 'Not known' && !docs['people/p27'].maritalStatus, 'marital status is kept with the private details (not the contact card)');
@@ -94,8 +94,8 @@ module.exports = async function (ctx) {
   // Late spouse suggestions: clear Elsa's, and Church & Trellis should suggest Johan again (same household and surname)
   await s.page.click('[data-act="people:edit"]'); await s.page.selectOption('#pf-late', ''); await s.page.click('[data-act="people:save"]'); await s.settle();
   await s.page.evaluate(() => { const e = Store.get('people', 'p24'); delete e.lateSpouseSet; });
-  await s.go('people'); check((await s.page.textContent('a[href="#/people/late"]')).includes('1'), 'People shows how many late spouse suggestions there are');
-  await s.go('people/late'); tt = await s.text();
+  await s.go('people'); await s.settle(); check((await s.page.textContent('a[href="#/people/late"]')).includes('1'), 'People shows how many late spouse suggestions there are');
+  await s.go('people/late'); await s.settle(); tt = await s.text();
   check(tt.includes('Elsa van der Merwe') && tt.includes('Johan van der Merwe') && tt.includes('same household') && tt.includes('same surname'), 'Late spouses suggests Elsa was married to Johan, with the clues');
   await s.page.click('[data-act="people:lateyes"][data-a="p24"][data-b="p23"]'); await s.settle(); docs = await s.docsNow();
   check(docs['details/p24'].lateSpouseId === 'p23' && !(await s.text()).includes('Probably married'), '“Yes, they were married” records it and the suggestion goes');
@@ -145,6 +145,8 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="people:edit"]'); await s.page.fill('#pf-middle', 'Anne'); await s.page.fill('#pf-street', '12 Main Road'); await s.page.fill('#pf-city', 'Howick'); await s.page.fill('#pf-postcode', '3290'); check(JSON.stringify(await s.page.$$eval('#pf-province option', o => o.slice(1).map(x => x.value))) === JSON.stringify(['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape']), 'Province is a dropdown of South Africa’s nine provinces'); await s.page.selectOption('#pf-province', 'KwaZulu-Natal');
   await s.page.click('[data-act="people:save"]'); await s.settle(); docs = await s.docsNow(); tt = await s.text();
   check(docs['details/p15'].middleName === 'Anne' && docs['details/p15'].address.city === 'Howick' && tt.includes('12 Main Road') && tt.includes('Howick 3290') && !tt.includes('South Africa') && !JSON.stringify(docs['people/p15']).includes('Main Road'), 'middle name and home address saved with the private details and shown');
+  { const offer = await s.page.textContent('#modal');   // p15 has a wife: she is offered the same address, and we say no
+    check(offer.includes('address too?') && offer.includes('12 Main Road'), 'a married person’s new address is offered to their spouse'); await s.page.click('#modal [data-act="hub:close"]:not(.x)'); await s.settle(); }
   await s.page.click('[data-act="people:edit"]');
   check(await s.page.inputValue('#pf-country') === 'South Africa' && (await s.page.textContent('#pf-region-l')) === 'Province', 'the address is in South Africa, with its provinces');
   await s.page.selectOption('#pf-country', 'United States');
@@ -182,12 +184,11 @@ module.exports = async function (ctx) {
   // The order of departments, and joining a second music department to the first
   let order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
   check(order.indexOf('Welcome') === 0 && order.indexOf('Hospitality') < order.indexOf('Music') && order.indexOf('Creche') < order.indexOf('Children') && order.indexOf('Teens') < order.indexOf('Technical'), 'departments follow a service: Welcome, Service Leading, Extra Slot, Hospitality, Music, Creche, Children, Teens, Technical – ' + order.join(', '));
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('.page-head [data-act="rosters:arrange"]');
-  await s.page.click('[data-act="rosters:teammove"][data-id="tech"][data-d="-1"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.focus('.drag-grip[data-id="tech"]'); await s.page.keyboard.press('ArrowUp'); await s.settle(); docs = await s.docsNow();
   order = await s.page.$$eval('.team-h .grow', e => e.map(x => x.textContent));
-  check(order.indexOf('Technical') < order.indexOf('Teens') && typeof docs['teams/tech'].order === 'number', '↑ moves Technical above Teens, and the order is saved');
+  check(order.indexOf('Technical') < order.indexOf('Teens') && typeof docs['teams/tech'].order === 'number', 'the ↑ key on its handle moves Technical above Teens, and the order is saved');
   const worshipPos = Object.keys(docs).filter(k => k.startsWith('positions/') && docs[k].teamId === 'worship');
-  await s.page.click('section.panel:has([data-act="rosters:teammerge"][data-id="worship"]) .row-menu summary'); await s.page.click('[data-act="rosters:teammerge"][data-id="worship"]');
+  await s.page.click('[data-act="rosters:teammerge"][data-id="worship"]');
   await s.page.selectOption('#tm-to', 'dept-music'); await s.page.click('[data-act="rosters:teammergego"]'); await s.settle(); await s.page.waitForTimeout(300); docs = await s.docsNow();
   check(worshipPos.length && !docs['teams/worship'] && !Object.keys(docs).some(k => k.startsWith('positions/') && docs[k].teamId === 'worship'), 'Join with another team: Worship’s positions move into Music and Worship goes');
   await s.go('rosters');
@@ -258,6 +259,8 @@ module.exports = async function (ctx) {
   await s.go('people/p/p15'); await s.page.click('[data-act="people:volunteer"]');
   await s.page.check('input[name="vol"][value="yes"]'); await s.page.check('.vol-t[value="08:00"]'); await s.page.check('.vol-t[value="10:00"]'); await s.page.uncheck('.vol-t[value="17:00"]');
   await s.page.check('.vol-d[data-t="dept-music"]'); await s.page.check('.vol-p[value="pos-sound"]'); await s.page.check('.vol-p[value="pos-drums"]');
+  await s.settle(); docs = await s.docsNow();
+  check(Object.keys(docs).some(k => k.startsWith('skills/') && docs[k].personId === 'p15' && docs[k].positionId === 'pos-drums'), 'volunteering saves as you go: the ticks are kept before anyone presses Done');
   await s.page.click('[data-act="people:savevolunteer"]'); await s.settle(); docs = await s.docsNow(); tt = await s.text();
   const vsk = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p15').map(k => docs[k]);
   check(vsk.some(k => k.positionId === 'pos-sound' && JSON.stringify(k.times) === '["08:00","10:00"]') && vsk.some(k => k.positionId === 'pos-drums') && tt.includes('8am, 10am') && tt.includes('Sound Desk'),
@@ -283,15 +286,16 @@ module.exports = async function (ctx) {
     await s.go('people/p/p25'); await s.page.click('[data-act="people:edit"]');
     check(!!(await s.page.$('label.req #pf-cat')) && !!(await s.page.$('label.req #pf-fam')) && !!(await s.page.$('label.req #pf-frole')), 'category, household and “in the household as” are shaded as must-fill');
     await s.page.click('[data-act="people:save"]');
-    check((await s.page.textContent('#pf-err')).includes('choose their household'), 'someone can’t be saved without a household');
+    check((await s.page.textContent('#pf-err')).includes('which household they are in'), 'someone can’t be saved without a household');
     await fillHome(s);
-    check((await s.page.getAttribute('#pf-email', 'placeholder')).includes('unknown') && !!(await s.page.$('#pf-email-f.req')) && !!(await s.page.$('#pf-mobile-f.req')), 'email and mobile are shaded as must-fill, with a grey hint to type “unknown”');
-    await s.page.fill('#pf-email', ''); await s.page.click('[data-act="people:save"]');
-    check((await s.page.textContent('#pf-err')).includes('email address, or type'), 'an adult can’t be saved without an email (or “unknown”)');
-    await s.page.fill('#pf-email', 'Unknown'); await s.page.selectOption('#pf-role', 'none'); await s.page.click('[data-act="people:save"]'); await s.settle();
+    await s.page.fill('#pf-email', '');
+    check((await s.page.getAttribute('#pf-email', 'placeholder')) === 'name@example.com' && await s.page.isVisible('.nk-btn[data-for="pf-email"]') && !!(await s.page.$('#pf-email-f.req')) && !!(await s.page.$('#pf-mobile-f.req')), 'email and mobile are shaded as must-fill, with an example and a Not known button on the label line');
+    await s.page.click('[data-act="people:save"]');
+    check((await s.page.textContent('#pf-err')).includes('Add their email address'), 'an adult can’t be saved without an email (or Not known)');
+    await s.page.click('.nk-btn[data-for="pf-email"]'); await s.page.selectOption('#pf-role', 'none'); await s.page.click('[data-act="people:save"]'); await s.settle();
     const d25 = await s.docsNow();
-    check(d25['people/p25'].email === '' && (d25['details/p25'] || {}).emailUnknown === true, '“unknown” is saved as not known, never as the word');
-    check((await s.text()).includes('Unknown'), 'the profile shows “Unknown”');
+    check(d25['people/p25'].email === '' && (d25['details/p25'] || {}).emailUnknown === true, 'Not known is saved as a flag, never as a word');
+    check((await s.text()).includes('Not known'), 'the profile shows “Not known”');
   }
   {
     const y = new Date().getFullYear() - 12, wed = y + '-01-01';
@@ -311,10 +315,23 @@ module.exports = async function (ctx) {
   if (docs['notes/p10'] || docs['directory/p10'] || docs['people/p10'].firstName !== 'Deleted' || docs['roles/jason.naidoo@example.com']) console.log('    debug:', JSON.stringify({ n: docs['notes/p10'], d: docs['directory/p10'], p: docs['people/p10'], r: docs['roles/jason.naidoo@example.com'] }));
   check(!docs['notes/p10'] && !docs['directory/p10'] && docs['people/p10'].firstName === 'Deleted' && !docs['roles/jason.naidoo@example.com'], 'deleting Jason removes his pastoral notes, directory entry and sign-in (Admin can’t read the notes)');
   check(Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].byEmail === 'linda.pillay@example.com' && /Deleted the personal information/.test(docs[k].action)), 'the deletion is in the audit log');
-  await s.go('privacy/audit'); check((await s.text()).includes('Signed in'), 'audit log shows sign-ins');
+  // Reads (roadmap 032): the audit log and the library's books aren't part of every sign-in; Speed check counts what was downloaded
+  check(await s.page.evaluate(() => { const r = Store.stats().reads || {}; return r.total > 0 && !('audit' in r.lists) && !(r.by || {}).books && !Store.needed('books'); }),
+    'the audit log is never kept listening, the library’s books aren’t part of signing in, and Speed check counts what was downloaded');
+  await s.page.evaluate(() => { for (let i = 0; i < 170; i++) window.__fake.docs['audit/old' + i] = { at: '2025-01-01 10:00', who: 'Test', action: 'Older entry ' + i, target: '', byEmail: 'x@example.com', ts: { seconds: 1700000000 - i * 60 } }; });
+  await s.go('home'); await s.go('privacy/audit'); await s.page.waitForSelector('[data-act="privacy:auditmore"]');
+  check((await s.text()).includes('Signed in'), 'audit log shows sign-ins');
+  const auditRows = () => s.page.$$eval('table.simple tbody tr', r => r.length);
+  const firstPage = await auditRows();
+  check(firstPage === 150 && !(await s.text()).includes('Older entry 169'), 'opening the audit log fetches the newest 150 entries (again each time it is opened)');
+  await s.page.click('[data-act="privacy:auditmore"]'); await s.page.waitForFunction(() => document.querySelectorAll('table.simple tbody tr').length > 150);
+  check((await auditRows()) > 150 && (await s.text()).includes('Older entry 169') && await s.page.evaluate(() => (Store.stats().reads.by.audit || 0) > 150), '“Load more” fetches the older ones');
+  await s.page.evaluate(() => { Object.keys(window.__fake.docs).filter(k => k.startsWith('audit/old')).forEach(k => { delete window.__fake.docs[k]; }); });
+  await s.page.evaluate(() => Store.need('books'));
+  check(await s.page.evaluate(() => Store.needed('books') && (Store.stats().reads.by.books || 0) > 0), 'the books are fetched when something asks for them (the Library)');
   await s.go('about'); await s.page.waitForSelector('#about-brochures');
   const bro = await s.page.$$eval('#about-brochures a', as => as.map(a => a.getAttribute('href')));
-  check(bro.length === 2 && bro[0] === '#/about/brochure/members' && bro[1] === '#/about/brochure/churches', 'About offers an Administrator both brochures, opened inside Church & Trellis');
+  check(bro.length === 3 && bro[0] === '#/about/brochure/members' && bro[1] === '#/about/brochure/churches' && bro[2] === '#/about/brochure/tech', 'About offers an Administrator all three brochures, opened inside Church & Trellis');
   // The brochure on its own (as the frame shows it), with this Church & Trellis's address: it fits
   const link = encodeURIComponent(new URL('.', s.page.url()).href), bp = await s.page.context().newPage();
   await bp.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
@@ -327,6 +344,9 @@ module.exports = async function (ctx) {
   await bp.goto(new URL('brochure.html?for=churches&link=' + link, s.page.url()).href);
   await bp.evaluate(() => window.fitPanels && window.fitPanels());   // shrink long pages now: the fit runs a moment after load, and this check must not run first
   check(await bp.evaluate(() => [...document.querySelectorAll('.pn')].every(p => p.closest('.sheet').hidden || p.scrollHeight <= p.clientHeight + 1) && /Switch without the stress/.test(document.body.innerText) && !/Christ Church Howick/i.test(document.body.innerText)), 'the brochure for other churches opens, fits and has no local church branding');
+  await bp.goto(new URL('brochure.html?for=tech&link=' + link, s.page.url()).href);
+  await bp.evaluate(() => window.fitPanels && window.fitPanels());
+  check(await bp.evaluate(() => [...document.querySelectorAll('.pn')].every(p => p.closest('.sheet').hidden || p.scrollHeight <= p.clientHeight + 1) && /Under the hood/.test(document.body.innerText) && /where the data lives/i.test(document.body.innerText) && !/Switch without the stress|Three easy steps/.test(document.body.innerText) && !/Christ Church Howick/i.test(document.body.innerText)), 'the brochure for administrators opens, fits and has no local church branding');
   await bp.close();
   // The brochure editor (About → Brochures): change a heading and a contact box, hide a block, choose a colour and font
   await s.go('about/brochure/members');

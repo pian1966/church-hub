@@ -49,5 +49,11 @@ ok(W.words(fel).groups.join() === 'Fellowship,Fellowships' && W.changer(fel)('Me
 const vg = W.changer({ wording: { custom: { verger: ['Sexton', 'Sextons'] } } });
 ok(vg('Verger · 2 Vergers needed') === 'Sexton · 2 Sextons needed' && W.changer({ wording: { set: 'catholic' } })('Verger') === 'Sacristan' && W.changer({})('Verger') === 'Verger', 'Verger: the church can call it something else (Catholic: Sacristan)');
 
+const wal = W.changer({ wording: { custom: { wallet: ['Tin', 'Tins'] } } });
+ok(wal('Wallets\u2026 \u00b7 Top up a wallet') === 'Tins\u2026 \u00b7 Top up a tin' && wal('All wallets') === 'All tins' && W.changer({})('Wallets') === 'Wallets',
+  'Petty cash: a church that calls its wallets tins gets its own word, singular and plural');
+ok(W.words({}).wallet.join() === 'Wallet,Wallets' && wal('Wallet of sweets') === 'Tin of sweets' && wal('Wallpaper') === 'Wallpaper',
+  '\u2026and whole words only, so Wallpaper stays');
+
 if (fails) { console.log('\n' + fails + ' wording test(s) FAILED'); process.exit(1); }
 console.log('\nAll wording tests passed');

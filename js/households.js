@@ -199,8 +199,77 @@ var Households = (function () {
     return out;
   }
 
+  /**
+   * Who is probably this adult's spouse or partner, to suggest in Edit details → Spouse or partner:
+   *  - the other living adults in their household(s) (why 'household'), then
+   *  - living adults with the same surname in other households (why 'surname') – a couple recorded in two households, e.g. living apart.
+   * Not someone who is already linked to somebody else, nor a child, nor anyone who has died or left. At most 3, household first.
+   * Returns [{ id, why }].
+   */
+  function spouseSuggestions(p, people) {
+    if (!p || p.familyRole === 'child') return [];
+    var norm = function (s) { return String(s || '').trim().toLowerCase(); };
+    var ok = function (x) { return x && x.id !== p.id && x.familyRole !== 'child' && x.active !== false && !x.deceasedAt && x.category !== 'Deceased' && !x.mergedInto && !x.binnedAt && (!x.spouseId || x.spouseId === p.id); };
+    var mine = householdsOf(p), out = [], seen = {};
+    var add = function (x, why) { if (!seen[x.id]) { seen[x.id] = 1; out.push({ id: x.id, why: why }); } };
+    (people || []).filter(function (x) { return ok(x) && mine.some(function (h) { return inHousehold(x, h); }); }).forEach(function (x) { add(x, 'household'); });
+    if (norm(p.lastName)) (people || []).filter(function (x) { return ok(x) && norm(x.lastName) === norm(p.lastName); }).forEach(function (x) { add(x, 'surname'); });
+    return out.slice(0, 3);
+  }
+
   function couplesToCheck(people, families) {
     return couples(people, families).filter(function (c) { return !c.confirmed || c.copy || c.differ || c.mark; });
+  }
+
+  /** A home address is there when the street, line 2 or the town is filled in. */
+  function hasAddress(x) { var a = x && x.address; return !!(a && (String(a.street || '').trim() || String(a.street2 || '').trim() || String(a.city || '').trim())); }
+  /** An address as one comparable text: capitals, spaces and punctuation don't count ("1 Main Rd." = "1 main rd"). */
+  function streetKey(a) { a = a || {}; return ['street', 'street2', 'city', 'postcode'].map(function (k) { return String(a[k] || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }).join('|'); }
+  /** The latitude and longitude of an address as { lat, lng }, or null when it has none. */
+  function gpsOf(a) { return a && typeof a.lat === 'number' && typeof a.lng === 'number' ? { lat: a.lat, lng: a.lng } : null; }
+  /** The same spot to about 10 metres, as comparable text, or ''. */
+  function gpsKey(a) { var g = gpsOf(a); return g ? g.lat.toFixed(4) + ',' + g.lng.toFixed(4) : ''; }
+  /** Metres between two spots in a straight line. */
+  function metresApart(x, y) {
+    var R = 6371000, r = Math.PI / 180, dLat = (y.lat - x.lat) * r, dLng = (y.lng - x.lng) * r;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(x.lat * r) * Math.cos(y.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  /** Street, town, postcode and latitude/longitude together: changes when any of them changes (used to notice that an address was edited). */
+  function addressKey(a) { return streetKey(a) + '|' + gpsKey(a); }
+  /** Two addresses are the same home when the street, town and postcode match and, if both have a latitude and longitude, the two spots are within 100 metres
+   *  (a few extra digits or a pin dropped on the other side of the house don't count). A spot kept on only one of them is not a difference (the other just hasn't got one yet). */
+  function sameAddress(a, b) { var pa = gpsOf(a), pb = gpsOf(b); return streetKey(a) === streetKey(b) && (!pa || !pb || metresApart(pa, pb) <= 100); }
+  /** A couple an Administrator chose to keep with two addresses (liveApart: [otherId] on either of them): not asked about their address again. */
+  function liveApart(a, b) { return (a.liveApart || []).indexOf(b.id) >= 0 || (b.liveApart || []).indexOf(a.id) >= 0; }
+  /**
+   * Couples (married or partners, from couples()) who would normally share a home address but don't:
+   *   why 'differ' - both have an address, and they are different;
+   *   why 'missing' - only one has an address.
+   * Not listed: couples an Administrator chose to keep with two addresses (liveApart), nor anyone who has died or left.
+   * Returns [{ familyId, a, b, confirmed, why, from, to }]: from is the one to copy from when it's clear (missing), otherwise null.
+   */
+  function addressMismatches(people, families) {
+    var byId = {}; (people || []).forEach(function (p) { byId[p.id] = p; });
+    return couples(people, families).map(function (c) {
+      var a = byId[c.a], b = byId[c.b], ha = hasAddress(a), hb = hasAddress(b);
+      if (liveApart(a, b) || (!ha && !hb)) return null;
+      if (ha && hb) return sameAddress(a.address, b.address) ? null : { familyId: c.familyId, a: c.a, b: c.b, confirmed: c.confirmed, why: 'differ', from: null, to: null };
+      return { familyId: c.familyId, a: c.a, b: c.b, confirmed: c.confirmed, why: 'missing', from: ha ? c.a : c.b, to: ha ? c.b : c.a };
+    }).filter(Boolean);
+  }
+  /** Both of them have a home address and the two are different (including a couple an Administrator chose to keep apart). */
+  function differentAddress(a, b) { return !!(a && b && hasAddress(a) && hasAddress(b) && !sameAddress(a.address, b.address)); }
+  /**
+   * Someone's address was just changed: the spouse who should be offered the same one, or null.
+   * Their spouse or partner, if living, not marked to keep two addresses, and whose address isn't already the same.
+   */
+  function spouseToOffer(person, people, families) {
+    var c = couples(people, families).filter(function (x) { return x.a === person.id || x.b === person.id; })[0];
+    if (!c || !hasAddress(person)) return null;
+    var other = (people || []).filter(function (x) { return x.id === (c.a === person.id ? c.b : c.a); })[0];
+    if (!other || liveApart(person, other) || (hasAddress(other) && sameAddress(person.address, other.address) && !(gpsKey(person.address) && !gpsKey(other.address)))) return null;   // a latitude and longitude only the changed person has is still offered
+    return other;
   }
 
   /**
@@ -210,7 +279,7 @@ var Households = (function () {
    * Returns [{ from: personId, address }], one per different address (a child of separated parents may have two), at most 3.
    */
   function addressSuggestions(p, people, couplesList, links) {
-    var has = function (x) { var a = x && x.address; return !!(a && (String(a.street || '').trim() || String(a.street2 || '').trim() || String(a.city || '').trim())); };
+    var has = hasAddress;
     var alive = function (x) { return x && x.active !== false && !x.deceasedAt && x.category !== 'Deceased' && !x.mergedInto; };
     if (!alive(p) || has(p)) return [];
     var byId = {}; (people || []).forEach(function (x) { byId[x.id] = x; });
@@ -221,7 +290,7 @@ var Households = (function () {
     } else {
       (couplesList || []).forEach(function (c) { if (c.confirmed && (c.a === p.id || c.b === p.id)) from.push(byId[c.a === p.id ? c.b : c.a]); });
     }
-    var key = function (a) { return ['street', 'street2', 'city', 'postcode'].map(function (k) { return String(a[k] || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }).join('|'); };
+    var key = addressKey;
     var seen = {}, out = [];
     from.forEach(function (x) {
       if (!alive(x) || !has(x) || x.id === p.id) return;
@@ -231,7 +300,7 @@ var Households = (function () {
     return out.slice(0, 3);
   }
 
-  return { addressSuggestions: addressSuggestions, RELATIONSHIPS: RELATIONSHIPS, CONSENTING: CONSENTING, householdsOf: householdsOf, inHousehold: inHousehold, linksOf: linksOf,
+  return { spouseSuggestions: spouseSuggestions, addressSuggestions: addressSuggestions, addressMismatches: addressMismatches, differentAddress: differentAddress, spouseToOffer: spouseToOffer, addressKey: addressKey, sameAddress: sameAddress, hasAddress: hasAddress, liveApart: liveApart, RELATIONSHIPS: RELATIONSHIPS, CONSENTING: CONSENTING, householdsOf: householdsOf, inHousehold: inHousehold, linksOf: linksOf,
     consentAdults: consentAdults, childrenOf: childrenOf, defaultsFor: defaultsFor, suggestedLinks: suggestedLinks, needs: needs,
     couples: couples, couplesToCheck: couplesToCheck, pairKey: pairKey, weddingOf: weddingOf, lateSpouseSuggestions: lateSpouseSuggestions };
 })();

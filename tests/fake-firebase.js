@@ -7,8 +7,9 @@
 (function () {
   'use strict';
   var docs = {}, listeners = [], authCbs = [], currentUser = null;
-  var F = window.__fake = { docs: docs, denied: [], sentLinks: [], credentials: [], linkSignIns: [], nextUser: null, pending: 0, kept: 0, wiped: 0, sources: [],
-    seed: function (all) { Object.keys(all).forEach(function (k) { docs[k] = JSON.parse(JSON.stringify(all[k])); }); },
+  var F = window.__fake = { docs: docs, denied: [], sentLinks: [], credentials: [], linkSignIns: [], nextUser: null, pending: 0, kept: 0, wiped: 0, sources: [], serverGets: {}, writes: [],
+    cache: null, clock: 0, freezeCache: function () { F.cache = JSON.parse(JSON.stringify(docs)); },
+    seed: function (all) { Object.keys(all).forEach(function (k) { if (all[k] === null) delete docs[k]; else docs[k] = JSON.parse(JSON.stringify(all[k])); }); },   // null: no such record
     setUser: function (u) { currentUser = u; } };
 
   /* ---------- the rules, in JavaScript ---------- */
@@ -37,6 +38,202 @@
   /** What Pastors can do: Administrators always; Pastors with the tick on their access-list entry. */
   function may(c, x) { return is(c, ['admin']) || (is(c, ['pastor']) && c.can.indexOf(x) >= 0); }
   function rosterer(c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters'); }
+  /* Drafts and team leaders (firestore.rules, "rosters": the same names there) */
+  function rosterSwitch(x) { return (docs['rosterConfig/main'] || {})[x] === true; }
+  function draftsOn() { return rosterSwitch('draftsOn'); }
+  function allLeaders() { var by = (docs['rosterConfig/leaders'] || {}).by || {}; return Object.keys(by).map(function (k) { return by[k]; }).join(' ').split(' '); }
+  function anyTeamLeader(c) { return is(c, ANY) && meIn(c, allLeaders()); }
+  function ledAfter(after, id) { return (((after || {})['rosterConfig/leaders'] || {}).by || {})[id] || ''; }
+  function sameLeaders(line, ids) { return ids.length ? JSON.stringify(line.split(' ')) === JSON.stringify(ids) : line === ''; }
+  /** rosterConfig/leaders: one team's line (lastTeam), as that team's own leaders are after the write (firestore.rules okLeaders). */
+  function okLeaders(d, was, after) {
+    var t = d.lastTeam, map = !!d.by && typeof d.by === 'object' && !Array.isArray(d.by), team = (after || {})['teams/' + t];
+    return onlyKeys(d, ['by', 'lastTeam']) && typeof t === 'string' && !!t && map && Object.keys(d.by).map(function (k) { return d.by[k]; }).join(' ').length <= 20000
+      && onlyChanges(was || {}, d.by, [t]) && sameLeaders(d.by[t] === undefined ? '' : d.by[t], (team && team.leaderIds) || []);
+  }
+  function leadsTeam(c, id) { return is(c, ANY) && meIn(c, docs['teams/' + id].leaderIds || []); }   // a missing team fails
+  function rostersTeam(c, id) { return leadsTeam(c, id) && (docs['teams/' + id].rosteredBy || 'office') === 'leaders'; }
+  function periodState(ym) { return docs['rosterPeriods/' + ym] ? docs['rosterPeriods/' + ym].state : ''; }   // for a leader's changes: a month with no record isn't open
+  function okPeriod(ym, d) {
+    return /^20[0-9][0-9]-(0[1-9]|1[0-2])$/.test(ym) && onlyKeys(d, ['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
+      && ['draft', 'ready', 'published'].indexOf(d.state) >= 0 && typeof (d.teams || {}) === 'object' && !Array.isArray(d.teams) && (d.state === 'published' || draftsOn());
+  }
+  function marksOwnTeam(c, b, a) {
+    return onlyChanges(b, a, ['teams', 'lastTeam', 'updatedAt']) && ['draft', 'ready'].indexOf(b.state) >= 0 && typeof a.lastTeam === 'string' && !!a.lastTeam
+      && onlyChanges(b.teams || {}, a.teams, [a.lastTeam]) && ['draft', 'ready'].indexOf(a.teams[a.lastTeam]) >= 0 && rostersTeam(c, a.lastTeam);
+  }
+  var DECLINE = ['leader', 'next', 'team'];   // teams/{id}.onDecline (firestore.rules okTeam)
+  /* A team's leaders ask their own team about days away (firestore.rules awayAsks: leadsAsk, okTeamAsk; messages awayNote) */
+  function leadsAsk(c, d) { return !!d && typeof d.teamId === 'string' && !!d.teamId && !!docs['teams/' + d.teamId] && rostersTeam(c, d.teamId); }
+  function okTeamAsk(c, d) {
+    var date = function (x) { return typeof x === 'string' && /^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$/.test(x); }, pool = (docs['teamPools/' + d.teamId] || {}).ids || [];
+    return leadsAsk(c, d) && onlyKeys(d, ['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
+      && date(d.from) && date(d.to) && d.from <= d.to && sameList(d.free, []) && sameList(d.away, [])
+      && isMe(c, d.fromId) && (d.fromName === undefined || (typeof d.fromName === 'string' && d.fromName.length <= 120))
+      && Array.isArray(d.people) && d.people.length > 0 && d.people.length <= 300 && d.people.every(function (x) { return pool.indexOf(x) >= 0; });
+  }
+  function awayNote(c, a, after) {
+    var q = (after || {})['awayAsks/' + a.turns[0]] || docs['awayAsks/' + a.turns[0]];
+    return a.turns.length === 1 && leadsAsk(c, q) && a.to.every(function (x) { return (q.people || []).indexOf(x) >= 0; });
+  }
+  /* Roster reminders (firestore.rules "Roster reminders"; js/remind.js) */
+  function isTs(v) { return !!v && v.__serverTs === true; }
+  function tsMs(v) { return !v ? 0 : v.__serverTs ? nowMs() : (v.seconds || 0) * 1000; }
+  function dayMs(date) { var d = String(date).split('-').map(Number); return Date.UTC(d[0], d[1] - 1, d[2]); }
+  function okReminders(d) {
+    var or = function (x, v) { return x === undefined ? v : x; }, clock = function (x) { return typeof x === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x); };
+    var wd = function (x) { return Number.isInteger(x) && x >= 0 && x <= 6; }, n = or(d.nudgeDays, 7), lim = or(d.smsLimit, 100);
+    return typeof or(d.remindOn, false) === 'boolean' && wd(or(d.firstDay, 3)) && clock(or(d.firstAt, '10:00')) && wd(or(d.lastDay, 5)) && clock(or(d.lastAt, '10:00'))
+      && Number.isInteger(n) && n >= 1 && n <= 28 && clock(or(d.quietFrom, '20:00')) && clock(or(d.quietTo, '07:00'))
+      && typeof or(d.smsOn, false) === 'boolean' && Number.isInteger(lim) && lim >= 0 && lim <= 5000;
+  }
+  function selfNote(mid, m) {
+    var p = mid.split('_');
+    return m.to.length === 1 && m.to[0] === m.fromId && (m.roster === 'unanswered' ? mid === 'rl_' + p[1] + '_' + m.fromId : /^rr_(first|nudge|last)_.+/.test(mid) && p[p.length - 1] === m.fromId);
+  }
+  function robotNote(id, m) {
+    var tn = m.turns, s = Array.isArray(tn) && docs['serveSwaps/' + tn[0]], hear;
+    if (!s || !onlyKeys(m, ['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])) return false;
+    if (m.kind !== 'roster' || m.fromId !== 'robot' || (m.fromName || '') !== '' || (m.title || '') !== '' || (m.audience || '') !== '' || (m.body || '') !== ''
+      || !sameList(m.deliveredBy, []) || !sameList(m.readBy, []) || tn.length !== 1 || s.mode !== 'next' || !Array.isArray(m.to)) return false;
+    var when = function (x) { return /^[0-9T:.Z+-]{0,40}$/.test(x === undefined ? '' : String(x)) && (x === undefined || typeof x === 'string'); };
+    if (!when(m.createdAt) || !when(m.updatedAt)) return false;   // dates only, no words
+    if (m.roster === 'cover') return s.status === 'asked' && sameList(m.to, [s.toId]) && id === 'chain_' + tn[0] + '_' + (s.asked || []).length;
+    hear = hearsTurn(tn[0]);
+    return m.roster === 'needed' && s.status === 'needed' && m.to.length > 0 && m.to.every(function (x) { return hear.indexOf(x) >= 0; }) && id === 'needed_' + tn[0];
+  }
+  var SMS_KEYS = ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy'];
+  function remindOffice(c) { return is(c, ['admin', 'pastor', 'rosters']); }
+  function changed(b, a) { var out = []; Object.keys(b || {}).concat(Object.keys(a || {})).forEach(function (k) { if (out.indexOf(k) < 0 && JSON.stringify((b || {})[k]) !== JSON.stringify((a || {})[k])) out.push(k); }); return out; }
+  function okPrefs(d, was) {
+    var str = function (x) { return x === undefined || typeof x === 'string'; };
+    return onlyKeys(d, ['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
+      && (d.email === undefined || typeof d.email === 'boolean') && (d.sms === undefined || typeof d.sms === 'boolean') && ['', 'me', 'leader', 'office'].indexOf(d.smsHow || '') >= 0
+      && str(d.smsBy) && str(d.smsTeam) && str(d.smsPos) && str(d.smsOffBy) && Array.isArray(d.away || []) && (d.away || []).length <= 40
+      && (d.away || []).every(function (x) { return typeof x === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x); });   // dates only
+  }
+  function smsOnNow(c, d, was, how, pid) {
+    return d.sms === true && was.sms !== true && isTs(d.smsAt) && isMe(c, d.smsBy || '') && (how !== 'me' || d.smsBy === pid) && d.smsHow === how && (how === 'leader' || (!(d.smsTeam || '') && !(d.smsPos || '')))
+      && JSON.stringify(d.smsOffAt) === JSON.stringify(was.smsOffAt) && (d.smsOffBy || '') === (was.smsOffBy || '');
+  }
+  function smsOffNow(c, d, was) {
+    return (d.sms || false) === false && was.sms === true && isTs(d.smsOffAt) && isMe(c, d.smsOffBy || '')
+      && !changed(was, d).some(function (k) { return ['smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos'].indexOf(k) >= 0; });
+  }
+  function smsSame(d, was) { return !changed(was, d).some(function (k) { return SMS_KEYS.indexOf(k) >= 0; }); }
+  function smsLeader(c, pid, d) {
+    var pos = d.smsPos || '', po = docs['positions/' + pos];
+    return is(c, ANY) && !!pos && !!(d.smsTeam || '') && !!po && po.teamId === d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam) && !!docs['skills/' + pid + '_' + pos];
+  }
+  function okChoice(c, pid, d, was) {
+    return okPrefs(d, was) && ((mine(c, pid) && (smsSame(d, was) || smsOnNow(c, d, was, 'me', pid) || smsOffNow(c, d, was)))
+      || (remindOffice(c) && (smsSame(d, was) || smsOnNow(c, d, was, 'office') || smsOffNow(c, d, was)))
+      || (changed(was, d).every(function (k) { return SMS_KEYS.concat(['updatedAt', '_at']).indexOf(k) >= 0; }) && (smsOnNow(c, d, was, 'leader') || smsOffNow(c, d, was)) && smsLeader(c, pid, d)));
+  }
+  /** remindTo: exactly what js/remind.js copyFor makes from People (p) and the choices (k) */
+  function okCopy(d, p, k) {
+    if (!p) return false; k = k || {};
+    return onlyKeys(d, ['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at']) && typeof d.email === 'string' && typeof d.mobile === 'string' && !!(d.email || d.mobile)
+      && (d.email === '' || (d.email === (p.email || '') && k.email !== false))
+      && (d.mobile === '' || (d.mobile === (p.mobile || '') && !(p.email || '') && k.sms === true))
+      && (d.name === undefined || (typeof d.name === 'string' && (d.name === '' || d.name === (p.preferredName || '') || d.name === (p.firstName || ''))))
+      && (d.lang === undefined || (typeof d.lang === 'string' && /^[A-Za-z-]{0,10}$/.test(d.lang)));
+  }
+  function aboutTurn(pid, tid) {
+    var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId], w = docs['serveSwaps/' + tid];
+    if (!t || !sv) return false;
+    var ms = dayMs(sv.date), now = nowMs();
+    return shownTurn(t) && !sv.cancelled && ms + 864e5 > now && ((t.personId === pid && t.status !== 'declined' && (ms <= now + 691200000 || t.status === 'pending'))
+      || (!!w && w.mode === 'next' && w.status === 'asked' && w.toId === pid));
+  }
+  function thisMonth() { return new Date(nowMs()).toISOString().slice(0, 7); }
+  function okNote(tid, d, was, after) {
+    var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId];
+    var grows = function (k) { var l = d[k] || [], o = was[k] || []; return Array.isArray(l) && l.length <= 30 && l.every(function (x, i) { return l.indexOf(x) === i; }) && o.every(function (x) { return l.indexOf(x) >= 0; }); };
+    if (!t || !sv || !onlyKeys(d, ['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at']) || !grows('mail') || !grows('sms') || !grows('fail')) return false;
+    var all = (d.mail || []).concat(d.sms || []).concat(d.fail || []);
+    if ((d.mail || []).some(function (x) { return (d.sms || []).indexOf(x) >= 0; })) return false;   // one reminder, one way
+    if (!all.every(function (x) { return typeof x === 'string'; }) || all.join(',').length > 2000 || !/^[A-Za-z0-9:_,-]*$/.test(all.join(','))) return false;   // no words
+    var k = (d.sms || []).length - (was.sms || []).length, u = 'smsUse/' + thisMonth();
+    return (d.v || 0) === (was.v || 0) + 1 && shownTurn(t) && (d.personId || '') === t.personId && (d.teamId || '') === (t.teamId || '') && (d.date || '') === sv.date
+      && (k === 0 || (!!after[u] && (after[u].sent || 0) === ((docs[u] || {}).sent || 0) + k));
+  }
+  /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext) */
+  function nowMs() { return Date.now() + (F.clock || 0); }
+  function okUntil(ms) { return Number.isInteger(ms) && ms > nowMs() && ms <= nowMs() + 86700000; }
+  function chainAsking(d) { return d.mode === 'next' && d.status === 'asked'; }
+  function late(d) { return nowMs() > (d.untilMs || 0); }
+  function sameList(x, y) { return JSON.stringify(x || []) === JSON.stringify(y || []); }
+  function startsChain(c, id, d, was, turn) {
+    var ch = d.chain, bf = d.before || [], tid = turn && turn.teamId;
+    var earlier = was ? [].concat(was.before || [], was.asked || [], was.toIds || [], [was.fromId, was.toId || '']).filter(Boolean) : [];
+    return d.status === 'asked' && !!d.fromId && isMe(c, d.fromId) && !!turn && turn.personId === d.fromId && shownTurn(turn)
+      && onlyKeys(d, ['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+      && ['fromName', 'toName'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 120); })
+      && typeof tid === 'string' && !!tid && d.teamId === tid && (docs['teams/' + tid].onDecline || 'leader') === 'next'
+      && Array.isArray(ch) && ch.length > 0 && ch.length <= 8 && ch.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) && ch.indexOf(d.fromId) < 0
+      && Array.isArray(bf) && bf.length <= 60 && !ch.some(function (x) { return bf.indexOf(x) >= 0; })
+      && sameList(d.asked, [ch[0]]) && d.toId === ch[0] && sameList(d.toIds, []) && sameList(d.nos, []) && okUntil(d.untilMs)
+      && (!was || (earlier.every(function (x) { return bf.indexOf(x) >= 0; })
+        && ((was.fromId === d.fromId && (was.mode !== 'next' ? ['asked', 'declined'].indexOf(was.status) >= 0 : was.status === 'stopped')) || (was.status === 'taken' && was.toId === d.fromId))));
+  }
+  function movesChain(was, now) {
+    var n = (was.asked || []).length;
+    if (n >= 3 || n >= was.chain.length) return now.status === 'needed' && now.toId === '' && (now.toName || '') === '' && onlyChanges(was, now, ['status', 'toId', 'toName', 'updatedAt']);
+    return now.status === 'asked' && now.toId === was.chain[n] && sameList(now.asked, was.asked.concat([was.chain[n]])) && okUntil(now.untilMs)
+      && typeof (now.toName || '') === 'string' && (now.toName || '').length <= 120 && onlyChanges(was, now, ['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
+  }
+  function movedChain(c, s) { return meIn(c, s.asked || []) || isMe(c, s.fromId) || rosterer(c) || (!!s.teamId && leadsTeam(c, s.teamId)); }
+  function okTeam(id, d, was, after) {
+    var l = d.leaderIds || [];
+    return ['office', 'leaders'].indexOf(d.rosteredBy || 'office') >= 0 && Array.isArray(l) && l.length <= 20 && DECLINE.indexOf(d.onDecline || 'leader') >= 0 && (JSON.stringify(l) === JSON.stringify(was || []) || sameLeaders(ledAfter(after, id), l));
+  }
+  function shownTurn(d) { return (d.state === undefined ? 'published' : d.state) === 'published'; }
+  function okTurnState(d) { return draftsOn() ? ['draft', 'published'].indexOf(d.state) >= 0 : shownTurn(d); }
+  function hasTeam(d) { return typeof d.teamId === 'string' && !!d.teamId && typeof d.periodId === 'string' && !!d.periodId; }
+  function leaderTurn(c, d) {
+    return rostersTeam(c, d.teamId) && docs['positions/' + d.positionId].teamId === d.teamId && docs['services/' + d.serviceId].date.slice(0, 7) === d.periodId
+      && (periodState(d.periodId) === 'published' ? d.state === 'published' && rosterSwitch('allowLeaderPostPublishEdits')
+        : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
+  }
+  function okLeaderTurn(c, d) {
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt'])
+      && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
+      && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
+  }
+  function joinsTeam(c, id, d) {
+    var pos = docs['positions/' + d.positionId];
+    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
+      && id === d.personId + '_' + d.positionId
+      && typeof (d.frequency || '') === 'string' && Array.isArray(d.times || []) && typeof (d.trainee || false) === 'boolean'
+      && ((isMe(c, d.personId) && pos.signup === 'open') || (leadsTeam(c, pos.teamId) && offered(d, pos.teamId)));
+  }
+  /** Their own offer to join this role, still waiting, as it was before the write (firestore.rules offered). */
+  function offered(d, tid) {
+    var o = docs['serveOffers/' + d.offerId];   // none: fails
+    return o.status === 'waiting' && o.kind === 'join' && o.personId === d.personId && o.positionId === d.positionId && (o.teamId || '') === tid;
+  }
+  function hearsTurn(id) { var t = docs['assignments/' + id]; return ((docs['settings/church'] || {}).rosterTeam || []).concat((t.teamId && (docs['teams/' + t.teamId] || {}).leaderIds) || []); }
+  function leaderNote(c, a, mid) {
+    var k = a.roster, id = a.turns[0], one = a.to.length === 1, team = (docs['settings/church'] || {}).rosterTeam || [];
+    if (k === 'off' && !docs['assignments/' + id]) { var g = docs['goneStaff/assignments~' + id]; return one && a.turns.length === 1 && !!g.teamId && g.personId === a.to[0] && rostersTeam(c, g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
+    if (k === 'ask' || k === 'off') { var t = docs['assignments/' + id]; return one && a.turns.length === 1 && t.personId === a.to[0] && shownTurn(t) && !!t.teamId && rostersTeam(c, t.teamId) && rosterSwitch('allowLeaderPostPublishEdits') && docs['rosterPeriods/' + t.periodId].state === 'published'; }
+    if (k === 'lead') return one && (rosterer(c) || anyTeamLeader(c)) && allLeaders().concat(team).indexOf(a.to[0]) >= 0;
+    if (k === 'offer') { var o = docs['serveOffers/' + id]; return one && o.personId === a.to[0] && (rosterer(c) || (!!o.teamId && leadsTeam(c, o.teamId))); }
+    if (k !== 'joined' && !(k === 'welcome' && mid === 'welcome_' + id)) return false;
+    var s = docs['skills/' + id], tid = docs['positions/' + s.positionId].teamId;
+    if (k === 'joined') return isMe(c, s.personId) && a.to.every(function (x) { return team.concat(docs['teams/' + tid].leaderIds || []).indexOf(x) >= 0; });
+    return one && s.personId === a.to[0] && (rosterer(c) || leadsTeam(c, tid));
+  }
+  /** Service dates: Administrators, Roster coordinators, Pastors and the church secretary, never an attendee (firestore.rules services setsDates). */
+  function setsDates(c) { return is(c, ['admin', 'rosters', 'pastor']) || secretary(c); }
+  /** The secretary: chosen in Settings, and a Church Partner herself (checks only her own record: Firestore's steps). */
+  function secretary(c) { var ex = (docs['settings/church'] || {}).rosterExtra || []; return is(c, ANY) && c.ids.some(function (id) { return id && ex.indexOf(id) >= 0 && partnerPerson(id); }); }
+  /** "Let the people serving know" from a Pastor or the church secretary (firestore.rules messages dayNote). */
+  function dayNote(c, a) {
+    var t = docs['assignments/' + a.turns[0]], s = t && docs['services/' + t.serviceId];
+    return a.to.length === 1 && a.turns.length === 1 && !!s && t.personId === a.to[0] && shownTurn(t) && t.status !== 'declined' && (s.cancelled === true) === (a.roster === 'cancelled') && setsDates(c);
+  }
   var SMALL = ['rosters', 'kids', 'member'];
   function smallRoles(d) { return SMALL.indexOf(d.role) >= 0 && (d.roles || [d.role]).every(function (x) { return SMALL.indexOf(x) >= 0; }); }
   function okRoles(d) { return (d.roles || []).every(function (x) { return ANY.indexOf(x) >= 0; }) && Array.isArray(d.also || []) && (d.also || []).length <= 3; }
@@ -73,6 +270,19 @@
     return is(c, ANY) && (!attendee(c) || on.indexOf(x) >= 0);
   }
   function rector(c) { return is(c, ['pastor']) && isMe(c, (docs['settings/church'] || {}).seniorPastorId || ''); }
+  /** Everyone's leave: Administrators and the Rector; managing it: Administrators and the Rector with the "leave" tick (firestore.rules leaveAll, leaveMay). */
+  function leaveAll(c) { return is(c, ['admin']) || rector(c); }
+  function leaveMay(c) { return is(c, ['admin']) || (rector(c) && c.can.indexOf('leave') >= 0); }
+  // messages: the sender's own name – first or known-as name and surname (spaces and capitals aside), or anything on a note only to yourself
+  function squash(x) { return String(x).toLowerCase().replace(/ /g, ''); }
+  function senderNamed(m) {
+    var str = function (v) { return typeof v === 'string' ? v : ''; }, okS = function (v) { return v === undefined || (typeof v === 'string' && v.length <= 120); };
+    if (!okS(m.fromName) || !okS(m.audience)) return false;
+    if (Array.isArray(m.to) && m.to.length === 1 && m.to[0] === m.fromId) return true;
+    var p = docs['people/' + m.fromId]; if (!p) return false;
+    var n = squash(str(m.fromName));
+    return n === squash(str(p.firstName) + str(p.lastName)) || n === squash(str(p.preferredName) + str(p.lastName));
+  }
   function minister(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'pastor'; }
   function mayDirect(c, a) {
     if (a.kind !== 'direct' || a.to.length !== 1 || isMe(c, a.to[0])) return false;
@@ -86,9 +296,32 @@
     return !!g && g.type === 'life' && meIn(c, g.memberIds || []) && (g.leaderIds || []).indexOf(a.to[0]) >= 0;
   }
   function librarian(c) { return is(c, ['admin']) || (is(c, ANY) && meIn(c, (docs['settings/church'] || {}).librarianIds || [])); }
+  /* The Library's reviews (firestore.rules bookReviews: the same names) */
+  function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs; }
+  function rVal(r) { return r && r.hidden === false ? r.stars : 0; }
+  function rOne(r) { return r && r.hidden === false ? 1 : 0; }
+  function seesNames(c) { var on = (docs['settings/church'] || {}).attendeeCan; return !attendee(c) || (Array.isArray(on) ? on : ['names', 'write']).indexOf('names') >= 0; }
+  function reviewMoved(bid, before, after, afterDocs) {
+    var was = ((docs['libraryStats/ratings'] || {}).b || {})[bid] || {}, now = (((afterDocs || {})['libraryStats/ratings'] || {}).b || {})[bid] || {};
+    return (now.s || 0) === (was.s || 0) + rVal(after) - rVal(before) && (now.c || 0) === (was.c || 0) + rOne(after) - rOne(before);
+  }
+  function okWriter(pid, name) {
+    var p = docs['people/' + pid], first = p.preferredName ? p.preferredName : (p.firstName || '');   // a missing person fails
+    return p.familyRole !== 'child' && p.active !== false && name === (first + ' ' + (p.lastName || '')).trim();
+  }
+  function okReview(id, d) {
+    return onlyKeys(d, ['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at', 'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+      && typeof d.bookId === 'string' && typeof d.personId === 'string' && id === d.personId + '~' + d.bookId
+      && Number.isInteger(d.stars) && d.stars >= 1 && d.stars <= 5 && typeof d.text === 'string' && d.text.length >= 2 && d.text.length <= 1000
+      && typeof d.name === 'string' && d.name.length <= 100 && (d.name.length > 0 || d.former === true)
+      && d.agreed === true && Number.isInteger(d.notice) && typeof d.hidden === 'boolean';
+  }
+  function goneOrLeft(pid) { var p = docs['people/' + pid]; return !p || p.active === false; }
   function pendingLibraryLoan(d, c) {
     return !!d && d.status === 'pending' && d.back === '' && d.visitor === false && typeof d.personId === 'string' && isMe(c, d.personId) &&
       typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 100 && typeof d.mobile === 'string' && d.mobile.length >= 7 && d.mobile.length <= 30 &&
+      ['note', 'title'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 300); }) &&
+      ['out', 'due'].every(function (k) { return d[k] === undefined || (typeof d[k] === 'string' && d[k].length <= 40); }) &&
       Object.keys(d).every(function (k) { return ['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt'].indexOf(k) >= 0; });
   }
   /** Community board and Marketplace (firestore.rules communityPerson, keepsPart, okCommunity, changesItem). */
@@ -118,7 +351,7 @@
         if (op === 'create') return communityPerson(c) && isMe(c, a.personId) && okCommunity(p, a) && a.status === 'waiting' && in31(a.endsAt) && !a.note && !(a.renews || 0) && !(a.reports || []).length;
         if (!okCommunity(p, a)) return false;
         var poster = is(c, ANY) && isMe(c, b.personId) && a.personId === b.personId && (
-          (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length)
+          (a.status === 'waiting' && in31(a.endsAt) && (a.renews || 0) === (b.renews || 0) && !(a.reports || []).length && !a.by && !a.decidedAt)
           || (b.status === 'live' && a.status === 'done' && onlyChanges(b, a, ['status', 'doneAt', 'updatedAt']))
           || (b.status === 'live' && onlyChanges(b, a, ['endsAt', 'renews', 'updatedAt']) && (a.renews || 0) === (b.renews || 0) + 1 && in31(a.endsAt))
           || (p === 'market' && b.status === 'live' && onlyChanges(b, a, ['price', 'updatedAt']) && (a.price || 0) < (b.price || 0)));
@@ -172,7 +405,196 @@
     var e = docs['events/' + d.eventId];
     return staffer(c) && !!d.addedBy && isMe(c, d.addedBy) && !d.email && !(d.mailed || []).length && !!e && e.signup === true && e.status === 'live' && (d.guests || 0) <= (e.guests || 0);
   }
+  /** Petty cash (firestore.rules "Petty cash"; the sums are js/petty.js, loaded in the page). */
+  // Petty cash acts as the signed-in person's main record only (firestore.rules passes me() along, to stay within 1000 steps)
+  function pme(c, pid) { return !!pid && pid === c.me; }
+  function pin(c, list) { return !!c.me && (list || []).indexOf(c.me) >= 0; }
+  function pettyKeeper(c) {
+    var st = docs['settings/church'] || {}, chosen = st.keepers || {};
+    return is(c, ANY) && ('petty' in chosen ? pin(c, chosen.petty || []) : pin(c, st.rosterExtra || []));
+  }
+  /** Messages about petty cash (firestore.rules pettyNote, pettyLowNote, pettyEntryNote). */
+  function pettyKeeperId(pid) {
+    var st = docs['settings/church'] || {}, chosen = st.keepers || {};
+    return !!pid && ('petty' in chosen ? (chosen.petty || []).indexOf(pid) >= 0 : (st.rosterExtra || []).indexOf(pid) >= 0);
+  }
+  function pettyAdminPerson(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'admin'; }
+  function pettyToBoss(pid) { return pettyKeeperId(pid) || pettyAdminPerson(pid); }
+  function pettyRound(e) { return e.backNote ? '_' + String(e.decidedAt || '').replace(/[^0-9]/g, '') : ''; }
+  function pettyNote(c, id, m) {
+    if (m.kind !== 'direct' || !Array.isArray(m.to) || m.to.length !== 1 || m.replyTo || isMe(c, m.to[0]) || typeof m.aboutId !== 'string' || !m.aboutId || m.aboutId.length > 60) return false;
+    var to0 = m.to[0], n = m.petty || '';
+    if (n === 'low') {
+      var t = docs['pettyTins/' + m.aboutId];
+      return !!t && id === 'petty_' + m.aboutId + '_low' + String(t.steps) + '_' + to0 && (t.low || 0) > 0 && t.cash < (t.low || 0)
+        && (meIn(c, t.users || []) || pettySeesAll(c)) && pettyToBoss(to0);
+    }
+    var e = docs['pettyEntries/' + m.aboutId]; if (!e || id !== 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0) return false;
+    if (n === 'waiting') return e.type === 'spend' && e.status === 'waiting' && isMe(c, e.by) && to0 !== e.by && pettyToBoss(to0);
+    if (n === 'transfer') return e.type === 'transfer' && e.status === 'waiting' && isMe(c, e.by) && pettyToBoss(to0);
+    if (n === 'second') return e.status === 'waiting' && isMe(c, e.keeperOk || '') && !e.secondOk && e.amount > pettyLevel() && to0 !== e.by && to0 !== e.keeperOk
+      && (pettyAdminPerson(to0) || !!docs['archivePreviewMembers/' + to0]);
+    if (n === 'approved') return ['approved', 'reimbursed'].indexOf(e.status) >= 0 && to0 === e.by && (isMe(c, e.keeperOk || '') || isMe(c, e.secondOk || ''));
+    if (n === 'back') return e.status === 'sent-back' && to0 === e.by && pettySeesAll(c);
+    if (n === 'paid') return e.status === 'reimbursed' && to0 === e.by && isMe(c, e.paidBy || '');
+    return false;
+  }
+  function pettyBoss(c) { return is(c, ['admin']) || pettyKeeper(c); }
+  function pettySeesAll(c) { return pettyBoss(c) || councilMember(c); }
+  function pettyLevel() { var v = (docs['settings/church'] || {}).pettyLevel; return v === undefined ? 50000 : v; }
+  function pettySelfOk(t) { return typeof t.selfApprove === 'boolean' ? t.selfApprove : (docs['settings/church'] || {}).pettySelfApprove === true; }
+  function pettySettingsSame(b, a) {
+    return JSON.stringify(a.pettyLevel) === JSON.stringify(b.pettyLevel) && JSON.stringify(a.pettySelfApprove) === JSON.stringify(b.pettySelfApprove)
+      && JSON.stringify((a.keepers || {}).petty) === JSON.stringify((b.keepers || {}).petty);
+  }
+  var cents = function (v) { return Number.isInteger(v) && v >= 0 && v <= 100000000; };
+  function okTin(d) {
+    return onlyKeys(d, ['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+      && (d.closedTo === undefined || typeof d.closedTo === 'string')
+      && typeof d.name === 'string' && d.name.length > 0 && d.name.length <= 60 && ['shared', 'personal'].indexOf(d.kind) >= 0
+      && Array.isArray(d.users) && d.users.length <= 50 && (d.kind === 'shared' || d.users.length === 1) && Number.isInteger(d.float) && d.float >= 0
+      && (d.low === undefined || (Number.isInteger(d.low) && d.low >= 0)) && (d.selfApprove === undefined || typeof d.selfApprove === 'boolean')
+      && typeof d.active === 'boolean' && Number.isInteger(d.cash) && Number.isInteger(d.steps);
+  }
+  function okEntry(d) {
+    var s = function (v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); };
+    return onlyKeys(d, ['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
+        'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
+      && typeof d.tin === 'string' && Petty.TYPES.indexOf(d.type) >= 0 && Petty.STATUSES.indexOf(d.status) >= 0
+      && (d.type === 'transfer' ? typeof d.toTin === 'string' && d.toTin !== d.tin && Number.isInteger(d.toStep) && d.kind === undefined && d.taken === undefined && d.slipAt === undefined
+        : d.toTin === undefined && d.toStep === undefined)
+      && (d.type === 'topup' || d.type === 'transfer' || (d.type === 'adjust' ? ['short', 'over'] : ['cash', 'paid']).indexOf(d.kind) >= 0) && cents(d.amount) && (d.taken === undefined || cents(d.taken))
+      && (d.kind !== 'cash' || d.status === 'draft' || d.amount <= (d.taken || 0))
+      && s(d.what, 200) && s(d.category, 40) && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && typeof d.by === 'string' && Number.isInteger(d.step)
+      && s(d.keeperOk, 1000) && s(d.secondOk, 1000) && s(d.slipAt, 40) && s(d.note, 300) && s(d.backNote, 300) && s(d.voidReason, 300)
+      && (d.slipLost === undefined || (onlyKeys(d.slipLost, ['by', 'reason', 'at']) && typeof d.slipLost.reason === 'string' && d.slipLost.reason.length > 0 && d.slipLost.reason.length <= 300));
+  }
+  function pettyCash(c, id, b, a, after) {   // the entry moves the tin's running total by exactly what it does (js/petty.js effect)
+    var delta = Petty.effect(a) - Petty.effect(b), t0 = docs['pettyTins/' + a.tin], t1 = after['pettyTins/' + a.tin];
+    if (!delta) return a.step === (b ? b.step : 0);
+    return !!t0 && !!t1 && t1.steps === t0.steps + 1 && a.step === t1.steps && t1.lastEntry === id && t1.cash === t0.cash + delta && (t1.cash >= 0 || (a.belowZero === true && pettyBoss(c)));
+  }
+  // Transfers (stage 3, firestore.rules newPettyTransfer, pettyTransferOk, pettyTransferCash): recorded by a Keeper or Administrator,
+  // approved by someone else; on approval both tins move, one step each, the tin it comes from never below zero.
+  function pettyNewTransfer(c, d) {
+    var to = docs['pettyTins/' + d.toTin];
+    return d.type === 'transfer' && pettyBoss(c) && pme(c, d.by) && d.status === 'waiting' && d.amount > 0 && !d.keeperOk && !d.secondOk
+      && NOT_YET.every(function (k) { return d[k] === undefined; }) && typeof d.note === 'string' && d.note.length > 0 && d.note.length <= 300
+      && !!to && to.active === true && pettyOpen(to, d.date);
+  }
+  function pettyTransferOk(c, b, d) {
+    return b.type === 'transfer' && b.status === 'waiting' && ['waiting', 'approved'].indexOf(d.status) >= 0 && (d.status === 'approved') === pettyDone(d) && !pme(c, b.by)
+      && onlyChanges(b, d, ['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
+      && ((!b.keeperOk && pme(c, d.keeperOk) && (d.secondOk || '') === (b.secondOk || '') && !pme(c, d.secondOk || '') && pettyBoss(c))
+        || (!b.secondOk && !!d.secondOk && (d.keeperOk || '') === (b.keeperOk || '') && maySecondOk(c, d)));
+  }
+  function pettyTransferCash(id, b, d, after) {
+    if (!(b && b.status === 'waiting' && d.status === 'approved')) return d.step === (b ? b.step : 0) && d.toStep === (b ? b.toStep : 0);
+    var moved = function (tin, step, delta) { var t0 = docs['pettyTins/' + tin], t1 = after['pettyTins/' + tin];
+      return !!t0 && !!t1 && t1.steps === t0.steps + 1 && step === t1.steps && t1.lastEntry === id && t1.cash === t0.cash + delta; };
+    return moved(d.tin, d.step, -d.amount) && moved(d.toTin, d.toStep, d.amount) && after['pettyTins/' + d.tin].cash >= 0;
+  }
+  function pettyDone(d) { return !!d.keeperOk && (d.amount <= pettyLevel() || !!d.secondOk); }
+  var hasSlip = function (id, after) { return !!after['pettySlips/' + id]; };
+  function mayKeeperOk(c, id, d, t, after) {
+    return pme(c, d.keeperOk) && (!d.secondOk || !pme(c, d.secondOk))
+      && (d.slipLost ? is(c, ['admin']) && !pme(c, d.by)
+        : hasSlip(id, after) && ((!pme(c, d.by) && pettyBoss(c)) || (pme(c, d.by) && pettySelfOk(t) && d.amount <= pettyLevel())));
+  }
+  function maySecondOk(c, d) { return pme(c, d.secondOk) && !pme(c, d.by) && !pme(c, d.keeperOk || '') && d.amount > pettyLevel() && (is(c, ['admin']) || councilMember(c)); }
+  var NOT_YET = ['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero'];
+  function pettyNewSpend(c, id, d, after) {
+    var t = docs['pettyTins/' + d.tin];
+    return d.type === 'spend' && is(c, ANY) && pme(c, d.by) && pin(c, t.users || []) && t.active === true && !d.keeperOk && !d.secondOk
+      && NOT_YET.every(function (k) { return d[k] === undefined; })
+      && (d.status === 'draft' || (d.status === 'cash-out' && d.kind === 'cash' && d.taken > 0) || (d.status === 'waiting' && d.amount > 0 && hasSlip(id, after)));
+  }
+  function pettyNewTopUp(c, d) {
+    return d.type === 'topup' && pettyBoss(c) && pme(c, d.by) && d.status === 'approved' && d.amount > 0 && d.keeperOk === d.by && !d.secondOk
+      && ['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy'].every(function (k) { return d[k] === undefined; }) && !!docs['pettyTins/' + d.tin];
+  }
+  // Month end (stage 2): nothing dated in or before a tin's closedTo month; adjustments come with the month's record
+  function pettyOpen(t, date) { return !!t && date > (t.closedTo || '') + '-31'; }
+  function pettyNewAdjust(c, id, d, after) {
+    var mid = d.tin + '_' + (d.month || ''), m = after['pettyMonths/' + mid];
+    return d.type === 'adjust' && pettyKeeper(c) && pme(c, d.by) && d.status === 'waiting' && d.amount > 0 && !d.keeperOk && !d.secondOk
+      && NOT_YET.every(function (k) { return d[k] === undefined; }) && typeof d.note === 'string' && d.note.length > 0 && d.note.length <= 300
+      && !docs['pettyMonths/' + mid] && !!m && m.adjust === id;
+  }
+  function pettyAdjustOk(c, b, d) {
+    return b.type === 'adjust' && b.status === 'waiting' && d.status === 'approved' && pme(c, d.keeperOk) && !pme(c, b.by) && is(c, ['admin'])
+      && onlyChanges(b, d, ['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
+  }
+  function okMonth(id, d) {
+    return onlyKeys(d, ['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+      && typeof d.tin === 'string' && /^\d{4}-\d{2}$/.test(d.month || '') && id === d.tin + '_' + d.month && Number.isInteger(d.expected)
+      && Number.isInteger(d.counted) && d.counted >= 0 && d.difference === d.counted - d.expected && (d.note === undefined || (typeof d.note === 'string' && d.note.length <= 300));
+  }
+  function pettyCloseOk(c, d, after) {
+    var t0 = docs['pettyTins/' + d.tin], t1 = after['pettyTins/' + d.tin];
+    if (!t0 || !t1 || !pme(c, d.closedBy) || !pettyKeeper(c) || d.confirmedBy !== undefined || d.expected !== t0.cash || t1.closedTo !== d.month || !(d.month > (t0.closedTo || ''))) return false;
+    if (!d.difference) return d.adjust === undefined;
+    var a = after['pettyEntries/' + (d.adjust || '')];
+    return !!(d.note || '').length && !!a && a.type === 'adjust' && a.tin === d.tin && a.month === d.month && a.status === 'waiting'
+      && a.amount === Math.abs(d.difference) && a.kind === (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
+  }
+  function pettyOwnerEdits(c, id, b, d, after) {
+    return b.type === 'spend' && is(c, ANY) && pme(c, b.by) && ['draft', 'cash-out', 'sent-back'].indexOf(b.status) >= 0 && d.by === b.by && d.type === b.type && d.kind === b.kind
+      && !d.keeperOk && !d.secondOk && JSON.stringify(d.slipLost) === JSON.stringify(b.slipLost) && ['voidBy', 'voidReason', 'paidBy', 'belowZero'].every(function (k) { return d[k] === undefined; })
+      && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0))
+      && (d.status === b.status || d.status === 'waiting' || (b.status === 'draft' && d.status === 'cash-out'))
+      && (d.status !== 'waiting' || (d.amount > 0 && hasSlip(id, after))) && (d.status !== 'cash-out' || (d.kind === 'cash' && d.taken > 0));
+  }
+  function pettyApproves(c, id, b, d, after) {
+    var t = docs['pettyTins/' + b.tin];
+    return b.type === 'spend' && b.status === 'waiting' && ['waiting', 'approved'].indexOf(d.status) >= 0 && (d.status === 'approved') === pettyDone(d)
+      && onlyChanges(b, d, ['keeperOk', 'secondOk', 'status', 'decidedAt', 'updatedAt'])
+      && ((!b.keeperOk && !!d.keeperOk && (d.secondOk || '') === (b.secondOk || '') && mayKeeperOk(c, id, d, t, after))
+        || (!b.secondOk && !!d.secondOk && (d.keeperOk || '') === (b.keeperOk || '') && maySecondOk(c, d)));
+  }
+  function pettyLostSlip(c, b, d) {
+    return is(c, ['admin']) && !pme(c, b.by) && b.type === 'spend' && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(b.status) >= 0 && !b.slipLost
+      && !!d.slipLost && pme(c, d.slipLost.by) && pme(c, d.keeperOk) && (d.secondOk || '') === (b.secondOk || '') && !pme(c, d.secondOk || '')
+      && d.amount > 0 && ['waiting', 'approved'].indexOf(d.status) >= 0 && (d.status === 'approved') === pettyDone(d)
+      && onlyChanges(b, d, ['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt']) && (b.status === 'draft' || (d.taken || 0) === (b.taken || 0));
+  }
+  function pettySendsBack(c, b, d) {
+    return b.type === 'spend' && pettySeesAll(c) && b.status === 'waiting' && d.status === 'sent-back' && !d.keeperOk && !d.secondOk && !!d.backNote
+      && onlyChanges(b, d, ['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']);
+  }
+  function pettyReimburses(c, b, d) {
+    return pettyBoss(c) && b.type === 'spend' && b.kind === 'paid' && b.status === 'approved' && d.status === 'reimbursed' && pme(c, d.paidBy)
+      && onlyChanges(b, d, ['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']);
+  }
+  function pettyVoids(c, b, d) {
+    return pettyBoss(c) && b.status !== 'voided' && d.status === 'voided' && pme(c, d.voidBy) && !!d.voidReason && (b.type === 'topup' || b.type === 'transfer' || !pme(c, b.by))
+      && (b.type !== 'transfer' || b.status === 'waiting')
+      && onlyChanges(b, d, ['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']);
+  }
+  /* "Download only what changed" (roadmap 032; firestore.rules okAt, stampOnly, gone): these lists' records may carry _at, which
+   * must be the server's time; each list's own rule then sees the record without it. A deleted record leaves gone/{list}~{id}. */
+  var GONE_LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
+    'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+  var GONE_TIERS = { gone: ['teams', 'positions', 'services', 'away', 'groups', 'directory', 'names'],
+    goneStaff: ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts'],
+    goneOffice: ['details', 'officeNotes'] };
+  function goneNote(c, op, id, a, after, lists) {
+    if (op === 'delete') return is(c, ['admin']);
+    return is(c, ANY) && onlyKeys(a, ['c', 'id', '_at']) && !!(a._at && a._at.__serverTs) && lists.indexOf(a.c) >= 0
+      && typeof a.id === 'string' && id === a.c + '~' + a.id && !!docs[a.c + '/' + a.id] && !(after || {})[a.c + '/' + a.id];
+  }
+  /** A leader's delete also says who was on the published turn (firestore.rules goneStaff takenOff). */
+  function takenOff(c, op, id, a, after) {
+    if (op === 'delete' || !is(c, ANY) || a.c !== 'assignments' || id !== 'assignments~' + a.id || (after || {})['assignments/' + a.id]) return false;
+    var was = docs['assignments/' + a.id];
+    return onlyKeys(a, ['c', 'id', '_at', 'personId', 'teamId', 'by']) && isMe(c, a.by) && !!(a._at && a._at.__serverTs) && shownTurn(was) && was.status !== 'declined' && !!a.personId && a.personId === was.personId && !!a.teamId && a.teamId === was.teamId;
+  }
+  function withoutAt(d) { if (!d || typeof d !== 'object') return d; var o = JSON.parse(JSON.stringify(d)); delete o._at; return o; }
   var POLICY = {
+    // Three places by who may read the whole list (firestore.rules goneNote; rules review G1, G2), written only with a real delete
+    gone: { read: function (c) { return is(c, ANY); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.gone); } },
+    goneStaff: { read: function (c) { return is(c, STAFF); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneStaff) || takenOff(c, op, id, a, after); } },
+    goneOffice: { read: function (c) { return is(c, ['admin', 'pastor']); }, write: function (c, op, id, b, a, after) { return goneNote(c, op, id, a, after, GONE_TIERS.goneOffice); } },
     events: { read: function (c, id, d) { return c.robot || seesEvent(c, d); },
       write: function (c, op, id, b, a) { return organises(c) && (op === 'delete' || okEvent(a)); } },
     eventSignups: { read: function (c, id, d) { return c.robot || (is(c, ANY) && !!d && (isMe(c, d.by) || meIn(c, d.people || []))) || organises(c) || staffer(c); },
@@ -197,21 +619,70 @@
         var l = (after && after['market/' + id]) || docs['market/' + id];
         return is(c, ANY) && !!l && isMe(c, l.personId) && l.status === 'waiting' && onlyKeys(a, ['data', 'updatedAt', 'createdAt']) && Array.isArray(a.data) && a.data.length <= 3;
       } },
+    pettyTins: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pin(c, d.users || [])); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete' || !okTin(a)) return false;
+        if (op === 'create') return pettyBoss(c) && a.cash === 0 && a.steps === 0 && a.closedTo === undefined && (a.selfApprove === undefined || is(c, ['admin']) || rector(c));
+        var mo = a.closedTo || '';   // closing a month: closedTo moves on only with that month's new record (firestore.rules pettyCloses)
+        if (onlyChanges(b, a, ['closedTo', 'updatedAt']) && mo > (b.closedTo || '') && pettyKeeper(c) && !!after['pettyMonths/' + id + '_' + mo] && !docs['pettyMonths/' + id + '_' + mo]) return true;
+        if (pettyBoss(c) && a.cash === b.cash && a.steps === b.steps && (a.lastEntry || '') === (b.lastEntry || '') && (a.closedTo || '') === (b.closedTo || '')
+          && (JSON.stringify(a.selfApprove) === JSON.stringify(b.selfApprove) || is(c, ['admin']) || rector(c))) return true;
+        if (rector(c) && onlyChanges(b, a, ['selfApprove', 'updatedAt'])) return true;
+        var e = after['pettyEntries/' + (a.lastEntry || '')];   // the running total moves only with its entry (firestore.rules pettyCashMove)
+        return is(c, ANY) && onlyChanges(b, a, ['cash', 'steps', 'lastEntry', 'updatedAt']) && a.steps === b.steps + 1 && !!e
+          && ((e.tin === id && e.step === a.steps) || (e.type === 'transfer' && e.toTin === id && e.toStep === a.steps));
+      } },
+    pettyEntries: { read: function (c, id, d) { return pettySeesAll(c) || (is(c, ANY) && !!d && pme(c, d.by)); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return is(c, ANY) && pme(c, b.by) && b.status === 'draft';
+        if (!okEntry(a) || (op === 'update' && (a.tin !== b.tin || a.type !== b.type || (a.toTin || '') !== (b.toTin || '')))) return false;
+        var t = docs['pettyTins/' + a.tin];   // nothing dated in a closed month (a draft may be moved out of one)
+        if (!pettyOpen(t, a.date) || (op === 'update' && b.status !== 'draft' && !pettyOpen(t, b.date))) return false;
+        if (op === 'update' && b.type === 'transfer' && !pettyOpen(docs['pettyTins/' + b.toTin], b.date)) return false;   // both tins open
+        if (a.type === 'transfer') {
+          var okT = op === 'create' ? pettyNewTransfer(c, a) : pettyVoids(c, b, a) || pettyTransferOk(c, b, a);
+          return okT && pettyTransferCash(id, op === 'create' ? null : b, a, after);
+        }
+        var ok = op === 'create' ? pettyNewSpend(c, id, a, after) || pettyNewTopUp(c, a) || pettyNewAdjust(c, id, a, after)
+          : pettyOwnerEdits(c, id, b, a, after) || pettyApproves(c, id, b, a, after) || pettyLostSlip(c, b, a) || pettySendsBack(c, b, a)
+            || pettyReimburses(c, b, a) || pettyVoids(c, b, a) || pettyAdjustOk(c, b, a);
+        return ok && pettyCash(c, id, op === 'create' ? null : b, a, after);
+      } },
+    pettyMonths: { read: function (c) { return pettySeesAll(c); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete' || !okMonth(id, a)) return false;
+        if (op === 'create') return pettyCloseOk(c, a, after);
+        return b.confirmedBy === undefined && onlyChanges(b, a, ['confirmedBy', 'updatedAt']) && !!a.confirmedBy && onlyKeys(a.confirmedBy, ['by', 'at'])
+          && pme(c, a.confirmedBy.by) && !pme(c, b.closedBy) && (is(c, ['admin']) || councilMember(c));
+      } },
+    pettySlips: { read: function (c, id) { var e = docs['pettyEntries/' + id]; return pettySeesAll(c) || (is(c, ANY) && !!e && pme(c, e.by)); },
+      write: function (c, op, id, b, a, after) {
+        var was = docs['pettyEntries/' + id], now = after['pettyEntries/' + id];
+        if (op === 'delete') return is(c, ANY) && !!was && pme(c, was.by) && was.status === 'draft';
+        return is(c, ANY) && !!now && pme(c, now.by) && ['draft', 'cash-out', 'sent-back', 'waiting'].indexOf(now.status) >= 0
+          && (!was || ['draft', 'cash-out', 'sent-back'].indexOf(was.status) >= 0)
+          && onlyKeys(a, ['data', 'at']) && typeof a.data === 'string' && a.data.length > 0 && a.data.length <= 400000;
+      } },
     roles: { read: function (c, id) { return c.signedIn && (id === c.email || may(c, 'access')); },
       write: function (c, op, id, b, a, after) {
         if (op === 'create' && pinClaim(c, id, a, after)) return true;
         if (is(c, ['admin'])) return op === 'delete' || (ANY.concat(['robot']).indexOf(a.role) >= 0 && okRoles(a));
-        if (op === 'update' && may(c, 'leave') && onlyChanges(b, a, ['standInFrom', 'standInTo'])) return true;   // the stand-in approver's dates
+        if (op === 'update' && leaveMay(c) && onlyChanges(b, a, ['standInFrom', 'standInTo'])) return true;   // the stand-in approver's dates
         if (!may(c, 'access')) return false;
         if (op === 'delete') return smallRoles(b);
-        return (op === 'create' || smallRoles(b)) && smallRoles(a) && okRoles(a) && onlyKeys(a, ['role', 'personId', 'name', 'roles', 'also', 'people']);
+        var notLeader = function (pid) { var p = (after || docs)['people/' + pid]; return !p || ['admin', 'pastor'].indexOf(p.appRole || '') < 0; };   // firestore.rules linksOk
+        return (op === 'create' || smallRoles(b)) && smallRoles(a) && okRoles(a) && onlyKeys(a, ['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && notLeader(a.personId || '') && (a.also || []).every(notLeader);
       } },
     settings: { read: function (c, id, d) { return (is(c, ['admin']) || ((is(c, ANY) || c.robot) && !(d && Object.prototype.hasOwnProperty.call(d, 'brochures')))); },
-      write: function (c, op, id, b, a) { return is(c, ['admin']) ? op === 'delete' || !Object.prototype.hasOwnProperty.call(a || {}, 'brochures') : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures))
+      write: function (c, op, id, b, a) { return is(c, ['admin']) ? op === 'delete' || !Object.prototype.hasOwnProperty.call(a || {}, 'brochures') : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a))
         // the Senior Pastor may choose the librarians and record the review date, and change nothing else here
         || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['librarianIds', 'librarianReviewedAt']) && Array.isArray(a.librarianIds || []) && typeof a.librarianReviewedAt === 'string' && a.librarianReviewedAt.length >= 20 && a.librarianReviewedAt.length <= 40)
         // ... and what attendees may do (Settings -> Attendees)
-        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['attendeeCan']) && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply'].indexOf(x) >= 0; })); } },
+        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['attendeeCan']) && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply'].indexOf(x) >= 0; }))
+        // Petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers
+        || (op === 'update' && rector(c) && onlyChanges(b, a, ['pettyLevel', 'pettySelfApprove', 'keepers']) && onlyChanges(b.keepers || {}, a.keepers || {}, ['petty'])
+          && (a.pettyLevel === undefined || (Number.isInteger(a.pettyLevel) && a.pettyLevel >= 0)) && (a.pettySelfApprove === undefined || typeof a.pettySelfApprove === 'boolean')); } },
     brochures: { read: function (c, id) { return (is(c, ['admin']) || rector(c)) && id === 'church'; }, write: function (c, op, id) { return is(c, ['admin']) && id === 'church'; } },
     elvantoSync: { read: function (c, id, d) { return may(c, 'import') || c.robot || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) {
@@ -222,6 +693,31 @@
         return c.robot && onlyChanges(b, a, ['status', 'note', 'have', 'haveNote', 'doneAt']);
       } },
     robotStatus: { read: function (c) { return may(c, 'import'); }, write: function (c) { return c.robot; } },
+    // How Church & Trellis is used (firestore.rules okUse): your own record; Administrators and Pastors read everyone's
+    appUse: { read: function (c, id) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && isMe(c, id)); },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        var keys = ['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'], d = a || {};
+        return is(c, ANY) && isMe(c, id) && onlyKeys(d, keys) && keys.every(function (k) { return k in d; }) && d.id === id
+          && /^20\d\d-[01]\d-[0-3]\dT[0-9:.]{5,12}Z$/.test(d.lastSeen) && /^20\d\d-[01]\d-[0-3]\d$/.test(d.firstSeen)
+          && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(d.version) && ['android', 'app', 'browser'].indexOf(d.platform) >= 0
+          && !!d.days && typeof d.days === 'object' && !Array.isArray(d.days) && Object.keys(d.days).length <= 35;
+      } },
+    // Version history (firestore.rules okHist): written by whoever made the change, for records they may change; Administrators and Pastors read
+    history: { read: function (c) { return is(c, ['admin', 'pastor']); },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        var d = a || {}, ROS = ['services', 'positions', 'teams'], STF = ['people', 'families', 'careGroups', 'groups', 'customGroups', 'leaderBodies', 'events', 'books', 'studies'];
+        var priv = ['medical', 'photo', 'idNumber', 'pin', 'pinHash'], clean = function (v) { return v == null || (typeof v === 'object' && !Array.isArray(v) && !priv.some(function (k) { return k in v; })); };
+        var ok = is(c, ANY) && onlyKeys(d, ['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
+          && ['id', 'c', 'rid', 'at', 'by', 'kind', 'fields'].every(function (k) { return k in d; }) && d.id === id
+          && (STF.indexOf(d.c) >= 0 || ROS.indexOf(d.c) >= 0) && typeof d.rid === 'string' && d.rid.length > 0 && d.rid.length <= 100
+          && /^20\d\d-[01]\d-[0-3]\d [0-2]\d:[0-5]\d$/.test(d.at) && ['edit', 'add', 'remove', 'restore'].indexOf(d.kind) >= 0
+          && Array.isArray(d.fields) && d.fields.length <= 200 && String(d.byName || '').length <= 120 && clean(d.before) && clean(d.after) && isMe(c, d.by)
+          && (is(c, ['admin', 'pastor']) || (ROS.indexOf(d.c) >= 0 && rosterer(c)) || (d.c === 'people' && mine(c, d.rid) && d.kind === 'edit' && d.fields.every(function (f) { return ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate'].indexOf(f) >= 0; })));
+        if (!ok) return false;
+        return op === 'create' || (!!b && b.by === d.by && b.c === d.c && b.rid === d.rid);
+      } },
     elvantoFound: { read: function (c) { return may(c, 'import'); }, write: function (c, op) { return op === 'delete' ? may(c, 'import') : c.robot; } },
     guardians: { read: function (c, id, d) { return is(c, ['admin', 'pastor', 'kids']) || (!!d && mine(c, d.adultId)); }, write: function (c) { return is(c, ['admin', 'pastor', 'kids']); } },
     noCollect: { read: function (c) { return is(c, ['admin', 'pastor', 'kids']); }, write: function (c) { return is(c, ['admin', 'pastor', 'kids']); } },
@@ -266,36 +762,106 @@
         if (is(c, ['admin', 'pastor'])) return true;
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
-    teams: 'catalogue', positions: 'catalogue', services: 'catalogue',
-    skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); }, write: function (c) { return rosterer(c); } },
-    assignments: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)) || ((attendeeMay(c, 'names') || attendeeMay(c, 'directory')) && (docs['settings/church'] || {}).crewView !== false); },
-      write: function (c, op, id, b, a) {
-        if (rosterer(c)) return true;
-        if (op !== 'update') return false;
-        if (mine(c, b.personId) && onlyChanges(b, a, ['status', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0) return true;
-        var sw = docs['serveSwaps/' + id];   // taking someone's place (firestore.rules takesOver)
-        return !!sw && mine(c, sw.toId) && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.personId === sw.toId && a.status === 'accepted'
-          && onlyChanges(b, a, ['personId', 'status', 'updatedAt', 'createdAt']);
+    services: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op) { return op === 'delete' ? rosterer(c) : setsDates(c); } },
+    rosterConfig: { read: function (c, id) { return is(c, ANY) || (c.robot && id === 'main'); },   // the robot: the settings, never the leaders
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return false;
+        if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && okLeaders(a, (b || {}).by, after);
+        var was = !!(b && b.draftsOn), now = a.draftsOn === undefined ? false : a.draftsOn;
+        var day = function (x, d) { x = x === undefined ? d : x; return Number.isInteger(x) && x >= 1 && x <= 28; };   // when a roster is due (js/roster.js dueSettings)
+        var or = function (x, d) { return x === undefined ? d : x; }, sms = function (d) { return JSON.stringify([or(d.smsOn, false), or(d.smsLimit, 100)]); };
+        return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+          && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
+          && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true))
+          && (sms(a) === sms(b || {}) || is(c, ['admin']));   // SMS cost money: Administrators only (firestore.rules okRosterMain)
       } },
-    serveSwaps: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && (isMe(c, d.fromId) || isMe(c, d.toId))); },
+    rosterPeriods: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
+        if (op === 'delete') return false;
+        return (rosterer(c) && okPeriod(id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
+      } },
+    teamPools: { read: function (c, id, d) { return rosterer(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
+    teams: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
+        if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)) return true;   // the team's own leaders
+        return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
+      } },
+    positions: { read: function (c) { return is(c, ANY) || c.robot; },
+      write: function (c, op, id, b, a) {
+        if (rosterer(c)) return op === 'delete' || (['open', 'approval'].indexOf(a.signup || 'approval') >= 0 && Array.isArray(a.requirements || []));
+        return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['tooltip', 'updatedAt']);   // any Pastor: the tooltip only
+      } },
+    skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
+      write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, id, a)); } },
+    assignments: { read: function (c, id, d) {
+        if (c.robot) return !!d && shownTurn(d);   // the reminder robot: published turns (firestore.rules)
+        return is(c, STAFF) || anyTeamLeader(c) || (!!d && (!draftsOn() || shownTurn(d)) && (mine(c, d.personId)
+          || ((attendeeMay(c, 'names') || attendeeMay(c, 'directory')) && (docs['settings/church'] || {}).crewView !== false)));
+      },
+      // A list is judged by what was asked for, not by what happens to be there: once drafts are on, everyone else must ask for published turns
+      list: function (c, filters) { return (!c.robot && (is(c, STAFF) || anyTeamLeader(c))) || !draftsOn() || filters.some(function (f) { return f[0] === 'state' && f[1] === '==' && f[2] === 'published'; }); },
+      write: function (c, op, id, b, a) {
+        if (rosterer(c)) return op === 'delete' || okTurnState(a);
+        if (!is(c, ANY)) return false;
+        if (op === 'create') return okTurnState(a) && hasTeam(a) && a.status === 'pending' && okLeaderTurn(c, a) && leaderTurn(c, a);
+        if (op === 'delete') return hasTeam(b) && leaderTurn(c, b);
+        if (mine(c, b.personId) && shownTurn(b) && onlyChanges(b, a, ['status', 'declinedAt', 'updatedAt']) && ['accepted', 'declined'].indexOf(a.status) >= 0
+          && (a.declinedAt === undefined || (typeof a.declinedAt === 'string' && a.declinedAt.length <= 40))) return true;
+        var sw = docs['serveSwaps/' + id];   // taking someone's place (firestore.rules takesOver)
+        if (sw && ((sw.toIds || []).length ? meIn(c, sw.toIds) : isMe(c, sw.toId)) && isMe(c, a.personId) && (a.personId === sw.toId || (sw.toIds || []).indexOf(a.personId) >= 0)
+          && ['asked', 'taken'].indexOf(sw.status) >= 0 && b.personId === sw.fromId && a.status === 'accepted' && shownTurn(b)
+          && onlyChanges(b, a, ['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt'])) return true;
+        return hasTeam(b) && okLeaderTurn(c, a) && ['serviceId', 'positionId', 'teamId', 'periodId', 'state'].every(function (k) { return a[k] === b[k]; })
+          && leaderTurn(c, b) && (a.status === 'pending' || (a.status === b.status && a.personId === b.personId));
+      } },
+    declineNotes: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (meIn(c, d.to) || isMe(c, d.fromId))); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return is(c, ['admin', 'pastor']) || (is(c, ANY) && (meIn(c, b.to) || isMe(c, b.fromId)));
+        var m = after['messages/' + id];
+        return op === 'create' && is(c, ANY) && onlyKeys(a, ['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(c, a.fromId) && m.kind === 'roster' && m.roster === 'declined'
+          && m.fromId === a.fromId && JSON.stringify(m.to) === JSON.stringify(a.to) && typeof a.text === 'string' && a.text.length > 0 && a.text.length <= 300 && typeof a.createdAt === 'string' && a.createdAt.length <= 40;
+      } },
+    serveSwaps: { read: function (c, id, d) {
+        return rosterer(c) || (c.robot && !!d && d.mode === 'next')
+          || (is(c, ANY) && !!d && (isMe(c, d.fromId) || isMe(c, d.toId) || meIn(c, d.toIds || []) || (!!d.teamId && leadsTeam(c, d.teamId))));
+      },
+      write: function (c, op, id, b, a, after) {
         if (rosterer(c)) return true;
-        if (op === 'delete') return mine(c, b.fromId);
+        if (op === 'delete') return mine(c, b.fromId) && b.mode !== 'next';
         var turn = docs['assignments/' + id];
-        if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-          && (!b || (b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
-          && !!turn && turn.personId === a.fromId && (turn.cover || []).indexOf(a.toId) >= 0) return true;
-        return !!b && mine(c, b.toId) && b.status === 'asked' && onlyChanges(b, a, ['status', 'updatedAt']) && ['taken', 'declined'].indexOf(a.status) >= 0;
+        // "Ask the next free person" (firestore.rules startsChain, movesChain, stopsChain)
+        if (b && chainAsking(b) && op === 'update') {
+          if (c.robot) return late(b) && movesChain(b, a);
+          if (is(c, ANY) && ((b.toId && isMe(c, b.toId)) || (late(b) && (isMe(c, b.fromId) || (!!b.teamId && leadsTeam(c, b.teamId))))) && movesChain(b, a)) return true;
+          var t = after['assignments/' + id] || {};
+          if (is(c, ANY) && isMe(c, b.fromId) && a.status === 'stopped' && onlyChanges(b, a, ['status', 'updatedAt']) && t.personId === b.fromId && t.status !== 'declined') return true;
+        }
+        if (is(c, ANY) && a && a.mode === 'next' && startsChain(c, id, a, b, turn)) return true;
+        if (mine(c, a.fromId) && a.status === 'asked' && onlyKeys(a, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && (!b || (b.mode !== 'next' && b.fromId === a.fromId && ['asked', 'declined'].indexOf(b.status) >= 0))
+          && !!turn && turn.personId === a.fromId && shownTurn(turn) && !(a.nos || []).length
+          && ((a.toIds || []).length ? a.toId === '' && a.toIds.every(function (x) { return (turn.cover || []).indexOf(x) >= 0; }) : (turn.cover || []).indexOf(a.toId) >= 0)
+          && ['fromName', 'toName'].every(function (k) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= 120); })) return true;
+        if (b && mine(c, b.toId) && b.status === 'asked' && !(b.toIds || []).length && onlyChanges(b, a, ['status', 'updatedAt']) && (a.status === 'taken' || (a.status === 'declined' && b.mode !== 'next'))) return true;
+        if (!b || !is(c, ANY) || b.status !== 'asked' || !meIn(c, b.toIds || [])) return false;   // the whole team was asked (firestore.rules answersTeamAsk)
+        return (onlyChanges(b, a, ['status', 'toId', 'toName', 'updatedAt']) && a.status === 'taken' && isMe(c, a.toId) && turn.personId === a.toId && String(a.toName || '').length <= 120)
+          || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
+            && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },
     crews: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
       write: function (c) { return rosterer(c); } },
-    awayAsks: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || [])); },
+    awayAsks: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && (meIn(c, d.people || []) || leadsAsk(c, d))); },   // a team's leaders: their team's asks (firestore.rules)
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
+        if (op === 'delete') return is(c, ANY) && leadsAsk(c, b);
+        if (op === 'create') return is(c, ANY) && okTeamAsk(c, a);
         if (op !== 'update' || !is(c, ANY) || !meIn(c, b.people || []) || !onlyChanges(b, a, ['free', 'away', 'updatedAt'])) return false;
-        return ['free', 'away'].every(function (k) {
+        return ['free', 'away'].every(function (k) {   // only themselves, and only if they were asked
           var was = b[k] || [], now = a[k] || [];
-          return Array.isArray(now) && was.every(function (x) { return now.indexOf(x) >= 0; }) && now.filter(function (x) { return was.indexOf(x) < 0; }).every(function (x) { return isMe(c, x); });
+          return Array.isArray(now) && was.every(function (x) { return now.indexOf(x) >= 0; }) && now.filter(function (x) { return was.indexOf(x) < 0; }).every(function (x) { return isMe(c, x) && (b.people || []).indexOf(x) >= 0; });
         });
       } },
     groups: { read: function (c, id, d) { return is(c, STAFF) || (is(c, ANY) && !!d && meIn(c, d.memberIds)); },
@@ -313,12 +879,14 @@
           && (a.createdAt === undefined || typeof a.createdAt === 'string')
           && (a.updatedAt === undefined || typeof a.updatedAt === 'string')));
       } },
-    serveOffers: { read: function (c, id, d) { return rosterer(c) || (!!d && mine(c, d.personId)); },
+    serveOffers: { read: function (c, id, d) { return rosterer(c) || (!!d && (mine(c, d.personId) || (!!d.teamId && leadsTeam(c, d.teamId)))); },
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
-        if (op === 'delete') return mine(c, b.personId);
-        return op === 'create' && mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop'].indexOf(a.kind) >= 0
-          && onlyKeys(a, ['personId', 'positionId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt']);
+        if (op === 'delete') return mine(c, b.personId) || (!!b.teamId && leadsTeam(c, b.teamId));
+        if (op === 'update') return !!b.teamId && leadsTeam(c, b.teamId) && onlyChanges(b, a, ['status', 'reply', 'updatedAt']) && a.status === 'declined' && typeof (a.reply || '') === 'string' && (a.reply || '').length <= 500;
+        return mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop'].indexOf(a.kind) >= 0
+          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
+          && (!a.teamId || (a.kind === 'join' && docs['positions/' + a.positionId].teamId === a.teamId));
       } },
     detailChanges: { read: function (c, id, d) { return may(c, 'people') || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) {
@@ -336,17 +904,18 @@
       } },
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) { return rosterer(c) || mine(c, op === 'delete' ? b.personId : a.personId); } },
-    away: { read: function (c) { return is(c, ANY); },
-      write: function (c, op, id, b, a) { return may(c, 'leave') || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
-    leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return may(c, 'leave'); } },
-    leaveRequests: { read: function (c, id, d) { return may(c, 'leave') || c.standIn || (!!d && mine(c, d.staffId)); },
+    away: { read: function (c, id, d) {   // the person, Administrators and the Rector, the people who make rosters, the stand-in approver
+        return leaveAll(c) || rosterer(c) || is(c, ['kids']) || !!c.standIn || (!!d && mine(c, d.personId)) || c.robot; },   // the reminder robot: dates only
+      write: function (c, op, id, b, a) { return leaveMay(c) || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
+    leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return leaveMay(c); } },
+    leaveRequests: { read: function (c, id, d) { return leaveAll(c) || c.standIn || (!!d && mine(c, d.staffId)); },
       write: function (c, op, id, b, a) {
-        if (may(c, 'leave')) return true;
+        if (leaveMay(c)) return true;
         if (op === 'create') return mine(c, a.staffId) && (a.status === 'Pending' || (a.status === 'Approved' && ((docs['leave/config'] || {}).autoApprove || []).indexOf(a.type) >= 0));
         if (op === 'update' && c.standIn && !isMe(c, b.staffId) && b.status === 'Pending' && ['Approved', 'Declined'].indexOf(a.status) >= 0 && onlyChanges(b, a, ['status', 'decidedBy', 'decidedOn'])) return true;
         return op === 'update' && mine(c, b.staffId) && a.status === 'Cancelled' && onlyChanges(b, a, ['status', 'cancelledBy']);
       } },
-    leaveAdjustments: { read: function (c, id, d) { return may(c, 'leave') || (!!d && mine(c, d.staffId)); }, write: function (c) { return may(c, 'leave'); } },
+    leaveAdjustments: { read: function (c, id, d) { return leaveAll(c) || (!!d && mine(c, d.staffId)); }, write: function (c) { return leaveMay(c); } },
     careGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || seesCare(c) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;
@@ -363,10 +932,12 @@
         return (is(c, ['admin', 'pastor']) || (mine(c, pid) && inCare(c, gid))) && onlyKeys(a, ['firstName', 'lastName', 'preferredName', 'ok', 'mobile', 'email', 'address', 'birthday', 'quiet', 'photo', 'leader', 'updatedAt', 'createdAt'])
           && (a.photo === undefined || (typeof a.photo === 'string' && a.photo.length < 40000));
       } },
-    messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))); },
-      write: function (c, op, id, b, a) {
+    messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))) || (c.robot && (!d ? /^(chain|needed)_.+/.test(id) : d.fromId === 'robot')); },
+      write: function (c, op, id, b, a, after) {
         var mgr = is(c, ['admin', 'pastor']);
-        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId));
+        if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
+        if (op === 'create' && /^(chain|needed|rr|rl)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot and for reminders
+        if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
           return ['readBy', 'deliveredBy'].every(function (field) {
@@ -375,12 +946,13 @@
           });
         }
         if (!is(c, ANY) || !isMe(c, a.fromId)) return false;
-        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
+        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
         if (a.showFrom !== undefined && !Number.isInteger(a.showFrom)) return false;
+        if (!senderNamed(a)) return false;
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
-        if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
+        if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
         if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
@@ -390,16 +962,30 @@
         if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
-          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') return rosterer(c);
-          if (a.roster === 'cover') { var sw = docs['serveSwaps/' + a.turns[0]]; return !!sw && a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)); }
-          var team = (docs['settings/church'] || {}).rosterTeam || [];
-          return (a.roster === 'declined' || a.roster === 'covered') && a.to.every(function (x) { return team.indexOf(x) >= 0; });
+          if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
+          if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
+          if (['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0) return selfNote(id, a);   // roster reminders, to oneself (firestore.rules selfNote)
+          if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
+            || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))
+            || (chainAsking(sw) && a.to.length === 1 && a.to[0] === sw.toId && movedChain(c, sw))); }
+          if (a.roster === 'needed') {   // the chain stopped: the team's leaders and the roster team are told (firestore.rules neededNote)
+            var nd = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]], hear = hearsTurn(a.turns[0]);
+            return a.turns.length === 1 && !!nd && nd.mode === 'next' && nd.status === 'needed' && movedChain(c, nd) && a.to.every(function (x) { return hear.indexOf(x) >= 0; });
+          }
+          if (a.roster !== 'declined' && a.roster !== 'covered') return false;
+          var team = hearsTurn(a.turns[0]);   // the roster team and the leaders of that turn's team
+          if ((a.roster !== 'declined' && a.roster !== 'covered') || !a.to.every(function (x) { return team.indexOf(x) >= 0; })) return false;
+          if (a.roster === 'declined' && !shownTurn(docs['assignments/' + a.turns[0]])) return false;   // nobody is told they are on a draft
+          if (rosterer(c)) return true;   // "can't make it" about your own turn; "taking their place" from whoever said yes
+          var of = a.turns.length === 1 && docs[(a.roster === 'declined' ? 'assignments/' : 'serveSwaps/') + a.turns[0]];
+          return !!of && isMe(c, a.roster === 'declined' ? of.personId : of.toId);
         }
         if (a.kind === 'event') {   // an event reminder to oneself, or the organisers to everyone coming (firestore.rules eventNote)
           if (typeof a.aboutId !== 'string' || !a.aboutId) return false;
           if (a.about === 'remind') return a.to.length === 1 && isMe(c, a.to[0]) && !!docs['events/' + a.aboutId];
           return a.about === 'event' && organises(c);
         }
+        if (a.about === 'petty') return pettyNote(c, id, a);   // Petty cash: one person, its id made from what it is about (firestore.rules pettyNote)
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)
         if (a.about === 'study') { var sg = docs['careGroups/' + a.groupId]; return !!sg && typeof a.aboutId === 'string' && !!a.aboutId && (mgr || postsLife(c, sg)) && a.to.every(function (x) { return (sg.memberIds || []).indexOf(x) >= 0; }); }
         if (mgr) return true;
@@ -409,6 +995,38 @@
         if (!g || !meIn(c, (g.leaderIds || []))) return false;
         var ok = (g.memberIds || []).concat(a.kind === 'group' ? g.leaderIds || [] : []);
         return a.to.every(function (x) { return ok.indexOf(x) >= 0; });
+      } },
+    // Roster reminders (firestore.rules "Roster reminders"; js/remind.js; docs/POPIA.md "Roster reminders")
+    remindPrefs: { read: function (c, pid, d) { return mine(c, pid) || remindOffice(c) || c.robot || (is(c, ANY) && !!d && !!d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam)); },
+      write: function (c, op, pid, b, a) { return op === 'delete' ? may(c, 'people') : okChoice(c, pid, a, b || {}); } },   // the record of consent: only a deletion request removes it
+    remindTo: { read: function (c, pid, d) {
+        if (mine(c, pid)) return true;
+        var k = docs['remindPrefs/' + pid];
+        return c.robot && !!d && !!d.forTurn && nowMs() < tsMs(d.forAt) + 600000 && aboutTurn(pid, d.forTurn) && okCopy(d, docs['people/' + pid], k);
+      },
+      list: function () { return false; },   // never a list: one at a time
+      write: function (c, op, pid, b, a, after) {
+        var writer = mine(c, pid) || is(c, ['admin', 'pastor', 'rosters']);
+        if (op === 'delete') return writer || may(c, 'people');
+        if (c.robot) return op === 'update' && onlyChanges(b, a, ['forTurn', 'forAt']) && isTs(a.forAt) && typeof a.forTurn === 'string' && aboutTurn(pid, a.forTurn);
+        return writer && okCopy(a, docs['people/' + pid], (after || {})['remindPrefs/' + pid])
+          && ((!(a.forTurn || '') && a.forAt === undefined) || ((a.forTurn || '') === ((b || {}).forTurn || '') && JSON.stringify(a.forAt) === JSON.stringify((b || {}).forAt)));   // the robot's pointer: kept or cleared
+      } },
+    turnReminders: { read: function (c, tid, d) { return c.robot || rosterer(c) || (!!d && mine(c, d.personId || '')) || (is(c, ANY) && !!d && !!d.teamId && !!docs['teams/' + d.teamId] && leadsTeam(c, d.teamId)); },
+      write: function (c, op, tid, b, a, after) {
+        if (op === 'delete') return may(c, 'people') || (c.robot && dayMs((b || {}).date || '2000-01-01') + 2592000000 < nowMs());
+        return c.robot && okNote(tid, a, b || {}, after || {});
+      } },
+    smsUse: { read: function (c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters') || c.robot; },
+      write: function (c, op, ym, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        var lim = (docs['rosterConfig/main'] || {}).smsLimit; lim = lim === undefined ? 100 : lim;
+        return c.robot && ym === thisMonth() && rosterSwitch('smsOn') && onlyKeys(a, ['sent', '_at']) && Number.isInteger(a.sent) && a.sent > ((b || {}).sent || 0) && a.sent <= lim;
+      } },
+    pettyNames: { read: function (c, id) { return is(c, ANY) && (isMe(c, id) || pettySeesAll(c)); },   // firestore.rules pettyNames
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        return is(c, ANY) && (isMe(c, id) || pettyBoss(c)) && onlyKeys(a, ['name', 'createdAt', 'updatedAt']) && typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 100;
       } },
     msgGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c) { return is(c, ['admin', 'pastor']); } },
@@ -430,14 +1048,15 @@
         if (!is(c, ['admin']) && !councilMember(c)) return false;
         // Council members only manage records they may see, and can't turn one into something they couldn't see
         if (!is(c, ['admin']) && ((b && !seesRecord(c, b)) || (op !== 'delete' && !seesRecord(c, a)))) return false;
-        return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private'].indexOf(a.access) >= 0
+        if (op === 'delete') return is(c, ['admin']) || !b.displayOnApplication;   // deleting follows editing
+        return (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private'].indexOf(a.access) >= 0
           && (a.access === 'body') === !!(a.bodyId || '') && (!(a.shownTo || '') || a.shownTo === (a.aboutId || ''))
           && typeof (a.displayOnApplication || false) === 'boolean'
           && (is(c, ['admin']) || (op === 'create' ? !a.displayOnApplication : !!a.displayOnApplication === !!(b.displayOnApplication || false))));
       } },
     'archive/parts': { read: function (c, n, d, id) { return seesRecord(c, docs['archive/' + id]); },   // a missing record fails
       write: function (c, op, n, b, a, id) {
-        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || seesRecord(c, rec)));
+        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || (seesRecord(c, rec) && !rec.displayOnApplication)));
         return manages && (op === 'delete' || (onlyKeys(a, ['data']) && typeof a.data === 'string' && a.data.length <= 950000));
       } },
     applicationDocuments: { read: function (c) { return is(c, ANY); },
@@ -470,7 +1089,7 @@
         if (librarian(c)) return op === 'delete' || (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150);
         if (!is(c, ANY) || op !== 'update' || !onlyChanges(b, a, ['out', 'lastClaimId'])) return false;
         var l = after && after['loans/' + a.lastClaimId];
-        return !!l && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&
+        return !!l && !docs['loans/' + a.lastClaimId] && l.bookId === id && l.status === 'pending' && l.back === '' && isMe(c, l.personId) &&
           a.out === (+((b || {}).out) || 0) + 1 && a.out <= Math.max(1, +((b || {}).copies) || 1) &&
           !(b || {}).removed && !(b || {}).repairing;
       } },
@@ -490,21 +1109,86 @@
       } },
     libraryDuplicateIgnores: { read: function (c) { return librarian(c); },
       write: function (c, op, id, b, a) { return librarian(c) && (op === 'delete' || (onlyKeys(a, ['pair', 'createdAt', 'updatedAt']) && a.pair === id && id.length <= 200)); } },
+    libraryChecks: { read: function (c) { return librarian(c); },
+      write: function (c, op, id, b, a) {
+        var line = function (l) { return Array.isArray(l) && l.length <= 10 && l.every(function (x) { return typeof x === 'string' && x.length <= 400; }); };
+        var count = function (n) { return Number.isInteger(n) && n >= 0 && n <= 999; };
+        return librarian(c) && id === 'summary' && (op === 'delete' || (onlyKeys(a, ['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt']) &&
+          typeof a.checkedAt === 'string' && a.checkedAt.length >= 10 && a.checkedAt.length <= 40 && count(a.duplicateCount) && count(a.authorCount) && line(a.duplicates) && line(a.authors)));
+      } },
     covers: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return librarian(c) && (op === 'delete' || (onlyKeys(a, ['data', 'updatedAt']) && typeof a.data === 'string' && a.data.length < 200000)); } },
+    // The catalogue on a few pages (firestore.rules libraryCatalogue): everyone signed in reads; librarians write, always with the
+    // server's time in _at; nobody deletes a page
+    libraryCatalogue: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id, b, a) {
+        return op !== 'delete' && librarian(c) && /^p[0-9]{4}$/.test(id) && onlyKeys(a, ['v', 'b', 'off', '_at']) && a.v === 1
+          && isMap(a.b) && Object.keys(a.b).length <= 250 && (a.off === undefined || typeof a.off === 'boolean') && !!a._at && a._at.__serverTs === true;
+      } },
     libraryPolicy: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
+    // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): a review and its item's score move together,
+    // checked from both sides – the review's change must move the score by exactly what it is worth (moved), and the score moves only
+    // with the one review named in `last` (rateMove)
+    bookReviews: {
+      read: function (c, id, d) {
+        if (d === undefined) return is(c, ANY) && isMe(c, String(id).split('~')[0]);   // "have I reviewed this yet?" before it exists
+        return (is(c, ANY) && d.hidden === false && seesNames(c)) || mine(c, d.personId) || librarian(c) || may(c, 'people');
+      },
+      // a query must itself ask only for what the reader may see (hidden == false, or their own), as in Firestore
+      list: function (c, filters) {
+        var has = function (k, v) { return filters.some(function (f) { return f[0] === k && f[1] === '==' && (v === undefined || f[2] === v); }); };
+        return librarian(c) || may(c, 'people') || (has('hidden', false) && is(c, ANY) && seesNames(c))
+          || filters.some(function (f) { return f[0] === 'personId' && f[1] === '==' && mine(c, f[2]); });
+      },
+      write: function (c, op, id, b, a, after) {
+        var ts = function (v) { return !!v && v.__serverTs === true; };
+        if (op === 'create') return is(c, ANY) && isMe(c, a.personId) && okReview(id, a) && a.hidden === false
+          && ['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'].every(function (k) { return !(k in a); }) && ts(a.at)
+          && okWriter(a.personId, a.name) && !docs['books/' + a.bookId].removed && reviewMoved(a.bookId, null, a, after);
+        if (op === 'delete') return ((mine(c, b.personId) && (b.hidden === false || !after['books/' + b.bookId])) || librarian(c) || (may(c, 'people') && goneOrLeft(b.personId)))
+          && (!after['books/' + b.bookId] || reviewMoved(b.bookId, b, null, after));
+        if (mine(c, b.personId) && okReview(id, a) && onlyChanges(b, a, ['stars', 'text', 'name', 'notice', 'at', 'former']) && !('former' in a)
+          && ts(a.at) && okWriter(b.personId, a.name) && reviewMoved(b.bookId, b, a, after)) return true;
+        if (librarian(c) && onlyChanges(b, a, ['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy']) && typeof a.hidden === 'boolean'
+          && (a.hidden ? isMe(c, a.hiddenBy || '') && ts(a.hiddenAt) && typeof (a.hiddenWhy || '') === 'string' && (a.hiddenWhy || '').length <= 200
+            : ['hiddenBy', 'hiddenAt', 'hiddenWhy'].every(function (k) { return !(k in a); }))
+          && reviewMoved(b.bookId, b, a, after)) return true;
+        return may(c, 'people') && goneOrLeft(b.personId) && onlyChanges(b, a, ['name', 'former']) && a.name === '' && a.former === true;
+      } },
+    libraryStats: { read: function (c) { return is(c, ANY); },
+      write: function (c, op, id, b, a, after) {
+        if (op === 'delete') return false;
+        // out: a mirror of books/{id}.out – a librarian keeps it; anyone else moves one item's number, to what the book says after
+        // this write, only in the write that makes their own valid request (the book's rule checks the request)
+        if (id === 'out') {
+          var str40 = function (v) { return v === undefined || (typeof v === 'string' && v.length <= 40); };
+          if (!onlyKeys(a, ['o', 'last', 'at', 'checked', 'full']) || !isMap(a.o) || typeof a.last !== 'string' || !(a.at && a.at.__serverTs) || !str40(a.checked) || !str40(a.full)) return false;
+          if (librarian(c)) return true;
+          if (!is(c, ANY) || !b || !onlyChanges(b, a, ['o', 'last', 'at']) || !onlyChanges(b.o || {}, a.o, [a.last])) return false;
+          var bk0 = docs['books/' + a.last], bk1 = after['books/' + a.last], n = a.o[a.last];
+          return !!bk0 && !!bk1 && (bk1.lastClaimId || '') !== (bk0.lastClaimId || '') && Number.isInteger(n) && n >= 1 && n === (bk1.out || 0);
+        }
+        if (id === 'borrows') return librarian(c) && onlyKeys(a, ['n', 'since', 'updatedAt']) && isMap(a.n || {})
+          && typeof (a.since || '') === 'string' && (a.since || '').length <= 10 && typeof (a.updatedAt || '') === 'string' && (a.updatedAt || '').length <= 40;
+        if (id !== 'ratings' || !is(c, ANY) || !onlyKeys(a, ['b', 'last', 'at']) || typeof a.last !== 'string' || !(a.at && a.at.__serverTs) || !isMap(a.b)) return false;
+        var r0 = docs['bookReviews/' + a.last] || null, r1 = after['bookReviews/' + a.last] || null;
+        if (!r0 && !r1) return false;
+        var bid = (r1 || r0).bookId, prev = (b || {}).b || {}, next = a.b, p = prev[bid] || {}, n = next[bid] || {};
+        return JSON.stringify(r0) !== JSON.stringify(r1) && onlyChanges(prev, next, [bid]) && onlyKeys(n, ['s', 'c'])
+          && (n.s || 0) === (p.s || 0) + rVal(r1) - rVal(r0) && (n.c || 0) === (p.c || 0) + rOne(r1) - rOne(r0) && (n.c || 0) >= 0 && (n.s || 0) >= 0;
+      } },
     partnerInfo: { read: function (c) { return is(c, ANY); },
       write: function (c, op, id, b, a) { return (may(c, 'settings') || rector(c)) && (op === 'delete' || (id === 'requirements' && onlyKeys(a, ['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.link || '') === 'string' && (a.link || '').length <= 500 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // Sign-in codes and PINs (firestore.rules: invites, roles, pinLogins). Reading an invite needs only a sign-in (by its code;
-    // the app never lists them); a pinLogins document anyone may fetch by its number.
+    // the app never lists them); a pinLogins document is fetched by its number once the phone has signed in (anonymously; S1).
     invites: { read: function (c) { return !!currentUser; },
       write: function (c, op, id, b, a, after) {
         if (is(c, ['admin'])) return op === 'delete' || (op === 'create' && a.role === 'member' && !a.usedBy && typeof a.expires === 'number' && !!a.personId);
         return op === 'update' && c.code && !b.usedBy && Date.now() < b.expires && onlyChanges(b, a, ['usedBy', 'usedAt']) && a.usedBy === c.uid
           && (after['roles/' + c.email] || {}).invite === id;
       } },
-    pinLogins: { read: function () { return true; },
+    pinLogins: { read: function () { return !!currentUser; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return is(c, ['admin']);
         if (id === 'dial') return is(c, ['admin']) && onlyKeys(a, ['dial']) && typeof a.dial === 'string';
@@ -514,7 +1198,11 @@
       } },
     dsr: 'privacy', breaches: 'privacy', emailPrompts: 'settings',
     audit: { read: function (c) { return may(c, 'privacy'); },
-      write: function (c, op, id, b, a) { return op === 'create' && is(c, ANY) && a.byEmail === c.email && a.ts && a.ts.__serverTs === true; } }
+      write: function (c, op, id, b, a) {
+        var sz = function (k, n) { return a[k] === undefined || (typeof a[k] === 'string' && a[k].length <= n); };
+        return op === 'create' && is(c, ANY) && a.byEmail === c.email && a.ts && a.ts.__serverTs === true
+          && onlyKeys(a, ['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts']) && sz('action', 4000) && sz('who', 200) && sz('target', 500) && sz('at', 40) && sz('id', 100);
+      } }
   };
   function policy(coll) {
     var p = POLICY[coll];
@@ -524,8 +1212,10 @@
   }
   // A rule that looks at a missing document fails (as in Firestore), hence the try/catch.
   // careGroups/{gid}/share/{pid} is checked by POLICY['careGroups/share'] with the group's id last
+  // F.olderRules: the database still has the rules from before drafts (a new app arrives before its rules do)
   function canRead(path, data) {
     var s = path.split('/');
+    if (F.olderRules && ['rosterConfig', 'rosterPeriods', 'teamPools', 'declineNotes'].indexOf(s[0]) >= 0) return false;
     try {
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').read(ctx(), s[5], data, s[1], s[3]);
@@ -538,6 +1228,14 @@
       if (s.length === 6 && s[0] === 'applicationDocuments' && s[2] === 'files' && s[4] === 'parts')
         return !!policy('applicationDocuments/files/parts').write(ctx(), op, s[5], before, after, s[1], s[3]);
       var c = ctx();
+      // onlyChanges() also needs okAt() (rules review G3): a changed _at is always the server's time
+      if (op !== 'delete' && after && after._at !== undefined && !(after._at && after._at.__serverTs) && JSON.stringify(after._at) !== JSON.stringify(before && before._at)) return false;
+      if (s.length === 2 && GONE_LISTS.indexOf(s[0]) >= 0 && op !== 'delete') {
+        var at = after && after._at;
+        if (at !== undefined && !(at && at.__serverTs)) return false;   // okAt(): only the server's time
+        if (op === 'update' && at && JSON.stringify(withoutAt(after)) === JSON.stringify(withoutAt(before)) && is(c, ['admin'])) return true;   // stampOnly()
+        before = withoutAt(before); after = withoutAt(after);
+      }
       return s.length === 4 ? !!policy(s[0] + '/' + s[2]).write(c, op, s[3], before, after, s[1], afterDocs) :
         !!policy(s[0]).write(c, op, s[1], before, after, afterDocs);
     } catch (e) { return false; }
@@ -546,74 +1244,134 @@
   function parentOf(path) { return path.slice(0, path.lastIndexOf('/')); }
   function denied(what) { F.denied.push(what); var e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; }
 
+  /* ---------- update(field, value, field, value…) with FieldPath, as the app writes one box inside a map (a page's b.<id>.<box>) ---------- */
+  function FieldPath() { this.segs = Array.prototype.slice.call(arguments).map(String); }
+  /** The fields of an update as [[segments, value]…]: from { field: value } (top level, as before) or from field, value pairs. */
+  function updatePairs(args) {
+    var a = Array.prototype.slice.call(args);
+    if (a.length === 1 && a[0] && typeof a[0] === 'object' && !(a[0] instanceof FieldPath)) return Object.keys(a[0]).map(function (k) { return [[k], a[0][k]]; });
+    var out = []; for (var i = 0; i + 1 < a.length; i += 2) out.push([a[i] instanceof FieldPath ? a[i].segs : String(a[i]).split('.'), a[i + 1]]);
+    return out;
+  }
+  /** Lays an update's fields on a record (FieldValue.delete() takes a box away, increment() adds, arrayUnion() adds to a list). */
+  function pairsOn(was, pairs) {
+    pairs.forEach(function (pv) {
+      var segs = pv[0], v = pv[1], o = was;
+      for (var i = 0; i < segs.length - 1; i++) { if (!o[segs[i]] || typeof o[segs[i]] !== 'object' || Array.isArray(o[segs[i]])) o[segs[i]] = {}; o = o[segs[i]]; }
+      var k = segs[segs.length - 1];
+      if (v && v.__delete) delete o[k];
+      else if (v && v.__inc !== undefined) o[k] = (typeof o[k] === 'number' ? o[k] : 0) + v.__inc;
+      else if (v && v.__union) { var cur = Array.isArray(o[k]) ? o[k].slice() : []; v.__union.forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); o[k] = cur; }
+      else o[k] = v;
+    });
+    return was;
+  }
+
   /* ---------- documents and queries ---------- */
-  function serverTs(o) { Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = { seconds: Date.now() / 1000 }; }); return o; }
+  function serverTs(o) { Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = { seconds: (Date.now() + (F.clock || 0)) / 1000 }; }); return o; }
   function DocSnap(path) { var d = docs[path]; this.id = lastId(path); this.exists = d !== undefined; this.metadata = { hasPendingWrites: false }; this.data = function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); }; }
   function DocRef(path) { this.path = path; this.id = lastId(path); }
   DocRef.prototype.get = function (opts) {
     var p = this.path; F.sources.push((opts && opts.source) || 'default');
-    return new Promise(function (res, rej) { setTimeout(function () { canRead(p, docs[p]) ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
+    var who = currentUser, cache = opts && opts.source === 'cache';
+    if (!cache) F.serverGets[p] = (F.serverGets[p] || 0) + 1;   // what the database was asked for (a cover from the device's copy isn't)
+    if (cache && F.noCache && F.noCache.test(p)) { var miss = new Error('Failed to get document from cache.'); miss.code = 'unavailable'; return Promise.reject(miss); }
+    return new Promise(function (res, rej) { setTimeout(function () { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
   };
-  DocRef.prototype.set = function (data) { return apply([{ path: this.path, data: data }]); };
+  DocRef.prototype.set = function (data, opts) { return apply([opts && opts.merge ? { path: this.path, merge: data } : { path: this.path, data: data }]); };
+  /** set(…, { merge: true }): maps are merged box by box, everything else is replaced (as in Firestore). */
+  function mergeIn(was, add) {
+    Object.keys(add).forEach(function (k) {
+      var v = add[k], map = v && typeof v === 'object' && !Array.isArray(v) && !v.__serverTs && !v.__delete && v.__inc === undefined;
+      if (v && v.__delete) delete was[k];
+      else if (v && v.__inc !== undefined) was[k] = (typeof was[k] === 'number' ? was[k] : 0) + v.__inc;   // FieldValue.increment: added by the database
+      else was[k] = map ? mergeIn(was[k] && typeof was[k] === 'object' && !Array.isArray(was[k]) ? was[k] : {}, v) : v;
+    });
+    return was;
+  }
   DocRef.prototype.delete = function () { return apply([{ path: this.path, data: null }]); };
   DocRef.prototype.update = function (data) { var p = this.path; if (docs[p] === undefined) return Promise.reject(denied('update ' + p + ' (no such document)')); return apply([{ path: p, data: Object.assign(JSON.parse(JSON.stringify(docs[p])), data) }]); };
   /** Firestore's update: merges the fields into a document that must exist (a missing one fails, as in Firestore). */
-  DocRef.prototype.update = function (fields) {
+  DocRef.prototype.update = function () {
     if (docs[this.path] === undefined) { var e = new Error('No document to update'); e.code = 'not-found'; return Promise.reject(e); }
-    var was = JSON.parse(JSON.stringify(docs[this.path])), add = {};
-    Object.keys(fields).forEach(function (k) {   // FieldValue operations used by Store
-      var v = fields[k];
-      if (v && v.__delete) delete was[k];
-      else if (v && v.__union) { var cur = Array.isArray(was[k]) ? was[k].slice() : []; v.__union.forEach(function (x) { if (cur.indexOf(x) < 0) cur.push(x); }); add[k] = cur; }
-      else add[k] = v;
-    });
-    return apply([{ path: this.path, data: Object.assign(was, add) }]);
+    return apply([{ path: this.path, data: pairsOn(JSON.parse(JSON.stringify(docs[this.path])), updatePairs(arguments)) }]);   // FieldValue operations used by Store
   };
   DocRef.prototype.onSnapshot = function (cb, errCb) { return listen({ doc: this.path, cb: cb, err: errCb }); };
-  function Query(coll, filters, order, lim) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; }
-  Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim); };
-  Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim); };
-  Query.prototype.limit = function (n) { return new Query(this.coll, this.filters, this.order, n); };
+  function Query(coll, filters, order, lim, after) { this.coll = coll; this.filters = filters || []; this.order = order; this.lim = lim; this.after = after; }
+  Query.prototype.where = function (f, op, v) { return new Query(this.coll, this.filters.concat([[f, op, v]]), this.order, this.lim, this.after); };
+  Query.prototype.orderBy = function (f, dir) { return new Query(this.coll, this.filters, [f, dir], this.lim, this.after); };
+  Query.prototype.limit = function (n) { return new Query(this.coll, this.filters, this.order, n, this.after); };
+  /** The next page: everything after this document (one from an earlier answer), in the query's order. */
+  Query.prototype.startAfter = function (d) { return new Query(this.coll, this.filters, this.order, this.lim, d && d.id); };
   Query.prototype.doc = function (id) { return new DocRef(this.coll + '/' + id); };
-  Query.prototype.get = function () { try { return Promise.resolve(run(this)); } catch (e) { return Promise.reject(e); } };
+  // { source: 'cache' }: the copy on the device – the database itself unless a test froze an older copy (F.freezeCache())
+  Query.prototype.get = function (opts) { try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); } };
   Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
   function matches(q, d) {
-    return q.filters.every(function (f) { var v = d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : false; });
+    var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
+    return q.filters.every(function (f) { var v = d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : false; });
   }
-  function run(q) {
+  function run(q, from) {
+    var docs = from || F.docs;
     var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k]); });
     // Like Firestore, a query is refused if it could return anything the reader may not see.
+    var pol = POLICY[q.coll]; if (pol && pol.list && !pol.list(ctx(), q.filters)) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters));
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });
     if (bad.length) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters) + ' (e.g. ' + bad[0] + ')');
     if (q.order) out.sort(function (a, b) { var x = (docs[a][q.order[0]] || {}).seconds || 0, y = (docs[b][q.order[0]] || {}).seconds || 0; return q.order[1] === 'desc' ? y - x : x - y; });
+    if (q.after) { var at = out.map(lastId).indexOf(q.after); out = at >= 0 ? out.slice(at + 1) : out; }
     if (q.lim) out = out.slice(0, q.lim);
     return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false } };
   }
   function deliver(l) {
     try {
       if (l.doc) { if (!canRead(l.doc, docs[l.doc])) throw denied('listen ' + l.doc); l.cb(new DocSnap(l.doc)); }
-      else l.cb(run(l.query));
+      else {
+        // Like Firestore, an answer lists what changed since the last one (docChanges)
+        var snap = run(l.query), was = l.last || {}, now = {}, changes = [];
+        snap.docs.forEach(function (d) { var j = JSON.stringify(d.data()); now[d.id] = j; if (was[d.id] !== j) changes.push({ type: was[d.id] === undefined ? 'added' : 'modified', doc: d }); });
+        Object.keys(was).forEach(function (id) { if (!(id in now)) changes.push({ type: 'removed', doc: { id: id } }); });
+        l.last = now; snap.docChanges = function () { return changes; };
+        l.cb(snap);
+      }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
-  function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, 0); return function () { l.off = true; }; }
+  function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
+    return function () { l.off = true; }; }
   function apply(ops) {
     F.pending++;
+    var who = currentUser;   // checked as whoever sent it, even if someone else is signed in by the time it arrives (two people at once)
     return new Promise(function (res, rej) {
       setTimeout(function () {
         setTimeout(function () { F.pending--; }, 0);
-        var afterDocs = JSON.parse(JSON.stringify(docs));
-        ops.forEach(function (o) { if (o.data) afterDocs[o.path] = JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); else delete afterDocs[o.path]; });
-        for (var i = 0; i < ops.length; i++) {
-          var o = ops[i], before = docs[o.path], after = o.data ? JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })) : null;
-          var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
-          if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
-          if (!canWrite(op, o.path, before, after, afterDocs)) return rej(denied(op + ' ' + o.path));
-        }
-        ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(JSON.parse(JSON.stringify(o.data, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; }))); else delete docs[o.path]; });
+        var now = currentUser, refused = null;
+        currentUser = who;
+        try { refused = applyNow(ops); } finally { currentUser = now; }
+        if (refused) return rej(refused);
+        F.writes.push(ops.map(function (o) { return (o.data ? '' : 'delete ') + o.path; }));   // each write (a batch, a transaction) as the records it touched
+        if (F.afterApply) F.afterApply(ops);   // a test may change the database behind the app's back (e.g. a page that doesn't read back right)
         res();
         listeners.forEach(function (l) { if (!l.off && !l.dead) deliver(l); });
       }, 0);
     });
+  }
+  /** Checks every write against the rules, then saves them all – or none (returns the refusal). */
+  function applyNow(ops) {
+    var keep = function (x) { return JSON.parse(JSON.stringify(x, function (k, v) { return v && v.__serverTs ? { __serverTs: true } : v; })); };
+    ops.forEach(function (o) {   // merged with (or laid on) the record as it is when it is saved, not when the batch was put together
+      if (o.merge) o.data = mergeIn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.merge);
+      else if (o.pairs) o.data = pairsOn(JSON.parse(JSON.stringify(docs[o.path] || {})), o.pairs);
+    });
+    var afterDocs = JSON.parse(JSON.stringify(docs));
+    ops.forEach(function (o) { if (o.data) afterDocs[o.path] = keep(o.data); else delete afterDocs[o.path]; });
+    for (var i = 0; i < ops.length; i++) {
+      var o = ops[i], before = docs[o.path], after = o.data ? keep(o.data) : null;
+      var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
+      if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
+      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path);
+    }
+    ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(keep(o.data)); else delete docs[o.path]; });
+    return null;
   }
 
   /* ---------- the firebase global (compat API, only what Church & Trellis uses) ---------- */
@@ -621,11 +1379,12 @@
     runTransaction: function (fn) {
       var ops = [], tx = {
         get: function (ref) { return ref.get(); },
-        set: function (ref, data) { ops.push({ path: ref.path, data: data }); },
-        update: function (ref, fields) {
-          var before = docs[ref.path];
+        set: function (ref, data, opts) { ops.push(opts && opts.merge ? { path: ref.path, merge: data } : { path: ref.path, data: data }); },
+        delete: function (ref) { ops.push({ path: ref.path, data: null }); },
+        update: function (ref) {
+          var before = docs[ref.path], pairs = updatePairs(Array.prototype.slice.call(arguments, 1));
           if (!before) throw denied('transaction update ' + ref.path);
-          ops.push({ path: ref.path, data: Object.assign(JSON.parse(JSON.stringify(before)), fields) });
+          ops.push({ path: ref.path, data: pairsOn(JSON.parse(JSON.stringify(before)), pairs) });
         }
       };
       return Promise.resolve().then(function () { return fn(tx); }).then(function (result) { return apply(ops).then(function () { return result; }); });
@@ -635,7 +1394,12 @@
     enablePersistence: function () { F.kept++; return Promise.resolve(); },
     terminate: function () { return Promise.resolve(); },
     clearPersistence: function () { F.wiped++; return Promise.resolve(); },
-    batch: function () { var ops = []; return { set: function (ref, data) { ops.push({ path: ref.path, data: data }); }, delete: function (ref) { ops.push({ path: ref.path, data: null }); }, commit: function () { return apply(ops); } }; } };
+    batch: function () { var ops = []; return { set: function (ref, data, opts) { if (opts && opts.merge) ops.push({ path: ref.path, merge: data }); else ops.push({ path: ref.path, data: data }); }, delete: function (ref) { ops.push({ path: ref.path, data: null }); },
+      // an update is laid on the record as it is when the batch is saved (as in Firestore), not when it was added
+      update: function (ref) { ops.push({ path: ref.path, pairs: updatePairs(Array.prototype.slice.call(arguments, 1)) }); },
+      commit: function () {
+        return apply(ops);   // an update is laid on the record as it is when the batch is applied (applyNow)
+      } }; } };
   function notifyAuth() { authCbs.forEach(function (cb) { setTimeout(function () { cb(currentUser); }, 0); }); }
   var auth = {
     get currentUser() { if (currentUser && !currentUser.getIdToken) currentUser.getIdToken = function () { return Promise.resolve(''); }; return currentUser; },
@@ -680,7 +1444,7 @@
   F.anonCount = 0; F.accounts = {};
   function GoogleAuthProvider() {} GoogleAuthProvider.prototype.setCustomParameters = function () {};
   GoogleAuthProvider.credential = function (idToken) { return { providerId: 'google.com', idToken: idToken }; };
-  var firestoreFn = function () { return fs; }; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
+  var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldPath = FieldPath; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, increment: function (n) { return { __inc: n }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
   var authFn = function () { return auth; }; authFn.GoogleAuthProvider = GoogleAuthProvider;
   authFn.EmailAuthProvider = { credential: function (email, password) { return { providerId: 'password', email: email, password: password }; } };
   window.firebase = { apps: [], initializeApp: function (c) { this.apps.push(c); return {}; }, auth: authFn, firestore: firestoreFn };

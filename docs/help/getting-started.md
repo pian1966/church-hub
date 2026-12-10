@@ -1,10 +1,10 @@
-# Getting started
+# Finding your way around
 
 ## Where do I find help? How do I ask a question?
 For: Everyone
 Also asked: Help page. I'm stuck. Ask Church & Trellis a question. How do I use this? Who can I ask? Can I say my question?
 
-Open **Help** in the menu (on a phone: **More** → **Help**). Type your question – or tap the microphone and say it – and tap
+Open **Help** in the menu (on a phone: **All apps** → **Help**). Type your question – or tap the microphone and say it – and tap
 **Ask**. If your church has switched on AI, you get a short answer written for you, in your language, from these help pages,
 with the pages it came from underneath so you can check. If not, you see the help pages that match your question. You can
 also tap a topic under **Browse by topic** to read its questions. Under many answers, **Show me** opens the real screen and points to each button in turn, one step at
@@ -40,7 +40,7 @@ Church & Trellis has no password. Use the email address the church office has fo
 - **Sign in with Google** – if your email is a Gmail or Google address, tap it and choose your account.
 - **Email me a link** – type your email address and tap **Email me a link**. Open the email and tap the link, and you're signed in.
 
-- **Sign in with my number** – no email? Sign in with your cellphone number (or church number) and your 6-digit PIN. The
+- **Sign in with my number** – no email? Sign in with your cellphone number (or church number) and your PIN. The
   first time, you need a **sign-in code** from the church office: tap **I have a sign-in code** and choose your PIN.
 
 You can only sign in if the church office has given you access. If you see **No access yet**, ask the church office.
@@ -51,8 +51,8 @@ Also asked: Sign-in code. No email. Code from the office. The code doesn't work.
 
 **The first time:** ask the church office for a **sign-in code**. Scan its QR code with your phone's camera (or tap the link
 they sent by WhatsApp), or open Church & Trellis, tap **I have a sign-in code** and type the 8 letters and numbers. Check the name
-is yours and tap **Yes, that's me**. Then check your cellphone number and choose a **6-digit PIN** (not an easy one like
-123456), typed twice. No number of your own? Tap **I don't have my own number**: Church & Trellis gives you a **church number** –
+is yours and tap **Yes, that's me**. Then check your cellphone number and choose an **8-digit PIN** (not an easy one like
+12345678), typed twice. No number of your own? Tap **I don't have my own number**: Church & Trellis gives you a **church number** –
 write it down. A code works **once** and for **14 days**; "Already been used" or "expired"? Ask the office for a new one.
 
 **After that:** tap **Sign in with my number** and type your cellphone number (or church number) and your PIN – on any phone,
@@ -82,7 +82,7 @@ Also asked: We use the same email. How do I switch to my husband / wife? Who is 
 
 People who share an email address (up to four, often a couple) share one sign-in. After signing in, Church & Trellis asks
 **Who is using Church & Trellis?** – tap your name. Each person sees their own details, rosters and role. To change to the
-other person, tap **Switch person** (the people icon at the top; on a phone, under **More**). The device remembers who
+other person, tap **Switch person** (the people icon at the top; on a phone, under **All apps**). The device remembers who
 was using it until you sign out.
 
 ## Is there a phone app?
@@ -105,17 +105,32 @@ tells you when a newer app is available – tap **Download the new app**. Church
 
 ## Can I use Church & Trellis without the internet?
 For: Everyone
-Also asked: It says I'm offline. Why can't I change anything?
+Also asked: It says I'm offline. Can I still make changes? What does "changes waiting to send" mean? What is a shared or public computer?
 
-Yes, to look at things. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and
-so on without a signal. While you're offline it is **view-only**: you can't make changes until you're back online. When
-the connection returns it says **Back online – you can make changes again.**
+Yes. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and so on without a signal.
+You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** turn, **messages**, **leave requests**,
+**event sign-ups**, **your own details** and your own **petty cash spends** (with the slip photo). They are kept on your device and sent when you're back online; the bar at the top says
+how many **changes are waiting to send**, and **All your changes have been sent.** once they have. Other changes still need a
+connection: Church & Trellis says so if you try.
+
+If someone else changed the same thing while you were offline (say, your cellphone number), you'll see **Someone else changed this
+too** with both versions, and choose which to keep. Anything else either of you changed is kept. If a change can't be sent (for
+example, your access changed), the bar says how many **couldn't be sent**: tap it to see them and throw them away.
+
+Don't sign out while changes are waiting – they would be lost (Church & Trellis warns you first).
+
+On a computer other people use too (the church office, a library, an internet café), tick **This is a shared or public computer –
+don't keep a copy on it** when you sign in. Nothing is kept on it after you sign out, and it stays view-only without a signal.
+
+Parts that need the internet (such as **Usage**, **Import**, **Subscription** and **Check for updates**) are hidden while you're
+offline and come back when you are. **Help** keeps working: it shows the help pages saved on your device (the AI's written
+answer needs the internet). The first time, open Church & Trellis once with a connection so the pages can be saved.
 
 ## How do I change the language?
 For: Everyone
 Also asked: Can I use Church & Trellis in Afrikaans / isiZulu / isiXhosa / another language?
 
-Use the **globe** drop-down: on a computer at the bottom of the menu on the left, on a phone under **More**, and on the
+Use the **globe** drop-down: on a computer at the bottom of the menu on the left, on a phone under **All apps**, and on the
 sign-in screen. UK English, Afrikaans, isiZulu and isiXhosa are built in, with 19 more languages to choose from (including
 US English). The choice
 is kept on that device. Some screens for staff stay in English for now. See also [translations.md](translations.md).
@@ -140,7 +155,7 @@ must be JPG or PNG. Staff can add or change photos on a person's page.
 ## How do I sign out?
 For: Everyone
 
-On a computer, **Sign out** is at the bottom of the menu; on a phone, tap **More**, then **Sign out**. You'll need to sign
+On a computer, **Sign out** is at the bottom of the menu; on a phone, tap **All apps**, then **Sign out**. You'll need to sign
 in again next time. Signing out also removes the copy kept on that device – do this on a shared computer.
 
 ## What's on the Home page?
@@ -152,6 +167,9 @@ Home is the first page you see, and it is different for each person, because it 
 - **To do** – things that need you, such as roster turns to reply to, unread messages, or (for staff) requests waiting for an
   answer. **Nothing needs you right now.** means you're up to date.
 - **A birthday or anniversary card** – on your own birthday, or wedding anniversary, a warm card with a few falling petals greets you here and on your **Me** page.
+- **Church health tests** – for Administrators only: a short list of things in the church's records worth a look, each marked **Weekly**,
+  **Every 2 weeks** or **Monthly** for how often it is worth looking. Tap a line to go and put it right. It shows counts, not
+  names. **All clear** means nothing needs a look.
 - **Coming up** – events at church you can sign up for (**Events**).
 - **What's new** – a short line for each change in Church & Trellis that you would notice. You only see the ones that concern
   you, so an Administrator and a member see different lists.
@@ -177,20 +195,18 @@ your birthday, marital status and **Wedding anniversary** must be filled in – 
 
 ## How do I stop my birthday being shown?
 For: Everyone
-Also asked: Hide my birthday. Don't celebrate my birthday. I don't want people to know it's my birthday. Turn off the cake.
+Also asked: Hide my birthday. Don't celebrate my birthday. I don't want people to know it's my birthday. Turn off the cake. Celebrate my birthday switch.
 Go: me
 
-Open **Me → My details** and, under **Birthdays and anniversaries**, untick **Celebrate my birthday and anniversary**. Nobody sees
-🎂 or 💍 beside your name any more, your birthday is taken out of the church directory, and you get no card. Tick it again to turn it back on.
-To be taken out of the church directory altogether, change your **Church directory** choice under **Me → Consent**.
+There is no separate switch for birthdays and anniversaries. Church & Trellis shows 🎂 or 💍 (the day only, never the year) beside the
+name of people who agreed to the **Church directory**. To be left out, change your **Church directory** choice under **Me → Consent**.
 
-## What is "Birthdays this week" on Home?
+## What is "Birthdays and anniversaries this week" on Home?
 For: Pastors, Administrators, Carers, Group leaders
 Also asked: Upcoming birthdays. Who has a birthday soon? Birthday list. Anniversaries this week. May be a hard day.
 
 Home shows the birthdays and wedding anniversaries of the next seven days, soonest first. Pastors and Administrators see everyone;
-carers and Midweek Group leaders see the people in the groups they lead who agreed to share their birthday with the group. On the day,
-Pastors and Administrators can tap **Send a message**. People who turned celebrations off are not listed.
+carers and Midweek Group leaders see the people in the groups they lead who agreed to share their birthday with the group. Pastors and Administrators can tap **Send a message** on any line, on the day or ahead of it – it opens a message to that person (or to both of a couple on a wedding anniversary) with a warm greeting ready to send or change. People who haven’t agreed to share are not listed.
 
 Pastors also see **May be a hard day**: someone whose husband or wife has died, on the anniversary of the death or of their
 wedding – a call or a visit may mean a lot. Only Pastors see it, and each time it is shown it is written in the audit log.
@@ -208,7 +224,7 @@ Church & Trellis shows each person only what their kind of access allows, so two
 3. **You aren't a Church Partner yet.** People who come to church but haven't become Church Partners see less, and the church
    decides how much. You can apply under **Become a Church Partner** on your **Me** page.
 4. **The part is switched off.** An Administrator can switch parts on or off under **Settings → Apps**.
-5. **On a phone**, only the main parts are in the tabs at the bottom – tap **More** for the rest.
+5. **On a phone**, only the main parts are in the tabs at the bottom – tap **All apps** for the rest.
 
 If none of these explains it, **write to the Office** (**Messages**).
 
@@ -235,4 +251,5 @@ the words your church chose when it answers you.
 For: Everyone
 
 Yes – the demo has made-up people: choose **Try the demo with made-up people** on the sign-in screen, then choose who to
-be (each role sees different things). Changes stay in your browser; **Reset demo** starts again.
+be (each role sees different things). It is only a demo: as the banner at the top says, any changes will not be saved.
+**Reset demo** starts again. It also starts afresh by itself when there is new sample data, and when you open it from the website.

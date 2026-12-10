@@ -25,7 +25,7 @@
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
-      if (m.roster === 'declined' || m.roster === 'covered') return T('the roster team');
+      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed') return T('the roster team');
       var p = S.get('people', (m.to || [])[0]); return p ? esc(H.name(p)) : esc(TN('{n} person', '{n} people', n));
     }
     var base = m.kind === 'care' ? T('Care Group') + ' · ' + esc(m.audience) : m.kind === 'life' ? T('Midweek Group') + ' · ' + esc(m.audience) : m.kind === 'leaders' ? T('Leadership') + ' · ' + esc(m.audience) : m.kind === 'group' ? esc(m.audience) : esc(audName(m.kind));
@@ -85,8 +85,10 @@
     return html + '<section class="msg-chat">' + (fresh ? '<div class="msg-unread-bar">' + esc(TN('{n} unread message', '{n} unread messages', fresh)) + '</div>' : '') + list.map(function (m) {
       var isNew = Msg.isUnread(m, u.id, manager()) || justRead[m.id];
       var reply = Msg.mayReply(m, who(), data()) ? '<button class="btn small" data-act="messages:reply" data-id="' + esc(m.id) + '">' + T('Reply') + '</button>' : '';
-      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m) : '';
-      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
+      var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
+      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
+        : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
+      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + T('From {name}', { name: esc(m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) }) + '</div>' +
         replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
@@ -116,17 +118,33 @@
   /** The heading, in the reader's language. */
   function rosterTitle(m) {
     if (m.roster === 'awayask') return T('Are you away soon?');
+    if (m.roster === 'lead') return S.get('positions', (m.turns || [])[0]) ? T('Someone for a team') : T('Could you serve?');   // about a role: a leader asks the roster team to add someone
+    if (m.roster === 'offer') return T('About your offer to serve');
+    if (m.roster === 'welcome') return T('Welcome to the team');
+    if (m.roster === 'joined') return T('Someone has joined your team');
+    if (m.roster === 'needed') return T('A place is needed');   // in the reader's language: nobody could take a turn (the message's own words say which)
+    if (m.roster === 'cover') { var cs = window.RosterHelpers && RosterHelpers.swapOf((m.turns || [])[0]); if (cs && cs.mode === 'next') return T('Can you take {name}’s place?', { name: cs.fromName || T('Someone') }); }
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
     if (m.roster === 'cancelled' || m.roster === 'back') { var w = window.RosterHelpers && RosterHelpers.cancelNote(m, me()); return w ? w.title : m.title; }   // in the reader's own language
-    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('You’re on the roster');
+    return m.roster === 'off' ? T('No longer needed') : m.roster === 'remind' ? T('Reminder: please reply about serving') : m.roster === 'declined' ? T('{name} can’t make it', { name: m.fromName || T('Someone') }) : T('Can you serve?');
+  }
+  /** Someone joined an open role (turns: the skill, the position): its leader or the roster team can send the welcome. */
+  function joinedPart(m) {
+    var po = S.get('positions', (m.turns || [])[1]), tm = po && S.get('teams', po.teamId), u = me();
+    var may = tm && u && m.fromId !== u.id && (H.can('rosters.manage') || H.can('*') || (tm.leaderIds || []).indexOf(u.id) >= 0);
+    if (!may) return '';
+    var sent = S.find('messages', function (x) { return x.roster === 'welcome' && (x.turns || [])[0] === m.turns[0]; }).length;
+    return '<p class="msg-body">' + bodyHtml(m.body) + '</p><p style="margin:8px 0 0">' + (sent ? '<span class="tag ok">' + T('Welcome sent') + '</span>' :
+      '<button class="btn small primary" data-act="rosters:welcome" data-id="' + esc(m.turns[0]) + '" data-p="' + esc(po.id) + '" data-to="' + esc(m.fromId) + '">' + T('Send a welcome') + '</button>') + '</p>';
   }
   /** The turns it is about, in the reader's language: the volunteer accepts or says they can't make it right here; the
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
-    if (m.roster === 'off') return '';   // no longer needed: the message's own words say for what
+    if (m.roster === 'joined') return joinedPart(m);
+    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed') return '';   // the message's own words say it
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
-    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && sw.toId === v.id && m.fromId === sw.fromId ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }
+    if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }
     if (m.roster === 'covered') return '';
     if (m.roster === 'cancelled' || m.roster === 'back') { var cw = RH && RH.cancelNote(m, me()); return cw ? '<p class="msg-body">' + esc(cw.body) + '</p>' : ''; }
     var u = me(), t = H.today(), team = m.roster === 'declined';
@@ -136,13 +154,15 @@
       var line = '<span class="grow"><b>' + esc(po.name) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>';
       if (team) return '<div class="item">' + line + '<span class="tag ' + (a.status === 'declined' ? 'grey' : 'ok') + '">' + esc(T(a.status === 'declined' ? 'Said no' : a.status === 'accepted' ? 'Accepted' : 'Waiting')) + '</span></div>';
       if (!u || a.personId !== u.id) return '';
-      var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('Can’t make it') + '</button><button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Accept') + '</button>'
+      var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button><button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button>'
         : '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + esc(T(a.status === 'accepted' ? 'Accepted' : a.status === 'declined' ? 'Said no' : 'Waiting')) + '</span>';
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '';
-    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t replied yet. Please accept or say you can’t make it:') : T('You’ve been asked to serve. Please accept or say you can’t make it:');
+    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : T('Please answer Yes or I can’t make it for each one:');
+    var why = team && S.get('declineNotes', m.id);   // the reason, if they gave one: only the people the message went to can read it
     return '<p class="msg-body">' + esc(lead) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' +
+      (why && why.text ? '<p class="msg-body decline-why"><b>' + T('They wrote:') + '</b> ' + esc(why.text) + '</p>' : '') +
       (team ? '<p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>' : '');
   }
 
@@ -178,7 +198,7 @@
   /* ---------- Write a message ---------- */
   // What is being written (kept while the page is redrawn): who to, and – for "Chosen people" or "Only some of them" – who is
   // ticked. pending: the message waiting for "Send" in the confirmation dialog.
-  var draft = { to: '', title: '', body: '', some: false, chosen: {} }, pending = null;
+  var draft = { to: '', title: '', body: '', some: false, chosen: {}, only: '', tpl: '' }, pending = null;
   function picking(a) { return a.kind === 'people' || draft.some; }
   function ticked() { return Object.keys(draft.chosen).filter(function (id) { return draft.chosen[id]; }); }
   /** A person's name for the checklist: from their record, or the name the group keeps (carers and leaders who aren't staff). */
@@ -187,7 +207,24 @@
     var g = a.kind === 'care' ? S.get('careGroups', a.groupId) : a.kind === 'life' || (a.kind === 'direct' && a.groupId) ? S.get('lifeGroups', a.groupId) : a.kind === 'group' ? S.get('msgGroups', a.groupId) : a.kind === 'leaders' ? S.get('leaderBodies', a.groupId) : null;
     return (g && g.names && g.names[id]) || T('Someone');
   }
+  /** A link such as #/messages/send/people/<id>[,<id>] (from a birthday, an anniversary – both of a couple – or a person's page): the message is to those people, shown by name, not a checklist. */
+  function folks(a) {
+    if (!draft.only || !a || a.kind !== 'people') return [];
+    var ids = draft.only.split(','), ps = ids.map(function (id) { return S.get('people', id); }).filter(function (p) { return p && !p.binnedAt; });
+    return ps.length === ids.length ? ps : [];
+  }
+  function folksName(ps, full) { var n = ps.map(function (p) { return full && ps.length === 1 ? H.name(p) : p.preferredName || p.firstName || H.name(p); }); return n.length === 2 ? T('{a} and {b}', { a: n[0], b: n[1] }) : n.join(', '); }
+  /** The ready-made words for a birthday or a wedding anniversary, in the language of the person writing. */
+  function template(kind, ps) {
+    var name = folksName(ps), u = me(), sp = u && S.get('people', u.id), from = sp ? (sp.preferredName || sp.firstName || '') : '';
+    var hello = kind === 'birthday' ? T('We are so thankful for you, and we are praying that God will bless you richly in the year ahead.') : T('We are thankful for your marriage, and we are praying that God will keep on blessing it.');
+    return {
+      title: kind === 'birthday' ? T('Happy birthday, {name}!', { name: name }) : T('Happy wedding anniversary!'),
+      body: (kind === 'birthday' ? T('Happy birthday, {name}!', { name: name }) : T('Happy wedding anniversary, {name}!', { name: name })) + ' ' + hello + (from ? '\n\n' + T('With love from {name}', { name: from }) : '')
+    };
+  }
   function reach(a) {
+    var one = folks(a); if (one.length) return T('Only {name} will see it.', { name: folksName(one, true) });
     if (a.kind === 'office') return T('Sent to the Office; office staff can read it and reply.');
     if (a.kind === 'direct') return T('Only {name} will see it.', { name: a.name || personName(a.personId, a) });
     var all = Msg.recipients(a.kind, a.groupId, data()), ids = picking(a) ? ticked().filter(function (id) { return all.indexOf(id) >= 0; }) : all, n = ids.length;
@@ -201,12 +238,18 @@
   function renderSend(pre) {
     var as = audiences();
     if (!as.length) return head(T('Messages from the church to you and the groups you are in.'), 'send') + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
-    var pp = /^people\/(.+)$/.exec(pre || '');   // #/messages/send/people/<personId>: a message to that one person
-    if (pp && as.some(function (a) { return a.kind === 'people'; })) { draft.to = 'people'; draft.chosen = {}; draft.chosen[pp[1]] = true; draft.some = false; }
-    else if (pre && as.some(function (a) { return key(a) === pre; }) && pre !== draft.to) { draft.to = pre; draft.chosen = {}; draft.some = false; }
+    // #/messages/send/people/<personId>[/birthday|/anniversary]: a message straight to that one person, with ready-made words for a birthday or an anniversary
+    var pp = /^people\/([^\/]+)(?:\/(birthday|anniversary))?$/.exec(pre || '');
+    if (pp && as.some(function (a) { return a.kind === 'people'; })) {
+      draft.to = 'people'; draft.chosen = {}; pp[1].split(',').forEach(function (id) { draft.chosen[id] = true; }); draft.some = false; draft.only = pp[1];
+      var who1 = folks({ kind: 'people' });
+      if (pp[2] && who1.length && draft.tpl !== pp[1] + '/' + pp[2]) { var t = template(pp[2], who1); draft.title = t.title; draft.body = t.body; draft.tpl = pp[1] + '/' + pp[2]; }
+    }
+    else if (pre && as.some(function (a) { return key(a) === pre; }) && pre !== draft.to) { draft.to = pre; draft.chosen = {}; draft.some = false; draft.only = ''; }
     var cur = as.filter(function (a) { return key(a) === draft.to; })[0] || as[0]; draft.to = key(cur);
+    var one = folks(cur), shown = one.length ? { kind: 'direct', personId: one[0].id, name: folksName(one, true) } : cur;
     return head(T('Send a message to a group or the Office. Office staff can read messages to the Office and reply.'), 'send') +
-      '<section class="panel">' + H.reqKey() + '<div class="field req">' + T('To') + toButton(cur) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + checklist(cur) +
+      '<section class="panel">' + H.reqKey() + '<div class="field req">' + T('To') + toButton(shown) + '<input type="hidden" id="ms-to" value="' + esc(key(cur)) + '"></div><p class="hint" id="ms-reach" style="margin:-6px 0 16px">' + esc(reach(cur)) + '</p>' + (one.length ? '' : checklist(cur)) +
       '<label class="field">' + T('Subject') + '<input id="ms-title" maxlength="' + Msg.MAX_TITLE + '" value="' + esc(draft.title) + '" placeholder="' + esc(T('e.g. No meeting this Tuesday')) + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="ms-body" maxlength="' + Msg.MAX_BODY + '">' + esc(draft.body) + '</textarea></label>' +
       '<p id="ms-err" class="note bad" hidden></p>' +
@@ -481,7 +524,7 @@
         var m = pending; if (!m) return; pending = null;
         var target = m.kind === 'office' ? 'the Office' : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
         S.put('messages', m, 'Sent a message to ' + target + (m.kind === 'office' ? '' : ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)')));
-        draft = { to: draft.to, title: '', body: '', some: false, chosen: {} };
+        draft = { to: draft.to, title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
         H.closeModal(); H.toast(T('Message sent')); H.go('messages/sent');
       },
       reply: function (el) { var m = S.get('messages', el.dataset.id); if (m && Msg.mayReply(m, who(), data())) replyDialog(m); },
@@ -495,7 +538,8 @@
       },
       choose: function () { chooser(); },
       pickto: function (el) {   // a choice in "Who is this for?": it becomes the To, and the page is drawn again
-        if (el.dataset.key !== draft.to) { draft.to = el.dataset.key; draft.some = false; draft.chosen = {}; }
+        if (el.dataset.key !== draft.to || draft.only) { draft.to = el.dataset.key; draft.some = false; draft.chosen = {}; }
+        draft.only = '';   // choosing from the list means choosing again: back to the usual checklist
         H.closeModal(); H.render();
       },
       mark: function (el) { showMark(el); },   // tapping the ticks (or envelope, circle, words) by a message's time

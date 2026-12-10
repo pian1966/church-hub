@@ -2,12 +2,16 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Google Maps", "Google Maps", "Google Maps", "Google Maps"],
+    ["Apple Maps", "Apple Maps", "Apple Maps", "Apple Maps"],
     ["Carer (leader)", "Versorger (leier)", "Umnakekeli (umholi)", "Umkhathaleli (inkokeli)"],
     ["Probably the same as {name}:", "Waarskynlik dieselfde as {name} s’n:", "Kungenzeka lifana nelika-{name}:", "Kusenokwenzeka ifana neka-{name}:"],
     ["Use this address", "Gebruik hierdie adres", "Sebenzisa leli kheli", "Sebenzisa le dilesi"],
     ["Address copied", "Adres gekopieer", "Ikheli likopishiwe", "Idilesi ikhutshelwe"],
     ['Only you and the church Administrators can see it.', 'Net jy en die kerk se administrateurs kan dit sien.', 'Nguwe kuphela nabaphathi besonto abangakubona.', 'Nguwe kuphela nabalawuli becawa abanokuyibona.'],
     ['Spouse', 'Eggenoot', 'Owashada naye', 'Iqabane'],
+    ['Different address from their spouse', 'Ander adres as sy eggenoot', 'Ikheli elihlukile kunelomshade naye', 'Idilesi eyahlukileyo kweyeqabane lomtshato'],
+    ['Different address from their partner', 'Ander adres as sy lewensmaat', 'Ikheli elihlukile kunelomlingani', 'Idilesi eyahlukileyo kweyeqabane'],
     ['Was married to {name}', 'Was getroud met {name}', 'Ubeshade no-{name}', 'Wayetshate no-{name}'],
     ['Add photo', 'Voeg foto by', 'Engeza isithombe', 'Yongeza ifoto'],
     ['Change photo', 'Verander foto', 'Shintsha isithombe', 'Tshintsha ifoto'],
@@ -140,7 +144,7 @@ I18n.rows([
     ["Send by WhatsApp", "Stuur per WhatsApp", "Thumela nge-WhatsApp", "Thumela nge-WhatsApp"],
     ["Couldn’t make the code ({code}).", "Kon nie die kode maak nie ({code}).", "Ayikwazanga ukwenza ikhodi ({code}).", "Ayikwazanga ukwenza ikhowudi ({code})."],
     ["Cellphone sign-in", "Aanmelding met selfoon", "Ukungena ngeselula", "Ukungena ngeselfowuni"],
-    ["For {name} to sign in without an email address. With the code they choose a 6-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.", "Sodat {name} sonder ’n e-posadres kan aanmeld. Met die kode kies hulle ’n PIN van 6 syfers, en meld dan op enige foon aan met hul selfoonnommer en PIN. Die kode werk een keer, vir 14 dae.", "Ukuze u-{name} angene ngaphandle kwekheli le-imeyili. Ngekhodi bakhetha i-PIN yezinombolo ezingu-6, bese bengena kunoma iyiphi ifoni ngenombolo yabo yeselula ne-PIN. Ikhodi isebenza kanye, izinsuku eziyi-14.", "Ukuze u-{name} angene ngaphandle kwedilesi ye-imeyile. Ngekhowudi bakhetha i-PIN yamanani ama-6, baze bangene nakweyiphi na ifowuni ngenombolo yabo yeselfowuni ne-PIN. Ikhowudi isebenza kanye, iintsuku ezili-14."],
+    ["For {name} to sign in without an email address. With the code they choose an 8-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.", "Sodat {name} sonder ’n e-posadres kan aanmeld. Met die kode kies hulle ’n PIN van 8 syfers, en meld dan op enige foon aan met hul selfoonnommer en PIN. Die kode werk een keer, vir 14 dae.", "Ukuze u-{name} angene ngaphandle kwekheli le-imeyili. Ngekhodi bakhetha i-PIN yezinombolo ezingu-8, bese bengena kunoma iyiphi ifoni ngenombolo yabo yeselula ne-PIN. Ikhodi isebenza kanye, izinsuku eziyi-14.", "Ukuze u-{name} angene ngaphandle kwedilesi ye-imeyile. Ngekhowudi bakhetha i-PIN yamanani ama-8, baze bangene nakweyiphi na ifowuni ngenombolo yabo yeselfowuni ne-PIN. Ikhowudi isebenza kanye, iintsuku ezili-14."],
     ["If they already sign in with a PIN, it stops working now, and they choose a new one with this code.", "As hulle reeds met ’n PIN aanmeld, werk dit nou nie meer nie, en kies hulle ’n nuwe een met hierdie kode.", "Uma sebevele bengena nge-PIN, iyayeka ukusebenza manje, futhi bakhetha entsha ngale khodi.", "Ukuba sele bengena nge-PIN, iyayeka ukusebenza ngoku, kwaye bakhetha entsha ngale khowudi."],
     ["How {name} signs in with a number and PIN. Switch it off if their phone is lost or the number is no longer theirs.", "Hoe {name} met ’n nommer en PIN aanmeld. Skakel dit af as hul foon verloor is of die nommer nie meer hulle s’n is nie.", "Indlela u-{name} angena ngayo ngenombolo ne-PIN. Kucishe uma ifoni yabo ilahlekile noma inombolo ingaseyona eyabo.", "Indlela u-{name} angena ngayo ngenombolo ne-PIN. Kucime ukuba ifowuni yabo ilahlekile okanye inombolo ayisekho yabo."],
     ["Church number {number}", "Kerknommer {number}", "Inombolo yesonto {number}", "Inombolo yecawa {number}"],

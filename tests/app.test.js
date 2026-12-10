@@ -47,7 +47,7 @@ function seedDocs(opts) {
   out['settings/church'].rosterTeam = d.people.filter(p => (p.appRole === 'admin' || p.appRole === 'rosters') && p.active !== false).map(p => p.id).sort();
   const notes = {}; d.notes.forEach(n => { (notes[n.personId] = notes[n.personId] || []).push(strip(n)); });
   Object.keys(notes).forEach(pid => put('notes/' + pid, { entries: notes[pid].map(n => { delete n.personId; return n; }) }));
-  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
+  ['families', 'consents', 'teams', 'positions', 'skills', 'services', 'assignments', 'groups', 'blockouts', 'dsr', 'breaches', 'guardians', 'noCollect', 'serveOffers', 'board', 'market', 'events', 'eventSignups', 'pettyTins', 'pettyEntries'].forEach(c => d[c].forEach(x => put(c + '/' + x.id, strip(x))));
   // a turn for Tim (member) to accept
   const future = d.services.filter(s => s.date > new Date().toISOString().slice(0, 10)).sort((a, b) => a.date < b.date ? -1 : 1)[1];
   put('assignments/kTim', { serviceId: future.id, positionId: 'door', personId: 'p14', status: 'pending', source: 'manual' });
@@ -125,16 +125,16 @@ function serve() {
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());       // no internet: fonts, Firebase CDN
-    await page.addInitScript(([fakeSrc, seed, mail, app, standalone]) => {
+    await page.addInitScript(([fakeSrc, seed, mail, app, standalone, older]) => {
       window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: app && app.clientId || '' };
       // Stand-in for the Android app's bridge (android/…/MainActivity.java): Android's account picker returns a Google ID token
       if (app) window.ChurchHubApp = Object.assign({ version: () => '1.0.7', retry: () => {}, googleSignIn: id => { window.__appGoogle = id; setTimeout(() => window.churchHubGoogle('id-token-for-' + id), 0); } },
         app.saveFile ? { saveFile: (n, m, t) => { window.__saved = { n, m, t }; } } : {});
       (0, eval)(fakeSrc);
-      window.__fake.seed(seed);
+      window.__fake.seed(seed); window.__fake.olderRules = older;
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });
       if (standalone) Object.defineProperty(window.navigator, 'standalone', { get: () => true });   // opened from an iPhone's home screen
-    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone)]);
+    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older)]);
     await page.goto(BASE);
     const ready = await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
     const docsNow = () => page.evaluate(() => window.__fake.docs);
@@ -145,7 +145,7 @@ function serve() {
     const text = async () => (await page.textContent('main')) || '';
     return { page, errs, ready, docsNow, denied, go, text, settle, close: () => context.close() };
   }
-  const ROUTES = ['home', 'help', 'help/me', 'people', 'people/families', 'people/search', 'people/p/p12', 'people/p/p10', 'people/p/p14', 'rosters', 'rosters/mine', 'rosters/teams', 'rosters/services', 'rosters/services/08%3A00', 'rosters/services/memorial', 'rosters/together', 'rosters/away', 'me', 'me/away', 'me/serve', 'messages', 'messages/send', 'messages/sent', 'messages/all', 'messages/groups', 'life', 'words', 'words/check', 'words/checkers',
+  const ROUTES = ['home', 'help', 'help/me', 'people', 'people/families', 'people/search', 'people/p/p12', 'people/p/p10', 'people/p/p14', 'rosters', 'rosters/mine', 'rosters/teams', 'rosters/services', 'rosters/services/08%3A00', 'rosters/services/memorial', 'rosters/together', 'rosters/away', 'me', 'me/away', 'me/serve', 'serve', 'messages', 'messages/send', 'messages/sent', 'messages/all', 'messages/groups', 'life', 'words', 'words/check', 'words/checkers',
     'leave', 'leave/approvals', 'leave/team', 'leave/staff/p02', 'leave/away', 'leave/settings', 'privacy', 'privacy/requests', 'privacy/retention', 'privacy/breaches', 'privacy/audit', 'import', 'import/leave', 'settings', 'settings/terminology', 'board', 'board/waiting', 'market', 'market/waiting', 'events', 'events/mine', 'events/e/ev1', 'events/e/ev2'];
   // Household is compulsory: people in the test data who have none get "+ New household" when edited
   async function fillHome(s) { const f = await s.page.$('#pf-fam'); if (f && (await f.evaluate(e => e.value)) === '') await s.page.selectOption('#pf-fam', '__new'); }
@@ -170,7 +170,7 @@ function serve() {
   const TESTS = __dirname;
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate'])) await require('./app/' + part + '.js')(ctx);
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'changes', 'rostering', 'dates', 'library-pages'])) await require('./app/' + part + '.js')(ctx);
 
   await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nLive mode: all checks passed');

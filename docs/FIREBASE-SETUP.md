@@ -1,10 +1,14 @@
 # Connecting Church & Trellis to Firebase – step by step
 
-**Easier: the setup tool** at https://pian1966.github.io/church-hub/site/setup.html walks through all of this one step at a time (and the church's Google account and its own copy of the website before it), remembers where you were, and afterwards keeps a list of everything else the church can switch on. This page is the same steps written out in full.
+**Easier: the setup tool** at https://app.churchandtrellis.com/site/setup.html walks through all of this one step at a time (and the church's Google account and its own copy of the website before it), remembers where you were, and afterwards keeps a list of everything else the church can switch on. This page is the same steps written out in full.
 
 This connects Church & Trellis to the church's own database, stored in Johannesburg. It takes about 30 minutes.
 You don't need to be technical: follow each step and click exactly what it says.
 Google sometimes moves buttons around; if something isn't where this guide says, look for the same words nearby.
+
+**About the web addresses below:** `pian1966.github.io` is where this copy of Church & Trellis was first published. A church with its
+own copy uses its own GitHub address instead. Christ Church Howick now uses `app.churchandtrellis.com` (see `NEW-ADDRESS.md`),
+which must be allowed in steps 3 and 8 as well.
 
 **Before you start**
 - Use a computer, not a phone.
@@ -109,6 +113,15 @@ Whenever `firestore.rules` changes on GitHub, repeat this step – or let GitHub
 3. To take access away, choose **No access**, or **Mark as left**. It works at once.
 
 People added without access stay on the church records but can't sign in.
+
+## Later – App Check for the database (optional)
+
+App Check lets Firebase answer only Church & Trellis's own website and app, not someone's script (for example one that tries
+cellphone numbers or PINs over and over). It is already used for AI search (`appCheckKey`). For the database:
+1. In `js/firebase-config.js` set `appCheckFirestore: true` (every phone then loads Google's reCAPTCHA – a little more data).
+2. In Firebase → **App Check** → **APIs** → **Cloud Firestore**, watch "Verified requests" for a week. Don't click **Enforce** yet:
+   the Elvanto robot and the email robot can't prove themselves to App Check, and enforcing would stop them (roadmap: give the
+   robots an App Check debug token first).
 
 ## If something goes wrong
 | You see | Do this |

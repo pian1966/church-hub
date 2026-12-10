@@ -2,6 +2,8 @@
 
 Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed here; finished work moves to `docs/CHANGELOG.md` (no need to read it).
 
+## Urgent
+
 ## Phase 1 – Foundation 🟡 – built and live (pre-release v0.1.0, 25 Oct 2026); church trial and Leave Manager import next
 
 **Church to do – setup**
@@ -37,8 +39,10 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
   (e.g. offer those names as staff job titles, or remove it)
 - ⬜ Later: choose keepers, librarians and the church secretary on the Access and roles page itself (today: each where the job is done)
 
+- 🟡 **Saving changes offline, sent when back online** (`docs/OFFLINE-SAVING-PLAN.md`; decided 1 Dec 2026): box-by-box merge, asking only
+  when two people changed the same box; a "shared or public computer" tick box at sign-in. Stage 1 (everyday things) in 0.127.0;
+  ⬜ stage 2 (staff editing people, households, rosters, services, groups); ⬜ stage 3 (the rest that can wait)
 **Later (if wanted)**
-- ⬜ Changes made offline, saved when back online (today offline is view-only); and a "shared computer – don't keep a copy" choice at sign-in
 - ⬜ Leave: other countries' public holidays (Leave still uses South Africa's); Elvanto calendar events for staff leave (Leave Manager's optional extra, needs an Elvanto API key)
 - ⬜ Leave Manager features still not in Church & Trellis (rechecked 5 Nov 2026; the wallchart, calendar, year planner, reports,
   payroll, Dashboard, cover rules, stand-in, Change and the email prompts were added in 0.16–0.19, dark mode in 0.37.0): emails sent
@@ -52,6 +56,15 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 
 ## Phase 2 – People and pastoral care
 Members see their own family (and give consent for their children), smart lists (leave out people who have died), follow-up workflows (newcomer "connect" form starts them), birthdays and key-date reminders, background-check tracking, forms, members updating their own details (with approval).
+- ⬜ **Fix: a membership applicant should not see "withdraw"** (noted 5 Dec 2026): someone applying for membership should not be offered an option to withdraw their application. Check first what the membership application screen offers and who may change an application's status.
+- ⬜ **Fix: Pastoral notes label** (noted 4 Dec 2026): on a person's page, "Ministers only · views are logged" sits beside the Pastoral notes heading and wraps awkwardly on a phone. Move it below the heading, as "Administrators and Ministers" sits under Church office notes. Check other sections with a lock label too.
+- ⬜ **Drag and drop a photo onto a person's profile** (noted 4 Dec 2026): drag a photo from the computer, or drop it, to set someone's photo, instead of only using the upload button. Check first how the current photo upload on a person's page works (`js/people/profile.js`) and who may change a photo under the people rules.
+- ⬜ **Membership application: a form at their own pace** (noted 5 Dec 2026): when someone applies for membership, they are prompted to fill in a form at their leisure, with a note that the application is only considered once the form is submitted. They are reminded until the form is done; once it is submitted, the pastors, the secretary and the council are told about the application. Check first how the membership application and its form are stored today.
+- ⬜ **Membership: accepted into membership** (noted 5 Dec 2026): when someone is accepted, they are notified on their profile, and a reminder goes to the Rector and the Council until they have received their certificate. Check first how acceptance and certificates are recorded.
+- ⬜ **Templates in Settings** (noted 5 Dec 2026): one place in Settings that shows every template – certificates, membership forms and membership update letters – and lets an Administrator edit each one. Check first where these templates are kept today.
+- ⬜ **January renewal reminder** (noted 5 Dec 2026): an Administrator can send a reminder in January to all Church Partners asking them to renew their membership and check their personal details. Check first how membership renewal is recorded.
+- ⬜ **Add a person: ask about another family member** (noted 5 Dec 2026): after someone is added, ask whether there is another family member to add. If yes, default the relevant fields from the person just added, such as surname and address, so the second person takes little typing. Check first how Add / Edit details and households work today (`js/people/edit.js`, `js/people/households.js`).
+- ⬜ **Households: switch the names around** (noted 5 Dec 2026): in a household, an option to swap the order of the names, so it can read either "Jack and Ann" or "Ann and Jack". Check first how a household's name is built and whether the order is stored anywhere.
 - ⬜ **Names from a photo – follow-ups** (0.106.0 built Events → From a sheet, People → From a photo and the microphone):
   record consent from a visitor card in the same step (Consent → Paper connect card); decide whether Roster coordinators and
   Children's ministry may add someone new to People when registering them for an event (the rules allow Administrators and
@@ -80,6 +93,11 @@ Members see their own family (and give consent for their children), smart lists 
     person's card in date order, the latest visit's date updates "last visited", and the same people who were told about the
     person (their Care Group leaders, the church secretary, the pastors) can read them. A new need can be flagged so the
     pastors and secretary get a message about it. Same POPIA care as above: only what helps, nothing more
+  - ⬜ **Pastoral visits** (plan: `docs/PASTORAL-VISITS-PLAN.md`; handover for Opus: `docs/architecture/handover/visits-opus.md`, for Sonnet:
+    `visits-sonnet.md`; decided 27 Nov 2026) – the visit notes above grow into one visits system: Care Group leaders, staff, Council members
+    and appointed **pastoral care workers** record who was visited, when and where, with a note at one of three levels; the pastors see a
+    **map** (OpenStreetMap), **graphs** (visits per month, coverage ring, load by visitor, care timeline) and each person's **Care tab**;
+    Care Group leaders see **My group**; Council sees totals only; a Care Group leader never reads a pastor's note
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).
@@ -92,10 +110,248 @@ Accept/decline by email, swap requests, automatic reminders before a turn, sign-
   to the people serving and on Home. For the Scripture text itself, consider the YouVersion Platform API (check its terms and
   which translations it allows; otherwise show the reference with a link)
 
+### Rostering – making it the best (noted 2 Dec 2026; plan agreed 7 Dec 2026) ⬜
+**The agreed plan is `docs/ROSTERING-PLAN.md`; the build is split into handover files in `docs/architecture/handover/`**
+(`rostering-phase1-opus.md` first, then `rostering-phase1-sonnet.md` and `rostering-phase1-me-serve-sonnet.md`). Phase 1 is one release.
+**Built (0.138.2 rules and data, Opus; 0.139.0 screens, Sonnet):** draft months, team leaders, the decline sheet and the late-changes bar – see the changelog.
+Fable's review (8 Dec 2026) found six problems; they are fixed, read again by Fable and live (0.142.1). The two screens in `docs/architecture/handover/rostering-fixes-sonnet.md` are built (0.142.2). Still to do: with the owner's yes, auto-fill treating a trainee as a full volunteer (it still does; not changed); the leader's roster, green-light and decline screens want a try with real leaders on a phone.
+- ⬜ Before release: show Me and Serve to three volunteers ("How would you say you can't come?", "How would you offer to help with tea?")
+- ⬜ **Service dates:** changing a time or venue sends nobody a message (the window says so). Decide whether to add "Let the people serving know" there too
+  (needs a new kind of roster message: Opus, rules).
+- ⬜ Then Phase 2 (availability, calendar link, swaps) and Phase 3 (trainee sign-off, leader tag and group, reminders, health counts)
+The detailed items below stay as the long list; tick them off as each phase lands.
+
+**Found 7 Dec 2026 while reviewing 0.139.1's late changes (`Store.rosterLate`):**
+- ⬜ A second Roster coordinator who publishes a month again (after it was put back to draft) asks everyone a second time, even people who said yes: `publishgo`
+  leaves out only people whose message this coordinator can see (`toldAlready`). Administrators and Pastors see them all, so it is right for them.
+- ⬜ **Send updates** clears its list and says "told" before the database has answered; if the message is refused, it is forgotten (an error shows). Clear each one once saved.
+- ⬜ Before a second church: what waits on a device (`church_hub_late:`, `church_hub_waiting:`) is kept per sign-in, not per church. Someone using two churches with
+  one email address on one device could see one church's waiting changes in the other. Add the church's project id to both keys.
+
+**Found 8 Dec 2026 while building who may set service dates:**
+- ⬜ **One "Church secretary" setting** (Opus, rules): today the secretary is whoever is a Roster coordinator or is listed under Settings -> Church Services ->
+  "Who hears about roster replies" (`settings.rosterExtra`), and some jobs are chosen by name elsewhere (Petty cash Keepers, Event organisers, Community board
+  and Marketplace Keepers). Appointing a new secretary means changing each place by hand, and forgetting one leaves the old secretary with the rights (or
+  the new one without them). Add one place where an Administrator picks the secretary's name; the rights (`rosters.dates`, hearing about replies, and the
+  named jobs the church chooses to tie to it) move with the name. Needs `Access`, `firestore.rules`, `plan()`, `tests/fake-firebase.js` and both rules tests
+  changed together; Settings screens and the words are Sonnet's.
+- ⬜ "Let the people serving know" (`dayNote`) is refused for a church secretary who is the **fourth person on one shared sign-in** (GitHub's real rules test, 8 Dec 2026:
+  Firestore's 1000 steps). Service dates work for her. Make the roster message check cheaper (Opus, rules), then put her back in the test (`desk` in `tests/rules-rostering.mjs`).
+
+From Claude's and Gemini's comparisons with Planning Center, ChurchSuite and Elvanto (Gemini's list was checked against the code;
+what Church & Trellis already does is left out). Suggested order: 1 reminders + calendar link, 2 Draft → Publish, 3 repeating and
+part-day away dates, 4 Serve page and onboarding, 5 team leaders, 6 Who's serving today.
+
+**Team-based rostering, alongside the office (decided 2 Dec 2026).** Auto-fill is already fair (longest since last served first,
+frequency respected, a reason for each suggestion); this adds a second way of working, not a replacement.
+- ⬜ Each team (department) chooses who rosters it: the office, its team leader(s), or both
+- ⬜ A **Team leader** job, given per team, appointed by Administrators, Pastors **and Roster coordinators**. Team leaders roster
+  their own team's positions, run auto-fill for their team, handle its declines and swaps, and **may publish their own team's roster**
+- ⬜ Team leaders **may see other teams' rosters** (names, positions and dates only, as every volunteer may)
+- ⬜ Team leaders are **tagged on their profile** (as Council members are) and form a **group of their own** in the church, kept
+  up to date automatically from the appointments, so Messages can go to "all team leaders" like any other group
+- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a clashing pair of positions) is flagged
+  to the office and to both team leaders
+- ⬜ A planning rhythm with deadlines (e.g. teams finish by the 15th, the office checks on the 20th), with gentle reminders
+- Who sees what changes: rules and `js/access.js` to the Opus tier (docs/architecture/MODELS.md); screens to Sonnet
+
+**Signing up to serve**
+- ⬜ A **Serve** page: a card per position (what it involves, how often, which service, who leads it, training needed) using the
+  position tooltips
+- ⬜ Positions marked **open** (offer and you're on the team, e.g. welcomers, tea) or **needs approval** (children's ministry with
+  a safeguarding check, sound, worship leading)
+- ⬜ **Trainees**: rostered alongside an experienced person, not counted towards the number needed, until signed off; a short
+  onboarding checklist (training, safeguarding check from Phase 2's background checks)
+- ⬜ Teams short of people shown ("Sound needs 3 more to be healthy") and an invitation to Church Partners who aren't serving yet
+- ⬜ Volunteers set their own limits: no more than N times a month across all teams, and serve with (or apart from) household
+  members (the together/apart groups, set from Me)
+
+**Away dates**
+- ⬜ Repeating away dates (every 3rd Sunday, every December, not 8am in winter) and part-day away (one service, not the other)
+- ⬜ "Away for my household too" tick box
+- ⬜ An event sign-up (camp, retreat) counts as away for that day
+- ⬜ "Ask who's away" gets a reply-by date, one automatic reminder, and "18 of 24 have answered" for the coordinator
+
+**Building the roster**
+- ⬜ **Draft → Publish**: nobody is told until a month or term is published; then one message each with all their turns
+- ⬜ Pin people first (worship leaders, preachers), then auto-fill works around them
+- ⬜ Tapping an empty slot shows a coloured list: green ready, amber possible with a catch (serving elsewhere that day, served last
+  week), red blocked – with the reason
+- ⬜ Rotating teams (A team / B team, bands taking turns): roster a whole team at once
+- ⬜ "Ask the whole team – first to say yes gets it" for gaps
+- ⬜ Position clashes – already noted above; questions still to ask the owner
+
+**Reminders and confirmations**
+- ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at
+  the last, with preparation notes (call time, rehearsal, dress, order of service). The GitHub robot can send these (no Blaze plan)
+- ⬜ One-tap Yes/No from email or WhatsApp for people who don't open the app (single-use, expiring links – Opus tier)
+- ⬜ A personal calendar link (Google/Apple) carrying a person's turns; prepared by the robot, not read live, to spare the daily reads
+- ⬜ Unanswered 5 days out: the coordinator (or team leader) is told and a free replacement is suggested
+- ⬜ **Catch-up plan steps 6–8** (steps 1–5 and 9 are finished and in `docs/CHANGELOG.md`; step 5's rules and data are described in `docs/ROSTERING-PLAN.md` "Reminders"): the hourly robot (`robot/roster-reminders.js`: email and SMS reminders, moving an overdue ask on, messaging leaders on the prompt date – handover `docs/architecture/handover/reminders-robot-opus.md`), the screens (Me page choice, Settings → Reminders, Church health – `docs/architecture/handover/reminders-sonnet.md`), Fable's security read
+- ⬜ **WhatsApp reminders with one-tap Yes/No** (decided 2 Dec 2026): most South Africans read WhatsApp, not email – the
+  roster ask, the reminder before a turn and the "first to say yes" call sent on WhatsApp, with Yes/No buttons that answer
+  without signing in. Needs the WhatsApp Business Platform (a verified business number; a cost per conversation – check
+  current prices and who pays: the church or Church & Trellis), consent to be contacted on WhatsApp, and an opt-out.
+  Sent by the robot or a small server step; single-use links (Opus tier). Would put Church & Trellis ahead of the others
+- ⬜ **Push notifications early** (decided 2 Dec 2026): bring Phase 5's phone notifications forward, ahead of the other rostering
+  items, so roster asks and reminders arrive even with the app closed (see Phase 5 for how)
+- ⬜ Swapping Sundays ("you take my 8th, I'll take your 22nd") beside the existing "ask someone to take my place"
+
+**On the day and afterwards**
+- ⬜ **Who's serving today** for the service leader and staff: who's on, who said no, what's empty, one tap to ask emergency
+  volunteers (call/WhatsApp buttons for staff and the service leader only – volunteers still see names only)
+- ⬜ A thank-you after serving, and now and then "You've served 12 Sundays this year"
+- ⬜ Volunteer health in Church health tests: serving too often, not served in 6 months, teams resting on one person, trainees
+  never signed off, positions declined often (call time or description may need fixing)
+- ⬜ Late declines (within a day) noted quietly for coordinators and pastors only, as a possible sign of overload
+- Left out on purpose: reading volunteers' own calendars for clashes (intrusive, data-hungry); a "fifth Sunday only" frequency
+
+### Service and worship planning – being the best (noted 2 Dec 2026) ⬜
+Builds on the Service outline above and on the roster. Aim: better than Planning Center Services (with Music Stand), Elvanto
+and ChurchSuite Planning, while staying light on data and free of add-on costs. Suggested order: 1 the outline and green light,
+2 Bible readers, 3 song library and ChordPro, 4 music to musicians and the tablet view, 5 lyrics to Google Slides, 6 CCLI,
+7 MultiTracks/Ableton and the rest.
+
+**The service outline (run sheet) and the green light**
+- ⬜ Items in order (welcome, song, reading, sermon, prayers, notices, communion…) with times, length, who leads each, and notes
+  that only some positions see (e.g. a note for Sound only); a running clock shows the expected finish
+- ⬜ **Templates** per service (8am, 10am, 5pm) and a **Communion Sunday** version that is picked automatically on the Sundays the
+  church celebrates communion (1st Sunday 10am, 2nd Sunday 8am and 5pm at Christ Church), so nobody rebuilds it each week
+- ⬜ Plan by **sermon series**: the series, the passage and the theme filled in weeks ahead, so the worship leader can choose songs
+  to fit; optionally the church's lectionary readings filled in automatically
+- ⬜ **Draft → Ready (the green light)**: the person in charge of a service or team (the roster head – team leader, worship leader or
+  Roster coordinator, as the church chooses) taps **"Send to the team"**. Only then do the chosen positions get the outline, each
+  seeing the parts that matter to them (Sound gets the full run sheet; a welcomer gets the times; the reader gets the reading)
+- ⬜ After the green light, **only the changes are sent** ("Song 3 is now in G", "Reading moved to after the sermon"), clearly marked,
+  never the whole thing again; nothing is sent for small fixes the owner chooses to keep quiet
+- ⬜ The outline appears in each person's roster turn and in the reminders (Rostering above), and as a short "This Sunday" card on
+  Home for the congregation (no private notes)
+- ⬜ A **printable order of service** (bulletin) for the congregation and a run sheet for the platform, in the service's colours
+- ⬜ **Live mode** during the service for the service leader, Sound and the tech desk: the current item highlighted, "running 4 minutes
+  over" shown kindly, one tap to move on; everyone's tablet follows along
+- ⬜ Afterwards: actual times and a short debrief note ("the mic for the reading cut out"), kept with the service for next time
+- ⬜ History: which songs, readings and preachers on which Sunday – searchable ("When did we last preach on Ruth?")
+
+**Bible readers**
+- ⬜ The reader gets their passage **as soon as the outline is green-lit** (and at least a week ahead), in the church's chosen translation,
+  with the reference, roughly how long it takes to read aloud, and where it falls in the service
+- ⬜ Help to practise: hard names with a simple pronunciation guide, and a link to hear it read (a Bible app's audio, where allowed)
+- ⬜ A "**I've practised it**" tick, seen by the service leader; a gentle reminder two days before if not ticked
+- ⬜ **Each church chooses its Bible** (noted 2 Dec 2026): in Settings, the church picks the language and version it reads from on
+  Sunday (e.g. NIV, ESV, Afrikaans 1983, isiZulu), and may choose a different one per service (an Afrikaans service, a youth service).
+  Readers, the service outline, the slides and the reading plans all use it. Individuals may still choose their own for private
+  reading plans
+- ⬜ **The easy first step, no permission needed: a Bible Gateway link.** The reader's message carries a link that opens the exact
+  passage in the church's chosen version on biblegateway.com (the link names the passage and the version). Free, no key, works in any
+  version Bible Gateway carries; check which of our five languages it has, and use another site's link for any it lacks
+- ⬜ **Showing the text inside the app** needs a Bible API and the translation's licence. Options to check (Opus tier, with the owner):
+  - **Bible Gateway API**: it exists, but each request needs an access token from Bible Gateway, and there is no open sign-up – ask
+    Bible Gateway whether they would give Church & Trellis access and on what terms
+  - **YouVersion Platform**: free for ministries, many translations including the NIV, but not for commercial use – ask whether a
+    church paying a "coffee a month" counts as commercial
+  - **API.Bible** (American Bible Society): free for open-licence Bibles; copyrighted ones under a Standard licence or the
+    publisher's own; usage must be reported (FUMS)
+  - **Bible Brain** (Faith Comes By Hearing): text and **audio** in very many languages, but its licence (read 2 Dec 2026, last changed
+    April 2021) has warning signs: users must get the content completely free (ask whether a church paying a coffee counts); no
+    offline copies or keeping it; no server passing it on (so not through the robot); personal use on one device only (not slides,
+    projection or the printed order of service); the key must not be shared (hard in a public, browser-based app); FCBH may collect
+    users' information (POPIA, and our no-third-parties promise); we must enforce their statement of faith; unlimited indemnity
+    from us, their liability capped at US$1,000; US law; they may withdraw it at any time. Only with FCBH's written agreement
+  - Public-domain and open-licence Bibles may always be shown; until a licence is in place, the reference and the link are enough
+- ⬜ Whatever the source, fetch the reading once (the robot or the reader's own app) and keep it, rather than on every opening, to
+  spare data and the API's limits – **only where its licence allows keeping copies** (Bible Brain's does not); always show the
+  copyright line the publisher asks for
+- ⬜ **Future possibility: "Hear it read"** (noted 2 Dec 2026), done the Operation World way – a button on the reader's message that
+  **opens the passage in the publisher's own free audio** rather than playing it inside Church & Trellis: Bible.is (Faith Comes By
+  Hearing, audio in nearly 2,000 languages) for most churches; Crossway's free ESV Audio Player for churches that read the ESV (any
+  verses, audio straight from ESV.org); Bible Gateway's audio for a whole chapter. A link needs no API, key or agreement, stores
+  nothing, sends nothing through Church & Trellis, and costs only a link if they change it. As with Operation World, email Faith
+  Comes By Hearing to tell them and ask that they're happy with it. Playing their audio inside the app (Bible Brain API) only with
+  their written agreement – see the warning signs above
+- ⬜ The same "send what you need" idea for the **intercessor** (prayer points, notices, people on the care list who have agreed to be
+  prayed for) and the **preacher** (slides deadline, length)
+
+**Song library and ChordPro**
+- ⬜ A song library: title, writers, CCLI number, copyright line, keys, BPM, time signature, sequence (verse, chorus, bridge…),
+  arrangements, a reference recording link (YouTube/Spotify), themes and Bible references, and **"public domain"** for old hymns
+  (no CCLI needed)
+- ⬜ **ChordPro** chord charts, shown cleanly on any screen, with **transposition** to any key, capo help (play in G shapes, sounds in A),
+  and Nashville numbers or chords only / lyrics only views
+- ⬜ A **key per singer** ("Thandi sings it in A"), suggested when that singer leads the song
+- ⬜ **The church's own PDF chord sheets** uploaded per song and arrangement, kept as the church made them (no transposing of PDFs –
+  say so plainly), beside the ChordPro version if there is one
+- ⬜ Song statistics: sung 9 times this year, not sung for 6 months, new songs being learnt (so the church isn't taught too many at once)
+- ⬜ Import: from SongSelect (if the church has it – an outside cost), from ChordPro/OpenSong/OpenLP files, and from the old system
+- ⬜ Songs in **more than one language** side by side (e.g. English and isiZulu verses), for charts and for the slides
+
+**Music to the musicians, and playing from a tablet**
+- ⬜ When the outline is green-lit, each musician gets the set list with **their own part**: chord charts in the planned key for guitar
+  and keys, lead sheets or PDFs for others, lyrics only for vocalists, the reference recording, and rehearsal time and place
+- ⬜ A **music-stand view** for tablets and phones: the set in order, swipe or tap to turn pages, half-page turns, dark stage mode,
+  big text, and a **Bluetooth foot pedal** (pedals act as keyboard keys, so this works in the web app)
+- ⬜ **Notes on the music** (highlight, draw, type) kept per musician, and the worship leader's notes shown to the whole band
+- ⬜ **Band follow-along**: when the leader turns the page, everyone's tablet turns too (needs a live connection – design it so it
+  doesn't use up the free plan's 50,000 reads a day; perhaps a short-lived room only during rehearsal and the service)
+- ⬜ **Offline and light on data**: the week's music downloaded once, preferably on Wi-Fi, and playable with no signal on Sunday;
+  only changed charts fetched again
+- ⬜ **Decided (2 Dec 2026): music PDFs stay on the church's own Google Drive** (shared with the robot), not in Firestore, to spare
+  the reads and space; the app links to them and keeps the week's copies on the device. How it connects to Drive: Opus tier
+
+**Lyrics into Google Slides (and other projection software)**
+- ⬜ When the outline is ready, the GitHub robot (as for the presentation, `docs/SLIDES-AUTOPUBLISH.md`) builds a **Google Slides deck
+  for the service** in the church's Google account: lyrics split into slides by the song's sequence, readings, liturgy, notices and
+  the CCLI copyright line on each song, in the church's own template (font, background, logo)
+- ⬜ Rebuilt automatically when the outline changes; one deck per service; the tech team gets the link
+- ⬜ Two-language slides when the church chooses (e.g. English and isiZulu on the same slide)
+- ⬜ Also offer an export for **free projection software** churches already use (OpenLP, FreeShow) and a plain file for ProPresenter,
+  so a church isn't forced onto Google Slides
+- ⬜ Liturgy texts (creeds, confession, prayers) kept once and reused; check the prayer book's copyright before putting its texts in
+
+**CCLI reporting**
+- ⬜ Each church enters its CCLI licence number (and Streaming licence number, if it live-streams) in Settings
+- ⬜ Every song used is counted automatically from the services, with the kinds CCLI asks for (projected, printed, recorded, streamed)
+- ⬜ A **CCLI report** for any dates, ready to submit, and later **automatic reporting** to CCLI if CCLI allows us access (Planning
+  Center sends reports weekly; Elvanto only prepares them) – ask CCLI about their partner programme and whether it covers Africa
+- ⬜ Public-domain songs left out of the report; a warning when a song has no CCLI number
+- Note: SongSelect and the CCLI licences are the church's own outside costs, not Church & Trellis's (as said on the website)
+
+**MultiTracks, Ableton and the band's computer**
+- ⬜ Per song: BPM, time signature, sequence and key already in the library, plus a link to the song on MultiTracks.com or Loop
+  Community when the church uses them
+- ⬜ A **set-list export** the music director can load into their playback setup (song, key, BPM, sequence, in order), and a
+  printable click/cue sheet
+- ⬜ Ask MultiTracks (Playback) whether they offer a partner connection like the one they have with Planning Center; until then the
+  export and links are the honest offer
+- ⬜ Ableton: no direct plug-in planned; the set-list export (and the tempo list) is what the music director needs. Revisit if
+  churches ask
+- Left out on purpose: running backing tracks or clicks inside Church & Trellis (needs a computer app, not a church management app)
+
+**Other things that make it better**
+- ⬜ **Rehearsals** on the roster: rehearsal time and place for the band, who's coming, and the set list attached
+- ⬜ **Sound and tech**: an input list and stage plan per service, and "needs" per item (lapel mic for the reader, video clip, screen
+  off during prayer)
+- ⬜ Song and service **suggestions**: songs that fit this Sunday's passage or theme, songs not sung for a while, a balanced set
+  (one new, others well known)
+- ⬜ **Children's and youth** services on the same planner, with their own templates
+- ⬜ **Special services** (Christmas, Easter, weddings, funerals, Memorial Teas) with their own templates, and a wedding or funeral
+  outline that can be shared with the family
+- ⬜ All of it in the five languages from the start (`docs/RELEASE.md`), with "What's new", the help, the website and the brochures updated
+- Who sees what changes (outline parts per position, the green light, private notes) and file storage: Opus tier
+  (docs/architecture/MODELS.md); screens, the music-stand view and styling: Sonnet
+
+**Questions for the owner before building**
+1. Who gives the green light at Christ Church: the worship leader, the team leader, the Roster coordinator, a pastor – or any of them?
+2. Which positions should get the outline, and should each see only their own part or the whole run sheet?
+3. Which Bible language and version does each service read from (and is it the same for all three services)?
+4. Does the church have SongSelect, and a CCLI Streaming licence for the live-streamed services?
+5. Where should the Google Slides decks live (the church's Google account?), and is there a slide template to copy?
+
 ## Phase 4 – Groups, attendance and check-in
 Groups and attendance, kids check-in on a tablet with medical alerts and leader ratios, headcounts, volunteer check-in.
+- ⬜ **Volunteer groups** (noted 5 Dec 2026): decide how volunteers are grouped, so an Administrator can contact or send material to everyone in a set – all volunteers together, by department, or by position (for example reader, usher, sound). Open: who may send to each group; whether a person can be in more than one group (a department and a position, say); whether a group follows the roster automatically or is set by hand. Ties to group email (Phase 5).
+- ⬜ **Should an adopted serving team appear under Groups?** (noted 5 Dec 2026): not decided. It would let the team be messaged or emailed as a group. Check how Groups and serving teams are stored today before deciding.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:
-  1. ✅ done in 0.40.0 (see CHANGELOG); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
+  Step 1 is built (0.40.0); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
   groups meet; 5. a to-do so every Church Partner is in a group
 - ⬜ Midweek Groups online (built in 0.99.0): a phone notification when the links arrive or the day comes (with push notifications,
   Phase 5); the Wednesday Bible study to start using it instead of WhatsApp (Settings → Apps → Midweek Groups on, the group and
@@ -108,7 +364,7 @@ First step done (0.12.0): email prompts for birthdays, anniversaries and welcome
 Messages inside the app done (0.21.0, Messages page). Next for messages:
 - ⬜ The number of unread messages on the Church & Trellis icon on the phone's home screen (comes with push notifications below:
   Android shows it from waiting notifications; iPhone home-screen apps once notifications are allowed)
-- ⬜ Phone notifications ("push") when a message arrives, even with Church & Trellis closed: Firebase Cloud Messaging in the
+- ⬜ Phone notifications ("push") – **brought forward for rosters (2 Dec 2026)** – when a message arrives, even with Church & Trellis closed: Firebase Cloud Messaging in the
   Android app and the home-screen app (iPhone: iOS 16.4 or later, added to the home screen), sent by a small server step
   (a Firebase Cloud Function on the Blaze plan, or the GitHub robot with a service-account secret). Ask permission
   kindly after sign-in; a switch on Me to turn them off.
@@ -120,6 +376,8 @@ Messages inside the app done (0.21.0, Messages page). Next for messages:
   receive them (a switch on Me, like an opt-in, and changeable at any time) – in the app's Messages, and later by email for
   those who prefer it (consent-aware, with an easy opt-out, never to people who have died or left). Attendees as well as Church
   Partners can sign up; a past-notices list so anyone can read last week's again
+- ⬜ **Weekly notices from a template** (noted 5 Dec 2026): an Administrator creates each week's notices from a saved template, so the layout and standing text are not rebuilt each week – only the week's items change. Check first how notices are created today.
+- ⬜ **Group email with attachments** (asked 4 Dec 2026; not possible yet): email a newsletter or other PDF to a whole group – all official members, Church Partners, a care group, a team – in one go. Today the app can only open one email at a time in the church's email program (`js/emails.js`), and the email robot sends only the fixed event reminders with no attachments (`robot/event-mail.js`). To build: choose the group and preview who will get it; attach a PDF from the Archive or the Library; send only to people who agreed to email, with an easy opt-out and never to people who have died or left (POPIA, `docs/POPIA.md`); log who sent what to whom as counts; one email per person, not a shared list; respect Gmail's daily limit (about 500, `docs/EVENT-EMAILS.md`) and check its attachment size limit; in each person's language where it is translated.
 - ⬜ **Events – the rest** (plan: `docs/COMMUNITY-PLAN.md` part 1; Events, sign-up and reminders 3 days and 1 day before were
   built in 0.102.0): a picture or poster on each event; places with a waiting list that moves people up; the organiser's own
   questions (dietary/medical as a ready-made choice with a POPIA note); an event naming its own organisers; repeating and
@@ -128,13 +386,15 @@ Messages inside the app done (0.21.0, Messages page). Next for messages:
 - ⬜ Event reminders as phone notifications (with push notifications), so they arrive even when the app isn't opened
 
 ## Phase 6 – Member app and extras
-Church Center-style member app (first part done: Me + Android app, Oct 2026), Elvanto API import (groups, departments), NFC tags, AI help, leadership insights.
+Church Center-style member app (first part done: Me + Android app, Oct 2026), direct imports from other church management systems (groups, departments), NFC tags, AI help, leadership insights.
 - 🟡 Church: set up AI for Ask in your own words (`docs/AI-SEARCH-SETUP.md`) – App Check key added (0.45.1); still to do: privacy notice, App Check enforced for AI Logic, switch it on in Settings → Apps and try a question
 - 🟡 **Help: ask a question** – built in 0.111.0 (`docs/CHANGELOG.md`); church to do: switch on AI (`docs/AI-SEARCH-SETUP.md`) for written answers (without it, Help shows the matching help pages), add the AI sentence to the privacy notice, and try some real questions. Follow-ups:
   - ⬜ A monthly limit per church (today: 12 questions to the AI per ten minutes from one device; the free Gemini allowance does the rest)
   - ⬜ A thumbs up/down under each answer, and a list for Administrators of questions that found no answer, so they know which help pages to write (needs a decision on keeping questions: POPIA – today nothing is kept)
   - ⬜ Help pages in the member's own language (today the AI translates the answer; the pages themselves are English)
   - ⬜ A "Help" button on each page that opens Help already asking about that page
+  - ⬜ Keep the rest of the help open in a small window while following a chip (noted 4 Dec 2026): when someone is in Help and clicks a chip that takes them to a page of the app, the rest of the help opens in a little window, so they can read what it says while they do the task on that page. Open: how it looks and behaves on a phone.
+  - ⬜ Check PR 321 (help and chips) (noted 4 Dec 2026): whether its functionality is already in the app; if not, decide whether it is still wanted. Checked 4 Dec 2026: no merged commit or changelog entry in the history refers to #321.
 - 🟡 **Leadership, Archive and Library** (built in 0.51, off until switched on in Settings → Apps). Church to do: switch them on,
   set up the Council under Leadership, name the librarians, and – if GitHub doesn't publish the database rules by itself yet –
   re-publish them (FIREBASE-SETUP.md step 7), or the three pages stay empty. Archives are now a Library tab; only
@@ -146,7 +406,20 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), El
     each category is kept, with a reminder)
   - ⬜ Archive folders (0.92 follow-ups): let Council members make sub-folders too (now Administrators only, as folders
     live in settings); a financial-year option for date-sorted folders (e.g. March–February); drag a document onto a folder
+  - ⬜ Archive: make folders easier to manage (asked 3 Dec 2026) – adding folders and sub-folders obvious from the Archive
+    page itself, and moving records between folders without opening each one to change its Folder (a "Move to…" action,
+    several records at once)
+  - ⬜ Archive: fix the delete confirmation (noted 5 Dec 2026): deleting a record shows an unusual confirmation. Use the usual pattern elsewhere in the app – a clear question naming the record, with a plain "Delete" and "Cancel". Check first what the Archive delete screen shows now and whether other delete confirmations already follow the usual pattern.
+  - ⬜ Archive: remove an attachment and, where the item still needs the file, replace it with a link to the file so it is kept in one place (noted 5 Dec 2026). Open: who may remove attachments, whether removals are logged, and how an item with only a link is shown.
   - ⬜ Library: send the three-week reminder by BulkSMS from Church & Trellis itself
+  - ⬜ Library: people can message the librarians from the Library page (noted 4 Dec 2026). Options: (A) reuse a message group "Librarians" – quick, but kept in step with the librarian list by hand; (B) a new "Librarians" audience in `js/messages.js` that reads the librarian list directly – needs a database-rules change for the new message kind, tests, the 19 further languages, a Library page button and a help page update. Leaning to B, so the list cannot drift; decide when picked up.
+  - ⬜ Library: books saved whole (found 9 Dec 2026, the design's F1): every librarian save rewrites the whole book record, so a member's request to borrow can be undone by a save from a phone that had not heard of it, and lending is two separate saves. A small job for Opus: save only what changed, and lend in one write. **Designed 9 Dec 2026 together with the next line** (`docs/architecture/handover/library-reads-design.md`, sections 4.2, 4.3 and 5). **Job 1 built (0.144.7):** saves send only the boxes that changed, never `out`; lending, returns, lost, requests, rejecting and deleting a loan are one write each. **Sonnet's screens built (0.145.1).** Left: job 2's lock in the rules (about a week after the release, once the librarians have reopened the app).
+  - ⬜ Library: erasing a person leaves their name on returned loans for up to a year, and "everything held about them" leaves loans out (found 9 Dec 2026, the design's F2).
+  - ⬜ **Library: opening it costs one read per book, per person (701 today) – before the whole congregation uses the app** (the design's F3; `RISKS.md` R5): keep the catalogue in a few bigger records so it costs under 10. Architect to design, then Opus. **Designed 9 Dec 2026:** `docs/architecture/handover/library-reads-design.md` – the books stay the real record, a 4-page copy is read instead (8 reads, not about 716), and what is on loan is kept in one small record. The owner answered its four questions on 9 Dec 2026 (its section 17). Opus job 1 built (0.144.7: the two rules additions, the data layer, the move by itself on an Administrator's phone, the catalogue check; `Store` functions listed for Sonnet in the pull request). **Sonnet's lines (section 14) built in 0.145.1** (Check the catalogue, Use the old way of loading, the donor's name for everyone, the Speed details line, words, What's new, help, POPIA). Next: Opus job 2 (the lock, and reopening for 1 read) about a week later.
+  - ⬜ Library: show the donor's name to everyone who opens the book (owner's decision, 9 Dec 2026; today only librarians' screens show the "From" box). "Donated by …" on the item's window where it is marked Donated, a hint under the box that it is shown and may be left empty, and a note to librarians to look through the names already there. Sonnet, with the reads design's other lines (`docs/architecture/handover/library-reads-design.md`, section 14). To confirm with the owner: whether shop names on bought items show too.
+  - ⬜ Library: the policy (up to 900 KB with a PDF) is downloaded again on every visit (found 9 Dec 2026, the reads design's F6). Remember its version on the phone, as the reads design does for covers. A small job for Opus.
+  - ⬜ Library: hide "Archives" from the Library menu when Archives are restricted for someone (noted 5 Dec 2026). Check first how the Library menu decides what to show and how the Archive restriction is set.
+  - ⬜ Library: a once-off AI précis of **every** book, offered as something to read when someone taps the book's title (shown only if they choose to read it, not pushed at them). Today's **Write missing summaries** (More) already writes them in a batch the librarian starts, marked "not yet checked"; to decide: run it once over the whole library by itself, tidy the wording so it reads as a précis (a few sentences, no spoilers), say plainly that it is AI-written until a librarian has checked it, and never write it twice for the same book.
   - ⬜ Library (0.52 follow-ups): fluent speakers to check the new Library words in the 19 further languages (drafted by AI);
     a text message (BulkSMS) to a borrower whose item is overdue, using the loan's mobile number; read the ISBN with the camera.
   - ⬜ Library (0.53 follow-ups): fluent speakers to check the 0.53 Library words (import, reports, lost) in the 19 further
@@ -171,11 +444,17 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), El
   pay can show as one total. Decided (19 Nov 2026): the Treasurer is the *Treasurer* role on the Council in Leadership; **only
   the Council** sees Finances to begin with (a setting to widen later); financial year a setting – May–April at Christ Church
   Howick. Steps 5.1–5.5
-- ⬜ Keepers for the board and the marketplace (decided 19 Nov 2026): the pastors, the Administrators and the church secretary
+- ⬜ **Petty cash – what is left** (built and finished up to 0.134.0: `docs/PETTY-CASH-PLAN.md`; history in `docs/CHANGELOG.md`):
+  - the **Finance line** (petty cash in budget vs actual) – waits for the Finances part above; `Petty.spentBetween` is ready
+  - **keeping records five years and no longer:** nothing yet removes petty cash records (or the names kept with them, `pettyNames`)
+    once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
+  - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
+  - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
 - ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?
 - ⬜ Keep `docs/help/` up to date: when a screen or button changes, change its answer in the same pull request – Help now reads these pages
-  and answers from them (add this rule to CLAUDE.md; the Help page exists as of 0.111.0). Church to read through the help pages and correct anything that doesn't match how they work.
+  and answers from them Church to read through the help pages and correct anything that doesn't match how they work.
+- ⬜ **Usage: see who is on which app version** (noted 5 Dec 2026; the Usage page is built): in the usage view, an Administrator clicks an app version to see who is using it, and the people on older versions are listed so they can be followed up. Check first what version information the app records per person, and who may see it.
 
 ## Phase 7 – Church & Trellis for every church ⬜
 **Decided (11 Nov 2026):** every church keeps its own database in its **own Google account**, and Church & Trellis creates it
@@ -187,7 +466,7 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 1. Goes to **churchandtrellis.com** → "Set up Church & Trellis for my church" → church name and country.
 2. Signs in with the church's own Google account and clicks **Allow**; a short list ticks itself off (about a minute).
 3. Lands on the existing setup screen as the first Administrator (services, leave rules, terminology, language).
-4. Brings people in (Elvanto export, a spreadsheet, or by hand) and shares the church's own link or QR code with members;
+4. Brings people in (an export from the old church management system, a spreadsheet, or by hand) and shares the church's own link or QR code with members;
    members without email get a sign-in code, then use their cellphone number and PIN.
 5. Pays a coffee a month (or ten a year) – or takes a payment holiday, or prays for another church instead.
 
@@ -196,18 +475,47 @@ side by side: `tasks/README.md`). Christ Church Howick keeps its own project (`c
 the setup tool for doing it by hand (`site/setup.html`); the domain **churchandtrellis.com** (registered through Cloudflare, 19 Nov 2026).
 
 **Next, in this order**
-- ⬜ **001 – Church & Trellis's own Google account** (a person: the owner). A new Google account just for Church & Trellis,
-  not the personal Gmail; the presentation and other Church & Trellis items move to it too. Everything below waits for it.
-- ⬜ **002** – a trial page proving the automatic steps work from a browser (needs 001).
+- ⬜ **Security-rule review – what is left** (fixes made in 0.134.2; `docs/architecture/handover/rules-review-fable-findings.md`):
+  - ⬜ Owner: re-publish the database rules (`firestore.rules`) and the office rules (`office/firestore.rules`, by hand).
+  - ⬜ O1, the robot's part (with 062/063): verify each registration against the church's own public card (`reg` in `public/hub`)
+    before counting it or giving a licence; the rules already let a church take over an unverified registration after 7 days.
+  - ⬜ App Check for the database: give the Elvanto and email robots an App Check debug token (GitHub secret), then
+    `appCheckFirestore: true`, watch a week, then Enforce (`docs/FIREBASE-SETUP.md` "App Check").
+  - ⬜ G4: make `_at` required on the 19 lists once older records are stamped and two weeks have passed.
+  - ⬜ Fable: a second look at G1, S1 and O1 when credits allow (cheap: the findings file and those rules only).
+- ⬜ **Architect (Fable): final read of the security-rule changes** of "Download only what changed" (032), petty cash
+  (stages 1–3 and the finish), the office's rules (060) and sign-in codes with PINs (0.86–0.87) – the prompt to paste is in `docs/architecture/handover/rules-review-fable.md`; Fable writes
+  `rules-review-fable-findings.md`, then the Senior (Opus) makes any fixes.
+- 🟡 **Urgent – the free database allowance (brought forward, 1 Dec 2026).** Church & Trellis used 3.4 million reads a day against
+  the free 50,000, so the robot and the app fail late each day. Done (0.127.1): the audit log and the books are fetched only when
+  opened; Speed check counts what each device downloads; plain-English quota message in the data layer and the robot; the robot's
+  daily Elvanto read moved to 10:37. Next: **031** the screens and words (Sonnet, `docs/architecture/handover/reads-quota-sonnet.md`);
+  **032 download only what changed** built (0.128.2) – the owner re-publishes the database rules, then Administrators' apps add a
+  change time to older records (a few thousand a day); check About → Speed check ("Lists that download only what changed") and the
+  Firebase Usage tab. The consent summary (decision A) was dropped: members change their own consents, which a summary kept by
+  Administrators would miss; 032 makes the consents cheap to reopen instead.
+- ⬜ **001, the rest** – the Church & Trellis Google account exists (20 Nov 2026); still to do: move the presentation and other
+  Church & Trellis items from the personal Gmail to it.
+- ⬜ **002** – a trial page proving the automatic steps work from a browser.
 - ⬜ **The data-layer chain, one after another** (each from the merged one before; Senior): 013 per-church device keys →
-  012 rules versions → 011 the public card → 031 plain-English quota messages → 061 licence check → 032 download only what changed.
+  012 rules versions → 011 the public card → 061 licence check (031 and 032 were brought forward – see the first item).
   030 (measure reads per start) can run any time.
 - ⬜ **014** landing screen; **020/021** the setup helper (engine, then screen with Google sign-in); **022** "Update the database
   rules" button; **023** AI setup.
-- ⬜ **040** move to churchandtrellis.com (the website, the robot and the Android app's address; the console clicks are the owner's);
+- ⬜ **040** the app now lives at **app.churchandtrellis.com** (26 Nov 2026); still to do: a new Android build (its address changed), the presentation's QR codes and the website's own address once the root domain opens the public page; `docs/NEW-ADDRESS.md`
+- ⬜ Send Church & Trellis's sign-in emails from **noreply@churchandtrellis.com** instead of noreply@church-hub-7ec02.firebaseapp.com (decided 26 Nov 2026, for later): in Firebase, Authentication → Templates → set a custom sender domain (and the DNS records Firebase gives, added in Cloudflare); also add a DMARC record for churchandtrellis.com. Claude to write the owner's guide when it is time.
   **041** the Android app for any church.
-- ⬜ **The office** (060 office project, 062 register a church, 063 office robot, 064 the owner's office page, 067 payments in the robot):
+- ⬜ **The office** (062 register a church, 063 office robot – licences, 067 payments in the robot; 064 the owner's office page is built, 0.125.5):
   the short customer list – each church's name, country and the Google account that set it up, nothing about its people.
+  Built (0.125.3): the office's rules and their tests (060) and the robot's dashboard counts (063, first part). Still to do:
+  - ⬜ Owner: finish `docs/OFFICE-SETUP.md` – the project, database, Google sign-in and `js/office-config.js` are done (0.125.4); still to do:
+    publish `office/firestore.rules` (step 6), add yourself to `owners` (7), the robot's key as GitHub secret `OFFICE_KEY` (8), restrict the web key (9), run the robot once (10).
+  - ⬜ Architect (Fable): read `office/firestore.rules` before the first real church registers (MODELS.md).
+  - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
+    signed in as the account that registered the church; only that account sends (decided 30 Nov 2026: other Administrators of the church do not; revisit if the registering person leaves).
+  - ⬜ 063, rest: check registrations against the public card (needs 011) and issue trial and grant licences (needs 061); then run every 15 minutes.
+- ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
+  Owner, after merging 0.125.5: open `app.churchandtrellis.com/office.html`, sign in with the Church & Trellis Google account and check the page (it is nearly empty until churches report, task 062). "Give a free year" only records the grant; licences come with 061 and 063 (rest).
 - ⬜ **050** – guides, brochure, a short terms page and this phase brought up to date once the helper works.
 - ⬜ Countries we don't serve: no setup from countries where a church member list could put people in danger (for example
   China, North Korea, Iran, Eritrea, Afghanistan). Explain kindly why, rather than a bare refusal. Church & Trellis is not
@@ -245,6 +553,8 @@ locked or deleted for being late. Still to do:
   Claude sets `PAY_URL` in `js/coffee.js` and `PAY` in `site/index.html` to https://churchandtrellis.com/pay (one line each).
 - ⬜ Match PayFast payments to churches' references (custom_str1; the office robot, task 063/067) – today the return from PayFast is
   taken on trust. Later, PayFast's payment notifications (ITN) to the doorway could confirm each payment.
+- ⬜ Pray for the nations (built, 0.121.0): ask Operation World (info@operationworld.org) whether the web widget may be shown inside an app, whether it is free for a paid product, and whether it shows the daily country.
+- ⬜ Bible reading (M'Cheyne's plan built, 0.126.0): keep each person's ticks with their other devices (handover `docs/architecture/handover/reading-sync-opus.md`, Opus); other reading options alongside M'Cheyne's, with a plan chooser (asked again 2 Dec 2026); optional sharing of progress with a group; letting people apply to join a group such as the church's prayer group, where local prayers are posted.
 - ⬜ Share prayer cards between churches through the office, so the prayer circle works outside the demo.
   The weekly card, the monthly reminder and the on/off switch are built (0.95.0); the office still has to collect each church's
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
@@ -264,6 +574,32 @@ and the brief to paste into a Fable session are in `docs/architecture/COHESION-P
 - ⬜ **Implementer (Opus):** move the app onto the design system one page at a time, tests green after each pull request.
 - ⬜ Rebuild only the parts the review finds genuinely tangled (perhaps `js/store.js` or `js/app.js`).
 
+## Gaps against other church management systems ⬜ – for future development
+**Noted 2 Dec 2026** from an AI comparison (Grok) with leading systems, leaving out attendance/check-in and giving. Its claims
+about those systems have not been checked. Listed from most to least significant for most churches. Items already planned
+elsewhere in this file are named by phase rather than repeated.
+
+1. **Service and worship planning**: now planned in full in Phase 3, "Service and worship planning – being the best"
+   (noted 2 Dec 2026).
+2. **Communications** (bulk email, SMS and push are in Phase 5): newsletters, advanced segmentation, integrations such as Mailchimp.
+3. **Events, calendar and bookings** (extends Events – the rest, Phase 5): ticketing and online payment for events; several
+   calendar views; fuller iCal / Google Calendar links; room and resource booking with clash detection and approval.
+4. **Groups** (find a group, meeting details, map and membership to-do are in Phase 4): richer tools for leaders; group chat (Phase 5).
+5. **People and follow-up** (smart lists, follow-ups, forms and background checks are in Phase 2): flexible custom fields;
+   newcomer and other pathways; a forms builder; engagement tracking; fuller multi-campus support.
+6. **Members' experience**: sermons and media; richer events; more of a "one app for everything" feel (see One app, one feel).
+7. **Reporting and integrations**: a custom report builder; a public API and more third-party integrations.
+8. **Maturity**: finish offline saving and translations; better edge-case handling and operational tools; support for churches
+   and a user community.
+
+## Offline help ⬜ – later
+**Noted 29 Nov 2026.** Help that works with no internet: downloaded once, then kept up to date with small updates, so people never download a large amount of data at one time. Fits the data-saving promise and the offline work in the first section.
+- ⬜ A built-in starter copy of the help ships inside the app, so help works from day one; stored on the phone and opened instantly offline.
+- ⬜ Each help article has a version number. The app checks a small "what's changed" list now and then and downloads only the articles that changed, never the whole set again. Check at most about once a week, preferably on Wi-Fi (a setting to allow mobile data).
+- ⬜ Plain text with a few compressed images. No videos bundled; link to them and mark them "needs internet". A linked page that needs internet shows the friendly "You're offline" message with Retry, not a raw browser error.
+- ⬜ Decide where the help text lives (`docs/help/` as the source, built into small files for the app), how often to check by default, and whether help can be searched offline.
+
 ## Working method
 One phase per fresh chat in the Claude Project "Church & Trellis", with the repository attached (Jules and Antigravity work here too – see AGENTS.md).
 Update this file at the end of each session: finished work moves to `docs/CHANGELOG.md`.
+- **Undo and Version history, next steps** (0.119.0): add the Version history button to the household page, Care and Midweek Groups, services and Leadership (only a person's page has it); perhaps a church-wide "Recent changes" page for Administrators. Extra languages for the new lines come with the release translation (`docs/RELEASE.md`).

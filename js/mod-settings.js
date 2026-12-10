@@ -15,7 +15,6 @@
   }
 
   var DAYS = [TX('Sunday'), TX('Monday'), TX('Tuesday'), TX('Wednesday'), TX('Thursday'), TX('Friday'), TX('Saturday')];
-  function slotText(x) { return T(DAYS[x.day || 0]) + ' ' + x.label + (x.venue ? ' · ' + x.venue : ''); }
   /** The church's regular services: times and campuses/venues. Volunteers say which ones they serve at. */
   function renderSlots() {
     var sl = Serving.slots(S.settings()), used = {};
@@ -44,7 +43,7 @@
     };
     var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && p.appRole !== 'admin' && p.appRole !== 'rosters' && extra.indexOf(p.id) < 0; });
     return '<section class="panel" id="st-rteam"><h2>' + T('Who hears about roster replies') + '</h2>' +
-      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + '</p>' +
+      '<p class="hint" style="margin-top:0">' + T('When someone is put on the roster, they get a message in Messages. When they say they can’t make it, these people get a message. Administrators and Roster coordinators always do; add others, such as the church secretary.') + ' ' + T('Those you add can also set service dates (Rosters → Service dates).') + '</p>' +
       '<div class="list">' + always.map(function (p) { return row(p, ''); }).join('') + extra.map(function (id) { return row(S.get('people', id), id); }).join('') + '</div>' +
       (finder ? '<div style="margin-top:10px">' + finder('st-rteam', pick, 'settings:rtadd', {}, null, T('Add someone: type part of their name')) + '</div>' : '') + '</section>';
   }
@@ -56,41 +55,18 @@
       '<span class="muted small">' + T('Names and jobs only, under each of their turns on Me → Serving – like the printed roster. No contact details.') + '</span></span></label></section>';
   }
 
-  var allSvcs = false;   // show every upcoming service, not just the next few
-  /** Services that need a roster: the upcoming ones (remove any you won't hold), regular ones for some weeks, and special ones. */
-  function renderServices(st, svcs) {
-    var sl = Serving.slots(st), shown = allSvcs ? svcs : svcs.slice(0, 8), year = +H.today().slice(0, 4);
-    var specials = Serving.specials(year), groups = [];
-    specials.forEach(function (x) { if (groups.indexOf(x.when) < 0) groups.push(x.when); });
-    return '<section class="panel"><h2>' + T('Services that need a roster') + '</h2>' +
-      (svcs.length ? '<div class="list">' + shown.map(function (s) {
-        var th = Serving.themeOfService(s, st);
-        return '<div class="item svc-tint" style="--svc-ink:' + th.ink + ';--svc-line:' + th.line + ';--svc-soft:' + th.soft + '"><span class="grow"><b>' + esc(H.fmt(s.date, true)) + (s.special ? ' <span class="tag">' + T('Special') + '</span>' : '') + '</b><small>' + esc(s.time + ' · ' + s.name + (s.venue && s.name.indexOf(s.venue) < 0 ? ' · ' + s.venue : '')) + '</small></span>' +
-          '<button class="icon-btn ghost" data-act="settings:delsvc" data-id="' + s.id + '" aria-label="' + esc(T('Remove the service on {date}', { date: H.fmt(s.date, true) })) + '" title="' + esc(T('Remove this service (and its roster)')) + '">' + H.icon(H.ICON.trash, 18) + '</button></div>';
-      }).join('') + '</div>' + (svcs.length > 8 ? '<p class="hint"><button class="link" data-act="settings:allsvc">' + (allSvcs ? T('Show fewer') : T('Show all {n}', { n: svcs.length })) + '</button></p>' : '') : '<p class="muted">' + T('None planned.') + '</p>') +
-      (svcs.some(function (s) { return !s.special; }) ? '<details class="sub"><summary>' + T('Stop holding a regular service…') + '</summary><p class="hint">' + T('Removes the upcoming ones (and their rosters) from a date. To stop adding it at all, remove it under “Church Services and venues”.') + '</p>' +
-        '<div class="two"><label class="field">' + T('Service') + '<select id="sv-stop">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field">' + T('From') + '<input type="date" id="sv-stop-from" value="' + H.today() + '"></label></div><button class="btn small" data-act="settings:stopsvc">' + T('Remove these services') + '</button></details>' : '') +
-      '<h3 style="margin:16px 0 6px">' + T('Every week') + '</h3><div class="two"><label class="field req">' + T('Service') + '<select id="sv-slot">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') + '</select><small>' + T('Add more times or venues under “Church Services and venues”.') + '</small></label>' +
-      '<label class="field">' + T('For the next') + '<select id="sv-n"><option value="4">' + T('4 weeks') + '</option><option value="8" selected>' + T('8 weeks') + '</option><option value="13">' + T('13 weeks') + '</option></select></label></div>' +
-      '<button class="btn small" data-act="settings:addsvc">' + T('Add these services') + '</button>' +
-      '<h3 style="margin:18px 0 6px">' + T('A special service') + '</h3><p class="hint" style="margin-top:0">' + T('E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.') + '</p>' +
-      '<label class="field req">' + T('Name') + '<input id="sp-name" list="sp-list" autocomplete="off" placeholder="' + esc(T('e.g. Good Friday')) + '"><datalist id="sp-list">' + specials.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc((x.date ? H.fmt(Serving.specialDate(x.name, H.today()), true) + ' · ' : '') + (x.used || x.when)) + '</option>'; }).join('') + '</datalist></label>' +
-      '<div class="two"><label class="field req">' + T('Date') + '<input type="date" id="sp-date" min="' + H.today() + '"></label><label class="field req">' + T('Time') + '<input type="time" id="sp-time" value="' + esc((sl[0] || {}).time || '09:00') + '"></label></div>' +
-      '<div class="two"><label class="field">' + T('Campus or venue') + '<input id="sp-venue" placeholder="' + esc(T('Leave empty for the church itself')) + '"></label>' +
-      '<label class="field">' + T('Teams like') + '<select id="sp-like">' + sl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(slotText(x)) + '</option>'; }).join('') +
-        Serving.specialSlots(st).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.label) + '</option>'; }).join('') + '</select><small>' + T('Its positions are the ones chosen for this service under Rosters → Services.') + '</small></label></div>' +
-      '<button class="btn small" data-act="settings:addspecial">' + H.icon(H.ICON.plus, 16) + T('Add special service') + '</button>' +
-      '<details class="sub"><summary>' + T('Ideas by kind of church') + '</summary><div class="hint">' + groups.map(function (g) {
-        return '<p style="margin:8px 0 2px"><b>' + esc(g) + '</b></p><p style="margin:0">' + specials.filter(function (x) { return x.when === g; }).map(function (x) { return esc(x.name) + (x.used ? ' <span class="muted">(' + esc(x.used) + ')</span>' : ''); }).join(' · ') + '</p>';
-      }).join('') + '</div></details></section>';
+  /** The dated services (adding, changing, cancelling) live under Rosters → Service dates; only a pointer stays here. */
+  function renderDatesPointer() {
+    if (!H.isOn('rosters')) return '';
+    return '<section class="panel" id="st-dates"><h2>' + T('Service dates') + '</h2><p class="hint" style="margin-top:0">' + T('Upcoming Sundays and special services are added, changed and cancelled under Rosters → Service dates.') + '</p>' +
+      '<a class="btn" href="#/rosters/dates">' + T('Open Service dates') + '</a></section>';
   }
   /** Settings is a set of pages, one per topic, with the list of topics (and a search) down the left – on phones a strip
    *  across the top. Each: [id, title, short description, group, icon, extra words the search finds it by]. */
   var GROUPS = [['church', TX('Church')], ['features', TX('Features')], ['access', TX('People and access')], ['comms', TX('Communication')]];
   var SECTIONS = [
     ['general', TX('General'), TX('Name and country'), 'church', 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6', 'church name country address province state county privacy law'],
-    ['colours', TX('Themes'), TX('The church’s colour and page pictures'), 'church', 'M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-.9-.7-1.2-.7-2 0-.8.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-5-4-9-9-9zM7.5 11h.01M10 7.5h.01M14 7.5h.01', 'themes theme colour colours color pictures page pictures watercolour line art plain brand logo cross buttons'],
+    ['colours', TX('Appearance'), TX('The church’s colour and page pictures'), 'church', 'M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-.9-.7-1.2-.7-2 0-.8.7-1.5 1.5-1.5H17a4 4 0 0 0 4-4c0-5-4-9-9-9zM7.5 11h.01M10 7.5h.01M14 7.5h.01', 'appearance themes theme colour colours color pictures page pictures watercolour line art plain brand logo cross buttons'],
     ['terminology', TX('Terminology (Church Words)'), TX('The words your church uses'), 'church', 'M4 7V5h16v2M9 19h6M12 5v14', 'words wording terms names music worship praise leader'],
     ['apps', TX('Apps'), TX('Switch parts of Church & Trellis on or off'), 'features', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'modules switch on off people rosters leave care groups messages privacy import translations ai gemini artificial intelligence ask photo handwriting sign-up sheet visitor cards'],
     ['services', TX('Church Services'), TX('Service times, venues and rosters'), 'features', 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', 'service services times venue campus roster special good friday christmas easter weekly'],
@@ -237,13 +213,54 @@
         '<div class="set-c"><select id="st-country">' + Countries.grouped().map(function (g) {
           return '<optgroup label="' + esc(g.continent) + '">' + g.countries.map(function (x) { return '<option value="' + x.code + '"' + (x.code === Countries.church(st).code ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>';
         }).join('') + '</select></div></div></div>' +
-      '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>';
+      '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
+  }
+  var hiding = false;
+  var pendingPlace = null;   // a spot OpenStreetMap accepted, waiting for the church to look at it on the map and confirm   // the "are you sure?" panel for keeping the location from other churches is open
+  /** General → Where your church is: the spot as latitude and longitude, checked with OpenStreetMap (js/church-place.js).
+   *  Every church gives one – many small rural churches have no street address – so other churches can pray knowing the place.
+   *  Keeping it from other churches is a deliberate choice for safety, with a reason and a review every 90 days; it is never the easy way out. */
+  function renderPlace(st) {
+    var P = ChurchPlace, loc = P.current(st), today = H.today(), co = Countries.church(st);
+    var cardHidden = window.Coffee && Coffee.isDiscreet(st.prayerCard || {}, co.code) && !!(st.prayerCard && st.prayerCard.discreet);
+    var say = loc ? T('Checked with OpenStreetMap: {place}.', { place: loc.place || co.name }) + ' <a href="' + esc(P.mapUrl(loc.lat, loc.lng)) + '" target="_blank" rel="noopener">' + T('See it on OpenStreetMap') + '</a>' : '';
+    var privacy = '';
+    if (loc) {
+      var why = loc.hidden ? '<small>' + esc(T('Other churches see only the wide region, not where you are. Kept since {date}: {reason}.', { date: loc.hiddenSince || '', reason: T(P.REASONS[loc.hiddenReason] || P.REASONS.safety) })) + '</small>' : '<small>' + T('Other churches praying for you can see roughly where you are (to about 1 km, never the exact numbers). Keep it hidden only if being found could put people at risk.') + '</small>';
+      privacy = '<div class="set-rows"><label class="set-row"><span class="set-l"><b>' + T('Keep our location from other churches') + '</b>' + why + '</span><span class="set-c sw"><input type="checkbox" role="switch" id="st-place-hide"' + (loc.hidden || hiding ? ' checked' : '') + ' aria-label="' + esc(T('Keep our location from other churches')) + '"></span></label></div>';
+      if (hiding && !loc.hidden) {
+        privacy += '<div class="note warn" id="st-place-ask"><b>' + T('Before you hide where you are') + '</b><p>' + T('Churches pray best when they know your place – the area, the distance, what life is like there. Please keep your location hidden only where being found could put people in danger.') + '</p><p>' + T('You will be asked again every 90 days whether it is still needed. Why does your church need this?') + '</p><div class="btns">' +
+          Object.keys(P.REASONS).map(function (k) { return '<button class="btn" data-act="settings:placehide" data-reason="' + k + '">' + T(P.REASONS[k]) + '</button>'; }).join('') +
+          '<button class="btn ghost" data-act="settings:placehidecancel">' + T('Cancel – keep sharing') + '</button></div></div>';
+      }
+      if (loc.hidden && P.reviewDue(st, today)) privacy += '<div class="note warn"><b>' + T('Is this still needed?') + '</b><p>' + T('It is 90 days since this was last looked at. Does your church still need to keep its location from other churches?') + '</p><div class="btns"><button class="btn" data-act="settings:placekeep">' + T('Yes, keep it hidden') + '</button><button class="btn primary" data-act="settings:placeshare">' + T('Share it again') + '</button></div></div>';
+      if (cardHidden && !loc.hidden) privacy += '<p class="hint">' + T('Your whole prayer card is kept hidden, so your location is not shown to other churches either.') + '</p>';
+    }
+    return '<section class="panel" id="set-place"><h2>' + T('Where your church is') + '</h2>' +
+      '<p class="hint" style="margin-top:0">' + T('Many churches – especially small rural ones – have no street address. Give the spot where your church meets as two numbers (latitude and longitude). Church & Trellis checks it with OpenStreetMap, so that other churches can pray for you knowing your place and your area.') + '</p>' +
+      '<div class="set-rows"><div class="set-row"><label class="set-l req" for="st-gps"><b>' + T('Latitude and longitude') + '</b><small>' + T('e.g. -29.4833, 30.2333') + '</small></label>' +
+        '<div class="set-c"><input id="st-gps" value="' + esc(loc ? Countries.gpsText(loc.lat, loc.lng) : '') + '" placeholder="' + esc(T('e.g. -29.4833, 30.2333')) + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div></div>' +
+      '<p class="hint" id="st-gps-say" role="status">' + say + '</p>' +
+      '<p class="hint">' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. In Google Maps, press and hold on the church (or the gate, or the tree where you meet) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does. A church with no building can use the place where people gather.')) + ' ' + T('How do I find these numbers?') + '</p>' +
+      (pendingPlace ? confirmPanel(pendingPlace) : '<button class="btn small" data-act="settings:saveplace">' + T('Check and save') + '</button>') + privacy + '</section>';
+  }
+  /** The window for the church to confirm the pin by eye (OpenStreetMap, shown in the app). Nothing is saved until it is confirmed. */
+  function confirmPanel(p) {
+    return '<div class="note" id="st-place-confirm"><b>' + T('Is this where your church is?') + '</b>' +
+      '<p class="hint">' + T('Look at the map. The pin should be on your church – or on the gate or the tree where you meet. If it is not, change the numbers.') + '</p>' +
+      '<iframe id="st-place-map" title="' + esc(T('Map of where your church is')) + '" src="' + esc(ChurchPlace.embedUrl(p.lat, p.lng)) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:260px;border:1px solid var(--line-2);border-radius:12px"></iframe>' +
+      '<p class="hint">' + T('Map: OpenStreetMap') + ' · <a href="' + esc(ChurchPlace.mapUrl(p.lat, p.lng)) + '" target="_blank" rel="noopener">' + T('Open it larger') + '</a></p>' +
+      '<div class="btns"><button class="btn primary" data-act="settings:placeconfirm">' + T('Yes, that’s our church – save it') + '</button>' +
+      '<button class="btn" data-act="settings:placeundo">' + T('No, change the numbers') + '</button></div></div>';
   }
   /** Apps: each part of Church & Trellis with a switch. Switching off hides it for everyone; nothing is deleted. */
   function renderApps(st) {
-    return '<section class="panel"><h2>' + T('Apps') + '</h2><p class="hint" style="margin-top:0">' + T('Switch off what you don’t use – its card disappears for everyone. Nothing is deleted.') + '</p><div class="set-rows">' + mods().map(function (m) {
-      return '<label class="set-row"><span class="set-l"><b>' + esc(T(m[1])) + '</b><small>' + esc(T(m[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-mod" value="' + m[0] + '"' + (H.isOn(m[0]) ? ' checked' : '') + ' aria-label="' + esc(T(m[1])) + '"></span></label>';
-    }).join('') + '</div><p class="hint">' + T('More apps (groups, check-in, messages, calendar) arrive in later phases.') + '</p></section>' + renderAi(st);
+    return '<section class="panel"><h2>' + T('Apps') + '</h2><p class="hint" style="margin-top:0">' + T('Switch off what you don’t use – its card disappears for everyone. Nothing is deleted.') + '</p>' + Access.MENU.map(function (band) {
+      var list = mods().filter(function (m) { return Access.MENU[Access.bandOf(m[0])[0]] === band; });
+      return !list.length ? '' : '<h3 class="band-head set-band">' + esc(T(band.name)) + '</h3><div class="set-rows">' + list.map(function (m) {
+        return '<label class="set-row"><span class="set-l"><b>' + esc(T(m[1])) + '</b><small>' + esc(T(m[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-mod" value="' + m[0] + '"' + (H.isOn(m[0]) ? ' checked' : '') + ' aria-label="' + esc(T(m[1])) + '"></span></label>';
+      }).join('') + '</div>';
+    }).join('') + '<p class="hint">' + T('More apps (groups, check-in, messages, calendar) arrive in later phases.') + '</p></section>' + renderAi(st);
   }
   /** Ask in your own words, with AI (Gemini through the church's Firebase project). In English, like other Administrator-only
    *  settings. Needs the one-time setup in docs/AI-SEARCH-SETUP.md (a reCAPTCHA key in js/firebase-config.js). */
@@ -253,6 +270,7 @@
     return '<section class="panel" id="set-ai"><h2>AI for “Ask in your own words”, Help answers and reading photos of names</h2>' +
       '<p class="hint" style="margin-top:0">People → Advanced search understands questions much better with AI: the question (and the list of search fields – never anyone’s records) goes to Google’s Gemini, which turns it into filters. Church & Trellis checks them and runs the search as usual. If the AI can’t be reached, Church & Trellis’s own rules are used.</p>' +
       '<p class="hint">The same switch lets staff take a photo of a paper sign-up sheet (Events → From a sheet) or of visitor cards (People → From a photo): Gemini reads the handwriting, and each name is checked before anyone is added. Without AI, names are typed or said instead.</p>' +
+      '<p class="hint">Librarians can also have it write short summaries of library books: only the book’s own details go to Gemini.</p>' +
       '<p class="hint">And it lets Help write an answer to a question about using Church & Trellis, from the church’s help pages: the question, a few help pages and the person’s kind of access go to Gemini – never anyone’s records. Without AI, Help shows the matching help pages.</p>' +
       '<div class="set-rows"><label class="set-row"><span class="set-l"><b>Use AI to understand questions</b><small>' +
         (!live ? 'Only when Church & Trellis is connected to the church’s Firebase project (not in the demo).' : ready ? 'Set up – switch on to use it.' : 'Not set up yet – follow the setup guide first (about 15 minutes).') +
@@ -270,8 +288,7 @@
     else if (a === 'apps') body = renderApps(st);
     else if (a === 'application') body = window.PeopleParts && PeopleParts.formSettings ? PeopleParts.formSettings() : '';
     else if (a === 'access') body = renderAccessPage(st, parts && MERGED[parts[0]]); else if (a === 'services') {
-      var svcs = S.list('services').filter(function (s) { return s.date >= H.today(); }).sort(Serving.byWhen);
-      body = renderSlots() + renderServices(st, svcs) + renderRosterTeam(st) + renderCrewView(st);
+      body = renderSlots() + renderDatesPointer() + renderRosterTeam(st) + renderCrewView(st);
     } else body = renderGeneral(st);
     return layout(a, body);
   }
@@ -305,11 +322,11 @@
     pick = { h: hsv.h, s: hsv.s, v: hsv.v };
     return '<section class="panel" id="st-theme" data-noauto><h2>' + T('Colours') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + (mine ? T('Your own colour for buttons, links, the turning cross and the menu. Only you see it, on this device.') : T('The church’s colour for buttons, links, the turning cross and the menu – everyone sees it.')) + '</p>' +
-      // The live sample: the menu with the logo, a button, a Save button, a link and the turning cross
+      // The live sample: the menu with the logo, a button, a sample button (not a real Save), a link and the turning cross
       '<div class="th-prev" id="th-prev" style="' + themeVars(shown) + '">' +
-        '<div class="th-pside"><span class="th-pmark">' + H.icon('M12 3v18M6 9h12', 18) + '</span><span class="th-pnav"></span><span class="th-pnav on"></span><span class="th-pnav"></span></div>' +
-        '<div class="th-pmain"><span class="th-pbtn">' + H.icon(H.ICON.plus, 16) + T('Add') + '</span><span class="th-psave">' + T('Save') + '</span>' +
-        '<span class="th-plink">Church & Trellis</span><span class="th-pcross">' + CROSS_SVG + '</span></div></div>' +
+        '<div class="th-pside"><span class="th-pmark">' + H.brandMark(18) + '</span><span class="th-pnav"></span><span class="th-pnav on"></span><span class="th-pnav"></span></div>' +
+        '<div class="th-pmain"><p class="th-phead">' + T('This is what it will look like') + '</p><div class="th-prow"><span class="th-pbtn">' + H.icon(H.ICON.plus, 16) + T('Add') + '</span><span class="th-psave">' + T('Sample') + '</span>' +
+        '<span class="th-plink">Church & Trellis</span><span class="th-pcross">' + CROSS_SVG + '</span></div></div></div>' +
       '<div class="th-sws" role="radiogroup" aria-label="' + esc(T('Colours')) + '">' + SWATCHES.map(function (c) {
         return '<button type="button" class="th-sw' + (c === hex ? ' on' : '') + '" data-c="' + c + '" style="--c:' + c + '" role="radio" aria-checked="' + (c === hex) + '" aria-label="' + c + '"></button>';
       }).join('') + '</div>' +
@@ -520,9 +537,9 @@
     var ticks = senior
       ? '<div class="table-wrap"><table class="simple"><thead><tr><th></th><th>' + T('Senior Pastor') + '</th><th>' + T('Assistant Pastors') + '</th></tr></thead><tbody>' +
         H.PASTOR_CAN.map(function (a) {
-          return '<tr><td>' + esc(T(a[1])) + '</td><td>' + box('st-sc', a, son, T('Senior Pastor')) + '</td><td>' + box('st-pc', a, on, T('Assistant Pastors')) + '</td></tr>';
+          return '<tr><td>' + esc(T(a[1])) + '</td><td>' + box('st-sc', a, son, T('Senior Pastor')) + '</td><td>' + (Access.SENIOR_ONLY.indexOf(a[0]) >= 0 ? '<span class="muted">–</span>' : box('st-pc', a, on, T('Assistant Pastors'))) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
-      : '<div class="pc-list">' + H.PASTOR_CAN.map(function (a) {
+      : '<div class="pc-list">' + H.PASTOR_CAN.filter(function (a) { return Access.SENIOR_ONLY.indexOf(a[0]) < 0; }).map(function (a) {
         return '<label class="check"><input type="checkbox" class="st-pc" value="' + a[0] + '"' + (on.indexOf(a[0]) >= 0 ? ' checked' : '') + dis + '><span>' + esc(T(a[1])) + '</span></label>';
       }).join('') + '</div>';
     return '<section class="panel" id="pastor-can"><h2>' + T('What Pastors can do') + '</h2>' +
@@ -530,7 +547,7 @@
       '<label class="field" style="max-width:420px">' + T('Senior Pastor') + '<select id="st-senior"' + dis + '><option value="">' + T('Nobody – all Pastors the same') + '</option>' +
         pastors.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === senior ? ' selected' : '') + '>' + esc(H.name(p)) + '</option>'; }).join('') + '</select>' +
         '<small>' + T('The Pastor who leads the church can have more than the others. The other Pastors are then called Assistant Pastors.') + '</small></label>' +
-      ticks +
+      ticks + '<p class="hint">' + T('Approving leave can be ticked for the Senior Pastor only: everyone’s leave is seen only by Administrators and the Senior Pastor.') + '</p>' +
       (admin ? '<div class="btns"><button class="btn small" data-autosave data-act="settings:pastorcan">' + T('Save') + '</button><button class="btn small ghost" data-act="settings:pastorall">' + T('Tick everything') + '</button></div>' +
         '<p class="hint">' + T('Pastors get the change the next time they open Church & Trellis.') + (Store.isLive() ? ' ' + T('If you have changed the database rules file, publish it again first (FIREBASE-SETUP step 7).') : '') + '</p>'
         : '<p class="hint">' + T('Only an Administrator can change this.') + '</p>') + '</section>';
@@ -611,7 +628,7 @@
     H.modal(html, T('Send email'));
   }
 
-  window.ThemePicker = { theme: renderTheme, look: renderLook };   // also drawn on Me → Themes, for each person's own choice
+  window.ThemePicker = { theme: renderTheme, look: renderLook };   // also drawn on Me → Appearance, for each person's own choice
 
   H.register({
     id: 'settings', name: 'Settings', desc: 'Church details, apps and access', icon: H.ICON.settings, tint: '#6B625A', roles: ['admin'], perm: 'settings.manage',
@@ -629,11 +646,6 @@
     after: function () {
       var on = document.querySelector('.set-link.on');   // phones: the topic strip shows the open topic
       if (on && window.matchMedia && matchMedia('(max-width: 860px)').matches && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-      var sn = document.getElementById('sp-name'), sd = document.getElementById('sp-date');
-      if (sn && sd) sn.addEventListener('input', function () {
-        var d = Serving.specialDate(sn.value.trim(), H.today()); if (d) sd.value = d;   // a suggestion fills in its date
-        var sp = Serving.findSpecial(sn.value, S.settings()), like = document.getElementById('sp-like'); if (sp && like) like.value = sp.id;   // and its positions (Good Friday → Good Friday)
-      });
       var ws = document.getElementById('wd-set');
       if (ws) ws.addEventListener('change', function () {   // fill in the set's words, to save or change
         var w = Wording.words({ wording: { set: ws.value } });
@@ -657,6 +669,13 @@
       if (wm) wm.addEventListener('change', function () {   // Worship / Music / Praise: fill in the three words
         var m = Wording.MUSIC[wm.value]; if (!m) return;
         Object.keys(m).forEach(function (k) { var a = document.querySelector('.wd-1[data-k="' + k + '"]'), b = document.querySelector('.wd-2[data-k="' + k + '"]'); if (a) a.value = m[k][0]; if (b) b.value = m[k][1]; });
+      });
+      var plHide = document.getElementById('st-place-hide');
+      if (plHide) plHide.addEventListener('change', function () {   // off is one tap; on asks for a reason first (a deliberate choice, not a default)
+        var cur = ChurchPlace.current(S.settings());
+        if (!cur) return;
+        if (cur.hidden && !plHide.checked) { S.setSettings({ location: ChurchPlace.unhide(S.settings()) }, 'Location: shared with other churches again'); hiding = false; H.render(); H.toast(T('Saved')); }
+        else { hiding = plHide.checked; H.render(); }
       });
       var aiOn = document.getElementById('st-ai'), aiModel = document.getElementById('st-ai-model');
       var saveAi = function () {
@@ -797,14 +816,14 @@
       look: function (el) {
         var d = el && el.dataset && el.dataset.v, v = d === 'plain' || d === 'line' ? d : 'watercolour';
         if ((window.Banners ? Banners.look(S.settings()) : 'watercolour') === v) { H.toast(T('Saved')); return; }
-        S.setSettings({ look: v }, 'Themes: page pictures – ' + (v === 'plain' ? 'plain (the original look)' : v === 'line' ? 'warm line art' : 'soft watercolour'));
+        S.setSettings({ look: v }, 'Appearance: page pictures – ' + (v === 'plain' ? 'plain (the original look)' : v === 'line' ? 'warm line art' : 'soft watercolour'));
         H.render(); H.toast(T('Saved'));
       },
       theme: function () {
         var hex = (document.getElementById('th-hex').textContent || '').trim().toUpperCase(); if (!/^#[0-9A-F]{6}$/.test(hex)) return;
         var cur = S.settings().theme || {};
         if (cur.id === 'custom' && String(cur.color).toUpperCase() === hex) { H.toast(T('Saved')); return; }
-        S.setSettings({ theme: { id: 'custom', color: hex } }, 'Themes: the church’s colour is now ' + hex);
+        S.setSettings({ theme: { id: 'custom', color: hex } }, 'Appearance: the church’s colour is now ' + hex);
         H.applyTheme(H.themeFor(S.settings())); H.render(); H.toast(T('Saved'));
       },
       name: function () {
@@ -815,6 +834,47 @@
         if (say.length) S.setSettings({ churchName: n, country: c }, say.join('; '));
         H.render(); H.toast(T('Saved'));
       },
+      saveplace: function () {
+        var st = S.settings(), box = document.getElementById('st-gps'), sayEl = document.getElementById('st-gps-say'), co = Countries.church(st);
+        var oops = function (m) { sayEl.textContent = m; sayEl.classList.add('bad'); H.toast(m, true); };
+        sayEl.classList.remove('bad');
+        var gt = (box.value || '').replace(/\s+/g, ' ').trim(), gp = Countries.parseGps(gt);
+        if (gp.error === 'empty') { oops(T('Please give the latitude and longitude of your church.')); return; }
+        if (gp.error) {
+          oops(T(gp.error === 'minutes' ? 'Please use decimal numbers, like -29.4833, 30.2333 – not degrees and minutes. In Google Maps, press and hold the spot and tap the numbers to copy them.' :
+            gp.error === 'range' ? 'Latitude (the first number) can only be between -90 and 90, and longitude (the second) between -180 and 180.' :
+            gp.error === 'swapped' ? 'The two numbers look the wrong way round: latitude (north or south) comes first, then longitude (east or west).' :
+            'Please type the latitude and longitude as two numbers, like -29.4833, 30.2333.')); return;
+        }
+        var chk = Countries.gpsCheck(gp.lat, gp.lng, co.code);
+        if (chk && chk.kind === 'flip') { oops(T('That spot isn’t in {country}. Did you mean {fix}? South of the equator and west of Greenwich the number has a minus sign.', { country: co.name, fix: Countries.gpsText(chk.lat, chk.lng) })); return; }
+        sayEl.textContent = T('Checking with OpenStreetMap…');
+        ChurchPlace.check(gp.lat, gp.lng, co.code, function (u) { return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }).then(function (res) {
+          if (!res.ok) {
+            oops(res.kind === 'offline' ? T('Church & Trellis could not reach OpenStreetMap just now, so the spot could not be checked. Please try again when you have a signal.') :
+              res.kind === 'country' ? T('OpenStreetMap places that spot in {found}, but your church’s country above is {country}. Check the numbers and their minus signs, or change the country and save it first.', { found: res.found, country: co.name }) :
+              res.kind === 'sea' ? T('OpenStreetMap does not place that spot on land. Please check the numbers and their minus signs (south and west are negative).') :
+              T('OpenStreetMap gave an answer that could not be used. Please try again.'));
+            return;
+          }
+          pendingPlace = { lat: gp.lat, lng: gp.lng, place: res.place };   // not saved yet: the church confirms the pin on the map first
+          H.render(); H.toast(T('Look at the map and confirm it'));
+        });
+      },
+      placehide: function (b) {
+        var l = ChurchPlace.hide(S.settings(), b && b.dataset && b.dataset.reason, H.today()); if (!l) return;
+        S.setSettings({ location: l }, 'Location: kept from other churches (' + l.hiddenReason + ')'); hiding = false; H.render(); H.toast(T('Saved'));
+      },
+      placeconfirm: function () {
+        if (!pendingPlace) return;
+        var p = pendingPlace; pendingPlace = null;
+        S.setSettings({ location: ChurchPlace.save(S.settings(), p, H.today()) }, 'Church location set (' + p.place + ')');
+        H.render(); H.toast(T('Saved'));
+      },
+      placeundo: function () { pendingPlace = null; H.render(); },
+      placehidecancel: function () { hiding = false; H.render(); },
+      placekeep: function () { S.setSettings({ location: ChurchPlace.reviewed(S.settings(), H.today()) }, 'Location: still kept from other churches'); H.render(); H.toast(T('Saved')); },
+      placeshare: function () { S.setSettings({ location: ChurchPlace.unhide(S.settings()) }, 'Location: shared with other churches again'); H.render(); H.toast(T('Saved')); },
       savewords: function () {
         var set = document.getElementById('wd-set').value, base = Wording.words({ wording: { set: set } }), custom = {}, renamed = [];
         document.querySelectorAll('.wd-1').forEach(function (i) {
@@ -839,42 +899,6 @@
         S.setSettings({ serviceSlots: sl.filter(function (y) { return y.id !== x.id; }) }, 'Removed the regular service ' + x.label + (x.venue ? ' at ' + x.venue : '') + ' (rosters already made stay)');
         H.render(); H.toast(T('Removed'));
       },
-      addsvc: function () {
-        var x = Serving.slots(S.settings()).filter(function (y) { return y.id === document.getElementById('sv-slot').value; })[0]; if (!x) return;
-        var day = x.day || 0, time = x.time, name = x.label + (x.venue ? ' · ' + x.venue : '') + ' service', n = +document.getElementById('sv-n').value;
-        var d = LeaveCore.parse(H.today()); while (d.getDay() !== day) d = LeaveCore.addDays(d, 1);
-        var added = 0;
-        for (var i = 0; i < n; i++) {
-          var iso = LeaveCore.iso(LeaveCore.addDays(d, i * 7));
-          if (!S.find('services', function (s) { return s.date === iso && Serving.slotOf(s) === x.id; }).length) { S.put('services', { date: iso, time: time, name: name, slot: x.id, venue: x.venue || '' }); added++; }
-        }
-        S.audit('Added ' + added + ' services', 'services'); H.render(); H.toast(TN('{n} service added', '{n} services added', added));
-      },
-      allsvc: function () { allSvcs = !allSvcs; H.render(); },
-      stopsvc: function (el) {
-        var id = document.getElementById('sv-stop').value, from = document.getElementById('sv-stop-from').value || H.today();
-        var gone = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; });
-        if (!gone.length) { H.toast(T('There are none of those from that date'), true); return; }
-        H.modal(H.dialogHead(TN('Remove {n} service?', 'Remove {n} services?', gone.length), T('{service} from {date}', { service: Serving.slotLabel(id, S.settings()), date: H.fmt(from, true) })) +
-          '<div class="dlg-body"><p>' + T('Their rosters go too, and the people on them are no longer expected. This can’t be undone.') + '</p></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="settings:stopsvcgo" data-id="' + esc(id) + '" data-from="' + esc(from) + '">' + TN('Remove {n} service', 'Remove {n} services', gone.length) + '</button></div>', T('Remove services'));
-      },
-      stopsvcgo: function (el) {
-        var id = el.dataset.id, from = el.dataset.from;
-        var gone = S.find('services', function (s) { return !s.special && Serving.slotOf(s) === id && s.date >= from; });
-        H.closeModal();
-        gone.forEach(function (sv) { S.find('assignments', function (x) { return x.serviceId === sv.id; }).forEach(function (x) { S.remove('assignments', x.id); }); S.remove('services', sv.id); });
-        S.audit('Stopped ' + Serving.slotLabel(id, S.settings()) + ' services from ' + from + ': removed ' + gone.length + ' (with their rosters)', 'services');
-        H.render(); H.toast(TN('{n} service removed', '{n} services removed', gone.length));
-      },
-      addspecial: function () {
-        var g = function (id) { return document.getElementById(id).value.trim(); }, name = g('sp-name'), date = g('sp-date'), time = g('sp-time'), venue = g('sp-venue'), like = g('sp-like');
-        if (!name || !date || !time) { H.toast(T('Give the service a name, a date and a time'), true); return; }
-        if (date < H.today()) { H.toast(T('Choose a date from today on'), true); return; }
-        if (S.find('services', function (s) { return s.date === date && s.time === time && (s.venue || '') === venue; }).length) { H.toast(T('There is already a service then'), true); return; }
-        S.put('services', { date: date, time: time, name: name, slot: like, venue: venue, special: true }, 'Added a special service: ' + name + ' on ' + date);
-        H.render(); H.toast(T('{name} added – make its roster under Rosters', { name: name }));
-      },
       crewview: function (el) { S.setSettings({ crewView: !!el.checked }, 'Volunteers see who else is serving at their services: ' + (el.checked ? 'on' : 'off')); H.toast(T('Saved')); },
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
@@ -883,8 +907,7 @@
       rtout: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).filter(function (x) { return x !== el.dataset.id; });
         S.setRosterExtra(ids, (p ? H.name(p) : 'Someone') + ' no longer hears about roster replies'); H.render();
-      },
-      delsvc: function (el) { if (!H.confirmBtn(el, '✕?')) return; S.find('assignments', function (x) { return x.serviceId === el.dataset.id; }).forEach(function (x) { S.remove('assignments', x.id); }); S.remove('services', el.dataset.id, 'Removed a service'); H.render(); }
+      }
     }
   });
 })();

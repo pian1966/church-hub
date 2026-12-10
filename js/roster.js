@@ -22,7 +22,8 @@
  *   services:     [{ id, date, time, name, slot }]                 slot = the regular service (time + venue); missing = time
  *   specialSlots: ['good-friday', …]                               slots that are special services: only positions naming them run there
  *   noCommunion:  [serviceId, …]                                    services without Holy Communion: positions with communion: true don't run
- *   assignments:  [{ id, serviceId, positionId, personId, status, source }]  status: pending | accepted | declined
+ *   assignments:  [{ id, serviceId, positionId, personId, status, source, state, teamId, periodId }]  status: pending | accepted | declined;
+ *                                                                  state: draft (hidden from volunteers) | published; none = published
  *   groups:       [{ id, name, kind: 'together'|'apart', strength: 'must'|'prefer', memberIds: [] }]
  *   away:         [{ personId, from, to, reason }]                 blockouts + approved leave
  */
@@ -67,6 +68,20 @@ var RosterCore = (function () {
   }
 
   /**
+   * One skill for each person and role. There is only ever one now (its id is person_role), but an older church may hold two with
+   * random ids: the first counts, and the person is a trainee if any of them says so.
+   */
+  function oneEach(skills) {
+    var at = {}, out = [];
+    (skills || []).forEach(function (k) {
+      var key = k.personId + '|' + k.positionId, i = at[key];
+      if (i === undefined) { at[key] = out.length; out.push(k); }
+      else if (k.trainee === true && out[i].trainee !== true) out[i] = Object.assign({}, out[i], { trainee: true });
+    });
+    return out;
+  }
+
+  /**
    * Suggest people for every open slot in the given services.
    * Returns { assignments: [new assignment objects], gaps: [{serviceId, positionId, missing, why}], notes: [] }.
    * Existing assignments (any status) are respected; declined people are not asked again for that service.
@@ -77,11 +92,12 @@ var RosterCore = (function () {
     var services = (data.services || []).filter(function (s) { return serviceIds.indexOf(s.id) >= 0; })
       .sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
     var all = (data.assignments || []).slice();          // existing + what we add as we go
+    var skills = oneEach(data.skills);                    // one record for each person and role; skills.trainee marks someone still learning that role
     var added = [], gaps = [], seq = 0;
 
     function serviceOf(id) { return (data.services || []).filter(function (s) { return s.id === id; })[0]; }
     function live(a) { return a.status !== 'declined'; }
-    function filled(serviceId, positionId) { return all.filter(function (a) { return a.serviceId === serviceId && a.positionId === positionId && live(a); }).length; }
+    function filled(serviceId, positionId) { return all.filter(function (a) { return a.serviceId === serviceId && a.positionId === positionId && live(a) && !a.trainee; }).length; }   // a trainee never fills a place
     function servingAt(serviceId, personId) { return all.some(function (a) { return a.serviceId === serviceId && a.personId === personId && live(a); }); }
     function declined(serviceId, personId) { return all.some(function (a) { return a.serviceId === serviceId && a.personId === personId && a.status === 'declined'; }); }
     function lastServed(personId, beforeDate) {
@@ -99,7 +115,7 @@ var RosterCore = (function () {
         var d = daysBetween(s.date, date); return d > -days && d < days;
       }).length;
     }
-    function skillFor(personId, positionId) { return (data.skills || []).filter(function (k) { return k.personId === personId && k.positionId === positionId; })[0]; }
+    function skillFor(personId, positionId) { return skills.filter(function (k) { return k.personId === personId && k.positionId === positionId; })[0]; }
 
     /** Can this person take this position at this service? '' = yes, otherwise why not. */
     function blocker(svc, personId, positionId) {
@@ -156,10 +172,11 @@ var RosterCore = (function () {
       return { ok: true, plan: plan };
     }
 
-    function add(svc, personId, positionId, reason) {
-      var emergency = opts.emergency && skillFor(personId, positionId).frequency === 'emergency';
+    function add(svc, personId, positionId, reason, trainee) {
+      var emergency = !trainee && opts.emergency && skillFor(personId, positionId).frequency === 'emergency';
       var a = { id: 'auto-' + svc.id + '-' + (++seq), serviceId: svc.id, positionId: positionId, personId: personId, status: 'pending',
         source: emergency ? 'emergency' : 'auto', reason: emergency ? T('Emergency volunteer') : reason };
+      if (trainee) a.trainee = true;
       all.push(a); added.push(a);
     }
 
@@ -168,7 +185,7 @@ var RosterCore = (function () {
         if (!runsAt(pos, svc, data.specialSlots, data.noCommunion)) return;   // e.g. Creche Duty only at the 8:00 service
         var guard = 0;
         while (filled(svc.id, pos.id) < neededFor(pos, svc) && guard++ < 50) {
-          var cands = (data.skills || []).filter(function (k) { return k.positionId === pos.id; })
+          var cands = skills.filter(function (k) { return k.positionId === pos.id && k.trainee !== true; })   // a trainee never fills a needed place
             .map(function (k) { return k.personId; })
             .filter(function (pid) { return !blocker(svc, pid, pos.id); })
             .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); });
@@ -189,8 +206,8 @@ var RosterCore = (function () {
             done = true;
           }
           if (!done) {
-            var why = (data.skills || []).filter(function (k) { return k.positionId === pos.id; }).map(function (k) {
-              var b = blocker(svc, k.personId, pos.id);
+            var why = skills.filter(function (k) { return k.positionId === pos.id; }).map(function (k) {
+              var b = k.trainee === true ? T('still learning, so can’t fill a place alone') : blocker(svc, k.personId, pos.id);
               return fullName(people[k.personId]) + ': ' + (b || T('their “must serve together” group can’t all serve'));
             });
             gaps.push({ serviceId: svc.id, positionId: pos.id, missing: neededFor(pos, svc) - filled(svc.id, pos.id), why: why });
@@ -199,12 +216,74 @@ var RosterCore = (function () {
         }
       });
     });
+
+    /* Second pass, only once every needed place has had its chance with fully trained people: someone still learning may be an extra beside an
+       experienced person at the same service and role (already there, or placed above) – never alone, and never counted towards the number needed. */
+    services.forEach(function (svc) {
+      positions.forEach(function (pos) {
+        if (!runsAt(pos, svc, data.specialSlots, data.noCommunion)) return;
+        var guide = all.filter(function (a) { return a.serviceId === svc.id && a.positionId === pos.id && live(a) && !a.trainee; })[0];
+        if (!guide) return;
+        if (all.some(function (a) { return a.serviceId === svc.id && a.positionId === pos.id && live(a) && a.trainee; })) return;   // one learner beside them is enough
+        var learners = skills.filter(function (k) { return k.positionId === pos.id && k.trainee === true; }).map(function (k) { return k.personId; })
+          .filter(function (pid) {
+            if (blocker(svc, pid, pos.id)) return false;
+            return groupsOf(data, pid, 'together').every(function (g) { return g.memberIds.every(function (m) { return m === pid || servingAt(svc.id, m); }); });   // never split from a "together" group
+          })
+          .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); });
+        if (learners.length) add(svc, learners[0], pos.id, T('Learning: an extra beside {name}', { name: fullName(people[guide.personId]) }), true);
+      });
+    });
     return { assignments: added, gaps: gaps };
 
     function reasonFor(svc, pid) {
       var last = lastServed(pid, svc.date);
       return last ? T('Fair turn: last served {n} week(s) before', { n: Math.round(daysBetween(last, svc.date) / 7) }) : T('Fair turn: hasn’t served yet');
     }
+  }
+
+  /** Staff roles (access.js STAFF_ROLES): their names are never flagged as overcommitted. */
+  var STAFF_APP_ROLES = ['admin', 'pastor', 'rosters', 'kids'];
+
+  /**
+   * People who may be overcommitted, counted over every assignment given (suggestions included), so an auto-fill
+   * shows who it would overload before anyone is asked. Two things count: rostered for two jobs at the same service,
+   * or at the same job again sooner than the frequency they asked for (weekly 7 days, fortnightly 14, monthly 28,
+   * quarterly 84). Staff are never flagged. Returns { personId: [plain-English reasons] }; everyone else is left out.
+   */
+  function overcommitted(data) {
+    var people = byId(data.people), svc = byId(data.services), pos = byId(data.positions), skillOf = {}, out = {};
+    (data.skills || []).forEach(function (k) { skillOf[k.personId + '|' + k.positionId] = k; });
+    function add(pid, why) { out[pid] = out[pid] || []; if (out[pid].indexOf(why) < 0) out[pid].push(why); }
+    function isStaff(pid) { var p = people[pid]; return !!p && STAFF_APP_ROLES.indexOf(p.appRole) >= 0; }
+    var live = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && a.personId && svc[a.serviceId] && !isStaff(a.personId); });
+    // two jobs at one service
+    var jobsAt = {};
+    live.forEach(function (a) {
+      var key = a.personId + '|' + a.serviceId;
+      jobsAt[key] = jobsAt[key] || { pid: a.personId, jobs: [] };
+      if (jobsAt[key].jobs.indexOf(a.positionId) < 0) jobsAt[key].jobs.push(a.positionId);
+    });
+    Object.keys(jobsAt).forEach(function (key) { if (jobsAt[key].jobs.length > 1) add(jobsAt[key].pid, T('Rostered for two jobs at the same service')); });
+    // the same job again sooner than they asked for
+    var turnsAt = {};
+    live.forEach(function (a) {
+      var k = skillOf[a.personId + '|' + a.positionId];
+      if (!k || k.frequency === 'break') return;
+      var key = a.personId + '|' + a.positionId;
+      (turnsAt[key] = turnsAt[key] || []).push({ pid: a.personId, pos: a.positionId, date: svc[a.serviceId].date, freq: k.frequency });
+    });
+    Object.keys(turnsAt).forEach(function (key) {
+      var list = turnsAt[key].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+      for (var i = 1; i < list.length; i++) {
+        var gap = FREQ_DAYS[list[i].freq] || 14, days = daysBetween(list[i - 1].date, list[i].date);
+        if (days < gap) {
+          add(list[i].pid, T('Only {n} days after their last turn at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }));
+          break;
+        }
+      }
+    });
+    return out;
   }
 
   /** Checks an existing roster for problems people should know about. */
@@ -288,14 +367,17 @@ var RosterCore = (function () {
    * A position is printed only where someone is on it: positions that service doesn't have (Creche at 5pm, communion roles
    * without communion) and positions nobody is on are left out completely – unless opts.gaps, which keeps the positions
    * that service needs even when they are still empty, to fill in by hand. People who said no are not printed.
-   * opts: { from, to, sheets: [keys from printChoices], gaps, name: function (person) }.
+   * A draft is left out, as if the turn weren't there (a printed draft would be a published one) – unless opts.drafts: then every
+   * sheet says draft: true, and each draft name says so in words, which a black-and-white printer keeps.
+   * opts: { from, to, sheets: [keys from printChoices], gaps, drafts, name: function (person) }.
    * A service marked cancelled (isCancelled) is a column too – held: false, cancelled: true, reason – and its people are not printed.
-   * Returns [{ key, columns: [{ date, service, held, cancelled, reason }], teams: [{ teamId, name, rows: [{ position, cells: [{ names: [], na, off }] }] }] }];
+   * Returns [{ key, draft, columns: [{ date, service, held, cancelled, reason }], teams: [{ teamId, name, rows: [{ position, cells: [{ names: [], na, off }] }] }] }];
    * na = the position isn't needed at that service; off = the service isn't held that day. Sheets with nothing on them are left out.
    */
   function printSheets(data, opts) {
     opts = opts || {};
     var people = byId(data.people), teamsById = byId(data.teams), nm = opts.name || fullName, want = opts.sheets;
+    var turns = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && (opts.drafts === true || !isDraft(a)); });
     var every = (data.services || []).slice().sort(byWhen);
     var keys = printChoices(data, opts.from, opts.to).map(function (c) { return c.key; }).filter(function (k) { return !want || want.indexOf(k) >= 0; });
     return keys.map(function (key) {
@@ -318,12 +400,14 @@ var RosterCore = (function () {
         var any = false, needed = false;
         var cells = cols.map(function (c) {
           if (!c.held) {   // not held: a Sunday with no service, or a service that was cancelled (its people stay on the roster, so the row stays)
-            if (c.cancelled && (data.assignments || []).some(function (a) { return a.serviceId === c.service.id && a.positionId === pos.id && a.status !== 'declined'; })) any = true;
+            if (c.cancelled && turns.some(function (a) { return a.serviceId === c.service.id && a.positionId === pos.id; })) any = true;
             return { names: [], na: false, off: true };
           }
           var s = c.service;
-          var names = (data.assignments || []).filter(function (a) { return a.serviceId === s.id && a.positionId === pos.id && a.status !== 'declined'; })
-            .map(function (a) { return people[a.personId] ? nm(people[a.personId]) : ''; }).filter(Boolean);
+          var names = turns.filter(function (a) { return a.serviceId === s.id && a.positionId === pos.id; }).map(function (a) {
+            var n = people[a.personId] ? nm(people[a.personId]) : '';
+            return n && isDraft(a) ? T('{name} (draft)', { name: n }) : n;
+          }).filter(Boolean);
           var runs = runsAt(pos, s, data.specialSlots, data.noCommunion);
           if (names.length) any = true; if (runs) needed = true;
           return { names: names, na: !runs && !names.length, off: false };
@@ -332,8 +416,13 @@ var RosterCore = (function () {
         if (!byTeam[pos.teamId]) { byTeam[pos.teamId] = { teamId: pos.teamId, name: (teamsById[pos.teamId] || {}).name || '', rows: [] }; teams.push(byTeam[pos.teamId]); }
         byTeam[pos.teamId].rows.push({ position: pos, cells: cells });
       });
-      return { key: key, columns: cols, teams: teams };
+      return { key: key, draft: opts.drafts === true, columns: cols, teams: teams };
     }).filter(function (sh) { return sh.teams.length; });
+  }
+  /** How many draft turns this person holds between two dates (not those who said no): whether printing offers "Include drafts". */
+  function draftsBetween(data, from, to) {
+    var svc = byId(data.services);
+    return (data.assignments || []).filter(function (a) { var s = svc[a.serviceId]; return isDraft(a) && a.status !== 'declined' && !!s && s.date >= from && s.date <= to; }).length;
   }
   /** Has this service been cancelled? Its people stay on the roster (hidden), so putting the service back brings them back. */
   function isCancelled(s) { return !!(s && s.cancelled); }
@@ -376,7 +465,8 @@ var RosterCore = (function () {
   /**
    * Who could take someone's place on a turn they can't make (Me → Serving, "Ask someone else"): people on the same team
    * who serve at that service, are free that day (not away, not already serving or said no there, not kept apart from someone
-   * serving) and aren't taking a break – regular volunteers first, then backups. Returns person ids (not the turn's own person).
+   * serving), aren't taking a break and aren't still training – regular volunteers first, then backups. Returns person ids (not the
+   * turn's own person). The "Ask the next free person" chain asks them in this order (chainStart).
    */
   function coverFor(data, a) {
     var svc = (data.services || []).filter(function (s) { return s.id === a.serviceId; })[0]; if (!svc) return [];
@@ -385,7 +475,7 @@ var RosterCore = (function () {
     var serving = function (pid) { return all.some(function (x) { return x.serviceId === svc.id && x.personId === pid && x.status !== 'declined'; }); };
     var out = (data.skills || []).filter(function (k) {
       var p = people[k.personId];
-      if (k.positionId !== a.positionId || k.personId === a.personId || !p || p.active === false || k.frequency === 'break') return false;
+      if (k.positionId !== a.positionId || k.personId === a.personId || !p || p.active === false || k.frequency === 'break' || k.trainee) return false;
       if (k.times && k.times.length && slotOf(svc) && k.times.indexOf(slotOf(svc)) < 0) return false;
       if (awayReason(data, k.personId, svc.date) || at(k.personId)) return false;
       return !groupsOf(data, k.personId, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== k.personId && o !== a.personId && serving(o); }); });
@@ -394,26 +484,371 @@ var RosterCore = (function () {
     return out.map(function (k) { return k.personId; }).filter(function (id, i, l) { return l.indexOf(id) === i; });
   }
 
+  /* ---------- "Ask the next free person" (teams/{id}.onDecline = 'next'; decided 9 Dec 2026) ----------
+   * What a team does when someone can't make a turn: 'leader' (tell my leader – the default, also when it isn't set), 'next' (ask the
+   * people free for it one at a time) or 'team' (ask the whole team; the first yes takes it). In the 'next' chain the ask (serveSwaps, id =
+   * the turn's id, mode 'next') keeps the frozen list of who may be asked (chain = the turn's cover, in its order), who has been asked so far
+   * (asked, in order – always the start of chain) and who was involved in earlier asks for this turn (before: never asked again). Each person
+   * has until untilMs to answer: 24 hours, or 6 hours when the turn is within 3 days. A no, or no answer in time, asks the next; after 3
+   * people (or when the list runs out) the ask stops as 'needed' and the leader and the roster team are told. firestore.rules says the same.
+   * Who moves it on when nobody answers: the hourly robot (step 6 of the catch-up plan); until then also the app of the person who can't
+   * come, the team's leaders or the roster team when one of them is open (chainDue). */
+  var DECLINE_MODES = ['leader', 'next', 'team'], CHAIN_TRIES = 3, CHAIN_HOURS = 24, CHAIN_SOON_HOURS = 6, CHAIN_SOON_DAYS = 3, HOUR = 3600000;
+  /** The team's choice: 'leader', 'next' or 'team' ('leader' when it isn't set or isn't one of the three). */
+  function onDecline(team) { var m = team && team.onDecline; return DECLINE_MODES.indexOf(m) >= 0 ? m : 'leader'; }
+  /** When a service starts, in milliseconds. Its date and time are the church's own clock: offsetMin is the church's time zone
+   *  (minutes ahead of UTC; South Africa +120, the default). A service with no time counts from 00:00. */
+  function serviceMs(svc, offsetMin) {
+    if (!svc || !/^\d{4}-\d{2}-\d{2}$/.test(svc.date || '')) return 0;
+    var d = svc.date.split('-').map(Number), t = /^(\d{1,2}):(\d{2})/.exec(svc.time || '') || [0, 0, 0];
+    return Date.UTC(d[0], d[1] - 1, d[2], +t[1], +t[2]) - (offsetMin === undefined ? 120 : offsetMin) * 60000;
+  }
+  /** By when the person asked must answer: 24 hours from now, or 6 hours when the turn is within 3 days – never after it starts. */
+  function chainUntil(nowMs, turnMs) {
+    var soon = turnMs && turnMs - nowMs <= CHAIN_SOON_DAYS * 24 * HOUR, until = nowMs + (soon ? CHAIN_SOON_HOURS : CHAIN_HOURS) * HOUR;
+    return turnMs && turnMs > nowMs ? Math.min(until, turnMs) : until;
+  }
+  /** Everyone an earlier ask for this turn involved (prev: the serveSwaps record already there, if any): never asked again. */
+  function chainBefore(prev) {
+    if (!prev) return [];
+    return [].concat(prev.before || [], prev.asked || [], prev.toIds || [], [prev.toId, prev.fromId]).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+  }
+  /**
+   * Start the chain for a turn its person can't make (a = the turn, with cover from coverFor; prev = an earlier ask for it, if any).
+   * Returns the new serveSwaps fields – { mode, status 'asked', fromId, toId (the first asked), chain, asked, before, untilMs, teamId,
+   * serviceId, positionId } – or null when there is nobody to ask (then the leader is simply told).
+   */
+  function chainStart(a, nowMs, turnMs, prev) {
+    if (!a || !a.personId || turnMs && turnMs <= nowMs) return null;
+    var before = chainBefore(prev);
+    var chain = (a.cover || []).filter(function (id, i, l) { return id && id !== a.personId && before.indexOf(id) < 0 && l.indexOf(id) === i; });
+    if (!chain.length) return null;
+    return { mode: 'next', status: 'asked', fromId: a.personId, toId: chain[0], toName: coverName(a, chain[0]), toIds: [], nos: [], chain: chain, asked: [chain[0]], before: before,
+      untilMs: chainUntil(nowMs, turnMs), teamId: a.teamId || '', serviceId: a.serviceId, positionId: a.positionId };
+  }
+  /** How many people the chain asks at most: 3, or fewer when fewer are free. */
+  function chainTries(sw) { return Math.min(CHAIN_TRIES, ((sw && sw.chain) || []).length); }
+  /** Is it time to move this chain on without an answer (nobody answered in time)? */
+  function chainDue(sw, nowMs) { return !!sw && sw.mode === 'next' && sw.status === 'asked' && typeof sw.untilMs === 'number' && nowMs > sw.untilMs; }
+  /**
+   * The person asked said no, or didn't answer in time: the changes that ask the next person ({ toId, toName, asked, untilMs }),
+   * or, after 3 (or when the list runs out), { status 'needed', toId '', toName '' } – the leader and the roster team are then told.
+   * Null when this isn't a chain that is still asking.
+   */
+  function chainNext(sw, nowMs, turnMs) {
+    if (!sw || sw.mode !== 'next' || sw.status !== 'asked') return null;
+    var asked = sw.asked || [], n = asked.length;
+    if (n >= chainTries(sw) || (turnMs && turnMs <= nowMs)) return { status: 'needed', toId: '', toName: '' };
+    var next = sw.chain[n];
+    return { toId: next, toName: coverName(sw.turn, next), asked: asked.concat([next]), untilMs: chainUntil(nowMs, turnMs) };
+  }
+  /** A name the turn's cover list carries (coverNames, kept by the roster team's app), or ''. */
+  function coverName(a, id) { var i = ((a && a.cover) || []).indexOf(id); return i >= 0 ? String(((a.coverNames || [])[i]) || '').slice(0, 120) : ''; }
+
+  /* ---------- When a roster is due, and asking a team for their days away first (catch-up plan step 3; the owner's answers of 9 Dec 2026) ----------
+   * One church-wide rhythm in rosterConfig/main (firestore.rules okRosterMain says the same): rosterEvery 'month' (the default) or 'quarter',
+   * dueDay (the day of the month before the roster starts that it is due; 20) and promptDays (how many days before that the person who makes
+   * the roster is reminded to ask for days away; 10). A quarterly roster is the three months of a calendar quarter (Jan–Mar, Apr–Jun,
+   * Jul–Sep, Oct–Dec, as terms() offers), opened and published together; each month keeps its own rosterPeriods record.
+   * Dates are days on the church's own clock (churchDay), as yyyy-mm-dd. Nothing here reads the database. */
+  var DUE = { every: 'month', day: 20, before: 10 }, DUE_MAX = 28;
+  /** The church's rhythm from rosterConfig/main, with the defaults filled in: { every, day, before }. */
+  function dueSettings(cfg) {
+    var c = cfg || {}, n = function (x, d) { return typeof x === 'number' && x % 1 === 0 && x >= 1 && x <= DUE_MAX ? x : d; };
+    return { every: c.rosterEvery === 'quarter' ? 'quarter' : 'month', day: n(c.dueDay, DUE.day), before: n(c.promptDays, DUE.before) };
+  }
+  /** Today on the church's clock (offsetMin: minutes ahead of UTC; South Africa +120, the default – as serviceMs). */
+  function churchDay(nowMs, offsetMin) { return new Date(nowMs + (offsetMin === undefined ? 120 : offsetMin) * 60000).toISOString().slice(0, 10); }
+  function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; return (y + Math.floor(m / 12)) + '-' + ('0' + ((m % 12 + 12) % 12 + 1)).slice(-2); }
+  /** The months one roster covers, for the month ym: ['2027-02'], or the whole quarter ['2027-01', '2027-02', '2027-03']. */
+  function rosterMonths(cfg, ym) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym || '')) return [];
+    if (dueSettings(cfg).every === 'month') return [ym];
+    var first = ymAdd(ym, -((+ym.slice(5, 7) - 1) % 3));
+    return [first, ymAdd(first, 1), ymAdd(first, 2)];
+  }
+  /**
+   * The roster that month ym is part of: { months, from (its first day), to (its last day), due (the dueDay of the month before it starts),
+   * prompt (promptDays before due) }.
+   */
+  function dueFor(cfg, ym) {
+    var s = dueSettings(cfg), months = rosterMonths(cfg, ym); if (!months.length) return null;
+    var first = months[0], last = months[months.length - 1], before = ymAdd(first, -1);
+    var due = before + '-' + ('0' + s.day).slice(-2);
+    return { months: months, from: first + '-01', to: iso(+last.slice(0, 4), +last.slice(5, 7), 0), due: due, prompt: addDays(due, -s.before) };
+  }
+  /** The next roster that is due on or after today (yyyy-mm-dd): dueFor of the first one whose due date hasn't passed. */
+  function nextDue(cfg, today) {
+    for (var k = 0, ym = String(today).slice(0, 7); k < 16; k++, ym = ymAdd(ym, 1)) { var d = dueFor(cfg, ym); if (d && d.months[0] === ym && d.due >= today) return d; }
+    return null;
+  }
+  /**
+   * Is it time to ask for days away? The roster whose prompt date has come and which hasn't started yet (the soonest, if two overlap),
+   * with late: true once its due date has passed; or null.
+   */
+  function askTime(cfg, today) {
+    for (var k = 0, ym = String(today).slice(0, 7); k < 16; k++, ym = ymAdd(ym, 1)) {
+      var d = dueFor(cfg, ym); if (!d || d.months[0] !== ym) continue;
+      if (d.prompt > today) return null;
+      if (d.from > today) return Object.assign(d, { late: today > d.due });
+    }
+    return null;
+  }
+  /** Who is asked to find out a team's days away: 'leaders' when the team's own leaders make its roster (and it has one), else 'office'. */
+  function asksAway(team) { return team && team.rosteredBy === 'leaders' && (team.leaderIds || []).length ? 'leaders' : 'office'; }
+  /** Does this "Are you away soon?" ask (awayAsks) cover that roster for that team ('' = the teams the office rosters)? */
+  function askCovers(q, teamId, due) { return !!q && !!due && (q.teamId || '') === (teamId || '') && q.from <= due.from && q.to >= due.to; }
+  /**
+   * The prompts this person sees now: [{ teamId ('' for the office's), due (askTime), ask (the awayAsks record that covers it, or null) }].
+   * viewer: { ids (their person ids – several on a shared sign-in), office (Administrator, Roster coordinator, Pastor with the rosters tick) }.
+   * A team's leaders for a team they roster; the office once, for every team it rosters. Nothing when it isn't time.
+   */
+  function awayPrompts(data, viewer, cfg, today) {
+    var v = viewer || {}, due = askTime(cfg, today), out = []; if (!due) return out;
+    var asks = data.awayAsks || [], teams = data.teams || [], one = function (teamId) {
+      var q = asks.filter(function (x) { return askCovers(x, teamId, due); }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? 1 : -1; })[0];
+      out.push({ teamId: teamId, due: due, ask: q || null });
+    };
+    teams.filter(function (t) { return asksAway(t) === 'leaders' && (t.leaderIds || []).some(function (x) { return (v.ids || []).indexOf(x) >= 0; }); })
+      .sort(function (a, b) { return a.id < b.id ? -1 : 1; }).forEach(function (t) { one(t.id); });
+    if (v.office && teams.some(function (t) { return asksAway(t) === 'office'; })) one('');
+    return out;
+  }
+  /** Who a team's leader asks: everyone in the team's pool (teamPools) who isn't taking a break, except the leader themselves. */
+  function askFromPool(pool, meIds) {
+    var me = meIds || [];
+    return ((pool && pool.skills) || []).filter(function (k) { return k.frequency !== 'break'; }).map(function (k) { return k.personId; })
+      .filter(function (id, i, l) { return id && me.indexOf(id) < 0 && l.indexOf(id) === i; }).sort();
+  }
+  /** Who the office asks: everyone active on a team the office rosters (asksAway), not taking a break, except the person asking. */
+  function askForOffice(data, meIds) {
+    var me = meIds || [], teams = byId(data.teams), people = byId(data.people), office = {};
+    (data.positions || []).forEach(function (p) { if (p.teamId && teams[p.teamId] && asksAway(teams[p.teamId]) === 'office') office[p.id] = 1; });
+    return oneEach(data.skills).filter(function (k) { var p = people[k.personId]; return office[k.positionId] && k.frequency !== 'break' && p && p.active !== false; })
+      .map(function (k) { return k.personId; }).filter(function (id, i, l) { return me.indexOf(id) < 0 && l.indexOf(id) === i; }).sort();
+  }
+  /** How an ask is going: { asked, answered, free, away, waiting: [ids not answered yet] } – counts and ids only, never dates. */
+  function askCount(q) {
+    var ppl = (q && q.people) || [], free = (q && q.free) || [], away = (q && q.away) || [];
+    var waiting = ppl.filter(function (id) { return free.indexOf(id) < 0 && away.indexOf(id) < 0; });
+    return { asked: ppl.length, answered: ppl.length - waiting.length, free: ppl.filter(function (id) { return free.indexOf(id) >= 0 && away.indexOf(id) < 0; }).length,
+      away: ppl.filter(function (id) { return away.indexOf(id) >= 0; }).length, waiting: waiting };
+  }
+
 
   /**
    * Who is serving at each service, for the volunteers there (Me → Serving, "Who's serving with you"): names and positions only.
-   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId) }] } }, leaving out anyone who said no.
+   * Returns { serviceId: { people: [personIds], list: [{ id, n (short name), p (positionId), t (learning) }] } }, leaving out anyone who said no
+   * and every draft turn (volunteers read these records, and they never see drafts).
    * shortName(person) → e.g. "Thandi M." (the app decides how names are shown).
    */
   function crews(data, serviceIds, shortName) {
     var people = byId(data.people), out = {};
     (data.assignments || []).forEach(function (a) {
-      if (a.status === 'declined' || serviceIds.indexOf(a.serviceId) < 0) return;
+      if (a.status === 'declined' || a.state === 'draft' || serviceIds.indexOf(a.serviceId) < 0) return;
       var p = people[a.personId]; if (!p) return;
       var c = out[a.serviceId] = out[a.serviceId] || { people: [], list: [] };
       if (c.people.indexOf(a.personId) < 0) c.people.push(a.personId);
-      c.list.push({ id: a.personId, n: shortName ? shortName(p) : fullName(p), p: a.positionId });
+      var item = { id: a.personId, n: shortName ? shortName(p) : fullName(p), p: a.positionId };
+      if (a.trainee) item.t = true;
+      c.list.push(item);
     });
     Object.keys(out).forEach(function (k) { out[k].people.sort(); out[k].list.sort(function (x, y) { return x.p < y.p ? -1 : x.p > y.p ? 1 : x.n < y.n ? -1 : x.n > y.n ? 1 : 0; }); });
     return out;
   }
 
-  return { isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, coverFor: coverFor, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+  /* ---------- drafts and team leaders (docs/ROSTERING-PLAN.md; firestore.rules says the same) ----------
+   * The screens ask these functions – they never work out for themselves who sees a draft or who may change a month. */
+  /** The month (yyyy-mm) a date is in: the id of its rosterPeriods record. */
+  function monthOf(date) { return String(date || '').slice(0, 7); }
+  /** A month's state: 'draft', 'ready' or 'published'. A month with no record is published (every roster from before drafts). */
+  function periodState(periods, ym) {
+    var p = (periods || []).filter(function (x) { return x.id === ym; })[0];
+    return p && (p.state === 'draft' || p.state === 'ready') ? p.state : 'published';
+  }
+  /** Is this turn still a draft? A turn with no state is published. */
+  function isDraft(a) { return !!a && a.state === 'draft'; }
+  /**
+   * What "Prepare existing rosters" costs, from the turns the Administrator's device already holds: { todo: turns with no state (each
+   * is written once), writes, reads (every turn, twice – see backfillTurns in js/store.js), fits: inside the free plan's day }.
+   */
+  var FREE_DAY = { reads: 50000, writes: 20000 };
+  function prepareSize(assignments) {
+    var all = assignments || [], todo = all.filter(function (a) { return !a.state; }).length, reads = all.length * 2;
+    return { todo: todo, writes: todo, reads: reads, fits: todo <= FREE_DAY.writes && reads <= FREE_DAY.reads };
+  }
+  /**
+   * May this person see this turn? viewer: { staff (Administrator, Pastor, Roster coordinator, Children's ministry), leader (leads any
+   * team), ids: [their person id, and the others on a shared sign-in], names (may see who serves where: Settings, crewView) }.
+   * Staff and team leaders see drafts; everyone else only published turns – their own too. The turn's own state decides, as in
+   * firestore.rules: a turn published earlier stays visible when its month (period) is opened again as a draft.
+   */
+  function isVisibleTo(assignment, period, viewer) {
+    var v = viewer || {};
+    if (!assignment) return false;
+    if (v.staff || v.leader) return true;
+    return !isDraft(assignment) && ((v.ids || []).indexOf(assignment.personId) >= 0 || !!v.names);
+  }
+  /**
+   * May a team's leaders change its roster in this month? Only a team set to "Team leaders" (rosteredBy 'leaders'); while the month
+   * is a draft or ready; once published only if the church allows it (config.allowLeaderPostPublishEdits). period: the rosterPeriods
+   * record. A month without one is closed to leaders: the roster team hasn't opened it (decided 8 Dec 2026). turn: one turn already
+   * on the roster – in an open month only a draft nobody has answered, in a published month only a published one (firestore.rules
+   * leaderTurn gives the same answers). Who the leaders are is js/access.js (leadsTeam).
+   */
+  function canLeaderEdit(team, config, period, turn) {
+    if (!team || team.rosteredBy !== 'leaders' || !period) return false;
+    var open = period.state === 'draft' || period.state === 'ready';
+    if (turn && (!turn.teamId || !turn.periodId || turn.state !== (open ? 'draft' : 'published') || (open && turn.status !== 'pending'))) return false;
+    return open || (period.state === 'published' && (config || {}).allowLeaderPostPublishEdits === true);
+  }
+  /** The people who hear that someone can't make a turn: the roster team and the leaders of that turn's team, each once. */
+  function hearsDecline(assignment, teams, rosterTeam) {
+    var t = assignment && assignment.teamId ? byId(teams)[assignment.teamId] : null;
+    return (rosterTeam || []).concat((t && t.leaderIds) || []).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+  }
+  /**
+   * What a leader needs to make their own team's roster (teamPools/{teamId}, kept by the roster team's app), and no more:
+   *   people [{ id, n: short name }], ids [the same people's ids], skills [{ personId, positionId, frequency, times, trainee }] for this team's roles,
+   *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
+   *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
+   *   of a "keep apart" group is left out).
+   */
+  function teamPool(data, teamId, today, shortName) {
+    var mine = {}, on = {}, people = byId(data.people);
+    (data.positions || []).forEach(function (p) { if (p.teamId === teamId) mine[p.id] = 1; });
+    var skills = oneEach(data.skills).filter(function (k) { var p = people[k.personId]; return mine[k.positionId] && p && p.active !== false; }).map(function (k) {
+      on[k.personId] = 1;
+      var o = { personId: k.personId, positionId: k.positionId, frequency: k.frequency || '', times: (k.times || []).slice() };
+      if (k.trainee === true) o.trainee = true;
+      return o;
+    }).sort(function (a, b) { var x = a.positionId + '|' + a.personId, y = b.positionId + '|' + b.personId; return x < y ? -1 : x > y ? 1 : 0; });
+    return {
+      people: Object.keys(on).sort().map(function (id) { return { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }; }),
+      ids: Object.keys(on).sort(),   // the same people as a plain list: firestore.rules lets a leader ask only these about days away (awayAsks)
+      skills: skills,
+      away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
+        .sort(function (a, b) { var x = a.personId + a.from + a.to, y = b.personId + b.from + b.to; return x < y ? -1 : x > y ? 1 : 0; })
+        .filter(function (a, i, l) { var p = l[i - 1]; return !p || p.personId !== a.personId || p.from !== a.from || p.to !== a.to; }),
+      groups: (data.groups || []).map(function (g) {
+        var o = { id: g.id, kind: g.kind, strength: g.strength || 'prefer', name: g.kind === 'apart' ? '' : g.name || '', memberIds: (g.memberIds || []).filter(function (m) { return on[m]; }) };
+        if (g.how) o.how = g.how;
+        return o;
+      }).filter(function (g) { return g.memberIds.length > 1; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; })
+    };
+  }
+  /** A pool as autoFill, check, overcommitted and coverFor expect their data; rest: { positions, services, assignments, specialSlots, noCommunion }. */
+  function fromPool(pool, rest) {
+    var p = pool || {};
+    return Object.assign({}, rest, {
+      people: (p.people || []).map(function (x) { return { id: x.id, firstName: x.n, lastName: '', active: true }; }),
+      skills: p.skills || [], groups: p.groups || [],
+      away: (p.away || []).map(function (a) { return { personId: a.personId, from: a.from, to: a.to, reason: 'Away' }; })
+    });
+  }
+
+  /* ---------- who could fill a place, and the check before a month is published (screens: js/mod-rosters.js) ---------- */
+  var LEVELS = { green: 0, amber: 1, red: 2 };
+  /**
+   * The draft turns that other teams hold for one person on one day, at any service: [{ teamId, turnId, serviceId }]. A draft carries no answer
+   * yet, so this is only ever "is on a draft for…", never "is serving". Turns of the team the place is for are left out (they are its own
+   * leader's doing), and so are turns someone said no to. Hiding a draft on a screen never changes this: it reads every turn it is given.
+   * data: positions, services, assignments; teamId: the team the person is about to be rostered for; opts.exceptService: leave that service out.
+   */
+  function draftsThatDay(data, personId, date, teamId, opts) {
+    var posById = byId(data.positions), svcById = byId(data.services), skip = (opts || {}).exceptService;
+    return (data.assignments || []).filter(function (a) {
+      var sv = svcById[a.serviceId];
+      return a.personId === personId && isDraft(a) && a.status !== 'declined' && !!sv && sv.date === date && a.serviceId !== skip &&
+        (a.teamId || (posById[a.positionId] || {}).teamId || '') !== (teamId || '');
+    }).map(function (a) { return { teamId: a.teamId || (posById[a.positionId] || {}).teamId || '', turnId: a.id, serviceId: a.serviceId }; });
+  }
+  /**
+   * The people who could fill one place at one service, each with a colour – the same rules as autoFill, check and overcommitted, so the
+   * list never says something the roster would later complain about:
+   *   green  free;
+   *   amber  possible, with a catch: already on another team's turn at that service, or on another team's draft at any service that
+   *          same day (elsewhere says which team, which turn and which service, and whether it is a draft, so the screen can say who is
+   *          rostering them – the office's Add someone window reads the same list), or it would put them over what they asked for (overcommitted);
+   *   red    can't: not available, away (leaders only ever see "Away"), said no, kept apart from someone serving, taking a break…
+   * data: what the engine takes (people, positions, skills, services, assignments of every team – drafts too –, groups, away, specialSlots)
+   * and optionally teams. opts.emergency: also offers people who only help in emergencies.
+   * Returns [{ personId, level, why, elsewhere: [{ teamId, turnId, serviceId, draft }], trainee }], green first, then amber, then red, each by name.
+   * A trainee is listed like anyone else (trainee: true): the screen adds them as an extra, who never fills the place.
+   */
+  function candidates(data, svc, positionId, opts) {
+    opts = opts || {};
+    var people = byId(data.people), posById = byId(data.positions), all = data.assignments || [], out = [];
+    var teamOf = function (a) { return a.teamId || (posById[a.positionId] || {}).teamId || ''; }, myTeam = (posById[positionId] || {}).teamId || '';
+    var live = function (a) { return a.status !== 'declined'; };
+    var here = all.filter(function (a) { return a.serviceId === svc.id; });
+    var before = overcommitted(data);
+    oneEach(data.skills).filter(function (k) { return k.positionId === positionId; }).forEach(function (k) {
+      var p = people[k.personId]; if (!p || p.active === false) return;
+      var pid = k.personId, c = { personId: pid, level: 'green', why: '', elsewhere: [], trainee: k.trainee === true };
+      var red = function (why) { c.level = 'red'; c.why = why; };
+      var times = k.times, away = awayReason(data, pid, svc.date);
+      if (k.frequency === 'break') red(T('taking a break'));
+      else if (k.frequency === 'emergency' && !opts.emergency) red(T('only available in emergencies'));
+      else if (times && times.length && slotOf(svc) && times.indexOf(slotOf(svc)) < 0) red(T('serves at other services'));
+      else if (away) red(away);
+      else if (here.some(function (a) { return a.personId === pid && a.status === 'declined'; })) red(T('said no to this service'));
+      else if (groupsOf(data, pid, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== pid && here.some(function (a) { return a.personId === o && live(a); }); }); })) red(T('kept apart from someone already serving'));
+      else {
+        var mine = here.filter(function (a) { return a.personId === pid && live(a); });
+        if (mine.some(function (a) { return teamOf(a) === myTeam; })) red(T('already serving at this service'));
+        else {
+          // already on another team's turn at this service, or on another team's draft at another service the same day: possible, but say who
+          c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id, serviceId: a.serviceId, draft: isDraft(a) }; })
+            .concat(draftsThatDay(data, pid, svc.date, myTeam, { exceptService: svc.id }).map(function (e) { return Object.assign(e, { draft: true }); }));
+          if (c.elsewhere.length) { c.level = 'amber'; if (mine.some(function (a) { return !isDraft(a); })) c.why = T('already serving at this service'); }
+          if (!mine.length) {
+            var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
+            var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];
+            if (worse) { c.level = 'amber'; c.why = worse; }
+          }
+        }
+      }
+      out.push(c);
+    });
+    var nm = function (c) { return fullName(people[c.personId]); };
+    return out.sort(function (a, b) { return (LEVELS[a.level] - LEVELS[b.level]) || (nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : 0); });
+  }
+  /** Each team that its leaders roster, and whether it has marked its part of the month ready: [{ teamId, state: 'draft' | 'ready' }]. */
+  function teamStates(period, teams) {
+    return (teams || []).filter(function (t) { return t.rosteredBy === 'leaders' && (t.leaderIds || []).length; })
+      .map(function (t) { return { teamId: t.id, state: ((period || {}).teams || {})[t.id] === 'ready' ? 'ready' : 'draft' }; });
+  }
+  /**
+   * The check before a month is published, across every team (drafts count – they are about to become real):
+   *   waiting  teams their leaders roster that haven't marked their part ready;
+   *   twice    people on two teams at the same service [{ personId, serviceId, teamIds }];
+   *   empty    places still empty [{ serviceId, positionId, missing }] (a trainee never fills one).
+   * ok = nothing to look at. data as for autoFill, plus teams; periods: the rosterPeriods records.
+   */
+  function greenLight(data, periods, ym) {
+    var period = (periods || []).filter(function (x) { return x.id === ym; })[0] || null, posById = byId(data.positions), all = data.assignments || [];
+    var svcs = (data.services || []).filter(function (s) { return monthOf(s.date) === ym && !isCancelled(s); }).sort(byWhen);
+    var waiting = teamStates(period, data.teams).filter(function (x) { return x.state !== 'ready'; }).map(function (x) { return x.teamId; });
+    var twice = [], empty = [];
+    svcs.forEach(function (s) {
+      var live = all.filter(function (a) { return a.serviceId === s.id && a.status !== 'declined'; }), by = {};
+      live.forEach(function (a) { var t = a.teamId || (posById[a.positionId] || {}).teamId || ''; (by[a.personId] = by[a.personId] || []); if (by[a.personId].indexOf(t) < 0) by[a.personId].push(t); });
+      Object.keys(by).forEach(function (pid) { if (by[pid].length > 1) twice.push({ personId: pid, serviceId: s.id, teamIds: by[pid] }); });
+      (data.positions || []).forEach(function (pos) {
+        if (!runsAt(pos, s, data.specialSlots, data.noCommunion)) return;
+        var n = live.filter(function (a) { return a.positionId === pos.id && !a.trainee; }).length, need = neededFor(pos, s);
+        if (n < need) empty.push({ serviceId: s.id, positionId: pos.id, missing: need - n });
+      });
+    });
+    return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
+  }
+
+  return { draftsBetween: draftsBetween, prepareSize: prepareSize, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
+    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
+    isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
+    DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
+    awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();
 if (typeof module !== 'undefined') module.exports = RosterCore;

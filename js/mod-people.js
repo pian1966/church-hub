@@ -45,6 +45,8 @@
     // Attendees: only if Settings → Attendees lets them see names or the directory (the application form always opens)
     show: function () { return !H.attendee() || H.attendeeCan('names') || H.attendeeCan('directory') || (typeof location !== 'undefined' && /^#\/people\/apply/.test(location.hash)); },
     stat: function () { return canBasic() ? TN('{n} person', '{n} people', S.find('people', function (p) { return p.active !== false; }).length) + ' · ' + TN('{n} household', '{n} households', S.list('families').length) : T('Church directory'); },
+    /** Administrators' Home: the Church health card (js/health-ui.js). */
+    homeCard: function () { return window.HealthUI ? HealthUI.card() : ''; },
     todos: function (u) {
       if (!H.can('*') && !H.can('people.view') && !canChildren()) return [];
       var all = H.can('*') || H.can('people.view');
@@ -68,7 +70,9 @@
         if (dupN) out.push({ text: TN('{n} person looks entered twice', '{n} people look entered twice', dupN), href: '#/people/duplicates' });
       }
       var cpl = couplesToCheck();
-      if (cpl.length) out.push({ text: TN('{n} couple to confirm (spouses or partners)', '{n} couples to confirm (spouses or partners)', cpl.length), href: '#/people/families' });
+      if (cpl.length) out.push({ text: TN('{n} couple to confirm (spouses or partners)', '{n} couples to confirm (spouses or partners)', cpl.length), href: '#/people/families/couples' });
+      var adr = P.addressMismatches();
+      if (adr.length) out.push({ text: TN('{n} couple with different home addresses', '{n} couples with different home addresses', adr.length), href: '#/people/families/spouse-addresses' });
       if (noMarital.length) out.push({ text: TN('{n} adult has no marital status', '{n} adults have no marital status', noMarital.length), href: '#/people/p/' + noMarital[0].id });
       var since = LeaveCore.iso(LeaveCore.addDays(LeaveCore.parse(H.today()), -7 * CARE_WEEKS));
       if (H.can('notes')) S.find('people', function (p) { return deceased(p) && p.deceasedAt >= since; }).forEach(function (p) {
@@ -108,7 +112,7 @@
     },
     render: function (p) {
       if (p[0] === 'p') return renderPerson(p[1]);
-      if (p[0] === 'families') return renderFamilies();
+      if (p[0] === 'families') return renderFamilies(p[1]);
       if (p[0] === 'search') return renderSearch();
       if (p[0] === 'duplicates') return renderDuplicates();
       if (p[0] === 'late') return renderLate();

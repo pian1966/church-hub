@@ -1,0 +1,738 @@
+/*
+ * Church & Trellis – who may see and change draft rosters, and what a team leader may do (docs/ROSTERING-PLAN.md, Phase 1).
+ * One list of checks, run twice so firestore.rules and its copy can't drift apart:
+ *   tests/rules.test.mjs             against Google's Firestore emulator (the real rules; on GitHub)
+ *   tests/rules-rostering.test.js    against tests/fake-firebase.js (the copy the browser test uses; a quick test)
+ *
+ * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules,
+ *      at: the server's time, as a save carries it, as: { admin, pastor, rosters, kids } }. Made-up people only.
+ */
+export default async function (x) {
+  const { t, can, cannot, user, seed } = x, { admin, pastor, rosters, kids } = x.as;
+  const person = (first, cat, more) => Object.assign({ firstName: 'A', lastName: first, familyRole: 'adult', category: cat || 'Church Partner' }, more);
+  const turn = (o) => Object.assign({ serviceId: 'rjan', positionId: 'rdesk', personId: 'p51', status: 'pending', source: 'manual', state: 'draft', periodId: '2027-01', teamId: 'rsound' }, o);
+  const mine = (o) => turn(Object.assign({ updatedBy: 'p50' }, o));        // a turn as the leader of Sound (p50) saves it: it says who set it
+  const church = { churchName: 'Test church', rosterTeam: ['p01', 'p05'], rosterExtra: ['p58', 'p59'], crewView: true, attendeeCan: ['names', 'write'] };
+  // A leader says yes to an offer: the skill and the end of the offer in one write, as the app sends it
+  const sayYes = (db, offerId, k) => { const b = db.batch(); b.set(db.doc('skills/' + k.personId + '_' + k.positionId), Object.assign({ frequency: 'monthly', times: [], offerId }, k)); b.delete(db.doc('serveOffers/' + offerId)); return b.commit(); };
+  await seed({
+    'settings/church': church,
+    'people/p50': person('p50'), 'people/p51': person('p51'), 'people/p52': person('p52'), 'people/p53': person('p53', 'Attender'), 'people/p54': person('p54'),
+    'roles/lead@example.com': { role: 'member', personId: 'p50' },       // leads Sound
+    'roles/vol@example.com': { role: 'member', personId: 'p51' },        // a volunteer, a Church Partner
+    'roles/lead2@example.com': { role: 'member', personId: 'p52' },      // leads Welcomers, which the office rosters
+    'roles/visitor@example.com': { role: 'member', personId: 'p53' },    // an attendee who serves
+    'roles/mate@example.com': { role: 'member', personId: 'p54' },       // another volunteer
+    'people/p55': person('p55', 'Attender'), 'people/p56': person('p56', 'Attender'), 'people/p57': person('p57', 'Attender'),
+    'roles/home@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p50'] },   // a household on one email address: the leader of Sound is the fourth
+    'people/p58': person('p58'), 'people/p59': person('p59', 'Attender'), 'people/p60': person('p60'),
+    'roles/secretary@example.com': { role: 'member', personId: 'p58' }, 'roles/helper@example.com': { role: 'member', personId: 'p59' },   // both chosen in Settings (rosterExtra); the second is an attendee
+    'roles/carer@example.com': { role: 'member', personId: 'p60' }, 'careGroups/rcare': { name: 'Hilton', leaderIds: ['p60'], memberIds: ['p60'], names: {} },
+    'roles/desk@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p58'] },     // the secretary, fourth on a shared sign-in
+    'roles/four@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p53'] },   // four attendees on one sign-in, nobody a leader
+    'roles/pair@example.com': { role: 'member', personId: 'p55', also: ['p54'] },                   // a couple: an attendee, then a Church Partner
+    'teams/rsound': { name: 'Sound' }, 'teams/rwel': { name: 'Welcomers' }, 'teams/rtea': { name: 'Tea' },
+    'positions/rdesk': { teamId: 'rsound', name: 'Sound desk' }, 'positions/rdoor': { teamId: 'rwel', name: 'Door' }, 'positions/rcup': { teamId: 'rtea', name: 'Tea', signup: 'open' },
+    'services/rjan': { date: '2027-01-10', time: '10:00', name: 'Morning' }, 'services/rfeb': { date: '2027-02-07', time: '10:00', name: 'Morning' },
+    'assignments/old51': { serviceId: 'rfeb', positionId: 'rdesk', personId: 'p51', status: 'pending' },   // from before drafts: no state
+    'assignments/old52': { serviceId: 'rfeb', positionId: 'rdoor', personId: 'p52', status: 'accepted' }
+  });
+  const lead = user('lead@example.com'), vol = user('vol@example.com'), lead2 = user('lead2@example.com'), visitor = user('visitor@example.com'), mate = user('mate@example.com'), home = user('home@example.com');
+  const published = (db) => db.collection('assignments').where('state', '==', 'published');
+
+  await t('rosters: before the existing rosters are prepared everything works as it did, and nothing can be a draft', async () => {
+    await can(vol.collection('assignments').where('personId', '==', 'p51').get()); await can(vol.collection('assignments').get());
+    await can(vol.doc('assignments/old51').get()); await can(vol.doc('assignments/old51').update({ status: 'accepted', updatedAt: 'x' }));
+    await can(published(vol).get());                                                              // the newer question is always allowed
+    await cannot(rosters.doc('assignments/early').set(turn())); await cannot(admin.doc('assignments/early').set(turn()));
+    await cannot(rosters.doc('assignments/old51').update({ state: 'draft' }));
+    await cannot(rosters.doc('rosterPeriods/2027-01').set({ state: 'draft', teams: {} }));
+    await can(rosters.doc('assignments/plain').set({ serviceId: 'rfeb', positionId: 'rdoor', personId: 'p51', status: 'pending' }));   // an older app
+    await can(rosters.doc('assignments/plain').delete());
+  });
+
+  await t('rosters: choosing a team’s leaders – Administrators, Pastors and Roster coordinators, together with the list of leaders', async () => {
+    const appoint = (db, id, ids, by) => { const b = db.batch(); b.update(db.doc('teams/' + id), Object.assign({ leaderIds: ids }, by ? { rosteredBy: by } : {})); b.set(db.doc('rosterConfig/leaders'), { by: { [id]: ids.join(' ') }, lastTeam: id }, { merge: true }); return b.commit(); };
+    await cannot(rosters.doc('teams/rsound').update({ leaderIds: ['p50'] }));                      // not without the list
+    await cannot(appoint(lead, 'rsound', ['p50'], 'leaders')); await cannot(appoint(kids, 'rsound', ['p50']));   // nobody appoints themselves
+    await can(appoint(pastor, 'rsound', ['p50'], 'leaders'));                                      // a Pastor without the rosters tick too
+    await cannot(pastor.doc('teams/rsound').update({ name: 'Sound and light' }));                  // …but nothing else about a team
+    await can(appoint(rosters, 'rwel', ['p52'])); await can(appoint(admin, 'rtea', ['p50', 'p52'], 'leaders'));
+    await cannot(admin.doc('teams/rtea').update({ leaderIds: ['p50 p52'] })); await cannot(appoint(admin, 'rtea', ['p50 p54']));   // one made-up id that would read as two people in the list
+    await cannot(appoint(admin, 'rtea', Array(20).fill('x'.repeat(1001))));                        // the list stays small
+    await can(appoint(rosters, 'rtea', ['p50']));
+    await cannot(lead.doc('teams/rsound').update({ rosteredBy: 'office' })); await cannot(lead.doc('rosterConfig/leaders').set({ by: {}, lastTeam: 'rsound' }));
+    await cannot(rosters.doc('teams/rsound').update({ rosteredBy: 'everyone' }));
+    await can(rosters.doc('teams/rsound').update({ name: 'Sound' }));                              // an ordinary change needs nothing extra
+    await cannot(rosters.doc('teams/rwel').delete());                                              // a led team goes with its line in the list
+    await can(vol.doc('rosterConfig/main').get());
+  });
+
+  await t('rosters: the switches – drafts are switched on once, by an Administrator, and never off', async () => {
+    await cannot(rosters.doc('rosterConfig/main').set({ draftsOn: true })); await cannot(lead.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
+    await cannot(pastor.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
+    await can(rosters.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: false }));
+    await can(admin.doc('assignments/old51').update({ state: 'published' }));                      // what the preparation does
+    await can(admin.doc('rosterConfig/main').set({ draftsOn: true }, { merge: true }));
+    await can(admin.doc('rosterConfig/main').set({ draftsOn: true }, { merge: true }));            // again: harmless
+    await cannot(admin.doc('rosterConfig/main').set({ draftsOn: false }, { merge: true })); await cannot(admin.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
+    await cannot(admin.doc('rosterConfig/main').delete()); await cannot(admin.doc('rosterConfig/leaders').delete());
+    await cannot(admin.doc('rosterConfig/main').set({ other: 1 }, { merge: true }));
+  });
+
+  await t('rosters: a month – the roster team opens it and publishes it; nobody deletes it', async () => {
+    await can(rosters.doc('rosterPeriods/2027-01').set({ state: 'draft', teams: {} }));
+    await cannot(rosters.doc('rosterPeriods/2027-13').set({ state: 'draft', teams: {} })); await cannot(rosters.doc('rosterPeriods/2027-03').set({ state: 'maybe', teams: {} }));
+    await cannot(pastor.doc('rosterPeriods/2027-03').set({ state: 'draft', teams: {} })); await cannot(lead.doc('rosterPeriods/2027-03').set({ state: 'draft', teams: {} }));
+    await can(vol.doc('rosterPeriods/2027-01').get()); await cannot(admin.doc('rosterPeriods/2027-01').delete());
+  });
+
+  await t('rosters: a volunteer never sees a draft – not their own, not someone else’s, not through who is serving where', async () => {
+    await can(rosters.doc('assignments/d51').set(turn())); await can(rosters.doc('assignments/d54').set(turn({ personId: 'p54', positionId: 'rdoor', teamId: 'rwel' })));
+    await cannot(vol.doc('assignments/d51').get()); await cannot(vol.doc('assignments/d54').get()); await cannot(visitor.doc('assignments/d51').get());
+    await cannot(vol.collection('assignments').get()); await cannot(vol.collection('assignments').where('personId', '==', 'p51').get());
+    await cannot(vol.collection('assignments').where('state', '==', 'draft').get()); await cannot(vol.collection('assignments').where('personId', '==', 'p51').where('state', '==', 'draft').get());
+    await can(published(vol).get()); await can(published(vol).where('personId', '==', 'p51').get()); await can(published(visitor).get());
+    await cannot(vol.doc('assignments/d51').update({ status: 'accepted', updatedAt: 'x' }));        // nor answers one
+    await cannot(vol.doc('assignments/old51').update({ state: 'draft' })); await cannot(vol.doc('assignments/d51').update({ state: 'published' }));
+    for (const db of [admin, pastor, rosters, kids, lead, lead2]) await can(db.doc('assignments/d51').get());   // the staff, and the team leaders
+    await can(lead2.collection('assignments').get());                                             // leaders see every team's, so clashes show
+  });
+
+  await t('rosters: turns from before drafts stay readable, for the staff and for the person', async () => {
+    await can(rosters.doc('assignments/old52').get()); await can(kids.collection('assignments').get());
+    await can(vol.doc('assignments/old51').get()); await can(vol.doc('assignments/old52').get());   // no state: counts as published
+    await can(vol.doc('assignments/old51').update({ status: 'declined', declinedAt: '2027-02-06 20:00', updatedAt: 'x' }));
+    await cannot(vol.doc('assignments/old51').update({ status: 'declined', reason: 'Not well', updatedAt: 'y' }));   // never a reason on the turn
+    await cannot(vol.doc('assignments/old51').update({ status: 'declined', declineReason: 'Not well' }));
+    await cannot(rosters.doc('assignments/nostate').set({ serviceId: 'rfeb', positionId: 'rdoor', personId: 'p51', status: 'pending' }));   // a new turn must say what it is
+  });
+
+  await t('rosters: a leader rosters only their own team, and only while it is set to Team leaders', async () => {
+    await can(lead.doc('assignments/L1').set(mine())); await can(lead.doc('assignments/L1').update({ personId: 'p54', updatedAt: 'x' }));
+    await can(lead.doc('assignments/L1a').set(mine({ askedAt: 1765000000000 }))); await cannot(lead.doc('assignments/L1b').set(mine({ askedAt: 'last week' })));   // when they were asked (reminders)
+    await can(lead.doc('assignments/L1a').delete());
+    await cannot(lead.doc('assignments/L2').set(mine({ positionId: 'rdoor', teamId: 'rwel' })));     // Welcomers isn't theirs
+    await cannot(lead.doc('assignments/L3').set(mine({ positionId: 'rdoor' })));                     // …nor by calling it Sound
+    await cannot(lead.doc('assignments/L4').set(mine({ periodId: '2027-02' }))); await cannot(lead.doc('assignments/L5').set(mine({ serviceId: 'rfeb' })));   // the service's own month
+    await cannot(lead.doc('assignments/L6').set(mine({ state: 'published' })));                      // a leader never publishes a turn
+    await cannot(lead.doc('assignments/L1').update({ state: 'published' })); await cannot(lead.doc('assignments/L1').update({ positionId: 'rdoor' }));
+    await cannot(lead.doc('assignments/L1').update({ status: 'accepted' }));                         // nobody has been asked yet
+    await cannot(lead.doc('assignments/L7').set(mine({ note: 'x' }))); await cannot(lead.doc('assignments/d54').update({ personId: 'p50', updatedBy: 'p50' })); await cannot(lead.doc('assignments/d54').delete());
+    await cannot(lead.doc('assignments/old52').update({ status: 'pending', updatedBy: 'p50' })); await cannot(lead.doc('assignments/old52').delete());   // no team noted: the office's
+    await cannot(lead2.doc('assignments/L8').set(mine({ updatedBy: 'p52', positionId: 'rdoor', teamId: 'rwel' })));    // a leader of a team the office rosters
+    await cannot(lead2.doc('assignments/d54').update({ personId: 'p52', updatedBy: 'p52' })); await cannot(lead2.doc('assignments/d54').delete());
+    await cannot(vol.doc('assignments/L9').set(mine({ updatedBy: 'p51' }))); await cannot(pastor.doc('assignments/L9').set(mine({ updatedBy: 'p02' })));
+    await can(lead.doc('assignments/L1').delete());
+    // The same on a shared sign-in (four people): the checks must stay within Firestore's 1000 steps
+    await can(home.doc('assignments/H1').set(mine())); await can(home.doc('assignments/H1').update({ personId: 'p57', updatedAt: 'x' })); await can(home.doc('assignments/H1').delete());
+    await cannot(home.doc('assignments/H2').set(mine({ positionId: 'rdoor', teamId: 'rwel' })));
+  });
+
+  await t('rosters: a leader marks their own team ready, and never changes the month itself', async () => {
+    const mark = (db, team, state, more) => db.doc('rosterPeriods/2027-01').set(Object.assign({ teams: { [team]: state }, lastTeam: team, updatedAt: 'x' }, more), { merge: true });
+    await can(mark(lead, 'rsound', 'ready')); await can(mark(lead, 'rsound', 'draft')); await can(mark(lead, 'rsound', 'ready'));
+    await cannot(mark(lead, 'rwel', 'ready')); await cannot(mark(lead2, 'rwel', 'ready')); await cannot(mark(vol, 'rsound', 'draft'));
+    await cannot(mark(lead, 'rsound', 'published')); await cannot(mark(lead, 'rsound', 'ready', { state: 'published' })); await cannot(mark(lead, 'rsound', 'draft', { state: 'ready' }));
+    await cannot(lead.doc('rosterPeriods/2027-01').set({ teams: { rsound: 'draft', rwel: 'ready' }, lastTeam: 'rsound' }, { merge: true }));
+    await cannot(lead.doc('rosterPeriods/2027-01').update({ state: 'published' })); await cannot(pastor.doc('rosterPeriods/2027-01').update({ state: 'published' }));
+  });
+
+  await t('rosters: after publishing, a leader changes their own team’s turns only when the church allows it', async () => {
+    await can(rosters.doc('assignments/d51').update({ state: 'published' })); await can(rosters.doc('rosterPeriods/2027-01').update({ state: 'published', publishedBy: 'p05' }));
+    await can(vol.doc('assignments/d51').get()); await can(vol.doc('assignments/d51').update({ status: 'accepted', updatedAt: 'x' }));
+    await cannot(vol.doc('assignments/d54').get());                                               // one left as a draft stays hidden
+    await cannot(lead.doc('rosterPeriods/2027-01').set({ teams: { rsound: 'draft' }, lastTeam: 'rsound' }, { merge: true }));
+    const note = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Sound, 10 Jan', fromId: 'p50', fromName: 'A p50', to: ['p51'], deliveredBy: [], readBy: [], roster: 'ask', turns: ['d51'], createdAt: 'x', updatedAt: 'x' }, o);
+    await cannot(lead.doc('assignments/d51').update({ personId: 'p54', status: 'pending', updatedBy: 'p50' })); await cannot(lead.doc('assignments/P1').set(mine({ state: 'published' })));
+    await cannot(lead.doc('assignments/P0').set(mine())); await cannot(lead.doc('messages/rn1').set(note()));
+    await can(rosters.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }, { merge: true }));
+    await can(lead.doc('messages/rn1').set(note())); await can(lead.doc('messages/rn2').set(note({ roster: 'off' })));
+    await cannot(lead.doc('messages/rn3').set(note({ to: ['p54'] }))); await cannot(lead.doc('messages/rn3').set(note({ roster: 'remind' })));   // only the person on that turn
+    await cannot(lead.doc('messages/rn3').set(note({ turns: ['old52'], to: ['p52'] }))); await cannot(lead2.doc('messages/rn3').set(note({ fromId: 'p52', fromName: 'A p52' })));
+    await can(lead.doc('assignments/P1').set(mine({ state: 'published', personId: 'p54' }))); await cannot(lead.doc('assignments/P2').set(mine()));   // published, never a draft
+    await can(lead.doc('assignments/d51').update({ personId: 'p54', status: 'pending', updatedBy: 'p50' })); await can(lead.doc('assignments/d51').update({ personId: 'p51' }));
+    await cannot(lead2.doc('assignments/P3').set(mine({ updatedBy: 'p52', state: 'published', positionId: 'rdoor', teamId: 'rwel' }))); await cannot(lead.doc('assignments/d54').delete());
+    await can(lead.doc('assignments/P1').delete());
+    await can(rosters.doc('teams/rsound').update({ rosteredBy: 'office' }));                       // back to the office: still a leader, no more editing
+    await cannot(lead.doc('assignments/d51').update({ personId: 'p54' })); await can(lead.doc('assignments/d51').get());
+    await can(rosters.doc('teams/rsound').update({ rosteredBy: 'leaders' }));
+  });
+
+  await t('rosters: “no longer needed” – a leader may still send it once the turn is gone, only to the person who was on it', async () => {
+    const off = (id, to, o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Sound, 10 Jan', fromId: 'p50', fromName: 'A p50', to: [to], deliveredBy: [], readBy: [], roster: 'off', turns: [id], createdAt: 'x', updatedAt: 'x' }, o);
+    const note = (id, o) => Object.assign({ c: 'assignments', id, _at: x.at(), personId: 'p54', teamId: 'rsound', by: 'p50' }, o);
+    const takeOff = (db, id, o) => { const b = db.batch(); b.delete(db.doc('assignments/' + id)); b.set(db.doc('goneStaff/assignments~' + id), note(id, o)); return b.commit(); };
+    const pub = (o) => turn(Object.assign({ state: 'published', personId: 'p54' }, o));
+    await seed({ 'assignments/T1': pub(), 'assignments/T2': pub(), 'assignments/T3': pub({ status: 'declined' }), 'assignments/T4': pub({ positionId: 'rdoor', teamId: 'rwel' }), 'assignments/T5': pub({ status: 'accepted' }),
+      'assignments/T6': pub(), 'assignments/T7': turn({ personId: 'p54', periodId: '2027-03', serviceId: 'rmar' }), 'services/rmar': { date: '2027-03-07', time: '10:00', name: 'Morning' }, 'rosterPeriods/2027-03': { state: 'draft', teams: {} } });
+    // The note is true, and only comes with the delete itself
+    await cannot(lead.doc('goneStaff/assignments~T1').set(note('T1'))); await cannot(lead.doc('goneStaff/assignments~T99').set(note('T99')));
+    await cannot(takeOff(lead, 'T1', { personId: 'p51' })); await cannot(takeOff(lead, 'T1', { teamId: 'rwel' })); await cannot(takeOff(lead, 'T1', { personId: '' })); await cannot(takeOff(lead, 'T1', { reason: 'Not well' }));
+    await cannot(takeOff(lead, 'T1', { by: 'p52' })); await cannot(takeOff(lead, 'T1', { by: '' }));   // it says which leader did it, and that is the one signed in
+    await cannot(takeOff(lead, 'T3'));                                                             // they had already said no
+    await cannot(takeOff(lead, 'T7')); await can(lead.doc('assignments/T7').delete());              // a draft goes without a word…
+    await cannot(lead.doc('messages/of7').set(off('T7', 'p54')));                                   // …and nobody can be told about it
+    await cannot(takeOff(lead, 'T4', { teamId: 'rwel' })); await cannot(takeOff(lead2, 'T1', { by: 'p52' })); await cannot(takeOff(vol, 'T1', { by: 'p51' })); await cannot(takeOff(mate, 'T1', { by: 'p54' }));
+    await can(takeOff(lead, 'T1')); await can(takeOff(home, 'T5'));                                 // and on a shared sign-in (Firestore's 1000 steps)
+    await cannot(lead.doc('goneStaff/assignments~T1').get()); await cannot(mate.doc('goneStaff/assignments~T1').get()); await cannot(lead.doc('goneStaff/assignments~T1').set(note('T1', { personId: 'p51' })));
+    // The message: that person, that turn, that team's leader
+    await cannot(lead.doc('messages/of1').set(off('T1', 'p51'))); await cannot(lead.doc('messages/of1').set(off('T1', 'p54', { to: ['p54', 'p51'] }))); await cannot(lead.doc('messages/of1').set(off('T1', 'p54', { turns: ['T1', 'T2'] })));
+    await cannot(lead.doc('messages/of1').set(off('T1', 'p54', { roster: 'ask' }))); await cannot(lead.doc('messages/of1').set(off('T1', 'p54', { roster: 'remind' })));
+    await cannot(lead2.doc('messages/of1').set(off('T1', 'p54', { fromId: 'p52', fromName: 'A p52' }))); await cannot(vol.doc('messages/of1').set(off('T1', 'p54', { fromId: 'p51', fromName: 'A p51' })));
+    await cannot(lead.doc('messages/of1').set(off('T99', 'p54')));                                  // a turn that never was
+    await can(rosters.doc('assignments/T6').delete()); await cannot(lead.doc('messages/of1').set(off('T6', 'p54')));   // the office took them off: the office tells them
+    await can(rosters.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: false }, { merge: true })); await cannot(lead.doc('messages/of1').set(off('T1', 'p54')));
+    await can(rosters.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }, { merge: true }));
+    await can(rosters.doc('teams/rsound').update({ rosteredBy: 'office' })); await cannot(lead.doc('messages/of1').set(off('T1', 'p54'))); await can(rosters.doc('teams/rsound').update({ rosteredBy: 'leaders' }));
+    await can(lead.doc('messages/of1').set(off('T1', 'p54'))); await can(home.doc('messages/of5').set(off('T5', 'p54')));
+    // A Roster coordinator, whoever sent the first message
+    await can(rosters.doc('messages/of6').set(off('T6', 'p54', { fromId: 'p05', fromName: 'A p05' })));
+  });
+
+  await t('rosters: “can’t make it” – the roster team and that team’s leaders hear it; the reason never reaches a Pastor', async () => {
+    const no = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Sound, 10 Jan', fromId: 'p51', fromName: 'A p51', to: ['p01', 'p05', 'p50'], deliveredBy: [], readBy: [], roster: 'declined', turns: ['d51'], createdAt: 'x', updatedAt: 'x' }, o);
+    const why = (o) => Object.assign({ fromId: 'p51', to: ['p01', 'p05', 'p50'], text: 'In hospital', createdAt: '2027-01-08 09:00', updatedAt: 'x' }, o);
+    await can(vol.doc('messages/no1').set(no())); await cannot(vol.doc('messages/no2').set(no({ to: ['p50', 'p52'] }))); await cannot(vol.doc('messages/no2').set(no({ to: ['p54'] })));
+    await cannot(vol.doc('messages/no2').set(no({ turns: ['old51'], to: ['p50'] })));               // a turn with no team noted: the roster team only
+    await seed({ 'assignments/gone51': turn({ state: 'published', teamId: 'rgone' }) });             // its team was joined to another: still heard by the roster team
+    await can(vol.doc('messages/no3').set(no({ turns: ['gone51'], to: ['p01', 'p05'] }))); await cannot(vol.doc('messages/no4').set(no({ turns: ['gone51'] })));
+    await cannot(vol.doc('declineNotes/no9').set(why())); await cannot(vol.doc('declineNotes/no1').set(why({ to: ['p01', 'p02'] }))); await cannot(mate.doc('declineNotes/no1').set(why({ fromId: 'p54' })));
+    await cannot(vol.doc('declineNotes/no1').set(why({ text: 'x'.repeat(301) })));
+    await can(vol.doc('declineNotes/no1').set(why()));
+    for (const db of [admin, rosters, lead, vol]) await can(db.doc('declineNotes/no1').get());
+    for (const db of [pastor, kids, lead2, mate, visitor]) await cannot(db.doc('declineNotes/no1').get());
+    await cannot(pastor.collection('declineNotes').get()); await can(lead.collection('declineNotes').where('to', 'array-contains', 'p50').get()); await can(admin.collection('declineNotes').get());
+    await cannot(vol.doc('declineNotes/no1').update({ text: 'Other' })); await cannot(mate.doc('declineNotes/no1').delete());
+    await can(pastor.doc('messages/no1').get()); await can(pastor.doc('declineNotes/no1').delete());  // a Pastor deleting the message clears it, unread
+  });
+
+  await t('rosters: joining a team – an open role at once, any other only through its leader or the roster team', async () => {
+    const skill = (o) => Object.assign({ personId: 'p51', positionId: 'rcup', frequency: 'monthly', times: [] }, o);
+    const join = (db, o) => { const k = skill(o); return db.doc('skills/' + k.personId + '_' + k.positionId).set(k); };   // its id: the person and the role
+    await cannot(vol.doc('skills/s1').set(skill())); await can(join(vol));
+    await cannot(join(vol)); await cannot(vol.doc('skills/s1').set(skill())); await cannot(join(vol, { trainee: true }));   // one per person and role, so nobody drops their own trainee mark with a second
+    await cannot(join(vol, { positionId: 'rdoor' })); await cannot(join(vol, { positionId: 'rdesk' }));   // none chosen: needs approval
+    await cannot(join(vol, { personId: 'p54' })); await cannot(join(mate, { personId: 'p54', extra: 1 })); await cannot(vol.doc('skills/p51_rcup').update({ frequency: 'weekly' })); await cannot(vol.doc('skills/p51_rcup').delete());
+    // A leader says yes only to someone who offered to join that very role (decided 8 Dec 2026)
+    const asks = (o) => Object.assign({ personId: 'p54', positionId: 'rdesk', teamId: 'rsound', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o);
+    await seed({ 'serveOffers/y1': asks(), 'serveOffers/y2': asks({ personId: 'p51' }), 'serveOffers/y3': asks({ positionId: 'rdoor', teamId: 'rwel' }), 'serveOffers/y4': asks({ status: 'declined' }), 'serveOffers/y5': asks({ kind: 'change' }),
+      'serveOffers/y6': asks({ teamId: '' }), 'serveOffers/y7': asks({ personId: 'p52' }) });
+    const p54 = { personId: 'p54', positionId: 'rdesk' }, from = (offerId) => lead.doc('skills/p54_rdesk').set(skill(Object.assign({ offerId }, p54)));
+    await cannot(join(lead, p54)); await cannot(join(lead, { personId: 'p57', positionId: 'rdesk' }));   // nobody offered
+    await cannot(from('y2')); await cannot(from('y3')); await cannot(from('y4')); await cannot(from('y5')); await cannot(from('y6')); await cannot(from('y99')); await cannot(from(''));   // another person's, another team's, answered, not to join, for the office, none
+    await cannot(sayYes(lead, 'y3', { personId: 'p54', positionId: 'rdoor' })); await cannot(sayYes(lead2, 'y1', p54)); await cannot(sayYes(mate, 'y1', p54)); await cannot(sayYes(vol, 'y2', { personId: 'p51', positionId: 'rdesk' }));   // not their team; nor the person themselves
+    await cannot(lead.doc('skills/any').set(skill(Object.assign({ offerId: 'y1' }, p54))));
+    await can(sayYes(lead, 'y1', Object.assign({ trainee: true }, p54))); await cannot(sayYes(lead, 'y1', p54));
+    await can(sayYes(home, 'y7', { personId: 'p52', positionId: 'rdesk' }));                         // the leader fourth on a shared sign-in (Firestore's 1000 steps)
+    await can(sayYes(lead2, 'y3', { personId: 'p54', positionId: 'rdoor' }));                        // says yes for their team, even if the office rosters it
+    await can(rosters.doc('skills/k57').set(skill({ personId: 'p57', positionId: 'rdoor' })));       // the roster team adds anyone, as before
+    await cannot(lead.doc('positions/rdesk').update({ signup: 'open' })); await cannot(pastor.doc('positions/rdesk').update({ signup: 'open' })); await cannot(rosters.doc('positions/rdesk').update({ signup: 'maybe' }));
+    await can(pastor.doc('positions/rdesk').update({ tooltip: 'At the back', updatedAt: 'x' }));     // as the app saves it
+    await can(rosters.doc('positions/rdesk').update({ requirements: ['child-protection'] }));
+    await seed({ 'serveOffers/f0': { personId: 'p51', positionId: 'rdesk', teamId: 'rsound', kind: 'join', status: 'waiting' } });
+    const offer = (o) => Object.assign({ personId: 'p54', positionId: 'rdoor', teamId: 'rwel', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o);
+    await can(mate.doc('serveOffers/f1').set(offer())); await cannot(mate.doc('serveOffers/f2').set(offer({ teamId: 'rsound' }))); await cannot(mate.doc('serveOffers/f2').set(offer({ kind: 'stop' })));
+    await can(lead2.doc('serveOffers/f1').get()); await can(lead2.collection('serveOffers').where('teamId', '==', 'rwel').get());
+    await cannot(lead.doc('serveOffers/f1').get()); await cannot(lead2.collection('serveOffers').get()); await cannot(vol.doc('serveOffers/f1').get());
+    await cannot(lead2.doc('serveOffers/f1').update({ status: 'waiting', frequency: 'weekly' })); await cannot(lead.doc('serveOffers/f1').delete());
+    await can(lead2.doc('serveOffers/f1').update({ status: 'declined', reply: 'The team is full for now' }));
+    const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Hello', fromId: 'p52', fromName: 'A p52', to: ['p54'], deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
+    await can(lead2.doc('messages/j1').set(m({ roster: 'offer', turns: ['f1'] }))); await cannot(lead.doc('messages/j2').set(m({ roster: 'offer', turns: ['f1'], fromId: 'p50', fromName: 'A p50' })));
+    await cannot(lead2.doc('messages/j2').set(m({ roster: 'offer', turns: ['f1'], to: ['p51'] })));
+    await can(rosters.doc('messages/j3').set(m({ roster: 'offer', turns: ['f1'], fromId: 'p05', fromName: 'A p05' })));
+    // The welcome: once for each person and role, whatever it says
+    const hello = (db, k, o, id) => db.doc('messages/' + (id || 'welcome_' + k)).set(m(Object.assign({ roster: 'welcome', turns: [k] }, o)));
+    await cannot(hello(lead2, 'p54_rdoor', {}, 'j4')); await can(hello(lead2, 'p54_rdoor')); await cannot(hello(lead2, 'p54_rdoor', { body: 'Something else' })); await cannot(hello(lead2, 'p54_rdoor', { body: 'Again' }, 'j5'));
+    await cannot(hello(lead2, 'p54_rdesk')); await cannot(hello(lead2, 'p54_rdesk', {}, 'welcome_p54_rdoor'));
+    await can(hello(home, 'p52_rdesk', { fromId: 'p50', fromName: 'A p50', to: ['p52'] })); await can(hello(rosters, 'k57', { fromId: 'p05', fromName: 'A p05', to: ['p57'] }));
+    // …and the sender can't delete it to send another; managers can, and any other message is still its sender's to delete
+    await cannot(lead2.doc('messages/welcome_p54_rdoor').delete()); await cannot(home.doc('messages/welcome_p52_rdesk').delete()); await cannot(rosters.doc('messages/welcome_k57').delete());
+    await cannot(hello(lead2, 'p54_rdoor', { body: 'Something else' })); await can(pastor.doc('messages/welcome_k57').delete()); await can(admin.doc('messages/welcome_p52_rdesk').delete()); await can(lead2.doc('messages/j1').delete());
+    const joined = (to) => m({ roster: 'joined', turns: ['p51_rcup'], fromId: 'p51', fromName: 'A p51', to });
+    await can(vol.doc('messages/j6').set(joined(['p05', 'p50']))); await cannot(vol.doc('messages/j7').set(joined(['p52']))); await cannot(mate.doc('messages/j7').set(Object.assign(joined(['p50']), { fromId: 'p54', fromName: 'A p54' })));
+    const talk = (to) => m({ roster: 'lead', turns: ['rjan'], fromId: 'p50', fromName: 'A p50', to });
+    await can(lead.doc('messages/j8').set(talk(['p52']))); await can(lead.doc('messages/j9').set(talk(['p05']))); await cannot(lead.doc('messages/j10').set(talk(['p51'])));
+    await cannot(vol.doc('messages/j10').set(Object.assign(talk(['p52']), { fromId: 'p51', fromName: 'A p51' })));
+  });
+
+  await t('rosters: asking the whole team to take a turn – the first to say yes gets it', async () => {
+    await can(rosters.doc('assignments/d51').update({ cover: ['p54', 'p50'], status: 'declined', declinedAt: '2027-01-08 09:00' }));
+    const ask = (o) => Object.assign({ fromId: 'p51', fromName: 'A', toId: '', toName: '', toIds: ['p54', 'p50'], serviceId: 'rjan', positionId: 'rdesk', status: 'asked', createdAt: 'x', updatedAt: 'x' }, o);
+    await cannot(vol.doc('serveSwaps/d51').set(ask({ toIds: ['p54', 'p52'] }))); await cannot(mate.doc('serveSwaps/d51').set(ask())); await can(vol.doc('serveSwaps/d51').set(ask()));
+    await can(mate.collection('serveSwaps').where('toIds', 'array-contains', 'p54').get()); await cannot(lead2.doc('serveSwaps/d51').get());
+    const cover = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Please?', fromId: 'p51', fromName: 'A p51', to: ['p54', 'p50'], deliveredBy: [], readBy: [], roster: 'cover', turns: ['d51'], createdAt: 'x', updatedAt: 'x' }, o);
+    await can(vol.doc('messages/c1').set(cover())); await cannot(vol.doc('messages/c2').set(cover({ to: ['p54', 'p52'] })));
+    await cannot(lead2.doc('assignments/d51').update({ personId: 'p52', status: 'accepted' })); await cannot(mate.doc('serveSwaps/d51').update({ status: 'taken', toId: 'p54' }));   // the turn first
+    await can(lead.doc('serveSwaps/d51').update({ nos: ['p50'] })); await cannot(mate.doc('serveSwaps/d51').update({ nos: ['p50', 'p51'] }));
+    await cannot(mate.doc('assignments/d51').update({ personId: 'p50', status: 'accepted' }));
+    await can(mate.doc('assignments/d51').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' })); await can(mate.doc('serveSwaps/d51').update({ status: 'taken', toId: 'p54', toName: 'A' }));
+    await cannot(vol.doc('assignments/d51').update({ status: 'accepted', updatedAt: 'z' }));         // it is theirs now
+    // A shared sign-in: says no, tells the roster team and the leader with a reason, asks the team; another on it takes a turn over, joins an open role
+    await can(rosters.doc('assignments/h50').set(turn({ personId: 'p50', state: 'published', cover: ['p54', 'p57'] }))); await can(home.doc('assignments/h50').update({ status: 'declined', declinedAt: '2027-01-08 09:00', updatedAt: 'x' }));
+    await can(home.doc('messages/h1').set(cover({ roster: 'declined', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p01', 'p05', 'p50'] })));
+    await can(home.doc('declineNotes/h1').set({ fromId: 'p50', to: ['p01', 'p05', 'p50'], text: 'Away', createdAt: 'x' }));
+    await can(home.doc('serveSwaps/h50').set(ask({ fromId: 'p50', toIds: ['p54', 'p57'] }))); await can(home.doc('messages/h2').set(cover({ turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p54', 'p57'] })));
+    await can(home.doc('assignments/h50').update({ personId: 'p57', status: 'accepted', updatedAt: 'y' })); await can(home.doc('serveSwaps/h50').update({ status: 'taken', toId: 'p57', toName: 'A' }));
+    await can(home.doc('skills/p57_rcup').set({ personId: 'p57', positionId: 'rcup', frequency: 'monthly', times: [] })); await can(home.doc('messages/h3').set(cover({ roster: 'joined', turns: ['p57_rcup'], fromId: 'p57', fromName: 'A p57', to: ['p05', 'p50'] })));
+    await can(home.doc('messages/h4').set(cover({ roster: 'lead', turns: ['rjan'], fromId: 'p50', fromName: 'A p50', to: ['p52'] })));
+    await can(home.doc('messages/h5').set(cover({ roster: 'ask', turns: ['h50'], fromId: 'p50', fromName: 'A p50', to: ['p57'] })));
+  });
+
+  await t('rosters: the Serve page – everyone who signs in reads the roles and offers for themselves; an attendee too, and never for someone else', async () => {
+    const offer = (o) => Object.assign({ personId: 'p53', positionId: 'rdesk', teamId: 'rsound', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o), stranger = user('stranger@example.com');
+    for (const c of ['teams', 'positions', 'services']) { await can(visitor.collection(c).get()); await can(vol.collection(c).get()); await cannot(stranger.collection(c).get()); }
+    await can(visitor.doc('serveOffers/sv1').set(offer())); await cannot(visitor.doc('serveOffers/sv2').set(offer({ personId: 'p54' }))); await cannot(visitor.doc('serveOffers/sv2').set(offer({ status: 'accepted' })));
+    await can(visitor.doc('skills/p53_rcup').set({ personId: 'p53', positionId: 'rcup', frequency: 'monthly', times: [] }));   // an open role
+    await cannot(visitor.doc('skills/p53_rdesk').set({ personId: 'p53', positionId: 'rdesk', frequency: 'monthly', times: [] })); await cannot(visitor.doc('skills/p54_rcup').set({ personId: 'p54', positionId: 'rcup', frequency: 'monthly', times: [] }));
+    await cannot(visitor.collection('skills').get()); await cannot(visitor.collection('serveOffers').get()); await cannot(stranger.doc('serveOffers/sv2').set(offer()));
+  });
+
+  await t('rosters: service dates – Administrators, Roster coordinators, Pastors and the church secretary; nobody else', async () => {
+    const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com'), stranger = user('stranger@example.com');
+    const day = (o) => Object.assign({ date: '2027-04-02', time: '09:00', name: 'Good Friday', special: true }, o);
+    let n = 0;
+    for (const db of [admin, rosters, pastor, secretary, desk]) {
+      const id = 'services/rd' + (++n);
+      await can(db.doc(id).set(day())); await can(db.doc(id).update({ time: '10:00' })); await can(db.doc(id).update({ cancelled: true, cancelReason: 'Snow' })); await can(db.doc(id).get());
+      if (db !== admin && db !== rosters) await cannot(db.doc(id).delete());                        // a Pastor and the secretary cancel; only the roster team deletes
+      await can((db === admin ? admin : rosters).doc(id).delete());
+    }
+    await seed({ 'services/rgf': day(), 'services/rbusy': day(), 'crews/rbusy': { people: ['p51'], list: [] } });
+    for (const db of [lead, lead2, carer, vol, helper, visitor, kids]) {
+      await cannot(db.doc('services/rno').set(day())); await cannot(db.doc('services/rgf').update({ time: '10:00' })); await cannot(db.doc('services/rgf').update({ cancelled: true })); await cannot(db.doc('services/rgf').delete());
+      await can(db.doc('services/rgf').get()); await can(db.collection('services').get());           // reading stays as it was
+    }
+    await cannot(stranger.doc('services/rgf').get()); await cannot(stranger.doc('services/rno').set(day()));
+    // Nobody can tell from the outside whether a service is empty: only drafts on it, cancelled with someone on it, "who's serving" off
+    await seed({ 'services/rdr': day(), 'assignments/rdr1': turn({ serviceId: 'rdr', periodId: '2027-04' }), 'services/rcx': day({ cancelled: true }), 'assignments/rcx1': turn({ serviceId: 'rcx', periodId: '2027-04', state: 'published', status: 'accepted' }), 'services/rnone': day() });
+    for (const db of [pastor, secretary, desk]) {
+      for (const id of ['rdr', 'rcx', 'rnone']) await cannot(db.doc('services/' + id).delete());
+      await seed({ 'settings/church': Object.assign({}, church, { crewView: false }) }); for (const id of ['rdr', 'rnone', 'rbusy']) await cannot(db.doc('services/' + id).delete());
+      await seed({ 'settings/church': church });
+      await can(db.doc('services/rdr').update({ cancelled: true, cancelReason: 'Flood' })); await can(db.doc('services/rdr').update({ cancelled: false }));
+    }
+    await can(rosters.doc('assignments/rdr1').delete()); await can(rosters.doc('services/rdr').delete());
+    // People are serving there: the others cancel it, only the roster team deletes it
+    await cannot(pastor.doc('services/rbusy').delete()); await cannot(secretary.doc('services/rbusy').delete()); await can(secretary.doc('services/rbusy').update({ cancelled: true })); await can(rosters.doc('services/rbusy').delete());
+    // …and dates are all it gives: no roster, team, role or month
+    for (const db of [secretary, pastor]) {
+      await cannot(db.doc('assignments/rx').set(turn({ state: 'published' }))); await cannot(db.doc('rosterPeriods/2027-04').set({ state: 'draft', teams: {} })); await cannot(db.doc('positions/rdesk').update({ name: 'x' })); await cannot(db.doc('teams/rsound').update({ name: 'x' }));
+    }
+    await cannot(secretary.doc('assignments/d54').get()); await cannot(secretary.collection('assignments').get());   // nor a draft
+  });
+
+  await t('rosters: “Let the people serving know” – a Pastor or the secretary tells only people on a published turn, and only what is true', async () => {
+    const secretary = user('secretary@example.com'), helper = user('helper@example.com'), carer = user('carer@example.com'), desk = user('desk@example.com');
+    const on = (o) => turn(Object.assign({ serviceId: 'roff', state: 'published', personId: 'p54', periodId: '2027-05' }, o));
+    const tell = (from, id, to, o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'The service is cancelled', fromId: from, fromName: 'A ' + from, to: [to], deliveredBy: [], readBy: [], roster: 'cancelled', turns: [id], createdAt: 'x', updatedAt: 'x' }, o);
+    await seed({ 'services/roff': { date: '2027-05-02', time: '10:00', name: 'Morning', cancelled: true }, 'services/ron': { date: '2027-05-09', time: '10:00', name: 'Morning' },
+      'assignments/C1': on(), 'assignments/C2': on({ state: 'draft' }), 'assignments/C3': on({ status: 'declined' }), 'assignments/C4': on({ serviceId: 'ron' }), 'assignments/C5': on({ status: 'accepted' }) });
+    let n = 0;
+    for (const [db, me] of [[pastor, 'p02'], [secretary, 'p58']]) {   // not desk (the secretary fourth on a shared sign-in): this message runs out of Firestore's 1000 steps there - on the roadmap
+      const put = (id, to, o) => db.doc('messages/day' + (++n)).set(tell(me, id, to, o));
+      await can(put('C1', 'p54')); await can(put('C5', 'p54')); await can(put('C4', 'p54', { roster: 'back' }));
+      await cannot(put('C2', 'p54'));                                                      // a draft: they were never told
+      await cannot(put('C3', 'p54'));                                                      // they had said no
+      await cannot(put('C1', 'p51')); await cannot(put('C1', 'p54', { to: ['p54', 'p51'] })); await cannot(put('C1', 'p54', { turns: ['C1', 'C2'] })); await cannot(put('C99', 'p54'));
+      await cannot(put('C4', 'p54')); await cannot(put('C1', 'p54', { roster: 'back' }));   // it isn't cancelled; it isn't back
+      for (const k of ['ask', 'off', 'remind', 'awayask']) await cannot(put('C1', 'p54', { roster: k }));   // nothing else the roster team sends
+    }
+    for (const [db, me] of [[lead, 'p50'], [vol, 'p51'], [visitor, 'p53'], [helper, 'p59'], [carer, 'p60'], [kids, 'p04']]) await cannot(db.doc('messages/dayno').set(tell(me, 'C1', 'p54')));
+    await can(rosters.doc('messages/dayros').set(tell('p05', 'C1', 'p54', { turns: ['C1', 'C5'] })));   // the roster team, as before
+  });
+
+  await t('rosters: the list of leaders says only what the teams say – nobody can be given sight of the drafts quietly', async () => {
+    const write = (db, d) => db.doc('rosterConfig/leaders').set(d, { merge: true });
+    await cannot(mate.collection('assignments').get());
+    for (const db of [pastor, rosters, admin]) {
+      await cannot(write(db, { by: { anything: 'p54' } })); await cannot(write(db, { by: { anything: 'p54' }, lastTeam: 'anything' }));   // no such team
+      await cannot(write(db, { by: { rtea: 'p50 p54' }, lastTeam: 'rtea' })); await cannot(write(db, { by: { rtea: '' }, lastTeam: 'rtea' }));   // not what the team says
+      await cannot(write(db, { by: { rsound: 'p50 p54', rtea: 'p50' }, lastTeam: 'rtea' })); await cannot(write(db, { by: { rsound: 'p50 p54' }, lastTeam: 'rtea' }));   // another team's line
+      await cannot(write(db, { by: {}, lastTeam: '' })); await cannot(write(db, { lastTeam: 'rtea', extra: 1 })); await cannot(db.doc('rosterConfig/leaders').set({ by: { rtea: 'p50' }, lastTeam: 'rtea' }));   // …nor dropping the others'
+      await can(write(db, { by: { rtea: 'p50' }, lastTeam: 'rtea' }));                              // saying again what is true is harmless
+    }
+    // Two teams' leaders changed at once: one write for each team
+    const both = pastor.batch(); for (const id of ['rsound', 'rtea']) both.update(pastor.doc('teams/' + id), { leaderIds: ['p50', 'p54'] });
+    both.set(pastor.doc('rosterConfig/leaders'), { by: { rsound: 'p50 p54', rtea: 'p50 p54' }, lastTeam: 'rtea' }, { merge: true }); await cannot(both.commit());
+    await cannot(mate.collection('assignments').get()); await cannot(mate.doc('assignments/d54').get());
+    // A new team with a leader, and a led team that goes, each with its line
+    const on = rosters.batch(); on.set(rosters.doc('teams/rnew'), { name: 'New', leaderIds: ['p54'] }); on.set(rosters.doc('rosterConfig/leaders'), { by: { rnew: 'p54' }, lastTeam: 'rnew' }, { merge: true }); await can(on.commit());
+    await can(mate.collection('assignments').get());
+    const keep = rosters.batch(); keep.delete(rosters.doc('teams/rnew')); keep.set(rosters.doc('rosterConfig/leaders'), { by: { rnew: 'p54' }, lastTeam: 'rnew' }, { merge: true }); await cannot(keep.commit());
+    const off = rosters.batch(); off.delete(rosters.doc('teams/rnew')); off.set(rosters.doc('gone/teams~rnew'), { c: 'teams', id: 'rnew', _at: x.at() }); off.set(rosters.doc('rosterConfig/leaders'), { by: { rnew: '' }, lastTeam: 'rnew' }, { merge: true }); await can(off.commit());
+    await cannot(mate.collection('assignments').get());
+  });
+
+  await t('rosters: a leader never answers for a volunteer, and every change says which leader made it', async () => {
+    const pub = (o) => turn(Object.assign({ state: 'published' }, o)), up = (db, id, o) => db.doc('assignments/' + id).update(o);   // January is published, late changes are allowed
+    await seed({ 'assignments/Q1': pub({ status: 'accepted' }), 'assignments/Q2': pub(), 'assignments/Q3': pub({ status: 'declined' }) });
+    await cannot(up(lead, 'Q1', { personId: 'p54', status: 'accepted', updatedBy: 'p50' })); await cannot(up(lead, 'Q1', { personId: 'p54', updatedBy: 'p50' })); await cannot(up(lead, 'Q1', { personId: 'p54', status: 'declined', updatedBy: 'p50' }));
+    await cannot(up(lead, 'Q2', { status: 'accepted', updatedBy: 'p50' })); await cannot(up(lead, 'Q2', { status: 'declined', updatedBy: 'p50' })); await cannot(up(lead, 'Q3', { status: 'accepted', updatedBy: 'p50' }));
+    await cannot(lead.doc('assignments/Q4').set(mine({ state: 'published', status: 'accepted' }))); await cannot(lead.doc('assignments/Q4').set(mine({ state: 'published', status: 'declined' })));
+    await cannot(up(lead, 'Q1', { personId: 'p54', status: 'pending' })); await cannot(up(lead, 'Q1', { personId: 'p54', status: 'pending', updatedBy: 'p51' })); await cannot(up(lead, 'Q1', { personId: 'p54', status: 'pending', updatedBy: '' }));
+    await cannot(lead.doc('assignments/Q4').set(pub())); await cannot(lead.doc('assignments/Q4').set(pub({ updatedBy: 'p52' })));
+    await can(up(lead, 'Q1', { trainee: true, updatedBy: 'p50' }));                                // the answer stays theirs
+    await can(up(lead, 'Q1', { personId: 'p54', status: 'pending', updatedBy: 'p50' })); await can(up(home, 'Q3', { personId: 'p54', status: 'pending', updatedBy: 'p50' }));   // a swap: the new person is asked
+    await cannot(up(mate, 'Q1', { status: 'accepted', updatedBy: 'p54' })); await can(up(mate, 'Q1', { status: 'accepted', updatedAt: 'x' }));   // their own answer leaves it
+    await can(lead.doc('assignments/Q4').set(mine({ state: 'published' })));
+  });
+
+  await t('rosters: a month nobody has opened is closed to leaders, even with late changes allowed', async () => {
+    const feb = (o) => mine(Object.assign({ serviceId: 'rfeb', periodId: '2027-02', state: 'published' }, o)), ask = (id) => ({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Sound', fromId: 'p50', fromName: 'A p50', to: ['p51'], deliveredBy: [], readBy: [], roster: 'ask', turns: [id], createdAt: 'x', updatedAt: 'x' });
+    await seed({ 'assignments/F0': feb(), 'assignments/J0': mine({ state: 'published' }) });
+    await cannot(lead.doc('assignments/F1').set(feb())); await cannot(lead.doc('assignments/F1').set(feb({ state: 'draft' }))); await cannot(home.doc('assignments/F1').set(feb()));
+    await cannot(lead.doc('assignments/F0').update({ personId: 'p54', status: 'pending' })); await cannot(lead.doc('assignments/F0').delete()); await cannot(lead.doc('messages/F0').set(ask('F0')));
+    await can(vol.doc('assignments/F0').get()); await can(vol.doc('assignments/F0').update({ status: 'accepted', updatedAt: 'x' })); await can(rosters.doc('assignments/F2').set(feb()));   // to everyone else it is published, as before
+    // Opened: drafts. Put back to draft after publishing: what was published is out of their hands again
+    await can(rosters.doc('rosterPeriods/2027-02').set({ state: 'draft', teams: {} }));
+    await can(lead.doc('assignments/F1').set(feb({ state: 'draft' }))); await can(lead.doc('assignments/F1').update({ personId: 'p54' })); await can(rosters.doc('rosterPeriods/2027-02').update({ state: 'ready' })); await can(lead.doc('assignments/F1').delete());
+    await cannot(lead.doc('assignments/F3').set(feb())); await cannot(lead.doc('assignments/F0').delete()); await cannot(lead.doc('messages/F0').set(ask('F0')));
+    await can(lead.doc('messages/J0').set(ask('J0'))); await can(home.doc('messages/J1').set(ask('J0')));   // a published month: as the church allows
+  });
+
+  await t('rosters: “can’t make it” is never about a draft, and four attendees on one sign-in still see the published roster', async () => {
+    const no = (id) => ({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Sound', fromId: 'p51', fromName: 'A p51', to: ['p05'], deliveredBy: [], readBy: [], roster: 'declined', turns: [id], createdAt: 'x', updatedAt: 'x' });
+    await seed({ 'assignments/N1': turn(), 'assignments/N2': turn({ state: 'published' }) });
+    await cannot(vol.doc('messages/N1').set(no('N1'))); await can(vol.doc('messages/N2').set(no('N2')));
+    const four = user('four@example.com');
+    await can(published(four).get()); await can(published(four).where('personId', '==', 'p53').get()); await can(four.doc('assignments/N2').get()); await cannot(four.collection('assignments').get()); await cannot(four.doc('assignments/N1').get());
+    // Attendees may not see names: only their own turns – unless a Church Partner shares the sign-in. And nobody's once the church switches it off
+    const pair = user('pair@example.com');
+    await can(published(pair).get()); await seed({ 'settings/church': Object.assign({}, church, { attendeeCan: ['write'] }) });
+    await cannot(published(four).get()); await cannot(four.doc('assignments/N2').get()); await can(published(visitor).where('personId', '==', 'p53').get()); await cannot(published(visitor).get()); await can(published(pair).get()); await can(published(vol).get());
+    await seed({ 'settings/church': Object.assign({}, church, { attendeeCan: ['directory'] }) }); await can(published(four).get());
+    await seed({ 'settings/church': Object.assign({}, church, { crewView: false }) }); for (const db of [four, pair, vol]) await cannot(published(db).get()); await can(published(vol).where('personId', '==', 'p51').get());
+    await seed({ 'settings/church': church });
+  });
+
+  await t('rosters: a leader never reads people, contacts or pastoral records, and only their own team’s list', async () => {
+    await seed({ 'teamPools/rsound': { people: [], skills: [], away: [], groups: [] }, 'teamPools/rwel': { people: [] }, 'blockouts/rb1': { personId: 'p51', from: '2027-01-10', to: '2027-01-10', reason: 'Away: operation' }, 'away/rl1': { personId: 'p02', from: '2027-01-10', to: '2027-01-10' },
+      'notes/p51': { entries: [] }, 'contacts/p51': { shareAddress: 'x' }, 'details/p51': { familyRole: 'adult' } });
+    for (const p of ['people/p51', 'details/p51', 'contacts/p51', 'notes/p51', 'blockouts/rb1', 'away/rl1', 'skills/p51_rcup', 'teamPools/rwel']) await cannot(lead.doc(p).get());
+    await cannot(lead.collection('people').get()); await cannot(lead.collection('skills').get()); await cannot(lead.collection('teamPools').get());
+    await can(lead.doc('teamPools/rsound').get()); await cannot(lead.doc('teamPools/rsound').set({ people: [] })); await cannot(lead2.doc('teamPools/rwel').get()); await cannot(vol.doc('teamPools/rsound').get());
+    // No longer a leader: drafts are closed again at once
+    const b = rosters.batch(); b.update(rosters.doc('teams/rwel'), { leaderIds: [] }); b.set(rosters.doc('rosterConfig/leaders'), { by: { rwel: '' }, lastTeam: 'rwel' }, { merge: true }); await can(b.commit());
+    await cannot(lead2.doc('assignments/d54').get()); await cannot(lead2.collection('assignments').get()); await can(rosters.doc('teams/rwel').delete());
+  });
+
+  await t('rosters: what a team does when someone can’t make it – the office, Pastors, and the team’s own leaders while they roster it', async () => {
+    await seed({ 'teams/rnext': { name: 'Chain', rosteredBy: 'leaders', leaderIds: ['p52'] }, 'teams/roff': { name: 'Office', rosteredBy: 'office', leaderIds: ['p52'] } });
+    await can(lead2.doc('teams/rnext').update({ onDecline: 'team' })); await can(lead2.doc('teams/rnext').update({ onDecline: 'next', updatedAt: 'x' }));
+    await cannot(lead2.doc('teams/rnext').update({ onDecline: 'ask anyone' })); await cannot(lead2.doc('teams/rnext').update({ onDecline: 'leader', name: 'Mine' }));
+    await cannot(lead2.doc('teams/roff').update({ onDecline: 'next' }));                            // the office rosters that team
+    await cannot(vol.doc('teams/rnext').update({ onDecline: 'leader' })); await cannot(lead.doc('teams/rnext').update({ onDecline: 'leader' }));
+    await can(rosters.doc('teams/roff').update({ onDecline: 'next' })); await can(pastor.doc('teams/roff').update({ onDecline: 'leader' })); await cannot(rosters.doc('teams/roff').update({ onDecline: 'x' }));
+  });
+
+  await t('rosters: “Ask the next free person” – one at a time, only people free for the turn, never twice, and the reason never travels', async () => {
+    const H = 3600000, soon = () => Date.now() + 20 * H, gone = Date.now() - 60000;
+    const own = (o) => Object.assign({ serviceId: 'rjan', positionId: 'rchain', personId: 'p51', status: 'declined', declinedAt: 'x', state: 'published', periodId: '2027-01', teamId: 'rnext', cover: ['p54', 'p53', 'p52', 'p57'] }, o);
+    const ask = (o) => Object.assign({ mode: 'next', fromId: 'p51', fromName: 'A p51', toId: 'p54', toName: 'A p54', toIds: [], nos: [], chain: ['p54', 'p53', 'p52'], asked: ['p54'], before: [], untilMs: soon(), teamId: 'rnext', serviceId: 'rjan', positionId: 'rchain', status: 'asked' }, o);
+    const note = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Can you take A p51’s place?', fromId: 'p51', fromName: 'A p51', to: ['p54'], deliveredBy: [], readBy: [], roster: 'cover', turns: ['c51'], createdAt: 'x', updatedAt: 'x' }, o);
+    await seed({ 'positions/rchain': { teamId: 'rnext', name: 'Chain' }, 'positions/roffp': { teamId: 'roff', name: 'Office role' }, 'roles/rbot@example.com': { role: 'robot', uid: 'uid-rbot@example.com' },
+      'assignments/c51': own(), 'assignments/c52': own({ positionId: 'roffp', teamId: 'roff' }) });
+    const bot = user('rbot@example.com');
+    // Started by the person who can't come, only on a team that chose it, only with people listed as free, the first of them asked
+    await cannot(vol.doc('serveSwaps/c52').set(ask({ teamId: 'roff', positionId: 'roffp' })));       // that team tells its leader
+    await cannot(mate.doc('serveSwaps/c51').set(ask({ fromId: 'p54', fromName: 'A p54' }))); await cannot(mate.doc('serveSwaps/c51').set(ask()));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p54', 'p60'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p51', 'p54'] })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ toId: 'p53', asked: ['p53'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ asked: ['p54', 'p53'] })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ untilMs: Date.now() + 30 * H }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ untilMs: gone })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ before: ['p54'] }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ teamId: 'roff' })));
+    await cannot(vol.doc('serveSwaps/c51').set(ask({ reason: 'Away' }))); await cannot(vol.doc('serveSwaps/c51').set(ask({ toName: 'x'.repeat(121) })));
+    // The ask first, then its message (a message is never in one write with something else: Firestore's 1000 steps)
+    await can(vol.doc('serveSwaps/c51').set(ask())); await can(vol.doc('messages/chain1').set(note()));
+    await cannot(vol.doc('messages/chain2').set(note({ to: ['p53'] })));
+    // Who sees it: the person who can't come, the one asked now, the team's leaders and the roster team – nobody else
+    await can(mate.doc('serveSwaps/c51').get()); await can(lead2.doc('serveSwaps/c51').get()); await can(lead2.collection('serveSwaps').where('teamId', '==', 'rnext').get());
+    await cannot(visitor.doc('serveSwaps/c51').get()); await cannot(lead.doc('serveSwaps/c51').get()); await cannot(lead.collection('serveSwaps').where('teamId', '==', 'rnext').get());
+    // A no asks the next person at once, with a new time to answer; a plain no that would stop it is refused
+    await cannot(mate.doc('serveSwaps/c51').update({ status: 'declined' }));
+    await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p52', asked: ['p54', 'p52'], untilMs: soon() }));   // nobody is skipped
+    await cannot(visitor.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() }));
+    await cannot(vol.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() })); await cannot(lead2.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: soon() }));   // not before the time is up
+    await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p53', asked: ['p54', 'p53'], untilMs: Date.now() + 30 * H }));
+    await can(mate.doc('serveSwaps/c51').update({ toId: 'p53', toName: 'A p53', asked: ['p54', 'p53'], untilMs: soon() }));
+    await can(mate.doc('messages/chain3').set(note({ fromId: 'p54', fromName: 'A p54', to: ['p53'] })));
+    await cannot(mate.doc('messages/chain4').set(note({ fromId: 'p54', fromName: 'A p54', to: ['p52'] }))); await cannot(mate.doc('serveSwaps/c51').update({ toId: 'p52', asked: ['p54', 'p53', 'p52'], untilMs: soon() }));
+    await cannot(mate.doc('assignments/c51').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' }));   // no longer the one asked
+    await can(visitor.doc('serveSwaps/c51').update({ toId: 'p52', toName: 'A p52', asked: ['p54', 'p53', 'p52'], untilMs: soon() }));
+    // After three people it stops: a place is needed, and the team's leaders and the roster team are told
+    await cannot(lead2.doc('serveSwaps/c51').update({ toId: 'p57', asked: ['p54', 'p53', 'p52', 'p57'], untilMs: soon() }));
+    const needed = (o) => note(Object.assign({ roster: 'needed', fromId: 'p52', fromName: 'A p52', to: ['p01', 'p05'], body: 'Nobody could take A p51’s place' }, o));
+    await cannot(lead2.doc('messages/chain5').set(needed()));                                          // not before it has stopped
+    await can(lead2.doc('serveSwaps/c51').update({ status: 'needed', toId: '', toName: '' })); await can(lead2.doc('messages/chain6').set(needed()));
+    await cannot(lead2.doc('messages/chain7').set(needed({ to: ['p01', 'p51'] }))); await cannot(home.doc('messages/chain8').set(needed({ fromId: 'p57', fromName: 'A p57' })));
+    await cannot(vol.doc('serveSwaps/c51').delete()); await cannot(vol.doc('serveSwaps/c51').set(ask({ chain: ['p57'], toId: 'p57', asked: ['p57'], before: ['p51', 'p54', 'p53', 'p52'] })));
+    await cannot(home.doc('serveSwaps/c51').update({ status: 'asked', toId: 'p57', asked: ['p54', 'p53', 'p52', 'p57'], untilMs: soon() }));
+    // Nobody answered in time: the person who can't come, the team's leaders or the robot move it on – never anyone else, never early
+    await seed({ 'assignments/c53': own(), 'serveSwaps/c53': ask({ untilMs: gone }), 'assignments/c54': own(), 'serveSwaps/c54': ask({ untilMs: gone }),
+      'assignments/c55': own(), 'serveSwaps/c55': ask({ untilMs: gone }), 'assignments/c56': own(), 'serveSwaps/c56': ask() });
+    const on = { toId: 'p53', toName: 'A p53', asked: ['p54', 'p53'] };
+    await cannot(visitor.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on))); await cannot(lead.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on)));
+    await can(vol.doc('serveSwaps/c53').update(Object.assign({ untilMs: soon() }, on))); await can(lead2.doc('serveSwaps/c54').update(Object.assign({ untilMs: soon() }, on)));
+    await can(bot.collection('serveSwaps').where('mode', '==', 'next').get()); await cannot(bot.collection('serveSwaps').get()); await cannot(bot.doc('serveSwaps/c51').set(ask()));
+    await cannot(bot.doc('serveSwaps/c56').update(Object.assign({ untilMs: soon() }, on))); await cannot(bot.doc('serveSwaps/c55').update({ status: 'taken' }));
+    await can(bot.doc('serveSwaps/c55').update(Object.assign({ untilMs: soon() }, on)));
+    // Yes: the turn becomes theirs. When it changes hands, nobody asked before is asked again
+    await seed({ 'assignments/c57': own({ cover: ['p54', 'p53', 'p51'] }), 'serveSwaps/c57': ask({ chain: ['p54', 'p53'] }) });
+    await can(mate.doc('assignments/c57').update({ personId: 'p54', status: 'accepted', updatedAt: 'y' })); await can(mate.doc('serveSwaps/c57').update({ status: 'taken' }));
+    await can(mate.doc('assignments/c57').update({ status: 'declined', declinedAt: 'z', updatedAt: 'z' }));
+    const again = (o) => ask(Object.assign({ fromId: 'p54', fromName: 'A p54', toId: 'p53', toName: 'A p53', chain: ['p53'], asked: ['p53'], before: ['p54', 'p51'] }, o));
+    await cannot(mate.doc('serveSwaps/c57').set(again({ chain: ['p51', 'p53'], toId: 'p51', asked: ['p51'] }))); await cannot(mate.doc('serveSwaps/c57').set(again({ before: ['p54'] })));
+    await can(mate.doc('serveSwaps/c57').set(again()));
+    // They can come after all: the chain stops (and is kept); starting again never asks the same people
+    await seed({ 'assignments/c58': own({ cover: ['p54', 'p53'] }), 'serveSwaps/c58': ask({ chain: ['p54', 'p53'] }), 'assignments/c59': own(), 'serveSwaps/c59': ask() });
+    await cannot(vol.doc('serveSwaps/c59').update({ status: 'stopped' }));                         // still can't come
+    await can(vol.doc('assignments/c58').update({ status: 'accepted', updatedAt: 'y' })); await can(vol.doc('serveSwaps/c58').update({ status: 'stopped' }));
+    await cannot(mate.doc('assignments/c58').update({ personId: 'p54', status: 'accepted', updatedAt: 'z' }));
+    await cannot(vol.doc('serveSwaps/c58').set({ fromId: 'p51', fromName: 'A', toId: 'p54', toName: 'A', serviceId: 'rjan', positionId: 'rchain', status: 'asked' }));   // nor an ordinary ask over it
+    await can(vol.doc('assignments/c58').update({ status: 'declined', declinedAt: 'z', updatedAt: 'z' }));
+    await cannot(vol.doc('serveSwaps/c58').set(ask({ chain: ['p54', 'p53'], before: ['p51'] }))); await can(vol.doc('serveSwaps/c58').set(ask({ chain: ['p53'], toId: 'p53', toName: 'A p53', asked: ['p53'], before: ['p51', 'p54'] })));
+  });
+
+  await t('rosters: asking a team for days away – its own leaders, only their team, counts and names but never dates; nobody answers for another', async () => {
+    await seed({ 'teams/raway': { name: 'Away', rosteredBy: 'leaders', leaderIds: ['p50'] }, 'teams/raoff': { name: 'Office team', rosteredBy: 'office', leaderIds: ['p52'] },
+      'teamPools/raway': { ids: ['p51', 'p53', 'p54'], people: [], skills: [], away: [], groups: [] }, 'teamPools/raoff': { ids: ['p51'], people: [], skills: [], away: [], groups: [] },
+      'awayAsks/woff': { from: '2027-01-01', to: '2027-01-31', people: ['p51'], free: [], away: [], fromId: 'p05', teamId: 'raoff' } });
+    const q = (o) => Object.assign({ from: '2027-01-01', to: '2027-01-31', people: ['p51', 'p54'], free: [], away: [], fromId: 'p50', fromName: 'A p50', teamId: 'raway' }, o);
+    await can(lead.doc('awayAsks/w1').set(q()));
+    await can(home.doc('awayAsks/w0').set(q({ fromId: 'p50' }))); await can(home.doc('awayAsks/w0').delete());   // the leader fourth on a shared sign-in
+    await cannot(lead.doc('awayAsks/w2').set(q({ people: ['p51', 'p52'] })));                                      // p52 isn't on the team's list
+    await cannot(lead.doc('awayAsks/w2').set(q({ free: ['p51'] }))); await cannot(lead.doc('awayAsks/w2').set(q({ away: ['p54'] })));   // nobody has answered yet
+    await cannot(lead.doc('awayAsks/w2').set(q({ fromId: 'p51' }))); await cannot(lead.doc('awayAsks/w2').set(q({ teamId: 'rwel' })));
+    await cannot(lead.doc('awayAsks/w2').set(q({ people: [] }))); await cannot(lead.doc('awayAsks/w2').set(q({ to: '2026-12-31' }))); await cannot(lead.doc('awayAsks/w2').set(q({ from: 'soon' })));
+    await cannot(lead.doc('awayAsks/w2').set(q({ reason: 'x' }))); await cannot(lead.doc('awayAsks/w2').set(q({ dates: { p51: '2027-01-10' } })));   // never dates or reasons
+    await cannot(lead2.doc('awayAsks/w3').set(q({ teamId: 'raoff', people: ['p51'], fromId: 'p52' })));            // a team the office rosters: the Roster coordinator asks
+    await cannot(vol.doc('awayAsks/w3').set(q({ fromId: 'p51', people: ['p54'] }))); await cannot(lead.doc('awayAsks/w3').set(q({ teamId: '' })));
+    await can(rosters.doc('awayAsks/w4').set(q({ teamId: '', fromId: 'p05', people: ['p51', 'p52'] })));           // the office's ask, as before
+    // Reading: the leader their own team's asks (to show "1 of 2 have answered"); a volunteer the asks they are in
+    await can(lead.doc('awayAsks/w1').get()); await can(lead.collection('awayAsks').where('teamId', '==', 'raway').get());
+    await cannot(lead.doc('awayAsks/w4').get()); await cannot(lead.collection('awayAsks').where('teamId', '==', 'raoff').get()); await cannot(lead.collection('awayAsks').get());
+    await cannot(lead2.doc('awayAsks/w1').get()); await cannot(visitor.doc('awayAsks/w1').get());
+    await can(vol.doc('awayAsks/w1').get()); await can(vol.collection('awayAsks').where('people', 'array-contains', 'p51').get());
+    // Answering: only for themselves, only if asked, only adding
+    await cannot(vol.doc('awayAsks/w1').update({ free: ['p54'], updatedAt: 'x' }));                                  // not for someone else
+    await cannot(lead.doc('awayAsks/w1').update({ free: ['p51'], updatedAt: 'x' })); await cannot(lead.doc('awayAsks/w1').update({ away: ['p50'], updatedAt: 'x' }));   // nor the leader, for anyone
+    await cannot(visitor.doc('awayAsks/w1').update({ away: ['p53'], updatedAt: 'x' }));                              // on the team, but not asked
+    await can(vol.doc('awayAsks/w1').update({ away: ['p51'], updatedAt: 'x' }));                                     // dates added (the dates go in blockouts)
+    await cannot(vol.doc('awayAsks/w1').update({ away: [], updatedAt: 'y' })); await cannot(vol.doc('awayAsks/w1').update({ people: ['p51'], updatedAt: 'y' }));
+    await can(mate.doc('awayAsks/w1').update({ free: ['p54'], updatedAt: 'y' }));                                   // "no dates"
+    await cannot(lead.doc('awayAsks/w1').update({ to: '2027-03-31' })); await cannot(lead.doc('awayAsks/w1').update({ people: ['p51', 'p54', 'p53'] }));
+    // Reminding the rest: a message from the leader, about their own team's ask, only to people it asked
+    const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Are you away soon?', fromId: 'p50', fromName: 'A p50', to: ['p51'], deliveredBy: [], readBy: [], roster: 'awayask', turns: ['w1'], createdAt: 'x', updatedAt: 'x' }, o);
+    await can(lead.doc('messages/wa1').set(m())); await can(lead.doc('messages/wa2').set(m({ to: ['p51', 'p54'] })));
+    await cannot(lead.doc('messages/wa3').set(m({ to: ['p53'] }))); await cannot(lead.doc('messages/wa3').set(m({ turns: ['w4'], to: ['p51'] })));
+    await cannot(lead.doc('messages/wa3').set(m({ turns: ['w1', 'w4'] }))); await cannot(lead2.doc('messages/wa3').set(m({ fromId: 'p52', fromName: 'A p52' })));
+    await cannot(vol.doc('messages/wa3').set(m({ fromId: 'p51', fromName: 'A p51', to: ['p54'] })));
+    // Switched back to the office: the leader no longer asks, reads or reminds; the roster team still can
+    await can(rosters.doc('teams/raway').update({ rosteredBy: 'office' }));
+    await cannot(lead.doc('awayAsks/w1').get()); await cannot(lead.doc('messages/wa4').set(m())); await cannot(lead.doc('awayAsks/w5').set(q()));
+    await can(rosters.doc('awayAsks/w1').get());
+    await can(rosters.doc('teams/raway').update({ rosteredBy: 'leaders' }));
+    await cannot(vol.doc('awayAsks/w1').delete()); await can(lead.doc('awayAsks/w1').delete()); await can(rosters.doc('awayAsks/w4').delete());
+  });
+  await t('rosters: reminders – the church’s settings; SMS only by an Administrator', async () => {
+    await can(rosters.doc('rosterConfig/main').set({ remindOn: true, firstDay: 3, firstAt: '10:00', lastDay: 5, lastAt: '10:00', nudgeDays: 7, quietFrom: '20:00', quietTo: '07:00' }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ firstAt: '9:30' }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ firstDay: 7 }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ nudgeDays: 0 }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ remindOn: 'yes' }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ smsOn: true }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ smsLimit: 500 }, { merge: true }));   // SMS cost money
+    await cannot(pastor.doc('rosterConfig/main').set({ remindOn: false }, { merge: true })); await cannot(lead.doc('rosterConfig/main').set({ remindOn: false }, { merge: true }));
+    await cannot(admin.doc('rosterConfig/main').set({ smsLimit: 5001 }, { merge: true })); await can(admin.doc('rosterConfig/main').set({ smsLimit: 2 }, { merge: true }));
+    await can(rosters.doc('rosterConfig/main').set({ quietFrom: '21:00' }, { merge: true }));   // the roster team's own settings still change with SMS set
+  });
+
+  // Dates from today, so these checks keep working whenever they run
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), soon = day(3), far = day(20), gone = day(-3), ym = soon.slice(0, 7);
+  const rt = (o) => Object.assign({ serviceId: 'rsoon', positionId: 'rremp', personId: 'p61', status: 'accepted', state: 'published', periodId: ym, teamId: 'rrem' }, o);
+  await seed({
+    'teams/rrem': { name: 'Reminders', rosteredBy: 'office', leaderIds: ['p52'] }, 'positions/rremp': { teamId: 'rrem', name: 'Door' },
+    'skills/p53_rremp': { personId: 'p53', positionId: 'rremp' }, 'skills/p61_rremp': { personId: 'p61', positionId: 'rremp' },
+    'services/rsoon': { date: soon, time: '10:00', name: 'Morning' }, 'services/rfar': { date: far, time: '10:00', name: 'Morning' }, 'services/rgone': { date: gone, time: '10:00', name: 'Morning' },
+    'people/p61': person('p61', 'Church Partner', { firstName: 'Rem', email: 'rem@example.org', mobile: '0820000001' }),
+    'people/p62': person('p62', 'Attender', { firstName: 'Sms', preferredName: 'Smiso', email: '', mobile: '0820000002' }),
+    'roles/rem@example.com': { role: 'member', personId: 'p61' }, 'roles/sms@example.com': { role: 'member', personId: 'p62' },
+    'roles/rbot@example.com': { role: 'robot', uid: 'uid-rbot@example.com' },
+    'assignments/rr61': rt(), 'assignments/rr61far': rt({ serviceId: 'rfar' }), 'assignments/rr61no': rt({ status: 'declined', declinedAt: 'x' }),
+    'assignments/rr61d': rt({ state: 'draft' }), 'assignments/rr61gone': rt({ serviceId: 'rgone' }), 'assignments/rrx': rt({ personId: 'p54' }),
+    'services/rcan': { date: soon, time: '18:00', name: 'Evening', cancelled: true }, 'assignments/rr61can': rt({ serviceId: 'rcan' }),
+    'assignments/rr62': rt({ serviceId: 'rfar', personId: 'p62', status: 'pending' }),
+    'assignments/rr63': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
+    'serveSwaps/rr63': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
+    'assignments/rr64': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
+    'serveSwaps/rr64': { mode: 'next', status: 'needed', fromId: 'p54', toId: '', toName: '', toIds: [], nos: [], chain: ['p61'], asked: ['p61'], before: [], untilMs: 1, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' }
+  });
+  const rem = user('rem@example.com'), sms = user('sms@example.com'), bot = user('rbot@example.com');
+
+  await t('rosters: reminders – each person’s choices: email, and SMS only with an agreement that is kept with its date', async () => {
+    const agree = (by, how, more) => Object.assign({ sms: true, smsAt: x.at(), smsBy: by, smsHow: how }, more);
+    await can(rem.doc('remindPrefs/p61').set({ email: true }));
+    await cannot(rem.doc('remindPrefs/p61').set(agree('p61', 'office'), { merge: true }));          // they say how it was given
+    await cannot(rem.doc('remindPrefs/p61').set({ sms: true, smsAt: 'yesterday', smsBy: 'p61', smsHow: 'me' }, { merge: true }));   // the server's time, never the phone's
+    await cannot(rem.doc('remindPrefs/p61').set(agree('p54', 'me'), { merge: true }));               // never in someone else's name
+    // On a shared sign-in, an agreement on someone's own Me page is recorded as that person, not whoever else shares the sign-in
+    await cannot(home.doc('remindPrefs/p56').set(agree('p55', 'me'))); await can(home.doc('remindPrefs/p56').set(agree('p56', 'me')));
+    await cannot(rem.doc('remindPrefs/p61').set({ email: true, phone: '0820000001' }, { merge: true }));   // no number is kept here
+    await can(sms.doc('remindPrefs/p62').set(agree('p62', 'me')));
+    await cannot(mate.doc('remindPrefs/p62').set({ email: false }, { merge: true })); await cannot(mate.doc('remindPrefs/p62').get());
+    await cannot(kids.doc('remindPrefs/p62').get()); await can(rosters.doc('remindPrefs/p62').get()); await can(pastor.doc('remindPrefs/p62').get());
+    await can(bot.doc('remindPrefs/p62').get()); await can(bot.collection('remindPrefs').get()); await cannot(bot.doc('remindPrefs/p62').set({ email: false }, { merge: true }));
+    // A team leader records it for someone on their team – nothing else, and never for someone who isn't
+    const viaTeam = (by, pos, team) => agree(by, 'leader', { smsTeam: team || 'rrem', smsPos: pos || 'rremp' });
+    await can(lead2.doc('remindPrefs/p53').set(viaTeam('p52')));
+    await cannot(lead2.doc('remindPrefs/p54').set(viaTeam('p52')));                                    // p54 doesn't serve on that team
+    await cannot(lead.doc('remindPrefs/p61').set(viaTeam('p50')));                                     // p50 doesn't lead it
+    await cannot(lead2.doc('remindPrefs/p61').set(viaTeam('p52', 'rdesk', 'rsound')));                // nor through someone else's team
+    await cannot(lead2.doc('remindPrefs/p53').set({ email: false }, { merge: true }));                  // only the SMS agreement
+    await can(lead2.doc('remindPrefs/p53').get()); await cannot(lead.doc('remindPrefs/p53').get()); await cannot(lead2.doc('remindPrefs/p62').get());
+    await can(rosters.doc('remindPrefs/p54').set(agree('p05', 'office')));
+    // Withdrawn: when and by whom; the agreement stays on the record
+    await cannot(lead2.doc('remindPrefs/p53').set({ sms: false, smsOffAt: x.at(), smsOffBy: 'p52', smsAt: x.at() }, { merge: true }));
+    await can(lead2.doc('remindPrefs/p53').set({ sms: false, smsOffAt: x.at(), smsOffBy: 'p52' }, { merge: true }));
+    await can(visitor.doc('remindPrefs/p53').set(agree('p53', 'me', { smsTeam: '', smsPos: '' }), { merge: true }));   // and agreed again themselves
+    await cannot(lead2.doc('remindPrefs/p53').set({ sms: false, smsOffAt: x.at(), smsOffBy: 'p52' }, { merge: true }));   // no longer through the team
+    await cannot(rem.doc('remindPrefs/p62').delete()); await can(sms.doc('remindPrefs/p62').get());
+    // The record of consent: the person can't delete it, only an Administrator's deletion request
+    await cannot(sms.doc('remindPrefs/p62').delete()); await cannot(rosters.doc('remindPrefs/p53').delete()); await can(admin.doc('remindPrefs/p53').delete());
+    // Dates away: dates only, as 'from~to'
+    await can(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01~2031-06-03', '2031-07-01~2031-07-01'] }, { merge: true }));
+    await cannot(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01~2031-06-03 family wedding'] }, { merge: true }));
+    await cannot(rem.doc('remindPrefs/p61').set({ away: [{ from: '2031-06-01', to: '2031-06-03' }] }, { merge: true })); await cannot(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01'] }, { merge: true }));
+    await can(rem.doc('remindPrefs/p61').set({ away: [] }, { merge: true }));
+  });
+
+  await t('rosters: reminders – the robot’s copy of an address: only what People says, read by the person and by nobody else', async () => {
+    const copy = (o) => Object.assign({ email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en' }, o);
+    await cannot(rem.doc('remindTo/p61').set(copy({ email: 'other@example.org' })));                  // only the address on People
+    await cannot(rem.doc('remindTo/p61').set(copy({ mobile: '0820000001' })));                        // never the number of someone with an email address
+    await cannot(rem.doc('remindTo/p61').set(copy({ name: 'Somebody' }))); await cannot(rem.doc('remindTo/p61').set(copy({ forTurn: 'rr61' })));
+    await can(rem.doc('remindTo/p61').set(copy()));
+    await can(rosters.doc('remindTo/p61').set(copy({ lang: '' }))); await can(admin.doc('remindTo/p61').set(copy()));
+    await cannot(rem.doc('remindTo/p61').set(copy({ lang: 'say hi!' }))); await can(rem.doc('remindTo/p61').set(copy({ lang: 'zu' })));   // a language code, never words
+    await cannot(kids.doc('remindTo/p61').set(copy())); await cannot(lead2.doc('remindTo/p61').set(copy())); await cannot(mate.doc('remindTo/p61').set(copy()));
+    await cannot(sms.doc('remindTo/p62').set({ email: '', mobile: '0820000001', name: 'Smiso' }));     // not their number
+    await can(sms.doc('remindTo/p62').set({ email: '', mobile: '0820000002', name: 'Smiso' }));       // no email, agreed to SMS: their number
+    // Nobody reads it but the person: not the office, not a leader, not the robot unprompted, and never as a list
+    await can(rem.doc('remindTo/p61').get());
+    for (const db of [admin, pastor, rosters, kids, lead2, mate]) await cannot(db.doc('remindTo/p61').get());
+    await cannot(bot.doc('remindTo/p61').get()); await cannot(bot.collection('remindTo').get()); await cannot(admin.collection('remindTo').get());
+    // Email switched off: the copy can't keep the address
+    await can(rem.doc('remindPrefs/p61').set({ email: false }, { merge: true })); await cannot(rem.doc('remindTo/p61').set(copy({ lang: 'zu' })));
+    await can(rem.doc('remindPrefs/p61').set({ email: true }, { merge: true }));
+  });
+
+  await t('rosters: reminders – the robot opens one address, only for a turn of theirs that is coming up, and only while it is still right', async () => {
+    const point = (pid, tid) => bot.doc('remindTo/' + pid).set({ forTurn: tid, forAt: x.at() }, { merge: true });
+    for (const tid of ['rr61far', 'rr61no', 'rr61d', 'rr61gone', 'rr61can', 'rrx', 'nothing']) await cannot(point('p61', tid));   // too far ahead and answered, declined, a draft, past, cancelled, someone else's
+    await cannot(bot.doc('remindTo/p61').set({ forTurn: 'rr61', forAt: x.at(), email: 'x@example.org' }, { merge: true }));            // the pointer only
+    await cannot(bot.doc('remindTo/p61').get());
+    await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());
+    await cannot(bot.collection('remindTo').get());                                                                     // still never a list
+    await cannot(rem.doc('remindTo/p61').set({ forTurn: 'rr61far' }, { merge: true }));                               // nobody else moves the pointer…
+    await can(rem.doc('remindTo/p61').set({ email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en' }));        // …but their app may rewrite the copy, which clears it
+    await cannot(bot.doc('remindTo/p61').get()); await can(point('p61', 'rr61'));
+    await can(point('p62', 'rr62')); await can(bot.doc('remindTo/p62').get());                                          // weeks ahead, but not answered yet: a nudge
+    await can(point('p61', 'rr63')); await can(bot.doc('remindTo/p61').get());                                          // a chain asks them to take a turn now
+    await cannot(point('p53', 'rr63'));                                                                                 // …but nobody else
+    // Withdrawn, or People changed: the copy no longer opens, even with a fresh pointer
+    await can(sms.doc('remindPrefs/p62').set({ sms: false, smsOffAt: x.at(), smsOffBy: 'p62' }, { merge: true }));
+    await can(point('p62', 'rr62')); await cannot(bot.doc('remindTo/p62').get());
+    await seed({ 'people/p61': person('p61', 'Church Partner', { firstName: 'Rem', email: 'new@example.org', mobile: '0820000001' }) });
+    await can(point('p61', 'rr61')); await cannot(bot.doc('remindTo/p61').get());
+    await seed({ 'people/p61': person('p61', 'Church Partner', { firstName: 'Rem', email: 'rem@example.org', mobile: '0820000001' }) });
+    await seed({ 'remindTo/p61': { email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en', forTurn: 'rr61', forAt: { seconds: Math.floor(Date.now() / 1000) - 3600 } } });
+    await cannot(bot.doc('remindTo/p61').get());                                                                         // a pointer from an hour ago doesn't open it
+    await can(rem.doc('remindTo/p61').delete());
+  });
+
+  await t('rosters: reminders – the note on a turn: written by the robot before it sends, never twice, every SMS counted within the limit', async () => {
+    const note = (o) => Object.assign({ personId: 'p61', teamId: 'rrem', date: soon, mail: ['first:p61'], sms: [], fail: [], v: 1 }, o);
+    await cannot(rosters.doc('turnReminders/rr61').set(note())); await cannot(rem.doc('turnReminders/rr61').set(note()));
+    await cannot(bot.doc('turnReminders/rr61').set(note({ personId: 'p54' }))); await cannot(bot.doc('turnReminders/rr61').set(note({ date: far })));
+    await cannot(bot.doc('turnReminders/rr61d').set(note())); await cannot(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61', 'first:p61'] })));
+    await can(bot.doc('turnReminders/rr61').set(note()));
+    await cannot(bot.doc('turnReminders/rr61').set(note()));                                                  // the same claim again (a second run): refused
+    await cannot(bot.doc('turnReminders/rr61').set(note({ mail: [], v: 2 })));                                // nothing is taken off
+    await cannot(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61', 'last:p61 (they said they would be late)'], v: 2 })));   // no words
+    await cannot(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61'], fail: ['x'.repeat(2001)], v: 2 })));
+    await can(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61', 'last:p61'], v: 2 })));
+    // Who reads it: the person, the team's leaders, the roster team, the robot
+    await can(rem.doc('turnReminders/rr61').get()); await can(lead2.doc('turnReminders/rr61').get()); await can(rosters.doc('turnReminders/rr61').get()); await can(bot.collection('turnReminders').get());
+    await cannot(mate.doc('turnReminders/rr61').get()); await cannot(lead.doc('turnReminders/rr61').get());
+    // SMS: only while SMS is on, counted in this month's total in the same write, never past the limit (2, set above)
+    const month = new Date().toISOString().slice(0, 7);
+    const smsNote = (sent, list, v) => { const b = bot.batch(); b.set(bot.doc('turnReminders/rr62'), note({ personId: 'p62', date: far, mail: [], sms: list, v })); if (sent) b.set(bot.doc('smsUse/' + month), { sent }); return b.commit(); };
+    await cannot(smsNote(0, ['nudge:p62'], 1));                                                               // not counted
+    await cannot(smsNote(1, ['nudge:p62'], 1));                                                               // SMS is off
+    await can(admin.doc('rosterConfig/main').set({ smsOn: true }, { merge: true }));
+    await can(smsNote(1, ['nudge:p62'], 1)); await cannot(smsNote(3, ['nudge:p62', 'first:p62'], 2));          // counted wrongly
+    await can(smsNote(2, ['nudge:p62', 'first:p62'], 2)); await cannot(smsNote(3, ['nudge:p62', 'first:p62', 'last:p62'], 3));   // the limit
+    await cannot(bot.doc('turnReminders/rr62').set(note({ personId: 'p62', date: far, mail: ['first:p62'], sms: ['nudge:p62', 'first:p62'], v: 3 })));   // one reminder, one way
+    await can(bot.doc('turnReminders/rr62').set(note({ personId: 'p62', date: far, mail: ['last:p62'], sms: ['nudge:p62', 'first:p62'], v: 3 })));
+    // Two people's SMS: each note is checked on its own, so one write may claim SMS for one person only. Two people in one write,
+    // counted as two, is refused; in two writes each is counted, two in all. (One write for two people counted once can't be seen
+    // by the rules: robot/roster-reminders.js must never do it - docs/architecture/handover/reminders-robot-opus.md.)
+    await can(admin.doc('rosterConfig/main').set({ smsLimit: 10 }, { merge: true }));
+    const two = bot.batch();
+    two.set(bot.doc('turnReminders/rr61'), note({ mail: ['first:p61', 'last:p61'], sms: ['cover:p61'], v: 3 }));
+    two.set(bot.doc('turnReminders/rr62'), note({ personId: 'p62', date: far, mail: ['last:p62'], sms: ['nudge:p62', 'first:p62', 'cover:p62'], v: 4 }));
+    two.set(bot.doc('smsUse/' + month), { sent: 4 }); await cannot(two.commit());
+    const one = (tid, d, sent) => { const b = bot.batch(); b.set(bot.doc('turnReminders/' + tid), d); b.set(bot.doc('smsUse/' + month), { sent }); return b.commit(); };
+    await can(one('rr61', note({ mail: ['first:p61', 'last:p61'], sms: ['cover:p61'], v: 3 }), 3));
+    await can(one('rr62', note({ personId: 'p62', date: far, mail: ['last:p62'], sms: ['nudge:p62', 'first:p62', 'cover:p62'], v: 4 }), 4));
+    await can(bot.doc('smsUse/' + month).get().then(d => { if (d.data().sent !== 4) throw new Error('counted ' + d.data().sent); }));
+    await cannot(bot.doc('smsUse/2020-01').set({ sent: 1 })); await cannot(bot.doc('smsUse/' + month).set({ sent: 1 }));   // only this month, and only up
+    await can(rosters.doc('smsUse/' + month).get()); await can(admin.doc('smsUse/' + month).get()); await cannot(mate.doc('smsUse/' + month).get()); await cannot(rosters.doc('smsUse/' + month).set({ sent: 0 }));
+    await can(admin.doc('rosterConfig/main').set({ smsOn: false }, { merge: true }));
+    await cannot(bot.doc('turnReminders/rr61').delete()); await can(admin.doc('turnReminders/rr61').delete());   // the robot only once 30 days have passed
+  });
+
+  await t('rosters: reminders – in Messages each person writes their own, to themselves; the robot’s notes carry no words', async () => {
+    const m = (o) => Object.assign({ kind: 'roster', roster: 'soon', turns: ['rr61'], fromId: 'p61', fromName: 'Rem p61', to: ['p61'], title: '', audience: '', body: '-', deliveredBy: [], readBy: [] }, o);
+    await can(rem.doc('messages/rr_first_rr61_p61').set(m()));
+    await cannot(rem.doc('messages/rr_first_rr61_p61').set(m({ body: 'again' })));                            // one id: never a second one
+    await cannot(rem.doc('messages/rr_last_rr61_p61x').set(m({ roster: 'answer' }))); await cannot(rem.doc('messages/rr_last_rr61_p54').set(m({ roster: 'answer' })));
+    await cannot(rem.doc('messages/rr_last_rr61_p61').set(m({ roster: 'answer', to: ['p54'] })));             // only to themselves
+    await can(rem.doc('messages/rr_last_rr61_p61').set(m({ roster: 'answer' })));
+    await can(lead2.doc('messages/rl_' + soon + '_p52').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'], turns: ['rr62'] })));
+    await cannot(lead2.doc('messages/rl_' + soon + '_p61').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'] })));
+    // The robot: "Can you take their place?" to the person a chain asks now; "a place is needed" to the team's leaders and the roster team
+    // No fromName: the robot's notes carry no sender name (tests/rules.test.mjs fills in a person's name on any message that has one)
+    // Nobody takes an id kept for the robot's notes or for someone's reminder first (the roster team may send this note under any other id)
+    const nudge = (o) => Object.assign({ kind: 'roster', roster: 'remind', turns: ['rr62'], fromId: 'p05', fromName: 'A p05', to: ['p62'], title: '', audience: '', body: 'Please answer', deliveredBy: [], readBy: [] }, o);
+    for (const id of ['needed_rr64', 'chain_rr63_2', 'rr_first_rr62_p62', 'rl_' + soon + '_p62']) await cannot(rosters.doc('messages/' + id).set(nudge()));
+    await cannot(rem.doc('messages/needed_rr65').set(m({ roster: 'soon' })));   // a reminder only under its own kind of id
+    // …nor a plain member, with a message they may otherwise send (to the Office), nor with their own reminder under someone else's id
+    // (p54, named 'A p54' on People: tests/rules.test.mjs writes that name into a message sent to others, so it must match)
+    const office = { kind: 'office', audience: 'Office', title: '', body: 'Please call me', fromId: 'p54', fromName: 'A p54', to: [], deliveredBy: ['p54'], readBy: ['p54'] };
+    for (const id of ['needed_x', 'chain_x_1', 'rr_first_x_p62', 'rl_x_p61']) await cannot(mate.doc('messages/' + id).set(office));
+    await cannot(rem.doc('messages/rr_first_rr62_p62').set(m({ turns: ['rr62'] }))); await cannot(rem.doc('messages/rr_first_rr61_p62').set(m()));
+    await can(mate.doc('messages/x_office_p54').set(office));                                                  // the same message under any other id
+    await can(rosters.doc('messages/x_remind_rr62').set(nudge()));
+    const r = (o) => Object.assign({ kind: 'roster', roster: 'cover', turns: ['rr63'], fromId: 'robot', to: ['p61'], title: '', audience: '', body: '', deliveredBy: [], readBy: [] }, o);
+    await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
+    await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
+    await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
+    await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromName: 'The office' })));                     // no sender name either
+    await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
+    await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
+    await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own
+    await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p51'] })));
+    await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: 'They can’t come because…' })));   // dates only
+    await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: '2026 12 10 06 00' })));   // digits and - : . T Z + only
+    await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], updatedAt: '2026-12-10T06:00:00.000Z' + '0'.repeat(20) })));   // at most 40
+    await can(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: '2026-12-10T06:00:00+02:00', updatedAt: '2026-12-10T06:00:00.000Z' })));
+    await cannot(bot.doc('messages/needed_rr63').set(r({ roster: 'needed', to: ['p05'] })));                 // that chain is still asking
+  });
+
+  await t('rosters: reminders – what the robot reads, and what it never reads', async () => {
+    await can(bot.collection('assignments').where('state', '==', 'published').get()); await can(bot.doc('assignments/rr61').get());
+    await cannot(bot.collection('assignments').get()); await cannot(bot.doc('assignments/rr61d').get());
+    for (const c of ['services', 'teams', 'positions', 'rosterPeriods', 'away']) await can(bot.collection(c).get());
+    await can(bot.doc('rosterConfig/main').get()); await cannot(bot.doc('rosterConfig/leaders').get()); await can(bot.collection('serveSwaps').where('mode', '==', 'next').get());
+    for (const p of ['people/p61', 'directory/p61', 'contacts/p61', 'details/p61', 'blockouts/b1', 'skills/p61_rremp', 'teamPools/raway']) await cannot(bot.doc(p).get());
+    for (const c of ['people', 'blockouts', 'declineNotes', 'messages', 'awayAsks', 'remindTo']) await cannot(bot.collection(c).get());
+  });
+}

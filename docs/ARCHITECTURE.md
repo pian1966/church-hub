@@ -31,7 +31,7 @@ js/duplicates.js          Duplicates: finding and merging people entered twice (
 js/serving.js             Serving: the church's regular services (settings.serviceSlots; 8am, 10am, 5pm until changed), departments and positions as in Elvanto
 js/i18n.js                I18n: the language engine and the list of more languages (tested)
 js/i18n/<area>.js         the words in English, Afrikaans, isiZulu, isiXhosa – one file per part of the app (common.js for shared words)
-js/lang/<code>.js         one file per further language (18, by continent), loaded only when someone chooses it (tested)
+js/lang/<code>.js         one file per further language (22, by continent), loaded only when someone chooses it (tested)
 js/countries.js           Countries: 46 countries – regions (province/state/county…), postcode wording, dialling code, law (tested)
 js/privacy-law.js         PrivacyLaw: the law the Privacy pages follow, from the church's country (POPIA, GDPR, UK GDPR…; tested)
 js/wording.js             Wording: the church's own words (sets by denomination + renamed words), applied to the screens (tested)
@@ -112,6 +112,7 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 | `teams`, `positions`, `skills` | departments, positions and who serves where, how often (`frequency`: `weekly`, `monthly`, `quarterly` (0.108.0: at least 12 weeks apart), emergency-only (backup) or `break` (taking a break: stays on the team, never rostered); older `fortnightly` and `occasional` records remain readable) and at which services (`times`, service ids such as ["08:00","10:00"] or "09:30@hilton-hall"; empty = every service). Away days are excluded from asks and rosters. The regular services are `settings.serviceSlots` – { id, label, day, time, venue } – set in Settings → Services and venues (8am, 10am and 5pm until changed); a roster `service` carries its `slot` and `venue`. A position's `times` are the services it runs at (Creche Duty only at 08:00; Memorial Teas: `memorial`). Rosters → Teams adds the church's 8 departments and 26 positions in one click (`js/serving.js`); a person's **Volunteering** (People) writes their `skills`. Each slot may also carry `theme` (Serving.THEMES: colour and picture), `moods` (words) and `special: true` (special services: Memorial, Christmas, Maundy Thursday, Tenebrae, Good Friday, Easter Sunday, Ascension and the church's own, with `feast` = its name in Serving.specials for the next date; only positions that name it run there, also in RosterCore via `specialSlots`; `removed: true` hides one), chosen under **Rosters → Services**, which also switches positions on and off per service (`Serving.toggleTimes`; `['none']` = no service). Me → Serving shows the services first, then their departments and positions (`Serving.structure`) |
 | `services` | dates and times of services/events needing a roster. (0.112.0) A cancelled service carries `cancelled: true` and an optional `cancelReason` (≤ 40 characters): `RosterCore.isCancelled` / `setCancelled`. Its assignments are kept, so putting it back restores everyone; planning (`engineData`: fill the gaps, "Please check", gap counts, reminders, crews) leaves it out, and the roster page, printed roster and PDF keep a narrow column for it (`RosterCore.offText`) |
 | `serveSwaps` | (0.108.0) someone who can't make a turn asks a team-mate to take their place – id = the turn's id: { fromId, fromName, toId, toName, serviceId, positionId, status asked\|taken\|declined, turn (a copy of the turn, so the person asked can take it over) }. Only people in the turn's `cover` (noted by the roster team's app when it asks someone to serve: `R.coverFor` – same team, free that day, uses the app; `coverNames` alongside) may be asked; saying yes makes the turn theirs, accepted (firestore.rules `takesOver`). Messages `roster: 'cover'` between the two, `'covered'` to the roster team |
+| `rosterConfig`, `rosterPeriods`, `teamPools`, `declineNotes` | (0.138.2) draft rosters and team leaders: `rosterConfig/main` { draftsOn, allowLeaderPostPublishEdits }; `rosterConfig/leaders` { by: { teamId: 'p1 p2' }, lastTeam } (saved with `teams.leaderIds`, one team at a time; the rules insist); `rosterPeriods/{yyyy-mm}` { state draft\|ready\|published, teams: { teamId: draft\|ready }, lastTeam, publishedAt, publishedBy } – none = published, but closed to team leaders; `teamPools/{teamId}` what a leader needs to roster their team; `declineNotes/{message id}` why someone can't make a turn. Turns carry state, teamId, periodId, declinedAt, updatedBy (who last set who serves). Deleting a service takes its turns first (`Store.removeServices`); yes to an offer is one write (`Store.acceptJoin`) |
 | `crews` | (0.109.0) who is serving at each upcoming service, id = the service's id: { people (ids), list: [{ id, n (short name, e.g. "Thandi M."), p (positionId) }] } – those who said no left out (`R.crews`). Volunteers can't read each other's turns, so the roster team's app keeps these up to date a moment after anything changes on its device (`syncCrews` in `js/mod-rosters.js`, on `Store.onChange`). Read only by the people serving there, and only while `settings.crewView` isn't false (Settings → Church Services → Who's serving with you). Shown under each turn on Me → Serving, their own team first |
 | `awayAsks` | (0.108.0) "Are you away?" before a term is planned (Rosters → More → Ask who's away…): { from, to, people (asked), free, away (who answered), fromId, fromName }; each person may only add their own id to free or away (adding days away answers it too). Message `roster: 'awayask'`, turns = [the ask's id]. Rosters shows how many answered, with Remind the others |
 | `assignments` | person × position × service, status pending/accepted/declined, why. Staff read all; a member reads all too while they may see Church Partners' names (`attendeeMay('names')`) and the church hasn't switched off Settings → “Volunteers see who else is serving” (`crewView`), so any volunteer can print the whole roster – the names come from `names/`; a member may only accept or decline their own. Printing/downloading the roster: `RosterCore.printSheets` (a column for every Sunday of a service between its first and last planned one – a Sunday with no service is `held: false`), `js/mod-rosters.js` (`sheetPages` → `pageHtml` for paper, `RosterPDF.make` in `js/roster-pdf.js` for the file) |
@@ -129,7 +130,7 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 | `customGroups` | Administrator-managed groups: { name, description, memberIds, visibility: church\|members }; the built-in Staff group is derived from staff status, not stored here |
 | `archive` | a church record: { title, cat, date, note, access all\|body\|office\|private, bodyId, aboutId, aboutName, shownTo, displayOnApplication, link, file: { name, type, size, parts }, by }; its file is in `archive/{id}/parts/{n}` = { data: base64 } – see Archive below |
 | `applicationDocuments` | a limited public copy of documents selected for the membership application form: { title, date, link, fileName, fileType, parts, fileVersion }; versioned file parts are separate from Archive files and notes |
-| `books`, `loans` | the Library: a book { title, author, cat, copies, acquired, how, from, shelf, isbn, note, out } and a loan { bookId, title, personId, name, out, due, back } – see Library below |
+| `books`, `loans` | the Library: a book { title, author, cat, subcat, summary, summaryAi, copies, acquired, how, from, shelf, isbn, note, out } and a loan { bookId, title, personId, name, out, due, back } – see Library below |
 | `words` | approved wording, one document per language (`words/zu` = { words: { English: wording }, updatedAt, by }), used before the built-in translations |
 
 ### Roles (enforced in the screens and by the database security rules, `firestore.rules`)
@@ -145,8 +146,9 @@ Modules never know which mode they are in (apart from `Store.isLive()` for sign-
 Leave approval follows Leave Manager: Administrators approve.
 
 ### View as another role (Administrators and the Senior Pastor)
-The **Senior Pastor** (Rector; Settings → What Pastors can do) can also use it, for the roles below their own: Roster coordinator,
-Children's ministry, a carer or a Member (`viewHome()`/`viewChoices()` in `js/app.js`; `Store.preview` checks their sign-in is the
+The **Senior Pastor** (Rector; Settings → What Pastors can do) can also use it, with the same choices except Administrator:
+Assistant Pastor, Roster coordinator, Children's ministry, a carer, a Member, an attendee, and a librarian once they are on the
+librarian list, since the rules check their own sign-in (`viewHome()`/`viewChoices()` in `js/app.js`; `Store.preview` checks their sign-in is the
 Senior Pastor's). Offers to serve are only loaded for all if they may answer them themselves (the rules check their own sign-in).
 An Administrator can switch to **View as** Pastor, Roster coordinator, Children's ministry or Member (the eye next to their name,
 or More on a phone) to see what that role sees. `Store.preview(role)` makes `role()` in `js/store.js` the viewed role, so `plan()`
@@ -156,6 +158,22 @@ loads only what that role would load – less than an Administrator, never more:
 refused with a message); audit entries are still written, marked "(viewing as …)", and starting and stopping is logged.
 **Carer**: the Administrator chooses a care group and sees it on the Me page as its carer does (`Store.preview('member', groupId)` loads that group and its cards). It is not remembered: refreshing or signing in again returns to Administrator. No rules change: the database still sees the
 Administrator's own sign-in.
+
+## Newer parts, in brief
+The layers list above is not complete: the full file-by-file map (code, words, tests) is the table in `CLAUDE.md`.
+
+| Part | Code | More |
+| --- | --- | --- |
+| Petty cash: tins, spends with slip photos, approvals, top-ups, transfers, month end, reports, messages. Records in `pettyTins`, `pettyEntries`, `pettySlips`, `pettyMonths` | `js/petty.js`, `js/petty-report.js`, `js/mod-petty.js` | `PETTY-CASH-PLAN.md` |
+| Events: sign-up and reminders | `js/events.js`, `js/mod-events.js` | `EVENT-EMAILS.md` |
+| Bible reading plans (references and ticks only, kept on the person's device) | `js/reading.js`, `js/mod-reading.js` | `POPIA.md` "Bible reading" |
+| Pray for the nations (Operation World's widget, loaded only when asked for) | `js/mod-prayer.js` | `POPIA.md` "Pray for the nations" |
+| Birthdays and anniversaries (shown under the Church directory consent) | `js/celebrate.js`, `js/celebrate-ui.js` | `POPIA.md` |
+| Church health tests on Administrators' Home | `js/health.js`, `js/health-ui.js` | |
+| Usage, for Administrators and Pastors (`appUse`) | `js/usage.js`, `js/mod-usage.js` | `POPIA.md` |
+| Undo and Version history (`history`) | `js/history.js`, `js/history-ui.js` | `POPIA.md` |
+| Help, answered from `docs/help/` | `js/help.js`, `js/mod-help.js` | `help/README.md` |
+| Owner's dashboard and the office | `office.html`, `office/` | `CREATOR-DASHBOARD.md`, `OFFICE-SETUP.md` |
 
 ## Me (members' own page) and the Android app
 `js/mod-me.js` – **Me**, for everyone: *My details* (contact details they may change, what the office keeps, consent,
@@ -410,21 +428,50 @@ unread, pages } (robot writes only those fields; Administrators read/delete). Im
 matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname, First", several/no match → choose) and adds
 `blockouts` with `source: 'elvanto'`; entries made for leave (note "Church & Trellis …"/"Leave Manager …") count as already there.
 
-## Offline (view only)
+## Offline (view only, except everyday changes that wait – 0.127.0)
 - **Files** (`sw.js`): every file Church & Trellis uses (its own, the Firebase library, the font) is fetched fresh when online and a
   copy kept; offline – or after 7 seconds on a weak signal – the copy is used. One copy per file (without `?v=`). Each file's `?v=` is a fingerprint of its contents (`tools/stamp-files.js`; language files' in `js/file-versions.js`), so a release downloads only the files that changed. `keepFiles()`
-  in `js/app.js` tells it what the page loaded, so the first visit is already kept. Not intercepted: the database, sign-in, and
+  in `js/app.js` tells it what the page loaded, and every help page (`docs/help/*.md`, about 55 KB once), so the first visit is already kept and Help answers offline (matching pages as they are; the AI needs the internet). Not intercepted: the database, sign-in, and
   anything fetched with `cache: 'no-store'` (About → Check for updates).
 - **Data** (live mode, `js/store.js`): Firestore's offline copy (`enablePersistence`, shared between tabs). Offline, the
   sign-in comes from Firebase Auth's own storage and the access list from the copy, so Church & Trellis loads as usual. Wiped
   (`wipe()`: terminate, `clearPersistence`, open again) at sign-out, when the access list says they have no access, and when
   another email address's copy is still there (`church_hub_offline_owner`).
-- **View-only**: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every save as it does
+- **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
+- **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
+  `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
+  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per sign-in, `church_hub_waiting:<email>`)
+  with the record as last seen (`known`) instead of handing it to Firestore; `rebuild()` lays the list over `raw` (`overlaid`) so the
+  screens show it. Back online (`online` event, or loading with a list), `sendWaiting()` fetches each record fresh and merges box by
+  box (`Offline.merge`); a box both changed differently is a clash, settled in the app's "Someone else changed this too" window
+  (`Store.onClash`; closing it keeps theirs); a refusal stays on the list ("couldn't be sent", `Store.dropWaiting`). Signing out
+  clears the list (the app warns). **Shared or public computer** (`Store.setSharedComputer`, the tick box at sign-in, remembered on
+  the device): no `enablePersistence`, sign-in kept for the browser session only, no list – view-only offline, as before.
+- **View-only** otherwise: `Store.offline()` (live mode and `navigator.onLine === false`); `blocked()` refuses every other save as it does
   for "View as", with one message every few seconds. Audit entries and "read" marks are still queued and sent later.
   `js/app.js` shows the notice (`.offline-bar`) and redraws when the connection changes.
 - The demo works offline as it always did (saved in the browser).
 - Tests: `tests/app/offline.js` (the other parts block the service worker).
 
+
+## Download only what changed (roadmap 032 – 0.128.2)
+- **Why:** the free Spark plan allows 50,000 records read a day. Firestore resumes a live list cheaply only within about 30 minutes;
+  after that every list is sent (and charged) in full again. Measured on each device under About → Speed check.
+- **The change time:** every record of the big lists (`GONE_LISTS` in `js/store.js`: people, details, directory, names, pickNames,
+  contacts, families, consents, skills, assignments, guardians, officeNotes, teams, positions, services, groups, messages, blockouts,
+  away) carries `_at`, the server's time of its last change (`stamped()`; `firestore.rules okAt()` accepts only `request.time`).
+  The screens never see it (`plain()`, `fromSnap()`). Deleting such a record also writes `gone/{list}~{id}` = `{ c, id, _at }` in
+  the same batch (`delDoc()`; the rules accept it only once the record no longer exists). A team leader's delete of a published turn adds
+  `personId` and `teamId` (`takenOff()`), which the rules check when the leader's "no longer needed" message follows (`leaderTold`). Administrators' apps give older records
+  their `_at` (`stampOld`, at most 2,500 a day) and clear `gone/` after 90 days (`goneTidy`).
+- **Opening:** a whole list (`plan()` marks it `whole`) that this device loaded before – same sign-in, person, role and Pastor
+  ticks, within 3 days, not "View as", not a shared computer, online – comes from Firestore's own copy on the device
+  (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 1 minute)`; `gone/` since then is read once.
+  What this device knows per list (newest `_at`, how many records, deleted ids) is kept in `localStorage`
+  (`church_hub_sync:<email>:<person>:<role>:<ticks>`), wiped with the offline copy. Anything odd → the whole list as before
+  (`startFull`): too few or too many records, records without `_at`, an error, every 3 days.
+- **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.
+  Tests: `tests/app/changes.js`, `tests/rules.test.mjs` ("Download only what changed"), `tests/fake-firebase.js` (`GONE_LISTS`).
 ## Phone apps and prompts
 `phoneApp()` in `js/app.js` = the Android app or a home-screen app (`navigator.standalone` / display-mode standalone): starts
 on Me and signs in by pasting the email link. `prompts()` adds to Home and My details: *Add a photo of yourself* (phone apps,
@@ -739,6 +786,30 @@ a link.
 Not built yet: letting a group's secretary file its own minutes; a retention review.
 
 ## Library (Library page; `js/library.js`, `js/mod-library.js`)
+**0.145.1 (the screens for the catalogue pages and the donor's name; design `docs/architecture/handover/library-reads-design.md` section 14):** **Check the catalogue** under Librarian tools (shown once the pages are on; a dialog first, because it reads every item) calls `Store.libraryCatalogueCheck(true)`; Administrators' **Use the old way of loading** / **Use the catalogue pages again** under More call `Store.libraryPagesOff()` / `libraryPagesBuild()` (`pagesDialog`, `pagesgo` in `js/mod-library.js`). `Store.onLibraryPages` tells an Administrator, with a toast, that the move happened or that nothing changed. The item's window (`bookInfoDialog`) shows "Donated by {name}" to everyone where `how` is Donated and `from` is filled in (a shop's name is not shown there); the librarians' form shows a note under **From** while the item is marked Donated. About → Speed details has a Library line (items on pages). No change to `firestore.rules`, `js/store.js` or the rules tests.
+**0.143.0 (the screens; `js/library-reviews-ui.js` = `ReviewsUI`, `css/library-reviews.css`, wired in by `js/mod-library.js`):** each list row shows its stars, the count and "Borrowed n times" (`ReviewsUI.line`); **Sort by** gains Most borrowed and Highest rated (`Library.rateScore`; numbers sort high first). The item's page (`ReviewsUI.box`) shows the average, the reviews (`Store.reviewsFor`, fetched with `get()` when the page opens), **Write a review** / **Change my review** for adults on the active list (`Store.reviewAllowed`; a child or someone not allowed sees no button), and for librarians Hidden, Hide, Show again, Delete and **Borrowing history** (`Library.history`). The form has five large star buttons (never radio buttons), a comment box with a character count, the fixed notice with the church's name, "Posting as {name}" on a shared sign-in and **Post with my name**; a writer whose review is hidden sees the fixed hidden message and no Delete. A review with `former` shows "A former member". Librarians get a **Reviews** tab (newest first, a Hidden filter, Load more, a dot when something is newer than `Store.pref('reviewsSeen')`), and the Same book dialog warns how many reviews of the other item will no longer show. Demo data has made-up reviews and counts (`js/sample-books.js`). The screens call only the `Store` functions listed in `docs/architecture/handover/library-ratings-sonnet.md`. Words: `js/i18n/library.js`, `js/lang/st.js`; the other 21 languages wait in `docs/architecture/handover/library-ratings-words.md`.
+**0.142.5 (data and rules; design: `docs/architecture/handover/library-ratings-design.md`):** **reviews**
+(`bookReviews/{personId}~{bookId}` = { bookId, personId, name, stars 1–5, text 2–1,000, agreed, notice, at (server time), hidden,
+hiddenBy / hiddenAt / hiddenWhy while hidden, former once the writer has left – name '' }), one per person per item, by an adult on
+the active list under the name on their own record (`Library.reviewName`, `mayReview`). **Scores** live beside the books, never on
+them (a book save rewrites the whole record, older apps and Undo would wipe them): `libraryStats/ratings` = { b: { bookId: { s, c } },
+last, at } and `libraryStats/borrows` = { n: { bookId: n }, since } – two records, loaded only with the books (`lazyRefs('books')`).
+A review and its score change in one transaction with `increment` (`Live.reviewSave`, `reviewDelete`, `reviewHide`), and the rules
+lock the two together: a review's change must move its item's score by exactly `Library.rateMove(before, after)` (`moved`), and the
+score moves only with the one review named in `last` (`rateMove`) – so nobody, an Administrator included, can type an average in, and
+the only way to spoil it is editing either by hand in the console. A hidden review's stars don't count. Who may do what (rules, tested
+in `tests/rules-library.mjs` on the emulator and against `tests/fake-firebase.js`): everyone signed in reads reviews that aren't
+hidden (a query must say `hidden == false`; attendees only with the names switch on); the writer posts, edits and deletes their own
+(a hidden one stays hidden, and while it is hidden its writer can change it but not delete it – a librarian can, a deletion request
+under Privacy removes it, and it is deleted by itself after 90 days; 0.142.7); librarians hide, show again and delete (audit log by title); whoever may edit people takes the name off
+a leaver's review (`Store.reviewsUnname`, from marking as left, a death and the Bin) and deletes the reviews of someone who asked to
+be deleted (`Store.reviewsForget`, Privacy's own delete only); an item deleted for good takes its reviews (`reviewsDropBook`) without a
+score move. **Times borrowed**: `increment(1)` when a librarian lends (`Store.borrowCount` from `doLend`) or approves a request (inside
+`Live.verifyLibraryLoan`'s transaction; never for a request or a rejection); `Store.borrowsCheck` on a librarian's Library page raises
+any count below the loans still on record (`Library.borrowFix`: fills the counts on the first day, repairs a missed one, never lowers);
+combining two records keeps the rated one and adds the counts (`Library.merge`'s `counts`). Reviews are fetched with `get()` (counted
+in the Speed check), never listened to: none when nobody has rated an item (except for librarians), at most 50, kept for the visit.
+Borrowing history (`Library.history`) is built from the loans librarians already hold. Opening the Library costs 2 reads more; Home none.
 **0.67:** Librarians and Administrators can filter and sort each catalogue status by title, author, subject, borrower and date borrowed. Borrower and loan-date details remain hidden from other members.
 **0.66:** Librarians and Administrators can filter checked-out items by borrower, using the name already stored on each active loan.
 **0.53:** items are never deleted except "added by mistake": taking one out sets `removed` (date), `why` (`Library.REASONS`:
@@ -761,7 +832,7 @@ transactions prevent two members claiming the same last copy; only the borrower 
 Librarians approve or reject it; rejection closes the loan and releases the reservation. Pending totals use the existing
 Library badge and Home to-do system. `libraryDuplicateIgnores/{pair}` stores librarian-only dismissals. Duplicate
 suggestions compare normalized titles and authors; standardizing updates title, author, type, subject and ISBN across both
-records without merging copies or loan history. View / Info sends only title, author and ISBN to Google Books and offers
+records without merging copies or loan history. Tapping a title (Book / Media Information) sends only title, author and ISBN to Google Books and offers
 direct search links. Covers dropped or selected by a librarian are reduced to JPEG before saving.
 **0.59:** Administrators and librarians can permanently purge individual loan activity records or a removed book (including
 its linked loan records), after confirmation; purging an active loan updates the book's count of copies out. Each purge is
@@ -889,9 +960,9 @@ Single, Engaged, Partner and Divorced; the late spouse for Single and Engaged. A
 The wedding anniversary sits right under marital status.
 
 ## Brochures and the brochure editor (About → Brochures; `brochure.html`, `js/brochure-kit.js`, `js/mod-about.js`)
-- About links to `#/about/brochure/members|churches` (Administrators). The page shows `brochure.html?for=…&embed=1` in a frame
+- About links to `#/about/brochure/members|churches|tech` (Administrators; the third, "For administrators", is for administrators and the technically curious – how it is built and what it takes to run; its editor keys start with `t`). The page shows `brochure.html?for=…&embed=1` in a frame
   (same site), with Church & Trellis's own buttons: **Edit the wording / Done editing**, **Print or save as PDF** (the frame prints),
-  a language picker, colour (Church & Trellis orange, the church's colour from Settings → Themes, or any colour) and font (a short
+  a language picker, colour (Church & Trellis orange, the church's colour from Settings → Appearance, or any colour) and font (a short
   list of Google Fonts).
 - The church's changes are stored separately in `brochures/church`, not in the settings document. `Store.plan()` loads it only
   for an Administrator, `Store.isAdmin()` excludes "View as", and `Store.setBrochures()` checks the role before saving. The Rector

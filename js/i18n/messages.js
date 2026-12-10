@@ -99,5 +99,12 @@ I18n.rows([    ['{n} new', '{n} nuut', '{n} ezintsha', '{n} ezintsha'],
     ["Read: everyone has read it.", "Gelees: almal het dit gelees.", "Ufundiwe: bonke sebewufundile.", "Ufundiwe: bonke sele bewufundile."],
     ["A message to the Office counts as read as soon as someone in the office reads it.", "’n Boodskap aan die Kantoor tel as gelees sodra iemand in die kantoor dit lees.", "Umlayezo oya eHhovisi ubalwa njengofundiwe uma nje umuntu ehhovisi ewufunda.", "Umyalezo oya kwi-Ofisi ubalwa njengofundiweyo xa nje umntu e-ofisini ewufunda."],
     ["the roster team", "die roosterspan", "ithimba lohlelo lokusebenza", "iqela loludwe lomsebenzi"],
-    ["Open the roster", "Maak die rooster oop", "Vula uhlelo lokusebenza", "Vula uludwe lomsebenzi"]
+    ["Open the roster", "Maak die rooster oop", "Vula uhlelo lokusebenza", "Vula uludwe lomsebenzi"],
+    ["Could you serve?", "Kan jy dien?", "Ungakwazi yini ukukhonza?", "Ungakwazi ukukhonza?"],
+    ["An invitation to serve", "’n Uitnodiging om te dien", "Isimemo sokukhonza", "Isimemo sokukhonza"],
+    ["Welcome to the team", "Welkom by die span", "Siyakwamukela eqenjini", "Wamkelekile kwiqela"],
+    ["Someone has joined your team", "Iemand het by jou span aangesluit", "Umuntu ujoyine ithimba lakho", "Umntu ujoyine iqela lakho"],
+    ["They wrote:", "Hulle het geskryf:", "Babhale ukuthi:", "Babhale esithi:"],
+    ["Someone for a team", "Iemand vir ’n span", "Umuntu weqembu", "Umntu weqela"],
+    ["They have already been welcomed", "Hulle is reeds verwelkom", "Sebamukelwe kakade", "Sele bamkelwe"],
 ]);

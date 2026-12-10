@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#231E1A">
+<meta name="theme-color" content="#14302B">
 <script>/* Before anything shows: this device's Light/Dark and the church's colours, as last seen (js/app.js applyMode, applyTheme) */
 (function () { try {
   var r = document.documentElement, t = JSON.parse(localStorage.getItem('church_hub_pref_theme') || 'null'), m = localStorage.getItem('church_hub_pref_mode') || '';
@@ -12,7 +12,7 @@
     var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', t.side); }
 } catch (e) { /* first visit or private window: Church & Trellis's own colours */ } })();</script>
 <title>Church & Trellis</title>
-<link rel="icon" type="image/png" sizes="48x48" href="assets/icons/favicon-48.png?v=70ccffa65b">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/icons/favicon-48.png?v=638618dec5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Church & Trellis">
@@ -21,22 +21,24 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/hub.css?v=dee21a943e">
-<link rel="stylesheet" href="css/community.css?v=fa8e5d469f">
-<link rel="stylesheet" href="css/events.css?v=0890f60e57">
+<link rel="stylesheet" href="css/hub.css?v=09cd68a9cc">
+<link rel="stylesheet" href="css/community.css?v=fa8e5d469f"><link rel="stylesheet" href="css/petty.css?v=1d66a2db97">
+<link rel="stylesheet" href="css/reading.css?v=cd38c63bba"><link rel="stylesheet" href="css/prayer.css?v=33a17fb50d"><link rel="stylesheet" href="css/events.css?v=0890f60e57">
 <link rel="stylesheet" href="css/name-scan.css?v=a33e9eacaa">
-<link rel="stylesheet" href="css/celebrate.css?v=c4b6854bda">
-<link rel="stylesheet" href="css/help.css?v=0b7c7c012e">
+<link rel="stylesheet" href="css/usage.css?v=030a85be81">
+<link rel="stylesheet" href="css/history.css?v=e77c44e1ff">
+<link rel="stylesheet" href="css/celebrate.css?v=06de589761">
+<link rel="stylesheet" href="css/serve.css?v=908287d6fd">
+<link rel="stylesheet" href="css/library-reviews.css?v=56abcb70bc"><link rel="stylesheet" href="css/help.css?v=ca304049a2">
 </head>
 <body>
 <div id="app">
-  <!-- Shown while Church & Trellis loads: the church's colours from this device, the cross, the progress bar, the version -->
+  <!-- Shown while Church & Trellis loads: the church's colours from this device, the logo, the progress bar, the version -->
   <div class="splash" role="status" aria-label="Church & Trellis is loading">
     <div class="splash-in">
-      <div class="mark splash-mark"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M6 9h12"/></svg></div>
+      <img class="splash-mark" src="assets/icons/icon-192.png" width="96" height="96" alt="">
       <h1>Church <span class="amp">&amp;</span> Trellis</h1>
       <div class="splash-loader" id="splash-loader">
-        <svg class="busy-cross splash-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg>
         <div class="splash-bar"><div class="splash-fill indeterminate" id="splash-fill"></div></div>
         <p class="splash-msg" id="splash-msg">Loading…</p>
         <p class="splash-slow" id="splash-slow" hidden></p>
@@ -50,119 +52,150 @@
 <noscript>Church & Trellis needs JavaScript switched on.</noscript>
 <!-- Shared rules: leave (same file as Leave Manager) and rostering -->
 <script src="js/leave-core.js?v=69c2b1d31a"></script>
-<script src="js/countries.js?v=ac52520797"></script>
+<script src="js/countries.js?v=496ab1c040"></script>
+<script src="js/church-place.js?v=cbaa9541b0"></script>
 <script src="js/privacy-law.js?v=0654291c79"></script>
-<script src="js/wording.js?v=1cc4bfba3b"></script>
-<script src="js/care.js?v=fe5349e801"></script>
-<script src="js/access.js?v=b2a37b2648"></script>
-<script src="js/messages.js?v=82a7eb9076"></script>
+<script src="js/wording.js?v=b1b952e7d2"></script>
+<script src="js/care.js?v=8a85d8b610"></script>
+<script src="js/access.js?v=2d024c9190"></script>
+<script src="js/messages.js?v=ddc0080251"></script>
 <script src="js/studies.js?v=779f062d2d"></script>
 <script src="js/leaders.js?v=9d23545a33"></script>
 <script src="js/archive.js?v=fd68b69cbd"></script>
-<script src="js/library.js?v=f4280b6303"></script>
+<script src="js/library.js?v=7b2fdb9311"></script>
 <script src="js/community.js?v=67ad5a8530"></script>
 <script src="js/events.js?v=a582e17c1a"></script>
 <script src="js/name-list.js?v=62f0d85725"></script>
-<script src="js/celebrate.js?v=79c07ca09b"></script>
-<script src="js/coffee.js?v=9750889818"></script>
-<script src="js/tips.js?v=e2fa58890a"></script>
+<script src="js/usage.js?v=54908d515c"></script>
+<script src="js/history.js?v=73bcff8b97"></script>
+<script src="js/health.js?v=80d10a5e6b"></script>
+<script src="js/offline.js?v=59daefe112"></script>
+<script src="js/petty.js?v=b118e686e3"></script>
+<script src="js/petty-report.js?v=d57b5203fd"></script>
+<script src="js/celebrate.js?v=e5cae41420"></script>
+<script src="js/coffee.js?v=c049483995"></script>
+<script src="js/tips.js?v=7396710080"></script>
 <script src="js/richtext.js?v=c24d9737f7"></script>
-<script src="js/datebox.js?v=4022b096ca"></script>
-<script src="js/roster.js?v=f6bed68780"></script>
-<script src="js/roster-pdf.js?v=f1e8ed65f9"></script>
-<script src="js/serving.js?v=02d7b9375d"></script>
+<script src="js/datebox.js?v=6a8e490a83"></script>
+<script src="js/polish.js?v=24f29b1f02"></script>
+<script src="js/roster.js?v=bcf341e8e0"></script>
+<script src="js/remind.js?v=6ada65e74b"></script>
+<script src="js/roster-pdf.js?v=0d5b772416"></script>
+<script src="js/serving.js?v=f7c6f2d89e"></script>
 <script src="js/leave-import.js?v=964262530d"></script>
 <script src="js/elvanto-import.js?v=6216f26694"></script>
 <script src="js/elvanto-sync.js?v=8db05e9840"></script>
-<script src="js/households.js?v=45c424e341"></script>
+<script src="js/households.js?v=9cb735d647"></script>
 <script src="js/people-search.js?v=4c35bfa365"></script>
-<script src="js/ask.js?v=527dc713cc"></script>
+<script src="js/ask.js?v=ebf0aea706"></script>
 <script src="js/ask-ai.js?v=14c9a8b5c4"></script>
-<script src="js/help.js?v=367322f4dc"></script>
+<script src="js/help.js?v=5787ab3933"></script>
 <script src="js/duplicates.js?v=e03e4ea20a"></script>
 <script src="js/xlsx-lite.js?v=40a589c48e"></script>
 <script src="js/emails.js?v=7950b8546c"></script>
 <script src="js/sesotho.js?v=98472184a0"></script>
-<script src="js/banners.js?v=70c882f790"></script>
-<script src="js/file-versions.js?v=863f97a40d"></script>
-<script src="js/i18n.js?v=43ce0b2400"></script>
+<script src="js/banners.js?v=df9f307412"></script>
+<script src="js/file-versions.js?v=6a7748d8fb"></script>
+<script src="js/i18n.js?v=a45f68ca09"></script>
 <!-- The words, one file per part of the app (the same list as AREAS in js/i18n.js) -->
-<script src="js/i18n/common.js?v=24fae09364"></script>
-<script src="js/i18n/people.js?v=a434c088c6"></script>
-<script src="js/i18n/profile.js?v=935a4e667e"></script>
-<script src="js/i18n/edit.js?v=05103ecd9e"></script>
-<script src="js/i18n/households.js?v=530b494798"></script>
-<script src="js/i18n/search.js?v=558cf410fe"></script>
-<script src="js/i18n/rosters.js?v=acf747edda"></script>
-<script src="js/i18n/leave.js?v=01a0e009a0"></script>
-<script src="js/i18n/me.js?v=a90978060b"></script>
-<script src="js/i18n/care.js?v=2476f64de3"></script>
+<script src="js/i18n/common.js?v=0f9a170ea0"></script>
+<script src="js/i18n/people.js?v=40685b4750"></script>
+<script src="js/i18n/profile.js?v=9c75981f5f"></script>
+<script src="js/i18n/edit.js?v=55ac12610e"></script>
+<script src="js/i18n/households.js?v=7090221fed"></script>
+<script src="js/i18n/search.js?v=9aaddffd09"></script>
+<script src="js/i18n/rosters.js?v=254e69b686"></script>
+<script src="js/i18n/leave.js?v=5b6376b838"></script>
+<script src="js/i18n/me.js?v=0b90303bb0"></script>
+<script src="js/i18n/serve.js?v=2417e9c10b"></script>
+<script src="js/i18n/care.js?v=c3da1f77be"></script>
 <script src="js/i18n/life.js?v=67a45080de"></script>
 <script src="js/i18n/leaders.js?v=0703c7b8a2"></script>
 <script src="js/i18n/archive.js?v=ec52156e44"></script>
-<script src="js/i18n/library.js?v=df53beb2ca"></script>
-<script src="js/i18n/messages.js?v=36520b7467"></script>
-<script src="js/i18n/privacy.js?v=3ca0af278a"></script>
-<script src="js/i18n/import.js?v=f1a890ed20"></script>
-<script src="js/i18n/settings.js?v=a1951fe99b"></script>
+<script src="js/i18n/library.js?v=75fde009e5"></script>
+<script src="js/i18n/messages.js?v=04f62c825d"></script>
+<script src="js/i18n/privacy.js?v=591b65d28f"></script>
+<script src="js/i18n/import.js?v=1478936ede"></script>
+<script src="js/i18n/settings.js?v=537978cbee"></script>
 <script src="js/i18n/board.js?v=f6a1b693ce"></script>
+<script src="js/i18n/petty.js?v=350cf13d97"></script>
 <script src="js/i18n/market.js?v=065c423585"></script>
-<script src="js/i18n/support.js?v=ffaed80aef"></script>
-<script src="js/i18n/tips.js?v=873cac2e29"></script>
+<script src="js/i18n/support.js?v=39d8a1075b"></script>
+<script src="js/i18n/usage.js?v=0a31d74dbb"></script>
+<script src="js/i18n/history.js?v=c21cbc5d5b"></script>
+<script src="js/i18n/health.js?v=02335616f7"></script>
+<script src="js/i18n/tips.js?v=c7784f26c8"></script>
+<script src="js/i18n/reading.js?v=5503a3fed5"></script>
+<script src="js/i18n/prayer.js?v=f72622867f"></script>
 <script src="js/i18n/events.js?v=00526c3419"></script>
-<script src="js/i18n/help.js?v=f71cf8bd3d"></script>
+<script src="js/i18n/help.js?v=b3ed84fcfe"></script>
 <!-- Firebase connection (empty = demo) and the data layer -->
-<script src="js/version.js?v=7d9c2fa584"></script>
+<script src="js/version.js?v=3aaad87bc3"></script>
+<script src="js/version.js?v=3aaad87bc3"></script>
+<script src="js/version.js?v=3aaad87bc3"></script>
 <script>(function () { var v = document.getElementById('splash-v'); if (v && window.ChurchHubVersion) v.textContent = 'Version ' + ChurchHubVersion.version; })();</script>
 <script src="js/church.js?v=949d497e09"></script>
-<script src="js/firebase-config.js?v=a665b777ff"></script>
-<script src="js/store.js?v=e4a3187cac"></script>
-<script src="js/sample.js?v=fbdbc3fdb6"></script>
-<script src="js/app.js?v=13e6f4c505"></script>
+<script src="js/firebase-config.js?v=bfe37c6fa6"></script>
+<script src="js/office-config.js?v=efbaf201c3"></script>
+<script src="js/store.js?v=f490ea16e0"></script>
+<script src="js/sample.js?v=5ef36d43da"></script>
+<script src="js/sample-books.js?v=e9917f911d"></script>
+<script src="js/app.js?v=b380f9af15"></script>
 <script src="js/voice.js?v=55b3605715"></script>
 <script src="js/name-scan.js?v=59ccb6299d"></script>
 <!-- Modules: each becomes a card on Home. Add new ones here. -->
-<script src="js/celebrate-ui.js?v=4517c4fff2"></script>
-<script src="js/mod-me.js?v=1c6257bea6"></script>
-<script src="js/people/core.js?v=1eca9c7b7b"></script>
-<script src="js/people/directory.js?v=93e9ac03c4"></script>
-<script src="js/people/profile.js?v=69e8316e86"></script>
-<script src="js/people/edit.js?v=33b71417fa"></script>
-<script src="js/people/households.js?v=f165742231"></script>
-<script src="js/people/search.js?v=e0e2f3951d"></script>
-<script src="js/people/changes.js?v=7cea124357"></script>
+<script src="js/celebrate-ui.js?v=4189b9c483"></script>
+<script src="js/health-ui.js?v=04874a1124"></script>
+<script src="js/mod-me.js?v=06da275697"></script>
+<script src="js/mod-serve.js?v=16759d5426"></script>
+<script src="js/people/core.js?v=e5d1b8507d"></script>
+<script src="js/people/directory.js?v=9aaa6ec199"></script>
+<script src="js/people/profile.js?v=6eb215abc4"></script>
+<script src="js/people/edit.js?v=4011aa248a"></script>
+<script src="js/people/households.js?v=60421c8087"></script>
+<script src="js/people/search.js?v=223e0b306e"></script>
+<script src="js/people/changes.js?v=383470fe51"></script>
 <script src="js/qr.js?v=f83593778a"></script>
 <script src="js/badges.js?v=da21a9359e"></script>
-<script src="js/people/apply.js?v=e75faa1a8c"></script>
-<script src="js/people/bin.js?v=df1e7e3b8e"></script>
-<script src="js/people/welcome.js?v=63654854c0"></script>
-<script src="js/mod-people.js?v=23233f1ec9"></script>
-<script src="js/mod-rosters.js?v=44f4eced88"></script>
+<script src="js/people/apply.js?v=155fc3cdf3"></script>
+<script src="js/people/bin.js?v=29d4b61cc3"></script>
+<script src="js/people/welcome.js?v=8ce38fb5f3"></script>
+<script src="js/mod-people.js?v=e3b6e746c6"></script>
+<script src="js/mod-rosters.js?v=a8663c485b"></script>
 <script src="js/leave-views.js?v=1ffdc83dba"></script>
 <script src="js/leave-reports.js?v=6607f6ff8c"></script>
-<script src="js/mod-leave.js?v=e721566b5c"></script>
-<script src="js/mod-care.js?v=61e4661643"></script>
-<script src="js/mod-life.js?v=2e15d8ca0b"></script>
-<script src="js/mod-leaders.js?v=4fd1f8478b"></script>
+<script src="js/mod-leave.js?v=5b84ff2b5c"></script>
+<script src="js/mod-care.js?v=dd05218491"></script>
+<script src="js/mod-life.js?v=28a32f8338"></script>
+<script src="js/mod-leaders.js?v=a6c3798cf9"></script>
 <script src="js/custom-groups.js?v=30e65579e7"></script>
-<script src="js/mod-custom-groups.js?v=d19b43dfc9"></script>
+<script src="js/mod-custom-groups.js?v=2b28a64ff2"></script>
 <script src="js/mod-groups.js?v=a8686423da"></script>
-<script src="js/mod-archive.js?v=2b02fb72db"></script>
-<script src="js/mod-library.js?v=10fdd74035"></script>
-<script src="js/mod-messages.js?v=d5f5a67fbf"></script>
+<script src="js/mod-archive.js?v=ef78b9e4a0"></script>
+<script src="js/library-reviews-ui.js?v=d900e84f8a"></script>
+<script src="js/mod-library.js?v=d2bb58f613"></script>
+<script src="js/mod-messages.js?v=4bd7035edb"></script>
 <script src="js/community-ui.js?v=35faa92943"></script>
 <script src="js/mod-board.js?v=51b86884e1"></script>
+<script src="js/mod-petty.js?v=e2beb0657e"></script>
 <script src="js/mod-market.js?v=76cc760c91"></script>
+<script src="js/reading-mcheyne.js?v=8d6b20f9e7"></script>
+<script src="js/reading.js?v=f4683b2b67"></script>
+<script src="js/mod-reading.js?v=9c0b188380"></script>
+<script src="js/mod-prayer.js?v=ccb1e61e79"></script>
 <script src="js/mod-events.js?v=03b8021260"></script>
-<script src="js/mod-privacy.js?v=36f9b49e56"></script>
-<script src="js/mod-support.js?v=0f65c5615e"></script>
-<script src="js/mod-import.js?v=f5571bd4d8"></script>
-<script src="js/mod-settings.js?v=751fc703a0"></script>
+<script src="js/usage-record.js?v=2dd9c80270"></script>
+<script src="js/mod-usage.js?v=c3da371564"></script>
+<script src="js/history-ui.js?v=4293ed398a"></script>
+<script src="js/mod-privacy.js?v=b742689666"></script>
+<script src="js/mod-support.js?v=87fbb2dffb"></script>
+<script src="js/mod-import.js?v=7dd12e1166"></script>
+<script src="js/mod-settings.js?v=b049e31f20"></script>
 <script src="js/mod-words.js?v=8b92f6d662"></script>
-<script src="js/brochure-kit.js?v=349ecf14d7"></script>
+<script src="js/brochure-kit.js?v=033d50c9b7"></script>
 <script src="js/help-tour.js?v=eee0acc421"></script>
-<script src="js/mod-help.js?v=d0aaba3490"></script>
-<script src="js/mod-about.js?v=15b6422979"></script>
+<script src="js/mod-help.js?v=b7b0b633d9"></script>
+<script src="js/mod-about.js?v=f4d68f42d6"></script>
 <script>Hub.start();</script>
 </body>
 </html>

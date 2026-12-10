@@ -71,6 +71,8 @@ jobs:
         run: node tests/elvanto-import.test.js
       - name: Elvanto updates (leave → Unavailable Volunteers) and the robot
         run: node tests/elvanto-sync.test.js && node tests/robot.test.js
+      - name: The office robot (the owner's dashboard counts)
+        run: node tests/office-robot.test.js
       - name: Households and guardians
         run: node tests/households.test.js
       - name: Page pictures (soft watercolour headings)
@@ -102,11 +104,15 @@ jobs:
       - name: Messages
         run: node tests/messages.test.js
       - name: Leadership groups, the Archive and the Library
-        run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/richtext.test.js
+        run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/rules-library.test.js && node tests/richtext.test.js
       - name: Home tips and what's new
         run: node tests/tips.test.js
       - name: Subscription (coffee prices, payment holidays, the prayer circle)
-        run: node tests/celebrate.test.js && node tests/coffee.test.js && node tests/community.test.js && node tests/studies.test.js
+        run: node tests/celebrate.test.js && node tests/health.test.js && node tests/office.test.js && node tests/church-place.test.js && node tests/usage.test.js && node tests/history.test.js && node tests/coffee.test.js && node tests/community.test.js && node tests/studies.test.js
+      - name: Saving offline (what may wait, the box-by-box merge)
+        run: node tests/offline.test.js
+      - name: Petty cash (tins, approvals, the running total)
+        run: node tests/petty.test.js && node tests/petty-report.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Keep the database emulator between runs
@@ -118,6 +124,8 @@ jobs:
         run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
       - name: Database security rules (firestore.rules)
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
+      - name: The office's security rules (office/firestore.rules)
+        run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"
 
   browser:
     needs: changes
@@ -129,10 +137,10 @@ jobs:
       fail-fast: false          # let every part finish, so one failure doesn't hide another
       matrix:
         include:
-          - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate' }
-          - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask' }
-          - { name: C, parts: 'care,roles,messages,imports,pastors' }
-          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages' }
+          - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading' }
+          - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
+          - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,dates' }
+          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -143,7 +151,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: test-tools-playwright-1.64
       - name: Install the test browser
-        run: npm i --no-save playwright@1.64 && npx playwright install --with-deps chromium
+        # Ubuntu's download servers sometimes time out: try up to three times before giving up
+        run: npm i --no-save playwright@1.64 && for n in 1 2 3; do npx playwright install --with-deps chromium && break; [ $n = 3 ] && exit 1; sleep 30; done
       - name: App in a browser, every role (demo and live)
         env: { PARTS: '${{ matrix.parts }}' }
         run: node tests/app.test.js

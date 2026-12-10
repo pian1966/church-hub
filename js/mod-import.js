@@ -57,9 +57,9 @@
   var un = { pick: {}, skip: {} };   // choices for names that need one; entries left out
   function unKey(x, i) { return i + '|' + x.from; }
   function renderUnavailable() {
-    var h = '<div class="page-head"><div><h1>' + T('Unavailable dates from Elvanto') + '</h1><p class="lead">' + T('Who is unavailable in Elvanto, read by the robot every night. Check them and add them to Church & Trellis as away dates, so rosters here know too. Nothing is changed in Elvanto.') + '</p></div></div>' + tabs('unavailable');
+    var h = '<div class="page-head"><div><h1>' + T('Unavailable dates from Elvanto') + '</h1><p class="lead">' + T('Who is unavailable in Elvanto, read by the robot every day. Check them and add them to Church & Trellis as away dates, so rosters here know too. Nothing is changed in Elvanto.') + '</p></div></div>' + tabs('unavailable');
     var f = S.get('elvantoFound', 'unavailable'), el = (S.settings() || {}).elvanto || {};
-    if (!f) return h + '<p class="empty">' + (el.read ? T('The robot hasn’t read Elvanto yet – it does so every night at about 3am.') : T('Switch this on under {link} (“Read Elvanto’s unavailable dates every night”). The robot needs to be set up first – see the guide in docs/ELVANTO-ROBOT.md.', { link: '<a href="#/leave/elvanto">' + T('Leave → Elvanto') + '</a>' })) + '</p>';
+    if (!f) return h + '<p class="empty">' + (el.read ? T('The robot hasn’t read Elvanto yet – it does so every day at about 10:37.') : T('Switch this on under {link} (“Read Elvanto’s unavailable dates every day”). The robot needs to be set up first – see the guide in docs/ELVANTO-ROBOT.md.', { link: '<a href="#/leave/elvanto">' + T('Leave → Elvanto') + '</a>' })) + '</p>';
     var rows = E.matchFound(f.entries || [], S.list('people'), S.list('blockouts'));
     var name = function (id) { var p = S.get('people', id); return p ? H.name(p) : ''; };
     var when = function (x) { return H.fmt(x.from, true) + (x.to && x.to !== x.from ? ' – ' + H.fmt(x.to, true) : ''); };
@@ -70,14 +70,27 @@
     if (groups.new.length || groups.pick.length) h += '<div class="btns" style="margin:0 0 14px"><button class="btn primary" data-act="import:unapply"' + (ready ? '' : ' disabled') + '>' + TN('Add {n} away date', 'Add {n} away dates', ready) + '</button></div>';
     var tick = function (x) { return '<input type="checkbox" class="un-on" data-k="' + esc(x.key) + '"' + (un.skip[x.key] ? '' : ' checked') + ' aria-label="' + esc(T('Add this')) + '">'; };
     if (groups.new.length) h += '<section class="panel"><h2>' + T('Ready to add ({n})', { n: groups.new.length }) + '</h2><div class="list">' + groups.new.map(function (x) {
-      return '<label class="item">' + tick(x) + '<span class="grow"><b>' + esc(name(x.personId)) + '</b><small>' + esc(when(x)) + (x.name.toLowerCase() !== name(x.personId).toLowerCase() ? ' · ' + esc(T('in Elvanto: {name}', { name: x.name })) : '') + '</small></span></label>';
+      return '<label class="item">' + tick(x) + '<span class="grow"><b>' + esc(name(x.personId)) + '</b><small>' + esc(when(x)) + (x.name.toLowerCase() !== name(x.personId).toLowerCase() ? ' · <span style="color:var(--bad)">' + esc(T('in Elvanto: {name}', { name: x.name })) + '</span>' : '') + '</small></span></label>';
     }).join('') + '</div></section>';
     if (groups.pick.length) h += '<section class="panel"><h2>' + T('Choose who it is ({n})', { n: groups.pick.length }) + '</h2><p class="hint" style="margin-top:0">' + T('The name in Elvanto matches more than one person in Church & Trellis, or no one exactly.') + '</p><div class="list">' + groups.pick.map(function (x) {
       return '<div class="item" style="flex-wrap:wrap">' + tick(x) + '<span class="grow" style="min-width:180px"><b>' + esc(x.name) + '</b><small>' + esc(when(x)) + ' · ' + T(x.status === 'several' ? 'several people with this name' : 'no one with this exact name') + '</small></span>' +
         '<select class="un-pick" data-k="' + esc(x.key) + '" aria-label="' + esc(T('Who is {name}?', { name: x.name })) + '"><option value="">' + T('Choose…') + '</option>' + x.choices.map(function (id) { return '<option value="' + id + '"' + (un.pick[x.key] === id ? ' selected' : '') + '>' + esc(name(id)) + '</option>'; }).join('') + '</select></div>';
     }).join('') + '</div></section>';
-    if (groups.have.length || groups.leave.length) h += '<details class="panel"><summary><b>' + T('Already in Church & Trellis ({n})', { n: groups.have.length + groups.leave.length }) + '</b></summary><p class="small muted">' +
-      groups.have.map(function (x) { return esc(name(x.personId) + ', ' + when(x)); }).concat(groups.leave.map(function (x) { return esc(x.name + ', ' + when(x) + ' (' + T('leave') + ')'); })).join('<br>') + '</p></details>';
+    if (groups.have.length || groups.leave.length) {
+      // one row per person, name first, their away dates as small tags beside it – A to Z, so a name is quick to find
+      var who = {}, order = [];
+      groups.have.concat(groups.leave).forEach(function (x) {
+        var nm = (x.status === 'have' && x.personId ? name(x.personId) : x.name) || x.name, k = nm.toLowerCase();
+        if (!who[k]) { who[k] = { name: nm, dates: [] }; order.push(k); }
+        who[k].dates.push({ from: x.from, text: when(x) + (x.status === 'leave' ? ' (' + T('leave') + ')' : '') });
+      });
+      order.sort(function (a, b) { return who[a].name.localeCompare(who[b].name); });
+      h += '<details class="panel"><summary><b>' + T('Already in Church & Trellis ({n})', { n: groups.have.length + groups.leave.length }) + '</b></summary><div class="list" style="margin-top:10px">' + order.map(function (k) {
+        var w = who[k]; w.dates.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+        return '<div class="item" style="flex-wrap:wrap;gap:6px 10px"><b class="grow" style="min-width:150px">' + esc(w.name) + '</b><span style="display:flex;flex-wrap:wrap;gap:6px">' +
+          w.dates.map(function (d) { return '<span class="tag ok" style="white-space:nowrap">' + esc(d.text) + '</span>'; }).join('') + '</span></div>';
+      }).join('') + '</div></details>';
+    }
     if (!rows.length) h += '<p class="empty">' + T('No one is unavailable in Elvanto from today on.') + '</p>';
     return h;
   }

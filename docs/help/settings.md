@@ -13,24 +13,42 @@ Also asked: Turn on midweek groups / Bible studies. Hide Leave. Switch off care 
 For: Administrators
 
 **Settings → Church**: church name and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
-The church's colour and page pictures are under **Settings → Themes** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Themes**.
+The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Appearance**.
+
+## Why does Church & Trellis ask where our church is, and how do I give it?
+For: Administrators
+Also asked: Latitude and longitude of the church. Rural church with no address. GPS coordinates. OpenStreetMap. Church location.
+
+Every church gives the spot where it meets, so that other churches praying for yours know your place and your area – even a small rural church with no street address.
+Open **Settings → General**, find **Where your church is**, paste the latitude and longitude (the little “i” shows how to copy them from Google Maps or Apple Maps) and tap **Check and save**.
+Church & Trellis checks with OpenStreetMap that the spot is on land and in your church's country. If it passes, a map opens in the app with a pin on the spot: look at it, and tap **Yes, that's our church – save it**, or **No, change the numbers**. Nothing is saved until you confirm. If there is no signal it cannot check, so nothing is saved – try again when you are online.
+Other churches see only roughly where you are (to about 1 km), never the exact numbers, as a **See where on the map** link on your prayer card.
+
+## Can our church keep its location from other churches?
+For: Administrators
+Also asked: Hide our location. Keep our location from other churches. Dangerous country. Persecution. Is this still needed?
+
+Yes, but it is meant for churches that could be in danger if they are found – it is not a way of skipping the question. Your church still gives its latitude and longitude (only Administrators and your own church see it).
+Under **Settings → General → Where your church is**, switch on **Keep our location from other churches** and say why. Other churches then see only a wide region.
+Every 90 days Church & Trellis asks whether it is still needed (**Yes, keep it hidden** or **Share it again**), and the Church health tests on the Administrator's Home remind you.
+To share again, switch it off – no questions asked. A church whose whole prayer card is kept hidden (**Keep us hidden**) is never shown on a map either.
 
 ## Can I change or turn off the pictures at the top of each page?
 For: Everyone
-Also asked: Plain pages. Page pictures. Remove the header pictures. Line art. My own colour. Themes.
+Also asked: Plain pages. Page pictures. Remove the header pictures. Line art. My own colour. Themes. Appearance.
 
-Every page has a picture at the top, in the colours of that part of the app. To choose your own, open **Me → Themes**
+Every page has a picture at the top, in the colours of that part of the app. To choose your own, open **Me → Appearance**
 and pick **Soft watercolour**, **Warm line art** or **Plain (original)**. Only you see your choice, on the device you chose it on.
 To go back to your church's choice, tap **Use the church's theme**. Administrators and the Rector choose what everyone sees
-until they pick their own, under **Settings → Themes → Page pictures**.
+until they pick their own, under **Settings → Appearance → Page pictures**.
 
 ## How do I choose my own colour for Church & Trellis?
 For: Everyone
-Also asked: Change the colour. My colour. Buttons colour. Themes.
+Also asked: Change the colour. My colour. Buttons colour. Themes. Appearance.
 
-Open **Me → Themes**, pick a colour (or any colour by its code) and tap **Save my colour**. Buttons, links and the menu
+Open **Me → Appearance**, pick a colour (or any colour by its code) and tap **Save my colour**. Buttons, links and the menu
 change to it, for you only, on this device. Tap **Use the church's theme** to go back to your church's colour.
-Administrators and the Rector set the church's colour under **Settings → Themes**.
+Administrators and the Rector set the church's colour under **Settings → Appearance**.
 
 ## How do I use our own church words (e.g. Rector, Parishioner)?
 For: Administrators
@@ -67,19 +85,20 @@ they open Church & Trellis. Medical notes always stay with Children's ministry.
 
 ## How do I see Church & Trellis as another role sees it?
 For: Administrators, the Senior Pastor
-Also asked: View as a member. Test what a roster coordinator sees.
+Also asked: View as a member. Test what a roster coordinator sees. View as a librarian.
 
-Tap the eye next to your name (on a phone, **More**) → **View as…** and choose a role, or **View as a carer** to see a care
-group the way its carer does. You stay signed in as yourself, but see only what that role may see, and nothing can be saved.
-Tap **Back to Administrator** to stop.
+Tap the eye next to your name (on a phone, at the top) → **View as…** and choose a role, or **View as a carer** to see a care
+group the way its carer does. When the Library is switched on, Administrators can also choose **Librarian (Church Partner access)**. The Senior Pastor
+has the same choices, including **Assistant Pastor**; **Librarian** shows for them once they are on the librarian list. You stay signed in as yourself, but see only what that role may see, and nothing can be saved.
+Tap **Back to Administrator** (or **Back to Senior Pastor**) to stop.
 
 ## How do I set up services and venues?
 For: Administrators
 Also asked: Add a service time. Second campus. Change the 5pm service.
 
-**Settings → Services and venues**: each regular service's name, day, time and campus or venue (leave venue empty for the
-church itself). **Services that need a roster** lists upcoming services – remove one with the bin, or use **Stop holding a
-regular service…**. Special services: see [rosters.md](rosters.md).
+**Settings → Church Services**: each regular service's name, day, time and campus or venue (leave venue empty for the
+church itself). The upcoming dates, special services and cancelling are under **Rosters → Service dates**: see
+[rosters.md](rosters.md).
 
 ## How do emails get sent (birthdays, anniversaries, welcome)?
 For: Administrators
@@ -89,14 +108,14 @@ email (a married couple gets one anniversary email together). Under **Send email
 church's Gmail (opens in the browser – be signed in there with the church's Gmail account), set the **Signed by** name, and
 edit the email templates. Church & Trellis opens each email ready to send – you press send.
 
-## How do I bring people across from Elvanto?
+## How do I bring people across from my old church management system?
 For: Administrators
-Also asked: Import from Elvanto. Migrate our data.
+Also asked: Import from another system. Migrate our data. Switch systems.
 Go: import
 
-**Import → From Elvanto**: export People from Elvanto as a CSV (include Member ID – it stops people being doubled), choose
+**Import**: export People from your old system as a CSV (include a member ID if it has one – it stops people being doubled), choose
 the file, match the columns and categories, check the preview, and import. Importing again updates people rather than
-doubling them. If it went wrong, remove everyone brought in from Elvanto and import again. Nothing is changed in Elvanto.
+doubling them. If it went wrong, remove everyone brought in and import again. Nothing is changed in your old system. We suggest running both systems side by side for a while, and we can help you transfer your data (there may be a cost, depending on the size and means of your church).
 
 ## How do I bring staff leave across from Leave Manager?
 For: Administrators
@@ -121,13 +140,14 @@ Also asked: Church secretary roster messages. Who hears about roster replies. Ad
 
 When someone is put on the roster they get a message in **Messages**; when they say they can't make it, the roster team gets one.
 Administrators and Roster coordinators always do. To add others, such as the church secretary, open **Settings → Church Services** and under
-**Who hears about roster replies** type part of their name under **Add someone**.
+**Who hears about roster replies** type part of their name under **Add someone**. People added there can also set service dates
+(**Rosters → Service dates**), unless they are attendees.
 
 ## Church & Trellis feels slow. What can I do?
-For: Administrators
+For: Administrators, Pastors
 Also asked: It takes ages to load. Pages are slow.
 
-Straight after it was slow, open **About** and look at **Speed check**: how long opening took, how long each recent page took
+Straight after it was slow, open **About** and look at **Speed check** (tap **Speed details** to unfold it): how long opening took, how long each recent page took
 to draw, how long the browser was too busy to respond, and how many records were loaded. Send a screenshot of it to whoever
 looks after Church & Trellis. Closing other Church & Trellis tabs and using **Update now** under About can also help.
 
@@ -136,13 +156,13 @@ For: Administrators
 Also asked: Edit the brochure. Change the brochure colour. Put our phone number on the brochure. Print the brochure.
 Go: about
 
-Open **About → Brochures** and choose **For our members** or **For other churches**.
+Open **About → Brochures** and choose **For our members**, **For other churches** or **For administrators** (how Church & Trellis is built and what it takes to run it).
 - **Edit the wording**: click any heading or text on the brochure and type – for example your office's phone and email in
   **Need a hand?**. **Hide** takes away a block you don't want; **Show** brings it back. Changes save by themselves; tap
   **Done editing** when you've finished.
 - **Language**: choose a language in the brochure editor. Wording you change is saved for that language only; the original
   brochure wording remains the fallback when you have not changed a line in that language.
-- **Colour** and **Font**: Church & Trellis orange, your church's own colour (Settings → Themes) or any colour, and a choice of fonts.
+- **Colour** and **Font**: Church & Trellis orange, your church's own colour (Settings → Appearance) or any colour, and a choice of fonts.
 - **Print or save as PDF**: A4 landscape, both sides, flipping on the short edge, then fold in three.
 If a red warning says a panel doesn't fit, shorten its text or hide a block. **Back to the original wording** clears wording
 changes for the language you selected; **Back to Church & Trellis's colour and font** resets the design. When Church & Trellis updates
@@ -153,7 +173,7 @@ the editor; its saved wording is kept separately from general church settings.
 For: Administrators
 Also asked: Install Church & Trellis for a new church. Start using Church & Trellis. A friend's church wants it. Setup guide.
 
-Open the setup tool: **https://pian1966.github.io/church-hub/site/setup.html** (also linked from the website as **Set up Church
+Open the setup tool: **https://app.churchandtrellis.com/site/setup.html** (also linked from the website as **Set up Church
 Hub for your church**). Use a computer. It goes one step at a time – the church's own Google account, its copy of the website,
 its database, the first sign-in, then privacy, wording, services and staff – filling in each instruction with that church's
 own names, with copy buttons and links to the right pages. It remembers where you stopped. Never type passwords into it.

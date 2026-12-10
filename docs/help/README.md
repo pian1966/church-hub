@@ -15,18 +15,23 @@ church (not for developers), in plain English, and are meant to be used two ways
 | --- | --- |
 | [getting-started.md](getting-started.md) | Signing in, shared email addresses, the phone app, offline, language, light/dark, updates, using Help (and its privacy), the Home page, why something isn't visible, what the words mean, birthdays and anniversaries |
 | [me.md](me.md) | The Me page: my details, consent, days away, my serving, taking someone's place, offers to serve, becoming a Church Partner |
-| [rosters.md](rosters.md) | Replying to roster turns; for roster coordinators: the roster view, asking who's away, teams, services, communion, reminders, together/apart |
+| [serve.md](serve.md) | Serve: a card per role, joining or asking to join, the child-protection check, the welcome; for coordinators and team leaders: how people join, answering requests |
+| [rosters.md](rosters.md) | Replying to roster turns; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
 | [leave.md](leave.md) | Staff leave: requesting, changing, cancelling; for Administrators: approving, settings, reports |
 | [care-groups.md](care-groups.md) | Care groups for members, carers and staff |
 | [midweek-groups.md](midweek-groups.md) | Midweek groups (Bible studies, life groups) for members, leaders and staff |
 | [leadership.md](leadership.md) | Leadership groups (the Council, elders, leaders): roles, titles and portfolios |
 | [archive.md](archive.md) | Library → Archives: minutes, plans, contracts and other church records, and who can see them |
 | [library.md](library.md) | The church Library: finding, borrowing and returning books; for librarians |
+| [petty-cash.md](petty-cash.md) | Petty cash wallets: recording a spend with a slip photo, cash taken with the slip to follow, approvals and the second approver, paying back, topping up, wallets and the settings |
 | [messages.md](messages.md) | Reading and sending messages inside Church & Trellis |
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
+| [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |
 | [events.md](events.md) | Events: signing up, guests, reminders; for organisers: putting up an event, who's coming, the sign-up report, adding people, a photo of a sheet, cancelling |
 | [community-board.md](community-board.md) | The Community board: pinning, renewing and reporting notices; for keepers: checking notices, choosing keepers |
 | [marketplace.md](marketplace.md) | The Marketplace: listing, the rules, contacting a seller, marking sold; for keepers: checking listings |
+| [usage.md](usage.md) | For Administrators and Pastors: the Usage page – who is on the app, who is on right now, versions, the most used parts |
+| [undo.md](undo.md) | Undo straight after a change, and Version history on a person's page (Administrators and Pastors) |
 | [subscription.md](subscription.md) | For Administrators: the price of a coffee, paying, payment holidays, praying instead, gifts, the prayer circle and prayer card |
 | [privacy.md](privacy.md) | Consent, what others can see, and the Privacy pages for Administrators |
 | [settings.md](settings.md) | For Administrators: settings, apps, services, wording, roles, View as, imports, setting up Church & Trellis at another church |
@@ -52,4 +57,4 @@ Rules for writing and updating answers:
 - Churches can rename words (Settings → Terminology), e.g. *Church Partner* may show as *Parishioner*, and *Pastor* as
   *Rector*. These pages use the built-in words; the helper should use the church's own words when it answers.
 - No real names or church data – the repository is public.
-- Menus: on a computer the apps are in the menu on the left; on a phone, the tabs at the bottom and **More** for the rest.
+- Menus: on a computer the apps are in the menu on the left; on a phone, the tabs at the bottom and **All apps** for the rest.

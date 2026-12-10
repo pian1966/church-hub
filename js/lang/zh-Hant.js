@@ -422,7 +422,7 @@ I18n.add('zh-Hant', {
     "For our members": "給我們的會友",
     "How to start, and what members can do": "如何開始，以及會友可以做什麼",
     "For other churches": "給其他教會",
-    "Every church, however small, deserves great church software.": "每個教會，無論多小，都配得上出色的教會軟體。",
+    "Every church, however big or small, deserves great church software.": "每個教會，無論大小，都配得上出色的教會軟體。",
     "What Church & Trellis offers, and the demo": "Church & Trellis 提供什麼，以及演示",
     "Version": "版本",
     "Released": "釋出日期",

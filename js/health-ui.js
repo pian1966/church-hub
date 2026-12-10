@@ -1,0 +1,72 @@
+/* Church & Trellis – the Church health card on Administrators' Home (rules: js/health.js; words: js/i18n/health.js; test: tests/app/health.js).
+ * It shows what is worth a look – each check with something to look at, with how often it is worth looking (every week,
+ * every 2 weeks, every month) – and how many others are all clear. It is worked out when Home is shown (kept until anything
+ * changes), only on the Administrator's own device, and shows counts: names stay on the pages it links to. */
+(function () {
+  'use strict';
+  var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn;
+  var TINT = '#0F766E';
+  var CADENCE = { weekly: 'Weekly', fortnightly: 'Every 2 weeks', monthly: 'Monthly' };
+  var memo = { v: null, value: null };
+
+  /** Petty cash counts – only when it is switched on, for someone who has every entry (the card is the Administrator's), and once
+   *  the entries have arrived. A total can't be checked while offline or while a spend is still waiting to be sent. */
+  function pettyCounts() {
+    if (!H.isOn('petty') || !H.can('*') || S.preview()) return null;
+    var tins = S.list('pettyTins'), es = S.list('pettyEntries');
+    if (!es.length && tins.some(function (t) { return t.lastEntry; })) return null;
+    var counts = Petty.health(tins, es, S.settings(), H.today(), S.list('pettyMonths'));
+    if (S.offline() || tins.some(function (t) { return S.pettyPending(t.id); })) counts.mismatched = 0;
+    return counts;
+  }
+  function results() {
+    var v = S.version ? S.version() : '';
+    if (memo.value && memo.v === v) return memo.value;
+    var adr = 0; try { adr = window.PeopleParts ? PeopleParts.addressMismatches().length : 0; } catch (e) { adr = 0; }
+    var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'), positions: S.list('positions'), skills: S.list('skills'),
+      careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr,
+      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts() });
+    memo = { v: v, value: value }; return value;
+  }
+  /** The words of one check that has something to look at. */
+  function line(c) {
+    var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
+    return {
+      rosterGone: function () { return TN('{n} upcoming roster turn is held by someone who is no longer at the church', '{n} upcoming roster turns are held by people who are no longer at the church', n); },
+      addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
+      location: function () { return T(c.kind === 'review' ? 'Is your church’s location still hidden for a good reason? Look at it again (Settings → General)' : 'Your church has not given where it is yet (Settings → General)'); },
+      marriage: function () { return TN('{n} person has marriage records that don’t agree', '{n} people have marriage records that don’t agree', n); },
+      unreachable: function () { return TN('{n} adult has no email address or mobile number', '{n} adults have no email address or mobile number', n); },
+      noLeader: function () { return TN('{n} group has no leader', '{n} groups have no leader', n); },
+      pettyWaiting: function () { return TN("{n} petty cash entry has waited more than a week for approval", "{n} petty cash entries have waited more than a week for approval", n); },
+      pettyOwed: function () { return TN("{n} petty cash spend has waited more than a week to be paid back", "{n} petty cash spends have waited more than a week to be paid back", n); },
+      pettySlips: function () { return TN("{n} petty cash spend still needs its slip", "{n} petty cash spends still need their slips", n); },
+      pettyMismatch: function () { return TN("{n} petty cash wallet’s total doesn’t match its entries – please tell the developer", "{n} petty cash wallets’ totals don’t match their entries – please tell the developer", n); },
+      pettySplits: function () { return year(TN("{n} group of petty cash spends may be one big spend split up", "{n} groups of petty cash spends may be big spends split up", n)); },
+      pettyLost: function () { return year(TN("{n} petty cash spend is marked as slip lost", "{n} petty cash spends are marked as slip lost", n)); },
+      pettyOwn: function () { return year(TN("{n} petty cash spend was approved by the person who spent it", "{n} petty cash spends were approved by the people who spent them", n)); },
+      pettySelfTins: function () { return TN("{n} wallet allows own approval although the church’s setting is off (Petty cash → Petty cash settings)", "{n} wallets allow own approval although the church’s setting is off (Petty cash → Petty cash settings)", n); },
+      pettyAdjustWaiting: function () { return TN("{n} cash count difference is waiting for approval", "{n} cash count differences are waiting for approval", n); },
+      pettyNotClosed: function () { return TN("{n} petty cash wallet has a month still to close", "{n} petty cash wallets have a month still to close", n); },
+      pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
+      pettyAdjusted: function () { return year(TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n)); },
+      lateDeclines: function () { return TN('{n} turn was given up on the day or the day before', '{n} turns were given up on the day or the day before', n); },
+      thinTeams: function () { return TN('{n} role has few regular volunteers for what it needs', '{n} roles have few regular volunteers for what they need', n); },
+      trainees: function () { return TN('{n} person is still learning a role and waiting to be signed off', '{n} people are still learning a role and waiting to be signed off', n); },
+      retention: function () { return TN('{n} person who left is due for review under Privacy', '{n} people who left are due for review under Privacy', n); }
+    }[c.id]();
+  }
+  function link(c) { return c.first && /^(marriage|unreachable)$/.test(c.id) ? '#/people/p/' + c.first : c.href; }
+
+  function card() {
+    if (!H.can('*') || typeof Health === 'undefined') return '';
+    var list = results(), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
+    return '<section class="panel health-card" id="health-card"><h2>' + T('Church health tests') + '</h2>' +
+      (look.length ? '<ul class="todo">' + look.map(function (c) {
+        return '<li><a href="' + esc(link(c)) + '"><span class="dot" style="--c:' + TINT + '"></span><span class="grow">' + esc(line(c)) + '</span><span class="tag" style="--c:' + TINT + '">' + esc(T(CADENCE[c.cadence])) + '</span></a></li>';
+      }).join('') + '</ul>' + (clear ? '<p class="hint" style="margin:8px 0 0">' + esc(TN('{n} other check is all clear.', '{n} other checks are all clear.', clear)) + '</p>' : '')
+        : '<p class="empty" style="margin:0">' + T('All clear – nothing to look at right now.') + '</p>') +
+      '<p class="hint" style="margin:8px 0 0">' + T('Worth looking at every week, every 2 weeks or every month, as marked. Only Administrators see this.') + '</p></section>';
+  }
+  window.HealthUI = { card: card };
+})();

@@ -1,0 +1,272 @@
+/* Church & Trellis – browser test, part: the Library's catalogue on a few pages, and saving books safely
+ * (docs/architecture/handover/library-reads-design.md, job 1 – section 12's browser checks). 701 made-up items: the demo's 500 and 201 more.
+ * Each person signs in afresh; what one leaves in the (stand-in) database is where the next one starts. */
+'use strict';
+module.exports = async function ({ seedDocs, session, check, finish, ROOT, path }) {
+  const L = require(path.join(ROOT, 'js/library.js')), demo = require(path.join(ROOT, 'js/sample-books.js'))();
+  const ADMIN = 'linda.pillay@example.com', MEMBER = 'tim.jacobs@example.com', ATTENDEE = 'jason.naidoo@example.com', LIBRARIAN = 'megan.smith@example.com';
+  const COVER = 'data:image/jpeg;base64,' + Buffer.from('a cover').toString('base64'), COVER2 = 'data:image/jpeg;base64,' + Buffer.from('a new cover').toString('base64');
+  function libSeed() {
+    const seed = seedDocs(), st = seed['settings/church'];
+    st.modules = Object.assign({}, st.modules, { library: true });
+    st.librarianIds = ['p17']; st.librarianReviewedAt = new Date().toISOString();
+    const made = demo.books.map(b => Object.assign({}, b));
+    for (let i = 0; i < 201; i++) made.push({ id: 'xb' + String(i).padStart(3, '0'), kind: 'Book', title: 'Extra title ' + i, author: 'Writer ' + (i % 17), cat: 'Theology', subcat: 'Salvation',
+      copies: i === 2 ? 2 : 1, acquired: '2025-01-01', how: 'Bought', from: 'Book fair', shelf: 'Z' + (i % 5), isbn: '', note: 'Extra.', out: i === 1 ? 1 : 0 });
+    made.forEach((b, i) => {
+      const x = Object.assign({}, b); delete x.id;
+      x.createdAt = '2026-0' + (1 + i % 9) + '-1' + (i % 10) + ' 08:00'; x.updatedAt = '2026-10-01 08:00';
+      if (b.id === 'xb010') x.cover = 'v1';
+      seed['books/' + b.id] = x;
+    });
+    seed['covers/xb010'] = { data: COVER };
+    demo.loans.forEach(l => { const x = Object.assign({}, l); delete x.id; seed['loans/' + l.id] = x; });   // the demo's own loans: its books' numbers on loan match them
+    seed['loans/la1'] = { bookId: 'xb001', title: 'Extra title 1', personId: 'p15', name: 'Clare Jacobs', mobile: '082 000 1555', visitor: false, out: '2026-12-01', due: '2026-12-22', back: '' };
+    return seed;
+  }
+  const ev = (s, fn, arg) => s.page.evaluate(fn, arg);
+  const open = async s => { await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'), null, { timeout: 15000 }); await s.page.waitForSelector('.lib-book', { state: 'attached', timeout: 15000 }); await s.settle(); };
+  const reads = s => ev(s, () => { const r = Store.stats().reads; return { by: r.by || {}, lists: r.lists || {} }; });
+  // What a person sees: the items as the screens get them (catalogue boxes and the number on loan), the status tabs and their counts, the rows
+  const view = s => ev(s, () => ({
+    items: JSON.stringify(Store.list('books').map(b => Object.assign(Library.pageEntry(b), { id: b.id, out: +b.out || 0 })).sort((a, b) => a.id < b.id ? -1 : 1)),
+    tabs: [...document.querySelectorAll('#lib-controls [data-act="library:tab"]')].map(t => t.dataset.tab + ':' + ((t.querySelector('.lib-n') || {}).textContent || '')).join(','),
+    rows: document.querySelectorAll('.lib-book').length,
+    sorted: (() => { const b = document.querySelector('[data-act="library:sort"][data-k="author"]'); if (b) b.click(); return [...document.querySelectorAll('.lib-book')].slice(0, 30).map(r => r.dataset.title).join('|'); })()
+  }));
+  const pagesOf = docs => Object.keys(docs).filter(k => /^libraryCatalogue\/p\d{4}$/.test(k)).sort();
+  const entriesOf = (docs, id) => pagesOf(docs).filter(k => docs[k].b && docs[k].b[id]).map(k => docs[k].b[id]);
+  const openHash = async s => { await s.page.evaluate(() => { location.hash = '#/library/all'; }); await s.page.waitForFunction(() => Store.needed('books'), null, { timeout: 15000 }); await s.page.waitForSelector('.lib-book', { state: 'attached', timeout: 15000 }); await s.settle(); };
+  const outOf = (docs, id) => (((docs['libraryStats/out'] || {}).o || {})[id]) || 0;
+
+  console.log('Library on a few pages – before any pages:');
+  const start = libSeed(), before = {};
+  let s = await session(MEMBER, start); await open(s);
+  let r = await reads(s);
+  check(r.by.books === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books', 'before any pages: the Library opens from books, as today (701 read)');
+  before.member = await view(s);
+  check(before.member.rows > 600 && before.member.items.split('"id":').length - 1 === 701 && before.member.items.includes('"id":"xb001","out":1'), '…every item is there, with what is on loan');
+  await finish(s);
+  s = await session(ATTENDEE, start); await open(s); before.attendee = await view(s); await finish(s);
+  s = await session(LIBRARIAN, start); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  before.librarian = await view(s);
+  check(!pagesOf(await s.docsNow()).length, 'a librarian who is not an Administrator never makes the pages');
+  await finish(s);
+
+  console.log('Library on a few pages – the move (an Administrator opens the Library):');
+  s = await session(ADMIN, start);
+  await ev(s, () => { window.__news = []; Store.onLibraryPages(x => window.__news.push(x)); });
+  await open(s);
+  await s.page.waitForFunction(() => window.__news.some(x => x.kind === 'moved' || x.kind === 'failed'), null, { timeout: 15000 }); await s.settle();
+  let docs = await s.docsNow(), news = await ev(s, () => window.__news);
+  const writes = await ev(s, () => window.__fake.writes);
+  const move = writes.find(w => w.some(p => /^libraryCatalogue\//.test(p)));
+  check(news.length === 1 && news[0].kind === 'moved' && news[0].pages === 4 && news[0].items === 701, 'the move happens by itself on the Administrator’s phone: 701 items on 4 pages');
+  check(!!move && move.length === 5 && move.filter(p => /^libraryCatalogue\/p000[1-4]$/.test(p)).length === 4 && move.includes('libraryStats/out'), '…the 4 pages and what is on loan in one write');
+  const sizes = pagesOf(docs).map(k => Object.keys(docs[k].b).length);
+  check(sizes.join() === '200,200,200,101' && pagesOf(docs).every(k => docs[k].v === 1 && !docs[k].off && docs[k]._at) && JSON.stringify(docs['libraryStats/out'].o) === JSON.stringify(L.outFromLoans(Object.keys(start).filter(k => /^loans\//.test(k)).map(k => start[k]))) && docs['libraryStats/out'].o.xb001 === 1, '…200 to a page, and the mirror made from the loans');
+  check(L.diffEmpty(L.pagesDiff(Object.keys(docs).filter(k => /^books\//.test(k)).map(k => Object.assign({ id: k.slice(6) }, docs[k])), pagesOf(docs).reduce((m, k) => (m[k.slice(17)] = docs[k], m), {}))), '…read back: the pages say exactly what the books say');
+  check(Object.values(docs).some(a => a && a.action === 'Moved the Library catalogue onto 4 pages (701 items)'), '…and the audit log says so (counts only, no names)');
+  check(Object.keys(docs).filter(k => /^books\//.test(k)).every(k => !('_at' in docs[k])) && Object.keys(docs).filter(k => /^books\//.test(k)).length === 701, 'books/{id} stays the real record: all 701 still there, none given _at');
+  check((await ev(s, () => Store.libraryPagesState())).on && (await ev(s, () => Store.list('books').length)) === 701, 'the Administrator’s own Library carries on from the pages');
+  await finish(s);
+  const paged = docs;
+
+  console.log('Library on a few pages – opening it afterwards:');
+  s = await session(MEMBER, paged); await open(s); r = await reads(s);
+  const memberCost = (r.by.libraryCatalogue || 0) + (r.by.libraryStats || 0) + (r.by.libraryPolicy || 0);
+  check(!r.by.books && r.by.libraryCatalogue === 4 && memberCost <= 8, 'a member opening the Library is charged ' + memberCost + ' records (8 or fewer), none from books');
+  check(r.lists.libraryCatalogue === 4, 'Speed details: libraryCatalogue 4');
+  let after = await view(s);
+  check(after.items === before.member.items && after.tabs === before.member.tabs && after.rows === before.member.rows && after.sorted === before.member.sorted, 'a member sees the same items, tabs, counts, rows and sort order as before the move');
+  await finish(s);
+  s = await session(ATTENDEE, paged); await open(s); after = await view(s);
+  check(after.items === before.attendee.items && after.tabs === before.attendee.tabs && after.rows === before.attendee.rows && after.sorted === before.attendee.sorted, 'an attendee sees the same as before the move');
+  await finish(s);
+  s = await session(LIBRARIAN, paged); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  r = await reads(s);
+  const libCost = (r.by.libraryCatalogue || 0) + (r.by.libraryStats || 0) + (r.by.libraryPolicy || 0) + (r.by.libraryDuplicateIgnores || 0) + (r.by.books || 0);
+  check((r.by.books || 0) <= 1 && libCost <= 11, 'a librarian opening the Library is charged about 10 (' + libCost + '), the quick check 1 read when nothing was saved since');
+  after = await view(s);
+  check(after.items === before.librarian.items && after.tabs === before.librarian.tabs && after.rows === before.librarian.rows && after.sorted === before.librarian.sorted, 'a librarian sees the same as before the move');
+
+  console.log('Library on a few pages – saving safely (a librarian):');
+  // F1: a member asks to borrow while this phone holds the older record; the librarian then changes the title
+  const older = await ev(s, () => JSON.parse(JSON.stringify(Store.get('books', 'xb000'))));
+  await ev(s, async () => {
+    const F = window.__fake, db = firebase.firestore(), me = firebase.auth().currentUser, b = db.batch();
+    F.setUser({ email: 'tim.jacobs@example.com', emailVerified: true });
+    b.set(db.doc('loans/lnF1'), { bookId: 'xb000', title: 'Extra title 0', personId: 'p14', name: 'Tim Jacobs', mobile: '082 000 1518', visitor: false, out: '2026-12-09', due: '2026-12-30', back: '', note: '', status: 'pending', requestedAt: '2026-12-09T10:00:00Z' });
+    b.update(db.doc('books/xb000'), { out: 1, lastClaimId: 'lnF1' });
+    b.update(db.doc('libraryStats/out'), new firebase.firestore.FieldPath('o', 'xb000'), 1, 'last', 'xb000', 'at', firebase.firestore.FieldValue.serverTimestamp());
+    const done = b.commit(); F.setUser(me); await done;
+  });
+  await ev(s, x => { Store.put('books', Object.assign(x, { title: 'Extra title 0 (revised)' })); }, older); await s.settle();
+  docs = await s.docsNow();
+  check(docs['loans/lnF1'].status === 'pending' && docs['books/xb000'].out === 1 && docs['books/xb000'].lastClaimId === 'lnF1' && outOf(docs, 'xb000') === 1 &&
+    docs['books/xb000'].title === 'Extra title 0 (revised)' && entriesOf(docs, 'xb000').map(e => e.title).join() === 'Extra title 0 (revised)',
+    'F1: a member’s request made while the librarian’s phone held the older record is still pending after the librarian changes the title – out is 1 on the book and the mirror, the new title on both');
+  const lastSave = (await ev(s, () => window.__fake.writes)).filter(w => w.includes('books/xb000')).pop();
+  check(!!lastSave && lastSave.length === 2 && lastSave.some(p => /^libraryCatalogue\//.test(p)), '…the title went to the book and its page in one write');
+
+  // Lending: one write of four records; no free copy: nothing written
+  const lend = (bid, name) => ev(s, async ([b, n]) => {
+    const r = Library.lend(Store.get('books', b), Library.borrower(null, { name: n, mobile: '072 555 0101' }), Hub.today(), '', Store.list('loans'));
+    try { const l = await Store.libraryLend(b, r ? r.loan : { bookId: b, title: 'x', personId: '', name: n, mobile: '072 555 0101', visitor: true, out: Hub.today(), due: Hub.today(), back: '' }); return l.id; } catch (e) { return 'refused:' + (e.code || e.message); }
+  }, [bid, name]);
+  const n0 = (await ev(s, () => window.__fake.writes)).length;
+  const l1 = await lend('xb002', 'Jane Visitor'); await s.settle(); docs = await s.docsNow();
+  const w1 = (await ev(s, () => window.__fake.writes)).slice(n0).find(w => w.includes('loans/' + l1));
+  check(!!w1 && w1.length === 4 && ['books/xb002', 'libraryStats/out', 'libraryStats/borrows'].every(p => w1.includes(p)) && docs['books/xb002'].out === 1 && outOf(docs, 'xb002') === 1 && docs['libraryStats/borrows'].n.xb002 === 1,
+    'lending is one write of four records: the loan, the book, the mirror and the times borrowed');
+  const nW = (await ev(s, () => window.__fake.writes)).length, nL = Object.keys(docs).filter(k => /^loans\//.test(k)).length;
+  const none = await lend('xb001', 'Too Late'); await s.settle(); docs = await s.docsNow();
+  check(none === 'refused:none' && (await ev(s, () => window.__fake.writes)).length === nW && Object.keys(docs).filter(k => /^loans\//.test(k)).length === nL && docs['books/xb001'].out === 1, '…a lend with no free copy writes nothing (no loan left behind)');
+  const l2 = await lend('xb002', 'Second Visitor'); await s.settle();
+  await ev(s, id => Store.libraryReturn(id, 'Cover torn', true, ''), l1); await s.settle(); docs = await s.docsNow();
+  const entry = id => entriesOf(docs, id)[0] || {};
+  check(docs['loans/' + l1].back && docs['loans/' + l1].returnNote === 'Cover torn' && docs['books/xb002'].out === 1 && outOf(docs, 'xb002') === 1 && docs['books/xb002'].damaged === true && entry('xb002').damaged === true && entry('xb002').repairing === true,
+    'a return moves the book and the mirror together (and “damaged” reaches the page too)');
+  await ev(s, id => Store.libraryLost(id, ''), l2); await s.settle(); docs = await s.docsNow();
+  check(docs['loans/' + l2].lost === true && docs['books/xb002'].out === 0 && docs['books/xb002'].copies === 1 && entry('xb002').copies === 1 && outOf(docs, 'xb002') === 0, 'lost: the book has one copy fewer and nothing out, on the book, its page and the mirror');
+  await ev(s, () => { Store.put('books', Library.damage(Store.get('books', 'xb002'), false)); }); await s.settle();
+  const l3 = await lend('xb002', 'Third Visitor'); await s.settle();
+  await ev(s, id => Store.libraryLoanPurge(id, ''), l3); await s.settle(); docs = await s.docsNow();
+  check(!docs['loans/' + l3] && docs['books/xb002'].out === 0 && outOf(docs, 'xb002') === 0, 'deleting a loan still out gives its copy back on the book and the mirror');
+  await ev(s, () => Store.verifyLibraryLoan('lnF1', false, Hub.today(), 'p17')); await s.settle(); docs = await s.docsNow();
+  check(docs['loans/lnF1'].status === 'rejected' && docs['books/xb000'].out === 0 && outOf(docs, 'xb000') === 0, 'a request turned down gives its copy back on the book and the mirror');
+  check(Object.keys(docs).filter(k => /^books\//.test(k)).every(k => !('_at' in docs[k])), 'still no _at on any book');
+
+  // An import: one write per page per batch; a full page sends the rest to a new page
+  const nI = (await ev(s, () => window.__fake.writes)).length;
+  await ev(s, () => Store.booksPatch(Array.from({ length: 250 }, (_, i) => Library.book({ title: 'Imported ' + i, author: 'Someone', copies: 1, acquired: Hub.today() })), 'Imported 250 items'));
+  await s.settle(); docs = await s.docsNow();
+  const imp = (await ev(s, () => window.__fake.writes)).slice(nI).filter(w => w.some(p => /^books\//.test(p)));
+  check(imp.length === 1 && imp[0].filter(p => /^libraryCatalogue\//.test(p)).length === 2 && Object.keys(docs['libraryCatalogue/p0004'].b).length === 200 && Object.keys(docs['libraryCatalogue/p0005'].b).length === 151,
+    'an import of 250 items: 2 page writes in its batch – page 4 filled to 200, and the next item opens page 5');
+  await finish(s);
+
+  console.log('Library on a few pages – behind the app’s back:');
+  // An older copy of the app saves a whole book (books/{id} only); another deletes one
+  docs = JSON.parse(JSON.stringify(docs));
+  docs['books/xb003'] = Object.assign({}, docs['books/xb003'], { title: 'Changed by an older app', updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+  delete docs['books/xb004'];
+  s = await session(MEMBER, docs); await open(s);
+  const gone = await ev(s, async () => { try { await Store.requestLibraryLoan('xb004', { bookId: 'xb004', title: 'Extra title 4', personId: 'p14', name: 'Tim Jacobs', mobile: '082 000 1518', visitor: false, out: Hub.today(), due: Hub.today(), back: '', note: '' }); return 'requested'; } catch (e) { return e.message; } });
+  check(gone === 'This item is no longer in the library.', 'asking to borrow an item deleted behind the app’s back says it is no longer in the library');
+  s.errs.length = 0;   // that refusal is reported on purpose
+  await finish(s);
+  s = await session(LIBRARIAN, docs); await open(s); await s.page.waitForTimeout(1800); await s.settle();
+  let d2 = await s.docsNow();
+  check(entriesOf(d2, 'xb003').map(e => e.title).join() === 'Changed by an older app', 'an older copy’s save reaches the page at the next librarian visit (the quick check)');
+  const full = await ev(s, () => Store.libraryCatalogueCheck(true)); await s.settle(); d2 = await s.docsNow();
+  check(!!full && full.full && full.dropped === 1 && !entriesOf(d2, 'xb004').length && !!d2['libraryStats/out'].full, 'the full check drops the entry of a book deleted behind the app’s back');
+  await finish(s);
+
+  console.log('Library on a few pages – switched off, and on again:');
+  s = await session(ADMIN, d2); await open(s);
+  await ev(s, () => Store.libraryPagesOff()); await s.settle(); let d3 = await s.docsNow();
+  check(pagesOf(d3).every(k => d3[k].off === true && !Object.keys(d3[k].b).length) && (await ev(s, () => Store.libraryPagesState().mode)) === 'books' && (await ev(s, () => Store.list('books').length)) === d2Count(d2),
+    '“Use the old way of loading”: every page switched off in one go, and the Administrator’s Library reads books again');
+  await finish(s);
+  s = await session(MEMBER, d3); await open(s); r = await reads(s);
+  check(r.by.books > 900 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books', 'switched off: the next opening reads books');
+  await finish(s);
+  d3 = JSON.parse(JSON.stringify(d3)); d3['books/xb005'].out = 1;   // a number on loan with no loan behind it (an older copy's mistake)
+  s = await session(ADMIN, d3); await open(s); await s.page.waitForTimeout(1800);
+  const still = await s.docsNow();
+  check(pagesOf(still).length && pagesOf(still).every(k => still[k].off === true), 'pages switched off are not turned on again by themselves');
+  const on = await ev(s, () => Store.libraryPagesBuild()); await s.settle(); d3 = await s.docsNow();
+  check(on.ok && pagesOf(d3).every(k => !d3[k].off) && (await ev(s, () => Store.libraryPagesState().on)), 'an Administrator turns them on again');
+  check(d3['books/xb005'].out === 0 && outOf(d3, 'xb005') === 0, '…and a book whose number on loan disagrees with the loans is put right');
+  await finish(s);
+  s = await session(MEMBER, d3); await open(s); r = await reads(s);
+  check(!r.by.books && (await ev(s, () => Store.libraryPagesState().on)), 'switched on again: the next opening reads the pages');
+  await finish(s);
+
+  console.log('Library on a few pages – a move that doesn’t check out:');
+  s = await session(ADMIN, libSeed());
+  await ev(s, () => {
+    window.__news = []; Store.onLibraryPages(x => window.__news.push(x));
+    let once = false;
+    window.__fake.afterApply = ops => { if (once || !ops.some(o => /^libraryCatalogue\//.test(o.path))) return; once = true; const p = window.__fake.docs['libraryCatalogue/p0002']; delete p.b[Object.keys(p.b)[3]]; };
+  });
+  await open(s);
+  await s.page.waitForFunction(() => window.__news.some(x => x.kind === 'failed'), null, { timeout: 15000 }); await s.settle();
+  docs = await s.docsNow();
+  check(pagesOf(docs).length === 4 && pagesOf(docs).every(k => docs[k].off === true && !Object.keys(docs[k].b).length) && Object.values(docs).some(a => a && /^Tried to put the Library catalogue on pages/.test(a.action || '')),
+    'a read-back that differs: the pages are switched off again, and the audit log says so');
+  check((await ev(s, () => window.__news.find(x => x.kind === 'failed'))).items === 701 && (await ev(s, () => Store.libraryPagesState().mode)) === 'books' && (await ev(s, () => Store.list('books').length)) === 701 && (await s.page.$$('.lib-book')).length >= before.member.rows,
+    '…the Administrator is told (for the screen to say “Nothing has changed”), and the Library works as before');
+  await finish(s);
+
+  console.log('Library on a few pages – offline, and with the day’s allowance used up:');
+  s = await session(MEMBER, paged); await s.go('home'); await s.settle();
+  await s.page.context().setOffline(true);
+  await openHash(s);
+  check((await ev(s, () => Store.libraryPagesState().on)) && (await s.page.$$('.lib-book')).length === before.member.rows, 'offline: the Library opens from the phone’s copy of the pages');
+  await s.page.context().setOffline(false);
+  await finish(s);
+  s = await session(MEMBER, paged); await s.go('home'); await s.settle();
+  await ev(s, () => {
+    const Q = firebase.firestore().collection('x').constructor.prototype, get = Q.get;
+    Q.get = function (o) { if (this.coll === 'libraryCatalogue' && !(o && o.source === 'cache')) { const e = new Error('Quota exceeded'); e.code = 'resource-exhausted'; return Promise.reject(e); } return get.call(this, o); };
+  });
+  await open(s);
+  check((await ev(s, () => Store.libraryPagesState().on)) && (await s.page.$$('.lib-book')).length === before.member.rows, 'the day’s allowance used up: the Library opens from the phone’s copy of the pages');
+  await finish(s);
+
+  console.log('Library on a few pages – covers:');
+  s = await session(MEMBER, paged); await open(s);
+  const pic = () => ev(s, () => Store.cover('xb010'));
+  const gets = () => ev(s, () => window.__fake.serverGets['covers/xb010'] || 0);
+  check((await pic()) === COVER && (await gets()) >= 1, 'a cover is fetched from the database the first time');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await open(s); await s.page.waitForTimeout(300);
+  check((await pic()) === COVER && (await gets()) === 0, 'a second visit fetches none: the unchanged cover comes from the phone’s own copy');
+  await s.go('home'); await s.page.reload(); await s.page.waitForSelector('.app');   // from Home, so the Library is opened afresh below
+  await ev(s, c => { const F = window.__fake; Object.keys(F.docs).filter(k => /^libraryCatalogue\//.test(k)).forEach(k => { if (F.docs[k].b.xb010) F.docs[k].b.xb010.cover = 'v2'; }); F.docs['covers/xb010'] = { data: c }; }, COVER2);
+  await open(s); await s.page.waitForTimeout(300);
+  check((await pic()) === COVER2 && (await gets()) === 1 && (await pic()) === COVER2 && (await gets()) === 1, 'a changed cover is fetched once');
+  await finish(s);
+
+  console.log('Library on a few pages – the screen lines (section 14):');
+  const sc = libSeed(); sc['books/xb020'].how = 'Donated'; sc['books/xb020'].from = 'Mrs Dube'; sc['books/xb021'].how = 'Bought'; sc['books/xb021'].from = 'Book fair';
+  const click = (s, sel) => ev(s, q => { const b = document.querySelector(q); if (b) b.click(); return !!b; }, sel);
+  const has = (s, sel) => ev(s, q => !!document.querySelector(q), sel);
+  const say = async (s, text) => { try { await s.page.waitForFunction(t => document.body.innerText.includes(t), text, { timeout: 6000 }); return true; } catch (e) { return false; } };
+  s = await session(ADMIN, sc);
+  await open(s);
+  check(await say(s, 'is now on 4 pages'), 'the Administrator is told, in words, that the catalogue was put on pages');
+  await s.settle();
+  check(await has(s, '[data-act="library:cataloguecheck"]') && await has(s, '[data-act="library:pagesoff"]') && !(await has(s, '[data-act="library:pageson"]')), 'Check the catalogue is under Librarian tools and Use the old way of loading under More');
+  await click(s, '[data-act="library:cataloguecheck"]');
+  check(await has(s, '[data-act="library:cataloguego"]'), '“Check the catalogue” asks first');
+  await click(s, '[data-act="library:cataloguego"]');
+  check(await say(s, 'The catalogue is already right.'), '…then says the catalogue is already right');
+  await click(s, '[data-act="library:pagesoff"]');
+  check(await has(s, '[data-act="library:pagesgo"][data-way="off"]'), '“Use the old way of loading” asks first');
+  await click(s, '[data-act="library:pagesgo"]'); await s.settle();
+  check((await ev(s, () => Store.libraryPagesState().mode)) === 'books' && await say(s, 'Each phone loads the Library the old way'), '…then switches the pages off and says so');
+  check(await has(s, '[data-act="library:pageson"]') && !(await has(s, '[data-act="library:pagesoff"]')) && !(await has(s, '[data-act="library:cataloguecheck"]')), 'while off: Use the catalogue pages again is offered, and the check is not');
+  await click(s, '[data-act="library:pageson"]'); await click(s, '[data-act="library:pagesgo"]'); await s.settle();
+  check((await ev(s, () => Store.libraryPagesState().on)) && await say(s, 'The catalogue is back on pages'), '…and turns them on again');
+  const sent = await s.docsNow();
+  await finish(s);
+  s = await session(LIBRARIAN, sent); await open(s); await s.page.waitForTimeout(800);
+  check(await has(s, '[data-act="library:cataloguecheck"]') && !(await has(s, '[data-act="library:pagesoff"]')), 'a librarian who is not an Administrator has the check but not the switch');
+  await click(s, '[data-act="library:edit"][data-id="xb021"]');
+  check(await has(s, '#lib-from-hint') && (await ev(s, () => document.getElementById('lib-from-hint').hidden)), 'the librarians’ form: no donor note while the item is Bought');
+  await ev(s, () => { const h = document.getElementById('lib-how'); h.value = 'Donated'; h.dispatchEvent(new Event('change', { bubbles: true })); });
+  check(!(await ev(s, () => document.getElementById('lib-from-hint').hidden)) && (await ev(s, () => document.getElementById('lib-from-hint').textContent)).includes('Shown to everyone who opens this item'), '…and the note appears when it is marked Donated');
+  await finish(s);
+  s = await session(MEMBER, sent); await s.page.route(/googleapis\.com|openlibrary\.org|google\.com\/books/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); await open(s);
+  check(!(await has(s, '[data-act="library:cataloguecheck"]')) && !(await has(s, '[data-act="library:pagesoff"]')), 'a member sees neither');
+  await click(s, '[data-act="library:bookinfo"][data-id="xb020"]');
+  check(await say(s, 'Donated by Mrs Dube'), 'a member opening a donated item sees “Donated by …”');
+  await ev(s, () => Hub.closeModal());
+  await click(s, '[data-act="library:bookinfo"][data-id="xb021"]'); await s.page.waitForTimeout(300);
+  check(!(await ev(s, () => document.body.innerText.includes('Book fair'))) && !(await ev(s, () => document.body.innerText.includes('Donated by'))), 'a shop’s name on a bought item is not shown to a member');
+  await finish(s);
+
+  function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
+};

@@ -1,7 +1,7 @@
 /* Church & Trellis – soft watercolour pictures at the top of every page.
  * Banners.decorate(main) turns the page's own heading (.page-head) into a picture banner: the title, the one-line lead and
  * the buttons stay exactly as they were (so nothing about how they work changes); a painted background and a small
- * scene for that part of the app are added behind them. A church can choose "Warm line art" or "Plain" instead (Settings → Themes →
+ * scene for that part of the app are added behind them. A church can choose "Warm line art" or "Plain" instead (Settings → Appearance →
  * Page pictures; settings.look = 'line' | 'plain'). Pure drawing – no data is read or written here. Test: tests/banners.test.js */
 var Banners = (function () {
   'use strict';
@@ -9,7 +9,7 @@ var Banners = (function () {
   /* Which colour and picture each part of the app gets (by the first part of the address, #/library/... → library) */
   var TINT = { library: '#2F7A78', archives: '#8A5A2B', borrowed: '#6A4C93', messages: '#3563A8', market: '#C2571A', board: '#B7791F',
     care: '#BE4560', midweek: '#3F4B94', groups: '#BE4560', people: '#2E7D6B', rosters: '#2F6F9F', leave: '#C98A1B', events: '#B5483A',
-    settings: '#5B6770', import: '#6B8E23', words: '#1F8FA8', privacy: '#2F6B4F', support: '#A5532B', home: '#E8590C', me: '#C0527A', about: '#7A5C99', help: '#2B7A9B', generic: '#2F7A78' };
+    settings: '#5B6770', import: '#6B8E23', words: '#1F8FA8', privacy: '#2F6B4F', support: '#A5532B', home: '#24584D', me: '#C0527A', about: '#7A5C99', help: '#2B7A9B', serve: '#8B3F72', generic: '#2F7A78' };
   var ALIAS = { life: 'midweek', care: 'care', leaders: 'groups' };
 
   /** The picture for an address like "#/library/archives" ('' when this page has none). */
@@ -138,6 +138,9 @@ var Banners = (function () {
       return figure(320, 182, 2.1, 'a') + heart(430, 70, 1.2, 'c') + heart(210, 100, .8, 'b') + star(160, 50, 8, 'b') + star(500, 150, 8, 'b');
     },
 
+    serve: function () {
+      return mug(200, 172, 'a') + mug(250, 172, 'c') + figure(370, 182, 1.6, 'b') + figure(448, 182, 1.3, 'a') + heart(410, 48, 1.1, 'c') + leaf(150, 170, -24, 1.5, 'b') + leaf(166, 172, 22, 1.1, 'a') + star(300, 56, 8, 'b');
+    },
     help: function () {
       return path('M150 44h176a18 18 0 0 1 18 18v54a18 18 0 0 1 -18 18h-98l-34 28v-28h-44a18 18 0 0 1 -18 -18v-54a18 18 0 0 1 18 -18z', 'a') +
         path('M222 78a21 21 0 1 1 31 18q-11 7 -11 20', 'w') + circ(242, 133, 4, 'w') +

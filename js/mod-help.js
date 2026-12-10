@@ -38,14 +38,11 @@
   }
 
   /* ---------- showing answers ---------- */
-  /** **A button** → shown as a little button, in the person's language where the app knows it; [link](file.md) → just its words; *like this* → slanted. */
+  /** **A button** → shown as a little button, in the person's language where the app knows it (a tap opens that page when the name is one); [link](file.md) → just its words; *like this* → slanted. */
   function inline(s) {
     s = String(s).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
     return s.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/).map(function (p) {
-      if (/^\*\*.+\*\*$/.test(p)) {
-        var raw = p.slice(2, -2), id = H.openIdByName ? H.openIdByName(raw.split(/\s*→\s*/)[0]) : '';   // "Library" or "Me → My details": tap it to go there
-        return id ? '<a class="ui-name ui-go" href="#/' + esc(id) + '" title="' + esc(T('Open {name}', { name: T(raw.split(/\s*→\s*/)[0]) })) + '">' + esc(T(raw)) + '</a>' : '<span class="ui-name">' + esc(T(raw)) + '</span>';
-      }
+      if (/^\*\*.+\*\*$/.test(p)) return Hub.nameChip(esc(T(p.slice(2, -2))), p.slice(2, -2));
       if (/^\*[^*].*\*$/.test(p)) return '<em>' + esc(p.slice(1, -1)) + '</em>';
       return esc(p);
     }).join('');

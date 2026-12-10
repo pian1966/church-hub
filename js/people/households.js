@@ -11,6 +11,7 @@
   function coupleTodo() { return P.coupleTodo.apply(this, arguments); }
   function coupleWord() { return P.coupleWord.apply(this, arguments); }
   function couplesToCheck() { return P.couplesToCheck.apply(this, arguments); }
+  function addressMismatches() { return P.addressMismatches.apply(this, arguments); }
   function dupPeople() { return P.dupPeople.apply(this, arguments); }
   function hasAccess() { return P.hasAccess.apply(this, arguments); }
   function householdNames() { return P.householdNames.apply(this, arguments); }
@@ -20,7 +21,10 @@
   function notDup() { return P.notDup.apply(this, arguments); }
 
   /* ---------- families ---------- */
-  function renderFamilies() {
+  var scrolledTo = '';   // the section already scrolled to, so a later change on the page doesn't pull you back up
+  function renderFamilies(at) {
+    if (at && scrolledTo !== at) { scrolledTo = at; setTimeout(function () { var e = document.getElementById(at); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); }
+    if (!at) scrolledTo = '';
     var surname = function (f) { var n = H.familyName(f).split(' '); return n[n.length - 1] + ' ' + n.join(' '); };
     var fq = state.fq.trim().toLowerCase(), cps = allCouples();
     var fams = S.list('families').filter(function (f) {
@@ -29,7 +33,7 @@
     return '<a class="crumb" href="#/people">' + H.icon(H.ICON.back, 16) + T('People') + '</a><div class="page-head"><div><h1>' + T('Households') + '</h1><p class="lead">' + T('A household is the people who live together – what Elvanto calls a “family”. Each is named after its adults (e.g. “Tim & Clare Jacobs”). A child of separated parents can be in two households. Parents, guardians and who may collect a child are recorded on the child’s profile.') + '</p></div>' +
       '<button class="btn primary" data-act="people:newfam">' + H.icon(H.ICON.plus, 18) + T('New household') + '</button></div>' +
       '<label class="search" style="margin-bottom:14px">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search households') + '</span><input id="fm-q" type="search" placeholder="' + esc(T('Search by household or anyone in it')) + '" value="' + esc(state.fq) + '"></label>' +
-      couplesPanel(fq ? fams.map(function (f) { return f.id; }) : null) +
+      couplesPanel(fq ? fams.map(function (f) { return f.id; }) : null) + addressPanel(fq ? fams.map(function (f) { return f.id; }) : null) +
       '<p class="muted small">' + TN('{n} household', '{n} households', fams.length) + '</p>' +
       (fams.length ? '' : '<p class="empty">' + T('No household matches. Try another name.') + '</p>') +
       '<div class="grid2">' + fams.map(function (f) {
@@ -181,6 +185,7 @@
     });
     r.noCollect.forEach(function (x) { x = clone(x); x.childId = swap(x.childId); if (x.personId) x.personId = swap(x.personId); S.put('noCollect', x); });
     r.notes.forEach(function (n) { var c = clone(n); S.remove('notes', n.id); c.personId = keepId; S.put('notes', c); });
+    S.dropTeamLeader(dropId, keepId);   // the kept record leads their serving teams
     if (H.can('*')) {
       r.skills.forEach(function (k) { if (S.find('skills', function (o) { return o.personId === keepId && o.positionId === k.positionId; }).length) S.remove('skills', k.id); else { k = clone(k); k.personId = keepId; S.put('skills', k); } });
       r.assignments.forEach(function (a) {
@@ -210,6 +215,43 @@
       }).join('') + '</div></section>';
   }
 
+
+  /** One address as short text for the screen. */
+  function addrText(p) { var l = P.addressLines(p), pc = p && p.address && typeof p.address.lat === 'number' && typeof p.address.lng === 'number' ? Countries.gpsText(p.address.lat, p.address.lng) : ''; if (pc) l = l.concat([pc]); return l.length ? l.join(', ') : T('No address'); }
+  /** The pieces of a home address, in the order shown, as [{ text, key, join }]: "Howick" and "3290" are separate pieces, so a different town or postcode alone is picked out. */
+  function addrBits(p) {
+    var a = (p && p.address) || {}, c = a.country && Countries.find(a.country), home = Countries.church(S.settings());
+    var bit = function (v, join) { v = String(v == null ? '' : v).trim(); return v ? { text: v, key: v.toLowerCase().replace(/[^a-z0-9]+/g, ''), join: join } : null; };
+    return [bit(a.street, ', '), bit(a.street2, ', '), bit(a.city, ' '), bit(a.postcode, ', '), bit(a.province, ', '), bit(a.country && !(c && c.code === home.code) ? a.country : '', ', '), (function (b) { if (b) b.key = a.lat.toFixed(4) + ',' + a.lng.toFixed(4); return b; })(typeof a.lat === 'number' && typeof a.lng === 'number' ? bit(Countries.gpsText(a.lat, a.lng), ', ') : null)].filter(Boolean);
+  }
+  /** Two couples' addresses as safe HTML with only the parts that differ in bold (not the whole address). Matching ignores capitals, spaces and punctuation, like the check itself. */
+  function addrDiff(a, b) {
+    var ba = addrBits(a), bb = addrBits(b);
+    if (!ba.length || !bb.length) return [esc(addrText(a)), esc(addrText(b))];
+    var show = function (mine, other) {
+      var theirs = other.map(function (x) { return x.key; }), out = '';
+      mine.forEach(function (x, i) {
+        var same = theirs.indexOf(x.key) >= 0;
+        out += (i ? mine[i - 1].join : '') + (same ? esc(x.text) : '<b>' + esc(x.text) + '</b>');
+      });
+      return out;
+    };
+    return [show(ba, bb), show(bb, ba)];
+  }
+  /** Households page: couples (married or partners) whose home addresses differ, or where only one has an address. Nothing changes until you choose. */
+  function addressPanel(only) {
+    var list = addressMismatches().filter(function (c) { return !only || only.indexOf(c.familyId) >= 0; }); if (!list.length) return '';
+    return '<section class="panel" id="spouse-addresses" style="margin-bottom:16px"><h2 style="margin:0 0 4px">' + T('Couples with different addresses') + '</h2>' +
+      '<p class="hint" style="margin:0 0 10px">' + T('Married couples and partners normally share one home address. Choose which address is right, or choose “Keep both addresses” if they should be different (for example, one is in a care home). Nothing changes until you choose.') + '</p>' +
+      '<div class="list">' + list.map(function (c) {
+        var a = S.get('people', c.a), b = S.get('people', c.b), d = addrDiff(a, b);
+        var btn = function (from, to) { return '<button class="btn small" data-act="people:addrcopy" data-from="' + from.id + '" data-to="' + to.id + '">' + esc(T('Use {name}’s address for both', { name: H.name(from) })) + '</button>'; };
+        return '<div class="item" style="align-items:flex-start;flex-wrap:wrap;gap:8px"><span class="grow" style="min-width:220px"><b><a href="#/people/p/' + a.id + '">' + esc(H.name(a)) + '</a> & <a href="#/people/p/' + b.id + '">' + esc(H.name(b)) + '</a></b>' +
+          '<small class="addr-pair"><span class="addr-row"><span class="addr-who">' + esc(H.name(a)) + '</span><span class="addr-text">' + d[0] + '</span></span><span class="addr-row"><span class="addr-who">' + esc(H.name(b)) + '</span><span class="addr-text">' + d[1] + '</span></span></small></span>' +
+          '<span class="btns">' + (c.from ? btn(S.get('people', c.from), S.get('people', c.to)) : btn(a, b) + btn(b, a)) +
+          '<button class="btn small" data-act="people:addrapart" data-a="' + c.a + '" data-b="' + c.b + '">' + T('Keep both addresses') + '</button></span></div>';
+      }).join('') + '</div></section>';
+  }
 
   Object.assign(P.actions, {
     newfam: function () {
@@ -254,6 +296,21 @@
         });
         H.render(); H.toast(T(c.kind === 'spouse' ? 'Confirmed as married' : 'Confirmed as partners'));
       },
+    addrcopy: function (el) {   // give the other spouse the same home address (from the Households list, or after Edit details)
+        if (!canCouples()) return;
+        var from = S.get('people', el.dataset.from), to = S.get('people', el.dataset.to);
+        if (!from || !to || !HS.hasAddress(from) || !(from.spouseId === to.id || to.spouseId === from.id || HS.addressMismatches(S.list('people'), S.list('families')).some(function (m) { return HS.pairKey(m.a, m.b) === HS.pairKey(from.id, to.id); }))) return;
+        var q = JSON.parse(JSON.stringify(to)); q.address = JSON.parse(JSON.stringify(from.address));
+        S.put('people', q, 'Address: ' + H.name(q) + ' now has the same home address as ' + H.name(from));
+        H.closeModal(); H.render(); H.toast(T('Saved: {a} and {b} now share one address', { a: H.name(from), b: H.name(q) }));
+      },
+    addrapart: function (el) {   // keep both addresses: stop asking about this couple's address
+        if (!canCouples()) return;
+        var a = S.get('people', el.dataset.a), b = S.get('people', el.dataset.b); if (!a || !b) return;
+        var q = JSON.parse(JSON.stringify(a)); q.liveApart = (q.liveApart || []).filter(function (x) { return x !== b.id; }).concat([b.id]);
+        S.put('people', q, 'Address: ' + H.name(a) + ' and ' + H.name(b) + ' keep two addresses (not asked about their address)');
+        H.closeModal(); H.render(); H.toast(T('Got it – their addresses won’t be compared'));
+      },
     notcouple: function (el) {
         if (!canCouples()) return;
         // A couple chosen by hand (Edit details → Spouse or partner): undo the choice on both people
@@ -285,5 +342,5 @@
       }
   });
 
-  Object.assign(P, { DUPWORD: DUPWORD, FIELD_NAMES: FIELD_NAMES, adminOnly: adminOnly, chooseKeep: chooseKeep, couplesPanel: couplesPanel, doFix: doFix, dupCard: dupCard, fieldName: fieldName, fixDialog: fixDialog, lateSuggestions: lateSuggestions, markNotSame: markNotSame, refsOf: refsOf, renderDuplicates: renderDuplicates, renderFamilies: renderFamilies, renderLate: renderLate });
+  Object.assign(P, { DUPWORD: DUPWORD, FIELD_NAMES: FIELD_NAMES, adminOnly: adminOnly, chooseKeep: chooseKeep, addressPanel: addressPanel, addrText: addrText, couplesPanel: couplesPanel, doFix: doFix, dupCard: dupCard, fieldName: fieldName, fixDialog: fixDialog, lateSuggestions: lateSuggestions, markNotSame: markNotSame, refsOf: refsOf, renderDuplicates: renderDuplicates, renderFamilies: renderFamilies, renderLate: renderLate });
 })(PeopleParts);

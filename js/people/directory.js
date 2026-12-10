@@ -184,7 +184,7 @@
     }).join('') + '</div>';
   }
   function renderList() {
-    var filters = [['all', 'Everyone'], ['Church Partner', 'Church Partners'], ['Attender', 'Attenders'], ['Visiting Minister', 'Visiting ministers'], ['Staff', 'Staff'], ['child', 'Children']];
+    var filters = [['all', 'Everyone'], ['Church Partner', 'Church Partners'], ['Attender', 'Attenders'], ['roster', 'Roster Volunteers'], ['Staff', 'Staff'], ['child', 'Children']];
     if (canSeeAll()) filters.push(['deceased', 'Deceased']);   // people who have died are kept for the records, out of the other lists
     if (!canBasic()) filters = [['all', T('Directory')]];
     var bare = P.namesOnly();   // an attendee: Church Partners' names only (Settings → Attendees)
@@ -192,11 +192,12 @@
     if (!canPick()) state.pick = null; else if (!state.pick) state.pick = {};   // Administrators and the Senior Pastor: tick boxes on the list
     var dead = state.f === 'deceased', q = state.q.trim().toLowerCase(), pick = dead ? null : state.pick;
     var list = dead ? S.find('people', function (p) { return (deceased(p) || p.category === 'Deceased') && !p.mergedInto && !p.binnedAt; }) : visiblePeople();
+    var onRoster = {}; if (state.f === 'roster') S.list('skills').forEach(function (k) { onRoster[k.personId] = 1; });   // Roster Volunteers: the people on the serving teams, who appear on the rosters
     var shown = list.filter(function (p) {
-      if (!dead && (state.f === 'child' ? p.familyRole !== 'child' : state.f === 'Staff' ? !(p.staff || p.category === 'Staff') : (state.f !== 'all' && p.category !== state.f))) return false;
+      if (!dead && (state.f === 'child' ? p.familyRole !== 'child' : state.f === 'roster' ? !onRoster[p.id] : state.f === 'Staff' ? !(p.staff || p.category === 'Staff') : (state.f !== 'all' && p.category !== state.f))) return false;
       return matchesPerson(p, q);
     }).sort(SORTS[sortKey()].cmp);
-    return '<div class="page-head"><div><h1>' + T('People') + '</h1><p class="lead">' + (canBasic() ? T('Everyone connected to the church: partners, attenders, visiting ministers, staff and children.') : bare ? T('The names of the church’s Church Partners.') : T('People who agreed to be in the church directory.')) + '</p></div>' +
+    return '<div class="page-head"><div><h1>' + T('People') + '</h1><p class="lead">' + (canBasic() ? T('Everyone connected to the church: partners, attenders, staff and children.') : bare ? T('The names of the church’s Church Partners.') : T('People who agreed to be in the church directory.')) + '</p></div>' +
       '<div class="btns">' + (canSeeAll() ? '<a class="btn" href="#/people/families">' + T('Households') + '</a>' + (canDup() ? '<a class="btn" href="#/people/duplicates">' + T('Find duplicates') + '</a>' : '') + (H.can('*') ? '<a class="btn" href="#/people/late">' + T('Late spouses') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(lateSuggestions().length) + '</a>' : '') + P.binLink() + (H.can('*') || H.can('people.edit') ? '<a class="btn" href="#/people/badges">' + T('Name badges') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.badgesWaiting().length) + '</a><a class="btn" href="#/people/applications">' + T('Partnership applications') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.appsWaiting().length) + '</a><a class="btn" href="#/people/welcome">' + T('Invitations') + (function (n) { return n ? ' <span class="count">' + n + '</span>' : ''; })(P.appWaiting ? P.appWaiting().length : 0) + '</a>' : '') + (window.NameScan && (H.can('*') || H.can('people.edit')) && !S.preview() ? '<button class="btn" data-act="people:scan">' + H.icon('M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 18) + T('From a photo') + '</button>' : '') + '<button class="btn primary" data-act="people:add">' + H.icon(H.ICON.plus, 18) + T('Add person') + '</button>' : '<a class="btn" href="#/people/p/' + H.user().id + '">' + T('My details') + '</a>') + '</div></div>' +
       (H.can('*') ? renderStats() : '') +
       '<div class="row pp-searchrow" style="margin-bottom:14px"><div class="pp-searchcol"><label class="search">' + H.icon(H.ICON.search, 18) + '<span class="sr">' + T('Search people') + '</span><input id="pp-q" type="search" placeholder="' + (bare ? T('Type part of their name') : T('Search by name, household, email or phone')) + '" value="' + esc(state.q) + '">' + (window.Voice ? Voice.button('#pp-q') : '') + '</label>' +

@@ -41,11 +41,11 @@
   /** Other churches in the prayer circle, as each wants to be seen. The demo: made-up churches. Live: none yet (the office). */
   function circle() {
     var list = st().demo && typeof SampleChurches !== 'undefined' ? SampleChurches : [];
-    return list.map(function (c) { return C.publicCard(c.card, c); });
+    return list.map(function (c) { return C.publicCard(c.card, c); });   // a made-up church's c.where is its { lat, lng }
   }
   function ourCard() {
     var c = country();
-    return C.publicCard(card(), { id: selfId(), name: st().churchName, town: '', country: c.code, countryName: c.name, continent: c.continent });
+    return C.publicCard(card(), { id: selfId(), name: st().churchName, town: '', country: c.code, countryName: c.name, continent: c.continent, where: ChurchPlace.shared(st(), C.isDiscreet(card(), c.code)) });
   }
   function partner() { return C.cardForWeek(selfId(), week(), circle()); }
   function quote() { var s = choice(); return C.quote({ price: s.price, currency: s.currency, plan: s.plan, gift: s.other !== '' ? s.other : C.giftOf(s.cups, s.price, s.currency) }); }
@@ -106,7 +106,7 @@
     return '<article class="pcard' + (opts.big ? ' big' : '') + (opts.pick ? ' pick' + (opts.on ? ' on' : '') : '') + '"' + (opts.pick ? ' role="radio" tabindex="0" aria-checked="' + !!opts.on + '" data-act="support:other" data-id="' + esc(c.id) + '"' : '') + '>' +
       (c.photo ? '<div class="pc-pic"><img src="' + esc(c.photo) + '" alt=""></div>' : placeholder(c)) +
       '<div class="pc-body"><h3>' + esc(pcTitle(c)) + '</h3>' +
-      (c.discreet ? '<p class="pc-place">' + H.icon('M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6z', 14) + T('Kept hidden for their safety') + '</p>' : c.place ? '<p class="pc-place">' + esc(c.place) + '</p>' : '') +
+      (c.discreet ? '<p class="pc-place">' + H.icon('M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6z', 14) + T('Kept hidden for their safety') + '</p>' : c.place ? '<p class="pc-place">' + esc(c.place) + (c.where ? ' · <a href="' + esc(ChurchPlace.mapUrl(c.where.lat, c.where.lng)) + '" target="_blank" rel="noopener">' + T('See where on the map') + '</a>' : '') + '</p>' : '') +
       (c.points.length ? '<ul class="pc-points">' + c.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '<p class="muted">' + T('No prayer points yet.') + '</p>') +
       (c.needsHelp && opts.help ? '<span class="pc-help">' + T('Would be grateful for help with their subscription') + '</span>' : '') +
       '</div></article>';
@@ -123,7 +123,7 @@
   }
   function hero() {
     return '<section class="sp-hero"><div class="sp-hero-art">' + heroArt() + '</div><div class="sp-hero-text">' +
-      '<p class="sp-kicker">' + T('Every church, however small, deserves great church software.') + '</p>' +
+      '<p class="sp-kicker">' + T('Every church, however big or small, deserves great church software.') + '</p>' +
       '<h2>' + T('Give us the price of one cup of coffee a month – whatever a cup costs where you live – and Church & Trellis keeps going, for you and for churches that can’t.') + '</h2>' +
       '<p>' + T('Church & Trellis is for every church, in every nation, in (nearly) every language. No church is ever turned away for being poor: a church that can’t afford a coffee pays in prayer instead.') + '</p>' +
       '<p class="sp-hero-more">' + T('The price is per church, not per person: one cup a month covers your whole church, however many people, groups and services you have.') + '</p>' +
@@ -300,7 +300,7 @@
       t.classList.toggle('sp-flag', !!found.length);
     });
     var pv = document.getElementById('sp-prev'), co = country();
-    if (pv) pv.innerHTML = prayerCard(C.publicCard(c, { id: selfId(), name: st().churchName, country: co.code, countryName: co.name, continent: co.continent }), { big: true });
+    if (pv) pv.innerHTML = prayerCard(C.publicCard(c, { id: selfId(), name: st().churchName, country: co.code, countryName: co.name, continent: co.continent, where: ChurchPlace.shared(st(), C.isDiscreet(c, co.code)) }), { big: true });
   }
 
   /** Turn the weekly prayer card on Home on or off (Administrators; churches that pray instead of paying can't turn it off). */

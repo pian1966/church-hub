@@ -269,6 +269,40 @@ console.log('Once a quarter, taking a break, and someone to take your place');
   ok(c.join() === 'p10,p8', 'someone to take your place: on the team and free that day (not away, not serving already, not kept apart, not on a break), backups last: ' + c.join());
 }
 
+console.log('Ask the next free person');
+{
+  const d = base();
+  d.skills = skills.concat([Object.assign(skill('p9', 'door'), { trainee: true })]);
+  d.assignments = [{ id: 'x1', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'declined' }];
+  ok(R.coverFor(d, d.assignments[0]).indexOf('p9') < 0, 'someone still training is never asked to take a place');
+  ok(R.onDecline() === 'leader' && R.onDecline({}) === 'leader' && R.onDecline({ onDecline: 'x' }) === 'leader' && R.onDecline({ onDecline: 'next' }) === 'next' && R.onDecline({ onDecline: 'team' }) === 'team',
+    'a team tells its leader unless it chose to ask the next free person or the whole team');
+  const svc = { id: 's9', date: '2027-01-10', time: '09:30' }, start = R.serviceMs(svc);
+  ok(start === Date.UTC(2027, 0, 10, 7, 30) && R.serviceMs(svc, 0) === Date.UTC(2027, 0, 10, 9, 30) && R.serviceMs({ date: 'x' }) === 0, 'a service starts at its time on the church’s own clock (South Africa by default)');
+  const H = 3600000, far = start - 10 * 24 * H, near = start - 2 * 24 * H;
+  ok(R.chainUntil(far, start) === far + 24 * H && R.chainUntil(near, start) === near + 6 * H && R.chainUntil(start - 2 * H, start) === start, '24 hours to answer, 6 when the turn is within 3 days, never after it starts');
+  const a = { id: 'x1', serviceId: 's9', positionId: 'door', teamId: 'welcome', personId: 'p1', status: 'declined', cover: ['p10', 'p4', 'p1', 'p5', 'p8'], coverNames: ['Faith A', 'Sam P', 'Jason N', 'Lerato K', 'Lindiwe S'] };
+  let sw = R.chainStart(a, far, start);
+  ok(sw.mode === 'next' && sw.status === 'asked' && sw.fromId === 'p1' && sw.toId === 'p10' && sw.toName === 'Faith A' && sw.chain.join() === 'p10,p4,p5,p8' && sw.asked.join() === 'p10' && sw.before.length === 0 && sw.untilMs === far + 24 * H && sw.teamId === 'welcome',
+    'the first free person is asked, in the order of the list, never the person who can’t come');
+  sw.turn = a;
+  ok(!R.chainDue(sw, far + 23 * H) && R.chainDue(sw, far + 25 * H), 'moved on only once the time to answer has passed');
+  let n = R.chainNext(sw, far + H, start); Object.assign(sw, n);
+  ok(sw.toId === 'p4' && sw.toName === 'Sam P' && sw.asked.join() === 'p10,p4' && sw.untilMs === far + 25 * H, 'a no asks the next person, with a new 24 hours');
+  Object.assign(sw, R.chainNext(sw, near, start));
+  ok(sw.toId === 'p5' && sw.asked.join() === 'p10,p4,p5' && sw.untilMs === near + 6 * H, 'the third person gets 6 hours when the turn is near');
+  n = R.chainNext(sw, near + H, start);
+  ok(n.status === 'needed' && n.toId === '' && R.chainTries(sw) === 3, 'after three people the ask stops: the leader is told and a place is needed');
+  ok(R.chainNext(Object.assign({}, sw, n), near + H, start) === null && R.chainNext({ status: 'asked' }, 0, 0) === null, 'a chain that has stopped, or an ordinary ask, never moves');
+  const two = R.chainStart(Object.assign({}, a, { cover: ['p10', 'p4'] }), far, start);
+  Object.assign(two, R.chainNext(two, far, start));
+  ok(R.chainNext(two, far, start).status === 'needed', 'fewer than three free: it stops when the list runs out');
+  ok(R.chainStart(Object.assign({}, a, { cover: [] }), far, start) === null && R.chainStart(a, start + H, start) === null, 'nobody to ask, or the turn has passed: no chain, the leader is just told');
+  const prev = { fromId: 'p1', toId: 'p5', asked: ['p10', 'p4', 'p5'], before: ['p8'], toIds: [] };
+  const again = R.chainStart(Object.assign({}, a, { personId: 'p5', cover: ['p10', 'p1', 'p8', 'p7', 'p4'] }), far, start, prev);
+  ok(again.chain.join() === 'p7' && again.before.sort().join() === 'p1,p10,p4,p5,p8', 'when the turn changes hands, nobody asked before for it is asked again');
+}
+
 console.log('Who’s serving with you');
 {
   const d = base();
@@ -290,6 +324,250 @@ console.log('A different number needed at one service (neededBy)');
   ok(n('m') === 2 && n('e') === 1, 'auto-fill rosters 2 at the 10am and 1 at the 5pm');
   const g = R.autoFill({ people: [P[0]], positions: pos, skills: [sk[0]], services: sv, assignments: [], groups: [], away: [] }, ['m', 'e']);
   ok(g.gaps.length === 1 && g.gaps[0].serviceId === 'm' && g.gaps[0].missing === 1, 'with one volunteer only the 10am has a gap (1 missing); the 5pm is full');
+}
+
+console.log('Who may be overcommitted (staff never flagged)');
+{
+  const P = [{ id: 'a', firstName: 'A', lastName: 'X', active: true }, { id: 'b', firstName: 'B', lastName: 'X', active: true, appRole: 'pastor' }, { id: 'c', firstName: 'C', lastName: 'X', active: true }, { id: 'd', firstName: 'D', lastName: 'X', active: true }];
+  const pos = [{ id: 'door', teamId: 't', name: 'Door', needed: 1 }, { id: 'tea', teamId: 't', name: 'Tea', needed: 1 }];
+  const sk = [{ personId: 'a', positionId: 'door', frequency: 'monthly' }, { personId: 'b', positionId: 'door', frequency: 'monthly' }, { personId: 'c', positionId: 'door', frequency: 'weekly' }, { personId: 'c', positionId: 'tea', frequency: 'weekly' }, { personId: 'd', positionId: 'door', frequency: 'weekly' }];
+  const sv = [{ id: 's1', date: '2026-11-01', time: '09:30' }, { id: 's2', date: '2026-11-08', time: '09:30' }, { id: 's3', date: '2026-11-15', time: '09:30' }];
+  const as = [
+    { serviceId: 's1', positionId: 'door', personId: 'a', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'a', status: 'pending' },     // monthly asked, a week later: flagged
+    { serviceId: 's1', positionId: 'door', personId: 'b', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'b', status: 'pending' },     // a pastor: never flagged
+    { serviceId: 's2', positionId: 'door', personId: 'c', status: 'pending' },
+    { serviceId: 's2', positionId: 'tea', personId: 'c', status: 'pending' },      // two jobs at one service: flagged
+    { serviceId: 's1', positionId: 'tea', personId: 'c', status: 'declined' },     // said no: ignored
+    { serviceId: 's1', positionId: 'door', personId: 'd', status: 'pending' },
+    { serviceId: 's2', positionId: 'door', personId: 'd', status: 'pending' },
+    { serviceId: 's3', positionId: 'door', personId: 'd', status: 'pending' }      // weekly asked and weekly served: fine
+  ];
+  const out = R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: as });
+  ok(out.a && out.a.length === 1 && /1 days|7 days|days after/.test(out.a[0]), 'monthly person served a week apart is flagged');
+  ok(!out.b, 'staff (pastor) are never flagged');
+  ok(out.c && out.c.some(r => /two jobs/.test(r)), 'two jobs at the same service are flagged; a declined turn is ignored');
+  ok(!out.d, 'weekly person serving every week is not flagged');
+  ok(Object.keys(R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: [] })).length === 0, 'no assignments, nobody flagged');
+}
+
+console.log('Drafts and team leaders');
+{
+  const months = [{ id: '2027-01', state: 'draft' }, { id: '2027-02', state: 'ready' }, { id: '2027-03', state: 'published' }];
+  ok(R.monthOf('2027-01-10') === '2027-01' && R.periodState(months, '2027-01') === 'draft' && R.periodState(months, '2027-02') === 'ready' && R.periodState(months, '2027-03') === 'published', 'a month’s state');
+  ok(R.periodState(months, '2026-12') === 'published' && R.periodState([], '2027-01') === 'published' && R.periodState(undefined, '2027-01') === 'published', 'a month with no record is published');
+  const draft = { id: 'a', personId: 'tim', state: 'draft' }, out = { id: 'b', personId: 'tim', state: 'published' }, old = { id: 'c', personId: 'tim' };
+  const tim = { ids: ['tim'] }, partner = { ids: ['clare'], names: true }, other = { ids: ['clare'] };
+  ok(!R.isVisibleTo(draft, months[0], tim) && !R.isVisibleTo(draft, months[0], partner) && !R.isVisibleTo(draft, null, tim), 'a draft is hidden from volunteers – their own too, and with who-serves-where on');
+  ok(R.isVisibleTo(draft, months[0], { staff: true }) && R.isVisibleTo(draft, months[0], { leader: true, ids: ['x'] }), 'staff and team leaders see drafts');
+  ok(R.isVisibleTo(out, months[2], tim) && R.isVisibleTo(old, null, tim) && R.isVisibleTo(old, null, partner) && !R.isVisibleTo(out, months[2], other), 'a published turn, or one from before drafts: the person, and those who may see who serves where');
+  ok(!R.isVisibleTo(draft, months[2], tim), 'one left as a draft in a published month stays hidden');
+  const sound = { id: 'sound', rosteredBy: 'leaders', leaderIds: ['kavi'] }, tea = { id: 'tea', leaderIds: ['zanele'] };
+  ok(R.canLeaderEdit(sound, {}, months[0]) && R.canLeaderEdit(sound, {}, months[1]) && !R.canLeaderEdit(sound, {}, months[2]) && !R.canLeaderEdit(sound, {}, null), 'leaders change a draft or ready month, not a published one');
+  ok(R.canLeaderEdit(sound, { allowLeaderPostPublishEdits: true }, months[2]) && !R.canLeaderEdit(sound, { allowLeaderPostPublishEdits: true }, null), '…unless the church allows late changes – and never a month nobody has opened');
+  const late = { allowLeaderPostPublishEdits: true }, pub = { teamId: 'sound', periodId: 'x', state: 'published', status: 'accepted' }, dr = { teamId: 'sound', periodId: 'x', state: 'draft', status: 'pending' };
+  ok(!R.canLeaderEdit(sound, late, months[0], pub) && R.canLeaderEdit(sound, {}, months[0], dr) && R.canLeaderEdit(sound, late, months[2], pub) && !R.canLeaderEdit(sound, {}, months[2], pub) && !R.canLeaderEdit(sound, late, months[2], dr),
+    'one turn: a published one is out of a leader’s hands in a month put back to draft, a draft one in a published month (as firestore.rules)');
+  ok(!R.canLeaderEdit(sound, late, months[2], { state: 'published', status: 'pending' }) && !R.canLeaderEdit(sound, {}, months[0], Object.assign({}, dr, { status: 'accepted' })), '…nor one with no team noted, or a draft someone has answered for');
+  const size = R.prepareSize([{ id: 'a' }, { id: 'b', state: 'published' }, { id: 'c', state: 'draft' }, { id: 'd' }]);
+  ok(size.todo === 2 && size.writes === 2 && size.reads === 8 && size.fits && R.prepareSize([]).todo === 0, 'preparing: counts the turns with no state (one write each) and every turn read twice');
+  ok(!R.prepareSize(Array(20001).fill({})).fits && R.prepareSize(Array(20000).fill({})).fits && !R.prepareSize(Array(25001).fill({ state: 'published' })).fits, '…and says when that is more than a day of the free plan');
+  const twice = [{ id: 'old', personId: 'ann', positionId: 'cup', frequency: 'weekly' }, { id: 'ann_cup', personId: 'ann', positionId: 'cup', frequency: 'monthly', trainee: true }, { id: 'x', personId: 'ann', positionId: 'desk' }];
+  ok(R.oneEach(twice).length === 2 && R.oneEach(twice)[0].trainee === true && R.oneEach(twice)[0].frequency === 'weekly' && !R.oneEach(twice)[1].trainee && twice[0].trainee === undefined, 'two skills for one role (from before): listed once, a trainee if either says so');
+  ok(!R.canLeaderEdit(tea, { allowLeaderPostPublishEdits: true }, months[0]) && !R.canLeaderEdit(null, {}, months[0]), 'never a team the office rosters');
+  ok(R.hearsDecline({ teamId: 'sound' }, [sound, tea], ['linda', 'kavi']).join() === 'linda,kavi' && R.hearsDecline({ teamId: 'tea' }, [sound, tea], ['linda']).join() === 'linda,zanele' && R.hearsDecline({}, [sound], ['linda']).join() === 'linda', '“can’t make it” goes to the roster team and that team’s leaders, each once');
+  const crew = R.crews({ people: [{ id: 'tim', firstName: 'Tim', lastName: 'J' }, { id: 'sam', firstName: 'Sam', lastName: 'P' }], assignments: [{ serviceId: 's', personId: 'tim', positionId: 'desk', state: 'draft' }, { serviceId: 's', personId: 'sam', positionId: 'desk' }] }, ['s']);
+  ok(crew.s.people.join() === 'sam' && crew.s.list.length === 1, '“who’s serving with you” never holds a draft');
+  const church = { people: [{ id: 'tim', firstName: 'Tim', lastName: 'J' }, { id: 'sam', firstName: 'Sam', lastName: 'P' }, { id: 'ann', firstName: 'Ann', lastName: 'Q' }], positions: [{ id: 'desk', teamId: 'sound' }, { id: 'cup', teamId: 'tea' }],
+    skills: [{ id: 'k1', personId: 'tim', positionId: 'desk', frequency: 'weekly' }, { id: 'k2', personId: 'sam', positionId: 'desk', frequency: 'weekly', trainee: true }, { id: 'k3', personId: 'ann', positionId: 'cup', frequency: 'weekly' }],
+    blockouts: [{ personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'Away: operation' }, { personId: 'sam', from: '2026-01-01', to: '2026-01-02' }, { personId: 'ann', from: '2027-01-10' }],
+    leave: [{ personId: 'sam', from: '2027-02-07', to: '2027-02-09', reason: 'On leave: Sick leave – flu', kind: 'leave' }, { personId: 'tim', from: '2027-01-10', to: '2027-01-10', reason: 'On leave', kind: 'leave' }, { personId: 'ann', from: '2027-02-07', to: '2027-02-09', kind: 'leave' }],
+    groups: [{ id: 'g1', kind: 'apart', name: 'Not together, please', note: 'private', memberIds: ['tim', 'sam'] }, { id: 'g2', kind: 'together', name: 'Tim & Ann', memberIds: ['tim', 'ann'] }] };
+  const pool = R.teamPool(church, 'sound', '2026-12-07');
+  ok(pool.ids.join() === 'sam,tim', '…and the same people as a plain list of ids (what the rules let a leader ask about days away)');
+  ok(pool.people.map(p => p.id).join() === 'sam,tim' && pool.skills.length === 2 && pool.away.length === 2 && pool.groups.length === 1, 'a leader’s list: only their own team’s people, days away from today on, and groups within the team');
+  ok(JSON.stringify(pool.away) === '[{"personId":"sam","from":"2027-02-07","to":"2027-02-09"},{"personId":"tim","from":"2027-01-10","to":"2027-01-10"}]', '…staff on the team who are on leave are simply away: dates only, and the same day twice is there once');
+  ok(!/leave|flu|operation|private|Not together|Ann/.test(JSON.stringify(pool)), '…never why someone is away, a note, the name of a “keep apart” group, or anyone from another team');
+  const fill = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's1', date: '2027-01-10', time: '10:00' }], assignments: [] }), ['s1']);
+  ok(fill.assignments.length === 0 && fill.gaps.length === 1, 'auto-fill works from that list: Tim is away, and Sam is still learning so is never suggested alone');
+  const fill2 = R.autoFill(R.fromPool(pool, { positions: [{ id: 'desk', teamId: 'sound', needed: 1 }], services: [{ id: 's2', date: '2027-01-17', time: '10:00' }], assignments: [] }), ['s2']);
+  ok(fill2.assignments.length === 1 && fill2.assignments[0].personId === 'tim' && !fill2.assignments[0].trainee, '…and on a day nobody is away, Tim fills the place; Sam is kept apart from Tim so is not added as a learner');
+}
+
+
+console.log('When a roster is due, and asking for days away first (catch-up plan step 3)');
+{
+  const month = {}, quarter = { rosterEvery: 'quarter' };
+  ok(JSON.stringify(R.dueSettings()) === '{"every":"month","day":20,"before":10}', 'the owner’s answers are the defaults: monthly, due on the 20th of the month before, prompt 10 days earlier');
+  ok(JSON.stringify(R.dueSettings({ rosterEvery: 'quarter', dueDay: 15, promptDays: 7 })) === '{"every":"quarter","day":15,"before":7}', 'all three can be set');
+  ok(JSON.stringify(R.dueSettings({ rosterEvery: 'weekly', dueDay: 31, promptDays: 0 })) === '{"every":"month","day":20,"before":10}' && R.dueSettings({ dueDay: 2.5 }).day === 20, 'anything else falls back to the defaults (a due day no later than the 28th, so every month has it)');
+  const feb = R.dueFor(month, '2027-02');
+  ok(feb.months.join() === '2027-02' && feb.from === '2027-02-01' && feb.to === '2027-02-28' && feb.due === '2027-01-20' && feb.prompt === '2027-01-10', 'monthly: February’s roster is due on 20 January; the prompt comes on 10 January');
+  const jan = R.dueFor(month, '2027-01');
+  ok(jan.due === '2026-12-20' && jan.prompt === '2026-12-10' && jan.to === '2027-01-31', '…and January’s across the new year: due 20 December');
+  const q = R.dueFor(quarter, '2027-05');
+  ok(q.months.join() === '2027-04,2027-05,2027-06' && q.from === '2027-04-01' && q.to === '2027-06-30' && q.due === '2027-03-20' && q.prompt === '2027-03-10', 'quarterly: any month of April–June gives the whole quarter, due on 20 March (the month before it starts)');
+  ok(R.dueFor(quarter, '2027-01').due === '2026-12-20' && R.dueFor(quarter, '2027-12').months.join() === '2027-10,2027-11,2027-12', '…January–March is due on 20 December; October–December is one roster');
+  ok(R.dueFor({ dueDay: 5, promptDays: 10 }, '2027-03').prompt === '2027-01-26', 'a prompt can fall in the month before the due date');
+  ok(R.rosterMonths(month, '2027-13').length === 0 && R.dueFor(month, 'soon') === null, 'not a month: nothing');
+  ok(R.nextDue(month, '2026-12-09').due === '2026-12-20' && R.nextDue(month, '2026-12-20').due === '2026-12-20' && R.nextDue(month, '2026-12-21').due === '2027-01-20', 'the next due date: today counts, the day after moves on');
+  ok(R.nextDue(quarter, '2026-12-21').due === '2027-03-20' && R.nextDue(quarter, '2026-12-21').months[0] === '2027-04', '…for a quarterly roster, three months on');
+  ok(R.askTime(month, '2026-12-09') === null, 'before the prompt date it isn’t time to ask');
+  const now = R.askTime(month, '2026-12-10');
+  ok(now && now.months.join() === '2027-01' && now.late === false, 'from the prompt date: ask for January');
+  ok(R.askTime(month, '2026-12-21').late === true && R.askTime(month, '2026-12-31').months[0] === '2027-01', 'after the due date it is still shown (late) until the roster starts');
+  ok(R.askTime(month, '2027-01-01') === null && R.askTime(month, '2027-01-10').months[0] === '2027-02', 'once it starts, the next one’s prompt takes over');
+  ok(R.askTime(quarter, '2027-01-15') === null && R.askTime(quarter, '2027-03-10').months.length === 3, 'quarterly: nothing in between, then the whole next quarter');
+  ok(R.churchDay(Date.UTC(2026, 11, 9, 22, 30)) === '2026-12-10' && R.churchDay(Date.UTC(2026, 11, 9, 22, 30), 0) === '2026-12-09', 'today is the church’s day (South Africa by default): 22:30 UTC is already tomorrow');
+
+  // Who is prompted
+  const teams = [{ id: 'sound', rosteredBy: 'leaders', leaderIds: ['lea'] }, { id: 'tea', rosteredBy: 'office', leaderIds: ['ted'] }, { id: 'door', rosteredBy: 'leaders', leaderIds: [] }];
+  ok(R.asksAway(teams[0]) === 'leaders' && R.asksAway(teams[1]) === 'office' && R.asksAway(teams[2]) === 'office' && R.asksAway() === 'office', 'a team its leaders roster asks through them; a team the office runs (or with no leader) through the Roster coordinator');
+  const data = { teams, awayAsks: [] };
+  ok(R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-09').length === 0, 'nobody is prompted before the prompt date');
+  const lp = R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-12');
+  ok(lp.length === 1 && lp[0].teamId === 'sound' && lp[0].ask === null && lp[0].due.due === '2026-12-20', 'the leader of Sound is prompted for Sound');
+  ok(R.awayPrompts(data, { ids: ['ted'] }, month, '2026-12-12').length === 0, 'the leader of a team the office rosters is not');
+  const op = R.awayPrompts(data, { ids: ['co'], office: true }, month, '2026-12-12');
+  ok(op.length === 1 && op[0].teamId === '', 'the Roster coordinator is prompted once, for the teams the office rosters');
+  ok(R.awayPrompts(data, { ids: ['lea', 'ted'], office: true }, month, '2026-12-12').map(x => x.teamId).join('|') === 'sound|', 'someone who is both sees both');
+  data.awayAsks = [{ id: 'q1', teamId: 'sound', from: '2027-01-01', to: '2027-03-31', people: ['a', 'b', 'c'], free: ['a'], away: ['b'], createdAt: '2026-12-11' }];
+  ok(R.awayPrompts(data, { ids: ['lea'] }, month, '2026-12-12')[0].ask.id === 'q1', 'an ask that covers the roster’s months answers the prompt (here a whole term)');
+  ok(R.awayPrompts(data, { ids: ['co'], office: true }, month, '2026-12-12')[0].ask === null, '…but only for its own team: the office’s prompt is still open');
+  ok(R.askCovers({ from: '2027-01-01', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')) && !R.askCovers({ from: '2027-01-05', to: '2027-01-31' }, '', R.dueFor(month, '2027-01')), 'an older ask with no team counts for the office, if it covers the whole roster');
+
+  // Who is asked
+  const pool = { skills: [{ personId: 'b', positionId: 'desk', frequency: 'weekly' }, { personId: 'a', positionId: 'desk', frequency: 'monthly' }, { personId: 'a', positionId: 'mic' }, { personId: 'c', positionId: 'desk', frequency: 'break' }, { personId: 'lea', positionId: 'desk' }] };
+  ok(R.askFromPool(pool, ['lea']).join() === 'a,b', 'a leader asks their team (from the team’s list), each once – not anyone taking a break, nor themselves');
+  const church = { teams, people: [{ id: 'a' }, { id: 'b', active: false }, { id: 'c' }, { id: 'd' }, { id: 'co' }],
+    positions: [{ id: 'desk', teamId: 'sound' }, { id: 'cup', teamId: 'tea' }, { id: 'step', teamId: 'door' }],
+    skills: [{ personId: 'a', positionId: 'desk' }, { personId: 'b', positionId: 'cup' }, { personId: 'c', positionId: 'cup' }, { personId: 'd', positionId: 'step', frequency: 'break' }, { personId: 'co', positionId: 'cup' }, { personId: 'c', positionId: 'step' }] };
+  ok(R.askForOffice(church, ['co']).join() === 'c', 'the office asks only the people on its own teams: active, not on a break, not themselves');
+  const n = R.askCount({ people: ['a', 'b', 'c', 'd'], free: ['a', 'x'], away: ['b', 'a'] });
+  ok(n.asked === 4 && n.answered === 2 && n.free === 0 && n.away === 2 && n.waiting.join() === 'c,d', 'how an ask is going: counts and who hasn’t answered (someone who said both is counted as away)');
+  ok(JSON.stringify(R.askCount(null)) === '{"asked":0,"answered":0,"free":0,"away":0,"waiting":[]}', '…and nothing for no ask');
+}
+
+console.log('Who could fill a place: green, amber, red (a leader’s list)');
+{
+  const d = Object.assign(base(), {
+    people: people.map(p => p.id === 'p7' ? Object.assign({}, p, { appRole: 'pastor' }) : p),
+    teams: [{ id: 'welcome', name: 'Welcomers', leaderIds: ['p4'], rosteredBy: 'leaders' }, { id: 'hosp', name: 'Hospitality', leaderIds: ['p8'] }, { id: 'kids', name: 'Children' }],
+    away: [{ personId: 'p5', from: '2026-11-08', to: '2026-11-08', reason: 'Away' }],
+    assignments: [
+      { id: 'a1', serviceId: 's1', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' },   // p10 is on Tea (another team) – and on the Door list
+      { id: 'a2', serviceId: 's1', positionId: 'door', personId: 'p4', status: 'declined', state: 'published', teamId: 'welcome' }
+    ]
+  });
+  d.skills = skills.concat([{ personId: 'p9', positionId: 'door', frequency: 'break' }, { personId: 'p7', positionId: 'door', frequency: 'weekly', trainee: true }]);
+  const list = R.candidates(d, services[1], 'door');
+  const at = id => list.find(c => c.personId === id) || {};
+  ok(at('p1').level === 'green' && at('p3').level === 'green', 'free people are green');
+  ok(at('p10').level === 'amber' && at('p10').elsewhere.length === 1 && at('p10').elsewhere[0].teamId === 'hosp' && at('p10').elsewhere[0].turnId === 'a1', 'someone already rostered at that service in another team is amber, with the team (so the leader can be messaged) – even in a draft');
+  ok(at('p5').level === 'red' && at('p5').why === 'Away', 'someone away is red, and only “Away” is said');
+  ok(at('p4').level === 'red' && /said no/.test(at('p4').why), 'someone who said no to that service is red');
+  ok(at('p9') === undefined || at('p9').level !== 'green', 'someone taking a break is never green');
+  ok(list.map(c => c.level).join() === list.map(c => c.level).sort((a, b) => ({ green: 0, amber: 1, red: 2 })[a] - ({ green: 0, amber: 1, red: 2 })[b]).join(), 'green first, then amber, then red');
+  ok(at('p7').trainee === true && at('p7').level === 'green', 'a trainee is listed, marked as one');
+  const apart = Object.assign({}, d, { groups: [{ id: 'g', kind: 'apart', name: 'x', memberIds: ['p1', 'p3'] }], assignments: d.assignments.concat([{ id: 'a3', serviceId: 's1', positionId: 'door', personId: 'p3', status: 'pending', teamId: 'welcome' }]) });
+  ok(R.candidates(apart, services[1], 'door').find(c => c.personId === 'p1').level === 'red', 'someone kept apart from a person already serving is red');
+  const soon = Object.assign({}, d, { skills: d.skills.map(k => k.personId === 'p1' && k.positionId === 'door' ? { personId: 'p1', positionId: 'door', frequency: 'monthly' } : k), assignments: d.assignments.concat([{ id: 'a4', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'accepted', teamId: 'welcome' }]) });
+  const c1 = R.candidates(soon, services[1], 'door').find(c => c.personId === 'p1');
+  ok(c1.level === 'amber' && /days after their last turn/.test(c1.why), 'someone asked for once a month but served last week is amber, with overcommitted()’s reason');
+  const staff = Object.assign({}, soon, { people: soon.people.map(p => p.id === 'p1' ? Object.assign({}, p, { appRole: 'admin' }) : p) });
+  ok(R.candidates(staff, services[1], 'door').find(c => c.personId === 'p1').level === 'green', '…but staff are never flagged, as in overcommitted()');
+  const oc = R.overcommitted(Object.assign({}, soon, { assignments: soon.assignments.concat([{ id: '~', serviceId: 's1', positionId: 'door', personId: 'p1', status: 'pending' }]) }));
+  ok(!!oc.p1 && c1.level === 'amber', 'the colour agrees with overcommitted()');
+  ok(R.candidates(d, services[1], 'door', { emergency: true }).length === R.candidates(d, services[1], 'door').length, 'the same people are listed with or without emergency helpers');
+  const em = Object.assign({}, d, { skills: d.skills.concat([{ personId: 'p2', positionId: 'door', frequency: 'emergency' }]) });
+  ok(R.candidates(em, services[1], 'door').find(c => c.personId === 'p2').level === 'red' && R.candidates(em, services[1], 'door', { emergency: true }).find(c => c.personId === 'p2').level === 'green', 'an emergency helper is red until emergency helpers are asked for');
+  const tr = Object.assign({}, d, { positions: [{ id: 'door', teamId: 'welcome', name: 'Door', needed: 1 }], skills: [{ personId: 'p1', positionId: 'door', frequency: 'weekly' }], assignments: [{ id: 'x', serviceId: 's1', positionId: 'door', personId: 'p7', status: 'pending', trainee: true }] });
+  ok(R.autoFill(tr, ['s1']).assignments.length === 1, 'a trainee on a place does not count as filling it');
+  // The same day, at another service: a draft anywhere that day is an amber warning, never a block (the leader's list and the office's Add someone window read this)
+  const two = [{ id: 'm8', date: '2026-11-08', time: '08:00', name: 'Early' }, { id: 'm10', date: '2026-11-08', time: '10:00', name: 'Morning' }, { id: 'm15', date: '2026-11-15', time: '10:00', name: 'Morning' }];
+  const day = Object.assign({}, d, { services: two, assignments: [
+    { id: 'd1', serviceId: 'm8', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' },        // p10: another team's draft, 8:00 the same day
+    { id: 'd2', serviceId: 'm8', positionId: 'tea', personId: 'p1', status: 'pending', state: 'published', teamId: 'hosp' },     // p1: a published turn, 8:00 the same day – no warning
+    { id: 'd3', serviceId: 'm15', positionId: 'tea', personId: 'p3', status: 'pending', state: 'draft', teamId: 'hosp' },        // p3: a draft, but another Sunday
+    { id: 'd4', serviceId: 'm8', positionId: 'door', personId: 'p4', status: 'pending', state: 'draft', teamId: 'welcome' },     // p4: a draft of the same team
+    { id: 'd5', serviceId: 'm8', positionId: 'tea', personId: 'p5', status: 'declined', state: 'draft', teamId: 'hosp' }         // p5: said no to that draft
+  ] });
+  const dl = R.candidates(day, two[1], 'door'), dat = id => dl.find(c => c.personId === id) || {};
+  ok(dat('p10').level === 'amber' && dat('p10').elsewhere.length === 1 && dat('p10').elsewhere[0].teamId === 'hosp' && dat('p10').elsewhere[0].turnId === 'd1' && dat('p10').elsewhere[0].serviceId === 'm8' && dat('p10').elsewhere[0].draft === true,
+    'someone on another team’s draft at another service the same day is amber, with the team, the turn, the service and that it is a draft');
+  ok(dat('p10').why === '', '…and the reason never says they are “serving” – it is only a draft');
+  ok(dat('p1').level === 'green' && dat('p1').elsewhere.length === 0, 'a published turn at another service the same day is not a warning');
+  ok(dat('p3').level === 'green' && dat('p3').elsewhere.length === 0, 'a draft on another day is not a warning');
+  ok(dat('p5').level !== 'amber' || dat('p5').elsewhere.length === 0, 'a draft someone said no to is not a warning');
+  ok(dat('p4').elsewhere.length === 0, 'a draft of the same team at another service is not “another team”, so it is not listed as someone else rostering them')
+  const sameSvc = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd6', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
+  ok(sameSvc.level === 'amber' && sameSvc.why === '' && sameSvc.elsewhere[0].draft === true, 'a draft at the same service is amber too, and not called “serving”');
+  const real = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd7', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'accepted', state: 'published', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
+  ok(real.level === 'amber' && /already serving/.test(real.why) && real.elsewhere[0].draft === false, 'a real turn at the same service still says they are serving');
+  ok(R.draftsThatDay(day, 'p10', '2026-11-08', 'welcome').length === 1 && R.draftsThatDay(day, 'p10', '2026-11-08', 'hosp').length === 0 && R.draftsThatDay(day, 'p10', '2026-11-15', 'welcome').length === 0, 'draftsThatDay: another team’s drafts for one person on one date');
+  const fewer = Object.assign({}, day, { assignments: day.assignments.filter(a => a.id !== 'd1') });
+  ok(R.candidates(fewer, two[1], 'door').find(c => c.personId === 'p10').level === 'green', 'take the draft away and the warning goes (the list reads every draft it is given – a screen hiding one must not hand it a shorter list)');
+}
+
+console.log('Months, teams ready, and the check before publishing');
+{
+  const teams = [{ id: 'welcome', name: 'Welcomers', leaderIds: ['p4'], rosteredBy: 'leaders' }, { id: 'hosp', name: 'Hospitality', leaderIds: ['p8'], rosteredBy: 'office' }, { id: 'kids', name: 'Children', leaderIds: [], rosteredBy: 'leaders' }];
+  ok(R.teamStates({ teams: { welcome: 'ready' } }, teams).map(x => x.teamId + ':' + x.state).join() === 'welcome:ready', 'only teams that their leaders roster, and that have a leader, have a state');
+  ok(R.teamStates(null, teams)[0].state === 'draft', '…a team that hasn’t said is still a draft');
+  const d = Object.assign(base(), { teams, assignments: [
+    { id: 'b1', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'pending', teamId: 'welcome', state: 'draft' },
+    { id: 'b2', serviceId: 's0', positionId: 'door', personId: 'p3', status: 'pending', teamId: 'welcome', state: 'draft' },
+    { id: 'b3', serviceId: 's0', positionId: 'tea', personId: 'p1', status: 'pending', teamId: 'hosp', state: 'draft' },
+    { id: 'b4', serviceId: 's0', positionId: 'kids', personId: 'p7', status: 'declined', teamId: 'kids' }
+  ] });
+  const g = R.greenLight(d, [{ id: '2026-11', state: 'draft', teams: {} }], '2026-11');
+  ok(g.state === 'draft' && g.waiting.join() === 'welcome' && !g.ok, 'a team its leaders roster that isn’t ready is waiting');
+  ok(g.twice.length === 1 && g.twice[0].personId === 'p1' && g.twice[0].teamIds.join() === 'welcome,hosp', 'a person on two teams at one service is found');
+  ok(g.empty.some(e => e.serviceId === 's1' && e.positionId === 'door' && e.missing === 2) && !g.empty.some(e => e.serviceId === 's0' && e.positionId === 'door'), 'empty places are counted; a filled one isn’t');
+  ok(g.empty.some(e => e.serviceId === 's0' && e.positionId === 'kids' && e.missing === 1), 'someone who said no leaves their place empty');
+  ok(R.greenLight(Object.assign({}, d, { teams: [] }), [], '2027-01').ok === true && R.greenLight(d, [], '2027-01').state === 'published', 'a month with nothing to check is fine, and with no record it is published');
+  const cx = Object.assign({}, d, { services: services.map(s => s.id === 's1' ? Object.assign({}, s, { cancelled: true }) : s) });
+  ok(!R.greenLight(cx, [], '2026-11').empty.some(e => e.serviceId === 's1'), 'a cancelled service is not an empty place');
+  const all = R.greenLight(Object.assign({}, d, { services: [services[0]], positions: [positions[0]], assignments: d.assignments.slice(0, 2), teams: [teams[0]] }), [{ id: '2026-11', state: 'ready', teams: { welcome: 'ready' } }], '2026-11');
+  ok(all.ok && all.state === 'ready', 'all teams ready, nobody twice, nothing empty: ok');
+}
+
+console.log('Trainees in auto-fill');
+{
+  const learn = (personId, positionId) => Object.assign(skill(personId, positionId), { trainee: true });
+  const one = [services[0]], tea = [{ id: 'tea', teamId: 'hosp', name: 'Tea', needed: 1 }];
+  const mk = (sk, extra) => Object.assign({ people, positions: tea, skills: sk, services: one, assignments: [], groups: [], away: [] }, extra || {});
+  let r = R.autoFill(mk([learn('p2', 'tea')]), ['s0']);
+  ok(r.assignments.length === 0 && r.gaps.length === 1 && r.gaps[0].missing === 1, 'a trainee alone is never suggested; the place is still missing');
+  ok(/learning/.test(r.gaps[0].why[0]), 'the gap says they are still learning');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')]), ['s0']);
+  const exp = r.assignments.filter(a => !a.trainee), tr = r.assignments.filter(a => a.trainee);
+  ok(exp.length === 1 && exp[0].personId === 'p6' && !r.gaps.length, 'the experienced person fills the needed place');
+  ok(tr.length === 1 && tr[0].personId === 'p2' && tr[0].trainee === true, 'the trainee is suggested as an extra, marked trainee');
+  ok(/Learning/.test(tr[0].reason) && tr[0].reason.includes('Megan'), 'the reason line says learning and names who they learn beside');
+  ok(R.neededFor(tea[0], one[0]) === 1 && r.assignments.length === 2, 'the needed count is unchanged (still 1) while two people are suggested');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p6', status: 'accepted' }] }), ['s0']);
+  ok(r.assignments.length === 1 && r.assignments[0].trainee === true, 'beside someone already on the roster, only the trainee is added');
+  r = R.autoFill(mk([learn('p2', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p6', status: 'declined' }] }), ['s0']);
+  ok(r.assignments.length === 0, 'someone who said no does not count as the experienced person');
+  r = R.autoFill(mk([learn('p2', 'tea'), learn('p3', 'tea'), skill('p6', 'tea')], { assignments: [{ id: 'x', serviceId: 's0', positionId: 'tea', personId: 'p3', status: 'pending', trainee: true }] }), ['s0']);
+  ok(r.assignments.filter(a => a.trainee).length === 0, 'one learner beside them is enough');
+  // a fully trained person is looked for first: with two trained people and a trainee, the needed place goes to a trained one
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea'), skill('p8', 'tea')]), ['s0']);
+  ok(r.assignments.filter(a => !a.trainee).length === 1 && r.assignments.filter(a => a.trainee).length === 1, 'a trained person fills the needed place; the trainee is only the extra');
+  const both = { people, positions: [tea[0], { id: 'door', teamId: 'welcome', name: 'Door', needed: 1 }], skills: [learn('p2', 'tea'), skill('p2', 'door')], services: one, assignments: [], groups: [], away: [] };
+  r = R.autoFill(both, ['s0']);
+  ok(r.assignments.length === 1 && r.assignments[0].positionId === 'door' && !r.assignments[0].trainee, 'trained at the Door, learning at Tea: a full volunteer at the Door, not at Tea alone');
+  r = R.autoFill(mk([skill('p2', 'tea'), learn('p2', 'tea')]), ['s0']);
+  ok(r.assignments.length === 0, 'if any record for that role says learning, they are a trainee');
+  const grp = [{ id: 'g', name: 'Naidoo family', kind: 'together', strength: 'prefer', memberIds: ['p2', 'p3'] }];
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { groups: grp }), ['s0']);
+  ok(!r.assignments.some(a => a.trainee), 'a trainee in a together group is not suggested without the rest of the group');
+  r = R.autoFill(mk([learn('p2', 'tea'), skill('p6', 'tea')], { groups: [{ id: 'g', name: 'Apart', kind: 'apart', memberIds: ['p2', 'p6'] }] }), ['s0']);
+  ok(r.assignments.length === 1 && !r.assignments[0].trainee, 'a trainee kept apart from the experienced person is not suggested');
+  const plain = R.autoFill(base(), services.map(s => s.id));
+  ok(plain.assignments.every(a => !a.trainee && !/Learning/.test(a.reason)), 'with no trainees nothing is marked learning');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');

@@ -141,9 +141,9 @@ with the other declaration (the person's own statement, same access).
 - **What others see:** the church directory (`directory/{id}`, everyone signed in who may read the directory) carries the **day and
   month** of the birthday (`birthDay`) and, for people recorded as married with no late spouse, of the wedding (`weddingDay`) – never a
   year, so no age can be worked out; `firestore.rules` (`dayOnly`) refuses anything else. **Basis:** the Church directory consent (the
-  Rector's decision, Nov 2026), with an opt-out: Me → My details → "Celebrate my birthday and anniversary" (`noCelebrate` on the
-  person's card, which they may change themselves; `quiet` on their Care / Midweek Group card). Turning it off removes the dates from
-  the directory at once. Children, people who have died or left, and merged records are never in it.
+  Rector's decision, Nov 2026). The separate opt-out ("Celebrate my birthday and anniversary", `noCelebrate` / `quiet`) was removed on
+  28 Nov 2026 at the church's request: a person who does not want it changes their Church directory consent (Me → Consent). An old
+  `noCelebrate` / `quiet` left on a record is ignored. Children, people who have died or left, and merged records are never in it.
 - **Birthdays this week (Home):** Pastors and Administrators from the records they already read; carers and Midweek Group leaders only
   from their groups' cards (Care group consent). Names and the day only.
 - **May be a hard day (Pastors only):** a widowed person on the anniversary of their spouse's death or of their wedding, from records
@@ -159,7 +159,7 @@ and those who have died are never invited. The QR code, poster and paper form ca
 
 ## Invitations to Church & Trellis
 - **What:** the date someone was invited to start using Church & Trellis (`appInvited`, kept with their details) and the day
-  they first signed in (`appFirstSeen`, on their record). Nothing about how often or when they use it afterwards.
+  they first signed in (`appFirstSeen`, on their record). How often they use it afterwards is under "How Church & Trellis is used" below.
 - **Purpose and basis:** helping everyone at the church get access to their rosters, groups and messages – the church's
   legitimate interest in running its ministry, as for the rest of the church record.
 - **Who sees it:** Administrators and Pastors (People → Invitations, the person's page, Advanced search). The person writes
@@ -168,11 +168,13 @@ and those who have died are never invited. The QR code, poster and paper form ca
   person at a time – Church & Trellis sends nothing to WhatsApp itself. Giving Basic access is logged in the audit log.
 
 ## Offers to serve
-When someone offers to serve (Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
+When someone offers to serve (the Serve page, or Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
 roster coordinator's reply. Purpose: planning rosters; basis: the person asked themselves. Only the person, Roster
-coordinators and Administrators can see it (database rules). Yes moves it onto the team list and deletes the offer;
+coordinators, Administrators and – for an offer to join – the leaders of that team can see it (database rules). Yes moves it onto the team list and deletes the offer;
 the person can withdraw it at any time; it is included in "export everything held about a person" and removed when
-someone is deleted or dies.
+someone is deleted or dies. For a role open to everyone there is no offer: the person goes onto the team list at once, and the
+team's leaders and the roster team get a message with their name. A role's "child-protection check first" is a note on the role
+only – Church & Trellis keeps no check results.
 
 ## Taking someone's place, and "Are you away?" (0.108.0)
 - **Who could take your place** (`assignments.cover`, `coverNames`): when the roster team asks someone to serve, Church & Trellis
@@ -180,7 +182,7 @@ someone is deleted or dies.
   so someone who can't make it can ask a team-mate themselves (as on the printed roster, which shows names). Only the person
   whose turn it is (and the roster team) can read it. Nothing about why others are or aren't free is stored there.
 - **The ask** (`serveSwaps`, one per turn): who asked whom, for which turn, and the answer. Read by those two people and the roster
-  team only. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
+  team only. They may also ask everyone listed (`toIds`): those people see the ask, and the first to say yes gets the turn. The rules let someone ask only a person listed as free for that turn, and the person asked may only take the turn
   over (it becomes theirs, accepted) – nothing else about it.
 - **"Are you away?"** (`awayAsks`): the dates being planned, who was asked (ids) and who answered "free" or added days away. Each
   person may only add their own answer; the roster team sees the lists. Days away themselves are kept as before (`blockouts`:
@@ -218,7 +220,7 @@ does) and the chosen language. Android's "Sign in with Google" is handled by Goo
 from GitHub (not the Play Store). Remind people to sign out (Me → My details) before giving a phone to someone else.
 
 ## Leave reasons
-The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone else, including roster coordinators, sees only "On leave" and the dates; the database never sends them more.
+The kind of leave and its reason (which can be about health) are shown only to the staff member and Administrators – on Leave and on Rosters → Away dates. Everyone's leave (who is on leave, when, and their balances) is seen only by Administrators and the Rector (Senior Pastor), and by the stand-in approver between their dates; only the Rector can be given the leave tick (decided 4 Dec 2026, 0.137.2). The people who make rosters (Roster coordinators, Pastors with the rosters tick, Children's ministry) receive approved leave only as dates away and see it only as "Away", so nobody is rostered while away. A leader who rosters their own serving team sees staff on that team as "Away" on those dates, and nothing else (7 Dec 2026). Other Pastors, the church's employees, members and attendees see only their own leave; the database never sends them anyone else's.
 
 ## Approved leave in Elvanto
 When switched on, the name and dates of approved leave (never the kind of leave or the reason) go to Elvanto's Unavailable
@@ -366,6 +368,8 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - Don't file pastoral or medical information here: pastoral notes have their own, stricter place.
 
 ## Library
+
+- **Book summaries (AI):** a librarian may have Gemini write a short summary of an item (through the church's Firebase project, the same AI switch as above). Only the item's type, title, author, ISBN, category, subcategory and the publisher's description are sent – nothing about borrowers or donors, and not the note.
 - Purpose: looking after the church's books, DVDs, CDs and other items. Basis: legitimate interest (someone who borrows the
   church's property is recorded until it is back); for a visitor who is not on the church's list, they give their name and
   number themselves in order to borrow. Kept: which item, who borrowed it, the dates lent, due and returned, a mobile
@@ -397,6 +401,35 @@ nobody connects a Google account, and what is in the meeting or the document sta
   bibliographic search terms are sent to Google; borrower names, contact details and loan records are not. Each fetched
   picture is previewed before it is saved to the church's database. The Administrator is reminded every 180 days to confirm
   the librarian list is still current.
+
+- **Reviews (stars with a comment; built 0.142.5 for the data and rules – the screens come next):** a review holds the writer's full
+  name, their stars, their comment and when (`bookReviews/{personId}~{bookId}`), nothing else.
+  - Purpose: helping one another choose what to read. Basis: consent – the person chooses to post, after a notice that says who will
+    see their name (Post with my name); the review records that they agreed and which wording they saw (`agreed`, `notice`).
+    Withdrawing is deleting the review, which they can do themselves at any time.
+  - What someone reads can say something about them, and in a church a comment may show what they believe: here it is their own
+    choice to make it known. Who borrowed what stays as private as before.
+  - Who sees it: everyone signed in at that church (attendees only where the church lets them see names – Settings → Attendees);
+    never the public website, another church, AI or the office. Hidden reviews: the librarians and the writer. The rules, not
+    the screens, decide this (tested on the emulator). While a review is hidden its writer can change it but not delete it; a
+    librarian can delete it, a deletion request under Privacy removes it, and it is deleted by itself after 90 days.
+  - Children: no reviews from a child's record (rules), nor from anyone the app knows to be under 18 (their birth date).
+  - How long: while the item is in the catalogue. When the writer is marked as left or has died (or is deleted from the Bin),
+    the name is taken off and the stars and words stay as "A former member" – the notice tells them so before they post (the
+    owner's decision, 9 Dec 2026). Removed when the writer deletes it, when they ask for their information to be deleted
+    (Privacy → delete), when the item is deleted for good, by a librarian on request, and 90 days after being hidden.
+  - After the name is off the review still carries the writer's person id (never shown) so that a later request to be deleted
+    can find it, and the words themselves may still point to who wrote them: it is nameless, not anonymous.
+  - Their rights: see it (on the item, and in "everything held about them"), correct it (edit), delete it (themselves, or on request).
+  - Librarians hiding, showing again or deleting someone's review are in the audit log by the item's title, without names.
+  - `libraryStats/ratings` names the review changed most recently (`last`: a person id and an item id, no words), and everyone
+    signed in can read it, so it can show that a person's review of an item was just changed, hidden or deleted – though not what
+    it said – until the next rating replaces it. Accepted.
+- **Times borrowed** (`libraryStats/borrows`: a number per item) are not personal information. **Borrowing history** on an item
+  shows librarians the names and dates of the loans still on record – nothing they cannot already see in Reports, and nothing
+  kept longer than the year after an item comes back.
+- **The catalogue on pages:** the catalogue is also kept as a few larger records (`libraryCatalogue`) and what is on loan as a number per item (`libraryStats/out`), so that opening the Library uses less data. They hold what the item records already hold, for the same people, and nothing about who borrowed what.
+- **Donors' names:** an item's **From** box may hold a donor's name. Where the item is marked Donated, the item's window shows it to everyone who opens the item, as "Donated by …". Purpose: thanking the people who gave. Who can read the name in the database does not change. A donor who would rather not be named is left out by a librarian emptying the box; the box says so under it. A shop's name on a bought item is shown to librarians only. Librarians were asked to look through the names already there when this was switched on (What's new).
 
 ## Community board and Marketplace
 - Purpose: people of the church helping one another – asking for and offering help, notices and thanks (board); buying,
@@ -458,6 +491,95 @@ nobody connects a Google account, and what is in the meeting or the document sta
   Church & Trellis keeps no recording. What was heard is matched to names **on the phone** (`NameList.rank`); nothing else is sent.
   People who'd rather not can type.
 
+## How Church & Trellis is used (the Usage page, 0.118.0; `js/usage.js`, `js/usage-record.js`, `js/mod-usage.js`)
+- **What is kept, per person (`appUse/{personId}`):** when they last opened Church & Trellis, the day they first did, which version
+  their phone or computer has, how they opened it (the Android app, the home screen or a browser), and for each of the **last 35 days**
+  how many times they opened it and which parts (People, Rosters, Messages…) – counts only. **Never** what they typed, searched for,
+  read or opened inside a part, who they messaged, where they were, or anything about their device beyond those three words.
+- **Purpose and basis:** so the church can see who hasn't started using Church & Trellis and help or invite them, notice people
+  who were using it and stopped (a possible pastoral need), know which parts are worth improving, and tell whether people need to
+  update. The church's legitimate interest in running its ministry and looking after its people, as for the rest of the church
+  record. The Rector decided (25 Nov 2026) that there is no switch to opt out; it is explained in Help and should be in the privacy notice.
+- **Who sees it:** Administrators and Pastors only, on the Usage page and – as a level from **Not on the app yet** to **Power user** –
+  on a person's page. That level is worked out on their own device from the counts; it is not stored. Roster coordinators, Children's
+  ministry and members cannot read anyone's record (the database rules); each person's own app may read and add to their own record only.
+  The page shows names only in **On right now**, **How much people use it**, **Church Partners not on the app yet** and **See the names**
+  (everyone on the app, by name, with no email or cell number – open the person's page for those); the counts for each part never say who.
+  Looking at **See the names** is written to the audit log.
+- **How long:** each record holds 35 days of counts; older days are dropped every time it is written. The record is deleted with the
+  person (delete on request, or Privacy → Retention after they leave).
+- **Gentle on data:** at most one small write every 4 minutes while the app is open and on screen, and none while it is put away,
+  offline, in the demo, or while an Administrator is viewing as someone else. The Usage page fetches the records only when it is opened.
+- **Not used for anything else:** nothing is sent to anyone automatically because of these numbers, and nothing goes to a third party.
+
+## Petty cash (stage 1: rules and data, 0.126.1; offline spends 0.129.0; month end rules 0.129.1; transfers and the per-tin own-spend switch 0.131.0; messages and names 0.134.0; `js/petty.js`, `firestore.rules` "Petty cash", `docs/PETTY-CASH-PLAN.md`)
+- **What is kept:** tins (`pettyTins`: a name, who may use it, the float and the cash in it) and entries (`pettyEntries`: each spend
+  or top-up – amount, what it was for, category, date, who spent it, who approved it, who sent it back or voided it and why, a lost
+  slip's reason); each spend's **slip photo** (`pettySlips`, a small picture apart from the entry); and, at month end, each month's
+  **cash count** (`pettyMonths`: what was expected and counted, who closed it and who confirmed it, the reason for any difference) with
+  its **adjustment** (a shortage or surplus, as an entry); and **transfers** between tins (stage 3: from which tin to which, the amount,
+  why, who recorded and who approved it). No bank details, card numbers or account numbers are ever kept.
+- **Transfers** hold nothing about a person beyond the ids of the Keeper or Administrator who recorded it and those who approved it;
+  they are seen by Keepers, Administrators and the Council only (the people who use either tin see the tin's total, not the transfer).
+  They are never kept on a phone to send later: they need a connection.
+- **Offline:** a person's own spend made without a signal (with its slip photo) waits in their own browser's storage until it is sent,
+  under their sign-in only; it is never kept on a shared or public computer and is wiped at sign-out.
+- **Purpose and basis:** to account for the church's cash – what is in each tin, what went out, who took it and why. Keeping proper
+  financial records is a legal obligation (tax and the church's own accounts), and staff use petty cash as part of their work: no
+  consent is needed, but the privacy notice should mention it.
+- **Who sees it (enforced by the database rules):** the petty cash Keepers (the church secretary to begin with), Administrators and
+  Council members (the Treasurer is on the Council) see every tin, entry and slip – the Council read only, apart from the second
+  approval of spends over the level. Everyone else who uses a tin sees that tin and **their own** entries and slips only, not other
+  people's on a shared tin. Members and attendees see nothing. Month counts are seen only by Keepers, Administrators and the Council.
+- **Slip photos** can show a name, a till's card slip or the last digits of a card. Staff are told (Help, and on the form) **never to
+  photograph a full card number**, and to cover anything private on the slip. A slip can be changed only until it is sent for
+  approval, so the photo approved is the one kept.
+- **How long:** as long as the church keeps its financial records – **at least five years** by default (`settings.pettyKeepYears`; the
+  Treasurer or auditor confirms). Entries are never deleted by anyone (a mistake is voided with a reason); only a person's own draft
+  can be thrown away.
+- **Names on the records (0.134.0, `pettyNames/{personId}`: a name only):** the entries carry only person ids, and a Council member who
+  isn't on the staff can't read the people list – nor can anyone, once a person has left and been removed. So that the Keepers,
+  Administrators and Council can always see who spent, approved, closed or confirmed (an auditor will ask), the name is kept with the
+  petty cash records: each person writes their own when they use Petty cash, and a Keeper or Administrator writes the names of the
+  people on the records whom they can see. Read only by the Keepers, Administrators and Council members (and each person their own);
+  only an Administrator can remove one. **Purpose and basis:** the same financial record as the entries (a legal obligation: a record
+  of cash paid out says to whom).
+- **Second approvers (`settings.pettyApprovers`):** the person ids (no names or contact details) of the Administrators and Council
+  members, kept in the church settings by the Administrators' app so a Keeper who isn't on the staff can ask them for a second
+  approval. Every signed-in person can read the settings; who is an Administrator or on the Council isn't private within the church.
+- **When someone asks to be deleted:** their petty cash entries stay, and so does their name kept with them (`pettyNames`), because
+  the law requires the financial record (POPIA s14 and s15: kept for as long as another law requires – five years by default). Once
+  the records they appear on are past that time, an Administrator removes the name (not automatic yet – on the roadmap).
+- **Messages (0.134.0, `messages/{id}` with about `petty`):** Petty cash tells people what concerns them – the Keepers that a spend is
+  waiting, a second approver that one is needed, the spender that it was approved, sent back or paid back, the Keepers and
+  Administrators that a tin is low. Each message goes to **one** person who may already see that entry (the database rules check it:
+  `pettyNote`). The message itself holds only a title ("A petty cash spend is waiting for you") and which entry or tin it is about –
+  no amount, no description, no names – because Administrators and Pastors can read every message and Pastors don't see petty
+  cash. The amount, what it was for and who spent it are shown only when the reader, who may see that entry, opens Messages. Never
+  the slip photo. **Purpose and basis:** the same as the entries.
+- **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or
+  download a report, which names who spent what. Each print and download goes to the audit log. A printed or downloaded copy is
+  outside the app: keep it with the church's financial records.
+- **Accountability:** each entry records who approved it (so the Council can see own-spend approvals and lost slips); changes to tins
+  and to the petty cash settings go to the audit log, and so do closing and confirming a month, each transfer between tins (recorded,
+  approved, voided) and each tin's own-spend choice. A closed month can't be changed. Petty cash is not in Version history: an entry
+  can't be changed once sent and carries its own record of who did what.
+
+## Version history and Undo (0.119.0; `js/history.js`, `js/history-ui.js`, `js/store.js`)
+- **What is kept (`history/{id}`):** each time someone changes, adds or deletes a person, household, group, service, position, team,
+  Leadership group, event, library book or Midweek study, an earlier version of that record: the record as it was and as it
+  became, which fields changed, when, and who made the change. **Never** medical notes, the photo, the ID number or a PIN; pastoral
+  and office notes are separate records and are not versioned.
+- **Purpose and basis:** putting right mistakes (POPIA s16, quality of information) – the church's legitimate interest in keeping
+  its records accurate.
+- **Who sees it:** Administrators and Pastors only (Version history on a person's page). A version is written by the person who made
+  the change, and only for records the rules let them change (roster coordinators: services, positions and teams; a member: their own
+  record). Nobody else can read it.
+- **How long:** 90 days, and at most the newest 50 versions of one record; an Administrator's app clears out older ones once a day.
+  When someone asks to be deleted (purge), their versions are deleted too.
+- **Undo** works only on the device that made the change (the last 20 changes, for 30 minutes) and keeps nothing extra. Putting a
+  version back, and every Undo, is written in the audit log.
+
 ## Help: ask a question (0.111.0; `js/help.js`, `js/mod-help.js`)
 - **Purpose:** so anyone can get a plain answer about using Church & Trellis without phoning the office. For everyone who is signed in.
 - **What is read:** the help pages in `docs/help/` – public text written for the church, no church data (the repository is public).
@@ -495,11 +617,20 @@ This document describes POPIA; churches elsewhere should check the same points a
   the church really has (e.g. a stack of connect cards). Each person gets their own consent record – the answer, today's date,
   how it was given (required) and who recorded it – and the old answer is kept, marked as replaced; children are left out
   (their parent or guardian answers). Every record is in the audit log, and it can be undone straight away.
+- **Download only what changed (from 0.128.2):** the big lists' records carry the server's time of their last change (`_at`), and a
+  deleted record leaves `gone/{list}~{id}` with only the list's name, the record's id and the time – nothing about the person, so
+  any signed-in person may read it (turns, people and the like: the staff only); cleared after 90 days. One exception (0.139.2): a turn a team leader takes
+  someone off, see "Rostering" below. Each device notes per list the newest change time it has seen, how many
+  records it had and which ids were deleted (no content), next to the offline copy and wiped with it. Who may see what is unchanged.
 - **Data on devices (offline copy, from 0.30.0):** so that Church & Trellis opens without the internet, it keeps a copy on the phone or
   computer of what the signed-in person may see (Firebase's offline copy in the browser's storage, `js/store.js`) – nothing more
   than they could see by opening Church & Trellis there while signed in. Safeguards: the copy is **wiped when they sign out**, when an
   Administrator takes their access away (the next time the device is online), and before anyone else signs in on that device;
-  offline Church & Trellis is **view-only**, so nothing is changed from an old copy. Phones' own screen lock and encryption protect it
+  offline, only everyday changes may wait on the device (from 0.127.0, `docs/OFFLINE-SAVING-PLAN.md`: away dates, roster replies,
+  messages, leave requests, event sign-ups, a person's own details); they are kept in the browser's storage for that sign-in only,
+  sent box by box when back online (a box someone else changed meanwhile is never overwritten without the person choosing), checked
+  by the same database rules, and wiped at sign-out. Roster changes made after publishing that nobody has been told about yet (from
+  0.139.1: record ids only, no names) are kept the same way, until Send updates or Don’t tell them. A **shared or public computer** ticked at sign-in keeps no copy at all. Phones' own screen lock and encryption protect it
   further. Remind people to sign out on shared computers (a copy left by another Church & Trellis tab still open is wiped at the next
   sign-in). Viewing sensitive information offline is still audit-logged: the entry is sent when the device is next online
   (it is lost if they sign out before that).
@@ -512,6 +643,7 @@ This document describes POPIA; churches elsewhere should check the same points a
 4. Train people with Pastor / Children's ministry access.
 5. Sign an operator agreement with the hosting provider (s21): accept Google's data processing terms for the Firebase project (see `FIREBASE-SETUP.md`).
 6. Decide who gets which access, and review the access list (People → App access) every few months.
+- Add a sentence to the privacy notice (Privacy → Privacy notice) saying that Church & Trellis notes when each person opens it and which parts, for Administrators and Pastors only, kept for 35 days (see "How Church & Trellis is used").
 
 ## Shared sign-in (one email address for a couple)
 - Several people with one email address share one sign-in and choose who they are after signing in. Whoever reads that inbox
@@ -527,10 +659,153 @@ for things rather than people by name. Churches in countries where Christians fa
 country or photo). Kept in `settings.prayerCard` (readable by everyone signed in to the church, as all settings are);
 changes are written to the audit log. Shared with other churches only once Church & Trellis's office exists.
 
+### Where the church is (Settings → General, `settings.location`, `js/church-place.js`)
+Purpose: so churches that pray for each other know each other's place and area, including small rural churches with no street address. It is about the
+church, not a person: a latitude and longitude of where the church meets (not anyone's home), the area OpenStreetMap names for it (no street), the day it was
+checked, and – if the church chooses – that it is kept from other churches, since when and for which of two safety reasons. Third party: when the church saves
+the spot, its numbers (and the device's internet address and browser) go to OpenStreetMap's public Nominatim service to find the area; nothing about anyone else
+is sent, and nothing is sent if the church never saves one. Access: stored with the other church settings (readable by everyone signed in to the church,
+changed by Administrators, and by Pastors who may change settings); changes are written to the audit log. The map shown in the app for the church to confirm the pin (`embedUrl`) is also an OpenStreetMap view: the device loads map tiles from OpenStreetMap, which sees the device's internet address and the spot, and nothing else about the church. Other churches are only ever shown the spot rounded
+to two decimals (about 1 km) on the prayer card, never the exact numbers, and **never** when the church keeps its location – or its whole prayer card –
+hidden. Keeping it hidden is a deliberate choice (a reason is asked for), reviewed every 90 days, and switching it off needs no questions. As with the prayer
+card, sharing with other churches starts only once Church & Trellis's office exists.
+
+## Rostering: drafts, decline reasons and leaders (0.138.2; `firestore.rules` "rosters", `js/roster.js`, `docs/ROSTERING-PLAN.md`)
+- **Drafts** (`assignments.state`, `rosterPeriods`): a roster being worked on is hidden from volunteers until it is published – by the database rules,
+  not only on screen. Purpose: nobody is told, or learns from someone else, about a turn that may still change. Read by the staff and the team leaders.
+  Nothing can be a draft until an Administrator has prepared the existing rosters once (`rosterConfig/main` `draftsOn`), and that can't be undone.
+- **Why someone can't make a turn** (`declineNotes`, at most 300 characters, only if they choose to write it): it can be about health or family, so it is
+  **never kept on the turn** (every Church Partner can read who serves where) and **not in the message** ("… can't make it") either, because Pastors and
+  Administrators can open every message. Read by the people that message went to – the roster team (Administrators, Roster coordinators, the church
+  secretary) and the leaders of that team – the person themselves, and Administrators. Pastors see only counts, unless they are one of those people.
+  Deleted with the message, when the person is deleted, and after 90 days (an Administrator's app clears them). The message itself is kept like any other.
+- **When they said no** (`assignments.declinedAt`): the time only, so late ones can be counted. Shown as counts, never as a list about a person.
+- **Team leaders** (`teams.leaderIds`, `rosterConfig/leaders`: record numbers) are chosen by Administrators, Pastors and Roster coordinators. A leader reads
+  every team's turns, drafts too (person, role, date – so clashes show), and changes only their own team's, only while the church lets its leaders roster it.
+  They never read people's records, contact details, pastoral notes, leave, or the reasons people are away. The list of leaders can only say what the teams
+  themselves say, so nobody can be given sight of the drafts without showing as a team's leader (8 Dec 2026).
+- **What a leader can't do** (decided 8 Dec 2026): put someone on their team who hasn't offered (they ask the roster team, in a message with the name they type
+  and a short note), write to them more than the one welcome, or answer a turn for them – someone put on a turn is always asked.
+- **Who put someone on a turn** (`assignments.updatedBy`, a record number): the team leader or roster-team member who last set who serves on it. Purpose: a change
+  can be traced to the person who made it. Read by whoever may read the turn; a person's own answer doesn't change it.
+- **A leader's list** (`teamPools/{team}`, only for a team its leaders roster): the team's people (first name and initial), their roles and how often, the
+  days they are away from today on (dates only, no reason), and who serves together or apart within the team (no notes, and no name for a
+  "keep apart" group). **Staff leave:** the days away include approved leave of staff on that team, so nobody is rostered while on
+  leave (decided by the Rector, 7 Dec 2026). The leader sees only "Away", mixed with the days people block out themselves – never the kind of leave, the reason,
+  balances or the leave record, and never staff on other teams.
+- **Taken off a published turn by a team leader** (0.139.2; `goneStaff/assignments~{turn}`): the note that a turn was deleted also holds the person's, the team's and the leader's (`by`) record
+  numbers, so the database can check that "no longer needed" goes only to the person who was on it. Written only with the delete itself, never for a draft or
+  for someone who had said no; no reason, name or date of serving. Only the staff can read it (they read every turn); cleared after 90 days.
+- **Offers to join** also go to that team's leaders, with the person's note, so they can say yes or not now.
+- **"Ask the next free person"** (0.142.6; `serveSwaps` with `mode: 'next'`, `docs/ROSTERING-PLAN.md` "Replacements"): when a team chose it, someone who can't
+  make a turn has the people free for it asked one at a time. The ask holds record numbers (who can't come, who may be asked, who was asked, who was involved
+  before), short names, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
+  and never ask anyone twice. Read by the person who can't come, the person asked now, that team's leaders and the roster team; the robot reads these asks
+  only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
+- Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
+
+## Asking a team for days away before its roster is due (catch-up plan step 3, 9 Dec 2026; `awayAsks`, `rosterConfig/main`, `js/roster.js` dueFor, awayPrompts)
+- **What is kept.** The church's rhythm (`rosterConfig/main`: monthly or quarterly, the due day, how many days before it the prompt comes) – about the church, not a
+  person. Each ask (`awayAsks`): its dates (the first and last day of the roster it is for), the team it is for (none = the teams the office rosters), the record
+  numbers of who was asked, who answered "no dates" (`free`) and who added days away (`away`), and who sent it (record number and name). **No dates away, no
+  reasons and nothing about why** are in it: a person's own days away stay in `blockouts` as before, which a team leader never reads.
+- **Purpose.** So the person who makes a roster knows, before it is due, who has said whether they are away, and can remind the rest – instead of chasing people one by one.
+- **Lawful basis.** The church's legitimate interest in organising volunteers who offered to serve on that team; answering is the person's own choice (they can ignore it).
+- **Who sees what.**
+  - *The person asked*: the ask they are in, and their own answer. Only they can answer, only for themselves (or for someone on the same shared sign-in, as everywhere
+    else in Church & Trellis), only if they were asked, and an answer can't be taken back or changed for anyone else.
+  - *The team's leaders* (only while the team is set to "Team leaders"): their own team's asks – who was asked, how many have answered ("9 of 14 have answered") and
+    which of the team have not, so they can remind them. **Never the dates or reasons anyone gave.** They can ask only people on their team's list, and can't
+    answer, change or add to an ask; they may delete their own team's. A leader of a team the office rosters is not prompted and can't read its asks.
+  - *The roster team* (Administrators, Roster coordinators, Pastors with the rosters tick): every ask, as before; they ask for the teams the office rosters.
+  - *Everyone else*: nothing.
+- **The prompt** ("Ask your team for dates they are away", 10 days before the due date by default) is worked out on the person's own device from the rhythm and the
+  asks it already holds: nothing extra is read or stored for it.
+- **Nothing logged** about a person: the audit log notes only that an ask was sent (how many people, the dates) and a change to the rhythm. Asks are deleted with the
+  person on erasure (their record number is taken out of every ask), and the roster team or the team's leader can delete one.
+
+## Roster reminders (catch-up plan step 5, 9 Dec 2026; `js/remind.js`, `firestore.rules` "Roster reminders", `docs/ROSTERING-PLAN.md` "Reminders")
+- **Purpose.** To remind someone of a turn they were asked to serve, or agreed to serve, before the service – and, if they haven't answered, to ask them to –
+  so nobody is chased by hand. Nothing else: no news, no other messages, and never anything about why someone else can't come.
+- **Lawful basis.** *Messages in the app and email*: the church's legitimate interest in organising volunteers who offered to serve (the same basis as the
+  roster itself); anyone can switch email off on their Me page, or ask the office to. *SMS*: the person's **consent**, because it goes to their phone number
+  and the church pays for it – only for someone with **no email address**, and only after they agreed.
+- **What is kept.**
+  - *Their choices* (`remindPrefs/{person}`): email on or off; whether they agreed to SMS, **when** (the server's time), **who recorded it** (a record number)
+    and **how** – on their own Me page (then the record names the person themselves, even on a shared sign-in), told a team leader (then also which
+    team and role), or told the church office; and, if they withdrew it, when and by whom
+    (the earlier agreement stays on the record, so the church can show what it had). Their days away from today on, **as dates only** (never a reason), so the
+    robot doesn't remind them while away – kept as `yyyy-mm-dd~yyyy-mm-dd`, and the database rules refuse anything else. No address and no number is kept here.
+  - *The robot's copy of one address* (`remindTo/{person}`): the email on People (unless they switched email off), or – only with no email and their agreement –
+    the mobile on People; the name they go by and their language (a language code, letters only). The database rules accept only exactly what People says,
+    so nobody can point a reminder at another address. Deleted when no email or SMS can go to them.
+  - *Which reminders went* (`turnReminders/{turn}`): which kind (first, last, "you haven't answered", "can you take their place?") went to whom (record numbers)
+    by email or by SMS, and any that failed. No address, number, wording or reason: the rules accept only short entries of letters, digits, `:`, `_` and `-`,
+    and never the same reminder both ways.
+  - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
+  - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder can come 7 days later.
+- **Who sees what.**
+  - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
+  - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the
+    robot's copies right. **Not** the robot's copies: those hold nothing they can't already see on People, and nobody needs to open them.
+  - *A team leader*: may record that someone serving on their own team agreed (or no longer agrees) to SMS. Once they have, they – and that team's other
+    leaders – can read that person's whole choices record: the agreement, whether email is on or off, and their dates away (dates only, never a reason).
+    **Never a number or an address** – the number always comes from People.
+  - *The reminder robot* (the church's own robot account, `docs/ELVANTO-ROBOT.md`): the church's settings, everyone's choices, published turns (never drafts),
+    service dates, teams and roles, dates away (dates only), the replacement asks, and its own notes. It opens **one person's copy at a time, never a list**,
+    only after writing down which turn it is about, only while that turn is theirs, published, not declined and coming up (or a replacement chain is asking them
+    to take it now), only within 10 minutes of writing that down, and only while the copy still matches People and their choices. It never reads People,
+    contact details, why anyone is away, why anyone said no, or anyone's messages but its own. **Its log prints counts only** – never names, numbers, addresses
+    or dates. The SMS account's key and the Gmail app password are GitHub secrets; they are never in the app or the repository.
+  - *Everyone else*: nothing.
+- **What a reminder says.** The turn: the team or role, the day, the time and the church's name, and how to answer. **Never a reason for declining** (the
+  reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
+  messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
+  take one first with another message.
+- **Cost and abuse.** SMS go only while an Administrator has switched them on, and never past the church's monthly limit (100 until changed): the database
+  rules refuse to count past it, and every SMS must be counted in the same write that notes it.
+- **How long.** The notes of which reminders went are deleted 30 days after the service. Choices and the robot's copy are kept while the person serves, and
+  deleted when they ask for their information to be deleted (Privacy → deletion request), with the notes about them. A withdrawn SMS agreement is kept with
+  its dates as the record of consent until then: the person can switch SMS off at any time, but can't delete that record themselves – only an Administrator,
+  for a deletion request. A new agreement after a withdrawal replaces the earlier agreement's date; the full history is in the audit log.
+- **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
+  the audit log – never an address or number.
+
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets
 attendees see names, can read which person is on which position at which service (name, position, date – the printed roster shows nothing more). No
-contact details, away dates, reasons or leave are in it: those stay with the person and the roster team. Someone who said no is not printed. Printing or
-downloading is written to the audit log (dates only).
+contact details, away dates, reasons or leave are in it: those stay with the person and the roster team. Someone who said no is not printed. **Drafts are not printed**
+either, unless someone who may see them chooses "Include drafts" (off every time): then every page says DRAFT and each draft name is marked. Printing or
+downloading is written to the audit log (dates only, and whether drafts were included).
 
+
+
+## Pray for the nations (`js/mod-prayer.js`)
+- **What:** a page that shows Operation World's own web widget (a country to pray for each day). Church & Trellis keeps and copies none of their words.
+- **Third party:** the widget is loaded from `widget.operationworld.org`, so Operation World's website can see the internet address and browser of the device that opens it. Church & Trellis sends them nothing about the person (no name, email or church data).
+- **Consent:** nothing loads until the person taps *Show today's prayer* (the page says plainly who shows it); the choice is kept only on their own device, and *Stop showing* undoes it. It never loads while offline.
+- **Access:** off until an Administrator switches it on under Settings → Apps; then everyone who signs in may open it. No audit logging is needed: nothing about anyone is stored.
+
+## The Church & Trellis office (the record of churches; `office/firestore.rules`, `robot/office.js`, `docs/OFFICE-SETUP.md`)
+- **What:** Church & Trellis's own small Firebase project keeps, for each church that registers: its name, country, the Google
+  address that set it up and a contact address (`churches/`), and **counts for the church as a whole** – how many people are on
+  its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
+  `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people.
+- **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).
+  The church is told in one sentence when it registers (`docs/architecture/TARGET.md` 10.1).
+- **Who is responsible:** Church & Trellis's owner, for the two email addresses per church (RISKS.md R13). The owner's Google account
+  must use two-step sign-in (OFFICE-SETUP.md step 1).
+- **Access:** a church may add only its own entry, as the Google account that registers it, and later change only its name, country
+  and contact address; it may read only its own entry. Only the addresses in the office's `owners/` list (added by hand in the Firebase
+  console, never written in this public repository) can read every church, the counts and the grants. Payments: the robot only.
+  The robot's service-account key is a GitHub secret; its public log shows counts only (no church names, project ids, emails or dates).
+- **Deleting:** a church that leaves can ask for its entry to be removed; deleting the office project removes everything in it.
+
+
+## Bible reading (`js/mod-reading.js`)
+- **What:** a reading plan (M'Cheyne's to begin with) that says where to read each day, with a tick for each reading and a picture of how the year is going. No Bible text is shown or kept, so no Bible licence is needed.
+- **Personal information:** a person's start date and which readings they have ticked. It shows something of a person's devotional life, so it is treated as private: only that person ever sees it.
+- **Where it is kept:** on the person's own device only (`Store.pref`, one key per person), nothing is sent to the database or to anyone else, and it is not in any export a leader can open. *Stop this plan* forgets it. When it is later kept with the person's other devices (`docs/architecture/handover/reading-sync-opus.md`), only that person may read or write it – never Administrators, Pastors or group leaders.
+- **Consent:** each person starts a plan themselves; nothing is recorded until they do. The church switches the part on under Settings → Apps.
+- **Access:** everyone who signs in. No audit logging: nobody else can see it.

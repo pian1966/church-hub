@@ -40,12 +40,16 @@ module.exports = async function (ctx) {
   check(t.includes('Staff meeting') && t.includes('Read by 0 of 7') && !!(await s.page.$('.msg-body a[href="https://example.com/agenda"]')), 'Sent shows it, how many have read it, and web addresses as links');
   check(Object.values(docs).some(d => d.action && /Sent a message to the staff \(8 people\)/.test(d.action)), 'sending is in the audit log (not what it says)');
   // To one person, from their page; then to people ticked on a checklist
-  await s.go('people/p/p14'); await s.page.click('a[href="#/messages/send/people/p14"]'); await s.page.waitForSelector('.ms-pick');
-  check(await s.page.$eval('#ms-to', e => e.value) === 'people' && (await s.page.$$eval('.ms-pick:checked', c => c.map(x => x.value).join())) === 'p14' && (await s.page.textContent('#ms-reach')).includes('Goes to 1 person'), '“Send a message” on a person’s page: a message to them, ticked on the checklist');
+  await s.go('people/p/p14'); await s.page.click('a[href="#/messages/send/people/p14"]'); await s.page.waitForSelector('#ms-body');
+  check(await s.page.$eval('#ms-to', e => e.value) === 'people' && !(await s.page.$('.ms-pick')) && (await s.page.textContent('#ms-reach')).includes('Only Tim Jacobs will see it'), '“Send a message” on a person’s page: straight to them by name, no checklist');
   await s.page.fill('#ms-body', 'Thank you for Sunday.'); await s.page.click('[data-act="messages:send"]'); await s.page.waitForSelector('#modal .overlay');
   check((await s.page.textContent('#modal')).includes('Tim Jacobs'), 'the confirmation names the person');
   await s.page.click('[data-act="messages:sendnow"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.kind === 'people' && d.to.join() === 'p14' && d.audience === 'Tim Jacobs'), 'it goes to that one person');
+  await s.go('messages/send/people/p14/birthday'); await s.page.waitForSelector('#ms-body');
+  check((await s.page.inputValue('#ms-title')).startsWith('Happy birthday, ') && (await s.page.inputValue('#ms-body')).includes('God will bless you richly') && !(await s.page.$('.ms-pick')), 'a birthday link opens a message to that person with the birthday words ready');
+  await s.page.fill('#ms-body', 'x'); await s.go('messages/send/people/p14/birthday');
+  check((await s.page.inputValue('#ms-body')) === 'x', 'opening the same link again keeps what was typed');
   await s.go('messages/send'); await pick(s, 'people'); await s.page.waitForSelector('#ms-find');
   await s.page.fill('#ms-body', 'Planning meeting?'); await s.page.click('[data-act="messages:send"]');
   check((await s.page.textContent('#ms-err')).includes('Tick who should get it'), 'nobody ticked: it asks who should get it');
@@ -111,6 +115,14 @@ module.exports = async function (ctx) {
     window.__fake.denied.length = 0; return out.join();
   });
   check(tries === 'permission-denied,permission-denied,permission-denied', 'the database refuses a member writing to the staff, adding people who aren’t in their group, or changing a message they received');
+  const posing = await s.page.evaluate(async (m) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code), base = Object.assign({}, m); delete base.id; delete base._at;
+    const out = [await r(fs.doc('messages/y1').set(Object.assign({}, base, { fromName: '  Tim   Jacobs ' }))),
+      await r(fs.doc('messages/y2').set(Object.assign({}, base, { fromName: 'Linda Pillay' }))),
+      await r(fs.doc('messages/y3').set(Object.assign({}, base, { audience: 'x'.repeat(500) })))];
+    window.__fake.denied.length = 0; return out.join();
+  }, tm[0]);
+  check(posing === 'saved,permission-denied,permission-denied', 'a message carries its sender’s own name: the database refuses one sent under someone else’s name (or with an over-long label)');
   await finish(s);
 
   // A carer writes to their care group from the Me page
@@ -230,15 +242,24 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('tim.jacobs@example.com', rs); await s.go('messages'); await s.page.waitForTimeout(400); t = await s.text();
   check(t.includes('Reminder: please reply about serving') && !!(await s.page.$('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]')), 'the volunteer sees the reminder with their turn, and can answer it right there');
-  await s.page.click('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.msg-turns [data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal [data-act="rosters:declinego"]'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   const dec = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].kind === 'roster' && docs[k].roster === 'declined').map(k => docs[k]);
-  check(docs['assignments/kTim'].status === 'declined' && dec.length === 1 && dec[0].to.join() === rs['settings/church'].rosterTeam.join() && dec[0].turns.join() === 'kTim', 'saying they can’t make it tells the roster team (Administrators, Roster coordinators and the chosen people)');
+  check(docs['assignments/kTim'].status === 'declined' && dec.length === 1 && dec[0].to.join() === rs['settings/church'].rosterTeam.join() && dec[0].turns.join() === 'kTim', 'saying they can’t makeit tells the roster team (Administrators, Roster coordinators and the chosen people)');
+  const other = Object.keys(docs).find(k => /^assignments\//.test(k) && docs[k].personId !== 'p14');
+  const fakeNotes = await s.page.evaluate(async ([m, otherId]) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'saved', e => e.code), base = Object.assign({}, m); delete base._at;
+    const out = [await r(fs.doc('messages/z1').set(Object.assign({}, base, { turns: [otherId] }))),
+      await r(fs.doc('messages/z2').set(Object.assign({}, base, { roster: 'covered', turns: [otherId] }))),
+      await r(fs.doc('messages/z3').set(Object.assign({}, base, { turns: ['kTim', otherId] })))];
+    window.__fake.denied.length = 0; return out.join();
+  }, [dec[0], other.split('/')[1]]);
+  check(fakeNotes === 'permission-denied,permission-denied,permission-denied', 'the roster team only hears “can’t make it” about the sender’s own turn (and “taking their place” only from whoever said yes)');
   await finish(s);
 
   // Rosters → Change person: a turn given to the wrong person is changed in one go; the first person's message is taken
   // back if they haven't opened it, or they are told they're no longer needed if they have
   console.log('Changing who serves on the roster:');
-  const cs = seedDocs(), askTim = (read) => ({ kind: 'roster', groupId: '', audience: '', roster: 'ask', turns: ['kTim'], title: 'You’re on the roster', body: 'Door', fromId: 'p05', fromName: 'Sipho Dlamini',
+  const cs = seedDocs(), askTim = (read) => ({ kind: 'roster', groupId: '', audience: '', roster: 'ask', turns: ['kTim'], title: 'Can you serve?', body: 'Door', fromId: 'p05', fromName: 'Sipho Dlamini',
     to: ['p14'], deliveredBy: ['p05'], readBy: read ? ['p05', 'p14'] : ['p05'], createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-01T08:00:00.000Z' });
   cs['messages/askTim'] = askTim(false);
   s = await session('sipho.dlamini@example.com', cs); await s.go('rosters'); await s.page.waitForTimeout(300);

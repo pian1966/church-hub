@@ -55,7 +55,7 @@
   }
   /** Live warning in the Add / Edit window: who this may already be. Blocks saving for very likely duplicates. */
   function typedPerson() {
-    var g = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }, un = function (v) { return /^(unknown|not known)$/i.test(v) || v.toLowerCase() === T('unknown').toLowerCase() ? '' : v; };
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }, un = function (v) { return P.isUnknownWord(v) ? '' : v; };
     var fr = document.getElementById('pf-frole'), fam = g('pf-fam');
     return { id: g('pf-id'), firstName: g('pf-first'), lastName: g('pf-last'), preferredName: g('pf-pref'), email: un(g('pf-email')), mobile: un(g('pf-mobile')),
       birthDate: g('pf-birth'), familyRole: fr ? fr.value : '', familyId: fam === '__new' ? '' : fam, address: { street: g('pf-street') } };
@@ -104,11 +104,44 @@
   }
 
   var LEFT = 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11';   // a door with an arrow going out
+  /** An example number for the box's grey hint: South African style at a South African church, otherwise the country's dialling code. */
+  function mobileExample() {
+    var c = Countries.church(S.settings());
+    return !c || c.code === 'ZA' ? '082 123 4567' : '+' + String(c.dial).replace(/^\+/, '') + ' …';
+  }
+  /** Email or Mobile in Edit details: the label with a small “Not known” button on its line; when it is not known, the box is
+   *  swapped for a calm panel (with “Add it”) and a hidden box holds the answer. The visible box never holds a fake word. */
+  function contactField(id, label, type, autocomplete, p, panelWords, example) {
+    var flag = id === 'pf-email' ? 'emailUnknown' : 'mobileUnknown', key = id === 'pf-email' ? 'email' : 'mobile';
+    var word = P.isUnknownWord(p[key]), unknownNow = !!p[flag] || word, real = word ? '' : (p[key] || '');
+    return '<div class="field' + (p.familyRole === 'child' ? '' : ' req') + '" id="' + id + '-f">' +
+      '<div class="field-head"><label for="' + id + '">' + F(label) + '</label>' +
+      '<button type="button" class="nk-btn" data-act="people:unknown" data-for="' + id + '" aria-controls="' + id + '" aria-pressed="false"' + (unknownNow || real ? ' hidden' : '') + '>' + T('Not known') + '</button></div>' +
+      '<input id="' + id + '" type="' + type + '" value="' + esc(real) + '" data-was="' + esc(real) + '" autocomplete="' + autocomplete + '" placeholder="' + esc(example) + '"' + (unknownNow ? ' hidden' : '') + '>' +
+      '<div class="nk-panel" id="' + id + '-nk" role="status"' + (unknownNow ? '' : ' hidden') + '><span class="nk-q" aria-hidden="true">?</span><span class="nk-t">' + T(panelWords) + '</span>' +
+      '<button type="button" class="link nk-add" data-act="people:known" data-for="' + id + '">' + T('Add it') + '</button></div>' +
+      '<input type="hidden" id="' + id + '-unknown" value="' + (unknownNow ? '1' : '') + '">' +
+      '<small id="' + id + '-dup" class="dup-hint" role="status" aria-live="polite" hidden></small></div>';
+  }
+  /** Show or hide the “not known” panel for 'pf-email' / 'pf-mobile'. quietly = while the window opens: no focus move, no event. */
+  function nkShow(id, on, quietly) {
+    var inp = document.getElementById(id), nk = document.getElementById(id + '-nk'), flag = document.getElementById(id + '-unknown'), btn = document.querySelector('.nk-btn[data-for="' + id + '"]');
+    if (!inp || !nk || !flag) return;
+    if (on) inp.value = '';
+    flag.value = on ? '1' : ''; inp.hidden = on; nk.hidden = !on;
+    if (btn) btn.hidden = on || !!inp.value.trim();
+    var hint = document.getElementById(id + '-dup'); if (hint && on) { hint.hidden = true; hint.innerHTML = ''; }
+    var f = document.getElementById(id + '-f');
+    if (f) { f.querySelectorAll('.field-err').forEach(function (n) { n.remove(); }); inp.removeAttribute('aria-invalid'); }
+    if (quietly) return;
+    var t = on ? nk.querySelector('.nk-add') : inp; if (t) t.focus({ preventScroll: true });   // focus first, then one change (saving as you go puts the cursor back where it was)
+    flag.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   function editDialog(p) {
     var isNew = !p; p = p || { firstName: '', lastName: '', preferredName: '', email: '', mobile: '', birthDate: '', category: '', familyId: '', familyRole: '', appRole: Store.defaultRole() };
     var admin = H.can('*'), me = isMe(p);
     var fams = S.list('families');
-    editSession = { id: p.id || '', audited: false };
+    editSession = { id: p.id || '', audited: false, addr: HS.hasAddress(p) ? HS.addressKey(p.address) : '' };
     var html = H.dialogHead(isNew ? T('Add a person') : T('Edit {name}', { name: H.name(p) }), isNew ? T('Only add what the church needs. Ask for consent when you add someone.') : T('Changes are saved as you go.')) +
       // Someone already on the records: saved as you go (data-autoscope + the hidden data-autosave button). A new person waits for "Add person".
       '<form id="pf" class="dlg-body" novalidate' + (isNew ? '' : ' data-autoscope') + '><input type="hidden" id="pf-id" value="' + esc(p.id || '') + '">' +
@@ -121,8 +154,8 @@
       '<div id="pf-dup" class="note warn" role="status" aria-live="polite" hidden style="margin:0 0 12px"></div>' +
       '<div class="two"><label class="field">' + F('Known as') + '<input id="pf-pref" value="' + esc(p.preferredName || '') + '"></label>' +
       (!me || admin ? '<label class="field">' + F('Middle name') + '<input id="pf-middle" value="' + esc(p.middleName || '') + '" autocomplete="additional-name"></label>' : '') + '</div>' +
-      '<div class="two"><label class="field' + (p.familyRole === 'child' ? '' : ' req') + '" id="pf-email-f">' + F('Email') + '<input id="pf-email" type="email" value="' + esc(p.email || (p.emailUnknown ? T('unknown') : '')) + '" data-was="' + esc(p.email || '') + '" autocomplete="email" placeholder="' + esc(T('Type “{word}” if not known', { word: T('unknown') })) + '"><small id="pf-email-dup" class="dup-hint" role="status" aria-live="polite" hidden></small></label>' +
-      '<label class="field' + (p.familyRole === 'child' ? '' : ' req') + '" id="pf-mobile-f">' + F('Mobile') + '<input id="pf-mobile" type="tel" value="' + esc(p.mobile || (p.mobileUnknown ? T('unknown') : '')) + '" data-was="' + esc(p.mobile || '') + '" autocomplete="tel" placeholder="' + esc(T('Type “{word}” if not known', { word: T('unknown') })) + '"><small id="pf-mobile-dup" class="dup-hint" role="status" aria-live="polite" hidden></small></label></div>' +
+      '<div class="two">' + contactField('pf-email', 'Email', 'email', 'email', p, 'Email not known', 'name@example.com') +
+      contactField('pf-mobile', 'Mobile', 'tel', 'tel', p, 'Mobile not known', mobileExample()) + '</div>' +
       (!me || admin ? '<div class="two"><label class="field">' + F('Birthday') + '<input id="pf-birth" type="date" max="' + H.today() + '" value="' + esc(p.birthDate || '') + '"><small id="pf-birth-n" class="live-n" aria-live="polite"></small></label>' +
         '<label class="field req">' + F('Category') + '<select id="pf-cat">' + (p.category ? '' : '<option value="" selected>' + T('Choose…') + '</option>') + CATS.map(function (c) { return '<option value="' + esc(c) + '"' + (p.category === c ? ' selected' : '') + '>' + esc(T(c)) + '</option>'; }).join('') + '</select></label></div>' +
         '<div class="two" id="pf-partner-f"' + (p.category === 'Church Partner' ? '' : ' hidden') + '><label class="field">' + F('Date accepted as Church Partner') + '<input id="pf-psince" type="date" max="' + H.today() + '" value="' + esc(p.partnerSince || '') + '"></label>' +
@@ -130,7 +163,7 @@
           (/^\d{4}$/.test(p.partnerUpdated || '') ? '<small>' + esc(T('Elvanto only says {year}. Leave empty to keep that, or choose the date.', { year: p.partnerUpdated })) + '</small>' : '') + '</label></div>' +
         '<div class="two"><label class="field">' + F('Gender') + '<select id="pf-gender"><option value="">' + T('Not recorded') + '</option>' + GENDERS.map(function (g) { return '<option value="' + g + '"' + (p.gender === g ? ' selected' : '') + '>' + esc(T(g)) + '</option>'; }).join('') + '</select></label>' +
         '<label class="field">' + F('Coming to the church since') + '<input id="pf-attsince" type="month" max="' + H.today().slice(0, 7) + '" value="' + esc(String(p.attendingSince || '').slice(0, 7)) + '"></label></div>' +
-        '<div class="two"><label class="field req" id="pf-fam-f">' + F('Household') + '<select class="findable" id="pf-fam"><option value="">' + T('Choose…') + '</option><option value="__new">' + T('+ New household…') + '</option>' + fams.slice().sort(function (a, b) { return H.familyName(a).localeCompare(H.familyName(b)); }).map(function (f) { return '<option value="' + f.id + '"' + (p.familyId === f.id ? ' selected' : '') + '>' + esc(H.familyName(f)) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="two"><label class="field req" id="pf-fam-f">' + F('Which household are they in?') + '<select class="findable" id="pf-fam"><option value="">' + T('Choose…') + '</option><option value="__new">' + T('They live on their own (new household)') + '</option>' + fams.slice().sort(function (a, b) { return H.familyName(a).localeCompare(H.familyName(b)); }).map(function (f) { return '<option value="' + f.id + '"' + (p.familyId === f.id ? ' selected' : '') + '>' + esc(H.familyName(f)) + '</option>'; }).join('') + '</select></label>' +
         '<label class="field req">' + F('In the household as') + '<select id="pf-frole">' + (p.familyRole ? '' : '<option value="" selected>' + T('Choose…') + '</option>') + '<option value="adult"' + (p.familyRole === 'adult' ? ' selected' : '') + '>' + T('Adult') + '</option><option value="child"' + (p.familyRole === 'child' ? ' selected' : '') + '>' + T('Child (under 18)') + '</option></select></label></div>' +
         '<label class="field req" id="pf-marital-f"' + (p.familyRole === 'child' ? ' hidden' : '') + '>' + F('Marital status') + '<select id="pf-marital"><option value="">' + T('Choose…') + '</option>' + MARITAL.map(function (m) { return '<option value="' + m + '"' + (p.maritalStatus === m ? ' selected' : '') + '>' + esc(T(m)) + '</option>'; }).join('') + '</select><small>' + T('For pastoral care. Choose “Not known” if you don’t know.') + '</small></label>' +
         // Next to marital status: the wedding anniversary and late spouse, greyed out when they don't apply (offBox)
@@ -150,7 +183,8 @@
             var c = a.country ? Countries.find(a.country) : Countries.church(S.settings());
             return '<label class="field"><span id="pf-postcode-l">' + T(c ? c.postcodeLabel : 'Postal code') + '</span><input id="pf-postcode" value="' + esc(a.postcode || '') + '" autocomplete="postal-code"></label></div>' +
               '<div class="two"><label class="field"><span id="pf-region-l">' + T(c ? c.regionLabel : 'Province, state or region') + '</span><span id="pf-region-w">' + regionControl(c, a.province || '') + '</span></label>' +
-              '<label class="field">' + F('Country') + countrySelect(a.country || '') + '</label></div></fieldset>';
+              '<label class="field">' + F('Country') + countrySelect(a.country || '') + '</label></div>' +
+              '<label class="field">' + F('Latitude and longitude') + ' ' + H.tip(T('Latitude and longitude are two numbers that mark an exact spot on the map, like -29.4833, 30.2333. They work in Google Maps and in Apple Maps. They are ideal where there is no street name or house number – in townships, informal settlements and rural or farming areas – because they take a visitor, a carer or a driver straight to the door or gate. In Google Maps, press and hold on the house (or gate) and tap the numbers at the top to copy them. In Apple Maps, press and hold to drop a pin, swipe up and tap Copy Coordinates. If you are standing there, tap the blue dot first. South of the equator the first number has a minus sign, and west of Greenwich the second one does: in South Africa, for example, the first number starts with a minus and the second does not.')) + '<input id="pf-gps" value="' + esc(a.lat != null && a.lng != null ? Countries.gpsText(a.lat, a.lng) : '') + '" placeholder="' + T('e.g. -29.4833, 30.2333') + '" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false"><small>' + T('Copy the two numbers from Google Maps or Apple Maps, e.g. -29.4833, 30.2333. Anyone can then tap them to go straight there.') + '</small></label></fieldset>';
           })(p.address || {}) +
         '' : '') +
       (admin || H.can('leave.manage') ? staffFields(p) : '') + (window.CareUI ? CareUI.fields(p) : '') +
@@ -176,6 +210,11 @@
     if (sb && sf) sb.addEventListener('change', function () { sf.hidden = !sb.checked; });
     var sameBox = document.getElementById('pf-sw-same');
     if (sameBox) sameBox.addEventListener('change', function () { document.getElementById('pf-sw-days').hidden = sameBox.checked; });
+    ['pf-email', 'pf-mobile'].forEach(function (id) {   // “Not known” shows only while the box is empty; a typed word like “unknown” becomes the panel when they leave the box
+      var i = document.getElementById(id), b = document.querySelector('.nk-btn[data-for="' + id + '"]'); if (!i || !b) return;
+      i.addEventListener('input', function () { b.hidden = !!i.value.trim(); });
+      i.addEventListener('change', function () { if (P.isUnknownWord(i.value)) nkShow(id, true); });
+    });
     wireCountry(); if (window.CareUI) CareUI.wireFields();
     var pc = document.getElementById('pf-cat'), pcf = document.getElementById('pf-partner-f');
     if (pc && pcf) pc.addEventListener('change', function () { pcf.hidden = pc.value !== 'Church Partner'; });
@@ -245,6 +284,15 @@
   /** Spouse or partner, chosen by hand (Administrators and Pastors): for a couple who live apart, or to settle it when the
    *  household leaves Church & Trellis guessing. Saved as spouseId on both people (details/, like the rest of the couple's details);
    *  "Going by their household" leaves it to Church & Trellis (Households.couples). */
+  /** Under the Spouse or partner box, when none is chosen: the people in the same household (or with the same surname) as buttons – one tap chooses them. */
+  function spouseSuggest(p, cur) {
+    if (cur) return '';
+    var list = HS.spouseSuggestions(p, S.list('people')).map(function (s) { return { x: S.get('people', s.id), why: s.why }; }).filter(function (s) { return s.x; });
+    if (!list.length) return '';
+    return '<span class="spouse-sug" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><small>' + T('Suggested:') + '</small>' + list.map(function (s) {
+      return '<button type="button" class="btn small" data-act="people:usespouse" data-id="' + s.x.id + '" title="' + esc(s.why === 'household' ? T('In the same household') : T('Same surname')) + '">' + esc(H.name(s.x)) + '</button>';
+    }).join('') + '</span>';
+  }
   function spouseField(p) {
     var cur = p.spouseId ? S.get('people', p.spouseId) : null;
     var adults = S.find('people', function (x) { return x.id !== p.id && x.familyRole !== 'child' && x.active !== false && !x.mergedInto && !x.binnedAt && !deceased(x) && x.category !== 'Deceased'; })
@@ -253,7 +301,7 @@
     return '<div class="two" id="pf-spouse-f"' + (p.familyRole === 'child' ? ' hidden' : '') + '><label class="field">' + F('Spouse or partner') + '<select class="findable" id="pf-spouse" data-was="' + esc(p.spouseId || '') + '">' +
       '<option value="">' + T('Going by their household') + '</option>' +
       adults.map(function (x) { return '<option value="' + x.id + '"' + (cur && cur.id === x.id ? ' selected' : '') + '>' + esc((x.lastName || '') + ', ' + (x.preferredName || x.firstName || '')) + '</option>'; }).join('') +
-      '</select><small>' + T('Choose them if they live apart, or to be sure. Otherwise Church & Trellis works it out from the household.') + '</small></label></div>';
+      '</select><small>' + T('Choose them if they live apart, or to be sure. Otherwise Church & Trellis works it out from the household.') + '</small>' + spouseSuggest(p, cur) + '</label></div>';
   }
   /** Administrators: who a widow or widower was married to – someone in Church & Trellis who has died, or a name. */
   function lateSpouseField(p) {
@@ -340,12 +388,19 @@
           return { message: made.length ? TN('{n} person added to People.', '{n} people added to People.', made.length) : T('Nobody new to add.') };
         } });
     },
+    usespouse: function (el) {   // a suggested spouse or partner: choose them in the box
+      var sel = document.getElementById('pf-spouse'); if (!sel) return;
+      sel.value = el.dataset.id; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      var row = el.closest('.spouse-sug'); if (row) row.hidden = true;
+    },
+    unknown: function (el) { nkShow(el.dataset['for'], true); },   // “Not known” beside Email / Mobile (or in the error card)
+    known: function (el) { nkShow(el.dataset['for'], false); },    // “Add it”
     edit: function (el) { editDialog(S.get('people', el.dataset.id)); var f = el.dataset.focus && document.getElementById(el.dataset.focus); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } },
     consent: function (el) { consentDialog(S.get('people', el.dataset.id)); },
     save: function () { H.autoForget(); savePerson(false); },   // Add person, or Done: everything checked, then the window closes
     autosave: function () { savePerson(true); }
   });
-  var editSession = { id: '', audited: false };   // one "Updated details" line in the audit log per time the window is open
+  var editSession = { id: '', audited: false, addr: '' };   // one "Updated details" line in the audit log per time the window is open
   /** Edit details / Add a person. quiet = saving as you go: the window stays open, problems show in a small note. */
   function savePerson(quiet) {
         var g = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : null; };
@@ -356,19 +411,45 @@
           err = { set textContent(v) { box.textContent = v; H.toast(v, true); }, get textContent() { return box.textContent; }, set hidden(v) { box.hidden = v; } };
         }
         var p = id ? JSON.parse(JSON.stringify(S.get('people', id))) : { active: true, appRole: Store.defaultRole(), keyDates: [], source: 'manual' };
-        if (!g('pf-first') || !g('pf-last')) { err.textContent = T('Please enter a first and last name.'); err.hidden = false; return; }
+        // A box that needs attention: say so right under it and put the cursor in it, so it can be fixed at once.
+        // (Saving as you go never moves the cursor – someone may be typing elsewhere – so there it stays a note and a toast.)
+        document.querySelectorAll('#pf .field-err').forEach(function (n) { n.remove(); });
+        document.querySelectorAll('#pf [aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+        var fail = function (fieldId, msg) {
+          err.textContent = msg;
+          var el = document.getElementById(fieldId), lab = el && el.closest('.field');
+          if (quiet || !el || !lab) { err.hidden = false; return true; }
+          err.hidden = true;
+          for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;   // a folded-away section opens
+          var note = document.createElement('small'); note.className = 'field-err'; note.setAttribute('role', 'alert'); var nt = document.createElement('span'); nt.className = 'fe-t'; nt.textContent = msg; note.appendChild(nt); lab.appendChild(note);
+          if (fieldId === 'pf-email' || fieldId === 'pf-mobile') {   // missing: offer “Not known” right there
+            var nk = document.createElement('button'); nk.type = 'button'; nk.className = 'fe-act'; nk.textContent = T('Not known'); nk.setAttribute('data-act', 'people:unknown'); nk.setAttribute('data-for', fieldId);
+            if (!g(fieldId)) note.appendChild(nk);
+          }
+          var box = lab.querySelector('.find-in') || el;   // a dropdown is shown as a find box: the cursor goes in that
+          el.setAttribute('aria-invalid', 'true'); box.setAttribute('aria-invalid', 'true');
+          var clear = function () { note.remove(); el.removeAttribute('aria-invalid'); box.removeAttribute('aria-invalid'); };
+          el.addEventListener('input', clear, { once: true }); el.addEventListener('change', clear, { once: true });
+          if (box !== el) { box.addEventListener('input', clear, { once: true }); box.addEventListener('change', clear, { once: true }); }
+          box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.focus({ preventScroll: true });
+          return true;
+        };
+        if (!g('pf-first') || !g('pf-last')) { fail(g('pf-first') ? 'pf-last' : 'pf-first', T('Please enter a first and last name.')); return; }
         var dead = !!id && (deceased(p) || p.category === 'Deceased');   // someone who has died: only their name is needed
-        var need = function (v, msg) { if (v === '' && !dead) { err.textContent = msg; err.hidden = false; return true; } return false; };
-        if (need(g('pf-cat'), T('Please choose a category.')) || need(g('pf-fam'), T('Please choose their household – or “+ New household…” if they live on their own.')) ||
-          need(g('pf-frole'), T('Please choose whether they are an adult or a child in the household.'))) return;
-        // Email and mobile must be filled in for adults: the real one, or "unknown" (saved as not known, never as the word)
-        var isChild = (g('pf-frole') !== null ? g('pf-frole') : p.familyRole) === 'child';
-        var unknown = function (v) { v = (v || '').trim().toLowerCase(); return v === 'unknown' || v === T('unknown').toLowerCase() || v === 'not known'; };
-        var em = g('pf-email'), mo = g('pf-mobile');
-        if (!isChild && !em && !dead) { err.textContent = T('Please fill in the email address, or type “{word}”.', { word: T('unknown') }); err.hidden = false; return; }
-        if (!isChild && !mo && !dead) { err.textContent = T('Please fill in the mobile number, or type “{word}”.', { word: T('unknown') }); err.hidden = false; return; }
-        if (em && !unknown(em) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { err.textContent = T('That email address doesn’t look right.'); err.hidden = false; return; }
-        if (mo && !unknown(mo) && !/\d{3}/.test(mo)) { err.textContent = T('That mobile number doesn’t look right.'); err.hidden = false; return; }
+        var need = function (fieldId, msg) { if (g(fieldId) === '' && !dead) return fail(fieldId, msg); return false; };
+        if (need('pf-cat', T('Please choose a category.')) || need('pf-fam', T('Tell us which household they are in, or choose “They live on their own”.')) ||
+          need('pf-frole', T('Please choose whether they are an adult or a child in the household.'))) return;
+        // Email and mobile must be filled in for adults: the real one, or “Not known” (saved as a flag, never as a word). A typed word counts as Not known; a real value wins over the flag.
+        var isChild = (g('pf-frole') !== null ? g('pf-frole') : p.familyRole) === 'child', mine = !!id && isMe(p);
+        var em = g('pf-email'), mo = g('pf-mobile'), emWord = P.isUnknownWord(em), moWord = P.isUnknownWord(mo);
+        if (emWord) em = ''; if (moWord) mo = '';
+        var emU = emWord || (g('pf-email-unknown') === '1' && !em), moU = moWord || (g('pf-mobile-unknown') === '1' && !mo);
+        if (!quiet) {   // while saving as you go, a box still waiting for an answer doesn't stop the rest from being saved; Done and closing the window do ask
+          if (!isChild && !em && !emU && !dead) { fail('pf-email', T(mine ? 'Add your email address, or choose Not known.' : 'Add their email address, or choose Not known.')); return; }
+          if (!isChild && !mo && !moU && !dead) { fail('pf-mobile', T(mine ? 'Add your mobile number, or choose Not known.' : 'Add their mobile number, or choose Not known.')); return; }
+        }
+        if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { fail('pf-email', T('That email address doesn’t look right.')); return; }
+        if (mo && !/\d{3}/.test(mo)) { fail('pf-mobile', T('That mobile number doesn’t look right.')); return; }
         // Duplicates: very likely matches can't be saved, unless an Administrator has checked it's a different person
         var dups = dupMatches().filter(function (m) { return m.score >= 70; }), dupOk = document.getElementById('pf-dup-ok');
         if (dups.length && !(canDup() && dupOk && dupOk.checked)) {
@@ -376,12 +457,12 @@
           err.hidden = false; return;
         }
         p.firstName = g('pf-first'); p.lastName = g('pf-last'); p.preferredName = g('pf-pref');
-        p.email = unknown(em) ? '' : em; p.mobile = unknown(mo) ? '' : mo;
-        if (unknown(em)) p.emailUnknown = true; else delete p.emailUnknown;
-        if (unknown(mo)) p.mobileUnknown = true; else delete p.mobileUnknown;
+        p.email = em; p.mobile = mo;
+        if (emU) p.emailUnknown = true; else delete p.emailUnknown;
+        if (moU) p.mobileUnknown = true; else delete p.mobileUnknown;
         if (g('pf-birth') !== null) p.birthDate = g('pf-birth');
         if (g('pf-wed') !== null && !document.getElementById('pf-wed').disabled) {   // greyed out (e.g. Single): left as it was
-          if (g('pf-wed') > H.today()) { err.textContent = T('The wedding anniversary can’t be in the future.'); err.hidden = false; return; }
+          if (g('pf-wed') > H.today()) { fail('pf-wed', T('The wedding anniversary can’t be in the future.')); return; }
           p.keyDates = (p.keyDates || []).filter(function (k) { return !WEDDING.test(k.label || ''); });
           if (g('pf-wed') && g('pf-frole') !== 'child') p.keyDates.push({ label: 'Wedding anniversary', date: g('pf-wed') });
         }
@@ -389,7 +470,7 @@
         if (g('pf-cat') !== null) p.category = g('pf-cat');
         if (g('pf-died') !== null) {   // correcting the date someone died (and the funeral)
           var dd = g('pf-died'), fu = g('pf-funeral');
-          if (!dd || dd > H.today()) { err.textContent = T('Please choose the date they died.'); err.hidden = false; return; }
+          if (!dd || dd > H.today()) { fail('pf-died', T('Please choose the date they died.')); return; }
           p.deceasedAt = dd;
           p.keyDates = (p.keyDates || []).filter(function (k) { return k.label !== 'Died' && k.label !== 'Funeral'; }).concat([{ label: 'Died', date: dd }]).concat(fu ? [{ label: 'Funeral', date: fu }] : []);
         }
@@ -398,11 +479,27 @@
         if (g('pf-maiden') !== null) { if (g('pf-maiden')) p.maidenName = g('pf-maiden'); else delete p.maidenName; }
         if (g('pf-street') !== null) {
           var ad = { street: g('pf-street'), street2: g('pf-street2'), city: g('pf-city'), postcode: g('pf-postcode'), province: g('pf-province'), country: g('pf-country') === '__other' ? g('pf-country-o') : g('pf-country') };
-          if (ad.street || ad.street2 || ad.city || ad.postcode) p.address = ad; else delete p.address;
+          var gpsIn = document.getElementById('pf-gps'), gt = (g('pf-gps') || '').replace(/\s+/g, ' ').trim();
+          if (gt) {
+            var gp = Countries.parseGps(gt), gc = ad.country ? Countries.find(ad.country) : Countries.church(S.settings()), warn = '';
+            if (gp.error) {
+              err.textContent = T(gp.error === 'minutes' ? 'Please use decimal numbers, like -29.4833, 30.2333 – not degrees and minutes. In Google Maps, press and hold the spot and tap the numbers to copy them.' :
+                gp.error === 'range' ? 'Latitude (the first number) can only be between -90 and 90, and longitude (the second) between -180 and 180.' :
+                gp.error === 'swapped' ? 'The two numbers look the wrong way round: latitude (north or south) comes first, then longitude (east or west).' :
+                'Please type the latitude and longitude as two numbers, like -29.4833, 30.2333.'); err.hidden = false; return;
+            }
+            var chk = gc ? Countries.gpsCheck(gp.lat, gp.lng, gc.code) : null;
+            if (chk && chk.kind === 'flip') warn = T('That spot isn’t in {country}. Did you mean {fix}? South of the equator and west of Greenwich the number has a minus sign. Tap Save again to keep it as typed.', { country: gc.name, fix: Countries.gpsText(chk.lat, chk.lng) });
+            else if (chk) warn = T('That spot isn’t in {country}. Please check the numbers and their minus signs (south and west are negative). Tap Save again to keep it as typed.', { country: gc.name });
+            else if (gp.decimals < 3) warn = T('Those numbers only point to somewhere within several kilometres. For an exact spot, copy every digit from the map. Tap Save again to keep it as typed.');
+            if (warn && !(gpsIn && gpsIn.getAttribute('data-checked') === gt)) { if (gpsIn) gpsIn.setAttribute('data-checked', gt); err.textContent = warn; err.hidden = false; return; }
+            ad.lat = gp.lat; ad.lng = gp.lng;
+          }
+          if (ad.street || ad.street2 || ad.city || ad.postcode || ad.lat != null) p.address = ad; else delete p.address;
         }
         if (g('pf-psince') !== null) {
           var ps = g('pf-psince'), pu = g('pf-pupd');
-          if (ps && pu && pu < ps) { err.textContent = T('The partnership can’t be updated before the date they were accepted.'); err.hidden = false; return; }
+          if (ps && pu && pu < ps) { fail('pf-pupd', T('The partnership can’t be updated before the date they were accepted.')); return; }
           if (ps) p.partnerSince = ps; else delete p.partnerSince;
           if (pu) p.partnerUpdated = pu; else if (!/^\d{4}$/.test(p.partnerUpdated || '')) delete p.partnerUpdated;   // keep a year from Elvanto
         }
@@ -410,14 +507,14 @@
         if (g('pf-frole') !== null) p.familyRole = g('pf-frole');
         if (g('pf-marital') !== null) {
           if (p.familyRole === 'child') delete p.maritalStatus;
-          else if (!g('pf-marital') && !dead) { err.textContent = T('Please choose a marital status (or “Not known”).'); err.hidden = false; return; }
+          else if (!g('pf-marital') && !dead) { fail('pf-marital', T('Please choose a marital status (or “Not known”).')); return; }
           else if (!g('pf-marital')) delete p.maritalStatus;
           else p.maritalStatus = g('pf-marital');
         }
         if (g('pf-late') !== null) {
           var was = lateSpouse(S.get('people', p.id) || p), wasName = p.lateSpouseName || '';
           var lv = g('pf-late'), ln = g('pf-late-n') || '';
-          if (lv === '__out' && !ln) { err.textContent = T('Type the name of their late spouse, or choose “Nobody recorded”.'); err.hidden = false; return; }
+          if (lv === '__out' && !ln) { fail('pf-late-n', T('Type the name of their late spouse, or choose “Nobody recorded”.')); return; }
           if (lv && lv !== '__out') { p.lateSpouseId = lv; delete p.lateSpouseName; delete p.lateSpouseSet; }
           else { delete p.lateSpouseId; if (lv === '__out') p.lateSpouseName = ln; else delete p.lateSpouseName; if (lv || was || wasName || p.maritalStatus === 'Widowed') p.lateSpouseSet = true; }
         }
@@ -425,7 +522,7 @@
         var sbox = document.getElementById('pf-staff');
         if (sbox) {
           if (sbox.checked) {
-            if (!g('pf-scat') || !g('pf-sstart')) { err.textContent = T('For staff, choose their staff category and the date they started working at the church.'); err.hidden = false; return; }
+            if (!g('pf-scat') || !g('pf-sstart')) { fail(g('pf-scat') ? 'pf-sstart' : 'pf-scat', T('For staff, choose their staff category and the date they started working at the church.')); return; }
             var same = document.getElementById('pf-sw-same').checked, days = [];
             document.querySelectorAll('.pf-sw:checked').forEach(function (b) { days.push(b.value); });
             if (!same && !days.length) { err.textContent = T('Tick the days they work, or “Same as their category”.'); err.hidden = false; return; }
@@ -450,7 +547,7 @@
           if (fs) { var o = document.createElement('option'); o.value = f.id; o.textContent = H.familyName(f); fs.appendChild(o); fs.value = f.id; }
         }
         if (fam !== null) p.familyId = fam;
-        if (p.familyRole === 'child' && !p.familyId && !dead) { err.textContent = T('Children must be in a household, so the church knows who they live with.'); err.hidden = false; return; }
+        if (p.familyRole === 'child' && !p.familyId && !dead) { fail('pf-fam', T('Children must be in a household, so the church knows who they live with.')); return; }
         var care = window.CareUI ? CareUI.read() : null;
         if (care && care.error && !dead) { err.textContent = care.error; err.hidden = false; return; }
         // Spouse or partner chosen by hand (left as it was when the box is greyed out or not shown)
@@ -464,7 +561,7 @@
         if (changed) {
           var say = !id || editSession.id !== id || !editSession.audited;   // saving as you go: one line in the audit log, not one per pause
           S.put('people', p, say ? (id ? 'Updated details of ' : 'Added ') + p.firstName + ' ' + p.lastName + (p.badgeWanted && !id ? ' (name badge to print)' : '') : null);
-          if (id) editSession = { id: id, audited: true };
+          if (id) editSession = { id: id, audited: true, addr: editSession.id === id ? editSession.addr : '' };
         }
         if (spNew !== null && spNew !== spOld) linkSpouse(p, spOld, spNew);
         P.partnerAgrees(p, wasCat);   // becoming a Church Partner: Contact details agreed
@@ -475,6 +572,17 @@
         H.closeModal();
         if (!id) { H.go('people/p/' + p.id); setTimeout(function () { consentDialog(p); }, 50); } else H.render();
         H.toast(T(id ? 'Saved' : 'Added – now record their consent'));
+        if (id && P.canCouples() && !dead) spouseAddressOffer(S.get('people', id), editSession.addr);
+  }
+  /** Their home address was changed: offer the same one to their spouse (only if it is different there; nothing changes until Yes). */
+  function spouseAddressOffer(p, before) {
+    if (!p || !HS.hasAddress(p) || HS.addressKey(p.address) === before) return;
+    var sp = HS.spouseToOffer(p, S.list('people'), S.list('families')); if (!sp) return;
+    H.modal(H.dialogHead(T('Change {name}’s address too?', { name: H.name(sp) }), T('Married couples and partners normally share one home address.')) +
+      '<div class="dlg-body"><p><b>' + esc(H.name(p)) + ':</b> ' + esc(P.addrText(p)) + '</p><p><b>' + esc(H.name(sp)) + ':</b> ' + esc(P.addrText(sp)) + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('No, leave it') + '</button>' +
+      '<button class="btn" data-act="people:addrapart" data-a="' + p.id + '" data-b="' + sp.id + '">' + T('Keep both addresses') + '</button>' +
+      '<button class="btn primary" data-act="people:addrcopy" data-from="' + p.id + '" data-to="' + sp.id + '">' + esc(T('Yes, change {name}’s address', { name: H.name(sp) })) + '</button></div>', T('Same address for both?'));
   }
   Object.assign(P.actions, {
     saveconsent: function (el) {
@@ -519,6 +627,7 @@
         p.active = false; p.category = 'Deceased'; p.deceasedAt = d; p.appRole = 'none';
         p.keyDates = (p.keyDates || []).filter(function (k) { return k.label !== 'Died' && k.label !== 'Funeral'; }).concat([{ label: 'Died', date: d }]).concat(fun ? [{ label: 'Funeral', date: fun }] : []);
         S.put('people', p, 'Recorded the death of ' + name);
+        S.reviewsUnname(p.id);   // their library reviews stay, as "A former member" (once the record above is saved)
         document.querySelectorAll('.dd-sp:checked').forEach(function (b) {
           var s = JSON.parse(JSON.stringify(S.get('people', b.value))); s.maritalStatus = 'Widowed'; s.lateSpouseId = p.id; S.put('people', s, 'Marital status changed to Widowed: ' + H.name(s));
         });
@@ -537,8 +646,9 @@
       },
     archive: function (el) {
         if (!H.confirmBtn(el, T('Click again: mark as left'))) return;
+        S.dropTeamLeader(el.dataset.id);   // they lead no serving team any more
         var p = S.get('people', el.dataset.id); p.active = false; p.category = 'Former member'; p.archivedAt = H.today();
-        S.put('people', p, 'Marked as left: ' + H.name(p)); H.closeModal(); H.go('people'); H.toast(T('{name} marked as left. Delete them later under Privacy → Retention.', { name: H.name(p) }));
+        S.put('people', p, 'Marked as left: ' + H.name(p)); S.reviewsUnname(p.id); H.closeModal(); H.go('people'); H.toast(T('{name} marked as left. Delete them later under Privacy → Retention.', { name: H.name(p) }));
       }
   });
 

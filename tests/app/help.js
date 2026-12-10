@@ -16,10 +16,11 @@ module.exports = async function (ctx) {
   check(await s.page.isVisible('#help-q') && (await s.page.$$('.help-chip')).length === 3, 'Help has a box for a question, with three questions to tap');
   check(!/sent to Google’s Gemini AI/.test(await s.text()), 'AI not switched on: nothing about Gemini');
   let t = await tiles(s);
-  check(t.includes('Me') && t.includes('Library') && t.includes('Getting started') && !t.includes('Leave'), 'a member sees the topics that have something for members, not Leave: ' + t.join(', '));
+  check(t.includes('Me') && t.includes('Library') && t.includes('Finding your way around') && !t.includes('Leave'), 'a member sees the topics that have something for members, not Leave: ' + t.join(', '));
   await ask(s, 'how do I change my phone number');
   check(/How do I change my phone number/.test(await s.page.textContent('.help-answer')) && await s.page.$eval('.help-answer details.help-q', d => d.open), 'without AI the matching help page is shown, open');
   check(/Change my details/.test(await s.page.textContent('.help-answer .help-a')) && !!(await s.page.$('.help-answer .help-a .ui-name')), '… with the button names shown as little buttons');
+  check(await s.page.$$eval('.help-answer .help-a a.ui-name', e => e.some(x => /#\/me$/.test(x.getAttribute('href')))) && !(await s.page.$('.help-answer .help-a span.ui-name:text-is("Me → My details")')) && !!(await s.page.$('.help-answer .help-a span.ui-name:text-is("Change my details")')), '… and a name that starts at a page of the app (Me → My details) is a link that opens it, while a button inside a page stays plain (Change my details) is a link that opens that page');
   await ask(s, 'how do I tell the church I am away on holiday');
   const names = await s.page.$$eval('.help-answer .help-a .ui-name', e => e.map(x => x.textContent));
   check(names.includes('Remove away dates') && !/\*\*/.test(await s.page.textContent('.help-answer')), 'a button name that runs over two lines in the help page is still shown as one button, with no ** left over: ' + names.join(' | '));
@@ -37,12 +38,12 @@ module.exports = async function (ctx) {
   // each answer ends with a button that does what it says: the screen its page is about (only if this person may open it)
   await s.go('help/me'); await s.page.waitForSelector('.help-list details.help-q');
   check(await s.page.$eval('.help-list details.help-q .help-from a.help-go', a => a.getAttribute('href') === '#/me' && /^Do this now/.test(a.textContent)), 'an answer ends with a small "Do this now" link, not the name of its topic');
-  check((await s.page.$$('.help-list details.help-q a.ui-go')).length >= 1, 'a screen named in an answer (Me, Library…) can be tapped to go there');
+  check((await s.page.$$('.help-list details.help-q a.ui-name')).length >= 1, 'a screen named in an answer (Me, Library…) can be tapped to go there');
   await s.page.$eval('.help-list details.help-q', d => { d.open = true; }); await s.page.click('.help-list details.help-q >> nth=0 >> .help-go');
   await s.page.waitForFunction(() => location.hash === '#/me');
   check(await s.page.isVisible('h1'), 'tapping it opens that screen');
   // Show me: opens the screen and points at each button the answer names, one after another
-  await s.go('help/me'); await s.page.waitForSelector('.help-list details.help-q');
+  await s.go('help/me'); await s.page.waitForSelector('.help-list details.help-q'); await s.page.waitForTimeout(600);   // let the page finish drawing, or it closes the answer again
   await s.page.$eval('.help-list details.help-q', d => { d.open = true; });
   await s.page.click('.help-list details.help-q >> nth=0 >> .help-show');
   await s.page.waitForSelector('.tour-card', { timeout: 4000 });

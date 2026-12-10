@@ -2,8 +2,9 @@
 
 **Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone it is the first tab
 for members. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
-**Serving** is the one place for everything about your own serving: your turns to answer, each position you serve in with
-its services (8am, 10am, 5pm), your days away and who you serve with.
+A turn waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
+your turns, each position you serve in with its services (8am, 10am, 5pm), your days away and who you serve with. To find
+somewhere new to help, open **Serve** (see [serve.md](serve.md)).
 
 ## How do I change my phone number, email or address?
 For: Everyone
@@ -34,36 +35,41 @@ notices, prayer needs, missionary updates). Withdrawing takes effect straight aw
 For: Everyone
 Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unavailable.
 
-Open **Me → Days away** and tap **Add days away**. Choose the days (one or more stretches) and, if you like, a reason
-(**Only the roster team sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
+Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
+(**Only the church office sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
 dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **Can't make it** for that turn.
+You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
 
 ## Where do I see when I'm serving?
 For: Everyone
-Also asked: When am I on duty? My roster. What's my next turn?
+Also asked: When am I on duty? My roster. What's my next turn? Accept a turn. Reply to the roster. Yes to the whole month.
 
-Open **Me → Serving**. **Coming up** lists your turns on the roster (you also get a message in **Messages** each time
-you're put on it). Reply to each with **Accept** or **Can't make it**,
-so the roster coordinator knows. **Where I serve** shows your teams and positions. If you're not on the roster soon, it
-says **You're not on the roster in the coming weeks.**
+Open **Me**. If a turn is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
+If more turns are waiting in the same month, **Yes to all in** that month answers them together. Below it, **Coming up** shows
+your next turns; **All my serving** (or **Me → Serving**) shows them all, with **Where I serve**. You also get a message in
+**Messages** when you're put on the roster. If you are learning a role, your turn says who you are learning with.
 
 ## I can't make a turn I accepted. What do I do?
 For: Everyone
-Also asked: Swap my turn. Cancel my duty. I'm sick on Sunday. Ask someone to take my place.
+Also asked: Swap my turn. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
-On **Me → Serving**, find the turn and tap **Can't make it**. Church & Trellis asks: *Would you like to ask someone to take your
-place? They're on the same team and free that day.* Either choose **No – just let the roster team know**, or choose a name
-(**Ask {name}**) and tap **Send**. The roster team is told either way, and sees who you asked. The person you asked gets a message
-and answers with one tap: if they say **Yes, I'll do it**, the turn is theirs and you're told; if they say **Sorry, I can't**, you're
-told and can tap **Ask someone else** (or **Ask someone to take my place** if you first said no). Only people who use Church &
-Trellis, on your team and free that day, are offered.
+Tap **I can't make it** on the turn (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
+and add the day: Church & Trellis lists the turn with **Can't make it**. What happens next depends on your team's setting, **When someone can't make it**.
+If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People on
+your team who are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
+team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your team leader and the church office are
+told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the turn is theirs and
+you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, on your
+team and free that day, are offered.
+
+**What you see under your turn while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the turn is yours again and nobody else is asked. Only you and the roster team can do this.
 
 ## Someone asked me to take their place. How do I answer?
 For: Everyone
-Also asked: Cover for someone. Swap a turn. Can you take my place? Yes, I'll do it.
+Also asked: Cover for someone. Swap a turn. Can you take my place? Yes, I'll do it. Can you take their place?
 
-You get a message, **Can you take my place?**, and a card on **Me → Serving** saying who asks and which service and position. Tap
+You get a message, **Can you take my place?** (or, when your team asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
 **Yes, I'll do it** – the turn becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and
 they can ask someone else. The roster team is told when you say yes.
 
@@ -86,21 +92,20 @@ Administrator can change this under **Settings → Church Services**).
 
 ## How do I offer to help in a new area?
 For: Everyone
-Also asked: I'd like to join the welcome team. How do I volunteer? Join a team.
+Also asked: I'd like to join the welcome team. How do I volunteer? Join a team. Help with tea.
 
-On **Me → Serving**, under where you'd like to help, choose the position and tap **Offer to help** (**I'd like to help**).
-Say how often you could serve (**Whenever necessary (could be every week)**, **Once a month**, **Once a quarter (every 3 months or
-so)** or **Only now and then in emergencies**), which services, and anything
-the roster coordinator should know, then **Send to the roster coordinator**. It shows **Waiting for the roster
-coordinator** until they answer; you can **Withdraw** it. If they reply **Not now**, you'll see their reply under the
-position until you tap OK.
+Open **Serve** in the menu (or **See where you could help** on **Me**). Find the role and tap **Offer to join** or **Ask to join**.
+Two questions are already filled in – how often, and which service – change them if you like, and confirm. With **Offer to join**
+you are on the team at once. With **Ask to join**, the team's leader or the roster coordinator answers first. If the answer is
+**Not now**, you get a message and a note at the top of **Me** with their reply; tap **OK** to put it away. See [serve.md](serve.md).
 
 ## How do I serve more or less often, or stop serving somewhere?
 For: Everyone
 Also asked: I'm too busy, can I serve less? Leave a team. Change services. Serve once a quarter. Take a break for now.
 
-On **Me → Serving**, find the position and tap **Change how you serve**. Choose a new frequency (including **Once a
-quarter**) or services, **I'd like a break for now** (you stay on the team), or **I'd like to stop serving here**, add a note (e.g. *busy with exams until June*), and send it to the roster coordinator.
+On **Me → Serving**, find the position under **Where I serve** and tap **Change**. Choose how often (**Weekly**, **Every 2 weeks**,
+**Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay on the team), or
+**I'd like to stop serving here**. Add a note (e.g. *busy with exams until June*) and send it to the roster coordinator.
 
 ## Can I serve with my family or friends?
 For: Everyone

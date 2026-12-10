@@ -137,8 +137,11 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="archive:asks"]');
   check(await s.page.evaluate(() => Store.pref('archiveAsk')) === 'on', 'the summary can be switched back on under More');
   await click(s, '.ar-crumbs [data-folder=""]');
+  const partner = await s.page.evaluate(() => { const p = Store.find('people', x => !x.staff && x.category === 'Church Partner' && x.active !== false)[0]; p.staff = { category: 'Staff' }; return p.id; });
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');
   await select(s, '#ar-cat', 'contracts');
+  check(await s.page.locator('#ar-about option[value="' + partner + '"]').count() === 1, 'a Church Partner with staff details is listed among the staff');
+  await s.page.evaluate(id => { delete Store.get('people', id).staff; }, partner);
   check((await s.page.inputValue('#ar-access')) === 'private' && await s.page.isHidden('#ar-body-wrap') && !(await s.page.isHidden('#ar-about-wrap')), 'a staff contract starts private, and asks which staff member it is about');
   await fill(s, '#ar-title', 'Contract of employment'); await select(s, '#ar-about', 'p06'); await s.page.setInputFiles('#ar-file', PNG); await save(s); await s.settle();
   await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');
@@ -162,6 +165,17 @@ module.exports = async function (ctx) {
     'Google Docs opens in an inline preview with an accessible loading state, sharing guidance and a link to the original');
   await click(s, '#modal [data-act="hub:close"]'); await s.page.waitForFunction(() => !document.querySelector('#modal .overlay'));
   await s.close();
+  // A Council member may delete only what they may change: never a record shown on the membership form
+  const minutesKey = find(docs, 'archive', d => d.cat === 'minutes');
+  const openSeed = JSON.parse(JSON.stringify(docs)); Object.assign(openSeed['archive/' + statementId], { access: 'all', bodyId: '', shownTo: '' });
+  s = await session('tim.jacobs@example.com', openSeed); await s.page.waitForSelector('main h1');
+  const arDel = await s.page.evaluate(async ([a, b]) => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'deleted', e => e.code);
+    const out = [await r(fs.doc('archive/' + a).delete()), await r(fs.doc(b).delete())];
+    window.__fake.denied.length = 0; return out.join();
+  }, [statementId, minutesKey]);
+  check(arDel === 'permission-denied,deleted', 'a Council member can’t delete a record shown on the membership form (but may delete Council records they manage)');
+  await finish(s);
   s = await session('jason.naidoo@example.com', docs); await s.go('people/apply');
   check((await s.text()).includes('Statement of Faith') && await s.page.isVisible('[data-act="people:appdoc"]') &&
     await s.page.getAttribute('#ap-read a', 'href') === 'https://docs.google.com/document/d/AbC123/edit?usp=sharing',
@@ -231,36 +245,46 @@ module.exports = async function (ctx) {
 
   console.log('Library (Administrator):');
   await s.go('library/all'); await click(s, '[data-act="library:add"]'); await s.page.waitForSelector('#lib-title');
-  await fill(s, '#lib-title', 'Knowing God'); await fill(s, '#lib-author', 'J. I. Packer'); await fill(s, '#lib-cat', 'Theology'); await select(s, '#lib-how', 'Donated'); await fill(s, '#lib-from', 'The Jacobs family');
+  await fill(s, '#lib-title', 'Knowing God'); await fill(s, '#lib-author', 'J. I. Packer'); await fill(s, '#lib-cat', 'Theology'); await fill(s, '#lib-subcat', 'Doctrine of God'); await select(s, '#lib-how', 'Donated'); await fill(s, '#lib-from', 'The Jacobs family');
+  // With Donated chosen the form has a note under From and is taller than the window: bring Save into view, as a person scrolling would
+  await s.page.evaluate(() => document.querySelector('[data-act="library:save"]').scrollIntoView({ block: 'center' })); await s.page.waitForTimeout(400);
   await click(s, '[data-act="library:save"]'); await s.settle();
   docs = await s.docsNow(); key = find(docs, 'books', d => d.title === 'Knowing God'); const bk = key ? key.split('/')[1] : '';
   check(!!key && docs[key].author === 'J. I. Packer' && docs[key].how === 'Donated' && docs[key].from === 'The Jacobs family' && docs[key].copies === 1 && docs[key].out === 0 && !!docs[key].acquired, 'a book is added, with how and when it was acquired');
-  check((await s.page.$$eval('#lib-controls [data-act="library:tab"]', bs => bs.map(b => b.dataset.tab).join(','))) === 'all,available,onLoan,overdue,damaged,repairing,withdrawn,lost,removed', 'librarians see every status tab: available, on loan, overdue, damaged, being repaired, withdrawn, lost and removed');
+  check((await s.page.$$eval('#lib-controls [data-act="library:tab"]', bs => bs.map(b => b.dataset.tab).join(','))) !== '' && await s.page.$$eval('#lib-controls .lib-n', ns => ns.slice(1).every(n => n.textContent !== '0')), 'librarians see only the status tabs that have something in them');
   await click(s, '[data-act="library:lend"][data-id="' + bk + '"]'); await fill(s, '.cg-q[data-for="lib-lend"]', 'tim jac'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow(); const loan = find(docs, 'loans', d => d.bookId === bk); t = await s.text();
   check(!!loan && docs[loan].personId === 'p14' && docs[loan].name === 'Tim Jacobs' && docs[loan].back === '' && docs[loan].due > docs[loan].out && docs[key].out === 1, 'it is lent to someone, due back in three weeks');
+  check(((docs['libraryStats/borrows'] || {}).n || {})[bk] === 1, 'lending counts one more time borrowed');
   check(await s.page.$$eval('.lib-book[data-title="Knowing God"]', rows => rows.length) === 1 && /Tim Jacobs/.test(await s.page.textContent('.lib-book[data-title="Knowing God"] .lib-loan')) && await s.page.isDisabled('[data-act="library:lend"][data-id="' + bk + '"]'), 'the librarian sees who has it on the item’s own row (listed once, not twice); the only copy can’t be lent again');
-  check(await s.page.$eval('#lib-filter-borrower', el => el.value === '' && el.placeholder === 'All Borrowers') &&
-    !!(await s.page.$('#lib-borrowers option[value="Tim Jacobs"]')), 'the borrower filter defaults to All Borrowers and suggests names with books checked out');
-  await fill(s, '#lib-filter-borrower', 'JAC');
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan') && await s.page.isVisible('[data-act="library:filtersclear"]'),
-    'typing part of a surname, in any case, keeps that borrower’s checkout visible and offers a clear button');
-  await fill(s, '#lib-filter-borrower', 'TIM');
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'a partial first-name search also finds the checked-out book');
-  await fill(s, '#lib-filter-borrower', 'not a borrower');
-  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'),
-    'a borrower search with no match hides checked-out books and updates the count');
-  check(!!(await s.page.$('#lib-filter-borrowed')) && (await s.page.$$('[data-act="library:sort"]')).length === 6,
-    'librarians can filter by date borrowed and sort by borrower or date borrowed as well as catalogue details');
+  check(await s.page.$eval('#lib-filter-borrower', el => el.value === '' && el.options[0].text === 'All Borrowers' && [...el.options].some(o => o.value === 'Tim Jacobs')),
+    'the borrower filter defaults to All Borrowers and offers names with books checked out');
+  await select(s, '#lib-filter-borrower', 'Tim Jacobs');
+  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan') && await s.page.isVisible('[data-act="library:filtersclear"]') &&
+    await s.page.$eval('#lib-filter-borrower', el => el.options.length > 1), 'choosing a borrower keeps their checkout visible, with the list still there to choose from');
+  check(!!(await s.page.$('#lib-filter-since')) && !!(await s.page.$('#lib-filter-before')) && (await s.page.$$('[data-act="library:sort"]')).length === 9,
+    'librarians can filter by a range of dates borrowed and sort by borrower or date borrowed as well as catalogue details');
   await click(s, '[data-act="library:filtersclear"]');
-  await fill(s, '#lib-filter-borrowed', docs[loan].out);
-  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'the borrowed date filters the checkout and its item');
-  await fill(s, '#lib-filter-borrowed', '2020-01-01');
-  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]'),
-    'a borrowed date with no match hides those records');
+  await fill(s, '#lib-filter-since', docs[loan].out);
+  check(await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Borrowed since includes that day');
+  await fill(s, '#lib-filter-before', docs[loan].out);
+  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]') && (await s.page.textContent('#lib-count')).includes('0'), 'Borrowed before leaves that day out');
+  await fill(s, '#lib-filter-since', '2020-03-01');
+  await s.page.fill('#lib-filter-before-text', '1 Feb 2020'); await s.page.press('#lib-filter-before-text', 'Tab');
+  check(await s.page.$eval('#lib-filter-before-text', el => /later date than Borrowed since/.test(el.validationMessage)) &&
+    await s.page.$eval('#lib-filter-before', el => el.value === '' && el.min === '2020-03-02'), 'Borrowed before can’t be earlier than Borrowed since, and says why');
   await click(s, '[data-act="library:filtersclear"]');
-  check(await s.page.$eval('#lib-filter-borrower', el => el.value) === 'All Borrowers' &&
-    await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'clearing the borrower filter restores all checked-out books');
+  await fill(s, '#lib-filter-since', '2020-01-01');
+  await fill(s, '#lib-filter-before', '2020-02-01');
+  check(await s.page.isHidden('.lib-book[data-title="Knowing God"]'), 'a range with no loans in it hides those records');
+  await click(s, '[data-act="library:filtersclear"]');
+  check(await s.page.$eval('#lib-filter-borrower', el => el.value) === '' &&
+    await s.page.isVisible('.lib-book[data-title="Knowing God"] .lib-loan'), 'Clear all restores all checked-out books');
+  await click(s, '[data-act="library:timeline"]'); await s.page.waitForSelector('.lib-month');
+  await click(s, '.lib-month[data-k="' + docs[loan].out.slice(0, 7) + '"]');
+  check(await s.page.$$eval('.lib-month', m => m.length) === 12 && /Knowing God[\s\S]*Still out[\s\S]*Tim Jacobs/.test(await s.page.textContent('#lib-month-list')),
+    'Borrowing over time shows 12 months; tapping one lists what is still out, and who has it');
+  await click(s, '[data-act="hub:close"]');
   check(await s.page.isDisabled('[data-act="library:repair"][data-id="' + bk + '"]'), 'a borrowed item cannot be marked for repair');
   await click(s, '[data-act="library:libs"]'); await fill(s, '.cg-q[data-for="lib-libs"]', 'megan'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
   docs = await s.docsNow();
@@ -332,8 +356,8 @@ module.exports = async function (ctx) {
   check(docs[loan].lost === true && !!docs[loan].back && !!docs[loan].mobile && docs[key].removed && docs[key].why === 'Lost' && !/Knowing God\s*(Available|On loan)/.test(await s.text()), 'the only copy marked lost: kept on the loan with the mobile number, and the item leaves the shelf');
   await click(s, '[data-act="library:tab"][data-tab="lost"]');
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab shows lost items');
-  await fill(s, '#lib-filter-borrower', 'tim');
-  await fill(s, '#lib-filter-borrowed', docs[loan].out);
+  await select(s, '#lib-filter-borrower', 'Tim Jacobs');
+  await fill(s, '#lib-filter-since', docs[loan].out);
   check(await s.page.isVisible('.lib-book[data-status="lost"]'), 'the Lost tab filters by the borrower and original date borrowed');
   await click(s, '[data-act="library:filtersclear"]');
   await click(s, '[data-act="library:putback"][data-id="' + bk + '"]'); await s.settle(); docs = await s.docsNow();
@@ -413,8 +437,11 @@ module.exports = async function (ctx) {
   await click(s, '[data-act="library:purgeconfirm"]'); await s.settle(); docs = await s.docsNow();
   check(!docs[dvd] && !docs['loans/purge-admin-linked-history'], 'purging a removed book also removes its linked returned loan');
   const live = JSON.parse(JSON.stringify(docs));
-  live['books/checkout-approve'] = { kind: 'Book', title: 'Checkout approval test', author: 'A Writer', copies: 1, out: 0 };
-  live['books/checkout-reject'] = { kind: 'Book', title: 'Checkout rejection test', author: 'A Writer', copies: 1, out: 0 };
+  // Two items added as a librarian's app adds them: the book, and its entry on the catalogue's page (the Administrator's Library is on pages by now)
+  const addBook = (id, b) => { live['books/' + id] = Object.assign({ out: 0 }, b); const pg = live['libraryCatalogue/p0001']; if (pg) pg.b[id] = Object.assign({}, b); };
+  check(!!live['libraryCatalogue/p0001'] && !!live['libraryStats/out'], 'the Administrator’s first visit put the catalogue on pages, with what is on loan beside it');
+  addBook('checkout-approve', { kind: 'Book', title: 'Checkout approval test', author: 'A Writer', copies: 1 });
+  addBook('checkout-reject', { kind: 'Book', title: 'Checkout rejection test', author: 'A Writer', copies: 1 });
   await finish(s);
 
   console.log('Library cover lookup (Administrator):');
@@ -441,6 +468,9 @@ module.exports = async function (ctx) {
   await click(covers, '#modal [data-act="library:save"]'); await covers.settle(); docs = await covers.docsNow();
   const dropped = find(docs, 'books', d => d.title === 'Dropped cover test');
   check(!!dropped && /^data:image\/jpeg;base64,/.test(docs['covers/' + dropped.split('/')[1]].data), 'a dropped PNG cover is resized and stored with the new catalogue item');
+  await click(covers, '[data-act="library:tab"][data-tab="duplicates"]');
+  check(await covers.page.evaluate(() => { const rows = [...document.querySelectorAll('.lib-book')].filter(r => !r.hidden); return rows.length >= 2 && rows.every(r => r.dataset.dup === 'true'); }), 'the Duplicates tab shows only the items that may be duplicates');
+  await click(covers, '[data-act="library:tab"][data-tab="all"]');
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   check((await covers.page.textContent('#modal')).includes('The Alpha-Cover!') && (await covers.page.textContent('#modal')).includes('Alpha Cover'),
     'Suggested Duplicates groups titles that differ by an article, punctuation and whitespace');
@@ -453,9 +483,25 @@ module.exports = async function (ctx) {
   await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
   await click(covers, '#modal [data-act="library:duplicateignore"][data-key="cv-b::cv-f"]'); await covers.settle();
   docs = await covers.docsNow();
-  check(!!docs['libraryDuplicateIgnores/cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
+  check(!!docs['libraryDuplicateIgnores/same:cv-a::cv-e'] && !!docs['libraryDuplicateIgnores/cv-b::cv-f'] &&
     (await covers.page.textContent('#modal')).includes('No possible duplicates were found.'),
     'a librarian can dismiss a false-positive pair so it no longer returns');
+  await click(covers, '#modal [data-act="hub:close"]');
+  await covers.page.evaluate(() => {
+    Store.put('books', { id: 'mg-a', kind: 'Book', title: 'Merge Me', author: 'Q Author', copies: 1, out: 0, acquired: '2020-01-01' }, 'test');
+    Store.put('books', { id: 'mg-b', kind: 'Book', title: 'Merge Me', author: 'Q Author', cat: 'History', subcat: 'Church', isbn: '9780000000999', shelf: 'H2', copies: 2, out: 0, acquired: '2021-01-01' }, 'test');
+  }); await covers.settle();
+  await click(covers, '[data-act="library:duplicates"]'); await covers.page.waitForSelector('#modal .lib-duplicate-pair');
+  const mergeTip = await covers.page.$eval('#modal [data-act="library:duplicatesame"]', b => (b.closest('.lib-btn-tip') || b.parentElement).outerHTML);
+  check(/same book|one item/i.test(mergeTip), 'the Same book button explains what it does');
+  await click(covers, '#modal [data-act="library:duplicatesame"]'); await covers.page.waitForSelector('#modal [data-act="library:duplicatemerge"]');
+  check(/Keeps “Merge Me”/.test(await covers.page.textContent('#modal')) && /3 copies in all/.test(await covers.page.textContent('#modal')),
+    'Same book shows which item is kept and the copies added together before anything changes');
+  await click(covers, '#modal [data-act="library:duplicatemerge"]'); await covers.settle(); docs = await covers.docsNow();
+  check(docs['books/mg-b'].copies === 3 && docs['books/mg-b'].shelf === 'H2' && docs['books/mg-a'].mergedInto === 'mg-b' && docs['books/mg-a'].removed !== undefined && !(docs['books/mg-a'].copies > 0 && !docs['books/mg-a'].removed),
+    'Same book combines the two items: the one with more details is kept, copies added, the other taken out but kept');
+  check(await covers.page.evaluate(() => /Librarian tools/.test(document.body.textContent) && !!document.querySelector('[data-act="library:duplicates"]')),
+    'the librarian tools have their own button, with Find duplicates in it');
   await click(covers, '#modal [data-act="hub:close"]');
   await covers.page.route('https://www.googleapis.com/books/v1/volumes**', route => {
     const q = new URL(route.request().url()).searchParams.get('q') || '';
@@ -566,14 +612,18 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('.lib-section [data-section="library"].on')) && !(await s.page.$('#lib-mine')) && (await s.page.url()).endsWith('#/library/all'), 'the Library tab opens the catalogue');
   await s.go('library/borrowed'); t = await s.text();
   check(/Items I have borrowed \(1\)[\s\S]*Library[\s\S]*Knowing God[\s\S]*Due/.test(t) && !!(await s.page.$('.lib-section [data-section="borrowed"].on')), '“Items I have borrowed” is a tab of its own, first, with the due date');
+  check(await s.page.isVisible('#lib-mine .lib-mine-item .lib-cover') && await s.page.isVisible('#lib-mine .lib-mine-item b'), 'each borrowed item is shown with its cover (or the book icon) beside its title');
   await s.go('library/all'); t = await s.text();
   check(!(await s.page.$('#lib-mine')) && !(await s.page.$('[data-act="library:add"]')) && !(await s.page.$('#lib-out')) && /Knowing God\s*On loan/.test(t), 'the Library tab shows the catalogue – not the borrowed items or the librarian’s tools');
   check(!(await s.page.$('#lib-covers-selected')) && !(await s.page.$('[data-act="library:coversall"]')) && !(await s.page.$('[data-lib-select]')), 'regular members cannot run book cover searches or save covers');
   check(!(await s.page.$('[data-act="library:purge"]')), 'a regular member has no Purge controls');
-  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 4, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
-  await select(s, '#lib-filter-kind', 'Book'); await fill(s, '#lib-filter-title', 'Knowing God'); await fill(s, '#lib-filter-author', 'J. I. Packer'); await fill(s, '#lib-filter-cat', 'Theology');
+  check(!!(await s.page.$('#lib-filter-kind')) && !!(await s.page.$('#lib-filter-title')) && !!(await s.page.$('#lib-filter-author')) && !!(await s.page.$('#lib-filter-cat')) && !(await s.page.$('#lib-filter-borrower')) && (await s.page.$$('[data-act="library:sort"]')).length === 7, 'everyone can filter and sort the catalogue while the borrower filter stays hidden');
+  await select(s, '#lib-filter-kind', 'Book'); await select(s, '#lib-filter-title', 'Knowing God'); await select(s, '#lib-filter-author', 'J. I. Packer'); await select(s, '#lib-filter-cat', 'Theology'); await select(s, '#lib-filter-subcat', 'Doctrine of God');
   check(await s.page.isVisible('.lib-book[data-title="Knowing God"]') && await s.page.$$eval('.lib-book:not([hidden])', rows => rows.length) === 1, 'the catalogue filters on all four fields together');
-  await select(s, '#lib-filter-kind', ''); await fill(s, '#lib-filter-title', ''); await fill(s, '#lib-filter-author', ''); await fill(s, '#lib-filter-cat', '');
+  check(await s.page.$$eval('#lib-filter-title option', o => o.every(x => !x.value || x.value === 'Knowing God')), 'each filter offers only what the other filters leave');
+  await click(s, '.lib-x[data-k="author"]');
+  check((await s.page.inputValue('#lib-filter-author')) === '' && (await s.page.inputValue('#lib-filter-title')) === 'Knowing God', 'the cross clears that filter only');
+  await select(s, '#lib-filter-kind', ''); await select(s, '#lib-filter-title', ''); await select(s, '#lib-filter-author', ''); await select(s, '#lib-filter-cat', ''); await select(s, '#lib-filter-subcat', '');
   await click(s, '[data-act="library:sort"][data-k="author"]');
   check(await s.page.$$eval('#lib-books .lib-book', rows => {
     const authors = rows.map(row => row.dataset.author || '');
@@ -585,18 +635,22 @@ module.exports = async function (ctx) {
     body: JSON.stringify({ items: [{ volumeInfo: { title: 'Knowing God', authors: ['J. I. Packer'], publisher: 'Test Publisher',
       publishedDate: '1973', description: 'A book information preview.' } }] })
   }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
+  await s.page.waitForSelector('#modal .dlg-body');
+  check((await s.page.textContent('#modal')).includes('J. I. Packer') && (await s.page.textContent('#modal')).includes('Doctrine of God'), 'tapping a title shows the item’s details');
+  await click(s, '#modal [data-act="hub:close"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Test Publisher'));
-  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'View / Info shows Google Books details with exact-title search fallbacks');
+  check(!!(await s.page.$('#modal a[href*="books.google.com/books?q="]')) && !!(await s.page.$('#modal a[href*="google.com/search?q="]')), 'tapping a title shows Google Books details with exact-title search fallbacks');
   await click(s, '#modal [data-act="hub:close"]');
   // Google Books busy (its shared quota used up): the details come from Open Library instead
   await s.page.unroute('https://www.googleapis.com/books/v1/volumes**');
   await s.page.route('https://www.googleapis.com/books/v1/volumes**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Daily Limit Exceeded', errors: [{ reason: 'dailyLimitExceeded' }] } }) }));
   await s.page.route('https://openlibrary.org/search.json**', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
     body: JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'Knowing God', author_name: ['J. I. Packer'], publisher: ['Open Publisher'], first_publish_year: 1973 }] }) }));
-  await click(s, '[data-act="library:bookinfo"][data-id="' + bk + '"]');
+  await click(s, '.lib-title[data-id="' + bk + '"]');
   await s.page.waitForFunction(() => document.querySelector('#lib-info-results h3') && document.querySelector('#lib-info-results').textContent.includes('Open Publisher'));
-  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, View / Info shows the details from Open Library');
+  check(!!(await s.page.$('#modal a[href="https://openlibrary.org/works/OL1W"]')), 'when Google Books is busy, tapping a title shows the details from Open Library');
   await click(s, '#modal [data-act="hub:close"]');
   await click(s, '[data-act="library:policyread"]'); await s.page.waitForSelector('#modal article.lib-doc');
   check((await s.page.textContent('#modal')).includes('Items are lent for three weeks.'), 'the compact policy action opens the complete policy');
@@ -623,6 +677,14 @@ module.exports = async function (ctx) {
   check(competingResult === 'unavailable' && docs['books/checkout-approve'].out === 1 &&
     Object.keys(docs).filter(k => /^loans\//.test(k) && docs[k].bookId === 'checkout-approve').length === 1,
     'a second member cannot claim the last copy while the first request awaits verification');
+  const hugeNote = await competing.page.evaluate(async () => {
+    try {
+      await Store.requestLibraryLoan('checkout-reject', { bookId: 'checkout-reject', title: 'x', personId: 'p15', name: 'Clare Jacobs', mobile: Store.get('people', 'p15').mobile,
+        visitor: false, out: Hub.today(), due: '2026-12-01', back: '', note: 'x'.repeat(5000) });
+      return 'claimed';
+    } catch (e) { window.__fake.denied.length = 0; return 'refused'; }
+  });
+  check(hugeNote === 'refused', 'a request’s note is of a sensible size');
   await competing.close();
   const approveReview = await session('megan.smith@example.com', docs);
   await approveReview.go('home');
@@ -632,6 +694,7 @@ module.exports = async function (ctx) {
   await click(approveReview, '#lib-pending [data-act="library:verify"][data-id="' + approvalPath.split('/')[1] + '"]'); await approveReview.settle();
   docs = await approveReview.docsNow();
   check(docs[approvalPath].status === 'approved' && docs['books/checkout-approve'].out === 1, 'librarian approval converts the pending claim to an active loan');
+  check(((docs['libraryStats/borrows'] || {}).n || {})['checkout-approve'] === 1, '…and counts it once as borrowed (Most borrowed)');
   await approveReview.close();
   await click(s, '[data-act="library:request"][data-id="checkout-reject"]');
   await s.page.waitForSelector('#modal [data-act="library:requestsubmit"]');
@@ -644,6 +707,7 @@ module.exports = async function (ctx) {
   docs = await rejectReview.docsNow();
   check(docs[rejectionPath].status === 'rejected' && docs['books/checkout-reject'].out === 0,
     'librarian rejection cancels the request and releases the reserved copy');
+  check(!((docs['libraryStats/borrows'] || {}).n || {})['checkout-reject'], '…and a request turned down is never counted as borrowed');
   await rejectReview.close();
   await finish(s);
   console.log('The staff member a contract is about:');
@@ -652,7 +716,7 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('[data-act="archive:preview"]')) && await deniedPreview(s, ar) && await deniedArchive(s, ar),
   'a standard member cannot preview, query, or download archive contents directly');
   await s.go('library/all');
-  check(!(await s.page.$('#lib-filter-borrower')) && !(await s.page.$('#lib-filter-borrowed')) && !(await s.page.$('#lib-borrowers')),
+  check(!(await s.page.$('#lib-filter-borrower')) && !(await s.page.$('#lib-filter-since')) && !(await s.page.$('#lib-filter-before')),
     'a regular member does not see borrower or borrowed-date filters or borrower suggestions');
   await s.go('leaders'); t = await s.text();
   check(!t.includes('Church Council') && t.includes('No leadership groups yet.'), 'a members-only leadership group is hidden from everyone else');
@@ -664,7 +728,7 @@ module.exports = async function (ctx) {
     'a librarian cannot query, preview, or download archive contents directly');
   await s.go('library/all'); await s.page.waitForTimeout(400); t = await s.text();
   check(/On loan[\s\S]*Knowing God[\s\S]*Tim Jacobs/.test(t) && !!(await s.page.$('[data-act="library:add"]')) && !(await s.page.$('[data-act="library:libs"]')), 'as a librarian sees who has which book and can add books (but not name librarians)');
-  check(!!(await s.page.$('#lib-filter-borrower')) && !!(await s.page.$('#lib-filter-borrowed')),
+  check(!!(await s.page.$('#lib-filter-borrower')) && !!(await s.page.$('#lib-filter-since')),
     'a librarian can search the current borrowers and filter by date borrowed');
   await s.go('me'); t = await s.page.textContent('.me-chips');
   check(t.includes('Librarian'), 'a librarian has a Librarian chip on the Me page');
@@ -771,6 +835,31 @@ module.exports = async function (ctx) {
   check(!(await reviewer.text()).includes('Please review who is still a librarian'), 'the review reminder is cleared after confirmation');
   await finish(reviewer);
 
+  console.log('View as a librarian (Administrator):');
+  const vaSeed = on(seedDocs());
+  vaSeed['settings/church'].librarianIds = ['p17'];
+  vaSeed['books/vaB'] = { kind: 'Book', title: 'Viewed Book', author: 'A Writer', copies: 1, out: 1 };
+  vaSeed['loans/vaL'] = { bookId: 'vaB', title: 'Viewed Book', personId: 'p14', name: 'Tim Jacobs', visitor: false, out: '2026-11-01', due: '2026-11-22', back: '', note: '' };
+  vaSeed['libraryChecks/summary'] = { checkedAt: new Date().toISOString(), duplicateCount: 2, authorCount: 1, duplicates: ['A · B'], authors: ['C Lewis · C. Lewis'] };
+  const va = await session('linda.pillay@example.com', vaSeed); await va.go('home');
+  await click(va, '[data-act="hub:viewaspick"]');
+  check(await va.page.$$eval('[data-act="hub:viewas"]', b => b.map(x => x.dataset.r).includes('librarian')), 'with the Library switched on, an Administrator can view as a librarian');
+  await click(va, '[data-act="hub:viewas"][data-r="librarian"]'); await va.page.waitForSelector('.viewas'); await va.settle(); await va.page.waitForTimeout(400);
+  check((await va.page.textContent('.viewas')).includes('Librarian') && await va.page.evaluate(() => Store.previewLibrarian() && !Hub.can('*') && Store.preview() === 'member'),
+    'the bar says Viewing as Librarian, with Church Partner access and no Administrator rights');
+  check(/2 possible duplicates/.test(await va.page.textContent('#lib-checks').catch(() => '')), 'Home shows the Library checks card a librarian sees');
+  check(await va.page.evaluate(() => Store.list('loans').some(l => l.id === 'vaL')), 'every loan is loaded, as for a librarian');
+  await va.go('library/all');
+  check((await va.text()).includes('Librarian tools'), 'the Library shows Librarian tools');
+  await va.page.evaluate(() => Store.put('books', { id: 'vaNew', kind: 'Book', title: 'Not saved', copies: 1, out: 0 }, 'x')); await va.settle();
+  docs = await va.docsNow();
+  check(!docs['books/vaNew'], 'nothing is saved while viewing as a librarian');
+  await click(va, '.viewas [data-act="hub:viewas"][data-r="admin"]'); await va.page.waitForSelector('.viewas', { state: 'detached' }); await va.settle();
+  docs = await va.docsNow();
+  check(await va.page.evaluate(() => !Store.previewLibrarian() && Hub.can('*')) &&
+    Object.values(docs).some(d => d.action && /Started viewing Church & Trellis as librarian/.test(d.action)), 'back to Administrator, and the viewing is in the audit log');
+  await finish(va);
+
   console.log('Terms of office, roles, co-opted members, messages to the Council and library reminders:');
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const yearsAgo = (y, plusDays) => { const d = new Date(); d.setFullYear(d.getFullYear() - y); d.setDate(d.getDate() + plusDays); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -790,6 +879,8 @@ module.exports = async function (ctx) {
   check(docs['leaderBodies/lbT'].seats.p14.term === 2 && !!docs['leaderBodies/lbT'].seats.p14.termFrom && /Term 2 of 2/.test(await s.text()), 'their next term is started (the second of two)');
   await click(s, '.lb-panel details.cg-fold[data-k="lb-lbT:m"] > summary'); await click(s, '[data-act="leaders:seat"][data-id="p15"]'); await s.page.waitForSelector('#lb-role');
   await click(s, '[data-act="leaders:addrole"][data-r="Secretary"]'); await fill(s, '#lb-role', (await s.page.inputValue('#lb-role')) + ', Youth rep');
+  await s.page.waitForTimeout(1300); docs = await s.docsNow();
+  check((docs['leaderBodies/lbT'].seats.p15.roles || []).join() === 'Secretary,Youth rep', 'a leader’s seat saves as you go: the roles are kept before anyone presses Done');
   await click(s, '[data-act="leaders:saveseat"]'); await s.settle(); docs = await s.docsNow();
   check(docs['leaderBodies/lbT'].seats.p15.roles.join() === 'Secretary,Youth rep' && docs['leaderBodies/lbT'].seats.p15.kind === 'coopted', 'roles are chosen or typed, several at once; co-opted stays');
   await click(s, '[data-act="leaders:seat"][data-id="p15"]'); await s.page.waitForSelector('#lb-kind');
@@ -845,5 +936,192 @@ module.exports = async function (ctx) {
   check(!!sentKey && docs[sentKey].kind === 'leaders' && docs[sentKey].to.join() === 'p14,p15', 'it goes to everyone on the Council');
   await s.go('messages/sent'); await click(s, 'details.msg-read > summary'); t = await s.text();
   check(/Read by 0 of 1[\s\S]*Not delivered yet\s*Clare Jacobs/.test(t), 'the sender sees who has read it and who hasn’t');
+  await finish(s);
+  console.log('Library reviews, scores and times borrowed (the data layer – the screens come next):');
+  const rv = on(seedDocs());
+  rv['settings/church'].librarianIds = ['p17'];
+  Object.assign(rv, { 'books/rv1': { title: 'Knowing God', copies: 2, out: 0 }, 'books/rv2': { title: 'Mere Christianity', copies: 1, out: 0 },
+    'loans/rl1': { bookId: 'rv1', title: 'Knowing God', personId: 'p14', name: 'Tim Jacobs', mobile: '', visitor: false, out: '2026-03-02', due: '2026-03-23', back: '2026-03-20' },
+    'loans/rl2': { bookId: 'rv1', title: 'Knowing God', personId: 'p15', name: 'Clare Jacobs', mobile: '082 000 1555', visitor: false, out: '2026-11-30', due: '2026-12-21', back: '', status: 'pending' } });
+  const ev = (x, fn, arg) => x.page.evaluate(fn, arg);
+  const tryIt = (x, fn, arg) => x.page.evaluate(async ([f, a]) => { try { await (0, eval)('(' + f + ')')(a); return 'ok'; } catch (e) { return e.code || e.message; } }, [fn.toString(), arg]);
+  s = await session('tim.jacobs@example.com', rv); await s.go('home'); await s.page.waitForTimeout(300);
+  let by = await ev(s, () => Object.keys(Store.stats().reads.by || {}));
+  check(!by.includes('libraryStats') && !by.includes('bookReviews') && !by.includes('books'), 'Home reads nothing of the Library – no scores, no reviews, no books (Speed check)');
+  await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  by = await ev(s, () => Store.stats().reads.by || {});
+  check(by.libraryStats >= 1 && !by.bookReviews, 'opening the Library brings the two score records with the books, and no reviews');
+  check(await ev(s, () => Store.reviewAllowed()) && !(await ev(s, () => Store.reviewAllowed('p16'))), 'an adult may post a review; a child may not');
+  check(await tryIt(s, () => Store.reviewSave('rv1', { stars: 4, text: 'x' })) === 'words' && await tryIt(s, () => Store.reviewSave('rv1', { stars: 4, text: 'Good' }, 'p15')) === 'not-yours', 'a comment is needed, and nobody posts in someone else’s name');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length)) === 0 && !(await ev(s, () => Store.stats().reads.by.bookReviews)), 'an item nobody has rated asks for no reviews at all');
+  check(await ev(s, () => Store.myReview('rv1').then(r => r === null)), 'looking for one’s own review before there is one');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 4, text: '  A clear, warm book about who God is.  ' })); await s.settle(); docs = await s.docsNow();
+  const tr = docs['bookReviews/p14~rv1'];
+  check(!!tr && tr.name === 'Tim Jacobs' && tr.stars === 4 && tr.text === 'A clear, warm book about who God is.' && tr.hidden === false && tr.agreed === true && tr.notice === 1 && !!(tr.at && tr.at.seconds) &&
+    JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":4,"c":1}' && docs['libraryStats/ratings'].last === 'p14~rv1', 'a member posts a review under their own name, and the score moves with it');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 5, text: 'A clear, warm book about who God is.' })); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p14~rv1'].stars === 5 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', '…changes it: 4 stars to 5 moves the score by one');
+  check(await ev(s, () => { const st = Store.libraryStats(); return Library.rating(st.ratings, 'rv1').avg === 5 && typeof st.ratings.at === 'string'; }), '…and the screens see the new average (with plain times)');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length === 1 && l[0].name === 'Tim Jacobs' && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(l[0].at))), 'the item’s reviews, with plain times');
+  check(await tryIt(s, () => Store.reviewHide('p14~rv1', true, '')) === 'not-allowed', 'a member can’t hide a review');
+  check(await ev(s, () => JSON.stringify(Store.borrowsCheck(Store.list('loans')))) === '{}' && !(await s.docsNow())['libraryStats/borrows'], 'a member never writes the times borrowed');
+  await finish(s);
+
+  s = await session('clare.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => Store.reviewSave('rv1', { stars: 2, text: 'Not for me.' })); await s.settle();
+  check(await ev(s, () => Store.reviewsFor('rv1', true).then(l => l.map(r => r.name).sort().join())) === 'Clare Jacobs,Tim Jacobs', 'a second member rates the same item');
+  docs = await s.docsNow();
+  check(JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":7,"c":2}', '…and the score holds both');
+  await finish(s);
+
+  s = await session('megan.smith@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books')); await s.settle(); docs = await s.docsNow();
+  check(docs['libraryStats/borrows'] && docs['libraryStats/borrows'].n.rv1 === 1 && docs['libraryStats/borrows'].since === '2026-03-02', 'a librarian’s Library fills the times borrowed from the loans on record (not the request still waiting), and since when');
+  await ev(s, () => Store.reviewHide('p15~rv1', true, 'Not about the book')); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === true && docs['bookReviews/p15~rv1'].hiddenBy === 'p17' && docs['bookReviews/p15~rv1'].hiddenWhy === 'Not about the book' &&
+    JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', 'a librarian hides a review: its stars stop counting');
+  check(Object.values(docs).some(a => a && a.action === 'Hid a review of “Knowing God”' && a.target === 'books/rv1'), '…written in the audit log by title, without names');
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.length === 2 && l.some(r => r.hidden === true))) && await ev(s, () => Store.reviewsHidden().then(l => l.length === 1)) &&
+    await ev(s, () => Store.reviewsLatest().then(r => r.reviews.length === 2 && !r.more)), 'librarians see hidden reviews, the Hidden list and the newest reviews');
+  await finish(s);
+
+  s = await session('tim.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  check(await ev(s, () => Store.reviewsFor('rv1').then(l => l.map(r => r.name).join())) === 'Tim Jacobs', 'members don’t see a hidden review');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  check(await ev(s, () => Store.myReview('rv1').then(r => !!r && r.hidden === true)), '…but its writer does, marked hidden');
+  await ev(s, () => Store.reviewSave('rv1', { stars: 3, text: 'Not for me, but well written.' })); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === true && docs['bookReviews/p15~rv1'].stars === 3 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', '…and may change it: it stays hidden and moves nothing');
+  check(await tryIt(s, () => Store.reviewDelete('p15~rv1')) === 'hidden' && !!(await s.docsNow())['bookReviews/p15~rv1'], '…but not delete it while it is hidden (a librarian can, or a deletion request)');
+  await finish(s);
+
+  s = await session('megan.smith@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => Store.reviewHide('p15~rv1', false)); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~rv1'].hidden === false && !('hiddenBy' in docs['bookReviews/p15~rv1']) && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":8,"c":2}', 'shown again: its stars count again');
+  await ev(s, () => Store.reviewDelete('p15~rv1')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p15~rv1'] && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}' && Object.values(docs).some(a => a && a.action === 'Deleted a review of “Knowing God”'), 'a librarian deletes a review, with its stars, logged by title');
+  await finish(s);
+
+  s = await session('linda.pillay@example.com', docs); await s.go('library/all'); await s.page.waitForFunction(() => Store.needed('books'));
+  await ev(s, () => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.active = false; p.category = 'Former member'; Store.put('people', p, 'Marked as left (test)'); return Store.reviewsUnname('p14'); }); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p14~rv1'].name === '' && docs['bookReviews/p14~rv1'].former === true && docs['bookReviews/p14~rv1'].stars === 5 && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":5,"c":1}', 'someone marked as left: the name comes off their review, which stays and still counts');
+  const out = await ev(s, () => Store.reviewsBy('p14').then(l => l.length));
+  check(out === 1, 'their reviews are part of “everything held about them”');
+  await ev(s, () => Store.reviewsForget('p14')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p14~rv1'] && JSON.stringify(docs['libraryStats/ratings'].b.rv1) === '{"s":0,"c":0}', 'when they ask for their information to be deleted, their reviews go, with their stars');
+  await ev(s, () => Store.reviewSave('rv2', { stars: 3, text: 'Short and clear.' })); await s.settle();
+  check(Object.keys(await s.docsNow()).some(k => /^bookReviews\/.+~rv2$/.test(k)), 'an Administrator posts a review too');
+  await ev(s, () => { Store.remove('books', 'rv2', 'Purged (test)'); return Store.reviewsDropBook('rv2'); }); await s.settle(); docs = await s.docsNow();
+  check(!docs['books/rv2'] && !Object.keys(docs).some(k => /^bookReviews\/.+~rv2$/.test(k)), 'an item deleted for good takes its reviews with it');
+  await finish(s);
+
+  console.log('Library stars, reviews and the Reviews tab (the screens):');
+  const church = (seedDocs()['settings/church'].churchName);
+  const sc = on(seedDocs());
+  sc['settings/church'].librarianIds = ['p17'];
+  [['sc1', 'Knowing God', 'J. I. Packer'], ['sc2', 'Mere Christianity', 'C. S. Lewis'], ['sc3', 'Alone with God', 'John MacArthur']].forEach(b => { sc['books/' + b[0]] = { title: b[1], author: b[2], kind: 'Book', copies: 2, out: 0, cat: 'Theology' }; });
+  sc['libraryStats/ratings'] = { b: { sc1: { s: 13, c: 3 }, sc2: { s: 4, c: 1 } }, last: 'p20~sc1', at: '2026-12-08 10:00' };
+  sc['libraryStats/borrows'] = { n: { sc1: 4, sc2: 9 }, since: '2026-03-02' };
+  const rv8 = (p, n, b, st, tx, h, secs) => { sc['bookReviews/' + p + '~' + b] = Object.assign({ bookId: b, personId: p, name: n, stars: st, text: tx, agreed: true, notice: 1, hidden: false, at: { seconds: secs || 1796000000 + st * 1000, nanoseconds: 0 } }, h || {}); };
+  rv8('p15', 'Clare Jacobs', 'sc1', 5, 'A clear, warm book about who God is.');
+  rv8('p18', 'David Smith', 'sc1', 4, 'Slow start, then it opens up.');
+  rv8('p20', 'Kavi Govender', 'sc1', 4, 'Short chapters.');
+  rv8('p19', 'Sam Peters', 'sc1', 4, 'Rude words here.', { hidden: true, hiddenBy: 'p17', hiddenAt: { seconds: 1796100000, nanoseconds: 0 } });
+  rv8('p21', '', 'sc2', 4, 'Honest and encouraging.', { former: true });
+  sc['loans/scl1'] = { bookId: 'sc1', title: 'Knowing God', personId: 'p14', name: 'Tim Jacobs', mobile: '', visitor: false, out: '2026-03-02', due: '2026-03-23', back: '2026-03-20' };
+  sc['loans/scl2'] = { bookId: 'sc1', title: 'Knowing God', personId: '', name: 'Pat Visitor', mobile: '082 000 1555', visitor: true, out: '2026-11-30', due: '2026-12-21', back: '' };
+  sc['details/p25'] = Object.assign({}, sc['details/p25'], { birthDate: '2012-04-01' });   // under 18: may look, may not post
+  const phone = { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' };
+  const order = x => x.page.$$eval('.lib-book', e => e.map(r => r.dataset.id).filter(i => /^sc/.test(i)));
+  const quiet = x => x.page.route('https://www.googleapis.com/books/v1/volumes**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));   // no outside look-up
+  const openBook = async (x, id) => { await click(x, '.lib-title[data-id="' + id + '"]'); await x.page.waitForSelector('#rv-box'); await x.page.waitForFunction(() => !document.getElementById('rv-wait')); };
+  const library = async x => { await x.go('library/all'); await x.page.waitForFunction(() => Store.needed('books')); await x.page.waitForSelector('.lib-book'); };
+  const ratings = async x => (await x.docsNow())['libraryStats/ratings'].b;
+  s = await session('tim.jacobs@example.com', sc, phone); await quiet(s); await library(s);
+  let rowText = await s.page.$eval('.lib-book[data-id="sc1"]', e => e.textContent);
+  check(/4\.3/.test(rowText) && /\(3\)/.test(rowText) && /Borrowed 4 times/.test(rowText) && !(await s.page.$('.lib-book[data-id="sc3"] .rv-rate')), 'the list shows each item’s stars, how many rated it and how often it was borrowed – nothing for an item nobody has rated');
+  check(await s.page.$('[data-act="library:sort"][data-k="borrows"]') && await s.page.$('[data-act="library:sort"][data-k="rated"]'), '“Sort by” has Most borrowed and Highest rated');
+  await click(s, '[data-act="library:sort"][data-k="borrows"]');
+  check((await order(s)).join() === 'sc2,sc1,sc3', 'Most borrowed: the most lent first, never lent last');
+  await click(s, '[data-act="library:sort"][data-k="rated"]');
+  check((await order(s)).join() === 'sc1,sc2,sc3', 'Highest rated: the best rated first (a lone 4 does not beat three good ratings), unrated last');
+  await click(s, '[data-act="library:sort"][data-k="title"]');
+  check((await order(s)).join() === 'sc3,sc1,sc2', 'Title still sorts by title');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'the list fits a phone (390px) with the stars');
+  await openBook(s, 'sc1');
+  let box = await s.page.$eval('#rv-box', e => e.textContent), dlg = await s.page.$eval('.modal, [role="dialog"]', e => e.textContent).catch(() => box);
+  check(/4\.3/.test(box) && /3 ratings/.test(box) && /Clare Jacobs/.test(box) && /David Smith/.test(box) && /Kavi Govender/.test(box) && !/Rude words/.test(box) && !/Sam Peters/.test(box), 'an item’s page shows the average, the count and the reviews – not the hidden one');
+  check(!/Borrowing history/.test(await s.page.content()) && !(await s.page.$('[data-act="library:rhide"], [data-act="library:rshow"]')) && !(await s.page.$('.rv-card [data-act="library:rdelete"]')), 'a member sees no borrowing history, and no Hide or Delete on other people’s reviews');
+  check(await s.page.evaluate(() => (document.querySelector('.modal, [role="dialog"]') || document.body).scrollWidth <= 391), 'an item’s page fits a phone (390px)');
+  await click(s, '[data-act="library:rwrite"]'); await s.page.waitForSelector('.rv-star');
+  const noticeText = await s.page.$eval('.rv-notice', e => e.textContent);
+  check(noticeText === 'Your full name, your stars and your comment will be shown to everyone who signs in to Church & Trellis at ' + church + '. You can change or delete your review at any time. A librarian may hide or remove a review that is unhelpful or inappropriate. If you leave the church, your review stays but your name is taken off it.', 'the notice is shown exactly as the owner approved it, with the church’s name');
+  check((await s.page.$$('.rv-star')).length === 5 && !(await s.page.$('input[type="radio"]')) && /Post with my name/.test(await s.page.textContent('[data-act="library:rpost"]')) && !/Posting as/.test(await s.page.textContent('.rv-form')), 'five tappable stars (no radio buttons), the button reads Post with my name, and no “Posting as” on one’s own sign-in');
+  await click(s, '[data-act="library:rpost"]'); await s.settle();
+  check(!Object.keys(await s.docsNow()).includes('bookReviews/p14~sc1'), 'nothing is posted without stars and a comment');
+  await click(s, '.rv-star[data-n="4"]'); await fill(s, '#rv-text', 'x'); await click(s, '[data-act="library:rpost"]'); await s.settle();
+  check(!Object.keys(await s.docsNow()).includes('bookReviews/p14~sc1') && /1 of 1000/.test(await s.page.textContent('#rv-count')), '…nor with one character; the count shows as one types');
+  await fill(s, '#rv-text', 'Lovely and deep.'); await click(s, '[data-act="library:rpost"]'); await s.page.waitForSelector('#rv-box .rv-card .tag'); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p14~sc1'] && docs['bookReviews/p14~sc1'].stars === 4 && docs['bookReviews/p14~sc1'].name === 'Tim Jacobs' && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":17,"c":4}', 'a member posts under their own name and the item’s score moves with it');
+  box = await s.page.$eval('#rv-box', e => e.textContent);
+  check(/Tim Jacobs/.test(box) && /Your review/.test(box) && /Change my review/.test(box) && /4\.3/.test(box) && /4 ratings/.test(box), '…the page now shows it as theirs, with Change my review');
+  await click(s, '[data-act="library:rwrite"]'); await s.page.waitForSelector('.rv-star.on');
+  check((await s.page.$$('.rv-star.on')).length === 4 && (await s.page.inputValue('#rv-text')) === 'Lovely and deep.', 'Change my review opens the form filled in');
+  await click(s, '.rv-star[data-n="5"]'); await click(s, '[data-act="library:rpost"]'); await s.page.waitForSelector('#rv-box .rv-card .tag'); await s.settle();
+  check(JSON.stringify((await ratings(s)).sc1) === '{"s":18,"c":4}', '…changing 4 stars to 5 moves the score by one');
+  await click(s, '.rv-card[data-rid="p14~sc1"] [data-act="library:rdelete"]'); await click(s, '.rv-card[data-rid="p14~sc1"] [data-act="library:rdelete"]'); await s.page.waitForFunction(() => !document.querySelector('.rv-card[data-rid="p14~sc1"]')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p14~sc1'] && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":13,"c":3}', 'a member deletes their own review (asked twice) and the score goes back');
+  await click(s, '[data-act="hub:close"]'); await openBook(s, 'sc2');
+  box = await s.page.$eval('#rv-box', e => e.textContent);
+  check(/A former member/.test(box) && !/Thabo/.test(box), 'a review whose writer has left shows “A former member”');
+  await finish(s);
+
+  s = await session('faith.adams@example.com', sc); await quiet(s); await library(s); await openBook(s, 'sc1');
+  check(/Clare Jacobs/.test(await s.page.$eval('#rv-box', e => e.textContent)) && !(await s.page.$('[data-act="library:rwrite"]')), 'someone under 18 sees the stars and reviews but has no Write a review button');
+  await finish(s);
+
+  s = await session('sam.peters@example.com', sc); await quiet(s); await library(s); await openBook(s, 'sc1');
+  check(!/Rude words/.test(await s.page.$eval('#rv-box', e => e.textContent)), 'a writer whose review is hidden does not see it among the others');
+  await click(s, '[data-act="library:rwrite"]'); await s.page.waitForSelector('.rv-star');
+  check(/A librarian has hidden this review\. You can change it, or ask a librarian to remove it\. It is deleted after 90 days\./.test(await s.page.textContent('.rv-form')) && !(await s.page.$('[data-act="library:rdelete"]')) && (await s.page.inputValue('#rv-text')) === 'Rude words here.', 'their own hidden review: the form says so, is filled in, and has no Delete button');
+  await fill(s, '#rv-text', 'Rude words removed.'); await click(s, '[data-act="library:rpost"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p19~sc1'].hidden === true && docs['bookReviews/p19~sc1'].text === 'Rude words removed.' && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":13,"c":3}', 'they can change it, it stays hidden, and it still does not count');
+  await finish(s);
+
+  s = await session('megan.smith@example.com', sc, phone); await quiet(s); await library(s);
+  check(!!(await s.page.$('nav.lib-section .rv-dot')), 'a librarian’s Reviews tab has a dot when something was rated since they last looked');
+  await openBook(s, 'sc1');
+  box = await s.page.$eval('#rv-box', e => e.textContent);
+  check(/Sam Peters/.test(box) && /Hidden/.test(box), 'a librarian sees the hidden review, marked Hidden');
+  const hist = await s.page.$eval('.rv-hist', e => { e.open = true; return e.textContent; });
+  check(/Borrowing history/.test(hist) && /Tim Jacobs/.test(hist) && /Pat Visitor/.test(hist) && /Out now/.test(hist) && /Visitor/.test(hist) && /Names are kept for a year/.test(hist), 'a librarian sees the borrowing history: names and dates, who has it now, and how long names are kept');
+  await click(s, '.rv-card[data-rid="p15~sc1"] [data-act="library:rhide"]'); await fill(s, '#rv-why', 'Not about the book'); await click(s, '[data-act="library:rhidego"]'); await s.page.waitForSelector('.rv-card[data-rid="p15~sc1"].hid'); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~sc1'].hidden === true && docs['bookReviews/p15~sc1'].hiddenWhy === 'Not about the book' && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":8,"c":2}' && /4\.0/.test(await s.page.$eval('#rv-box', e => e.textContent)), 'a librarian hides a review: its stars stop counting and the average changes at once');
+  await click(s, '.rv-card[data-rid="p15~sc1"] [data-act="library:rshow"]'); await s.page.waitForSelector('.rv-card[data-rid="p15~sc1"]:not(.hid)'); await s.settle(); docs = await s.docsNow();
+  check(docs['bookReviews/p15~sc1'].hidden === false && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":13,"c":3}', '…Show again counts it again');
+  await click(s, '.rv-card[data-rid="p19~sc1"] [data-act="library:rdelete"]'); await click(s, '.rv-card[data-rid="p19~sc1"] [data-act="library:rdelete"]'); await s.page.waitForFunction(() => !document.querySelector('.rv-card[data-rid="p19~sc1"]')); await s.settle(); docs = await s.docsNow();
+  check(!docs['bookReviews/p19~sc1'] && JSON.stringify(docs['libraryStats/ratings'].b.sc1) === '{"s":13,"c":3}', 'a librarian deletes a hidden review (asked twice); the score stays as it was');
+  await click(s, '[data-act="hub:close"]');
+  await click(s, '[data-act="library:section"][data-section="reviews"]'); await s.page.waitForSelector('#rv-tab-list .rv-card');
+  let tab = await s.page.$eval('#rv-tab', e => e.textContent);
+  check(/Clare Jacobs/.test(tab) && /On\s*Knowing God/.test(tab) && /Newest/.test(tab) && /Hidden/.test(tab), 'the Reviews tab lists the newest reviews with the item each is about');
+  await click(s, '[data-act="library:rfilter"][data-f="hidden"]'); await s.page.waitForSelector('#rv-tab-hint:not([hidden])'); await s.page.waitForFunction(() => document.querySelector('#rv-tab-list').textContent.includes('Nothing is hidden'));
+  check(/90 days/.test(await s.page.textContent('#rv-tab-hint')), 'the Hidden filter says hidden reviews are deleted after 90 days (and shows a friendly message when none are hidden)');
+  await library(s);
+  check(!(await s.page.$('nav.lib-section .rv-dot')), '…and the dot goes once they have looked');
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 391), 'the librarian’s list fits a phone (390px)');
+  await finish(s);
+
+  // Load more, and the Same book warning
+  const more = JSON.parse(JSON.stringify(sc));
+  for (let i = 0; i < 22; i++) rv8('p20', 'Kavi Govender', 'ex' + i, 3, 'Review number ' + i, {}, 1797000000 + i);
+  more['books/sc5'] = { title: 'Knowing God', author: 'J. I. Packer', kind: 'Book', copies: 1, out: 0 };
+  more['libraryStats/ratings'].b.sc5 = { s: 6, c: 2 };
+  Object.keys(sc).filter(k => k.startsWith('bookReviews/p20~ex')).forEach(k => { more[k] = sc[k]; });
+  s = await session('megan.smith@example.com', more); await quiet(s); await s.go('library/reviews'); await s.page.waitForSelector('#rv-tab-list .rv-card');
+  check((await s.page.$$('#rv-tab-list .rv-card')).length === 20 && !(await s.page.$('#rv-tab-more[hidden]')), 'the Reviews tab shows 20 at first, with Load more');
+  await click(s, '[data-act="library:rmore"]'); await s.page.waitForFunction(() => document.querySelectorAll('#rv-tab-list .rv-card').length > 20);
+  check((await s.page.$$('#rv-tab-list .rv-card')).length > 20, '…Load more brings the next ones');
+  await library(s); await click(s, '[data-act="library:duplicates"]'); await s.page.waitForSelector('[data-act="library:duplicatesame"]'); await click(s, '[data-act="library:duplicatesame"]');
+  check(/will no longer show/.test(await s.page.$eval('.lib-merge', e => e.textContent)), 'the Same book dialog warns, before anything changes, that the other item’s reviews will no longer show');
   await finish(s);
 };

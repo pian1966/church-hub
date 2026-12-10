@@ -1,9 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Church & Trellis mark, as in the app: a thin cross with round ends (M12 3v18 M6 9h12, stroke 2, on a 24 grid),
-     drawn half as wide as the visible part of the adaptive icon (launchers show about the middle 72dp of 108dp) -->
+<!-- The Church & Trellis mark: a mug of coffee with a cross cut out of it, two wisps of steam and a saucer line.
+     Launchers show about the middle 72dp of this 108dp picture, so everything sits inside it. Drawn on a 120 grid
+     (the same as assets/icons) and scaled into the 108dp picture by the group. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="@color/icon_on" android:strokeWidth="3" android:strokeLineCap="round"
-        android:pathData="M54,40.5 V67.5 M45,49.5 H63" />
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="11.9" android:translateY="10.8">
+        <!-- the steam -->
+        <path android:strokeColor="@color/icon_accent" android:strokeWidth="4" android:strokeLineCap="round"
+            android:pathData="M43,38 C38.5,32.5 47.5,29.5 43,23 M64,38 C59.5,32.5 68.5,29.5 64,23" />
+        <!-- the mug, with the cross cut out of it -->
+        <path android:fillColor="@color/icon_on" android:fillType="evenOdd"
+            android:pathData="M28,47 H78 V76 A14,14 0 0 1 64,90 H42 A14,14 0 0 1 28,76 Z M49.5,52 H56.5 V62 H66 V69 H56.5 V84 H49.5 V69 H40 V62 H49.5 Z" />
+        <!-- the handle -->
+        <path android:strokeColor="@color/icon_on" android:strokeWidth="6.5" android:strokeLineCap="round"
+            android:pathData="M78,55.5 H83 A9.5,9.5 0 0 1 83,74.5 H78" />
+        <!-- the saucer -->
+        <path android:strokeColor="@color/icon_accent" android:strokeWidth="4.5" android:strokeLineCap="round"
+            android:pathData="M27.3,95.2 H78.7" />
+    </group>
 </vector>

@@ -6,6 +6,22 @@
   var F = P.F, HS = P.HS, PURPOSES = P.PURPOSES, RECEIVE_P = P.RECEIVE_P, WEDDING = P.WEDDING, state = P.state;
   // From the other People files (each looked up when called)
   function addressLines() { return P.addressLines.apply(this, arguments); }
+  /** Small line icons for the buttons on a person's page (the same style as H.ICON). */
+  var IC = {
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+    calendar: 'M8 3v4M16 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+    candle: 'M12 2c1.4 1.8 1.6 2.8 0 4-1.6-1.2-1.4-2.2 0-4zM9 10h6v11H9z'
+  };
+  /** The latitude and longitude kept with the home address, as { lat, lng }, or null. */
+  function gps(p) { var a = p && p.address; return a && typeof a.lat === 'number' && typeof a.lng === 'number' ? { lat: a.lat, lng: a.lng } : null; }
+  /** The spot as "-29.4833, 30.2333" with two small links that open it in Google Maps and in Apple Maps (new tabs; the map company is only contacted when one is tapped). */
+  function gpsLink(p, afterLines) {
+    var g = gps(p); if (!g) return '';
+    var q = g.lat + ',' + g.lng, pin = H.icon('M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 14);
+    return (afterLines ? '<br>' : '') + '<span class="gps">' + pin + ' ' + esc(Countries.gpsText(g.lat, g.lng)) + ' <a class="plus-code" href="https://www.google.com/maps/search/?api=1&amp;query=' + esc(encodeURIComponent(q)) + '" target="_blank" rel="noopener noreferrer">' + esc(T('Google Maps')) + '</a> · ' +
+      '<a class="plus-code" href="https://maps.apple.com/?ll=' + esc(encodeURIComponent(q)) + '&amp;q=' + esc(encodeURIComponent(T('Home'))) + '" target="_blank" rel="noopener noreferrer">' + esc(T('Apple Maps')) + '</a></span>';
+  }
   function age() { return P.age.apply(this, arguments); }
   function canBasic() { return P.canBasic.apply(this, arguments); }
   function canChildren() { return P.canChildren.apply(this, arguments); }
@@ -52,8 +68,9 @@
     var c = coupleOf(p.id); if (!c) return '';
     var o = S.get('people', c.a === p.id ? c.b : c.a), t = coupleTodo(c), mine = (c.copy && c.copy.to === p.id) || (c.mark && c.mark.id === p.id) || c.differ;
     if (!mine) t.lines = [];
+    var apart = HS.differentAddress(p, o) ? '<span class="kv-sub">' + T(c.kind === 'spouse' ? 'Different address from their spouse' : 'Different address from their partner') + '</span>' : '';
     return '<dt>' + F(c.kind === 'spouse' ? 'Spouse' : 'Partner') + '</dt><dd><a href="#/people/p/' + o.id + '">' + esc(H.name(o)) + '</a>' +
-      (c.confirmed ? '' : '<span class="kv-sub">' + T(c.sure ? 'Going by their household – not confirmed yet' : 'Probably – going by their household') + '</span>') +
+      apart + (c.confirmed ? '' : '<span class="kv-sub">' + T(c.sure ? 'Going by their household – not confirmed yet' : 'Probably – going by their household') + '</span>') +
       (mine || !c.confirmed ? '<span class="kv-sub">' + t.lines.join(' ') + '</span>' + (t.fix ? '<span style="display:block;margin-top:6px">' + t.fix + '</span>' : '') : '') + '</dd>';
   }
 
@@ -78,14 +95,28 @@
   /** Which groups someone is in, all kinds together, ticked on one list – the same as adding them from a group's page. */
   function groupsDialog(p) {
     var kinds = groupKinds(p); if (!kinds.length) return;
-    H.modal(H.dialogHead(T('Groups'), H.name(p)) + '<div class="dlg-body">' + kinds.map(function (kd) {
+    // Saved as you go (data-autoscope + the hidden data-autosave button, like Edit details); Done closes
+    H.modal(H.dialogHead(T('Groups'), H.name(p) + ' · ' + T('Changes are saved as you go.')) + '<div class="dlg-body" data-autoscope><button type="button" data-autosave data-act="people:autogroups" data-id="' + p.id + '" tabindex="-1">' + T('Save') + '</button>' + kinds.map(function (kd) {
       var gs = S.list(kd.coll).slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
       return '<h3 style="margin:10px 0 6px">' + esc(kd.title) + '</h3>' + (gs.length ? '<div class="list">' + gs.map(function (g) {
         var inIt = (g.memberIds || []).indexOf(p.id) >= 0, isL = (g.leaderIds || []).indexOf(p.id) >= 0;
         return '<div class="item" style="gap:12px;flex-wrap:wrap"><label class="check grow" style="margin:0"><input type="checkbox" class="pg-in" data-k="' + kd.k + '" value="' + esc(g.id) + '"' + (inIt ? ' checked' : '') + '><span data-own-words>' + esc(g.name) + '</span></label>' +
           '<label class="check" style="margin:0"><input type="checkbox" class="pg-lead" data-k="' + kd.k + '" data-g="' + esc(g.id) + '"' + (isL ? ' checked' : '') + '><span class="small">' + esc(kd.lead) + '</span></label></div>';
       }).join('') + '</div>' : '<p class="muted small">' + T('None yet.') + ' <a href="#/' + kd.k + '">' + esc(kd.title) + '</a></p>');
-    }).join('') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:groupssave" data-id="' + p.id + '">' + T('Save') + '</button></div>', T('Groups'));
+    }).join('') + '</div><div class="dlg-foot"><button class="btn primary save" data-act="people:groupssave" data-id="' + p.id + '">' + T('Done') + '</button></div>', T('Groups'));
+  }
+  /** Which groups someone is in (the Groups window). quiet = saving as you go: the window stays open. */
+  function saveGroups(el, quiet) {
+    var p = S.get('people', el.dataset.id); if (!p || !groupKinds(p).length) return;
+    var want = { care: {}, life: {} };
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-lead:checked'), function (c) { var b = document.querySelector('.pg-in[data-k="' + c.dataset.k + '"][value="' + c.dataset.g + '"]'); if (b) b.checked = true; });   // a leader is in the group
+    Array.prototype.forEach.call(document.querySelectorAll('.pg-in:checked'), function (c) { var l = document.querySelector('.pg-lead[data-k="' + c.dataset.k + '"][data-g="' + c.value + '"]'); want[c.dataset.k][c.value] = !!(l && l.checked); });
+    groupKinds(p).forEach(function (kd) {
+      if (kd.k === 'care') CareUI.setFrom(p, { want: want.care });
+      else LifeUI.setGroups(p, want.life, 'From their page: ');
+    });
+    if (quiet) { H.render(); H.toast(T('Saved')); return; }   // saving as you go: the window stays open
+    H.closeModal(); H.render(); H.toast(T('Saved'));
   }
   function canPhoto(p) {
     if (!p || p.mergedInto) return false;
@@ -96,8 +127,8 @@
   function leaveButton(p) {
     var leaveOn = ((S.settings() || {}).modules || {}).leave !== false;
     if (!H.can('leave.manage') || !leaveOn || deceased(p) || p.active === false) return '';
-    if (p.staff) return '<a class="btn" href="#/leave/staff/' + p.id + '">' + T('Leave') + '</a>';
-    if (p.category === 'Staff') return '<button class="btn" data-act="people:edit" data-id="' + p.id + '" data-focus="pf-staff">' + T('Set up leave') + '</button>';
+    if (p.staff) return '<a class="btn" href="#/leave/staff/' + p.id + '">' + H.icon(IC.calendar, 18) + T('Leave') + '</a>';
+    if (p.category === 'Staff') return '<button class="btn" data-act="people:edit" data-id="' + p.id + '" data-focus="pf-staff">' + H.icon(IC.calendar, 18) + T('Set up leave') + '</button>';
     return '';
   }
 
@@ -119,19 +150,20 @@
       // 🎂 / 💍 only where this page already shows the birthday or the anniversary (see the rows below)
       (window.CelebrateUI ? ' ' + (full ? CelebrateUI.tag(p, { birthday: !!(p.birthDate || p.birthDay), anniversary: !child }) : child && canChildren() && p.birthDate ? CelebrateUI.tag(p, { anniversary: false }) :
         !child && p.inDirectory ? CelebrateUI.tag(p) : '') : '');   // the directory carries the day only for those who agreed
-    var html = '<a class="crumb" href="#/people">' + H.icon(H.ICON.back, 16) + T('People') + '</a>' +
-      '<div class="page-head"><div class="row">' + H.avatar(p, p.photo ? 96 : 64) + '<div><h1>' + esc(H.name(p)) + '</h1><div class="row" style="margin-top:6px">' + tags + '</div>' + (P.badgeLine ? P.badgeLine(p) : '') + (P.inviteLine ? P.inviteLine(p) : '') + (P.welcomeLine ? P.welcomeLine(p) : '') + '</div></div>' +
-      '<div class="btns">' + (full || H.can('people.edit') ? '<button class="btn" data-act="people:edit" data-id="' + p.id + '">' + T('Edit details') + '</button>' : '') +
-      (groupKinds(p).length ? '<button class="btn" data-act="people:groups" data-id="' + p.id + '">' + T('Groups') + '</button>' : '') +
-      (canPhoto(p) ? '<button class="btn" data-act="people:photo" data-id="' + p.id + '">' + H.icon(H.ICON.plus, 18) + T(p.photo ? 'Change photo' : 'Add photo') + '</button>' +
-        (p.photo ? '<button class="btn" data-act="people:nophoto" data-id="' + p.id + '">' + T('Remove photo') + '</button>' : '') +
+    var html = '<div class="crumb-bar"><a class="crumb" href="#/people">' + H.icon(H.ICON.back, 16) + T('People') + '</a>' +
+      '</div>' +
+      '<div class="page-head"><div class="row">' + H.avatar(p, p.photo ? 96 : 64) + '<div><div class="name-row"><h1>' + esc(H.name(p)) + '</h1></div><div class="row" style="margin-top:6px">' + tags + '</div>' + (P.badgeLine ? P.badgeLine(p) : '') + (P.inviteLine ? P.inviteLine(p) : '') + (P.welcomeLine ? P.welcomeLine(p) : '') + '</div></div>' +
+      '<div class="btns profile-btns">' + (full || H.can('people.edit') ? '<button class="btn edit-main" data-act="people:edit" data-id="' + p.id + '">' + H.icon(IC.edit, 18) + T('Edit details') + '</button>' : '') + (groupKinds(p).length ? '<button class="btn" data-act="people:groups" data-id="' + p.id + '">' + H.icon(H.ICON.people, 18) + T('Groups') + '</button>' : '') +
+      (canPhoto(p) ? '<button class="btn" data-act="people:photo" data-id="' + p.id + '">' + H.icon(IC.camera, 18) + T(p.photo ? 'Change photo' : 'Add photo') + '</button>' +
+        (p.photo ? '<button class="btn" data-act="people:nophoto" data-id="' + p.id + '">' + H.icon(H.ICON.trash, 18) + T('Remove photo') + '</button>' : '') +
         '<input type="file" id="pp-photo" data-id="' + p.id + '" accept="image/*" hidden>' : '') +
       leaveButton(p) +
       // Messages: Administrators and Pastors write to this one person (adults still in the church)
       (window.Msg && (H.can('*') || H.can('people.edit')) && p.familyRole !== 'child' && p.active !== false && p.category !== 'Deceased' && p.id !== (H.user() || {}).id ?
         '<a class="btn" href="#/messages/send/people/' + esc(p.id) + '">' + H.icon('M4 5h16v11H9l-5 4z', 18) + T('Send a message') + '</a>' : '') +
+      (window.HistoryUI && (full || H.can('people.edit')) ? HistoryUI.button('people', p.id, H.name(p)) : '') +
       (H.can('privacy.manage') ? '<button class="btn" data-act="people:export" data-id="' + p.id + '">' + H.icon(H.ICON.download, 18) + T('Export their data') + '</button>' : '') +
-      (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + T('Record a death') + '</button>' : '') + '</div></div>';
+      (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') + '</div></div>';
     if (p.mergedInto && S.get('people', p.mergedInto)) html += '<div class="note info" style="margin-bottom:16px">' + T('This was a duplicate record. It was merged into {link} and is kept only for the church’s records.', { link: '<a href="#/people/p/' + p.mergedInto + '">' + esc(H.name(S.get('people', p.mergedInto))) + '</a>' }) + '</div>';
     if (deceased(p) && canRecordDeath()) {
       html += '<div class="note info" style="margin-bottom:16px"><b>' + esc(T('{name} died on {date}.', { name: p.firstName, date: H.fmt(p.deceasedAt, true) })) + '</b> ' + T(!needsTidy(p) ? 'They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.' : 'They are out of the directory and won’t receive messages.') +
@@ -148,10 +180,10 @@
       (p.preferredName ? '<dt>' + F('Known as') + '</dt><dd>' + esc(p.preferredName) + '</dd>' : '') +
       (full && p.middleName ? '<dt>' + F('Middle name') + '</dt><dd>' + esc(p.middleName) + '</dd>' : '') +
       (full && p.maidenName ? '<dt>' + F('Maiden name') + '</dt><dd>' + esc(p.maidenName) + '</dd>' : '') +
-      (full && addressLines(p).length ? '<dt>' + F('Home address') + '</dt><dd>' + addressLines(p).map(esc).join('<br>') + ' ' + H.mapLink(addressLines(p).join(', ')) + '</dd>' :
+      (full && (addressLines(p).length || gps(p)) ? '<dt>' + F('Home address') + '</dt><dd>' + addressLines(p).map(esc).join('<br>') + (addressLines(p).length && !gps(p) ? ' ' + H.mapLink(addressLines(p).join(', ')) : '') + gpsLink(p, addressLines(p).length) + '</dd>' :
         !full && P.contactHtml(p, 'address') ? '<dt>' + F('Home address') + '</dt><dd>' + P.contactHtml(p, 'address') + '</dd>' : sameAddress(p)) +
-      (!child && (canSeeAll() || me) ? '<dt>' + F('Email') + '</dt><dd>' + (p.email ? P.contactHtml(p, 'email') : '<span class="muted">' + (p.emailUnknown ? T('Unknown') : '—') + '</span>') + '</dd>' +
-        '<dt>' + F('Mobile') + '</dt><dd>' + (p.mobile ? P.contactHtml(p, 'mobile') : '<span class="muted">' + (p.mobileUnknown ? T('Unknown') : '—') + '</span>') + '</dd>' : '') +
+      (!child && (canSeeAll() || me) ? '<dt>' + F('Email') + '</dt><dd>' + (p.email ? P.contactHtml(p, 'email') : '<span class="muted">' + (p.emailUnknown ? T('Not known') : '—') + '</span>') + '</dd>' +
+        '<dt>' + F('Mobile') + '</dt><dd>' + (p.mobile ? P.contactHtml(p, 'mobile') : '<span class="muted">' + (p.mobileUnknown ? T('Not known') : '—') + '</span>') + '</dd>' : '') +
       // Everyone else: only what Settings shares with their role, of people who agreed (Contact details)
       (!child && !canSeeAll() && !me ? ['email', 'mobile', 'spouse'].map(function (f) { var v = P.contactHtml(p, f); return v ? '<dt>' + T(f === 'email' ? 'Email' : f === 'mobile' ? 'Mobile' : 'Spouse or partner') + '</dt><dd>' + v + '</dd>' : ''; }).join('') : '') +
       ((full || (child && canChildren())) && p.birthDate ? '<dt>' + F('Birthday') + '</dt><dd>' + esc(H.fmt(p.birthDate, true)) + (age(p) !== '' && !deceased(p) ? '<span class="kv-sub">' + esc(T('Age {n}', { n: age(p) })) + '</span>' : '') + '</dd>' : '') +
@@ -261,7 +293,7 @@
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
     var gr = S.find('groups', function (g) { return g.memberIds.indexOf(p.id) >= 0; });
-    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(k.frequency) : '')); });
+    var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(Serving.freqShort(k.frequency)) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteer() && !me) return '';
     return '<section class="panel"><h2>' + T('Volunteering') + '</h2><dl class="kv">' +
@@ -289,12 +321,45 @@
               return '<label class="check" style="margin:2px 0"><input type="checkbox" class="vol-p" value="' + x.id + '"' + (mine[x.id] ? ' checked' : '') + '><span>' + esc(x.name) + only + '</span></label>';
             }).join('') + '</div></fieldset>';
         }).join('') +
-        '<label class="field" style="margin-top:8px">' + T('How often (for new positions)') + '<select id="vol-freq"><option value="weekly">' + T('weekly') + '</option><option value="fortnightly" selected>' + T('fortnightly') + '</option><option value="monthly">' + T('monthly') + '</option><option value="occasional">' + T('occasional') + '</option></select></label></div>' +
+        '<label class="field" style="margin-top:8px">' + T('How often (for new positions)') + '<select id="vol-freq">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + esc(T(f[1])) + '</option>'; }).join('') + '</select></label></div>' +
       '<p id="vol-err" class="note bad" hidden></p>';
-    H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.')) + '<div class="dlg-body">' + body + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' + (teams.length ? '<button class="btn save" data-act="people:savevolunteer" data-id="' + p.id + '">' + T('Save') + '</button>' : '') + '</div>', T('Volunteering'));
+    // Saved as you go (data-autoscope + the hidden data-autosave button, like Edit details); Done saves what is waiting and closes
+    H.modal(H.dialogHead(T('Volunteering: {name}', { name: H.name(p) }), T('Which services they serve at, and in which departments and positions. Rostering uses this.') + (teams.length ? ' ' + T('Changes are saved as you go.') : '')) +
+      '<div class="dlg-body"' + (teams.length ? ' data-autoscope' : '') + '>' + (teams.length ? '<button type="button" data-autosave data-act="people:autovolunteer" data-id="' + p.id + '" tabindex="-1">' + T('Save') + '</button>' : '') + body + '</div>' +
+      '<div class="dlg-foot">' + (teams.length ? '<button class="btn primary save" data-act="people:savevolunteer" data-id="' + p.id + '">' + T('Done') + '</button>' : '<button class="btn" data-act="hub:close">' + T('Close') + '</button>') + '</div>', T('Volunteering'));
     document.querySelectorAll('input[name="vol"]').forEach(function (r) { r.addEventListener('change', function () { document.getElementById('vol-f').hidden = r.value !== 'yes' || !r.checked; }); });
     document.querySelectorAll('.vol-d').forEach(function (d) { d.addEventListener('change', function () { document.querySelector('.vol-ps[data-t="' + d.dataset.t + '"]').hidden = !d.checked; }); });
+  }
+
+  /** Volunteering window. quiet = saving as you go: the window stays open; a half-finished choice (a service but no position yet)
+   *  waits quietly, with a note, until it is complete. Done (not quiet) asks for it to be complete, saves and closes. */
+  function saveVolunteer(el, quiet) {
+    var p = S.get('people', el.dataset.id), err = document.getElementById('vol-err'); if (!p || !err) return;
+    var yes = (document.querySelector('input[name="vol"]:checked') || {}).value === 'yes';
+    var times = [].map.call(document.querySelectorAll('.vol-t:checked'), function (x) { return x.value; });
+    var want = [].filter.call(document.querySelectorAll('.vol-p:checked'), function (x) { return !x.closest('.vol-ps').hidden; }).map(function (x) { return x.value; });
+    var missing = yes && !times.length ? T('Tick at least one service they serve at.') : yes && !want.length ? T('Tick at least one department and position.') : '';
+    if (missing) { err.textContent = missing; err.className = 'note ' + (quiet ? 'warn' : 'bad'); err.hidden = false; return; }
+    err.hidden = true;
+    if (!yes) want = [];
+    var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : Serving.USUAL_FREQ;
+    var allTimes = times.length === slotIds().length ? [] : times;   // every service: no restriction
+    var sig = function (a) { return a.map(function (k) { return k.positionId + ':' + (k.times || []).join('+'); }).sort().join('|'); };
+    var before = sig(sk);
+    sk.forEach(function (k) { if (want.indexOf(k.positionId) < 0) S.remove('skills', k.id); });
+    var after = [];
+    want.forEach(function (pid) {
+      var k = sk.filter(function (x) { return x.positionId === pid; })[0];
+      k = k ? JSON.parse(JSON.stringify(k)) : { personId: p.id, positionId: pid, frequency: freq };
+      k.times = allTimes; after.push(k);
+      if (!sk.some(function (x) { return x.positionId === pid && sig([x]) === sig([k]); })) S.put('skills', k);
+    });
+    if (before !== sig(after)) {   // only a real change goes in the audit log, so saving as you go doesn't fill it
+      var names = want.map(function (id) { return (S.get('positions', id) || {}).name; });
+      S.audit(yes ? 'Volunteering for ' + H.name(p) + ': ' + times.map(slotName).join(', ') + ' – ' + names.join(', ') : 'Not volunteering: ' + H.name(p), 'people/' + p.id);
+    }
+    if (quiet) { H.render(); H.toast(T('Saved')); return; }   // the page behind shows the change; the window stays open
+    H.closeModal(); H.render(); H.toast(T('Saved'));
   }
 
   /* ---------- parents, guardians and collection (children) ---------- */
@@ -379,6 +444,7 @@
     var d = p.deceasedAt || H.today(), n = 0;
     if (window.CareUI) CareUI.place(p, '', false, 'After a death: ');
     if (window.LifeUI) LifeUI.leaveAll(p, 'After a death: ');
+    S.dropTeamLeader(id);   // they lead no serving team any more
     S.find('assignments', function (a) { var s = S.get('services', a.serviceId); return a.personId === id && (!s || s.date >= d); }).forEach(function (a) { S.remove('assignments', a.id); n++; });
     S.find('skills', function (k) { return k.personId === id; }).forEach(function (k) { S.remove('skills', k.id); });
     S.find('serveOffers', function (o) { return o.personId === id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
@@ -404,10 +470,16 @@
       restricted: H.can('notes') && H.can('medical') ? '' : 'Pastoral notes and children’s medical notes are kept separately and only Pastors / Children’s ministry can read them. Ask them to add these if the request covers them.',
       person: p, family: familyOf(p), households: HS.householdsOf(p).map(function (h) { return S.get('families', h); }),
       responsibleAdults: S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }), consents: pick('consents'), partnershipApplications: pick('partnerApps'), pastoralNotes: H.can('notes') ? pick('notes') : undefined, serving: { skills: pick('skills'), assignments: pick('assignments'), groups: pick('groups'), awayDates: pick('blockouts'), offersToServe: pick('serveOffers'), askedToTakePlaces: S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id; }), awayQuestions: S.find('awayAsks', function (q) { return (q.people || []).indexOf(p.id) >= 0; }).map(function (q) { return { from: q.from, to: q.to, answer: (q.free || []).indexOf(p.id) >= 0 ? 'free' : (q.away || []).indexOf(p.id) >= 0 ? 'away' : '' }; }) }, translationSuggestions: pick('wordIdeas'), changesAskedFor: pick('detailChanges'),
-      leave: lv ? lv.requests.filter(function (r) { return r.staffId === p.id; }) : [], auditEntries: S.find('audit', function (a) { return a.target === 'people/' + p.id; }) };
+      leave: lv ? lv.requests.filter(function (r) { return r.staffId === p.id; }) : [], auditEntries: [] };
+    // Their audit entries are asked for now (the audit log isn't loaded with every sign-in): all of them, not only the latest
+    var got = S.auditFor ? S.auditFor('people/' + p.id) : Promise.resolve(S.find('audit', function (a) { return a.target === 'people/' + p.id; }));
+    var reviews = S.reviewsBy ? S.reviewsBy(p.id) : Promise.resolve([]);   // their library reviews (stars and comments)
+    return Promise.all([got.then(function (entries) { data.auditEntries = entries || []; }, function () {}),
+      reviews.then(function (r) { data.libraryReviews = (r || []).map(function (x) { return { item: (S.get('books', x.bookId) || {}).title || x.bookId, stars: x.stars, comment: x.text, posted: x.at, hidden: !!x.hidden, nameTakenOff: !!x.former }; }); }, function () {})]).then(function () {
     S.audit('Exported all data held about ' + H.name(p), 'people/' + p.id);
     H.download('church-hub-' + (p.firstName + '-' + p.lastName).toLowerCase().replace(/\W+/g, '-') + '.json', JSON.stringify(data, null, 2));
     H.toast(T('Downloaded everything held about {name}', { name: H.name(p) }));
+    });
   }
 
 
@@ -425,17 +497,8 @@
   }
   Object.assign(P.actions, {
     groups: function (el) { groupsDialog(S.get('people', el.dataset.id)); },
-    groupssave: function (el) {
-      var p = S.get('people', el.dataset.id); if (!p || !groupKinds(p).length) return;
-      var want = { care: {}, life: {} };
-      Array.prototype.forEach.call(document.querySelectorAll('.pg-lead:checked'), function (c) { var b = document.querySelector('.pg-in[data-k="' + c.dataset.k + '"][value="' + c.dataset.g + '"]'); if (b) b.checked = true; });   // a leader is in the group
-      Array.prototype.forEach.call(document.querySelectorAll('.pg-in:checked'), function (c) { var l = document.querySelector('.pg-lead[data-k="' + c.dataset.k + '"][data-g="' + c.value + '"]'); want[c.dataset.k][c.value] = !!(l && l.checked); });
-      groupKinds(p).forEach(function (kd) {
-        if (kd.k === 'care') CareUI.setFrom(p, { want: want.care });
-        else LifeUI.setGroups(p, want.life, 'From their page: ');
-      });
-      H.closeModal(); H.render(); H.toast(T('Saved'));
-    },
+    groupssave: function (el) { saveGroups(el, false); },
+    autogroups: function (el) { saveGroups(el, true); },
     copyaddress: function (el) {
       var p = S.get('people', el.dataset.id), o = S.get('people', el.dataset.from);
       if (!p || !o || !o.address || !(H.can('*') || H.can('people.edit'))) return;
@@ -526,7 +589,7 @@
       },
     givecode: function (el) {
         var p = S.get('people', el.dataset.id); if (!codeable(p)) return;
-        H.modal(H.dialogHead(T('Give a sign-in code'), H.name(p)) + '<div class="dlg-body"><p style="margin-top:0">' + esc(T('For {name} to sign in without an email address. With the code they choose a 6-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.', { name: P.known(p) })) + '</p>' +
+        H.modal(H.dialogHead(T('Give a sign-in code'), H.name(p)) + '<div class="dlg-body"><p style="margin-top:0">' + esc(T('For {name} to sign in without an email address. With the code they choose an 8-digit PIN, then sign in on any phone with their cellphone number and PIN. The code works once, for 14 days.', { name: P.known(p) })) + '</p>' +
           '<p class="note warn">' + esc(T('Give it only to {name}: whoever has the code can sign in as them.', { name: P.known(p) })) + '</p>' +
           '<p class="muted">' + esc(T('If they already sign in with a PIN, it stops working now, and they choose a new one with this code.')) + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="people:makecode" data-id="' + p.id + '">' + T('Make the code') + '</button></div>', T('Give a sign-in code'));
@@ -611,26 +674,8 @@
         H.render(); H.toast(T('Note saved'));
       },
     volunteer: function (el) { volunteerDialog(S.get('people', el.dataset.id)); },
-    savevolunteer: function (el) {
-        var p = S.get('people', el.dataset.id), err = document.getElementById('vol-err');
-        var yes = (document.querySelector('input[name="vol"]:checked') || {}).value === 'yes';
-        var times = [].map.call(document.querySelectorAll('.vol-t:checked'), function (x) { return x.value; });
-        var want = [].filter.call(document.querySelectorAll('.vol-p:checked'), function (x) { return !x.closest('.vol-ps').hidden; }).map(function (x) { return x.value; });
-        if (yes && !times.length) { err.textContent = T('Tick at least one service they serve at.'); err.hidden = false; return; }
-        if (yes && !want.length) { err.textContent = T('Tick at least one department and position.'); err.hidden = false; return; }
-        if (!yes) want = [];
-        var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : 'fortnightly';
-        var allTimes = times.length === slotIds().length ? [] : times;   // every service: no restriction
-        sk.forEach(function (k) { if (want.indexOf(k.positionId) < 0) S.remove('skills', k.id); });
-        want.forEach(function (pid) {
-          var k = sk.filter(function (x) { return x.positionId === pid; })[0];
-          k = k ? JSON.parse(JSON.stringify(k)) : { personId: p.id, positionId: pid, frequency: freq };
-          k.times = allTimes; S.put('skills', k);
-        });
-        var names = want.map(function (id) { return (S.get('positions', id) || {}).name; });
-        S.audit(yes ? 'Volunteering for ' + H.name(p) + ': ' + times.map(slotName).join(', ') + ' – ' + names.join(', ') : 'Not volunteering: ' + H.name(p), 'people/' + p.id);
-        H.closeModal(); H.render(); H.toast(T('Saved'));
-      }
+    savevolunteer: function (el) { saveVolunteer(el, false); },
+    autovolunteer: function (el) { saveVolunteer(el, true); }
   });
 
   Object.assign(P, { adultOptions: adultOptions, canPhoto: canPhoto, coupleLine: coupleLine, coupleTodo: coupleTodo, coupleWord: coupleWord, exportPerson: exportPerson, guardiansPanel: guardiansPanel, homeDialog: homeDialog, leaveButton: leaveButton, linkDialog: linkDialog, ncDialog: ncDialog, needsTidy: needsTidy, codeable: codeable, renderPerson: renderPerson, tidyDeath: tidyDeath, volunteerDialog: volunteerDialog, volunteerPanel: volunteerPanel, wedOf: wedOf });

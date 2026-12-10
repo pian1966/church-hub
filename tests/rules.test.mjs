@@ -10,6 +10,48 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
+import { createRequire } from 'node:module';
+import rostering from './rules-rostering.mjs';
+import library from './rules-library.mjs';
+const Petty = createRequire(import.meta.url)('../js/petty.js');
+
+// "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
+// gone/{list}~{id} when it deletes one (js/store.js stamped(), delDoc()). The tests below save the same way, through these
+// wrappers; the originals (RAW) test what happens without them.
+const GONE_LISTS = ['people', 'details', 'directory', 'names', 'pickNames', 'contacts', 'families', 'consents', 'skills',
+  'assignments', 'guardians', 'officeNotes', 'teams', 'positions', 'services', 'groups', 'messages', 'blockouts', 'away'];
+const covered = path => { const b = path.split('/'); return b.length === 2 && GONE_LISTS.includes(b[0]); };
+const stampNow = () => firebase.firestore.FieldValue.serverTimestamp();
+const DR = firebase.firestore.DocumentReference.prototype, WB = firebase.firestore.WriteBatch.prototype;
+const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, bupdate: WB.update, bdelete: WB.delete };
+// A message carries its sender's own name (firestore.rules senderNamed), as the app writes it: the wrappers fill it in from
+// the made-up people below. A test that means to send under another name writes it as { fromName: KEEP('Linda') }.
+const NAMES = { p12: 'Child One', p16: 'Hope Visitor', p30: 'Ben Made-up', p31: 'Ann Made-up', p40: 'Test Person' };
+const KEEP = name => '\u0000' + name;
+const named = (ref, data) => {
+  if (!/^messages\//.test(ref.path) || !data || typeof data !== 'object' || typeof data.fromName !== 'string') return data;
+  const fromName = data.fromName.startsWith('\u0000') ? data.fromName.slice(1) : (NAMES[data.fromId] || 'A ' + data.fromId);
+  return Object.assign({}, data, { fromName });
+};
+const withAt = (ref, data) => { data = named(ref, data); return covered(ref.path) && data && typeof data === 'object' && !('_at' in data) ? Object.assign({}, data, { _at: stampNow() }) : data; };
+const CR = firebase.firestore.CollectionReference.prototype, rawAdd = CR.add;
+CR.add = function (data) { return rawAdd.call(this, named({ path: this.path + '/new' }, data)); };
+DR.set = function (data, opts) { return RAW.set.call(this, withAt(this, data), opts); };
+DR.update = function (data, ...more) { return more.length ? RAW.update.call(this, data, ...more) : RAW.update.call(this, withAt(this, data)); };
+// Where each list's notes go (firestore.rules goneNote; rules review G1): by who may read the whole list
+const GONE_TIER = { teams: 'gone', positions: 'gone', services: 'gone', away: 'gone', groups: 'gone', directory: 'gone', names: 'gone',
+  people: 'goneStaff', families: 'goneStaff', consents: 'goneStaff', skills: 'goneStaff', assignments: 'goneStaff', guardians: 'goneStaff',
+  messages: 'goneStaff', blockouts: 'goneStaff', pickNames: 'goneStaff', contacts: 'goneStaff', details: 'goneOffice', officeNotes: 'goneOffice' };
+// As the app does: a note with the delete; refused (the record didn't exist) → the delete alone
+DR.delete = function () {
+  if (!covered(this.path)) return RAW.delete.call(this);
+  const [c, id] = this.path.split('/'), b = this.firestore.batch(), ref = this;
+  RAW.bdelete.call(b, this); RAW.bset.call(b, this.firestore.doc(GONE_TIER[c] + '/' + c + '~' + id), { c, id, _at: stampNow() });
+  return b.commit().catch(() => RAW.delete.call(ref));
+};
+WB.set = function (ref, data, opts) { return RAW.bset.call(this, ref, withAt(ref, data), opts); };
+WB.update = function (ref, data, ...more) { return more.length ? RAW.bupdate.call(this, ref, data, ...more) : RAW.bupdate.call(this, ref, withAt(ref, data)); };
+WB.delete = function (ref) { return RAW.bdelete.call(this, ref); };   // batches in these tests delete without notes
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-church-hub',
@@ -136,7 +178,7 @@ const ts = () => firebase.firestore.FieldValue.serverTimestamp();
 let passed = 0, failed = 0;
 async function t(name, fn) {
   try { await fn(); passed++; console.log('  ✓ ' + name); }
-  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message ? e.message.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).join(' | ') + ' ' + (String(e.stack).match(/rules[\w.-]*\.mjs:\d+/) || [''])[0] : e)); }
 }
 const can = p => assertSucceeds(p), cannot = p => assertFails(p);
 const read = (d, path) => d.doc(path).get();
@@ -295,7 +337,7 @@ await t('members record their own choices in the app, and can only withdraw', as
 });
 
 console.log('Rosters');
-await t('teams and services: everyone reads; only Admin and Roster coordinators change', async () => {
+await t('teams: everyone reads; only Admin and Roster coordinators change (service dates: tests/rules-rostering.mjs)', async () => {
   for (const r of roles) await can(read(db[r], 'teams/t1'));
   await can(db.rosters.doc('teams/t2').set({ name: 'Prayer' })); await cannot(db.member.doc('teams/t3').set({ name: 'x' })); await cannot(db.pastor.doc('teams/t3').set({ name: 'x' }));
 });
@@ -331,6 +373,7 @@ await t('taking someone’s place: ask only someone the roster team listed as fr
   await cannot(db.member.doc('serveSwaps/sw14').set(Object.assign({}, sw, { status: 'taken' })));
   await cannot(clare.doc('serveSwaps/sw14').set(Object.assign({}, sw, { fromId: 'p15', toId: 'p14' })));            // not their turn
   await cannot(clare.doc('assignments/sw14').update({ personId: 'p15', status: 'accepted', updatedAt: 'y' }));       // not asked yet
+  await cannot(db.member.doc('serveSwaps/sw14').set(Object.assign({}, sw, { toName: 'x'.repeat(200) })));           // names of a sensible size
   await can(db.member.doc('serveSwaps/sw14').set(sw));
   const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Door, 6 Dec', fromName: 'x', deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
   await can(db.member.doc('messages/cov1').set(m({ roster: 'cover', turns: ['sw14'], fromId: 'p14', to: ['p15'] })));  // asks the one they chose
@@ -365,10 +408,21 @@ await t('are you away? the roster team asks; each person only adds their own ans
   await cannot(db.member.doc('awayAsks/q1').update({ to: '2027-06-30' }));
   await can(db.member.doc('awayAsks/q1').update({ free: ['p14'], updatedAt: 'x' }));
   await cannot(db.member.doc('awayAsks/q1').update({ free: [], updatedAt: 'y' }));                                  // can't take anyone off
+  await cannot(db.member.doc('awayAsks/q1').update({ free: ['p14'], away: ['p14', 'p13'], updatedAt: 'z' }));       // not someone who wasn't asked either
+  await cannot(db.member.doc('awayAsks/q1').delete());
   await can(list(db.rosters.collection('awayAsks')));
   const m = (o) => Object.assign({ kind: 'roster', groupId: '', audience: '', title: '', body: 'Away?', fromName: 'x', deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
   await can(db.rosters.doc('messages/aw1').set(m({ roster: 'awayask', turns: ['q1'], fromId: 'p05', to: ['p14'] })));
   await cannot(db.member.doc('messages/aw2').set(m({ roster: 'awayask', turns: ['q1'], fromId: 'p14', to: ['p15'] })));
+});
+await t('when a roster is due: the roster team sets it (monthly or quarterly, a day and a prompt), within sensible bounds', async () => {
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'quarter', dueDay: 20, promptDays: 10 }, { merge: true }));
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'month', dueDay: 28, promptDays: 1 }, { merge: true }));
+  for (const bad of [{ rosterEvery: 'weekly' }, { dueDay: 29 }, { dueDay: 0 }, { dueDay: 20.5 }, { dueDay: '20' }, { promptDays: 40 }, { promptDays: -1 }])
+    await cannot(db.rosters.doc('rosterConfig/main').set(bad, { merge: true }));
+  await cannot(db.member.doc('rosterConfig/main').set({ dueDay: 15 }, { merge: true })); await cannot(db.pastor.doc('rosterConfig/main').set({ dueDay: 15 }, { merge: true }));
+  await can(read(db.member, 'rosterConfig/main'));
+  await can(db.rosters.doc('rosterConfig/main').set({ rosterEvery: 'month', dueDay: 20, promptDays: 10 }, { merge: true }));
 });
 await t('serving groups: members see and change only groups they are in', async () => {
   await can(list(db.member.collection('groups').where('memberIds', 'array-contains', 'p14')));
@@ -454,8 +508,32 @@ await t('leave requests: Administrators see all; staff only their own (sick leav
   await can(read(db.admin, 'leaveRequests/L2')); await cannot(read(db.rosters, 'leaveRequests/L2')); await can(read(db.rosters, 'leaveRequests/L1'));
   await cannot(list(db.rosters.collection('leaveRequests'))); await can(list(db.rosters.collection('leaveRequests').where('staffId', '==', 'p05')));
 });
-await t('everyone sees approved dates away, without the type or reason', async () => {
-  for (const r of roles) await can(read(db[r], 'away/L2'));
+// Decided 4 Dec 2026: everyone's leave is seen only by Administrators and the Rector (Senior Pastor)
+const andileLv = env.authenticatedContext('uid-andile', { email: 'andile@example.com', email_verified: true }).firestore();
+await t('everyone\u2019s leave: Administrators and the Rector only – not other Pastors, even with every tick', async () => {
+  await cannot(read(db.pastor, 'leaveRequests/L1')); await cannot(list(db.pastor.collection('leaveRequests')));
+  await cannot(read(andileLv, 'leaveRequests/L1')); await cannot(list(andileLv.collection('leaveRequests')));     // an old "leave" tick counts for nothing
+  await cannot(andileLv.doc('leaveRequests/L1').update({ status: 'Declined' })); await cannot(andileLv.doc('leave/config').update({ note: 'x' }));
+  await cannot(read(andileLv, 'leaveAdjustments/none'));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').set({ seniorPastorId: 'p02' }, { merge: true }));
+  await can(read(db.pastor, 'leaveRequests/L1')); await can(list(db.pastor.collection('leaveRequests')));        // the Rector sees everyone's
+  await can(list(db.pastor.collection('leaveAdjustments'))); await can(list(db.pastor.collection('away')));
+  await cannot(db.pastor.doc('leaveRequests/L1').update({ status: 'Declined' }));                               // but manages it only with the leave tick
+  await cannot(db.pastor.doc('leave/config').update({ note: 'x' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
+  await cannot(read(db.pastor, 'leaveRequests/L1'));
+});
+await t('approved dates away (no type or reason): the person, Administrators, the Rector and the people who make rosters – not other Pastors, employees or members', async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('away/L5').set({ personId: 'p05', from: '2027-01-07', to: '2027-01-07' }); });
+  for (const r of ['admin', 'kids', 'rosters']) { await can(read(db[r], 'away/L5')); await can(list(db[r].collection('away'))); }
+  await can(read(andileLv, 'away/L5'));                                                                          // a Pastor with the rosters tick makes rosters
+  await cannot(read(db.pastor, 'away/L5')); await cannot(list(db.pastor.collection('away'))); await can(read(db.pastor, 'away/L2'));   // a Pastor: only their own
+  await cannot(read(db.member, 'away/L2')); await cannot(read(db.attendee, 'away/L2')); await cannot(list(db.member.collection('away')));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('away/L14').set({ personId: 'p14', from: '2027-01-08', to: '2027-01-08' }); });
+  await can(read(db.member, 'away/L14')); await can(list(db.member.collection('away').where('personId', '==', 'p14')));   // their own
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: { category: 'Admin', start: '2020-02-01' } }); });
+  await cannot(read(db.member, 'away/L2')); await cannot(list(db.member.collection('away')));                            // an employee: not others' dates away
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc('details/p14').update({ staff: firebase.firestore.FieldValue.delete() }); await ctx.firestore().doc('away/L14').delete(); await ctx.firestore().doc('away/L5').delete(); });
   await cannot(db.member.doc('away/X').set({ personId: 'p14', from: '2027-01-01', to: '2027-01-01', type: 'SL' }));
 });
 await t('staff request leave for themselves as waiting; only Administrators approve', async () => {
@@ -485,9 +563,10 @@ await t('not allowed to collect: Admin, Pastor and Children’s ministry only �
 });
 
 console.log('Elvanto robot');
-await t('the robot reads the Elvanto list and church settings, and nothing else', async () => {
+await t('the robot reads the Elvanto list and church settings – never people, details, leave requests or notes', async () => {
   await can(list(robotDb.collection('elvantoSync'))); await can(read(robotDb, 'settings/church'));
-  for (const p of ['people/p15', 'details/p15', 'directory/p15', 'leaveRequests/L1', 'notes/p15', 'medical/p12', 'roles/linda@example.com', 'away/L2']) await cannot(read(robotDb, p));
+  for (const p of ['people/p15', 'details/p15', 'directory/p15', 'leaveRequests/L1', 'notes/p15', 'medical/p12', 'roles/linda@example.com']) await cannot(read(robotDb, p));
+  await can(read(robotDb, 'away/L2'));   // dates away, dates only: so nobody is reminded of a turn while away (roster reminders, decided 9 Dec 2026)
 });
 await t('the robot reports results but can’t change who or when', async () => {
   await can(robotDb.doc('elvantoSync/L1').update({ status: 'Done', note: 'Added.', have: '2027-01-06 to 2027-01-06', doneAt: '2026-10-26T10:00:00Z' }));
@@ -534,6 +613,9 @@ await t('audit log: anyone adds entries about themselves; only Administrators re
   await can(db.member.doc('audit/m1').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: ts() }));
   await cannot(db.member.doc('audit/m2').set({ action: 'Signed in', byEmail: 'linda@example.com', ts: ts() }));
   await cannot(db.member.doc('audit/m3').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: new Date(2020, 0, 1) }));
+  await can(db.member.doc('audit/m4').set({ id: 'm4', at: '2026-11-30 10:00', who: 'Tim', action: 'Opened', target: 'people', byEmail: 'tim@example.com', ts: ts() }));
+  await cannot(db.member.doc('audit/m5').set({ action: 'Signed in', byEmail: 'tim@example.com', ts: ts(), extra: 'x' }));          // only its own parts
+  await cannot(db.member.doc('audit/m6').set({ action: 'x'.repeat(4001), byEmail: 'tim@example.com', ts: ts() }));                // of a sensible size
   await only('audit/a1', ['admin']);
   await cannot(db.admin.doc('audit/a1').update({ action: 'changed' })); await cannot(db.admin.doc('audit/a1').delete());
 });
@@ -617,6 +699,10 @@ await t('messages: who may send to whom', async () => {
   await cannot(db.rosters.doc('messages/n4').set(m({ kind: 'staff', fromId: 'p05', to: ['p01'] })));            // staff and Church Partners: Administrators and Pastors only
   await can(db.member.doc('messages/n5').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', to: ['p14', 'p15'], readBy: ['p14'] })));   // Tim leads cg1
   await cannot(db.member.doc('messages/n6').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', to: ['p14', 'p02'] })));    // someone not in the group
+  // the sender's own name only (spaces and capitals aside); a note only to yourself may carry another (an event's name)
+  await can(db.member.doc('messages/n5b').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', fromName: KEEP(' a  P14 '), to: ['p14', 'p15'], readBy: ['p14'] })));
+  await cannot(db.member.doc('messages/n5c').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', fromName: KEEP('A p01'), to: ['p14', 'p15'], readBy: ['p14'] })));
+  await cannot(db.member.doc('messages/n5d').set(m({ kind: 'care', groupId: 'cg1', fromId: 'p14', audience: 'x'.repeat(200), to: ['p14', 'p15'], readBy: ['p14'] })));
   await cannot(db.member.doc('messages/n7').set(m({ kind: 'care', groupId: 'cg3', fromId: 'p14', to: ['p15'] })));          // a group he doesn't lead
   await can(db.member.doc('messages/n7b').set(m({ kind: 'life', groupId: 'lg1', fromId: 'p14', to: ['p14', 'p15'], readBy: ['p14'] })));   // Tim leads life group lg1
   await cannot(db.member.doc('messages/n7c').set(m({ kind: 'life', groupId: 'lg1', fromId: 'p14', to: ['p02'] })));            // someone not in it
@@ -642,8 +728,11 @@ await t('messages: roster messages – asked to serve, reminders, and someone wh
   await can(db.rosters.doc('messages/rost9').set(m({ roster: 'off', turns: ['a1'], fromId: 'p05', to: ['p14'] })));          // no longer needed
   await cannot(db.member.doc('messages/rost10').set(m({ roster: 'off', turns: ['a1'], fromId: 'p14', to: ['p15'] })));
   await cannot(db.member.doc('messages/rost3').set(m({ roster: 'ask', turns: ['a1'], fromId: 'p14', to: ['p15'] })));        // a member can't ask people to serve
-  await can(db.member.doc('messages/rost4').set(m({ roster: 'declined', turns: ['a1'], fromId: 'p14', to: ['p01', 'p05'] })));   // can't make it: to the roster team
-  await cannot(db.member.doc('messages/rost5').set(m({ roster: 'declined', turns: ['a1'], fromId: 'p14', to: ['p15'] })));      // only to the roster team
+  await can(db.member.doc('messages/rost4').set(m({ roster: 'declined', turns: ['a14'], fromId: 'p14', to: ['p01', 'p05'] })));   // can't make it: to the roster team
+  await cannot(db.member.doc('messages/rost4b').set(m({ roster: 'declined', turns: ['a15'], fromId: 'p14', to: ['p01', 'p05'] })));  // about their own turn only
+  await cannot(db.member.doc('messages/rost4c').set(m({ roster: 'declined', turns: ['a14', 'a15'], fromId: 'p14', to: ['p01', 'p05'] })));
+  await cannot(db.member.doc('messages/rost4d').set(m({ roster: 'covered', turns: ['a14'], fromId: 'p14', to: ['p01', 'p05'] })));     // not a place they took
+  await cannot(db.member.doc('messages/rost5').set(m({ roster: 'declined', turns: ['a14'], fromId: 'p14', to: ['p15'] })));      // only to the roster team
   await cannot(db.member.doc('messages/rost6').set(m({ roster: 'declined', turns: [], fromId: 'p14', to: ['p05'] })));          // about a turn
   await cannot(db.rosters.doc('messages/rost7').set(m({ roster: 'ask', turns: 'a1', fromId: 'p05', to: ['p14'] })));
   await cannot(db.rosters.doc('messages/rost8').set(m({ kind: 'staff', roster: 'ask', turns: ['a1'], fromId: 'p05', to: ['p01'] })));   // roster fields only on roster messages
@@ -771,6 +860,10 @@ await t('archive: only Administrators and Council members add, change and delete
   const r = o => Object.assign({ title: 'New', cat: 'other', date: '2026-11-10', note: '', access: 'office', bodyId: '', aboutId: '', aboutName: '', shownTo: '', link: 'https://example.org/x', by: 'x' }, o);
   await can(db.admin.doc('archive/n1').set(r({}))); await can(db.member.doc('archive/n2').set(r({ access: 'body', bodyId: 'lb1' })));
   await can(db.member.doc('archive/n5').set(r({ access: 'all' }))); await can(db.member.doc('archive/n5').delete());
+  // a record shown on the membership form: Council members can't delete it or change its file (Administrators can)
+  await can(db.admin.doc('archive/n6').set(r({ access: 'all', displayOnApplication: true }))); await can(db.admin.doc('archive/n6/parts/0').set({ data: 'AAAA' }));
+  await cannot(db.member.doc('archive/n6').delete()); await cannot(db.member.doc('archive/n6/parts/0').delete()); await cannot(db.member.doc('archive/n6/parts/0').set({ data: 'BBBB' }));
+  await can(db.admin.doc('archive/n6/parts/0').delete()); await can(db.admin.doc('archive/n6').delete());
   await can(db.admin.doc('archive/n3').set(r({ access: 'private', aboutId: 'p05', shownTo: 'p05' })));
   await cannot(db.pastor.doc('archive/n4').set(r({}))); await cannot(db.rosters.doc('archive/n4').set(r({})));
   await can(db.member.doc('archive/ar1').update({ title: 'Updated by Council' })); await cannot(db.rosters.doc('archive/ar2').update({ access: 'all' }));
@@ -844,6 +937,11 @@ await t('library: members reserve one copy atomically; librarians approve or rej
   }));
   await can(read(db.member, 'loans/claim1')); await can(read(db.rosters, 'loans/claim1')); await cannot(read(standardMember, 'loans/claim1'));
   await cannot(db.member.doc('loans/claim2').set(Object.assign({}, pending, { bookId: 'claim1' })));
+  await cannot(db.member.runTransaction(async tx => {   // a note of a sensible size
+    const ref = db.member.doc('books/claim2'), snap = await tx.get(ref);
+    tx.set(db.member.doc('loans/claimN'), Object.assign({}, pending, { bookId: 'claim2', note: 'x'.repeat(400) }));
+    tx.update(ref, { out: snap.data().out + 1, lastClaimId: 'claimN' });
+  }));
   await cannot(db.member.runTransaction(async tx => {
     const ref = db.member.doc('books/claim1'), snap = await tx.get(ref);
     tx.set(db.member.doc('loans/claim2'), Object.assign({}, pending, { bookId: 'claim1' }));
@@ -893,6 +991,30 @@ await t('library: covers and the policy are read by everyone signed in; libraria
   await cannot(db.admin.doc('libraryPolicy/other').set(pol)); await cannot(db.admin.doc('libraryPolicy/policy').set(Object.assign({ secret: 1 }, pol)));
   await can(db.admin.doc('libraryPolicy/policy').set(Object.assign({ name: 'Policy.pdf', type: 'application/pdf', data: 'JVBERi0x' }, pol)));
   await can(db.rosters.doc('covers/b1').delete());
+});
+await t('library: the Library checks note (libraryChecks/summary) is one small record that only librarians read and write', async () => {
+  const note = { checkedAt: '2026-12-03T08:00:00.000Z', duplicateCount: 3, authorCount: 2, duplicates: ['Mere Christianity - Mere christianity'], authors: ['C.S. Lewis - CS Lewis - C S Lewis'], updatedAt: '2026-12-03 08:00' };
+  await can(db.rosters.doc('libraryChecks/summary').set(note)); await can(read(db.rosters, 'libraryChecks/summary'));
+  await can(list(db.rosters.collection('libraryChecks')));
+  await can(db.admin.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicateCount: 0, duplicates: [] }))); await can(read(db.admin, 'libraryChecks/summary'));
+  // nobody else reads or writes it
+  await cannot(read(db.member, 'libraryChecks/summary')); await cannot(read(db.pastor, 'libraryChecks/summary')); await cannot(read(rector, 'libraryChecks/summary'));
+  await cannot(read(stranger, 'libraryChecks/summary')); await cannot(list(db.member.collection('libraryChecks')));
+  await cannot(db.member.doc('libraryChecks/summary').set(note)); await cannot(db.pastor.doc('libraryChecks/summary').set(note)); await cannot(rector.doc('libraryChecks/summary').set(note));
+  await cannot(db.member.doc('libraryChecks/summary').delete());
+  // only the one record, with only its own fields, and kept small
+  await cannot(db.rosters.doc('libraryChecks/other').set(note));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({ extra: 1 }, note)));
+  await cannot(db.rosters.doc('libraryChecks/summary').set({ checkedAt: note.checkedAt, duplicateCount: 1, authorCount: 0, duplicates: [] }));   // authors missing
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: Array(11).fill('A - B') })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authors: ['x'.repeat(401)] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 5] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicates: [{ titles: ['A', 'B'] }] })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { duplicateCount: -1 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authorCount: 1000 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { authorCount: 1.5 })));
+  await cannot(db.rosters.doc('libraryChecks/summary').set(Object.assign({}, note, { checkedAt: 'soon' })));
+  await can(db.rosters.doc('libraryChecks/summary').delete());
 });
 await t('library: the Senior Pastor may choose any number of librarians, record the review date, and change nothing else in settings', async () => {
   // (Andile also has the "settings" tick, which allows every change: take it away for this test)
@@ -965,7 +1087,10 @@ await t('a Pastor with every tick can do what an Administrator does', async () =
   await can(andile.doc('settings/church').update({ churchName: 'Renamed' }));
   await can(read(andile, 'idNumbers/p15')); await can(andile.doc('idNumbers/p15').set({ value: '8001015009088' }));
   await can(read(andile, 'dsr/d1')); await can(read(andile, 'audit/a1')); await can(read(andile, 'emailPrompts/p15_birthday_2026-11-05'));
-  await can(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await can(andile.doc('leave/config').update({ note: 'x' }));
+  await cannot(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await cannot(andile.doc('leave/config').update({ note: 'x' }));   // leave: only the Rector's tick counts
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
+  await can(andile.doc('leaveRequests/L1').update({ status: 'Declined' })); await can(andile.doc('leave/config').update({ note: 'x' }));      // as the Rector, with the tick
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await can(andile.doc('teams/t9').set({ name: 'Sound' })); await can(read(andile, 'serveOffers/o15'));
   await can(read(andile, 'detailChanges/d15')); await can(read(andile, 'elvantoSync/L1')); await can(read(andile, 'wordIdeas/w16'));
   await can(andile.doc('people/p40').delete());
@@ -980,6 +1105,8 @@ await t('…but can’t change what Pastors can do, or give Administrator or Pas
   await cannot(andile.doc('roles/new2@example.com').set({ role: 'member', personId: 'p98', can: ['settings'] }));
   await cannot(andile.doc('roles/linda@example.com').delete());
   await can(andile.doc('roles/new2@example.com').set({ role: 'rosters', personId: 'p98', name: 'New' }));
+  await cannot(andile.doc('roles/new3@example.com').set({ role: 'member', personId: 'p02' }));               // never linked to a Pastor's own record
+  await cannot(andile.doc('roles/new3@example.com').set({ role: 'member', personId: 'p14', also: ['p02'] }));
   await can(andile.doc('roles/new2@example.com').delete());
   await cannot(read(andile, 'medical/p12'));                                                        // medical notes stay with Children's ministry
 });
@@ -1006,7 +1133,10 @@ await t('stand-in: after the last day, no reading others’ leave', async () => 
 await t('stand-in: after the last day, no decisions', async () => { await cannot(db.rosters.doc('leaveRequests/S3').update({ status: 'Approved', decidedBy: 'Sipho', decidedOn: '2026-11-05' })); });
 await t('a leave manager sets the stand-in’s dates, and nothing else on their access entry', async () => {
   await can(db.admin.doc('roles/sipho@example.com').update({ standInFrom: 1, standInTo: 2 }));
+  await cannot(andile.doc('roles/sipho@example.com').update({ standInFrom: 3, standInTo: 4 }));                  // not the Rector
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
   await can(andile.doc('roles/sipho@example.com').update({ standInFrom: 3, standInTo: 4 }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await cannot(db.pastor.doc('roles/sipho@example.com').update({ standInFrom: 5, standInTo: 6 }));
   await cannot(andile.doc('roles/sipho@example.com').update({ standInFrom: 5, standInTo: 6, role: 'admin' }));
 });
@@ -1159,7 +1289,7 @@ console.log('Sign-in codes and PINs (members with no email)');
     await can(db.admin.doc('pinLogins/dial').set({ dial: '27' }));
     await cannot(db.admin.doc('pinLogins/dial').set({ dial: '27', v: 1 }));
     await cannot(db.pastor.doc('pinLogins/dial').set({ dial: '1' })); await cannot(anon('anon-0').doc('pinLogins/dial').set({ dial: '1' }));
-    await can(read(nobody, 'pinLogins/dial'));
+    await cannot(read(nobody, 'pinLogins/dial')); await can(read(anon('anon-1'), 'pinLogins/dial'));   // S1: only once the phone has signed in
   });
   await t('a phone using a code sees nothing but that code (fetched by its exact id) and pinLogins by number', async () => {
     const d = anon('anon-1');
@@ -1257,7 +1387,8 @@ await t('Community board: reports, renewing, sorted and taking down', async () =
   await can(db.member.doc('board/b1').update({ renews: 1, endsAt: NOW + 30 * DAY, updatedAt: 'r' }));
   await cannot(db.member.doc('board/b1').update({ renews: 2, endsAt: NOW + 300 * DAY, updatedAt: 'r' }));
   await cannot(db.member.doc('board/b1').update({ title: 'Changed while live', updatedAt: 'r' }));     // a change goes back to the keepers
-  await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], updatedAt: 'r' }));
+  await cannot(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], updatedAt: 'r' }));   // the earlier approval would stay on it
+  await can(db.member.doc('board/b1').update({ title: 'I need a plumber today', status: 'waiting', reports: [], by: '', decidedAt: 0, note: '', updatedAt: 'r' }));
   await can(db.admin.doc('board/b1').update({ status: 'live', by: 'Linda', decidedAt: NOW, endsAt: NOW + 30 * DAY, updatedAt: 'y' }));
   await can(db.member.doc('board/b1').update({ status: 'done', doneAt: NOW, updatedAt: 'd' }));
   await can(db.member.doc('board/b8').set(notice({ title: 'Lift to church' })));
@@ -1386,11 +1517,499 @@ await t('Events: organisers put them up; people sign up themselves; reminders to
   await cannot(db.member.doc('events/e1').delete()); await can(db.pastor.doc('events/e1').delete());
 });
 
+await t('how the app is used (appUse): your own record only; Administrators and Pastors read everyone\'s', async () => {
+  const use = (pid, extra) => Object.assign({ id: pid, firstSeen: '2026-11-01', lastSeen: '2026-11-25T10:00:00.000Z', version: '0.118.0', platform: 'android',
+    days: { '2026-11-25': { n: 1, v: { rosters: 2 } } } }, extra);
+  await can(db.member.doc('appUse/p14').set(use('p14')));                                          // your own
+  await can(db.member.doc('appUse/p14').set(use('p14', { lastSeen: '2026-11-25T10:04:00.000Z' })));
+  await can(read(db.member, 'appUse/p14'));                                                         // and read it back to add to it
+  await cannot(db.member.doc('appUse/p15').set(use('p15')));                                       // nobody else's
+  await cannot(read(db.member, 'appUse/p15')); await cannot(list(db.member.collection('appUse')));
+  await can(db.rosters.doc('appUse/p05').set(use('p05'))); await cannot(list(db.rosters.collection('appUse'))); await cannot(list(db.kids.collection('appUse')));
+  await can(db.attendee.doc('appUse/p16').set(use('p16', { platform: 'browser' })));
+  // Only the fields Church & Trellis writes, in its shapes
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { name: 'Tim' })));
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { id: 'p15' })));
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { platform: 'iphone' })));
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { version: 'latest' })));
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { lastSeen: 'yesterday' })));
+  await cannot(db.member.doc('appUse/p14').set({ id: 'p14', lastSeen: '2026-11-25T10:00:00.000Z' }));   // every field
+  const many = {}; for (let i = 1; i <= 36; i++) many['2026-10-' + String(i).padStart(2, '0')] = { n: 1, v: {} };
+  await cannot(db.member.doc('appUse/p14').set(use('p14', { days: many })));                     // never more than 35 days
+  // Reading everyone's: Administrators and Pastors
+  await can(list(db.admin.collection('appUse'))); await can(list(db.pastor.collection('appUse')));
+  await cannot(db.admin.doc('appUse/p14').set(use('p14')));                                        // nobody writes for someone else
+  await cannot(db.member.doc('appUse/p14').delete()); await can(db.admin.doc('appUse/p14').delete());
+  await cannot(read(stranger, 'appUse/p14')); await cannot(read(nobody, 'appUse/p05'));
+});
+
+await t('version history (history): written by whoever made the change; Administrators and Pastors read it', async () => {
+  const v = (id, extra) => Object.assign({ id, c: 'people', rid: 'p15', at: '2026-11-26 08:00', by: 'p01', byName: 'Linda', kind: 'edit',
+    before: { id: 'p15', firstName: 'Clare' }, after: { id: 'p15', firstName: 'Clara' }, fields: ['firstName'] }, extra);
+  await can(db.admin.doc('history/h1').set(v('h1')));
+  await can(db.pastor.doc('history/h2').set(v('h2', { by: 'p02', c: 'families', rid: 'f1' })));
+  await can(db.admin.doc('history/h1').set(v('h1', { at: '2026-11-26 08:05', after: { id: 'p15', firstName: 'Clarice' } })));   // widening your own version
+  await cannot(db.pastor.doc('history/h1').set(v('h1', { by: 'p02' })));                         // not someone else's
+  await cannot(db.admin.doc('history/h3').set(v('h3', { by: 'p02' })));                          // only as yourself
+  // Only for records you may change: a member their own person record; roster coordinators services, positions and teams
+  await can(db.member.doc('history/h4').set(v('h4', { by: 'p14', rid: 'p14' })));
+  await cannot(db.member.doc('history/h5').set(v('h5', { by: 'p14', rid: 'p15' })));
+  // a member's own version only names details they may change themselves, and only as an edit (never a made-up removal)
+  await cannot(db.member.doc('history/h4b').set(v('h4b', { by: 'p14', rid: 'p14', fields: ['category'] })));
+  await cannot(db.member.doc('history/h4c').set(v('h4c', { by: 'p14', rid: 'p14', fields: ['firstName', 'appRole'] })));
+  await cannot(db.member.doc('history/h4d').set(v('h4d', { by: 'p14', rid: 'p14', kind: 'remove', fields: [] })));
+  await cannot(db.member.doc('history/h6').set(v('h6', { by: 'p14', c: 'services', rid: 's1' })));
+  await can(db.rosters.doc('history/h7').set(v('h7', { by: 'p05', c: 'services', rid: 's1' })));
+  await cannot(db.rosters.doc('history/h8').set(v('h8', { by: 'p05', c: 'families', rid: 'f1' })));
+  // Never the private parts, only the shapes Church & Trellis writes
+  await cannot(db.admin.doc('history/h9').set(v('h9', { before: { id: 'p12', medical: { allergies: 'Nuts' } } })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { after: { id: 'p15', photo: 'data:x' } })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { c: 'notes' })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { kind: 'other' })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { at: 'yesterday' })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { id: 'h10' })));
+  await cannot(db.admin.doc('history/h9').set(v('h9', { note: 'x' })));
+  await can(db.admin.doc('history/h9').set(v('h9', { kind: 'add', before: null })));
+  // Reading: Administrators and Pastors only
+  await can(list(db.admin.collection('history'))); await can(list(db.pastor.collection('history')));
+  await can(list(db.pastor.collection('history').where('c', '==', 'people').where('rid', '==', 'p15')));
+  await cannot(list(db.member.collection('history'))); await cannot(read(db.member, 'history/h4'));
+  await cannot(list(db.rosters.collection('history'))); await cannot(list(db.kids.collection('history')));
+  // Deleting: Administrators only
+  await cannot(db.pastor.doc('history/h2').delete()); await can(db.admin.doc('history/h2').delete());
+  await cannot(read(stranger, 'history/h1')); await cannot(read(nobody, 'history/h1'));
+});
+console.log('Petty cash (made-up tins and amounts)');
+// Martha is the church secretary, so the first Keeper (settings rosterExtra). The office tin t1 is shared by Sipho (Roster
+// coordinator), Grace (Children's ministry) and Martha; Thandi (Pastor) has her own tin t2, where own-spend approval is on.
+// Tim is on the Council (so is the Treasurer): he sees everything and gives second approvals, read only otherwise.
+const sec = env.authenticatedContext('uid-sec', { email: 'martha@example.com', email_verified: true }).firestore();
+await env.withSecurityRulesDisabled(async ctx => {
+  const d = ctx.firestore();
+  await d.doc('roles/martha@example.com').set({ role: 'member', personId: 'p30' });
+  await d.doc('settings/church').update({ rosterExtra: ['p30'] });
+  await d.doc('pettyTins/t1').set({ name: 'Office tin', kind: 'shared', users: ['p05', 'p04', 'p30'], float: 200000, low: 50000, colour: 'sage', active: true, cash: 0, steps: 0, lastEntry: '' });
+  await d.doc('pettyTins/t2').set({ name: 'Thandi', kind: 'personal', users: ['p02'], float: 100000, selfApprove: true, active: true, cash: 0, steps: 0, lastEntry: '' });
+});
+async function peek(path) { let v = null; await env.withSecurityRulesDisabled(async c => { const x = await c.firestore().doc(path).get(); v = x.exists ? x.data() : null; }); return v; }
+// Save an entry the way Store.pettySave does: the entry, the tin's running total moved with it, and the slip's photo – one write.
+// off: make the total wrong by this much (to see it refused); noMove: leave the tin alone.
+async function pc(d, id, e, o = {}) {
+  const tin = await peek('pettyTins/' + e.tin), prev = await peek('pettyEntries/' + id), next = { date: '2026-12-01', ...e };
+  const delta = Petty.effect(next) - Petty.effect(prev), b = d.batch();
+  if (delta && !o.noMove) { next.step = tin.steps + 1; b.update(d.doc('pettyTins/' + e.tin), { cash: tin.cash + delta + (o.off || 0), steps: tin.steps + 1, lastEntry: id }); }
+  else next.step = prev ? prev.step : 0;
+  if (o.slip) b.set(d.doc('pettySlips/' + id), { data: 'data:image/jpeg;base64,AAAA', at: '2026-12-01 10:00' });
+  b.set(d.doc('pettyEntries/' + id), next);
+  return b.commit();
+}
+const was = async id => (await peek('pettyEntries/' + id));
+const spend = (by, kind, x) => ({ tin: 't1', type: 'spend', kind, by, taken: 0, amount: 0, what: 'Tea and milk', category: 'Refreshments', status: 'draft', keeperOk: '', secondOk: '', ...x });
+await t('petty cash: who sees the tins and entries', async () => {
+  for (const d of [db.admin, sec, db.member]) { await can(read(d, 'pettyTins/t1')); await can(read(d, 'pettyTins/t2')); await can(list(d.collection('pettyTins'))); }
+  await can(read(db.rosters, 'pettyTins/t1')); await cannot(read(db.rosters, 'pettyTins/t2'));   // Sipho: only the tins he uses
+  await can(list(db.rosters.collection('pettyTins').where('users', 'array-contains', 'p05'))); await cannot(list(db.rosters.collection('pettyTins')));
+  await can(read(db.pastor, 'pettyTins/t2')); await cannot(read(db.pastor, 'pettyTins/t1'));
+  for (const d of [db.attendee, standardMember, stranger, nobody]) await cannot(read(d, 'pettyTins/t1'));
+});
+await t('petty cash: tins – Keepers and Administrators make them; a tin starts empty; the own-spend switch is the Administrator’s', async () => {
+  const tin = { name: 'Kids tin', kind: 'shared', users: ['p04'], float: 50000, active: true, cash: 0, steps: 0, lastEntry: '' };
+  await cannot(db.rosters.doc('pettyTins/t3').set(tin)); await cannot(db.member.doc('pettyTins/t3').set(tin));   // staff, the Council: no
+  await cannot(sec.doc('pettyTins/t3').set({ ...tin, cash: 50000 }));                                       // never with cash in it (that is a top-up)
+  await cannot(sec.doc('pettyTins/t3').set({ ...tin, selfApprove: true }));                                  // the Keeper can't switch on own-spend approval
+  await cannot(sec.doc('pettyTins/t3').set({ ...tin, kind: 'personal', users: ['p04', 'p05'] }));            // a personal tin is one person's
+  await can(sec.doc('pettyTins/t3').set(tin));
+  await can(sec.doc('pettyTins/t3').update({ name: 'Children’s ministry tin', low: 10000 }));
+  await cannot(sec.doc('pettyTins/t3').update({ cash: 99900 })); await cannot(db.admin.doc('pettyTins/t3').update({ cash: 99900, steps: 1 }));
+  await cannot(sec.doc('pettyTins/t3').update({ selfApprove: true })); await can(db.admin.doc('pettyTins/t3').update({ selfApprove: false }));
+  await cannot(db.admin.doc('pettyTins/t3').delete());
+});
+await t('petty cash: a top-up moves the running total by exactly its amount', async () => {
+  const top = { tin: 't1', type: 'topup', amount: 200000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '' };
+  await cannot(pc(db.rosters, 'e1', { ...top, by: 'p05', keeperOk: 'p05' }));   // staff don't top up
+  await cannot(pc(sec, 'e1', top, { noMove: true }));                           // not without the tin's total
+  await cannot(pc(sec, 'e1', top, { off: 100 }));                               // not by a different amount
+  await can(pc(sec, 'e1', top));
+  if ((await peek('pettyTins/t1')).cash !== 200000) throw new Error('the office tin should hold R2,000');
+  await can(pc(sec, 'e2', { ...top, tin: 't2', amount: 100000 }));
+});
+await t('petty cash: a spend is cash or paid, and amounts are whole and sensible (rules review P3)', async () => {
+  await cannot(pc(db.rosters, 'e-bad1', spend('p05', 'other')));                                                    // no other kind of spend
+  await cannot(pc(db.rosters, 'e-bad2', spend('p05', 'cash', { taken: -500 })));                                    // nothing taken below zero
+  await cannot(pc(db.rosters, 'e-bad3', spend('p05', 'paid', { amount: 200000000 })));                              // over R1,000,000
+  await cannot(pc(db.rosters, 'e-bad4', spend('p05', 'paid', { category: 'x'.repeat(41) })));
+  await can(pc(db.rosters, 'e-ok', spend('p05', 'paid')));
+});
+await t('petty cash: someone sharing a sign-in with a Council member is not on the Council (rules review P2)', async () => {
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('roles/council-spouse@example.com').set({ role: 'member', personId: 'p40', roles: ['member'], also: ['p14'] }));
+  const spouse = env.authenticatedContext('uid-cs', { email: 'council-spouse@example.com', email_verified: true }).firestore();
+  await cannot(list(spouse.collection('pettyEntries')));                                                             // doesn't see every entry
+  await can(list(db.member.collection('pettyEntries')));                                                             // Tim, on the Council, does
+});
+await t('petty cash: "I took cash" – out of the tin at once, then the slip; the Keeper approves', async () => {
+  await cannot(pc(db.rosters, 'e3', spend('p05', 'cash', { tin: 't2', status: 'cash-out', taken: 30000, amount: 30000 })));   // not his tin
+  await cannot(pc(db.rosters, 'e3', spend('p04', 'cash', { status: 'cash-out', taken: 30000, amount: 30000 })));               // not as someone else
+  await cannot(pc(db.rosters, 'e3', spend('p05', 'cash', { status: 'cash-out', taken: 300000, amount: 300000 })));             // more than is in the tin
+  await cannot(pc(db.attendee, 'e3', spend('p16', 'cash', { status: 'cash-out', taken: 30000, amount: 30000 })));
+  await can(pc(db.rosters, 'e3', spend('p05', 'cash', { status: 'cash-out', taken: 30000, amount: 30000 })));
+  if ((await peek('pettyTins/t1')).cash !== 170000) throw new Error('R300 should have left the tin');
+  const e3 = await was('e3');
+  await cannot(pc(db.rosters, 'e3', { ...e3, status: 'waiting', amount: 27550, slipAt: 'x' }));                      // no photo of the slip
+  await cannot(pc(db.rosters, 'e3', { ...e3, status: 'waiting', amount: 31000, slipAt: 'x' }, { slip: true }));      // more than he took
+  await cannot(pc(db.rosters, 'e3', { ...e3, status: 'approved', keeperOk: 'p05', amount: 27550, slipAt: 'x' }, { slip: true }));   // can't approve it himself
+  await can(pc(db.rosters, 'e3', { ...e3, status: 'waiting', amount: 27550, slipAt: 'x' }, { slip: true }));
+  if ((await peek('pettyTins/t1')).cash !== 172450) throw new Error('the R24.50 change should be back in the tin');
+  const w = await was('e3');
+  await cannot(pc(db.rosters, 'e3', { ...w, keeperOk: 'p05', status: 'approved' }));                                // own-spend approval is off
+  await cannot(pc(db.rosters, 'e3', { ...w, amount: 20000 }));                                                       // no changes once sent
+  await cannot(pc(db.member, 'e3', { ...w, keeperOk: 'p14', status: 'approved' }));                                  // the Council doesn't give the first approval
+  await cannot(pc(sec, 'e3', { ...w, keeperOk: 'p30', status: 'waiting' }));                                         // complete, so it must say approved
+  await can(pc(sec, 'e3', { ...w, keeperOk: 'p30', status: 'approved' }));
+  await cannot(pc(sec, 'e3', { ...(await was('e3')), amount: 1000 }));                                               // approved: nobody changes it
+  await cannot(pc(db.admin, 'e3', { ...(await was('e3')), amount: 1000 }));
+});
+await t('petty cash: over R500 needs a second approver (Council member or Administrator), never the Keeper twice', async () => {
+  await can(pc(db.kids, 'e4', spend('p04', 'paid', { status: 'waiting', amount: 80000, what: 'Craft supplies', slipAt: 'x' }), { slip: true }));
+  const w = await was('e4');
+  await cannot(pc(sec, 'e4', { ...w, keeperOk: 'p30', status: 'approved' }));                                        // the Keeper alone isn't enough
+  await can(pc(sec, 'e4', { ...w, keeperOk: 'p30' }));
+  const k = await was('e4');
+  await cannot(pc(sec, 'e4', { ...k, secondOk: 'p30', status: 'approved' }));                                        // not the Keeper again
+  await cannot(pc(db.kids, 'e4', { ...k, secondOk: 'p04', status: 'approved' }));                                    // not the spender
+  await cannot(pc(db.rosters, 'e4', { ...k, secondOk: 'p05', status: 'approved' }));                                 // staff aren't second approvers
+  await can(pc(db.member, 'e4', { ...k, secondOk: 'p14', status: 'approved' }));                                     // Tim, on the Council
+  // "I paid": the tin is down only when the Keeper pays Grace back
+  if ((await peek('pettyTins/t1')).cash !== 172450) throw new Error('an "I paid" spend leaves the tin only when paid back');
+  const a = await was('e4');
+  await cannot(pc(db.member, 'e4', { ...a, status: 'reimbursed', paidBy: 'p14' }));                                  // the Council is read only
+  await can(pc(sec, 'e4', { ...a, status: 'reimbursed', paidBy: 'p30' }));
+  if ((await peek('pettyTins/t1')).cash !== 92450) throw new Error('R800 should have been paid out');
+});
+await t('petty cash: approving your own spend – only where the Administrator switched it on, and only up to R500', async () => {
+  await can(pc(db.pastor, 'e5', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 10000, slipAt: 'x' }), { slip: true }));
+  await can(pc(db.pastor, 'e5', { ...(await was('e5')), keeperOk: 'p02', status: 'approved' }));
+  await can(pc(db.pastor, 'e6', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 60000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.pastor, 'e6', { ...(await was('e6')), keeperOk: 'p02' }));                                      // over R500: someone else
+  await can(pc(db.kids, 'e7', spend('p04', 'paid', { status: 'waiting', amount: 1000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.kids, 'e7', { ...(await was('e7')), keeperOk: 'p04', status: 'approved' }));                    // off on the office tin
+});
+await t('petty cash: a lost slip – only an Administrator approves it, with a reason; the Keeper’s own spend needs someone else', async () => {
+  await can(pc(db.rosters, 'e8', spend('p05', 'cash', { status: 'cash-out', taken: 15000, amount: 15000 })));
+  const c = await was('e8'), lost = { ...c, status: 'approved', keeperOk: 'p30', slipLost: { by: 'p30', reason: 'Lost at the fete', at: 'now' } };
+  await cannot(pc(sec, 'e8', lost));                                                                                 // not the Keeper
+  await cannot(pc(db.admin, 'e8', { ...lost, keeperOk: 'p01', slipLost: { by: 'p01', reason: '', at: 'now' } }));    // a reason is needed
+  await can(pc(db.admin, 'e8', { ...lost, keeperOk: 'p01', slipLost: { by: 'p01', reason: 'Lost at the fete', at: 'now' } }));
+  await can(pc(sec, 'e9', spend('p30', 'paid', { status: 'waiting', amount: 5000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(sec, 'e9', { ...(await was('e9')), keeperOk: 'p30', status: 'approved' }));                       // the Keeper's own
+  await can(pc(db.admin, 'e9', { ...(await was('e9')), keeperOk: 'p01', status: 'approved' }));
+});
+await t('petty cash: sent back with a note, sent again; voided with a reason (cash back), never one’s own', async () => {
+  await can(pc(db.kids, 'e10', spend('p04', 'paid', { status: 'waiting', amount: 4000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.rosters, 'e10', { ...(await was('e10')), status: 'sent-back', backNote: 'Retake' }));
+  await cannot(pc(sec, 'e10', { ...(await was('e10')), status: 'sent-back', backNote: '' }));
+  await can(pc(sec, 'e10', { ...(await was('e10')), status: 'sent-back', backNote: 'Please retake the photo' }));
+  await can(pc(db.kids, 'e10', { ...(await was('e10')), status: 'waiting' }, { slip: true }));
+  const before = (await peek('pettyTins/t1')).cash, e3 = await was('e3');
+  await cannot(pc(db.rosters, 'e3', { ...e3, status: 'voided', voidBy: 'p05', voidReason: 'Oops' }));
+  await cannot(pc(sec, 'e3', { ...e3, status: 'voided', voidBy: 'p30', voidReason: '' }));
+  await can(pc(sec, 'e3', { ...e3, status: 'voided', voidBy: 'p30', voidReason: 'Recorded twice' }));
+  if ((await peek('pettyTins/t1')).cash !== before + 27550) throw new Error('a voided spend no longer counts');
+  await cannot(pc(sec, 'e9', { ...(await was('e9')), status: 'voided', voidBy: 'p30', voidReason: 'Mine' }));        // the Keeper's own spend
+});
+await t('petty cash: the running total never changes on its own; slips stay as sent; only drafts are deleted', async () => {
+  for (const d of [sec, db.rosters, db.admin]) await cannot(d.doc('pettyTins/t1').update({ cash: 999999, steps: (await peek('pettyTins/t1')).steps + 1, lastEntry: 'e1' }));
+  await can(read(db.kids, 'pettySlips/e10')); await can(read(db.member, 'pettySlips/e10')); await can(read(sec, 'pettySlips/e10'));
+  await cannot(read(db.rosters, 'pettySlips/e10')); await cannot(read(db.attendee, 'pettySlips/e10'));
+  await cannot(db.kids.doc('pettySlips/e10').set({ data: 'data:image/jpeg;base64,BBBB', at: 'later' }));            // sent: the photo stays
+  await cannot(db.kids.doc('pettySlips/e10').set({ data: 'x'.repeat(400001), at: 'x' }));
+  await can(pc(db.rosters, 'e11', spend('p05', 'paid', {}), { slip: true }));
+  await cannot(db.kids.doc('pettyEntries/e11').delete()); await cannot(db.admin.doc('pettyEntries/e4').delete()); await cannot(db.kids.doc('pettyEntries/e10').delete());
+  const b = db.rosters.batch(); b.delete(db.rosters.doc('pettySlips/e11')); b.delete(db.rosters.doc('pettyEntries/e11')); await can(b.commit());
+  await can(list(db.rosters.collection('pettyEntries').where('by', '==', 'p05'))); await cannot(list(db.rosters.collection('pettyEntries')));
+  await can(list(db.member.collection('pettyEntries'))); await cannot(read(db.attendee, 'pettyEntries/e4')); await cannot(read(db.pastor, 'pettyEntries/e4'));
+  const tin = await peek('pettyTins/t1'), entries = []; await env.withSecurityRulesDisabled(async c => { (await c.firestore().collection('pettyEntries').get()).forEach(x => entries.push(x.data())); });
+  if (tin.cash !== Petty.cashIn(entries, 't1')) throw new Error('the running total should equal the sum of the entries');
+});
+await t('petty cash: closing a month – only a Keeper, with the count; a difference comes with its adjustment', async () => {
+  await env.withSecurityRulesDisabled(async c => { await c.firestore().doc('pettyTins/t3').set({ name: 'Hall tin', kind: 'shared', users: ['p05', 'p30'], float: 50000, active: true, cash: 0, steps: 0, lastEntry: '' }); });
+  await can(pc(sec, 'm1', { tin: 't3', type: 'topup', amount: 50000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', date: '2026-10-20' }));
+  await can(pc(db.rosters, 'm2', spend('p05', 'cash', { tin: 't3', status: 'cash-out', taken: 6000, amount: 6000, date: '2026-10-22' })));
+  // The way Store.pettyClose does it: the month's record, the tin's closedTo and (when the count differs) the adjustment - one write
+  const close = (d, month, counted, o = {}) => {
+    const b = d.batch(), expected = o.expected ?? 44000, diff = counted - expected;
+    const rec = { tin: 't3', month, expected, counted, difference: diff, closedBy: o.by || 'p30', closedAt: 'now', note: o.note ?? '' };
+    if (o.adjust) {
+      rec.adjust = o.adjust;
+      b.set(d.doc('pettyEntries/' + o.adjust), { tin: 't3', type: 'adjust', kind: diff < 0 ? 'short' : 'over', amount: Math.abs(diff), what: '', category: '', date: o.adjDate || '2026-11-03',
+        by: o.by || 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: o.note ?? '', month, step: 0 });
+    }
+    if (!o.noMonth) b.set(d.doc('pettyMonths/t3_' + month), rec);
+    if (!o.noTin) b.update(d.doc('pettyTins/t3'), { closedTo: month });
+    return b.commit();
+  };
+  await cannot(close(db.rosters, '2026-10', 44000, { by: 'p05' }));                                                  // staff don't close
+  await cannot(close(db.admin, '2026-10', 44000, { by: 'p01' }));                                                    // nor an Administrator who isn't a Keeper
+  await cannot(close(sec, '2026-10', 44000, { noMonth: true }));                                                     // closedTo moves only with the month's record
+  await cannot(close(sec, '2026-10', 44000, { noTin: true }));                                                       // and the record only with closedTo
+  await cannot(close(sec, '2026-10', 40000, { expected: 40000 }));                                                   // expected is the tin's real total
+  const why = 'Short R40 - cannot account for it';
+  await cannot(close(sec, '2026-10', 40000, { note: why }));                                                         // a difference needs its adjustment
+  await cannot(close(sec, '2026-10', 40000, { adjust: 'a1', note: '' }));                                            // and a reason
+  await cannot(close(sec, '2026-10', 40000, { adjust: 'a1', note: why, adjDate: '2026-10-31' }));                    // dated after the month, not in it
+  await can(close(sec, '2026-10', 40000, { adjust: 'a1', note: why }));
+  const tin = await peek('pettyTins/t3');
+  if (tin.closedTo !== '2026-10' || tin.cash !== 44000) throw new Error('closed, and the cash moves only when the adjustment is approved');
+  await cannot(close(sec, '2026-10', 44000));                                                                        // only once
+  await cannot(sec.doc('pettyTins/t3').update({ closedTo: '2026-09' }));                                             // never back
+  await cannot(pc(sec, 'a2', { tin: 't3', type: 'adjust', kind: 'over', amount: 1000, by: 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: 'Found R10', month: '2026-11', date: '2026-11-04' }));   // not on its own
+  // The adjustment: an Administrator who didn't record it approves it (not the Keeper, not the Council); then the tin holds what was counted
+  const a1 = await was('a1');
+  await cannot(pc(sec, 'a1', { ...a1, keeperOk: 'p30', status: 'approved' }));
+  await cannot(pc(db.member, 'a1', { ...a1, keeperOk: 'p14', status: 'approved' }));
+  await cannot(pc(sec, 'a1', { ...a1, status: 'sent-back', backNote: 'Count again' }));
+  await can(pc(db.admin, 'a1', { ...a1, keeperOk: 'p01', status: 'approved' }));
+  if ((await peek('pettyTins/t3')).cash !== 40000) throw new Error('the approved shortage should leave R400 in the tin');
+});
+await t('petty cash: a closed month is locked; a second person confirms it, never the Keeper who closed it', async () => {
+  await cannot(pc(db.rosters, 'm3', spend('p05', 'paid', { tin: 't3', date: '2026-10-30' })));                        // nothing dated in it
+  await cannot(pc(sec, 'm4', { tin: 't3', type: 'topup', amount: 1000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', date: '2026-09-30' }));   // or before it
+  await can(pc(db.rosters, 'm3', spend('p05', 'paid', { tin: 't3', date: '2026-11-02' })));
+  const m2 = await was('m2');
+  await cannot(pc(db.rosters, 'm2', { ...m2, status: 'waiting', amount: 5000, slipAt: 'x' }, { slip: true }));         // its entries don't change
+  await cannot(pc(sec, 'm2', { ...m2, status: 'voided', voidBy: 'p30', voidReason: 'Twice' }));                       // nor are voided
+  const mo = db => db.doc('pettyMonths/t3_2026-10');
+  await can(read(db.member, 'pettyMonths/t3_2026-10')); await can(read(sec, 'pettyMonths/t3_2026-10')); await can(read(db.admin, 'pettyMonths/t3_2026-10'));
+  await cannot(read(db.rosters, 'pettyMonths/t3_2026-10')); await cannot(read(db.attendee, 'pettyMonths/t3_2026-10'));
+  await cannot(mo(sec).update({ confirmedBy: { by: 'p30', at: 'now' } }));                                            // the Keeper who closed it
+  await cannot(mo(db.rosters).update({ confirmedBy: { by: 'p05', at: 'now' } }));                                     // staff
+  await cannot(mo(db.member).update({ confirmedBy: { by: 'p01', at: 'now' } }));                                      // as someone else
+  await cannot(mo(db.member).update({ confirmedBy: { by: 'p14', at: 'now' }, counted: 44000 }));                      // nothing else changes
+  await can(mo(db.member).update({ confirmedBy: { by: 'p14', at: 'now' } }));                                         // Tim, on the Council (the Treasurer would)
+  await cannot(mo(db.admin).update({ confirmedBy: { by: 'p01', at: 'later' } }));                                     // only once
+  await cannot(mo(sec).delete());
+});
+// Stage 3: a transfer between tins, saved the way Store.pettySave does – on approval both tins' running totals move in the same
+// write (one step each; the entry's step points at its tin, toStep at the other). noTo: leave the other tin alone; off: get it wrong.
+async function tf(d, id, e, o = {}) {
+  const prev = await peek('pettyEntries/' + id), next = { date: '2026-12-01', what: '', category: '', ...e, step: prev ? prev.step : 0, toStep: prev ? prev.toStep : 0 };
+  const delta = Petty.effect(next) - Petty.effect(prev), b = d.batch();
+  if (delta && !o.noMove) {
+    const from = await peek('pettyTins/' + next.tin), to = await peek('pettyTins/' + next.toTin);
+    next.step = from.steps + 1; next.toStep = to.steps + 1;
+    b.update(d.doc('pettyTins/' + next.tin), { cash: from.cash + delta, steps: from.steps + 1, lastEntry: id });
+    if (!o.noTo) b.update(d.doc('pettyTins/' + next.toTin), { cash: to.cash - delta + (o.off || 0), steps: to.steps + 1, lastEntry: id });
+  }
+  b.set(d.doc('pettyEntries/' + id), next);
+  return b.commit();
+}
+const move = x => ({ tin: 't1', toTin: 't2', type: 'transfer', amount: 20000, by: 'p30', status: 'waiting', keeperOk: '', secondOk: '', note: 'Cash for the youth camp', ...x });
+await t('petty cash: a transfer – a Keeper or Administrator records it, with a reason; it waits and moves nothing yet', async () => {
+  const t1 = (await peek('pettyTins/t1')).cash, t2 = (await peek('pettyTins/t2')).cash;
+  await cannot(tf(db.rosters, 'x1', move({ by: 'p05' })));                                                         // staff don't move cash
+  await cannot(tf(db.member, 'x1', move({ by: 'p14' })));                                                          // nor the Council
+  await cannot(tf(sec, 'x1', move({ by: 'p05' })));                                                                // not as someone else
+  await cannot(tf(sec, 'x1', move({ note: '' })));                                                                 // a reason is needed
+  await cannot(tf(sec, 'x1', move({ toTin: 't1' })));                                                              // not to the same tin
+  await cannot(tf(sec, 'x1', move({ toTin: 'nowhere' })));                                                         // nor to a tin that isn't there
+  await cannot(tf(sec, 'x1', move({ status: 'approved', keeperOk: 'p30' })));                                      // never approved by whoever records it
+  await cannot(tf(sec, 'x1', move({ kind: 'cash', taken: 20000 })));                                               // a transfer is not a spend
+  await cannot(tf(sec, 'x1', move({ toTin: 't3', date: '2026-10-15' })));                                          // not into a closed month
+  await cannot(tf(sec, 'x1', move({ tin: 't3', toTin: 't1', date: '2026-10-20' })));                               // nor out of one
+  await cannot(pc(sec, 'x1', { tin: 't1', type: 'topup', amount: 1000, by: 'p30', status: 'approved', keeperOk: 'p30', secondOk: '', toTin: 't2' }));   // only transfers go somewhere
+  await can(tf(sec, 'x1', move()));
+  if ((await peek('pettyTins/t1')).cash !== t1 || (await peek('pettyTins/t2')).cash !== t2) throw new Error('nothing moves while a transfer waits');
+  await can(read(db.member, 'pettyEntries/x1')); await cannot(read(db.rosters, 'pettyEntries/x1')); await cannot(read(db.pastor, 'pettyEntries/x1'));
+});
+await t('petty cash: a transfer is approved by someone else; then both tins move together, by exactly its amount', async () => {
+  const w = await was('x1'), t1 = (await peek('pettyTins/t1')).cash, t2 = (await peek('pettyTins/t2')).cash;
+  await cannot(tf(sec, 'x1', { ...w, keeperOk: 'p30', status: 'approved' }));                                      // not the Keeper who recorded it
+  await cannot(tf(db.member, 'x1', { ...w, keeperOk: 'p14', status: 'approved' }));                                // the Council doesn't give the first approval
+  await cannot(tf(db.rosters, 'x1', { ...w, keeperOk: 'p05', status: 'approved' }));                               // nor staff
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { noTo: true }));                  // both tins, or neither
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { noMove: true }));
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }, { off: 100 }));                    // by exactly its amount
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'waiting' }));                                  // complete, so it must say approved
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved', toTin: 't3' }));                    // where it goes doesn't change
+  await cannot(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved', amount: 25000 }));                  // nor how much
+  await can(tf(db.admin, 'x1', { ...w, keeperOk: 'p01', status: 'approved' }));
+  if ((await peek('pettyTins/t1')).cash !== t1 - 20000 || (await peek('pettyTins/t2')).cash !== t2 + 20000) throw new Error('R200 should have moved from the office tin to Thandi’s');
+  const a = await was('x1');
+  await cannot(tf(db.admin, 'x1', { ...a, status: 'voided', voidBy: 'p01', voidReason: 'Wrong tin' }));            // approved: moved back with another transfer instead
+  await cannot(tf(sec, 'x1', { ...a, note: 'Changed' }));
+  const s2 = (await peek('pettyTins/t2')).steps;                                                                  // the other tin's total moves only with its entry
+  await cannot(sec.doc('pettyTins/t2').update({ cash: 999999, steps: s2 + 1, lastEntry: 'x1' }));
+  const entries = []; await env.withSecurityRulesDisabled(async c => { (await c.firestore().collection('pettyEntries').get()).forEach(x => entries.push(x.data())); });
+  for (const id of ['t1', 't2']) if ((await peek('pettyTins/' + id)).cash !== Petty.cashIn(entries, id)) throw new Error(id + ': the running total should equal the sum of the entries, transfers in and out');
+});
+await t('petty cash: a transfer over R500 needs a second approver; one waiting may be voided; never below zero', async () => {
+  await can(tf(db.admin, 'x2', move({ tin: 't2', toTin: 't1', amount: 60000, by: 'p01', note: 'Back to the office' })));
+  const w = await was('x2');
+  await cannot(tf(sec, 'x2', { ...w, keeperOk: 'p30', status: 'approved' }));                                      // the Keeper alone isn't enough
+  await can(tf(sec, 'x2', { ...w, keeperOk: 'p30' }));
+  const k = await was('x2');
+  await cannot(tf(sec, 'x2', { ...k, secondOk: 'p30', status: 'approved' }));                                      // not the Keeper again
+  await cannot(tf(db.admin, 'x2', { ...k, secondOk: 'p01', status: 'approved' }));                                 // not whoever recorded it
+  await cannot(tf(db.rosters, 'x2', { ...k, secondOk: 'p05', status: 'approved' }));                               // staff aren't second approvers
+  await can(tf(db.member, 'x2', { ...k, secondOk: 'p14', status: 'approved' }));                                   // Tim, on the Council
+  await can(tf(sec, 'x3', move({ amount: 900000, note: 'Too much' })));                                            // recorded (the app would refuse it first)
+  await cannot(tf(db.admin, 'x3', { ...(await was('x3')), keeperOk: 'p01', status: 'approved' }));                 // but never approved below zero
+  await cannot(tf(db.rosters, 'x3', { ...(await was('x3')), status: 'voided', voidBy: 'p05', voidReason: 'No' }));  // staff don't void
+  await can(tf(sec, 'x3', { ...(await was('x3')), status: 'voided', voidBy: 'p30', voidReason: 'Typed the wrong amount' }));   // its Keeper may, while it waits
+});
+await t('petty cash: own-spend approval per tin – only Administrators and the Rector; a tin can allow it or refuse it; off by default', async () => {
+  await cannot(sec.doc('pettyTins/t1').update({ selfApprove: true })); await cannot(db.member.doc('pettyTins/t1').update({ selfApprove: true }));
+  await cannot(db.kids.doc('pettyTins/t1').update({ selfApprove: true }));
+  await can(db.admin.doc('pettyTins/t1').update({ selfApprove: true }));                                            // allowed on this tin, though the church's is off
+  await can(pc(db.kids, 'e7', { ...(await was('e7')), keeperOk: 'p04', status: 'approved' }));
+  await can(db.admin.doc('settings/church').update({ pettySelfApprove: true }));
+  await can(db.admin.doc('pettyTins/t2').update({ selfApprove: false }));                                           // not on this tin, though the church's is on
+  await can(pc(db.pastor, 'e12', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 1000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.pastor, 'e12', { ...(await was('e12')), keeperOk: 'p02', status: 'approved' }));
+  await can(db.admin.doc('pettyTins/t2').update({ selfApprove: firebase.firestore.FieldValue.delete() }));          // back to following the church (on)
+  await can(pc(db.pastor, 'e12', { ...(await was('e12')), keeperOk: 'p02', status: 'approved' }));
+  await can(db.admin.doc('settings/church').update({ pettySelfApprove: false }));                                   // the church's off: so is a tin that follows it
+  await can(pc(db.pastor, 'e13', spend('p02', 'paid', { tin: 't2', status: 'waiting', amount: 1000, slipAt: 'x' }), { slip: true }));
+  await cannot(pc(db.pastor, 'e13', { ...(await was('e13')), keeperOk: 'p02', status: 'approved' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
+  await can(settingsPastor.doc('pettyTins/t1').update({ selfApprove: false }));                                     // Andile, now the Rector
+  await cannot(settingsPastor.doc('pettyTins/t1').update({ selfApprove: true, name: 'Renamed' }));                 // that switch and nothing else
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
+  await cannot(settingsPastor.doc('pettyTins/t1').update({ selfApprove: true }));                                   // no longer the Rector
+});
+// Messages about petty cash (js/petty.js notices; firestore.rules pettyNote) and the names kept with the records (pettyNames)
+await env.withSecurityRulesDisabled(async c => {
+  const d = c.firestore(), e = x => ({ tin: 't1', type: 'spend', kind: 'paid', taken: 0, what: 'Tea', category: 'Refreshments', date: '2026-12-01', step: 0, secondOk: '', keeperOk: '', ...x });
+  await d.doc('people/p01').update({ appRole: 'admin' });
+  await d.doc('pettyEntries/nw1').set(e({ by: 'p05', status: 'waiting', amount: 10000 }));
+  await d.doc('pettyEntries/nw2').set(e({ by: 'p04', status: 'waiting', amount: 80000, keeperOk: 'p30' }));
+  await d.doc('pettyEntries/nw3').set(e({ by: 'p05', status: 'approved', amount: 10000, keeperOk: 'p30' }));
+  await d.doc('pettyEntries/nw4').set(e({ by: 'p05', status: 'sent-back', amount: 10000, backNote: 'Retake the photo', decidedAt: '2026-12-02 10:15' }));
+  await d.doc('pettyTins/t9').set({ name: 'Low tin', kind: 'personal', users: ['p05'], float: 100000, low: 50000, active: true, cash: 1000, steps: 4, lastEntry: '' });
+});
+const note = (d, id, from, to, about, petty, x) => d.doc('messages/' + id).set({ kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: about, petty, title: 'Petty cash', body: 'Words',
+  fromId: from, fromName: 'Someone', to: [to], deliveredBy: [from], readBy: [from], ...(x || {}) });
+await t('petty cash messages: the spender tells a Keeper or Administrator – once, with the id made from what it is about', async () => {
+  await can(note(db.rosters, 'petty_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));                    // never twice
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p30b', 'p05', 'p30', 'nw1', 'waiting'));                   // the id must be the one made from it
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p14', 'p05', 'p14', 'nw1', 'waiting'));                    // the Council isn't the Keeper
+  await can(note(db.rosters, 'petty_nw1_waiting_p01', 'p05', 'p01', 'nw1', 'waiting'));                       // an Administrator
+  await cannot(note(db.kids, 'petty_nw1_waiting_p30x', 'p04', 'p30', 'nw1', 'waiting'));                      // not someone else's spend
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p01x', 'p05', 'p01', 'nw1', 'waiting', { replyTo: 'm1' }));
+  await cannot(db.rosters.doc('messages/petty_nw1_waiting_p02').set({ kind: 'direct', about: 'petty', aboutId: 'nw1', petty: 'waiting', body: 'x', fromId: 'p05', fromName: 'S', to: ['p02', 'p30'], deliveredBy: ['p05'], readBy: ['p05'] }));
+});
+await t('petty cash messages: a second approver is asked by the first; the spender is told it is approved, sent back or paid', async () => {
+  await can(note(sec, 'petty_nw2_second_p14', 'p30', 'p14', 'nw2', 'second'));                                 // Tim, on the Council
+  await can(note(sec, 'petty_nw2_second_p01', 'p30', 'p01', 'nw2', 'second'));                                 // an Administrator
+  await cannot(note(sec, 'petty_nw2_second_p05', 'p30', 'p05', 'nw2', 'second'));                              // staff aren't second approvers
+  await cannot(note(sec, 'petty_nw2_second_p04', 'p30', 'p04', 'nw2', 'second'));                              // nor the spender
+  await cannot(note(db.member, 'petty_nw2_second_p01', 'p14', 'p01', 'nw2', 'second'));                        // only the first approver asks
+  await can(note(sec, 'petty_nw3_approved_p05', 'p30', 'p05', 'nw3', 'approved'));
+  await cannot(note(db.member, 'petty_nw3_approved_p05', 'p14', 'p05', 'nw3', 'approved'));
+  await cannot(note(sec, 'petty_nw3_approved_p04', 'p30', 'p04', 'nw3', 'approved'));                          // only to the spender
+  await can(note(sec, 'petty_nw4_back_202612021015_p05', 'p30', 'p05', 'nw4', 'back'));                        // sent back: its round in the id
+  await cannot(note(sec, 'petty_nw4_back_p05', 'p30', 'p05', 'nw4', 'back'));
+  await cannot(note(db.kids, 'petty_nw4_back_202612021015_p05x', 'p04', 'p05', 'nw4', 'back'));
+  await cannot(note(sec, 'petty_nw3_paid_p05', 'p30', 'p05', 'nw3', 'paid'));                                  // not paid back yet
+});
+await t('petty cash messages: a low tin – from someone who uses it, to a Keeper or Administrator, once each time it goes low', async () => {
+  await can(note(db.rosters, 'petty_t9_low4_p30', 'p05', 'p30', 't9', 'low'));
+  await cannot(note(db.rosters, 'petty_t9_low3_p01', 'p05', 'p01', 't9', 'low'));                              // not the tin's step now
+  await cannot(note(db.kids, 'petty_t9_low4_p01', 'p04', 'p01', 't9', 'low'));                                 // Grace doesn't use it
+  await cannot(note(db.rosters, 'petty_t9_low4_p14', 'p05', 'p14', 't9', 'low'));                              // the Council isn't told
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('pettyTins/t9').update({ cash: 60000 }));
+  await cannot(note(db.rosters, 'petty_t9_low4_p01', 'p05', 'p01', 't9', 'low'));                              // not low any more
+});
+await t('petty cash names: a person writes their own, a Keeper anyone’s; those who see every entry read them', async () => {
+  await can(db.rosters.doc('pettyNames/p05').set({ name: 'Sipho Dlamini', updatedAt: 'x' }));
+  await cannot(db.rosters.doc('pettyNames/p04').set({ name: 'Somebody else' }));
+  await can(sec.doc('pettyNames/p04').set({ name: 'Grace' }));
+  await cannot(sec.doc('pettyNames/p06').set({ name: 'Grace', note: 'more' }));                                // only a name
+  await cannot(sec.doc('pettyNames/p06').set({ name: '' }));
+  await can(read(db.member, 'pettyNames/p04')); await can(list(db.member.collection('pettyNames')));             // the Council
+  await cannot(read(db.kids, 'pettyNames/p05')); await can(read(db.kids, 'pettyNames/p04'));                   // others: only their own
+  await cannot(sec.doc('pettyNames/p04').delete()); await can(db.admin.doc('pettyNames/p04').delete());
+});
+await t('petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers', async () => {
+  await cannot(settingsPastor.doc('settings/church').update({ pettyLevel: 100000 }));
+  await cannot(settingsPastor.doc('settings/church').update({ keepers: { petty: ['p03'] } }));
+  await cannot(sec.doc('settings/church').update({ pettySelfApprove: true }));
+  await can(db.admin.doc('settings/church').update({ pettyLevel: 60000 }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p03' }));
+  await can(settingsPastor.doc('settings/church').update({ pettySelfApprove: true }));                              // Andile is now the Rector
+  await cannot(settingsPastor.doc('settings/church').update({ pettySelfApprove: false, churchName: 'Other' }));
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete(),
+    pettyLevel: firebase.firestore.FieldValue.delete(), pettySelfApprove: firebase.firestore.FieldValue.delete(), rosterExtra: firebase.firestore.FieldValue.delete() }));
+});
 await t('the parts not built yet (Subscription records) are closed to everyone', async () => {
   for (const c of ['subscription/church']) {
     await cannot(db.admin.doc(c).set({ a: 1 })); await cannot(read(db.admin, c)); await cannot(read(db.member, c));
   }
 });
+console.log('Download only what changed (roadmap 032)');
+await t('a change time (_at) must be the server’s own time; saving without one still works (older apps)', async () => {
+  await can(db.admin.doc('families/f-at').set({ name: 'At family' }));                                         // stamped by the wrapper
+  await cannot(RAW.set.call(db.admin.doc('families/f-at'), { name: 'At family', _at: new Date(0) }));            // a time chosen by the phone
+  await can(RAW.set.call(db.admin.doc('families/f-at'), { name: 'At family, no stamp' }));
+  await can(db.member.doc('people/p14').update({ mobile: '0820000000' }));                                      // a member's own change, with its stamp
+  await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000001', _at: new Date(0) }));
+});
+await t('an Administrator’s app may add a change time and nothing else (older records); someone the record isn’t for may not', async () => {
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('messages/m-at'), { kind: 'staff', fromId: 'p02', fromName: 'Thandi', to: ['p14'], body: 'Hi', readBy: [], deliveredBy: [] }));
+  await cannot(RAW.update.call(db.attendee.doc('messages/m-at'), { _at: stampNow() }));            // not sent to them
+  await can(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow() }));                 // its recipient (as when marking it read): only the server's time
+  await cannot(RAW.update.call(db.member.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
+  await can(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow() }));
+  await cannot(RAW.update.call(db.admin.doc('messages/m-at'), { _at: stampNow(), body: 'Changed' }));
+});
+await t('deleted-record notes: only with a real delete, only list and id, read only by people who may read the whole list (G1, G2)', async () => {
+  const note = (d, t, c, id, extra) => RAW.set.call(d.doc(t + '/' + c + '~' + id), Object.assign({ c, id, _at: stampNow() }, extra || {}));
+  const del = (d, path) => { const [c, id] = path.split('/'), b = d.batch(); RAW.bdelete.call(b, d.doc(path)); RAW.bset.call(b, d.doc(GONE_TIER[c] + '/' + c + '~' + id), { c, id, _at: stampNow() }); return b.commit(); };
+  await env.withSecurityRulesDisabled(async c => {
+    await RAW.set.call(c.firestore().doc('skills/sk-at'), { personId: 'p14', positionId: 'x' });
+    await RAW.set.call(c.firestore().doc('officeNotes/p14'), { entries: [] });
+    await RAW.set.call(c.firestore().doc('teams/tm-at'), { name: 'Tea' });
+  });
+  await cannot(note(db.rosters, 'goneStaff', 'skills', 'sk-at'));            // it still exists
+  await cannot(note(db.member, 'goneStaff', 'skills', 'never-was'));         // nothing was deleted: no made-up notes
+  await can(del(db.rosters, 'skills/sk-at'));                                // deleted with its note in one write
+  await can(del(db.pastor, 'officeNotes/p14'));
+  await can(del(db.rosters, 'teams/tm-at'));
+  await cannot(RAW.set.call(db.rosters.doc('gone/officeNotes~p14'), { c: 'officeNotes', id: 'p14', _at: stampNow() }));   // not in the public place
+  // Who reads which place
+  await can(read(db.attendee, 'gone/teams~tm-at')); await can(list(db.member.collection('gone')));
+  await cannot(read(db.member, 'goneStaff/skills~sk-at')); await cannot(list(db.attendee.collection('goneStaff')));
+  await can(read(db.rosters, 'goneStaff/skills~sk-at')); await can(list(db.kids.collection('goneStaff')));
+  await cannot(read(db.rosters, 'goneOffice/officeNotes~p14')); await cannot(read(db.member, 'goneOffice/officeNotes~p14'));
+  await can(read(db.pastor, 'goneOffice/officeNotes~p14')); await can(list(db.admin.collection('goneOffice')));
+  await cannot(read(stranger, 'gone/teams~tm-at'));
+  // A note never holds anything else, its id matches, and only Administrators clear them
+  await env.withSecurityRulesDisabled(c => RAW.set.call(c.firestore().doc('skills/sk-2'), { personId: 'p14', positionId: 'x' }));
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~sk-2'), { c: 'skills', id: 'sk-2', _at: stampNow(), name: 'Tim' }); await cannot(b.commit()); }
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~other'), { c: 'skills', id: 'sk-2', _at: stampNow() }); await cannot(b.commit()); }
+  { const b = db.rosters.batch(); RAW.bdelete.call(b, db.rosters.doc('skills/sk-2')); RAW.bset.call(b, db.rosters.doc('goneStaff/skills~sk-2'), { c: 'skills', id: 'sk-2', _at: new Date(0) }); await cannot(b.commit()); }
+  await cannot(db.member.doc('gone/teams~tm-at').delete()); await can(db.admin.doc('gone/teams~tm-at').delete());
+  await can(list(db.admin.collection('people').where('_at', '>', firebase.firestore.Timestamp.fromMillis(0))));   // "changed since" on a whole list
+});
+await t('a change time must be the server’s also where only some fields may change (G3)', async () => {
+  await cannot(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000002', _at: 1 }));
+  await can(RAW.update.call(db.member.doc('people/p14'), { mobile: '0820000003', _at: stampNow() }));
+});
+
+// The Library's reviews and scores (tests/rules-library.mjs; the same checks run against the copy in tests/fake-firebase.js).
+// Before the rostering checks, which seed their own church settings.
+console.log('Library reviews and scores');
+await library({ t, can, cannot, at: stampNow, inc: n => firebase.firestore.FieldValue.increment(n), del: () => firebase.firestore.FieldValue.delete(),
+  fp: (...segs) => new firebase.firestore.FieldPath(...segs), as: { admin: as('admin') }, nobody, peek,
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
+
+// Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
+// Last, as they switch drafts on for the whole test church, which can't be undone.
+await rostering({ t, can, cannot, at: stampNow, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
+
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 
 await env.cleanup();

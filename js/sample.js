@@ -103,6 +103,8 @@ function makeSampleData() {
     ['ss', 'kids', 'Sunday School', 2],
     ['tea', 'hosp', 'Tea & coffee', 2]
   ].map(function (p) { return { id: p[0], teamId: p[1], name: p[2], needed: p[3] }; });
+  // How people join from the Serve page: anyone may join the greeters; Sunday School needs a check first
+  positions.forEach(function (p) { if (p.id === 'greet') p.signup = 'open'; if (p.id === 'ss') p.requirements = ['child-protection']; });
   var S = function (personId, positionId, f) { return { id: 'k' + personId + positionId, personId: personId, positionId: positionId, frequency: f || 'fortnightly' }; };
   var skills = [
     S('p10', 'door'), S('p11', 'tea'), S('p19', 'door'), S('p20', 'door'), S('p23', 'door', 'monthly'), S('p25', 'greet'), S('p26', 'greet'), S('p09', 'greet'),
@@ -118,7 +120,7 @@ function makeSampleData() {
     { id: 'g4', name: 'Megan & David Smith', kind: 'apart', strength: 'must', memberIds: ['p17', 'p18'], note: 'One stays with the baby.' }
   ];
   // An offer to serve, waiting for the roster coordinator (Rosters → Teams)
-  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' }];
+  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' }];
   var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '09:30', name: 'Morning service' }; });
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
@@ -176,7 +178,7 @@ function makeSampleData() {
   return {
     version: 1,
     settings: {
-      churchName: 'Christ Church Howick', demo: true, dataVersion: 5,
+      churchName: 'Christ Church Howick', demo: true, keepers: { petty: ['p05'] }, location: { lat: -29.47, lng: 30.23, place: 'KwaZulu-Natal, South Africa', checked: '2026-11-29' }, dataVersion: 5,
       modules: { people: true, rosters: true, leave: true, privacy: true, import: true, settings: true, board: true, market: true, events: true },
       informationOfficer: { name: '[Information Officer]', email: '[email]', phone: '[phone]', registered: false, deputy: '' },
       retentionMonths: 24,
@@ -186,6 +188,8 @@ function makeSampleData() {
     services: services, assignments: assignments, groups: groups, blockouts: blockouts, serveOffers: serveOffers, guardians: guardians, noCollect: noCollect,
     dsr: [{ id: 'd1', personId: 'p23', kind: 'Access', received: off(-6), due: off(24), status: 'Open', notes: 'Asked for a copy of everything we hold.' }],
     breaches: [], audit: [], leave: leave,
+    // Draft rosters (docs/ROSTERING-PLAN.md): switched on in the demo, so Rosters shows the month steps. Every turn above has no state, which counts as published.
+    rosterConfig: { draftsOn: true, allowLeaderPostPublishEdits: false }, rosterPeriods: [],
     // Messages (js/messages.js): one message group and a message to the staff, so the Messages page has something to show
     msgGroups: [{ id: 'mg1', name: 'Welcome team', leaderIds: ['p17'], memberIds: ['p17', 'p14', 'p20'] }],
     messages: [{ id: 'ms1', kind: 'staff', groupId: '', audience: 'Staff', title: 'Staff meeting moved', body: 'This week’s staff meeting is on Thursday at 9:00 instead of Tuesday. Tea and rusks in the hall.',
@@ -198,6 +202,20 @@ function makeSampleData() {
       { id: 'ev1', title: 'Men’s breakfast', about: 'Bacon, eggs and a short talk. Bring a friend!', date: off(5), time: '07:30', end: '09:00', place: 'Church hall', address: '', who: 'all', signup: true, closes: '', guests: 2, email: true, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-7) + ' 09:00', updatedAt: off(-7) + ' 09:00' },
       { id: 'ev2', title: 'Church Partners’ evening', about: 'Hearing the vision for next year, with supper.', date: off(10), time: '18:30', end: '20:30', place: 'Church hall', address: '', who: 'partners', signup: true, closes: off(8), guests: 0, email: true, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-3) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
       { id: 'ev3', title: 'Carols by candlelight', about: '', date: off(20), time: '19:00', end: '', place: 'Howick Falls park', address: 'Falls Drive, Howick', who: 'all', signup: false, closes: '', guests: 0, email: false, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-1) + ' 09:00', updatedAt: off(-1) + ' 09:00' }
+    ],
+    // Petty cash (js/petty.js; off until switched on in Settings → Apps): two wallets with made-up spends. The office wallet holds
+    // 150,000 − 17,550 (tea, approved) − 20,000 (cash taken, slip to follow) cents; the Keeper is Sipho (p05).
+    pettyTins: [
+      { id: 'pt1', name: 'The office wallet', kind: 'shared', users: ['p01', 'p02', 'p04', 'p05'], float: 150000, low: 30000, colour: '#2F7D6B', active: true, cash: 112450, steps: 3, lastEntry: 'pe4', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
+      { id: 'pt2', name: 'Grace’s wallet', kind: 'personal', users: ['p04'], float: 50000, low: 10000, colour: '#8E3FB5', active: true, cash: 50000, steps: 1, lastEntry: 'pe6', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-20) + ' 09:00' }
+    ],
+    pettyEntries: [
+      { id: 'pe1', tin: 'pt1', type: 'topup', amount: 150000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: 'Float for the new year', step: 1, createdAt: off(-20) + ' 09:00' },
+      { id: 'pe2', tin: 'pt1', type: 'spend', kind: 'cash', taken: 18000, amount: 17550, what: 'Tea, milk and biscuits', category: 'Refreshments', date: off(-9), by: 'p02', status: 'approved', keeperOk: 'p05', secondOk: '', slipAt: off(-9) + ' 11:00', note: '', step: 2, createdAt: off(-9) + ' 10:00' },
+      { id: 'pe3', tin: 'pt1', type: 'spend', kind: 'paid', taken: 0, amount: 32000, what: 'Printing the Christmas service booklets', category: 'Stationery and printing', date: off(-2), by: 'p02', status: 'waiting', keeperOk: '', secondOk: '', slipAt: off(-2) + ' 15:00', note: '', step: 0, createdAt: off(-2) + ' 15:00' },
+      { id: 'pe4', tin: 'pt1', type: 'spend', kind: 'cash', taken: 20000, amount: 20000, what: 'Craft supplies for the children', category: 'Children’s ministry', date: off(-3), by: 'p04', status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 3, createdAt: off(-3) + ' 09:00' },
+      { id: 'pe5', tin: 'pt1', type: 'spend', kind: 'paid', taken: 0, amount: 85000, what: 'New projector lamp', category: 'Cleaning and maintenance', date: off(-4), by: 'p02', status: 'waiting', keeperOk: 'p05', secondOk: '', slipAt: off(-4) + ' 12:00', note: 'Over the level: needs a second approver', step: 0, createdAt: off(-4) + ' 12:00' },
+      { id: 'pe6', tin: 'pt2', type: 'topup', amount: 50000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: '', step: 1, createdAt: off(-20) + ' 09:00' }
     ],
     eventSignups: [{ id: 'ev1_p14', eventId: 'ev1', by: 'p14', people: ['p14', 'p15'], names: ['Tim Jacobs', 'Clare Jacobs'], guests: 1, email: '', lang: 'en', mailed: [], createdAt: off(-2) + ' 10:00', updatedAt: off(-2) + ' 10:00' }]
   };
@@ -224,10 +242,10 @@ function makeSampleData() {
 /* Made-up churches for the demo's prayer circle and "pay for another church" (js/mod-support.js). No real churches.
  * Once Church & Trellis opens to other churches, the real list comes from Church & Trellis's office (TARGET.md section 10). */
 var SampleChurches = [
-  { id: 'demo-ch-1', name: 'Hope Chapel', town: 'Mangochi', country: 'MW', countryName: 'Malawi', continent: 'Africa', card: { place: 'Mangochi', points: ['Clean water for the village borehole, which broke in October', 'Our three new Sunday-school teachers'], needsHelp: true } },
-  { id: 'demo-ch-2', name: 'St Andrew’s', town: 'Ballarat', country: 'AU', countryName: 'Australia', continent: 'Oceania', card: { points: ['Young families moving into the new estate near the church', 'Wisdom as we look for a youth worker'] } },
+  { id: 'demo-ch-1', where: { lat: -14.48, lng: 35.26 }, name: 'Hope Chapel', town: 'Mangochi', country: 'MW', countryName: 'Malawi', continent: 'Africa', card: { place: 'Mangochi', points: ['Clean water for the village borehole, which broke in October', 'Our three new Sunday-school teachers'], needsHelp: true } },
+  { id: 'demo-ch-2', where: { lat: -37.56, lng: 143.85 }, name: 'St Andrew’s', town: 'Ballarat', country: 'AU', countryName: 'Australia', continent: 'Oceania', card: { points: ['Young families moving into the new estate near the church', 'Wisdom as we look for a youth worker'] } },
   { id: 'demo-ch-3', name: 'Grace Fellowship', town: 'Kano', country: 'NG', countryName: 'Nigeria', continent: 'Africa', card: { points: ['Safety as we gather on Sundays', 'Courage and joy for believers who are new to the faith'], needsHelp: true } },
-  { id: 'demo-ch-4', name: 'Riverside Community Church', town: 'Dayton', country: 'US', countryName: 'United States', continent: 'Americas', card: { points: ['Our food pantry, which now serves 200 families a week'] } },
-  { id: 'demo-ch-5', name: 'Bethel Church', town: 'Mafeteng', country: 'LS', countryName: 'Lesotho', continent: 'Africa', card: { points: ['Rain for the farmers in our district', 'Our pastor, who walks to three villages each month'], needsHelp: true } },
+  { id: 'demo-ch-4', where: { lat: 39.76, lng: -84.19 }, name: 'Riverside Community Church', town: 'Dayton', country: 'US', countryName: 'United States', continent: 'Americas', card: { points: ['Our food pantry, which now serves 200 families a week'] } },
+  { id: 'demo-ch-5', where: { lat: -29.82, lng: 27.26 }, name: 'Bethel Church', town: 'Mafeteng', country: 'LS', countryName: 'Lesotho', continent: 'Africa', card: { points: ['Rain for the farmers in our district', 'Our pastor, who walks to three villages each month'], needsHelp: true } },
   { id: 'demo-ch-6', name: 'House church', town: '', country: 'CN', countryName: 'China', continent: 'Asia', card: { discreet: true, points: ['Wisdom for the leaders', 'That we would keep meeting and keep growing'] } }
 ];

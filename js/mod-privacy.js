@@ -70,35 +70,50 @@
       (list.length ? '<div class="list">' + list.map(function (b) { return '<div class="item"><span class="grow"><b>' + esc(H.fmt(b.date, true) + ' · ' + b.what) + '</b><small>' + esc(T('People affected: {n}', { n: b.affected || '?' }) + ' · ' + T('Regulator told: {when}', { when: b.regulator || T('not yet') }) + ' · ' + T('People told: {when}', { when: b.told || T('not yet') })) + '</small></span></div>'; }).join('') + '</div>' : '<p class="empty">' + T('No incidents recorded.') + '</p>');
   }
 
-  function renderAudit() {
-    var list = S.list('audit').slice(0, 300);
+  /* The audit log is fetched only when this page opens, a page at a time (Store.auditLoad; it used to be 1,000 records on every
+   * sign-in). The demo has every entry: shown AUDIT_STEP at a time. Loading state and styling: Sonnet (docs/architecture/handover/reads-quota-sonnet.md). */
+  var AUDIT_STEP = 150, auditShown = AUDIT_STEP, auditAsked = false, onAudit = false;
+  function renderAudit(fresh) {
+    var live = S.isLive(), loading = live && !S.auditLoaded();
+    // Each time the page is opened: the newest entries (what is already shown stays while they come)
+    if (live && (loading || fresh) && !auditAsked) { auditAsked = true; S.auditLoad(false).then(function () { auditAsked = false; if (/^#\/privacy\/audit/.test(location.hash)) H.render(); }, function () { auditAsked = false; }); }
+    var all = S.list('audit'), list = live ? all : all.slice(0, auditShown), more = live ? S.auditMore() : all.length > auditShown;
     return head() + tabs('audit') + '<p class="muted">' + T('Who did what, and when – including every view of pastoral and children’s medical notes.') + '</p>' +
-      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      (loading ? '<div class="quiet-load" role="status" data-audit-loading><svg class="busy-cross" viewBox="0 0 48 48" aria-hidden="true"><rect x="22.6" y="3" width="2.8" height="42" rx="1.4"/><rect x="11" y="15.6" width="26" height="2.8" rx="1.4"/></svg><p>' + T('Getting the audit log…') + '</p><p class="muted small">' + T('This only takes a moment.') + '</p></div>' :
+      '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('When') + '</th><th>' + T('Who') + '</th><th>' + T('What') + '</th></tr></thead><tbody>' + list.map(function (a) { return '<tr><td class="small">' + esc(a.at) + '</td><td>' + esc(a.who) + '</td><td>' + esc(a.action) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="muted small" data-audit-count style="margin-top:10px">' + esc(TN('Showing {n} entry', 'Showing {n} entries', list.length)) + '</p>' +
+      (more ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="privacy:auditmore">' + T('Load more') + '</button></div>' : ''));
   }
 
   /** Delete someone's personal information, keeping only anonymous numbers (e.g. how many served). */
   window.PrivacyErase = function (p) { erase(p); };   // also used by People → Bin
-  function erase(p) {
+  // forget: the person asked for their information to be deleted (this page's own button) – their library reviews go too. From the
+  // Bin (someone who served or took leave) they stay, without the name.
+  function erase(p, forget) {
     var name = H.name(p);
     S.purge(p.id);                                   // medical and pastoral notes, even though Administrators can't read them
     S.find('guardians', function (l) { return l.childId === p.id || l.adultId === p.id; }).forEach(function (l) { S.remove('guardians', l.id); });
     S.find('noCollect', function (x) { return x.childId === p.id || x.personId === p.id; }).forEach(function (x) { S.remove('noCollect', x.id); });
     S.find('consents', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('consents', c.id); });
     S.find('notes', function (n) { return n.personId === p.id; }).forEach(function (n) { S.remove('notes', n.id); });
+    S.dropTeamLeader(p.id);   // serving teams they led, and the reasons they gave for turns they couldn't make
+    S.find('declineNotes', function (n) { return n.fromId === p.id; }).forEach(function (n) { S.remove('declineNotes', n.id); });
     S.find('skills', function (k) { return k.personId === p.id; }).forEach(function (k) { S.remove('skills', k.id); });
     S.find('blockouts', function (b) { return b.personId === p.id; }).forEach(function (b) { S.remove('blockouts', b.id); });
     S.find('serveOffers', function (o) { return o.personId === p.id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
     // Taking someone's place and "Are you away?": the asks they made or were sent, and their answers (0.108.0)
-    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
+    S.find('serveSwaps', function (x) { return x.fromId === p.id || x.toId === p.id || (x.toIds || []).indexOf(p.id) >= 0; }).forEach(function (x) { S.remove('serveSwaps', x.id); });
     S.find('awayAsks', function (q) { return ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
       q = JSON.parse(JSON.stringify(q)); ['people', 'free', 'away'].forEach(function (k) { q[k] = (q[k] || []).filter(function (m) { return m !== p.id; }); }); S.put('awayAsks', q);
     });
+    S.find('remindPrefs', function (r) { return r.id === p.id; }).forEach(function (r) { S.remove('remindPrefs', r.id); });   // how they wanted roster reminders (the robot's copy goes in Store.purge)
     S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
     S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
     S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
     S.list('groups').forEach(function (g) { if (g.memberIds.indexOf(p.id) >= 0) { g.memberIds = g.memberIds.filter(function (m) { return m !== p.id; }); if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g); } });
     S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: H.today(), staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
       'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
+    if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it
   }
 
   H.register({
@@ -110,9 +125,14 @@
     },
     render: function (p) {
       if (!H.can('privacy.manage')) return '<p class="empty">' + T('Only Administrators can open Privacy.') + '</p>';
-      return p[0] === 'requests' ? renderRequests() : p[0] === 'retention' ? renderRetention() : p[0] === 'breaches' ? renderBreaches() : p[0] === 'audit' ? renderAudit() : renderOverview();
+      var opened = p[0] === 'audit' && !onAudit; onAudit = p[0] === 'audit';
+      return p[0] === 'requests' ? renderRequests() : p[0] === 'retention' ? renderRetention() : p[0] === 'breaches' ? renderBreaches() : p[0] === 'audit' ? renderAudit(opened) : renderOverview();
     },
     actions: {
+      auditmore: function (el) {
+        if (!S.isLive()) { auditShown += AUDIT_STEP; H.render(); return; }
+        el.disabled = true; el.classList.add('is-busy'); el.textContent = T('Loading more…'); S.auditLoad(true).then(function () { H.render(); }, function () { el.disabled = false; el.classList.remove('is-busy'); el.textContent = T('Load more'); H.toast(T('That didn’t work. Check your internet connection and try again.'), true); });
+      },
       io: function () {
         var io = S.settings().informationOfficer;
         H.modal(H.dialogHead(law().officer, T('The person responsible for {law} at the church.', { law: law().short })) + '<div class="dlg-body"><label class="field req">' + T('Name') + '<input id="io-n" value="' + esc(io.name) + '"></label><div class="two"><label class="field req">' + T('Email') + '<input id="io-e" type="email" value="' + esc(io.email) + '"></label><label class="field">' + T('Phone') + '<input id="io-p" value="' + esc(io.phone) + '"></label></div>' +
@@ -141,7 +161,7 @@
       export: function (el) { PeopleHelpers.exportPerson(S.get('people', el.dataset.id)); },
       erase: function (el) {
         if (!H.confirmBtn(el, T('Click again: delete permanently'))) return;
-        var p = S.get('people', el.dataset.id); erase(p); H.render(); H.toast(T('Their personal information has been deleted'));
+        var p = S.get('people', el.dataset.id); erase(p, true); H.render(); H.toast(T('Their personal information has been deleted'));
       },
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +

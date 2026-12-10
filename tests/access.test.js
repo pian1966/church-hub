@@ -4,6 +4,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const A = require('../js/access.js');
+const appIds = fs.readdirSync(path.join(__dirname, '../js')).filter(f => /^mod-.*\.js$/.test(f)).map(f => path.join(__dirname, '../js', f))
+  .reduce((out, f) => out.concat((fs.readFileSync(f, 'utf8').match(/register\(\{\s*id: '[a-z]+'/g) || []).map(m => m.split("'")[1])), ['people']);
 let fails = 0;
 function ok(c, what) { if (!c) { fails++; console.log('  ✗ ' + what); } else console.log('  ✓ ' + what); }
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -11,14 +13,20 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 console.log('Kinds of access');
 ok(A.ROLE_IDS.every(r => A.ROLES[r]) && A.ROLES.none && A.ROLES.admin.perms[0] === '*', 'every role has its entry');
 ok(Object.keys(A.ROLES).every(r => A.ROLES[r].label && A.ROLES[r].can), 'each with a label and a line saying what it can do');
+const placed = A.MENU.reduce((out, b) => out.concat(b.apps), []);
+ok(appIds.length > 20 && appIds.concat(A.apps().map(a => a[0])).every(id => placed.includes(id)), 'every app has its place in the menu order (Access.MENU)');
+ok(A.MENU[0].apps.join() === 'me' && new Set(placed).size === placed.length, 'Me comes first, and no app is listed twice');
 ok(A.RESTRICTED.join() === 'medical,notes', 'medical and pastoral notes stay restricted (not even Administrators)');
 ok(A.kindOf('member', false) === 'partner' && A.kindOf('member', true) === 'attendee' && A.kindOf('pastor') === 'pastor' && A.kindOf('carer', false) === 'partner',
   'Basic access is a Church Partner or an attendee; "View as Carer" counts as Basic access');
 
 console.log('What Pastors can do');
-ok(A.pastorTicks({ pastorCan: ['leave', 'settings'] }, 'p1').join() === 'leave,settings', 'the Pastors’ ticks, sorted');
+ok(A.pastorTicks({ pastorCan: ['words', 'settings'] }, 'p1').join() === 'settings,words', 'the Pastors’ ticks, sorted');
+// Leave (decided 4 Dec 2026): everyone's leave is for Administrators and the Rector, so only the Senior Pastor may have the leave tick
+ok(A.pastorTicks({ pastorCan: ['leave', 'settings'] }, 'p1').join() === 'settings', 'leave is never a tick of the Pastors (only of the Senior Pastor)');
+ok(A.pastorTicks({ seniorCan: ['leave'], seniorPastorId: 'p1' }, 'p1').join() === 'leave', '…the Senior Pastor may have it');
 ok(A.pastorTicks({ pastorCan: ['leave'], seniorCan: ['settings', 'words'], seniorPastorId: 'p1' }, 'p1').join() === 'settings,words', 'the Senior Pastor gets their own ticks');
-ok(A.pastorTicks({ pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p1' }, 'p2').join() === 'leave', '…and the other Pastors theirs');
+ok(A.pastorTicks({ pastorCan: ['words'], seniorCan: ['settings'], seniorPastorId: 'p1' }, 'p2').join() === 'words', '…and the other Pastors theirs');
 ok(A.pastorTicks({}, 'p1').length === 0 && A.pastorTicks(null, '').length === 0, 'nothing ticked: nothing extra');
 ok(A.abilityPerms(['people', 'leave']).join() === 'people.delete,people.changes,leave.manage', 'each tick gives its screen permissions');
 
@@ -33,11 +41,14 @@ console.log('Access and roles, in plain words');
   const words = l => l.map(x => x.t + (x.list ? ':' + x.list.join('+') : '')).join(' | ');
   ok(A.overviewKinds({}).join() === 'admin,pastor,rosters,kids,partner,attendee' && A.overviewKinds({ seniorPastorId: 'p2' })[1] === 'senior', 'one card per kind of person; the Senior Pastor only once one is chosen');
   ok(/Not pastoral notes/.test(words(A.summary('admin', {}).see)), 'Administrators: everything except pastoral and medical notes');
-  const pa = A.summary('pastor', { pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p2' });
-  ok(/Approve leave/.test(words(pa.can)) && !/Change the church/.test(words(pa.can)), 'Pastors: what they always may, and only their own ticks');
+  const pa = A.summary('pastor', { pastorCan: ['words', 'leave'], seniorCan: ['settings'], seniorPastorId: 'p2' });
+  ok(/Approve better wording/.test(words(pa.can)) && !/Change the church/.test(words(pa.can)), 'Pastors: what they always may, and only their own ticks');
+  ok(!/leave/i.test(words(pa.can)) && !/leave/i.test(words(pa.see)), '…never everyone’s leave, even with an old leave tick (decided 4 Dec 2026)');
+  ok(/Everyone’s leave/.test(words(A.summary('senior', { seniorPastorId: 'p2' }).see)), '…the Senior Pastor sees everyone’s leave');
+  ok(/not why/.test(words(A.summary('rosters', {}).see)) && /not why/.test(words(A.summary('kids', {}).see)), '…roster makers see who is away on the roster, not why');
   ok(/Change the church/.test(words(A.summary('senior', { pastorCan: ['leave'], seniorCan: ['settings'], seniorPastorId: 'p2' }).can)) && /View as/.test(words(A.summary('senior', { seniorPastorId: 'p2' }).can)), '…the Senior Pastor theirs, and View as');
   ok(/Nothing more/.test(words(A.summary('pastor', {}).can)), 'no ticks: says so');
-  ok(words(A.summary('rosters', { seeOthers: { rosters: ['mobile', 'email'] } }, share).see) === 'In the church directory: their name, photo and {list}:Mobile+Email', 'contact details follow Settings (Roster coordinators)');
+  ok(words(A.summary('rosters', { seeOthers: { rosters: ['mobile', 'email'] } }, share).see) === 'In the church directory: their name, photo and {list}:Mobile+Email | Who is away, on the roster (not why)', 'contact details follow Settings (Roster coordinators)');
   ok(/names and photos only/.test(words(A.summary('partner', {}, share).see)) && /Everyone in their own Care Group/.test(words(A.summary('partner', {}).see)) && /carers of their own/.test(words(A.summary('partner', { seeCareOwn: false }).see)), 'Church Partners: the directory and their own Care Group, as set');
   ok(/Every Care Group/.test(words(A.summary('kids', { seeCare: ['kids'] }).see)) && !/Every Care Group/.test(words(A.summary('kids', {}).see)), 'all Care Groups only when ticked');
   ok(/Community board/.test(words(A.summary('partner', { modules: { board: true } }).can)) && !/Community board/.test(words(A.summary('partner', {}).can)), 'the Community board only when it is on');
@@ -70,18 +81,28 @@ ok(['admin', 'pastor', 'rosters', 'kids', 'partner'].every(k => A.allows('market
 ok(!A.allows('board.view', who('attendee')), 'Community board: not attendees until the church decides');
 ok(A.allows('support.manage', who('admin')) && A.allows('support.manage', who('pastor', 'p', { ticks: ['settings'] })) && !A.allows('support.manage', who('pastor', 'p', { ticks: ['leave'] })) && !A.allows('support.manage', who('partner')),
   'Subscription: Administrators, and Pastors with the “settings” tick (as before)');
-ok(A.PARTS.filter(p => p.soon).length === 0, 'no placeholders left: the board and the marketplace are built (0.97.0)');
-ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 3, 'Settings → Apps offers the Community board, the Marketplace and Events (off until switched on)');
+ok(A.PARTS.filter(p => p.soon).length === 0, 'no placeholders left: Petty cash has its screens (js/mod-petty.js)');
+ok(A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'] }, people).join() === 's' && A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'], keepers: { petty: ['m'] } }, people).join() === 'm'
+  && A.jobHolders('pettyKeepers', 'board', { rosterExtra: ['s'] }, people).length === 0, 'petty cash Keepers: the church secretary until the church chooses (not the board’s keepers)');
+ok(A.allows('petty.keep', who('partner', 's')) && !A.allows('petty.keep', who('admin', 'a')) && A.allows('petty.use', who('rosters', 'x')) && !A.allows('petty.use', who('partner', 'm')),
+  'petty cash: the Keeper keeps; staff use it; other Church Partners don’t');
+ok(A.apps().some(a => a[0] === 'petty') && A.PARTS.find(p => p.id === 'petty').optIn, 'Petty cash is offered in Settings → Apps (off until switched on)');
+ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 6, 'Settings → Apps offers the Community board, the Marketplace and Events (off until switched on)');
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('events.view', who(k))) && !A.allows('events.organise', who('partner', 'x')) && !A.allows('events.organise', who('attendee', 's')),
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'
   && A.jobHolders('organisers', 'events', { organisers: { events: ['m'] } }, [{ id: 'a', appRole: 'admin' }, { id: 'm' }]).join() === 'm', 'organisers: Administrators, Pastors and the church secretary until the church chooses');
+const family = A.MENU.find(b => b.id === 'family').apps;
+ok(family.indexOf('serve') >= 0 && family.indexOf('serve') === family.indexOf('rosters') - 1 && A.bandOf('serve')[0] === A.bandOf('rosters')[0], 'Serve sits under Church family and serving, just before Rosters');
+ok(A.KINDS.every(k => A.allows('serve.view', who(k))) && A.allows('serve.view', who('attendee', 'x')), 'Serve: everyone who signs in may open it, attendees too');
+ok(!A.allows('serve.view', {}) && !A.allows('serve.view', who('none')) && !A.allows('serve.view', who('robot')), '…and nobody else');
+ok(!A.apps().some(a => a[0] === 'serve') && !A.part('serve').soon && Object.keys(A.part('serve').perms).join() === 'serve.view', '…it has no switch of its own, and gives nothing but the page');
 ok(A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.optIn), 'both are off until an Administrator switches them on');
 
 console.log('Every part registered in the app is a known part');
 const modSrc = fs.readdirSync(path.join(__dirname, '..', 'js')).filter(f => /^mod-.*\.js$/.test(f)).map(f => read('js/' + f)).join('\n');
 const registered = new Set([...modSrc.matchAll(/register\(\s*(?:\w+\s*=\s*)?\{\s*id:\s*'(\w+)'/g)].map(m => m[1]));
-ok(A.PARTS.every(p => registered.has(p.id)), 'each part in js/access.js has its module (js/mod-*.js)');
+ok(A.PARTS.every(p => p.soon || registered.has(p.id)), 'each part in js/access.js has its module (js/mod-*.js), except a placeholder');
 ok(A.APPS.every(a => registered.has(a[0])), 'each app in Settings → Apps has its module');
 for (const id of ['board', 'market']) ok(/perm: '\w+\.view'/.test(read('js/mod-' + id + '.js')) && /roles: \[\]/.test(read('js/mod-' + id + '.js')), id + ': opened only by its permission');
 
@@ -109,6 +130,38 @@ for (const c of ['board', 'market']) ok(new RegExp('match /' + c + '/\\{id\\} \\
 // Keepers: the first ones (js/access.js JOBS.keepers defaults) are the Administrators, the Pastors and settings rosterExtra – as in the rules
 ok(/isRole\(\['admin', 'pastor'\]\) \|\| \(meIn\(st\.get\('rosterExtra', \[\]\)\)/.test(rules) && /is\(c, \['admin', 'pastor'\]\) \|\| meIn\(c, st\.rosterExtra \|\| \[\]\)/.test(fake), 'firestore.rules and its copy: the first keepers match js/access.js');
 ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) && A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.perms[p.id + '.view'].kinds.join() === A.NOT_ATTENDEES.join()), 'never attendees, in the rules as in js/access.js');
+
+{
+  // Firebase refuses to publish rules with too many functions on the database level (178 was accepted, 215 refused on 7 Dec 2026); the emulator doesn't notice
+  const top = (rules.match(/^ {4}function \w+/gm) || []).length;
+  ok(top > 50 && top <= 150, 'firestore.rules: at most 150 functions on the top level (' + top + ') – put a helper used by one section inside its match block');
+}
+console.log('Team leaders');
+{
+  const sound = { id: 'sound', leaderIds: ['kavi'], rosteredBy: 'leaders' }, wel = { id: 'wel', leaderIds: ['anja'] }, all = [sound, wel], kavi = { kind: 'partner', ids: ['kavi'] }, anja = { kind: 'partner', ids: ['anja'] };
+  ok(A.teamAllows('rosters.leaderEdit', kavi, [sound]) && !A.teamAllows('rosters.leaderEdit', kavi, [wel]) && !A.teamAllows('rosters.approve', kavi, [wel]) && !A.teamAllows('rosters.leaderReady', kavi, [wel]), 'a leader of Sound can’t act on Welcomers');
+  ok(!A.teamAllows('rosters.leaderEdit', anja, [wel]) && !A.teamAllows('rosters.leaderReady', anja, all) && A.teamAllows('rosters.lead', anja, [wel]) && A.teamAllows('rosters.approve', anja, [wel]), 'a leader of a team the office rosters answers offers, and doesn’t roster it');
+  ok(A.teamAllows('rosters.onDecline', kavi, [sound]) && !A.teamAllows('rosters.onDecline', kavi, [wel]) && !A.teamAllows('rosters.onDecline', anja, [wel]),
+    'what happens when someone can’t make it: a leader chooses it for a team they roster, not for one the office rosters');
+  ok(A.teamAllows('rosters.askAway', kavi, [sound]) && !A.teamAllows('rosters.askAway', kavi, [wel]) && !A.teamAllows('rosters.askAway', anja, [wel]) && A.teamAllows('rosters.askAway', { kind: 'rosters', ids: ['sipho'] }, [wel])
+    && !A.teamAllows('rosters.askAway', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.askAway', { kind: 'partner', ids: ['tim'] }, all),
+    'asking a team for days away: its leaders for a team they roster; the office (a Roster coordinator) for the rest; not a Pastor without the rosters tick, nor a volunteer');
+  ok(A.teamAllows('rosters.reminders', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.reminders', kavi, all) && !A.teamAllows('rosters.reminders', { kind: 'pastor', ids: ['t'] }, all)
+    && A.teamAllows('rosters.sms', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.sms', { kind: 'rosters', ids: ['sipho'] }, all),
+    'reminders: the roster team says when they go; only an Administrator switches SMS on or sets its limit');
+  ok(A.teamAllows('rosters.recordSms', anja, [wel]) && !A.teamAllows('rosters.recordSms', anja, [sound]) && A.teamAllows('rosters.recordSms', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.recordSms', { kind: 'partner', ids: ['tim'] }, all),
+    'an SMS agreement: the leader of any team the person serves on (the office’s teams too), a Pastor, the office – never another volunteer');
+  ok(/allow read: if mine\(pid\) \|\| office\(\) \|\| robot\(\)/.test(rules) && /function office\(\) \{ return isRole\(\['admin', 'pastor', 'rosters'\]\); \}/.test(rules) && /remindOffice\(c\) \{ return is\(c, \['admin', 'pastor', 'rosters'\]\); \}/.test(fake),
+    'firestore.rules and its copy: who sees and records reminder choices is who js/access.js says');
+  ok(!A.teamAllows('rosters.leaderEdit', kavi, [sound], () => false) && A.teamAllows('rosters.leaderEdit', { kind: 'rosters', ids: ['sipho'] }, [sound], () => false), 'a month closed to leaders stays open to the roster team');
+  ok(['rosters.publish', 'rosters.appoint'].every(p => !A.teamAllows(p, kavi, all)) && A.teamAllows('rosters.seeDrafts', kavi, all) && !A.teamAllows('rosters.seeDrafts', { kind: 'partner', ids: ['tim'] }, all), 'leaders see drafts, and never publish or appoint; a volunteer does none of it');
+  ok(A.teamAllows('rosters.appoint', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.publish', { kind: 'pastor', ids: ['t'] }, all) && A.teamAllows('rosters.publish', { kind: 'pastor', ticks: ['rosters'], ids: ['t'] }, all), 'every Pastor appoints leaders; publishing needs the rosters tick');
+  const dates = (kind, ids, more) => A.teamAllows('rosters.dates', Object.assign({ kind, ids, extra: ['sec'] }, more), all);
+  ok(['admin', 'rosters', 'pastor'].every(k => dates(k, ['x'])) && dates('partner', ['sec']) && dates('kids', ['sec']), 'service dates: Administrators, Roster coordinators, Pastors and the church secretary');
+  ok(!dates('attendee', ['sec']) && !dates('partner', ['kavi']) && !dates('partner', ['x']) && !dates('kids', ['x']) && !dates('partner', []) && !dates('partner', [''], { extra: [''] }) && !dates('partner', ['sec'], { extra: undefined }), '…never a secretary who is an attendee, a team leader or anyone else');
+  ok(/function setsDates\(\) \{ return isRole\(\['admin', 'rosters', 'pastor'\]\) \|\| secretary\(\); \}/.test(rules) && /function setsDates\(c\) \{ return is\(c, \['admin', 'rosters', 'pastor'\]\)/.test(fake), '…and the rules and their copy say the same');
+  ok(!A.leadsTeam({ leaderIds: [''] }, ['']) && !A.leadsTeam(null, ['kavi']) && A.isTeamPerm('rosters.lead') && !A.isTeamPerm('rosters.manage'), 'nobody leads by having no id');
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

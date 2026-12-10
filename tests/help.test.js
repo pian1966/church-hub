@@ -21,7 +21,7 @@ Help.PAGES.forEach(p => {
 ok(new Set(all.map(e => e.id)).size === all.length, 'every question has its own id (no two questions worded the same on one page)');
 ok(all.every(e => e.who), 'every answer says who it is for (a "For:" line)');
 ok(all.every(e => e.tags.length) || all.filter(e => !e.tags.length).length <= 2, 'almost every "For:" is one the app understands (' + all.filter(e => !e.tags.length).map(e => e.who).join('; ') + ')');
-const screens = new Set(['home', 'about', 'import', 'me', 'settings', 'privacy', 'people', 'messages', 'events', 'library', 'archive', 'leave', 'rosters', 'care', 'life', 'leaders', 'board', 'market', 'support', 'words']);
+const screens = new Set(['home', 'about', 'import', 'me', 'settings', 'privacy', 'people', 'messages', 'events', 'library', 'archive', 'leave', 'rosters', 'care', 'life', 'leaders', 'board', 'market', 'support', 'words', 'serve', 'petty', 'reading', 'usage']);
 ok(Help.PAGES.every(p => !p[2] || screens.has(p[2])) && all.every(e => !e.go || screens.has(e.go)), 'every "Go:" line and page names a screen the app has');
 ok(all.some(e => e.go) && all.filter(e => e.go).every(e => Help.goOf(e) === e.go) && Help.goOf({ page: 'library' }) === 'library' && Help.goOf({ page: 'getting-started' }) === '', 'an answer goes to its own Go: screen, else the one its page is about');
 const st = Help.steps('Open **Me → My details** and tap **Change my details**. Change what is wrong.\n- Then **Save**; **Me → My details** again.');

@@ -273,4 +273,5 @@ I18n.rows([
     ["When your next coffee is due, you can skip it here with a payment holiday – free, no questions asked.", "Wanneer julle volgende koffie betaalbaar is, kan julle dit hier met ’n betalingsvakansie oorslaan – gratis, sonder vrae.", "Lapho ikhofi lenu elilandelayo selifanele ukukhokhwa, ningaleqa lapha ngekhefu lokukhokha – mahhala, ngaphandle kwemibuzo.", "Xa ikofu yenu elandelayo sele ifanele ihlawulwe, ningayitsiba apha ngekhefu lokuhlawula – simahla, ngaphandle kwemibuzo."],
     ["No payment was made. You can pay whenever you’re ready.", "Geen betaling is gemaak nie. Julle kan betaal wanneer julle gereed is.", "Ayikho inkokhelo eyenziwe. Ningakhokha noma nini lapho nilungile.", "Akukho ntlawulo yenziweyo. Ningahlawula nanini na xa nilungile."],
     ["Done – one coffee a month from {date}.", "Klaar – een koffie per maand vanaf {date}.", "Kwenziwe – ikhofi elilodwa ngenyanga kusukela ngo-{date}.", "Kwenziwe – ikofu enye ngenyanga ukususela ngo-{date}."],
+    ["See where on the map", "Sien waar op die kaart", "Bona lapho kumephu", "Jonga apho kwimaphu"],
 ]);

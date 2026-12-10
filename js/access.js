@@ -62,10 +62,14 @@ var Access = (function () {
     ['words', TX('Approve better wording in every language'), ['words.manage']]
   ];
   function abilityIds() { return ABILITIES.map(function (a) { return a[0]; }); }
-  /** The ticks of one Pastor: the Senior Pastor's own (seniorCan) once one is chosen, otherwise the other Pastors' (pastorCan). Sorted. */
+  /** Ticks only the Senior Pastor (Rector) may have. Leave (decided 4 Dec 2026): everyone's leave is for Administrators and the
+   *  Rector only, so other Pastors never manage it, even if the tick was saved for them before (firestore.rules leaveMay). */
+  var SENIOR_ONLY = ['leave'];
+  /** The ticks of one Pastor: the Senior Pastor's own (seniorCan) once one is chosen, otherwise the other Pastors' (pastorCan,
+   *  without the Senior Pastor's own ticks). Sorted. */
   function pastorTicks(settings, pid) {
     var st = settings || {}, senior = !!pid && !!st.seniorPastorId && st.seniorPastorId === pid;
-    return ((senior ? st.seniorCan : st.pastorCan) || []).slice().sort();
+    return ((senior ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return senior || SENIOR_ONLY.indexOf(x) < 0; }).sort();
   }
   /** The screen permissions those ticks give. */
   function abilityPerms(ticks) {
@@ -115,7 +119,11 @@ var Access = (function () {
       defaults: function (st, people) {
         return people.filter(function (p) { return p.appRole === 'admin' || p.appRole === 'pastor'; }).map(function (p) { return p.id; })
           .concat(st.rosterExtra || []);
-      } }
+      } },
+    // Petty cash Keepers approve spends, top up tins, move cash between tins (stage 3; someone else approves) and pay people back (docs/PETTY-CASH-PLAN.md). Decided 27 Nov 2026: the
+    // church secretary (settings.rosterExtra) to begin with; an Administrator changes or adds Keepers (settings.keepers.petty).
+    pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
+      defaults: function (st) { return (st.rosterExtra || []).slice(); } }
   };
   /** The people (ids) with a job in a part: chosen in Settings, or the defaults. people: active people only, as the caller sees them. */
   function jobHolders(job, part, settings, people) {
@@ -124,6 +132,57 @@ var Access = (function () {
     var ids = Array.isArray(chosen) ? chosen.slice() : j.defaults(st, ps);
     var known = {}; ps.forEach(function (p) { known[p.id] = 1; });
     return ids.filter(function (id, i) { return known[id] && ids.indexOf(id) === i; });
+  }
+
+  /* ---------- team leaders (docs/ROSTERING-PLAN.md): a job in one serving team ---------- */
+  // Kept on the team itself (teams/{id}.leaderIds), never in Settings: leading Sound gives nothing in Welcomers. The database rules
+  // check the same (firestore.rules leadsTeam, rostersTeam, anyTeamLeader). Screens ask Hub.can('<name>', teamId, 'yyyy-mm') –
+  // without a team it means "in any team" – and never read leaderIds themselves.
+  var TEAM_PERMS = {
+    'rosters.lead': 'Leads this team',
+    'rosters.leaderEdit': 'May change this team’s roster in that month',
+    'rosters.leaderReady': 'May mark this team ready',
+    'rosters.approve': 'May say yes or not now to someone who asks to join this team',
+    'rosters.seeDrafts': 'Sees draft rosters (every team’s)',
+    'rosters.appoint': 'May choose a team’s leaders, and who rosters it',
+    'rosters.publish': 'May open a month as a draft, publish it, and change the roster’s own switches',
+    'rosters.dates': 'May add, change and cancel service dates (the same for every team)',
+    'rosters.onDecline': 'May choose what happens when someone on this team can’t make it (tell the leader, ask the next free person, or ask the whole team)',
+    'rosters.askAway': 'May ask this team for the dates they are away before its roster is due, remind them, and see how many have answered (never the dates)',
+    'rosters.reminders': 'May switch automatic roster reminders on or off and choose when they go (the same for the whole church)',
+    'rosters.sms': 'May switch roster reminders by SMS on or off and set how many SMS may go each month (SMS cost money)',
+    'rosters.recordSms': 'May record that someone serving on this team agreed to reminders by SMS, or no longer does (never sees their number)'
+  };
+  function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
+  /** Is one of these people (a sign-in may be shared) a leader of this team? */
+  function leadsTeam(team, ids) { return !!team && (ids || []).some(function (id) { return !!id && (team.leaderIds || []).indexOf(id) >= 0; }); }
+  /**
+   * May this person do this? who = { kind (kindOf), ticks (a Pastor's ticks), ids: [their person ids], extra: settings.rosterExtra (the
+   * church secretary) }; teams: the team asked about,
+   * or all of them; editable(team): may that team's leaders change the month asked about (RosterCore.canLeaderEdit).
+   */
+  function teamAllows(perm, who, teams, editable) {
+    var w = who || {}, office = w.kind === 'admin' || w.kind === 'rosters' || (w.kind === 'pastor' && (w.ticks || []).indexOf('rosters') >= 0);
+    var mine = (teams || []).filter(function (t) { return leadsTeam(t, w.ids); }), open = mine.filter(function (t) { return t.rosteredBy === 'leaders'; });
+    if (perm === 'rosters.lead') return mine.length > 0;
+    if (perm === 'rosters.publish') return office;
+    // Decided 7 Dec 2026: Administrators, Roster coordinators, every Pastor and the church secretary (never an attendee; firestore.rules services)
+    if (perm === 'rosters.dates') return office || w.kind === 'pastor' || (!!w.kind && w.kind !== 'attendee' && (w.ids || []).some(function (id) { return !!id && (w.extra || []).indexOf(id) >= 0; }));
+    if (perm === 'rosters.appoint') return office || w.kind === 'pastor';
+    if (perm === 'rosters.seeDrafts') return STAFF_ROLES.indexOf(w.kind) >= 0 || mine.length > 0;
+    if (perm === 'rosters.approve') return office || mine.length > 0;
+    if (perm === 'rosters.leaderReady') return office || open.length > 0;
+    // Decided 9 Dec 2026: the office, every Pastor, and the team's own leaders while they roster it (firestore.rules teams onDecline)
+    if (perm === 'rosters.onDecline') return office || w.kind === 'pastor' || open.length > 0;
+    // Catch-up plan step 3 (decided 9 Dec 2026): the team's own leaders while they roster it; the office for any team (firestore.rules awayAsks)
+    if (perm === 'rosters.askAway') return office || open.length > 0;
+    if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
+    // Roster reminders (catch-up plan step 5, decided 9 Dec 2026; firestore.rules rosterConfig okRosterMain, remindPrefs): the roster team sets
+    // them; SMS only an Administrator; an SMS agreement – Administrators, Pastors, Roster coordinators, or the leader of a team the person serves on
+    if (perm === 'rosters.reminders') return office;
+    if (perm === 'rosters.sms') return w.kind === 'admin';
+    if (perm === 'rosters.recordSms') return office || w.kind === 'pastor' || mine.length > 0;
+    return false;
   }
 
   /* ---------- the parts of the app, and the permissions each adds ---------- */
@@ -154,6 +213,38 @@ var Access = (function () {
         'events.add': { kinds: STAFF_ROLES.slice(), job: 'organisers' }
       },
       settings: ['organisers.events'] },
+    { id: 'reading', name: TX('Bible reading'), desc: TX('A daily Bible reading plan: where to read, a tick for each reading, and how the year is going'), optIn: true,
+      perms: {
+        // Everyone who signs in, attendees too: a person's ticks are kept on their own device and only they see them
+        'reading.view': { kinds: EVERYONE }
+      },
+      settings: [] },
+    { id: 'prayer', name: TX('Pray for the nations'), desc: TX('A country to pray for each day, from Operation World'), optIn: true,
+      perms: {
+        // Everyone who signs in, attendees too: it only shows Operation World's own page, and nothing about anyone is kept
+        'prayer.view': { kinds: EVERYONE }
+      },
+      settings: [] },
+    // Petty cash (docs/PETTY-CASH-PLAN.md, js/mod-petty.js). Who uses a tin is chosen per tin (its users), so petty.use only opens
+    // the page; the Treasurer and Council see everything read-only through their Council membership (firestore.rules
+    // councilMember), not a kind of person.
+    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash wallets for small spends, with slip photos, approvals and top-ups'), optIn: true,
+      perms: {
+        'petty.use': { kinds: STAFF_ROLES.slice(), job: 'pettyKeepers' },
+        'petty.keep': { kinds: [], job: 'pettyKeepers' },   // with Administrators: top-ups, tins, moving cash between tins (stage 3)
+        'petty.admin': { kinds: ['admin'] }   // lost slips, the second-approver level, own-spend approval (church-wide and per tin), the Keepers (and the Rector)
+        // (0.134.0) The names on the records (pettyNames) are read by those who see every entry (Keepers, Administrators, the Council);
+        // Petty cash's messages go only to people who may see the entry (firestore.rules pettyNote) – no new permission.
+      },
+      settings: ['keepers.petty', 'pettyLevel', 'pettySelfApprove', 'pettyKeepYears'] },
+    // Serve (docs/ROSTERING-PLAN.md "Me and Serve"; js/mod-serve.js comes next): where people could help, and offering to join a team.
+    // Everyone who signs in, attendees too. It opens the page only: what it shows everyone already reads (teams, positions, services), and
+    // the rules decide who may join or ask to join (skills, serveOffers). Not a switch of its own: it goes with Rosters.
+    { id: 'serve', name: TX('Serve'), desc: TX('See where you could help, and offer to join a team'),
+      perms: {
+        'serve.view': { kinds: EVERYONE }
+      },
+      settings: [] },
     { id: 'support', name: TX('Subscription'), desc: TX('A coffee a month keeps Church & Trellis going'),
       perms: {
         // As before: Administrators, and Pastors with the "settings" tick
@@ -204,17 +295,20 @@ var Access = (function () {
     } else if (kind === 'pastor' || kind === 'senior') {
       see.push(line(TX('Everyone’s details, households and children')), line(TX('Pastoral notes')));
       can.push(line(TX('Change people’s details and households')));
-      var ticks = kind === 'senior' ? st.seniorCan : st.pastorCan;
+      var ticks = ((kind === 'senior' ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return kind === 'senior' || SENIOR_ONLY.indexOf(x) < 0; });
+      if (kind === 'senior') see.push(line(TX('Everyone’s leave')));
       can = can.concat(abilityLines(ticks));
       if (kind === 'senior') can.push(line(TX('See Church & Trellis as the roles below theirs (View as)')), line(TX('Choose what attendees may do and write the membership application')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
       if (kind !== 'senior' && !(ticks || []).length) can.push(line(TX('Nothing more – tick what else below')));
     } else if (kind === 'rosters') {
       see.push(contacts(st, 'rosters', share)); careSee('rosters');
+      see.push(line(TX('Who is away, on the roster (not why)')));
       can.push(line(TX('Rosters, teams and services')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
     } else if (kind === 'kids') {
       see.push(line(TX('Children, their guardians and medical notes')), contacts(st, 'kids', share)); careSee('kids');
+      see.push(line(TX('Who is away, on the roster (not why)')));
       can.push(line(TX('Children’s medical notes (with a guardian’s consent)')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
     } else if (kind === 'partner') {
@@ -241,24 +335,40 @@ var Access = (function () {
   /* ---------- Settings → Apps: the parts an Administrator can switch on or off ---------- */
   // [id, name, what it is]. The parts in PARTS that are built join the end of this list by themselves.
   var APPS = [['people', TX('People'), TX('Directory, households and consent')], ['rosters', TX('Rosters'), TX('Serving rosters, teams and serving together')], ['leave', TX('Leave'), TX('Staff leave (Leave Manager built in)')],
-    ['care', TX('Care Groups'), TX('Small groups that care for one another')], ['life', TX('Midweek Groups'), TX('Bible studies, life groups, Connect Groups – their leaders name them')], ['leaders', TX('Leadership'), TX('Council, elders and leaders – their roles and portfolios')], ['library', TX('Library'), TX('The church’s library and Archives – books and church records in one place')],
+    ['care', TX('Care Groups'), TX('Small groups that care for one another')], ['life', TX('Midweek Groups'), TX('Bible studies, life groups, Connect Groups – their leaders name them')], ['leaders', TX('Leadership'), TX('Council, elders and leaders – their roles and portfolios')], ['customgroups', TX('Church groups'), TX('The built-in Staff Group and the groups you make yourself')], ['library', TX('Library'), TX('The church’s library and Archives – books and church records in one place')],
     ['messages', TX('Messages'), TX('Messages from the church to you and your groups')], ['privacy', TX('Privacy'), TX('Privacy law tools (consent, requests, breaches)')], ['import', TX('Import'), TX('Bring data across from Elvanto')],
     ['words', TX('Translations'), TX('Members suggest better wording in their language')]];
+  /** The order of the apps everywhere: left-hand menu, Home and Settings → Apps. Me first (no heading), then by theme.
+   *  A new app is added here, under the heading it belongs to (tests/access.test.js fails until it is). */
+  var MENU = [
+    { id: 'me', name: '', apps: ['me'] },
+    { id: 'touch', name: TX('Keeping in touch'), apps: ['messages', 'events', 'board', 'market'] },
+    { id: 'faith', name: TX('Growing in faith'), apps: ['reading', 'prayer', 'library', 'archive'] },
+    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters'] },
+    { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
+    { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
+  ];
+  /** [heading, place under it] for an app; one not named sits at the end of Church family and serving. */
+  function bandOf(id) {
+    for (var b = 0; b < MENU.length; b++) { var at = MENU[b].apps.indexOf(id); if (at >= 0) return [b, at]; }
+    return [3, 1000];
+  }
   /** The list Settings → Apps shows: the built-in ones, then the new parts once built (switchable ones only). */
   function apps() {
     var have = APPS.map(function (a) { return a[0]; });
-    return APPS.concat(PARTS.filter(function (p) { return !p.soon && p.optIn && have.indexOf(p.id) < 0; }).map(function (p) { return [p.id, p.name, p.desc]; }));
+    return APPS.concat(PARTS.filter(function (p) { return !p.soon && p.optIn && have.indexOf(p.id) < 0; }).map(function (p) { return [p.id, p.name, p.desc]; }))
+      .sort(function (a, b) { var x = bandOf(a[0]), y = bandOf(b[0]); return x[0] - y[0] || x[1] - y[1]; });
   }
 
   return {
     ROLES: ROLES, ROLE_IDS: ROLE_IDS, STAFF_ROLES: STAFF_ROLES, RESTRICTED: RESTRICTED, KINDS: KINDS, NOT_ATTENDEES: NOT_ATTENDEES, EVERYONE: EVERYONE, kindOf: kindOf,
-    ABILITIES: ABILITIES, abilityIds: abilityIds, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
+    ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare,
-    JOBS: JOBS, jobHolders: jobHolders,
+    JOBS: JOBS, jobHolders: jobHolders, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
-    APPS: APPS, apps: apps
+    APPS: APPS, apps: apps, MENU: MENU, bandOf: bandOf
   };
 })();
 if (typeof module !== 'undefined') module.exports = Access;

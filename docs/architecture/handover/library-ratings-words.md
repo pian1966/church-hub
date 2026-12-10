@@ -6,3 +6,4 @@ New (js/i18n/library.js): “Rated {avg} out of 5 by {n} person” · “Rated {
 
 New (js/i18n/tips.js): “Library: books now show their ratings and how often they have been borrowed, you can sort by Most borrowed or Highest rated, and adults can write a review.” · “Library: librarians can hide or delete a review, see the newest ones on a new Reviews tab, and see who borrowed a book under Borrowing history.” · “Tap a book’s title in the Library to see its rating and reviews, and tap Write a review to add yours.” · “A review that is unkind or unhelpful? On the Library’s Reviews tab, hide it – its rating stops counting – or delete it.”
 
+Added in 0.146.3 (js/i18n/library.js): “The reviews themselves are shown only to church members.” (an attendee, where the names switch is off, sees the stars but not the reviews). English, Afrikaans, isiZulu, isiXhosa and Sesotho need a fluent speaker's check.

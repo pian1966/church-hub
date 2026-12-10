@@ -98,14 +98,19 @@ var ReviewsUI = (function () {
   function fill(bookId, fresh) {
     var el = document.getElementById('rv-box'), book = S.get('books', bookId); if (!el || !book || el.dataset.id !== bookId) return;
     scores();
-    S.reviewsFor(bookId, !!fresh).then(function (list) {
+    // An attendee where "See the names of Church Partners" is off may not read other people's reviews (firestore.rules): don't ask
+    // for them (the database would refuse and it is a wasted read); show their own, if they wrote one, and say why the rest is not here.
+    var closed = !ctx.librarian() && !H.attendeeCan('names');
+    (closed ? (ratingOf(bookId).count ? S.myReview(bookId).then(function (r) { return r ? [r] : []; }) : Promise.resolve([])) : S.reviewsFor(bookId, !!fresh)).then(function (list) {
       el = document.getElementById('rv-box'); if (!el || el.dataset.id !== bookId) return;
       var n = ratingOf(bookId).count, has = list.some(mine);
       var times = el.querySelector('.rv-times'); if (times) times.remove();
       el.querySelector('.rv-head').outerHTML = boxHead(book, has);
       var wait = document.getElementById('rv-wait'); if (wait) wait.remove();
       var empty = el.querySelector('.rv-empty'); if (empty) empty.remove();
-      document.getElementById('rv-list').innerHTML = list.length ? list.map(function (r) { return card(r); }).join('') : (n ? '' : '<p class="rv-empty">' + T('No reviews yet – be the first') + '</p>');
+      document.getElementById('rv-list').innerHTML = list.map(function (r) { return card(r); }).join('') +
+        (closed && n ? '<p class="muted small rv-closed">' + T('The reviews themselves are shown only to church members.') + '</p>' : '') +
+        (!list.length && !n ? '<p class="rv-empty">' + T('No reviews yet – be the first') + '</p>' : '');
     });
   }
 

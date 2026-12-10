@@ -268,5 +268,74 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!(await ev(s, () => document.body.innerText.includes('Book fair'))) && !(await ev(s, () => document.body.innerText.includes('Donated by'))), 'a shop’s name on a bought item is not shown to a member');
   await finish(s);
 
+
+  // Message the librarians (js/messages.js kind library): an attendee writes from the Library page – no names shown, nothing more read –
+  // a librarian has it in Messages and replies to them alone; someone else never sees it
+  console.log('Message the librarians:');
+  const ms = libSeed(); ms['settings/church'].attendeeCan = [];   // this attendee may not even write to the Office
+  s = await session(ATTENDEE, ms); await open(s);
+  const r0 = await reads(s);
+  check(await has(s, '[data-act="library:asklibs"]') && !(await ev(s, () => document.body.innerText.includes('Megan'))), 'an attendee sees Message the librarians on the Library page (even when they may not write to the Office), and no librarian’s name');
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('any of them can read it and reply to you') && !(await ev(s, () => document.getElementById('modal').innerText.includes('Megan'))), 'a small window says the librarians will read it and reply – naming nobody');
+  await click(s, '[data-act="library:asklibssend"]');
+  check(!(await ev(s, () => document.getElementById('lib-msg-err').hidden)), 'an empty message isn’t sent');
+  await s.page.fill('#lib-msg-title', 'Knowing God'); await s.page.fill('#lib-msg-body', 'Is there a second copy?');
+  await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  check(await say(s, 'Sent to the librarians. Their reply will come to your Messages.'), 'it says it was sent, and where the reply will come');
+  let md = await s.docsNow();
+  const lm = Object.keys(md).filter(k => /^messages\//.test(k) && md[k].kind === 'library'), lmId = (lm[0] || '/').split('/')[1];
+  check(lm.length === 1 && md[lm[0]].to.join() === 'p17' && md[lm[0]].fromId === 'p10' && md[lm[0]].fromName === 'Jason Naidoo' && md[lm[0]].audience === '', 'one message, from Jason, to every librarian – no names written on it');
+  const r1 = await reads(s), grew = Object.keys(r1.by).filter(k => !(k in r0.by) && !/^messages/.test(k));
+  check(!grew.length && (r1.by.books || 0) === (r0.by.books || 0) && !r1.by.loans === !r0.by.loans, 'writing to the librarians loads nothing new (no books again, no loans, no other list): ' + (grew.join() || 'none'));
+  await s.go('messages/sent'); await s.settle();
+  check(await say(s, 'To the librarians') && !(await ev(s, () => document.body.innerText.includes('Megan'))) && !(await has(s, '.msg-read')), 'Sent shows it went to the librarians – no names, no Read by list');
+  await finish(s);
+  s = await session(LIBRARIAN, md); await s.go('messages'); await s.settle();
+  check(await say(s, 'Is there a second copy?'), 'the librarian has it in Messages');
+  await click(s, '[data-act="messages:reply"][data-id="' + lmId + '"]'); await s.page.waitForSelector('#ms-reply');
+  await s.page.fill('#ms-reply', 'Yes – ask for it on Sunday.'); await click(s, '[data-act="messages:replysend"]'); await s.settle(); md = await s.docsNow();
+  check(Object.values(md).some(d => d && d.kind === 'direct' && (d.to || []).join() === 'p10' && d.replyTo === lmId && d.fromId === 'p17'), 'the librarian replies privately to Jason');
+  await finish(s);
+  s = await session(MEMBER, md); await s.go('messages'); await s.settle();
+  check(!(await ev(s, () => document.body.innerText.includes('Is there a second copy?'))), 'someone else (not a librarian) never sees it');
+  await finish(s);
+
+  // Someone under 18 (decided 10 Dec 2026): the librarians and the children's minister, named as a group on the window; with nobody
+  // to send it with (no children's minister, secretary or Rector), nothing can be sent
+  const asChild = d => { d['people/p10'] = Object.assign({}, d['people/p10'], { familyRole: 'child' }); delete d['settings/church'].seniorPastorId; return d; };
+  const kd = asChild(libSeed()); kd['settings/church'].childMinisterIds = ['p14'];
+  s = await session(ATTENDEE, kd); await open(s);
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('Sent to the librarians and the children’s minister; any of them can read it and reply to you.') && !(await ev(s, () => document.getElementById('modal').innerText.includes('Tim'))), 'a child is told it goes to the librarians and the children’s minister – naming nobody');
+  await s.page.fill('#lib-msg-body', 'Is there a children’s Bible?'); await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  check(await say(s, 'Sent to the librarians and the children’s minister. Their reply will come to your Messages.'), 'it says who it went to');
+  const kmd = await s.docsNow(), km = Object.values(kmd).filter(d => d && d.kind === 'library')[0];
+  check(!!km && km.to.slice().sort().join() === 'p14,p17' && km.audience === 'children', 'it goes to the librarian and the children’s minister, and names the group (not the people)');
+  await finish(s);
+  s = await session(ATTENDEE, asChild(libSeed())); await open(s);
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-grownup');
+  check(!(await has(s, '#lib-msg-body')) && (await ev(s, () => document.getElementById('modal').innerText)).includes('Please speak to a parent or a leader at church about this.'), 'with nobody to send it with, nothing can be sent: the child is asked to speak to a parent or a leader');
+  await finish(s);
+
+  // A 17-year-old marked as an adult (the Architect's second read, finding 1): the birth date only in details/, where the app keeps it,
+  // on a sign-in shared with a parent – the person chosen is the sender, and their own birth date decides (the database rules agree)
+  const ago17 = (() => { const d = new Date().toISOString().slice(0, 10); return String(Number(d.slice(0, 4)) - 17) + d.slice(4); })();
+  const td = libSeed(), jr = td['roles/' + ATTENDEE];
+  td['settings/church'].childMinisterIds = ['p14']; delete td['settings/church'].seniorPastorId;
+  td['details/p10'] = Object.assign({}, td['details/p10'], { birthDate: ago17, familyRole: 'adult' });
+  check(td['people/p10'].familyRole === 'adult' && !('birthDate' in td['people/p10']), '(set-up) Jason is marked as an adult, and his people record carries no birth date');
+  td['roles/' + ATTENDEE] = { role: jr.role, personId: 'p11', also: ['p10'], people: { p11: { name: 'Priya Naidoo', role: jr.role }, p10: { name: 'Jason Naidoo', role: jr.role } } };
+  s = await session(ATTENDEE, td);
+  await s.page.click('[data-act="hub:choose"][data-id="p10"]'); await s.page.waitForSelector('.app'); await s.settle(); await open(s);
+  check((await ev(s, () => (Store.get('people', 'p10') || {}).birthDate)) === ago17, 'on a shared sign-in, the person chosen has their own birth date in the app');
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('Sent to the librarians and the children’s minister'), 'a 17-year-old marked as an adult is told it goes to the librarians and the children’s minister');
+  await s.page.fill('#lib-msg-body', 'Is there a book about exams?'); await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  const tmd = await s.docsNow(), tm = Object.values(tmd).filter(d => d && d.kind === 'library' && d.fromId === 'p10');
+  check(tm.length === 1 && tm[0].to.slice().sort().join() === 'p14,p17' && tm[0].audience === 'children',
+    'the database accepts it: to the librarian and the children’s minister, named as that group');
+  await finish(s);
+
   function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
 };

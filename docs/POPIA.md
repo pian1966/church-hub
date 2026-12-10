@@ -304,6 +304,14 @@ nobody connects a Google account, and what is in the meeting or the document sta
   nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) only as far as
   Settings → Attendees allows; by default they write to the Office, the ministers and their Midweek Group leaders, and
   reply only to a minister.
+- Messages to the librarians (kind `library`, 0.146.0): anyone signed in, attendees too whatever Settings → Attendees says, may
+  write to the librarians from the Library page or Messages. It goes to exactly the people in `settings.librarianIds` other than
+  the sender (read when it is sent; the rules refuse any other list), so nobody keeps a list by hand. Purpose: questions about
+  the library; basis: the church's legitimate interest (they are its librarians). The sender's screens show no librarian's
+  name, number or email and no "Read by" list (Office-style ticks); the message holds their record numbers only, which
+  `settings.librarianIds` already holds for everyone signed in. Read by the librarians it went to, the sender, Administrators
+  and Pastors; a librarian it reached replies privately to the sender alone. Someone who stops being a librarian keeps the
+  messages they already received (as with any group), and gets no new ones.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns
   (record numbers of the turns, plus the service, position and date in the text) from a Roster coordinator or Administrator,
   who already see the roster. When they say they can't make it, a message goes to the roster team only

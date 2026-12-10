@@ -32,6 +32,16 @@ For: Everyone
 Tap **Request to borrow** next to an available item. A copy is reserved while a librarian verifies your request. You will
 see it under **Library Items I've Borrowed** while it is waiting and after it is approved.
 
+## How do I ask the librarians something?
+For: Everyone
+Also asked: Message the librarian. Contact the library. Ask about a book. Who are the librarians?
+
+Open **Library** and tap **Message the librarians**. Write your message (a **Subject** is optional) and tap **Send**. It goes
+to every librarian in **Messages**, and any of them can reply – the reply comes privately to you, in your **Messages**. You
+aren't shown who the librarians are. Anyone who signs in can do this, including people who aren't Church Partners yet. You
+can also write to them from **Messages → Write**: choose **Librarians** in **Who is this for?**. Librarians themselves find it
+under **More**, to write to the other librarians. The button shows once the church has chosen its librarians.
+
 ## Which books do I have, and when are they due?
 For: Everyone
 

@@ -7,7 +7,8 @@
  *
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules,
  *      peek(path) → the record as stored (or null), at() the server's time, inc(n) the database's own adding, del() a field taken away,
- *      as: { admin }, nobody (optional: a database for someone not signed in) }. Made-up people only.
+ *      as: { admin }, nobody (optional: a database for someone not signed in), keep(name) a sender's name written as given (the
+ *      emulator's wrapper otherwise puts the person's own name on every message) }. Made-up people only.
  */
 export default async function (x) {
   const { t, can, cannot, user, seed, peek, at, inc, del, fp } = x, admin = x.as.admin;
@@ -414,5 +415,76 @@ export default async function (x) {
     await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }], mirror('bkC', 7)]));   // the older request on this sign-in
     await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }]]));
     if (await outOf('bkC') !== 6 || (await peek('books/bkC')).out !== 6) throw new Error('bkC should have 6 copies out');
+  });
+
+  // Messages to the librarians (kind library; js/messages.js, firestore.rules libNote): anyone signed in writes to exactly the librarians
+  // in the settings (the sender's own sign-in left out); only they, the sender, Administrators and Pastors read it; a librarian it reached
+  // answers the sender privately. Librarians here: Lyn (p77), Zoe (p84) and Di (p83, an attendee on the four-person sign-in).
+  const keep = x.keep || (n => n);
+  const LIB = ['p77', 'p84', 'p83'];
+  const note = (pid, to, more) => Object.assign({ kind: 'library', groupId: '', audience: '', title: 'A question', body: 'Do you have Knowing God?',
+    fromId: pid, fromName: NAMES[pid], to, deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }, more);
+  const libChurch = Object.assign({}, church, { librarianIds: LIB, attendeeCan: [] });   // attendees may not even write to the Office
+
+  await t('messages to the librarians: anyone signed in (an attendee too) writes to exactly the librarians – nobody left out, nobody else, nothing riding on it', async () => {
+    await seed({ 'settings/church': libChurch });
+    await can(att.doc('messages/lm1').set(note('p74', LIB)));                                                        // an attendee
+    await can(reader.doc('messages/lm2').set(note('p70', ['p83', 'p77', 'p84'])));                                   // any order
+    await cannot(att.doc('messages/lm3').set(note('p74', ['p77', 'p84'])));                                          // one left out
+    await cannot(att.doc('messages/lm4').set(note('p74', LIB.concat(['p71']))));                                     // someone else added
+    await cannot(att.doc('messages/lm5').set(note('p74', ['p71'])));                                                 // someone else instead
+    await cannot(att.doc('messages/lm6').set(note('p74', LIB, { groupId: 'mg1' })));
+    await cannot(att.doc('messages/lm7').set(note('p74', LIB, { replyTo: 'lm2' })));
+    await cannot(att.doc('messages/lm8').set(note('p74', LIB, { aboutId: 'bk1' })));
+    await cannot(att.doc('messages/lm9').set(note('p74', LIB, { some: true })));
+    await cannot(att.doc('messages/lm10').set(note('p74', LIB, { showFrom: 1 })));
+    await cannot(att.doc('messages/lm11').set(note('p74', LIB, { about: 'petty', petty: 'low' })));
+    await cannot(att.doc('messages/lm12').set(note('p74', LIB, { roster: 'ask', turns: ['x1'] })));
+    await cannot(att.doc('messages/lm13').set(note('p74', [])));
+    if (x.nobody) await cannot(x.nobody.doc('messages/lm14').set(note('p74', LIB)));
+    await cannot(stranger.doc('messages/lm15').set(note('p74', LIB)));
+    // A librarian writes to the others; four people on one sign-in leave out the librarian among them (and stay inside the limits)
+    await can(lib.doc('messages/lm16').set(note('p77', ['p84', 'p83'])));
+    await cannot(lib.doc('messages/lm17').set(note('p77', LIB)));
+    await can(four.doc('messages/lm18').set(note('p80', ['p77', 'p84'])));
+    await cannot(four.doc('messages/lm19').set(note('p80', LIB)));
+  });
+
+  await t('messages to the librarians: never with a forged sender', async () => {
+    await cannot(att.doc('messages/lf1').set(note('p71', LIB)));                                                     // someone else's id
+    await cannot(att.doc('messages/lf2').set(note('p74', LIB, { fromName: keep('Lyn Librarian') })));                // someone else's name
+    await cannot(att.doc('messages/lf3').set(note('p74', LIB, { deliveredBy: ['p74', 'p77'] })));                   // marked as delivered for a librarian
+    await cannot(att.doc('messages/lf4').set(note('p74', LIB, { readBy: ['p74', 'p84'] })));
+  });
+
+  await t('messages to the librarians: read by the librarians it went to and the sender – not by anyone else', async () => {
+    await can(lib.doc('messages/lm1').get()); await can(zoe.doc('messages/lm1').get()); await can(four.doc('messages/lm1').get());
+    await can(att.doc('messages/lm1').get());                                                                         // the sender, their own
+    await cannot(other.doc('messages/lm1').get()); await cannot(reader.doc('messages/lm1').get()); await cannot(stranger.doc('messages/lm1').get());
+    await can(lib.collection('messages').where('to', 'array-contains', 'p77').get());
+    await cannot(other.collection('messages').where('kind', '==', 'library').get());
+    if (x.nobody) await cannot(x.nobody.doc('messages/lm1').get());
+    // Marking it delivered and read: the librarians it went to, each for themselves
+    await can(lib.doc('messages/lm1').update({ readBy: ['p74', 'p77'], deliveredBy: ['p74', 'p77'] }));
+    await cannot(other.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p71'] }));
+    await cannot(zoe.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p83'] }));
+  });
+
+  await t('messages to the librarians: a librarian it reached answers the sender privately (an attendee librarian too) – nobody else is reached that way', async () => {
+    const re = (pid, to, rt, more) => Object.assign({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'Yes – come by on Sunday',
+      fromId: pid, fromName: NAMES[pid], to, replyTo: rt, deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' }, more);
+    await can(lib.doc('messages/lr1').set(re('p77', ['p74'], 'lm1')));
+    await can(four.doc('messages/lr2').set(re('p83', ['p74'], 'lm1')));                                              // Di has Basic access
+    await cannot(lib.doc('messages/lr3').set(re('p77', ['p71'], 'lm1')));                                            // not to anyone but the sender
+    await cannot(other.doc('messages/lr4').set(re('p71', ['p74'], 'lm1')));                                          // only those it reached
+    await cannot(att.doc('messages/lr5').set(re('p74', ['p77'], 'lm1')));                                            // the sender can't use it to reach a librarian
+  });
+
+  await t('messages to the librarians: the list follows the settings at once – someone taken off is no longer reached, someone added is', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p77', 'p71'] }) });
+    await cannot(att.doc('messages/lc1').set(note('p74', LIB)));
+    await can(att.doc('messages/lc2').set(note('p74', ['p77', 'p71'])));
+    await can(other.doc('messages/lc2').get());
+    await seed({ 'settings/church': church });
   });
 }

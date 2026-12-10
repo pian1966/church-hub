@@ -144,6 +144,26 @@ ok(M.readers(rm).read.join() === 'e' && M.readers(rm).unread.join() === 'd,f', '
   ok(M.mayReply(Object.assign({ id: 'm1' }, r), { id: 'a', manager: true }, d), 'the roster coordinator can reply privately to someone who can’t make it');
 }
 
+// To the librarians (kind library): the list in the settings, read when the message is sent – never kept by hand
+{
+  console.log('To the librarians');
+  const dl = Object.assign({}, d, { library: true, librarianIds: ['b', 'c', 'b'] });
+  const att = { id: 'h', manager: false, attendee: true, can: [] }, quiet = { id: 'h', manager: false, attendee: true, can: [] };
+  ok(M.recipients('library', '', dl).join() === 'b,c', 'the librarians are exactly the people in the settings (once each)');
+  ok(M.audiences(att, dl).map(x => x.kind).join() === 'library' && M.maySend(quiet, 'library', '', dl), 'an attendee who may not write to the Office may still write to the librarians');
+  ok(!M.audiences(att, Object.assign({}, dl, { library: false })).some(x => x.kind === 'library') && !M.audiences(att, Object.assign({}, dl, { librarianIds: [] })).some(x => x.kind === 'library'), 'not offered when the Library is off or nobody is a librarian');
+  ok(!M.audiences({ id: 'b', manager: false }, Object.assign({}, dl, { librarianIds: ['b'] })).some(x => x.kind === 'library'), 'not offered to the only librarian (nobody else to write to)');
+  const m = M.make({ kind: 'library', name: 'Librarians' }, 'A book', 'Do you have Knowing God?', people[7], dl, ['c']);
+  ok(m.kind === 'library' && m.to.join() === 'b,c' && m.audience === '' && !m.some && m.fromId === 'h', 'it goes to every librarian (no ticking, no names kept on it)');
+  const own = M.make({ kind: 'library' }, '', 'Hello', people[1], Object.assign({}, dl, { myIds: ['b', 'c'] }));
+  ok(own.error === 'nobody', 'a librarian writing to the librarians: not to themselves or anyone on their sign-in – nobody left, nothing sent');
+  ok(M.make({ kind: 'library' }, '', 'Hello', people[1], dl).to.join() === 'c', 'a librarian’s message goes to the other librarians');
+  const got = Object.assign({ id: 'L1' }, m);
+  ok(M.status(Object.assign({}, got, { readBy: ['h'] })) === 'sent' && M.status(Object.assign({}, got, { readBy: ['h', 'c'] })) === 'read', 'the sender’s ticks are as for the Office: read once a librarian has read it (no counts of who)');
+  ok(M.mayReply(got, { id: 'c', manager: false, attendee: true, can: [] }, dl) && !M.mayReply(got, { id: 'd', manager: false }, dl), 'a librarian it reached may reply (even with Basic access); anyone else may not');
+  const r = M.reply(got, 'Yes, come by on Sunday', people[2]);
+  ok(r.kind === 'direct' && r.to.join() === 'h' && r.replyTo === 'L1', 'the reply goes privately to the sender only');
+}
 const on = M.officeNotice('partnerApp', { id: 'p16', firstName: 'Hope', lastName: 'Ndlovu' }, 'Partnership application', 'Hope Ndlovu has applied to become a Church Partner.');
 ok(on.kind === 'office' && on.about === 'partnerApp' && on.to.length === 0 && on.fromId === 'p16' && on.readBy.join() === 'p16' && M.officeNotice('other', { id: 'x' }, 't', 'b').error, 'a partnership application tells the office (Administrators and Pastors)');
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }

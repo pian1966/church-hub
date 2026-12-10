@@ -689,4 +689,5 @@ I18n.rows([
     ["Can you take {name}’s place?", "Kan jy {name} se plek inneem?", "Ungathatha indawo ka-{name}?", "Ungathatha indawo ka-{name}?"],
     ["Their turn is theirs again, and nobody else is asked.", "Hulle beurt is weer hulle s’n, en niemand anders word gevra nie.", "Ithuba labo liphinde laba ngelabo, futhi akekho omunye ocelwayo.", "Ithuba labo liphinde laba lelabo, kwaye akukho mntu wumbi ocelwayo."],
     ["Tells your leader, and asks the next free person to take your place", "Lig jou leier in en vra die volgende vrye persoon om jou plek in te neem", "Wazisa umholi wakho, futhi acele umuntu okhululekile olandelayo athathe indawo yakho", "Yazisa umkhokheli wakho, kwaye icele umntu okhululekileyo olandelayo athathe indawo yakho"],
+    ["Sent to the librarians; any of them can read it and reply to you.", "Aan die bibliotekarisse gestuur; enigeen van hulle kan dit lees en jou antwoord.", "Ithunyelwa kubagcini bomtapo; noma ubani wabo angayifunda futhi akuphendule.", "Ithunyelwa kubagcini-thala; nabani kubo unokuyifunda kwaye akuphendule."]
 ]);

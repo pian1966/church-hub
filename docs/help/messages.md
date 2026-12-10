@@ -23,7 +23,7 @@ Also asked: Answer a message. Reply privately.
 
 Yes – tap **Reply** on the message. Your reply goes privately to the person who sent it, and only they see it (not the
 whole group). People who aren't Church Partners yet can always reply to a minister; whether they can reply to other
-messages is up to the church (**Settings → Attendees**).
+messages is up to the church (**Settings → Attendees**). A librarian can always reply to a message sent to the librarians.
 
 ## Who can send messages?
 For: Everyone
@@ -33,16 +33,18 @@ Also asked: Why can't I write a message? Can I message the minister?
 - **Carers, Midweek Group leaders and message-group leaders**: their own group. **Leadership** members: their own body
   (e.g. the Council).
 - **Everyone else**: the **Office**, the ministers, and the leaders of their own Midweek Groups.
+- **Everyone**, once the Library is on and the church has chosen librarians: the **Librarians** (also from the Library's
+  **Message the librarians** button). It reaches every librarian; you aren't shown who they are.
 
 For people who aren't Church Partners yet (attendees), the church decides under **Settings → Attendees** whether they may
-write at all. Applying to become a Church Partner always reaches the Office.
+write at all – except to the librarians, which everyone may. Applying to become a Church Partner always reaches the Office.
 
 ## What do the ticks mean?
 For: Everyone
 Also asked: Has my message been read? Blue ticks.
 
 One grey tick: sent. Two grey ticks: it has reached everyone. Two blue ticks: everyone has read it (in a group message the
-first tick turns blue once some have read it). Tap the ticks by your message's time for a short explanation, and **Read by** shows who has read it. **Messages →
+first tick turns blue once some have read it). A message to the **Office** or the **Librarians** counts as read as soon as one of them reads it. Tap the ticks by your message's time for a short explanation, and **Read by** shows who has read it. **Messages →
 Sent → What the signs mean** explains them, and you can show them as ticks, envelopes, circles that fill up, or words.
 
 ## Why did I get a message about the roster?
@@ -56,8 +58,8 @@ For: Administrators, Pastors, carers, group leaders
 Also asked: Send a notice to staff. Message all Church Partners. Message one person.
 
 1. Open **Messages → Write** (carers and leaders can also use **Send the group a message** on their Me page).
-2. Tap the **To** box: **Who is this for?** opens, with big cards for the **Office**, **Chosen people**, **Staff** and
-   **Church Partners**, and lists of groups below, each saying how many people it reaches (type in the search box to find one).
+2. Tap the **To** box: **Who is this for?** opens, with big cards for the **Office**, the **Librarians**, **Chosen people**,
+   **Staff** and **Church Partners** (those you may write to), and lists of groups below, each saying how many people it reaches (type in the search box to find one).
    Choose who it's for: **Chosen people** (tick them one by one), **Staff**, **Church Partners**, a care group, a midweek group
    or a message group. To leave some people out, choose **Only some of them** and untick them.
 3. Write a **Subject** and the **Message**, then **Send**. Church & Trellis confirms how many people it goes to.

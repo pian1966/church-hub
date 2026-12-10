@@ -26,7 +26,8 @@ const DR = firebase.firestore.DocumentReference.prototype, WB = firebase.firesto
 const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, bupdate: WB.update, bdelete: WB.delete };
 // A message carries its sender's own name (firestore.rules senderNamed), as the app writes it: the wrappers fill it in from
 // the made-up people below. A test that means to send under another name writes it as { fromName: KEEP('Linda') }.
-const NAMES = { p12: 'Child One', p16: 'Hope Visitor', p30: 'Ben Made-up', p31: 'Ann Made-up', p40: 'Test Person' };
+const NAMES = { p12: 'Child One', p16: 'Hope Visitor', p30: 'Ben Made-up', p31: 'Ann Made-up', p40: 'Test Person',
+  p70: 'Ann Reader', p71: 'Ben Other', p74: 'Sam Visitor', p77: 'Lyn Librarian', p80: 'Ada Four', p83: 'Di Four', p84: 'Zoe Second' };   // the Library's checks (tests/rules-library.mjs)
 const KEEP = name => '\u0000' + name;
 const named = (ref, data) => {
   if (!/^messages\//.test(ref.path) || !data || typeof data !== 'object' || typeof data.fromName !== 'string') return data;
@@ -2000,7 +2001,7 @@ await t('a change time must be the server’s also where only some fields may ch
 // Before the rostering checks, which seed their own church settings.
 console.log('Library reviews and scores');
 await library({ t, can, cannot, at: stampNow, inc: n => firebase.firestore.FieldValue.increment(n), del: () => firebase.firestore.FieldValue.delete(),
-  fp: (...segs) => new firebase.firestore.FieldPath(...segs), as: { admin: as('admin') }, nobody, peek,
+  fp: (...segs) => new firebase.firestore.FieldPath(...segs), as: { admin: as('admin') }, nobody, peek, keep: KEEP,
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
 

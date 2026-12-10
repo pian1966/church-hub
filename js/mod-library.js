@@ -12,6 +12,7 @@
   'use strict';
   var H = Hub, esc = H.esc, S = Store, T = I18n.t, TN = I18n.tn, L = Library, RV = ReviewsUI;   // RV: stars, reviews, times borrowed (js/library-reviews-ui.js)
   var BOOKS = 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5.5l3.5-1 3 14-3.5 1z';
+  var ASK = 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z';   // a speech bubble: Message the librarians
   var PEN = 'M4 20h4L20 8l-4-4L4 16zM14 6l4 4';
   var POLICY_FILE_MAX = 600 * 1024;   // an attached policy file: at most 600 KB (it is kept in one database document)
   var filters = { kind: '', title: '', author: '', cat: '', subcat: '', borrower: '', since: '', before: '', isbn: '', q: '' }, moreFilters = false, sortKey = 'title', sortDir = 1, catalogueTab = 'all', tidied = false;
@@ -226,6 +227,30 @@
     box.scrollIntoView({ block: 'nearest' });
   }
 
+  /* ---------- Message the librarians (js/messages.js kind 'library'): anyone signed in, from here or Messages → Write ----------
+   * The librarians are read straight from the settings already loaded (librarianIds) – no reads, no books, nothing listening.
+   * The sender is never shown who they are; a librarian's reply comes back to the sender alone, in Messages. */
+  function libAudience() {
+    var u = me(), st = S.settings() || {};
+    return { who: { id: u ? u.id : '', ids: S.myIds ? S.myIds() : [] }, d: { library: (st.modules || {}).library === true, librarianIds: st.librarianIds || [], myIds: S.myIds ? S.myIds() : [] } };
+  }
+  function mayMessageLibrarians() { var x = libAudience(); return !!me() && !!window.Msg && H.isOn('messages') && Msg.maySend(x.who, 'library', '', x.d); }
+  function askLibrariansDialog() {
+    H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p class="hint" style="margin-top:0">' + T('Sent to the librarians; any of them can read it and reply to you.') + '</p>' +
+      '<label class="field">' + T('Subject') + '<input id="lib-msg-title" maxlength="' + Msg.MAX_TITLE + '"></label>' +
+      '<label class="field req">' + T('Message') + '<textarea id="lib-msg-body" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label><p id="lib-msg-err" class="note bad" hidden></p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="library:asklibssend">' + T('Send') + '</button></div>', T('Message the librarians'));
+    var b = document.getElementById('lib-msg-body'); if (b) b.focus();
+  }
+  function askLibrariansSend() {
+    var x = libAudience(), e = document.getElementById('lib-msg-err'), t = document.getElementById('lib-msg-title'), b = document.getElementById('lib-msg-body');
+    if (!b || !mayMessageLibrarians()) { H.closeModal(); return; }
+    var m = Msg.make({ kind: 'library', groupId: '', name: 'Librarians' }, t ? t.value : '', b.value, me(), x.d);
+    if (m.error) { e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : T('There is no one in that group yet.'); e.hidden = false; return; }
+    S.put('messages', m, 'Sent a message to the librarians (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)'));
+    H.closeModal(); H.toast(T('Sent to the librarians. Their reply will come to your Messages.'));
+  }
+
   /** The page's title and buttons, the same on every tab. */
   function pageHead() {
     var edit = librarian();
@@ -239,12 +264,14 @@
       .concat(S.libraryPagesState().on ? ['<button data-act="library:cataloguecheck">' + H.icon('M4 5h16M4 10h16M4 15h9M15 17l2 2 4-4', 16) + T('Check the catalogue') + '</button>'] : [])
       .concat(S.aiReady() ? ['<button data-act="library:summaries">' + H.icon(H.ICON.sparkle, 16) + T('Write missing summaries') + '</button>'] : []) : [],
       pagesNow = S.libraryPagesState(),
+      ask = mayMessageLibrarians() ? '<button data-act="library:asklibs">' + H.icon(ASK, 16) + T('Message the librarians') + '</button>' : '',
       more = (chooses() ? ['<button data-act="library:libs">' + T('Librarians') + '</button>'] : []).concat(policyActions ? [policyActions] : [])
+        .concat(ask && edit ? [ask] : [])   // a librarian writing to the others: under More (members get it as a button of its own)
         // Administrators only: back to loading every item one by one (and forward again). Rarely needed, so it waits under More
         .concat(S.isAdmin() && pagesNow.on ? ['<button data-act="library:pagesoff">' + T('Use the old way of loading') + '</button>'] : [])
         .concat(S.isAdmin() && !pagesNow.on && pagesNow.off ? ['<button data-act="library:pageson">' + T('Use the catalogue pages again') + '</button>'] : []);
     return '<div class="page-head"><div><h1>' + T('Library') + '</h1><p class="lead">' + (edit ? T('The church’s library: add books, DVDs and more, lend them and mark them as returned. Only librarians and the borrower see who has what.') : T('The church’s library. To borrow something, ask a librarian.')) + '</p></div>' +
-      (edit || more.length ? '<div class="btns">' + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
+      (edit || more.length || ask ? '<div class="btns">' + (!edit && ask ? ask.replace('<button ', '<button class="btn" ') : '') + (edit ? '<button class="btn primary" data-act="library:add">' + H.icon(H.ICON.plus, 16) + T('Add to the library') + '</button>' : '') +
         (tools.length ? H.menu(T('Librarian tools'), tools) : '') +
         // Members only have the policy: a plain button rather than a menu with one thing in it
         (edit || chooses() ? (more.length ? H.menu(T('More'), more) : '') : policyActions) + '</div>' : '') + '</div>';
@@ -1678,6 +1705,8 @@
       },
       bookinfo: function (el) { var b = S.get('books', el.dataset.id); if (b) bookInfoDialog(b); },
       request: function (el) { var b = S.get('books', el.dataset.id); if (b && !librarian()) requestDialog(b); },
+      asklibs: function () { if (mayMessageLibrarians()) askLibrariansDialog(); },
+      asklibssend: function () { askLibrariansSend(); },
       requestsubmit: function (el) {
         var b = S.get('books', el.dataset.id), u = me(), p = u && (S.get('people', u.id) || u);
         if (!b || !p || librarian()) return;

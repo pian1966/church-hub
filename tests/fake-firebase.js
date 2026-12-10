@@ -288,7 +288,7 @@
     if (a.kind !== 'direct' || a.to.length !== 1 || isMe(c, a.to[0])) return false;
     if (a.replyTo) {
       var o = docs['messages/' + a.replyTo];
-      return !!o && meIn(c, o.to || []) && o.fromId === a.to[0] && (attendeeMay(c, 'reply') || (attendeeMay(c, 'write') && minister(a.to[0])));
+      return !!o && meIn(c, o.to || []) && o.fromId === a.to[0] && (attendeeMay(c, 'reply') || (attendeeMay(c, 'write') && minister(a.to[0])) || o.kind === 'library');   // a librarian answers
     }
     if (!attendeeMay(c, 'write')) return false;
     if (!a.groupId) return minister(a.to[0]);
@@ -954,7 +954,7 @@
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
         if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
-        if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
+        if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
         if (!Array.isArray(a.to) || (a.kind === 'office' ? a.to.length !== 0 : !a.to.length || a.to.length > 3000)
             || !Array.isArray(a.deliveredBy) || !a.deliveredBy.every(function (x) { return isMe(c, x); })
@@ -984,6 +984,11 @@
           if (typeof a.aboutId !== 'string' || !a.aboutId) return false;
           if (a.about === 'remind') return a.to.length === 1 && isMe(c, a.to[0]) && !!docs['events/' + a.aboutId];
           return a.about === 'event' && organises(c);
+        }
+        if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in; nothing rides on it (firestore.rules libNote)
+          var lib = ((docs['settings/church'] || {}).librarianIds || []).filter(function (x) { return !isMe(c, x); });
+          return ['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
+            && a.to.every(function (x) { return lib.indexOf(x) >= 0; }) && lib.every(function (x) { return a.to.indexOf(x) >= 0; });
         }
         if (a.about === 'petty') return pettyNote(c, id, a);   // Petty cash: one person, its id made from what it is about (firestore.rules pettyNote)
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)

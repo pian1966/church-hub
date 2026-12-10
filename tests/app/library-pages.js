@@ -268,5 +268,38 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!(await ev(s, () => document.body.innerText.includes('Book fair'))) && !(await ev(s, () => document.body.innerText.includes('Donated by'))), 'a shop’s name on a bought item is not shown to a member');
   await finish(s);
 
+
+  // Message the librarians (js/messages.js kind library): an attendee writes from the Library page – no names shown, nothing more read –
+  // a librarian has it in Messages and replies to them alone; someone else never sees it
+  console.log('Message the librarians:');
+  const ms = libSeed(); ms['settings/church'].attendeeCan = [];   // this attendee may not even write to the Office
+  s = await session(ATTENDEE, ms); await open(s);
+  const r0 = await reads(s);
+  check(await has(s, '[data-act="library:asklibs"]') && !(await ev(s, () => document.body.innerText.includes('Megan'))), 'an attendee sees Message the librarians on the Library page (even when they may not write to the Office), and no librarian’s name');
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('any of them can read it and reply to you') && !(await ev(s, () => document.getElementById('modal').innerText.includes('Megan'))), 'a small window says the librarians will read it and reply – naming nobody');
+  await click(s, '[data-act="library:asklibssend"]');
+  check(!(await ev(s, () => document.getElementById('lib-msg-err').hidden)), 'an empty message isn’t sent');
+  await s.page.fill('#lib-msg-title', 'Knowing God'); await s.page.fill('#lib-msg-body', 'Is there a second copy?');
+  await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  check(await say(s, 'Sent to the librarians. Their reply will come to your Messages.'), 'it says it was sent, and where the reply will come');
+  let md = await s.docsNow();
+  const lm = Object.keys(md).filter(k => /^messages\//.test(k) && md[k].kind === 'library'), lmId = (lm[0] || '/').split('/')[1];
+  check(lm.length === 1 && md[lm[0]].to.join() === 'p17' && md[lm[0]].fromId === 'p10' && md[lm[0]].fromName === 'Jason Naidoo' && md[lm[0]].audience === '', 'one message, from Jason, to every librarian – no names written on it');
+  const r1 = await reads(s), grew = Object.keys(r1.by).filter(k => !(k in r0.by) && !/^messages/.test(k));
+  check(!grew.length && (r1.by.books || 0) === (r0.by.books || 0) && !r1.by.loans === !r0.by.loans, 'writing to the librarians loads nothing new (no books again, no loans, no other list): ' + (grew.join() || 'none'));
+  await s.go('messages/sent'); await s.settle();
+  check(await say(s, 'To the librarians') && !(await ev(s, () => document.body.innerText.includes('Megan'))) && !(await has(s, '.msg-read')), 'Sent shows it went to the librarians – no names, no Read by list');
+  await finish(s);
+  s = await session(LIBRARIAN, md); await s.go('messages'); await s.settle();
+  check(await say(s, 'Is there a second copy?'), 'the librarian has it in Messages');
+  await click(s, '[data-act="messages:reply"][data-id="' + lmId + '"]'); await s.page.waitForSelector('#ms-reply');
+  await s.page.fill('#ms-reply', 'Yes – ask for it on Sunday.'); await click(s, '[data-act="messages:replysend"]'); await s.settle(); md = await s.docsNow();
+  check(Object.values(md).some(d => d && d.kind === 'direct' && (d.to || []).join() === 'p10' && d.replyTo === lmId && d.fromId === 'p17'), 'the librarian replies privately to Jason');
+  await finish(s);
+  s = await session(MEMBER, md); await s.go('messages'); await s.settle();
+  check(!(await ev(s, () => document.body.innerText.includes('Is there a second copy?'))), 'someone else (not a librarian) never sees it');
+  await finish(s);
+
   function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
 };

@@ -10,18 +10,20 @@
   function me() { return H.user(); }
   function manager() { var u = me(); return H.can('*') || H.can('people.edit') || !!(u && u.appRole === 'pastor'); }   // Administrators and Pastors
   /** Who is writing: Administrators and Pastors (manager), and attendees with what Settings → Attendees lets them do. */
-  function who() { var u = me(); return { id: u ? u.id : '', manager: manager(), attendee: H.attendee(), can: Msg.attendeeCan(S.settings()) }; }
+  function who() { var u = me(); return { id: u ? u.id : '', ids: S.myIds ? S.myIds() : [], manager: manager(), attendee: H.attendee(), can: Msg.attendeeCan(S.settings()) }; }
   /** Care groups and life groups only while switched on (Settings → Apps). */
-  function data() { return { ministers: S.ministers(), people: S.list('people'), careGroups: H.isOn('care') ? S.list('careGroups') : [], lifeGroups: H.isOn('life') ? S.list('lifeGroups') : [], msgGroups: S.list('msgGroups'), leaderBodies: H.isOn('leaders') ? S.list('leaderBodies') : [] }; }
+  function data() { return { ministers: S.ministers(), people: S.list('people'), careGroups: H.isOn('care') ? S.list('careGroups') : [], lifeGroups: H.isOn('life') ? S.list('lifeGroups') : [], msgGroups: S.list('msgGroups'), leaderBodies: H.isOn('leaders') ? S.list('leaderBodies') : [],
+    library: ((S.settings() || {}).modules || {}).library === true, librarianIds: (S.settings() || {}).librarianIds || [], myIds: S.myIds ? S.myIds() : [] }; }   // the librarians: straight from the settings
   function audiences() { return Msg.audiences(who(), data()); }
   function key(a) { return a.kind === 'direct' ? 'direct/' + a.personId + (a.groupId ? '/' + a.groupId : '') : a.kind + (a.groupId ? '/' + a.groupId : ''); }
   /** The audience's name as shown: Staff and Church Partners in the chosen language, groups as they are called. */
-  function audName(kind, name) { return kind === 'direct' ? name || T('Someone') : kind === 'office' ? T('Office') : kind === 'staff' ? T('Staff') : kind === 'partners' ? T('Church Partners') : kind === 'people' ? name || T('Chosen people') : name || ''; }
+  function audName(kind, name) { return kind === 'direct' ? name || T('Someone') : kind === 'office' ? T('Office') : kind === 'library' ? T('Librarians') : kind === 'staff' ? T('Staff') : kind === 'partners' ? T('Church Partners') : kind === 'people' ? name || T('Chosen people') : name || ''; }
   /** Who it went to, as shown: "Care group · Hilton", "Staff · 3 people" (only some of them), "Thandi Mokoena", "4 people". */
   function audLong(m) {
     var n = (m.to || []).length;
     if (m.kind === 'people') return m.audience ? esc(m.audience) : esc(TN('{n} person', '{n} people', n));
     if (m.kind === 'direct') { var u = me(); return u && (m.to || []).indexOf(u.id) >= 0 ? T('you') : esc(m.audience || T('Someone')); }
+    if (m.kind === 'library') return T('the librarians');   // never their names (the sender isn't shown who they are)
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
@@ -226,6 +228,7 @@
   function reach(a) {
     var one = folks(a); if (one.length) return T('Only {name} will see it.', { name: folksName(one, true) });
     if (a.kind === 'office') return T('Sent to the Office; office staff can read it and reply.');
+    if (a.kind === 'library') return T('Sent to the librarians; any of them can read it and reply to you.');
     if (a.kind === 'direct') return T('Only {name} will see it.', { name: a.name || personName(a.personId, a) });
     var all = Msg.recipients(a.kind, a.groupId, data()), ids = picking(a) ? ticked().filter(function (id) { return all.indexOf(id) >= 0; }) : all, n = ids.length;
     var txt = TN('Goes to {n} person', 'Goes to {n} people', n);
@@ -259,13 +262,14 @@
   /* "Who is this for?": the choices as big cards (the Office, chosen people, the staff, the Church Partners) and short
    * lists with coloured initials (ministers, leaders, each kind of group), each saying how many people it reaches. */
   var AUD_ICON = { office: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01', people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c.6-3.6 3.4-6 7-6s6.4 2.4 7 6M16 3.5a4 4 0 0 1 0 7.5M19 14c1.8.8 2.8 3 3 7',
-    staff: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', partners: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
+    staff: 'M3 7h18v13H3zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', library: 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h12', partners: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
   var TINTS = [['#E3ECF7', '#2D5A8C'], ['#F6E3E0', '#9A3B2E'], ['#EDE6F5', '#5B3F86'], ['#E2F1EA', '#1F6B4A'], ['#F5ECD9', '#7A5300'], ['#E0EEF0', '#1F5F66'], ['#F7E4EE', '#8C2D5E']];
   function tint(s) { var h = 0; String(s || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 997; }); return TINTS[h % TINTS.length]; }
   function initials(s) { var w = String(s || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/); return ((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase(); }
   function audLabel(a) { return audName(a.kind, a.kind === 'direct' ? a.name || personName(a.personId, a) : a.name); }
   function audSub(a) {
     if (a.kind === 'office') return T('Office staff read it and can reply');
+    if (a.kind === 'library') return T('The librarians read it and can reply');
     if (a.kind === 'people') return T('You tick who gets it');
     if (a.kind === 'direct') return a.group || '';
     var n = Msg.recipients(a.kind, a.groupId, data()).length;   // the same count as "Goes to …" under the To box
@@ -284,7 +288,7 @@
   function audSections() {
     var as = audiences(), of = function (k) { return as.filter(function (a) { return a.kind === k; }); };
     var direct = of('direct'), byGroup = function (g) { return direct.filter(function (a) { return !!a.groupId === g; }); };
-    return [['', of('office').concat(of('people'), of('staff'), of('partners'))], [T('Ministers'), byGroup(false)], [T('Midweek Group leaders'), byGroup(true)], [T('Care Groups'), of('care')],
+    return [['', of('office').concat(of('library'), of('people'), of('staff'), of('partners'))], [T('Ministers'), byGroup(false)], [T('Midweek Group leaders'), byGroup(true)], [T('Care Groups'), of('care')],
       [T('Midweek Groups'), of('life')], [T('Leadership'), of('leaders')], [T('Message groups'), of('group')]].filter(function (g) { return g[1].length; });
   }
   function chooser() {
@@ -314,7 +318,7 @@
   }
   /** Ticking who gets it: everyone who may be chosen ("Chosen people"), or a group's people after "Only some of them". */
   function checklist(a) {
-    if (a.kind === 'direct') return '';
+    if (a.kind === 'direct' || a.kind === 'library') return '';   // the librarians: all of them, never ticked or named
     var box = a.kind === 'people' ? '' : '<label class="check" style="margin:-6px 0 12px"><input type="checkbox" id="ms-some"' + (draft.some ? ' checked' : '') + '><span>' + T('Only some of them') + '</span></label>';
     if (!picking(a)) return box;
     var ids = Msg.recipients(a.kind, a.groupId, data()).map(function (id) { return { id: id, name: personName(id, a) }; })
@@ -352,7 +356,7 @@
   /** "Read by 3 of 5", opening to who has read it and who hasn't yet. */
   /** "Message info", as on WhatsApp: read by, delivered to, and not delivered yet (they haven't opened Church & Trellis since). */
   function readBy(m, s) {
-    if (m.kind === 'office') return '';
+    if (m.kind === 'office' || m.kind === 'library') return '';   // no names, no counts: read once one of them has read it
     var r = Msg.readers(m), c = Msg.counts(m), a = { kind: m.kind, groupId: m.groupId }, names = function (ids) { return ids.map(function (id) { return personName(id, a); }).sort(function (x, y) { return x.localeCompare(y); }); };
     if (!s.of) return T('Read by {n} of {total}', { n: s.n, total: s.of });
     var got = r.unread.filter(function (id) { return c.waiting.indexOf(id) < 0; });
@@ -515,14 +519,14 @@
         }
         var n = m.to.filter(function (x) { return x !== m.fromId; }).length;
         if (m.kind === 'direct' && !m.audience) m.audience = personName(a.personId, a);
-        H.modal(H.dialogHead(T('Send this message?'), m.kind === 'people' || m.kind === 'direct' ? audLong(m) : audName(a.kind, a.name)) + '<div class="dlg-body"><p>' + (m.kind === 'office' ? T('Sent to the Office; office staff can read it and reply.') : m.kind === 'direct' ? esc(T('Only {name} will see it.', { name: m.audience })) : esc(TN('It goes to {n} person.', 'It goes to {n} people.', n))) + '</p>' +
+        H.modal(H.dialogHead(T('Send this message?'), m.kind === 'people' || m.kind === 'direct' ? audLong(m) : audName(a.kind, a.name)) + '<div class="dlg-body"><p>' + (m.kind === 'office' || m.kind === 'library' ? esc(reach(a)) : m.kind === 'direct' ? esc(T('Only {name} will see it.', { name: m.audience })) : esc(TN('It goes to {n} person.', 'It goes to {n} people.', n))) + '</p>' +
           (m.title ? '<p><b>' + esc(m.title) + '</b></p>' : '') + '<p class="msg-body">' + bodyHtml(m.body) + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="messages:sendnow">' + T('Send') + '</button></div>', T('Send this message?'));
         pending = m;
       },
       sendnow: function () {
         var m = pending; if (!m) return; pending = null;
-        var target = m.kind === 'office' ? 'the Office' : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
+        var target = m.kind === 'office' ? 'the Office' : m.kind === 'library' ? 'the librarians' : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
         S.put('messages', m, 'Sent a message to ' + target + (m.kind === 'office' ? '' : ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)')));
         draft = { to: draft.to, title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
         H.closeModal(); H.toast(T('Message sent')); H.go('messages/sent');

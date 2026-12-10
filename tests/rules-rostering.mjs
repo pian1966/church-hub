@@ -705,10 +705,11 @@ export default async function (x) {
     for (const id of ['needed_rr64', 'chain_rr63_2', 'rr_first_rr62_p62', 'rl_' + soon + '_p62']) await cannot(rosters.doc('messages/' + id).set(nudge()));
     await cannot(rem.doc('messages/needed_rr65').set(m({ roster: 'soon' })));   // a reminder only under its own kind of id
     // …nor a plain member, with a message they may otherwise send (to the Office), nor with their own reminder under someone else's id
-    const office = { kind: 'office', audience: 'Office', title: '', body: 'Please call me', fromId: 'p61', fromName: 'Rem p61', to: [], deliveredBy: ['p61'], readBy: ['p61'] };
-    for (const id of ['needed_x', 'chain_x_1', 'rr_first_x_p62', 'rl_x_p61']) await cannot(rem.doc('messages/' + id).set(office));
+    // (p54, named 'A p54' on People: tests/rules.test.mjs writes that name into a message sent to others, so it must match)
+    const office = { kind: 'office', audience: 'Office', title: '', body: 'Please call me', fromId: 'p54', fromName: 'A p54', to: [], deliveredBy: ['p54'], readBy: ['p54'] };
+    for (const id of ['needed_x', 'chain_x_1', 'rr_first_x_p62', 'rl_x_p61']) await cannot(mate.doc('messages/' + id).set(office));
     await cannot(rem.doc('messages/rr_first_rr62_p62').set(m({ turns: ['rr62'] }))); await cannot(rem.doc('messages/rr_first_rr61_p62').set(m()));
-    await can(rem.doc('messages/x_office_p61').set(office));                                                  // the same message under any other id
+    await can(mate.doc('messages/x_office_p54').set(office));                                                  // the same message under any other id
     await can(rosters.doc('messages/x_remind_rr62').set(nudge()));
     const r = (o) => Object.assign({ kind: 'roster', roster: 'cover', turns: ['rr63'], fromId: 'robot', to: ['p61'], title: '', audience: '', body: '', deliveredBy: [], readBy: [] }, o);
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own

@@ -60,7 +60,7 @@ screens use your words (in English); stored records don't change.
 
 ## How do I choose what each role can see?
 For: Administrators
-Also asked: Can members see phone numbers? Who can see what. Attendees. Access and roles.
+Also asked: Can members see phone numbers? Who can see what. Attendees. Access and roles. Designated jobs. Who is the children's minister? Choose the church secretary.
 
 Everything about access is on one page: **Settings → Access and roles**. From the top:
 1. **Who can do what** – a card for each kind of person (Administrator, Senior Pastor, Pastors, Roster coordinators,
@@ -68,6 +68,10 @@ Everything about access is on one page: **Settings → Access and roles**. From 
    people have it (tap the number to see who), **View as** to see Church & Trellis as they do, and **Change**.
 2. **Jobs in one part of the app** – carers, Midweek Group leaders, keepers, librarians, the church secretary for roster
    replies and the Council: who they are, and where each is chosen.
+   **Designated jobs** – choose the **Children's ministers** and the **Church secretary** here, by name (type part of a name to
+   add someone; **✕** takes them out). They need not be on the staff, and their access stays as it is. Today they are used for
+   one thing: when someone under 18 writes to the librarians, the message also goes to the children's ministers – or, if
+   there are none, the church secretary; if neither, the Senior Pastor.
 3. **Other people's contact details** – tick which details (mobile, email, home address, spouse) each kind of access sees of
    people in the church directory. Everyone sees their name and photo.
 4. **Care Groups** – all groups and who is in each, which group someone is in on their page, and everyone in their own group.
@@ -82,6 +86,23 @@ For: Administrators
 tick what else they may do (settings, giving access, ID numbers, leave, rosters, privacy, import, translations). You can choose
 one **Senior Pastor**, who gets their own ticks; the others show as Assistant Pastors. Pastors get the change the next time
 they open Church & Trellis. Medical notes always stay with Children's ministry.
+
+## What can attendees do?
+For: Administrators
+Also asked: Can attendees send messages? What can visitors do? Why can't an attendee write to the Office?
+
+**Settings → Access and roles → Attendees** is for people who come to church but aren't Church Partners yet. Tick what they
+may do and tap **Save**:
+- **See the names of Church Partners**
+- **See the church directory**
+- **Write to the Office, the ministers and their Midweek Group leaders**
+- **Reply to any message sent to them**
+
+Everyone always sees their own details, the rosters they are on and the messages sent to them. Whatever is ticked, attendees
+can always:
+- write to the librarians;
+- tell the roster team when they can't make a turn they are on;
+- apply to become a Church Partner.
 
 ## How do I see Church & Trellis as another role sees it?
 For: Administrators, the Senior Pastor

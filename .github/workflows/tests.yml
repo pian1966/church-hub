@@ -115,6 +115,8 @@ jobs:
         run: node tests/petty.test.js && node tests/petty-report.test.js
       - name: Events (signing up, reminders 3 days and 1 day before), the email robot, and names from a photo of a sheet
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
+      - name: Roster reminders (what is due when) and the reminder robot
+        run: node tests/remind.test.js && node tests/roster-reminders.test.js
       - name: Keep the database emulator between runs
         uses: actions/cache@v4
         with:

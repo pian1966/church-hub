@@ -1,0 +1,104 @@
+# Roster reminders by email and SMS – setting it up
+
+Church & Trellis reminds people who are on the roster: on **Wednesday at 10:00** before they serve, and on **Friday at 10:00** if
+they haven't said yes yet. People who haven't answered at all get a nudge 7 days after they were asked.
+
+- **In Messages – always, nothing to set up.** Each person's own Church & Trellis puts the reminder in their Messages.
+- **By email** – from the church's Gmail, in each person's own language.
+- **By SMS** – only for someone who has **no email address** on People and has **agreed to SMS**, through the church's BulkSMS account,
+  and never more than the monthly limit in Settings (100 until you change it).
+
+A small robot on GitHub sends the emails and SMS every hour (at about 17 minutes past). It also moves on "Ask the next free person"
+when somebody doesn't answer in time. This page sets it up. It takes about 30 minutes, once.
+
+Until it is set up, nothing breaks: the reminders in Messages still go, and the robot's log just says what is waiting.
+Nothing goes by email or SMS until the roster team switches reminders on (**Settings → Reminders**, coming in the next update).
+
+## What you need
+- The **robot's Church & Trellis sign-in**. If the Elvanto robot (`docs/ELVANTO-ROBOT.md`) or event emails (`docs/EVENT-EMAILS.md`)
+  are set up, you have it already. If not, follow Step 1 of `docs/EVENT-EMAILS.md` first.
+- The church's **Gmail** account, with **2-Step Verification** switched on.
+- The church's **BulkSMS.com** account (only if you want SMS).
+
+## Step 1 – Make an app password for the church's Gmail (skip if event emails already work)
+If you already set up event emails, the robot uses the same Gmail details: go to Step 2.
+
+An app password lets the robot send email without knowing the real Gmail password, and you can take it away at any time.
+1. Sign in to the church's Gmail. Switch on **2-Step Verification** first, if it isn't on yet:
+   **https://myaccount.google.com/signinoptions/two-step-verification**. Google won't make app passwords until it is on.
+2. Open **https://myaccount.google.com/apppasswords**.
+3. **App name:** type `Church and Trellis reminders` → **Create**.
+4. Google shows a code of 16 letters in four groups. **Copy it** – you only see it once. (Spaces don't matter.)
+
+**If Google says app passwords aren't available** even with 2-Step Verification on, the account is probably in Google's
+**Advanced Protection**, signs in with security keys only, or is a work account whose administrator has switched them off.
+What you can do instead:
+- make a new, ordinary Gmail account just for church messages (for example `yourchurch.reminders@gmail.com`), switch on
+  2-Step Verification there, and make the app password in that account; or
+- ask whoever runs the church's Google account to allow app passwords; or
+- leave email out for now. Messages in the app still go, and SMS still goes to people with no email address.
+
+## Step 2 – Make a BulkSMS API token (skip if you don't want SMS)
+The robot uses an **API token**, never your BulkSMS password. You can delete the token at any time to stop SMS.
+1. Sign in at **https://www.bulksms.com/login.htm**.
+2. Go to **Settings → Developers** and click **Create Token**. (On some screens it is **Settings → Advanced → API Tokens → Create Token**.)
+3. **Name:** `Church and Trellis reminders` → **Create**.
+4. BulkSMS shows a **Token ID** and a **Token Secret**. **Copy both** – the secret is shown only once.
+5. Check the church's **sender name** in BulkSMS (the name people see instead of a number), if you have one.
+
+## Step 3 – Give the robot the details (GitHub)
+1. Open **https://github.com/pian1966/church-hub/settings/secrets/actions** (signed in to GitHub).
+2. For each line below, click **New repository secret**, type the **Name**, paste the **Secret**, and click **Add secret**:
+
+| Name | Secret |
+|---|---|
+| `GMAIL_USER` | the church's Gmail address (already there if event emails work) |
+| `GMAIL_APP_PASSWORD` | the 16-letter code from Step 1 (already there if event emails work) |
+| `BULKSMS_TOKEN_ID` | the Token ID from Step 2 |
+| `BULKSMS_TOKEN_SECRET` | the Token Secret from Step 2 |
+| `SMS_SENDER` | *(only if you have one)* the church's sender name on BulkSMS, up to 11 letters |
+
+`ROBOT_EMAIL` and `ROBOT_PASSWORD` should already be there from the robot's sign-in.
+
+## Step 4 – Check the security rules are up to date
+The rules the robot needs came in version 0.145.5. If GitHub publishes the rules for you (`docs/RULES-AUTOPUBLISH.md`), this
+has happened already. Otherwise copy the rules again as in `docs/FIREBASE-SETUP.md` step 7:
+- the rules file: **https://raw.githubusercontent.com/pian1966/church-hub/main/firestore.rules**
+- paste them here and click **Publish**: **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/security/rules**
+
+## Step 5 – Make one index (so the robot reads only this month's turns)
+The robot asks for published turns from this month on. The database needs an **index** for that question, or each run would have to
+read every turn ever published, which would slowly use up the free plan's 50,000 reads a day. Until the index is made, the robot
+still works and its log says "the index for published turns isn't made yet".
+1. Open **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/indexes**.
+2. On the **Composite** tab, click **Create index** (or **Add index**).
+3. **Collection ID:** `assignments`.
+4. **Fields:** first `state` – **Ascending**; then click **Add field**: `periodId` – **Ascending**.
+5. **Query scope:** **Collection** → **Create**. It takes a few minutes to build. When it shows **Enabled**, it's ready.
+
+## Step 6 – Try it
+1. Open **https://github.com/pian1966/church-hub/actions** → **Roster reminders** (left) → **Run workflow** → **Run workflow**.
+2. After a minute a **green tick** means it worked. Click the run, then **remind**, then the step **Move on unanswered asks and send the
+   reminders that are due**. You'll see lines like:
+   `Roster reminders (reminders are off): 0 by email, 0 by SMS, 0 failed; ...` and `Chains: 0 moved on, ...`.
+   "Reminders are off" is right until the roster team switches them on. The log never shows names, numbers or addresses (this page is public).
+3. If it says email or SMS **isn't set up**, check the secret names in Step 3 – they must be spelt exactly as above.
+4. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building).
+5. Once reminders are switched on, the next Wednesday's reminders show as counts in the same place (and on Administrators' Church health, once that line is built).
+
+## Good to know
+- **Each reminder goes once.** The robot notes each reminder on the turn **before** sending it, so a second run can't send it again.
+  If a run is missed, only the latest reminder goes (nobody gets Wednesday's the day before).
+- **Quiet hours:** nothing is sent between 20:00 and 07:00; what falls inside waits until 07:00.
+- **Who gets what:** nobody is reminded about a turn they declined, a cancelled service, or a day they are away. A reminder never
+  gives a reason for declining, and never says anything about anyone else.
+- **One email or SMS per person each hour**, however many turns it covers.
+- **Cost:** at the monthly SMS limit the robot stops SMS for the month (email and Messages carry on). Each reminder SMS is one
+  message of 160 plain letters.
+- **Gmail's limit** is about 500 emails a day – plenty for a church.
+- **Privacy (POPIA):** the robot never sees the list of people. It opens one person's email address or number at a time, only for a
+  turn of theirs that is coming up, and only while it still matches People and their choices (`docs/POPIA.md`, "Roster reminders").
+  To stop email, delete the `GMAIL_APP_PASSWORD` secret (or remove the app password in Google); to stop SMS, delete the BulkSMS token.
+- **Another time zone:** the robot works on South African time. A church elsewhere changes `TZ` in
+  `.github/workflows/roster-reminders.yml`; a church outside South Africa also adds a repository variable
+  (Settings → Secrets and variables → Actions → **Variables**) `SMS_COUNTRY_CODE` (for example `44`) so numbers like `07…` are read correctly.

@@ -301,9 +301,35 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - Who may send: anyone signed in to the Office; Administrators and Pastors to any group or to people they tick; carers to their own care group; group leaders
   to their own group; anyone on a leadership group (e.g. the Council) to that group. Anyone may reply privately to the
   sender of a message they received, or write to a minister or the leader of a Midweek Group they are in – a reply holds
-  nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) only as far as
-  Settings → Attendees allows; by default they write to the Office, the ministers and their Midweek Group leaders, and
-  reply only to a minister.
+  nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) write to the
+  Office, the ministers and their Midweek Group leaders, and reply, only as far as Settings → Attendees allows (by default
+  they write to those three and reply only to a minister). Whatever it says, they can always write to the librarians (below),
+  tell the roster team when they can't make a turn they are on, and apply to become a Church Partner.
+- Messages to the librarians (kind `library`, 0.146.0): anyone signed in, attendees too whatever Settings → Attendees says, may
+  write to the librarians from the Library page or Messages. It goes to exactly the people in `settings.librarianIds` other than
+  the sender (read when it is sent; the rules refuse any other list), so nobody keeps a list by hand. Purpose: questions about
+  the library; basis: the church's legitimate interest (they are its librarians). The sender's screens show no librarian's
+  name, number or email and no "Read by" list (Office-style ticks); the message holds their record numbers only, which
+  `settings.librarianIds` already holds for everyone signed in. Read by the librarians it went to, the sender, Administrators
+  and Pastors; a librarian it reached replies privately to the sender alone. Someone who stops being a librarian keeps the
+  messages they already received (as with any group), and gets no new ones.
+- Messages to the librarians from someone under 18 (decided by the church, 10 Dec 2026; 0.146.1): it goes to the librarians and
+  one more group, the first that has anyone in it once the child's own sign-in is left out – the children's ministers
+  (`settings.childMinisterIds`), else the church secretary (`settings.secretaryIds`), else the Rector (`settings.seniorPastorId`).
+  Adults' messages go to exactly the librarians, as before. Purpose: safeguarding – a librarian is a volunteer, and a child's
+  private message to them is also seen by someone the church has made responsible for children. Basis: the church's legitimate
+  interest in caring for children. The two lists are designated jobs (not access levels), chosen by name by an Administrator in
+  Settings → Access and roles → Designated jobs; they hold record numbers only, readable by everyone signed in (as the
+  librarians'), and are never worked out from roles. "Under 18" means marked as a child in their household, or a birth date less
+  than 18 years before today (the database's own date), so a 17-year-old not marked as a child is still covered; someone still
+  marked as a child after turning 18 is treated as under 18 until their record is changed, as elsewhere in Church & Trellis.
+  The birth date is not copied anywhere: when the message is sent, the rules read it from the sender's details record
+  (`details/{id}`, where it is kept; one more record read, and none counts as no birth date) and "marked as a child" from their
+  people record. If all three are empty, nothing is sent and the child is asked to speak to a parent or a leader. The message
+  names the group it also went to (not the people; the rules check that it names the group actually used, and none for an
+  adult), so everyone it reached sees who else has it. Anyone it reached may reply privately to the child,
+  as a librarian may; a librarian's reply goes to the child alone (Administrators and Pastors can open every message).
+  On a sign-in shared with a parent, the message goes as whichever person is chosen as the sender.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns
   (record numbers of the turns, plus the service, position and date in the text) from a Roster coordinator or Administrator,
   who already see the roster. When they say they can't make it, a message goes to the roster team only
@@ -762,6 +788,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
   messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
   take one first with another message.
+- **Who delivers it.** The church's own accounts: Google (the church's Gmail) receives the email address and the email, and BulkSMS receives the mobile
+  number and the SMS, only to deliver that one reminder (`robot/roster-reminders.js`, set up in `docs/ROSTER-REMINDERS.md`). BulkSMS is reached with an API
+  token the church can delete at any time, never the account's password.
 - **Cost and abuse.** SMS go only while an Administrator has switched them on, and never past the church's monthly limit (100 until changed): the database
   rules refuse to count past it, and every SMS must be counted in the same write that notes it.
 - **How long.** The notes of which reminders went are deleted 30 days after the service. Choices and the robot's copy are kept while the person serves, and

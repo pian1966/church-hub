@@ -107,4 +107,6 @@ I18n.rows([    ['{n} new', '{n} nuut', '{n} ezintsha', '{n} ezintsha'],
     ["They wrote:", "Hulle het geskryf:", "Babhale ukuthi:", "Babhale esithi:"],
     ["Someone for a team", "Iemand vir ’n span", "Umuntu weqembu", "Umntu weqela"],
     ["They have already been welcomed", "Hulle is reeds verwelkom", "Sebamukelwe kakade", "Sele bamkelwe"],
+    ["the librarians", "die bibliotekarisse", "abagcini bomtapo", "abagcini-thala"],
+    ["The librarians read it and can reply", "Die bibliotekarisse lees dit en kan antwoord", "Abagcini bomtapo bayawufunda futhi bangaphendula", "Abagcini-thala bayawufunda kwaye banokuphendula"]
 ]);

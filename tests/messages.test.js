@@ -144,6 +144,59 @@ ok(M.readers(rm).read.join() === 'e' && M.readers(rm).unread.join() === 'd,f', '
   ok(M.mayReply(Object.assign({ id: 'm1' }, r), { id: 'a', manager: true }, d), 'the roster coordinator can reply privately to someone who can’t make it');
 }
 
+// To the librarians (kind library): the list in the settings, read when the message is sent – never kept by hand
+{
+  console.log('To the librarians');
+  const dl = Object.assign({}, d, { library: true, librarianIds: ['b', 'c', 'b'] });
+  const att = { id: 'h', manager: false, attendee: true, can: [] }, quiet = { id: 'h', manager: false, attendee: true, can: [] };
+  ok(M.recipients('library', '', dl).join() === 'b,c', 'the librarians are exactly the people in the settings (once each)');
+  ok(M.audiences(att, dl).map(x => x.kind).join() === 'library' && M.maySend(quiet, 'library', '', dl), 'an attendee who may not write to the Office may still write to the librarians');
+  ok(!M.audiences(att, Object.assign({}, dl, { library: false })).some(x => x.kind === 'library') && !M.audiences(att, Object.assign({}, dl, { librarianIds: [] })).some(x => x.kind === 'library'), 'not offered when the Library is off or nobody is a librarian');
+  ok(!M.audiences({ id: 'b', manager: false }, Object.assign({}, dl, { librarianIds: ['b'] })).some(x => x.kind === 'library'), 'not offered to the only librarian (nobody else to write to)');
+  const m = M.make({ kind: 'library', name: 'Librarians' }, 'A book', 'Do you have Knowing God?', people[7], dl, ['c']);
+  ok(m.kind === 'library' && m.to.join() === 'b,c' && m.audience === '' && !m.some && m.fromId === 'h', 'it goes to every librarian (no ticking, no names kept on it)');
+  const own = M.make({ kind: 'library' }, '', 'Hello', people[1], Object.assign({}, dl, { myIds: ['b', 'c'] }));
+  ok(own.error === 'nobody', 'a librarian writing to the librarians: not to themselves or anyone on their sign-in – nobody left, nothing sent');
+  ok(M.make({ kind: 'library' }, '', 'Hello', people[1], dl).to.join() === 'c', 'a librarian’s message goes to the other librarians');
+  const got = Object.assign({ id: 'L1' }, m);
+  ok(M.status(Object.assign({}, got, { readBy: ['h'] })) === 'sent' && M.status(Object.assign({}, got, { readBy: ['h', 'c'] })) === 'read', 'the sender’s ticks are as for the Office: read once a librarian has read it (no counts of who)');
+  ok(M.mayReply(got, { id: 'c', manager: false, attendee: true, can: [] }, dl) && !M.mayReply(got, { id: 'd', manager: false }, dl), 'a librarian it reached may reply (even with Basic access); anyone else may not');
+  const r = M.reply(got, 'Yes, come by on Sunday', people[2]);
+  ok(r.kind === 'direct' && r.to.join() === 'h' && r.replyTo === 'L1', 'the reply goes privately to the sender only');
+  ok(M.counts(got).of === 0 && M.counts(Object.assign({}, got, { readBy: ['h', 'b'] })).of === 0, 'no numbers for the ticks: how many librarians there are is never hinted at');
+}
+
+// Under 18 (decided 10 Dec 2026): the librarians and the first of the children's ministers, the church secretary and the Rector
+// that has anyone in it once the child's own sign-in is left out (firestore.rules libNote checks the same)
+{
+  console.log('To the librarians, from someone under 18');
+  const A = require('../js/access.js'), today = '2026-12-10';
+  ok(A.under18({ familyRole: 'child' }, today) && A.under18({ familyRole: 'adult', birthDate: '2008-12-11' }, today) && !A.under18({ familyRole: 'adult', birthDate: '2008-12-10' }, today)
+    && !A.under18({ familyRole: 'adult' }, today) && !A.under18({ familyRole: 'adult', birthDate: 'soon' }, today), 'under 18: marked as a child, or born less than 18 years ago (18 on the day itself)');
+  ok(A.under18({ birthDate: '2008-02-29' }, '2026-02-28') && !A.under18({ birthDate: '2008-02-29' }, '2026-03-01'), 'a 29 February birthday: 18 on 1 March');
+  ok(A.holders('childMinisters', { childMinisterIds: ['k1', 'k1', '', 3, 'k2'] }).join() === 'k1,k2' && A.holders('secretary', { secretaryIds: 'k1' }).length === 0 && A.holders('secretary', {}).length === 0, 'designated jobs: as chosen, once each, nothing guessed');
+  const kid = { id: 'k', firstName: 'Kim', lastName: 'Ndlovu', familyRole: 'child' }, teen = { id: 't', firstName: 'Tom', lastName: 'Zulu', familyRole: 'adult', birthDate: '2009-06-01' };
+  const st = { modules: { library: true }, librarianIds: ['b', 'c'], childMinisterIds: ['cm1', 'cm2'], secretaryIds: ['s1'], seniorPastorId: 'r1', rosterExtra: ['s9'] };
+  const dk = ids => Object.assign(M.libraryData(st, ids || []), { today });
+  const lt = M.libraryTo(kid, dk());
+  ok(lt.extra === 'children' && lt.to.join() === 'b,c,cm1,cm2' && lt.n === 2, 'a child: the librarians and the children’s ministers');
+  ok(M.libraryTo(teen, dk()).extra === 'children', 'a 17-year-old not marked as a child counts as under 18 (birth date)');
+  ok(M.libraryTo({ id: 'x', familyRole: 'adult' }, dk()).to.join() === 'b,c' && M.libraryTo({ id: 'x', familyRole: 'adult' }, dk()).extra === '', 'an adult: exactly the librarians, nothing else');
+  ok(M.libraryTo(kid, Object.assign(dk(), { childMinisterIds: [] })).to.join() === 'b,c,s1', 'no children’s ministers: the church secretary');
+  ok(M.libraryTo(kid, Object.assign(dk(), { childMinisterIds: [], secretaryIds: [] })).to.join() === 'b,c,r1', 'neither: the Senior Pastor (Rector)');
+  ok(M.libraryTo(kid, Object.assign(dk(), { childMinisterIds: [], secretaryIds: [], seniorPastorId: '' })).extra === 'none', 'none of the three: not sent');
+  ok(M.libraryTo(kid, dk(['k', 'cm1', 'cm2'])).to.join() === 'b,c,s1', 'the children’s ministers on the child’s own sign-in are left out, so the next group is used');
+  ok(M.libraryTo(kid, Object.assign(dk(['k', 'r1']), { childMinisterIds: [], secretaryIds: [] })).extra === 'none', '… and with the Rector on it too, nobody: not sent');
+  ok(M.libraryTo(kid, Object.assign(dk(), { childMinisterIds: ['c'] })).to.join() === 'b,c', 'a children’s minister who is also a librarian: named once');
+  ok(M.libraryTo(kid, Object.assign(dk(), { childMinisterIds: [], secretaryIds: [] , seniorPastorId: '' })).to.join() === 'b,c', 'never the roster team’s extra people (rosterExtra) or anyone else guessed');
+  const km = M.make({ kind: 'library' }, '', 'Is there a children’s Bible?', kid, dk());
+  ok(km.to.join() === 'b,c,cm1,cm2' && km.audience === 'children' && !km.some, 'the message from a child names the group it also went to (audience), not the people');
+  const none = M.make({ kind: 'library' }, '', 'Hello', kid, Object.assign(dk(), { childMinisterIds: [], secretaryIds: [], seniorPastorId: '' }));
+  ok(none.error === 'grownup', 'with none of the three, the app sends nothing and asks the child to speak to a parent or a leader');
+  ok(M.make({ kind: 'library' }, '', 'Hello', { id: 'x', firstName: 'Ann', lastName: 'Lee', familyRole: 'adult' }, dk()).audience === '', 'an adult’s message: no group named');
+  ok(M.libraryWho('children', 1) === 'the librarians and the children’s minister' && M.libraryWho('children', 2) === 'the librarians and the children’s ministers'
+    && M.libraryWho('secretary') === 'the librarians and the church secretary' && M.libraryWho('rector') === 'the librarians and the Senior Pastor' && M.libraryWho('') === 'the librarians' && M.libraryWho('odd') === 'the librarians', 'the words for who it went to');
+}
 const on = M.officeNotice('partnerApp', { id: 'p16', firstName: 'Hope', lastName: 'Ndlovu' }, 'Partnership application', 'Hope Ndlovu has applied to become a Church Partner.');
 ok(on.kind === 'office' && on.about === 'partnerApp' && on.to.length === 0 && on.fromId === 'p16' && on.readBy.join() === 'p16' && M.officeNotice('other', { id: 'x' }, 't', 'b').error, 'a partnership application tells the office (Administrators and Pastors)');
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }

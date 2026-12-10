@@ -7,13 +7,28 @@
  *
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules,
  *      peek(path) → the record as stored (or null), at() the server's time, inc(n) the database's own adding, del() a field taken away,
- *      as: { admin }, nobody (optional: a database for someone not signed in) }. Made-up people only.
+ *      as: { admin }, nobody (optional: a database for someone not signed in), keep(name) a sender's name written as given (the
+ *      emulator's wrapper otherwise puts the person's own name on every message) }. Made-up people only.
  */
+import { readFileSync } from 'node:fs';
+// The fields the app keeps in people/{id} (js/store.js CARD); everything else, the birth date included, goes to details/{id}
+const CARD = JSON.parse(readFileSync(new URL('../js/store.js', import.meta.url), 'utf8').match(/var CARD = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+
 export default async function (x) {
   const { t, can, cannot, user, seed, peek, at, inc, del, fp } = x, admin = x.as.admin;
   const NAMES = { p70: 'Ann Reader', p71: 'Ben Other', p72: 'Kid Child', p73: 'Lee Left', p74: 'Sam Visitor', p75: 'Cat Couple', p76: 'Dan Couple',
-    p77: 'Lyn Librarian', p78: 'Pat Pastor', p79: 'Pip Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second' };
-  const person = (pid, cat, more) => { const [first, last] = NAMES[pid].split(' '); return Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more); };
+    p77: 'Lyn Librarian', p78: 'Pat Pastor', p79: 'Pip Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second',
+    p85: 'Kay Kidsmin', p86: 'Sue Secretary', p87: 'May Family', p88: 'Tom Teen', p89: 'Ivy Teen' };   // p85-p88: a family on one sign-in (under-18s' messages to the librarians); p89 on her own
+  // A people record as the app stores it (js/store.js split): only the CARD fields – anything else (a birth date) belongs in details()
+  const person = (pid, cat, more) => {
+    const [first, last] = NAMES[pid].split(' '), p = Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more);
+    const stray = Object.keys(p).filter(k => !CARD.includes(k));
+    if (stray.length) throw new Error('people/' + pid + ' would carry ' + stray.join(', ') + ', which the app keeps in details/' + pid);
+    return p;
+  };
+  const details = (born, role) => ({ birthDate: born, familyRole: role || 'adult', keyDates: [] });   // details/{id}, as split() writes it
+  // A birth date n years ago (UTC, the database's clock), and the day after it
+  const ago = (n, plus) => { const d = new Date(Date.now() + (plus || 0) * 86400000).toISOString().slice(0, 10); return String(Number(d.slice(0, 4)) - n) + d.slice(4); };
   const church = { churchName: 'Test church', librarianIds: ['p77'], attendeeCan: ['names', 'write'] };
   await seed({
     'settings/church': church,
@@ -22,6 +37,12 @@ export default async function (x) {
     'people/p75': person('p75'), 'people/p76': person('p76'), 'people/p77': person('p77'), 'people/p78': person('p78', 'Staff'), 'people/p79': person('p79', 'Staff'),
     'people/p80': person('p80', 'Attender'), 'people/p81': person('p81', 'Attender'), 'people/p82': person('p82', 'Attender'), 'people/p83': person('p83', 'Attender'),
     'people/p84': person('p84', 'Church Partner', { preferredName: '' }),
+    // A family on one sign-in: the children's minister, the church secretary, a parent and a 17-year-old marked as an adult –
+    // the birth dates in details/, where the app keeps them; p89 a 17-year-old marked as an adult on her own sign-in
+    'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Attender'), 'details/p87': details('1980-01-01'),
+    'people/p88': person('p88', 'Attender'), 'details/p88': details(ago(17)),
+    'roles/fam4@example.com': { role: 'member', personId: 'p87', also: ['p85', 'p86', 'p88'] },
+    'people/p89': person('p89', 'Attender'), 'details/p89': details(ago(17)), 'roles/teen@example.com': { role: 'member', personId: 'p89' },
     'roles/reader@example.com': { role: 'member', personId: 'p70' }, 'roles/other@example.com': { role: 'member', personId: 'p71' },
     'roles/kid@example.com': { role: 'member', personId: 'p72' }, 'roles/left@example.com': { role: 'member', personId: 'p73' },
     'roles/att@example.com': { role: 'member', personId: 'p74' }, 'roles/couple7@example.com': { role: 'member', personId: 'p75', also: ['p76'] },
@@ -34,7 +55,7 @@ export default async function (x) {
   });
   const reader = user('reader@example.com'), other = user('other@example.com'), kid = user('kid@example.com'), left = user('left@example.com'), att = user('att@example.com'),
     couple = user('couple7@example.com'), lib = user('lib@example.com'), pastor = user('pastor7@example.com'), pastorPeople = user('pastorp@example.com'),
-    four = user('four7@example.com'), zoe = user('zoe@example.com'), stranger = user('stranger7@example.com');
+    four = user('four7@example.com'), zoe = user('zoe@example.com'), fam4 = user('fam4@example.com'), teen = user('teen@example.com'), stranger = user('stranger7@example.com');
   const rid = (pid, bid) => pid + '~' + bid;
   const R = (pid, bid, stars, more) => Object.assign({ bookId: bid, personId: pid, name: NAMES[pid], stars, text: 'A good read', agreed: true, notice: 1, at: at(), hidden: false }, more);
   const move = (bid, s, c, last, more) => Object.assign({ b: { [bid]: { s: inc(s), c: inc(c) } }, last, at: at() }, more);
@@ -414,5 +435,262 @@ export default async function (x) {
     await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }], mirror('bkC', 7)]));   // the older request on this sign-in
     await cannot(write(four, [['update', 'books/bkC', { out: 7, lastClaimId: 'lnF2' }]]));
     if (await outOf('bkC') !== 6 || (await peek('books/bkC')).out !== 6) throw new Error('bkC should have 6 copies out');
+  });
+
+  // Messages to the librarians (kind library; js/messages.js, firestore.rules libNote): anyone signed in writes to exactly the librarians
+  // in the settings (the sender's own sign-in left out); only they, the sender, Administrators and Pastors read it; a librarian it reached
+  // answers the sender privately. Librarians here: Lyn (p77), Zoe (p84) and Di (p83, an attendee on the four-person sign-in).
+  const keep = x.keep || (n => n);
+  const LIB = ['p77', 'p84', 'p83'];
+  const note = (pid, to, more) => Object.assign({ kind: 'library', groupId: '', audience: '', title: 'A question', body: 'Do you have Knowing God?',
+    fromId: pid, fromName: NAMES[pid], to, deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }, more);
+  const libChurch = Object.assign({}, church, { librarianIds: LIB, attendeeCan: [] });   // attendees may not even write to the Office
+
+  await t('messages to the librarians: anyone signed in (an attendee too) writes to exactly the librarians – nobody left out, nobody else, nothing riding on it', async () => {
+    await seed({ 'settings/church': libChurch });
+    await can(att.doc('messages/lm1').set(note('p74', LIB)));                                                        // an attendee
+    await can(reader.doc('messages/lm2').set(note('p70', ['p83', 'p77', 'p84'])));                                   // any order
+    await cannot(att.doc('messages/lm3').set(note('p74', ['p77', 'p84'])));                                          // one left out
+    await cannot(att.doc('messages/lm4').set(note('p74', LIB.concat(['p71']))));                                     // someone else added
+    await cannot(att.doc('messages/lm5').set(note('p74', ['p71'])));                                                 // someone else instead
+    await cannot(att.doc('messages/lm6').set(note('p74', LIB, { groupId: 'mg1' })));
+    await cannot(att.doc('messages/lm7').set(note('p74', LIB, { replyTo: 'lm2' })));
+    await cannot(att.doc('messages/lm8').set(note('p74', LIB, { aboutId: 'bk1' })));
+    await cannot(att.doc('messages/lm9').set(note('p74', LIB, { some: true })));
+    await cannot(att.doc('messages/lm10').set(note('p74', LIB, { showFrom: 1 })));
+    await cannot(att.doc('messages/lm11').set(note('p74', LIB, { about: 'petty', petty: 'low' })));
+    await cannot(att.doc('messages/lm12').set(note('p74', LIB, { roster: 'ask', turns: ['x1'] })));
+    await cannot(att.doc('messages/lm13').set(note('p74', [])));
+    if (x.nobody) await cannot(x.nobody.doc('messages/lm14').set(note('p74', LIB)));
+    await cannot(stranger.doc('messages/lm15').set(note('p74', LIB)));
+    // A librarian writes to the others; four people on one sign-in leave out the librarian among them (and stay inside the limits)
+    await can(lib.doc('messages/lm16').set(note('p77', ['p84', 'p83'])));
+    await cannot(lib.doc('messages/lm17').set(note('p77', LIB)));
+    await can(four.doc('messages/lm18').set(note('p80', ['p77', 'p84'])));
+    await cannot(four.doc('messages/lm19').set(note('p80', LIB)));
+  });
+
+  await t('messages to the librarians: never with a forged sender', async () => {
+    await cannot(att.doc('messages/lf1').set(note('p71', LIB)));                                                     // someone else's id
+    await cannot(att.doc('messages/lf2').set(note('p74', LIB, { fromName: keep('Lyn Librarian') })));                // someone else's name
+    await cannot(att.doc('messages/lf3').set(note('p74', LIB, { deliveredBy: ['p74', 'p77'] })));                   // marked as delivered for a librarian
+    await cannot(att.doc('messages/lf4').set(note('p74', LIB, { readBy: ['p74', 'p84'] })));
+  });
+
+  await t('messages to the librarians: read by the librarians it went to and the sender – not by anyone else', async () => {
+    await can(lib.doc('messages/lm1').get()); await can(zoe.doc('messages/lm1').get()); await can(four.doc('messages/lm1').get());
+    await can(att.doc('messages/lm1').get());                                                                         // the sender, their own
+    await cannot(other.doc('messages/lm1').get()); await cannot(reader.doc('messages/lm1').get()); await cannot(stranger.doc('messages/lm1').get());
+    await can(lib.collection('messages').where('to', 'array-contains', 'p77').get());
+    await cannot(other.collection('messages').where('kind', '==', 'library').get());
+    if (x.nobody) await cannot(x.nobody.doc('messages/lm1').get());
+    // Marking it delivered and read: the librarians it went to, each for themselves
+    await can(lib.doc('messages/lm1').update({ readBy: ['p74', 'p77'], deliveredBy: ['p74', 'p77'] }));
+    await cannot(other.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p71'] }));
+    await cannot(zoe.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p83'] }));
+  });
+
+  await t('messages to the librarians: a librarian it reached answers the sender privately (an attendee librarian too) – nobody else is reached that way', async () => {
+    const re = (pid, to, rt, more) => Object.assign({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'Yes – come by on Sunday',
+      fromId: pid, fromName: NAMES[pid], to, replyTo: rt, deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' }, more);
+    await can(lib.doc('messages/lr1').set(re('p77', ['p74'], 'lm1')));
+    await cannot(lib.doc('messages/lr6').set(re('p77', ['p77'], 'lm16')));                                           // not to oneself (their own message)
+    await cannot(lib.doc('messages/lr3').set(re('p77', ['p71'], 'lm1')));                                            // not to anyone but the sender
+    await cannot(other.doc('messages/lr4').set(re('p71', ['p74'], 'lm1')));                                          // only those it reached
+    await cannot(att.doc('messages/lr5').set(re('p74', ['p77'], 'lm1')));                                            // the sender can't use it to reach a librarian
+  });
+
+  await t('messages to the librarians: a librarian with Basic access on a sign-in shared by four people replies too, inside the database’s limits', async () => {
+    const re = Object.assign({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'Yes – come by on Sunday', fromId: 'p83', fromName: NAMES.p83, to: ['p74'], replyTo: 'lm1',
+      deliveredBy: ['p83'], readBy: ['p83'], createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' });
+    await can(four.doc('messages/lr2').set(re));
+  });
+
+  // The Architect's read of 10 Dec 2026 (claude/message-librarians-final-read-fable.md, finding 3): the gaps closed
+  await t('messages to the librarians: an Administrator and a Pastor reach only the librarians with it – never anyone else (it is decided before what they may otherwise send)', async () => {
+    await seed({ 'settings/church': libChurch });
+    const linda = (to, more) => note('p01', to, Object.assign({ fromName: 'Linda Admin' }, more));   // the emulator's wrapper puts p01's own name on it
+    await cannot(admin.doc('messages/la1').set(linda(['p71'])));
+    await cannot(admin.doc('messages/la2').set(linda(LIB.concat(['p71']))));
+    await cannot(pastor.doc('messages/la3').set(note('p78', ['p71'])));
+    await cannot(pastor.doc('messages/la4').set(note('p78', LIB.concat(['p70']))));
+    await cannot(pastorPeople.doc('messages/la5').set(note('p79', ['p77'])));                                        // one librarian left out
+    await can(admin.doc('messages/la6').set(linda(LIB)));
+    await can(pastor.doc('messages/la7').set(note('p78', LIB)));
+  });
+
+  await t('messages to the librarians: a librarian named twice is refused (the list is never longer than the librarians)', async () => {
+    await cannot(att.doc('messages/ld1').set(note('p74', ['p77', 'p77', 'p84', 'p83'])));
+    await cannot(att.doc('messages/ld2').set(note('p74', LIB.concat(LIB))));
+  });
+
+  await t('messages to the librarians: no librarians at all, or the only librarian on the sender’s own sign-in – refused', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: [] }) });
+    await cannot(att.doc('messages/le1').set(note('p74', [])));
+    await cannot(att.doc('messages/le2').set(note('p74', ['p77'])));
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p83'] }) });
+    await cannot(four.doc('messages/le3').set(note('p80', [])));
+    await cannot(four.doc('messages/le4').set(note('p80', ['p83'])));
+    await can(att.doc('messages/le5').set(note('p74', ['p83'])));                                                     // anyone else still can
+    await seed({ 'settings/church': libChurch });
+  });
+
+  await t('messages to the librarians: someone taken off the list keeps, and may answer, what they received – and gets nothing new', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p77', 'p83'] }) });   // Zoe (p84) is no longer a librarian
+    await can(att.doc('messages/lo1').set(note('p74', ['p77', 'p83'])));
+    await cannot(zoe.doc('messages/lo1').get());                                                                      // the new one: not hers
+    await can(zoe.doc('messages/lm1').get());                                                                         // the one she received before: still hers
+    await can(zoe.doc('messages/lo2').set({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'It is back on the shelf', fromId: 'p84', fromName: NAMES.p84,
+      to: ['p74'], replyTo: 'lm1', deliveredBy: ['p84'], readBy: ['p84'], createdAt: '2026-12-10T10:00:00.000Z', updatedAt: '2026-12-10T10:00:00.000Z' }));
+    await seed({ 'settings/church': libChurch });
+  });
+
+  await t('messages to the librarians: Administrators and Pastors who are not librarians read it, but cannot mark it delivered or read', async () => {
+    await can(admin.doc('messages/lm1').get()); await can(pastor.doc('messages/lm1').get());
+    await cannot(admin.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p01'] }));
+    await cannot(pastor.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p78'] }));
+    await cannot(pastor.doc('messages/lm1').update({ deliveredBy: ['p74', 'p77', 'p78'] }));
+  });
+
+  // Finding 1: an ordinary reply from the fourth person on a four-attendee sign-in must stay inside Firestore's 1,000 steps now that
+  // the library reply is looked at first. The longest path: the default Attendees settings (write, no reply), so a reply is allowed
+  // only to a minister, who is looked up.
+  await t('messages: Di (the fourth attendee on a shared sign-in) replies to ordinary messages – to a Pastor by default, to anyone with “reply” ticked', async () => {
+    const msg = (from, to) => ({ kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you on Sunday', fromId: from, fromName: NAMES[from], to,
+      deliveredBy: [from], readBy: [from], createdAt: '2026-12-10T07:00:00.000Z', updatedAt: '2026-12-10T07:00:00.000Z' });
+    const re = (to, rt, id) => four.doc('messages/' + id).set({ kind: 'direct', groupId: '', audience: NAMES[to], title: 'Re: Sunday', body: 'Thank you', fromId: 'p83', fromName: NAMES.p83,
+      to: [to], replyTo: rt, deliveredBy: ['p83'], readBy: ['p83'], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' });
+    const noAtt = Object.assign({}, libChurch); delete noAtt.attendeeCan;   // the default: write, no reply
+    await seed({ 'settings/church': noAtt, 'people/p78': person('p78', 'Staff', { appRole: 'pastor' }),
+      'messages/om1': msg('p78', ['p83']), 'messages/om2': msg('p70', ['p83']) });   // seeded as they would arrive (p70 is not a minister)
+    await can(re('p78', 'om1', 'or1'));                                                                               // to a Pastor's message: the longest path
+    await cannot(re('p70', 'om2', 'or2'));                                                                            // to a non-minister: only with "reply"
+    await seed({ 'settings/church': Object.assign({}, libChurch, { attendeeCan: ['names', 'write', 'reply'] }) });
+    await can(re('p70', 'om2', 'or3'));                                                                              // with "reply" ticked
+    await can(re('p78', 'om1', 'or4'));
+    // The most look-ups left: four on one sign-in, only the fourth a Church Partner (so not an attendee sign-in), answering a
+    // non-minister with "reply" not ticked – whether they are attendees must be worked out, all four people looked up
+    await seed({ 'settings/church': noAtt, 'roles/four8@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p70'] }, 'messages/om3': msg('p74', ['p70']) });
+    await can(user('four8@example.com').doc('messages/or5').set({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: Sunday', body: 'Thank you', fromId: 'p70', fromName: NAMES.p70,
+      to: ['p74'], replyTo: 'om3', deliveredBy: ['p70'], readBy: ['p70'], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }));
+    await seed({ 'settings/church': church, 'people/p78': person('p78', 'Staff') });
+  });
+
+  // Under 18 (decided 10 Dec 2026; firestore.rules minor, libNote): the librarians and the first group that has anyone in it once the
+  // sender's sign-in is left out – the children's ministers (Kay, p85), the church secretary (Sue, p86), the Rector (Pat, p78) –
+  // and the message names that group in audience ('children', 'secretary', 'rector'; '' for an adult), as js/messages.js writes it
+  const kidChurch = Object.assign({}, libChurch, { childMinisterIds: ['p85'], secretaryIds: ['p86'], seniorPastorId: 'p78' });
+  const kn = (pid, to, aud, more) => note(pid, to, Object.assign({ audience: aud }, more));
+  await t('messages to the librarians from a child: the librarians and the children’s ministers – not alone, not another group, nobody twice; an adult never adds one', async () => {
+    await seed({ 'settings/church': kidChurch });
+    await can(kid.doc('messages/lk1').set(kn('p72', LIB.concat(['p85']), 'children')));
+    await cannot(kid.doc('messages/lk2').set(kn('p72', LIB, 'children')));                                          // the librarians alone
+    await cannot(kid.doc('messages/lk3').set(kn('p72', LIB.concat(['p86']), 'secretary')));                         // the secretary while a children's minister exists
+    await cannot(kid.doc('messages/lk4').set(kn('p72', LIB.concat(['p78']), 'rector')));                            // the Rector, likewise
+    await cannot(kid.doc('messages/lk5').set(kn('p72', LIB.concat(['p85', 'p86']), 'children')));                   // more than one group
+    await cannot(kid.doc('messages/lk6').set(kn('p72', LIB.concat(['p71']), 'children')));                          // someone else
+    await cannot(kid.doc('messages/lk7').set(kn('p72', LIB.concat(['p85', 'p85']), 'children')));                  // twice
+    await cannot(kid.doc('messages/lk8').set(kn('p72', ['p85'], 'children')));                                      // the children's minister alone
+    await cannot(att.doc('messages/lk9').set(kn('p74', LIB.concat(['p85']), 'children')));                          // an adult adding the group
+    await cannot(att.doc('messages/lk10').set(kn('p74', LIB.concat(['p86']), 'secretary')));
+    await can(att.doc('messages/lk11').set(note('p74', LIB)));                                                       // an adult: exactly the librarians
+    // The children's minister it reached reads it (and may answer the child, as a librarian may); someone it didn't reach does not
+    await can(fam4.doc('messages/lk1').get());
+    await cannot(other.doc('messages/lk1').get());
+  });
+
+  await t('messages to the librarians: the group named on it (audience) is the group it went to – "" for an adult, never a group that didn’t get it', async () => {
+    await seed({ 'settings/church': kidChurch });
+    await cannot(kid.doc('messages/lu1').set(note('p72', LIB.concat(['p85']))));                                     // a child's, labelled as to the librarians alone
+    await cannot(kid.doc('messages/lu2').set(kn('p72', LIB.concat(['p85']), 'secretary')));                         // labelled with another group
+    await cannot(kid.doc('messages/lu3').set(kn('p72', LIB.concat(['p85']), 'the children’s minister')));
+    await cannot(att.doc('messages/lu4').set(kn('p74', LIB, 'children')));                                          // an adult's, labelled as if a group had it
+    await cannot(att.doc('messages/lu5').set(kn('p74', LIB, 'rector')));
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { childMinisterIds: [] }) });
+    await cannot(kid.doc('messages/lu6').set(kn('p72', LIB.concat(['p86']), 'children')));                          // the secretary has it: not "children"
+    await can(kid.doc('messages/lu7').set(kn('p72', LIB.concat(['p86']), 'secretary')));
+    await seed({ 'settings/church': kidChurch });
+  });
+
+  await t('messages to the librarians from a child: no children’s ministers – the church secretary; neither – the Rector; none of the three – refused', async () => {
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { childMinisterIds: [] }) });
+    await can(kid.doc('messages/lk20').set(kn('p72', LIB.concat(['p86']), 'secretary')));
+    await cannot(kid.doc('messages/lk21').set(kn('p72', LIB.concat(['p78']), 'rector')));
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { childMinisterIds: [], secretaryIds: [] }) });
+    await can(kid.doc('messages/lk22').set(kn('p72', LIB.concat(['p78']), 'rector')));
+    await cannot(kid.doc('messages/lk23').set(kn('p72', LIB.concat(['p86']), 'secretary')));
+    await cannot(kid.doc('messages/lk24').set(kn('p72', LIB, 'rector')));
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { childMinisterIds: [], secretaryIds: [], seniorPastorId: '' }) });
+    await cannot(kid.doc('messages/lk25').set(note('p72', LIB)));                                                     // nobody to send it with: not sent
+    await cannot(kid.doc('messages/lk26').set(kn('p72', LIB.concat(['p78']), 'rector')));
+    await can(att.doc('messages/lk27').set(note('p74', LIB)));                                                       // adults are not affected
+    // None of the three in the settings at all (a church that never opened Designated jobs): a child refused, an adult not
+    await seed({ 'settings/church': libChurch });
+    await cannot(kid.doc('messages/lk28').set(note('p72', LIB)));
+    await cannot(kid.doc('messages/lk29').set(kn('p72', LIB.concat(['p85']), 'children')));
+    await can(att.doc('messages/lk29a').set(note('p74', LIB)));
+    await seed({ 'settings/church': kidChurch });
+  });
+
+  // The Architect's second read (claude/message-librarians-second-read-fable.md, findings 1 and 6): the birth date is in details/,
+  // where the app keeps it (js/store.js split) – never on the people record
+  await t('messages to the librarians from a 17-year-old marked as an adult (the birth date in details/ only): with the group, never the librarians alone', async () => {
+    await seed({ 'settings/church': kidChurch });
+    await can(teen.doc('messages/lt1').set(kn('p89', LIB.concat(['p85']), 'children')));
+    await cannot(teen.doc('messages/lt2').set(note('p89', LIB)));                                                    // the librarians alone
+    await cannot(teen.doc('messages/lt3').set(kn('p89', LIB, 'children')));
+    // No details record at all (Sam, p74, has none): an adult, and no error
+    if (await peek('details/p74')) throw new Error('details/p74 should not exist here');
+    await can(att.doc('messages/lt4').set(note('p74', LIB)));
+    await cannot(att.doc('messages/lt5').set(kn('p74', LIB.concat(['p85']), 'children')));
+  });
+
+  await t('messages to the librarians: the 18th birthday by the database’s clock – born 18 years ago today an adult, 18 years ago tomorrow under 18; a time after the date counts, 2012-5-1 does not', async () => {
+    await seed({ 'settings/church': kidChurch });
+    const born = async b => { await seed({ 'details/p89': details(b) }); };
+    await born(ago(18));                                                                                              // 18 today: an adult
+    await can(teen.doc('messages/lb1').set(note('p89', LIB)));
+    await cannot(teen.doc('messages/lb2').set(kn('p89', LIB.concat(['p85']), 'children')));
+    await born(ago(18, 1));                                                                                           // 18 tomorrow: still under 18
+    await cannot(teen.doc('messages/lb3').set(note('p89', LIB)));
+    await can(teen.doc('messages/lb4').set(kn('p89', LIB.concat(['p85']), 'children')));
+    await born(ago(18, 1) + 'T10:00:00');                                                                             // a time after the date: the date counts
+    await cannot(teen.doc('messages/lb5').set(note('p89', LIB)));
+    await can(teen.doc('messages/lb6').set(kn('p89', LIB.concat(['p85']), 'children')));
+    await born('2012-5-1');                                                                                           // not YYYY-MM-DD: not a birth date, so an adult
+    await can(teen.doc('messages/lb7').set(note('p89', LIB)));
+    await cannot(teen.doc('messages/lb8').set(kn('p89', LIB.concat(['p85']), 'children')));
+    await born(ago(17));
+  });
+
+  await t('messages to the librarians from a child when a librarian is also the children’s minister: the librarians, each once', async () => {
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { childMinisterIds: ['p77'] }) });
+    await can(kid.doc('messages/lw1').set(kn('p72', LIB, 'children')));
+    await cannot(kid.doc('messages/lw2').set(kn('p72', LIB.concat(['p77']), 'children')));                          // Lyn twice
+    await cannot(kid.doc('messages/lw3').set(kn('p72', LIB.concat(['p86']), 'secretary')));                         // not on to the secretary
+    await cannot(kid.doc('messages/lw4').set(note('p72', LIB)));                                                     // still labelled with the group
+    await seed({ 'settings/church': kidChurch });
+  });
+
+  await t('messages to the librarians from a 17-year-old marked as an adult, on a four-person sign-in with the children’s minister and the secretary: the Rector – inside the limits', async () => {
+    await seed({ 'settings/church': kidChurch });
+    await can(fam4.doc('messages/lk30').set(kn('p88', LIB.concat(['p78']), 'rector')));                              // both groups are on the sign-in: left out, so the Rector
+    await cannot(fam4.doc('messages/lk31').set(kn('p88', LIB.concat(['p85']), 'children')));
+    await cannot(fam4.doc('messages/lk32').set(kn('p88', LIB.concat(['p86']), 'secretary')));
+    await cannot(fam4.doc('messages/lk33').set(note('p88', LIB)));
+    await can(fam4.doc('messages/lk34').set(note('p87', LIB)));                                                      // the parent on the same sign-in: an adult
+    await cannot(fam4.doc('messages/lk35').set(kn('p87', LIB.concat(['p78']), 'rector')));
+    await seed({ 'settings/church': Object.assign({}, kidChurch, { seniorPastorId: 'p85' }) });                       // the Rector on the sign-in too: nobody left
+    await cannot(fam4.doc('messages/lk36').set(note('p88', LIB)));
+    await cannot(fam4.doc('messages/lk37').set(kn('p88', LIB.concat(['p85']), 'rector')));
+    await seed({ 'settings/church': church });
+  });
+
+  await t('messages to the librarians: the list follows the settings at once – someone taken off is no longer reached, someone added is', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p77', 'p71'] }) });
+    await cannot(att.doc('messages/lc1').set(note('p74', LIB)));
+    await can(att.doc('messages/lc2').set(note('p74', ['p77', 'p71'])));
+    await can(other.doc('messages/lc2').get());
+    await seed({ 'settings/church': church });
   });
 }

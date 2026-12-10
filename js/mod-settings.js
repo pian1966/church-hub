@@ -72,7 +72,7 @@
     ['services', TX('Church Services'), TX('Service times, venues and rosters'), 'features', 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', 'service services times venue campus roster special good friday christmas easter weekly'],
     ['application', TX('Membership application'), TX('Declaration, documents to read, loyalty'), 'features', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', 'partner partnership membership member application form declaration constitution statement of faith denomination affiliation loyalty links documents'],
     // Who can see what, attendees and what Pastors can do are one page (asked for 19 Nov 2026): the old addresses still open it
-    ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as'],
+    ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as designated jobs children’s minister childrens minister church secretary under 18'],
     ['emails', TX('Email templates'), TX('Birthday, anniversary and welcome emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template birthday anniversary welcome newcomer gmail signed sign off']
   ];
   /** The Senior Pastor (Rector) without the "settings" tick: only what attendees may do and the membership application. */
@@ -94,6 +94,7 @@
         return '<label class="set-row"><span class="set-l"><b>' + esc(T(r[1])) + '</b><small>' + esc(T(r[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-att" value="' + r[0] + '"' + (on.indexOf(r[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(T(r[1])) + '"></span></label>';
       }).join('') + '</div>' +
       '<p class="hint">' + T('Everyone always sees their own details, the rosters they are on and the messages sent to them.') + '</p>' +
+      '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the roster team when they can’t make a turn they are on, and apply to become a Church Partner.') + '</p>' +
       '<button class="btn save" data-act="settings:attendees">' + T('Save') + '</button></section>';
   }
   /** The list of topics: grouped, with a search box that narrows it as you type (Enter opens the first one). */
@@ -499,14 +500,36 @@
           (limited() ? '' : '<a class="acc-where" href="' + r[4] + '"><span>' + T('Where:') + '</span> ' + esc(r[5]) + '</a>') + '</div>';
       }).join('') + '</div></section>';
   }
+  /** Designated jobs (js/access.js POSITIONS; decided 10 Dec 2026): the children's ministers and the church secretary, chosen here
+   *  by name – settings.childMinisterIds and settings.secretaryIds, which the database rules read. Nothing is guessed from roles.
+   *  Today they matter for one thing: a message to the librarians from someone under 18 also goes to the first of the children's
+   *  ministers, the church secretary and the Senior Pastor (Rector) that has anyone in it (Msg.libraryTo, firestore.rules libNote). */
+  function positions(st) {
+    var edit = !limited(), finder = window.CareUI && CareUI.finder;
+    var one = function (pos) {
+      var j = Access.POSITIONS[pos], ids = Access.holders(pos, st);
+      var row = function (id) {
+        var p = S.get('people', id), name = p ? H.name(p) : T('Someone');
+        return '<div class="item">' + (p ? H.avatar(p, 32) : '') + '<span class="grow"><b>' + esc(name) + '</b></span>' +
+          (edit ? '<button class="icon-btn ghost" data-act="settings:posout" data-pos="' + pos + '" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} out', { name: name })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
+      };
+      var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && ids.indexOf(p.id) < 0; });
+      return '<div class="acc-pos" data-pos="' + pos + '"><h3>' + esc(T(j.label)) + '</h3>' +
+        (ids.length ? '<div class="list">' + ids.map(row).join('') + '</div>' : '<p class="muted small">' + T('No one yet.') + '</p>') +
+        (edit && finder ? '<div style="margin-top:8px">' + finder('pos-' + pos, pick, 'settings:posadd', { pos: pos }, null, T('Add someone: type part of their name')) + '</div>' : '') + '</div>';
+    };
+    return '<section class="panel" id="access-positions"><h2>' + T('Designated jobs') + '</h2><p class="hint" style="margin-top:0">' +
+      T('Chosen people, whatever their access. When someone under 18 writes to the librarians, it also goes to the children’s ministers – or, if there are none, the church secretary; if neither, the Senior Pastor.') + '</p>' +
+      one('childMinisters') + one('secretary') + '</section>';
+  }
   /** The page: the overview, the jobs, then each choice once – contact details and Care Groups, what Pastors can do, attendees.
    *  The Senior Pastor without the Settings tick sees the overview and the Attendees panel (as before). at: a panel to open at. */
   function renderAccessPage(st, at) {
     if (at) setTimeout(function () { var e = document.getElementById(at); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start' }); }, 60);
-    var chips = limited() ? '' : '<nav class="acc-jump" aria-label="' + esc(T('On this page')) + '">' + [['access-kinds', T('Who can do what')], ['access-jobs', T('Jobs')], ['see-others', T('Contact details')], ['see-care', T('Care Groups')], ['pastor-can', T('What Pastors can do')], ['st-att', T('Attendees')]].map(function (c) {
+    var chips = limited() ? '' : '<nav class="acc-jump" aria-label="' + esc(T('On this page')) + '">' + [['access-kinds', T('Who can do what')], ['access-jobs', T('Jobs')], ['access-positions', T('Designated jobs')], ['see-others', T('Contact details')], ['see-care', T('Care Groups')], ['pastor-can', T('What Pastors can do')], ['st-att', T('Attendees')]].map(function (c) {
       return '<button type="button" data-act="settings:jump" data-to="' + c[0] + '">' + esc(c[1]) + '</button>'; }).join('') + '</nav>';
     if (limited()) return overview(st) + renderAttendees(st);
-    return chips + overview(st) + jobs(st) + renderAccess(st) + renderPastorCan(st) + renderAttendees(st);
+    return chips + overview(st) + jobs(st) + positions(st) + renderAccess(st) + renderPastorCan(st) + renderAttendees(st);
   }
 
   /** People in a care group whom Church Partners don't see on the Care groups page (it lists only the church directory),
@@ -903,6 +926,18 @@
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
         ids.push(p.id); S.setRosterExtra(ids, H.name(p) + ' now hears about roster replies'); H.render(); H.toast(T('{name} added', { name: H.name(p) }));
+      },
+      // Designated jobs (Access.POSITIONS): an Administrator (or whoever may change Settings) chooses who holds them
+      posadd: function (el) {
+        var j = Access.POSITIONS[el.dataset.pos], p = S.get('people', el.dataset.id), st = S.settings() || {}; if (!j || !p || limited()) return;
+        var ids = Access.holders(el.dataset.pos, st); if (ids.indexOf(p.id) >= 0) return;
+        var ch = {}; ch[j.key] = ids.concat([p.id]); S.setSettings(ch, H.name(p) + ' is now a ' + j.one);
+        H.render(); H.toast(T('{name} added', { name: H.name(p) }));
+      },
+      posout: function (el) {
+        var j = Access.POSITIONS[el.dataset.pos], p = S.get('people', el.dataset.id), st = S.settings() || {}; if (!j || limited()) return;
+        var ch = {}; ch[j.key] = Access.holders(el.dataset.pos, st).filter(function (x) { return x !== el.dataset.id; });
+        S.setSettings(ch, (p ? H.name(p) : 'Someone') + ' is no longer a ' + j.one); H.render();
       },
       rtout: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).filter(function (x) { return x !== el.dataset.id; });

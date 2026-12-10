@@ -689,4 +689,11 @@ I18n.rows([
     ["Can you take {name}’s place?", "Kan jy {name} se plek inneem?", "Ungathatha indawo ka-{name}?", "Ungathatha indawo ka-{name}?"],
     ["Their turn is theirs again, and nobody else is asked.", "Hulle beurt is weer hulle s’n, en niemand anders word gevra nie.", "Ithuba labo liphinde laba ngelabo, futhi akekho omunye ocelwayo.", "Ithuba labo liphinde laba lelabo, kwaye akukho mntu wumbi ocelwayo."],
     ["Tells your leader, and asks the next free person to take your place", "Lig jou leier in en vra die volgende vrye persoon om jou plek in te neem", "Wazisa umholi wakho, futhi acele umuntu okhululekile olandelayo athathe indawo yakho", "Yazisa umkhokheli wakho, kwaye icele umntu okhululekileyo olandelayo athathe indawo yakho"],
+    ["Sent to {who}; any of them can read it and reply to you.", "Aan {who} gestuur; enigeen van hulle kan dit lees en jou antwoord.", "Ithunyelwa ku-{who}; noma ubani wabo angayifunda futhi akuphendule.", "Ithunyelwa ku-{who}; nabani kubo unokuyifunda kwaye akuphendule."],
+    // Who a message to the librarians goes to (js/messages.js libraryWho): someone under 18's also goes to one more group
+    ["the librarians and the children’s minister", "die bibliotekarisse en die kinderbedienaar", "abagcini bomtapo nomfundisi wezingane", "abagcini-thala nomlungiseleli wabantwana"],
+    ["the librarians and the children’s ministers", "die bibliotekarisse en die kinderbedienaars", "abagcini bomtapo nabafundisi bezingane", "abagcini-thala nabalungiseleli babantwana"],
+    ["the librarians and the church secretary", "die bibliotekarisse en die kerksekretaris", "abagcini bomtapo nonobhala webandla", "abagcini-thala nonobhala wecawa"],
+    ["the librarians and the Senior Pastor", "die bibliotekarisse en die Senior Pastoor", "abagcini bomtapo noMfundisi Omkhulu", "abagcini-thala noMfundisi Omkhulu"],
+    ["Please speak to a parent or a leader at church about this.", "Praat asseblief met ’n ouer of ’n leier by die kerk hieroor.", "Sicela ukhulume nomzali noma nomholi esontweni ngalokhu.", "Nceda uthethe nomzali okanye nenkokeli ecaweni ngale nto."]
 ]);

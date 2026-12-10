@@ -54,7 +54,8 @@ console.log('Access and roles, in plain words');
   ok(/Community board/.test(words(A.summary('partner', { modules: { board: true } }).can)) && !/Community board/.test(words(A.summary('partner', {}).can)), 'the Community board only when it is on');
   const at = A.summary('attendee', {});
   ok(/names of Church Partners/.test(words(at.see)) && /Write to the Office/.test(words(at.can)) && !/Reply/.test(words(at.can)), 'attendees: names and writing by default');
-  ok(/Only read/.test(words(A.summary('attendee', { attendeeCan: [] }).can)) && /church directory/.test(words(A.summary('attendee', { attendeeCan: ['directory'] }, share).see)), '…and what Settings → Attendees changes');
+  ok(/Only read/.test(words(A.summary('attendee', { attendeeCan: [], modules: { rosters: false } }).can)) && /roster team/.test(words(A.summary('attendee', { attendeeCan: [] }).can)) && !/Write to the Office/.test(words(A.summary('attendee', { attendeeCan: [] }).can)) &&
+    /Write to the librarians/.test(words(A.summary('attendee', { attendeeCan: [], modules: { library: true }, librarianIds: ['p1'] }).can)) && !/librarians/.test(words(A.summary('attendee', { attendeeCan: [], modules: { library: true } }).can)) && /church directory/.test(words(A.summary('attendee', { attendeeCan: ['directory'] }, share).see)), '…and what Settings → Attendees changes');
 }
 
 console.log('Care Groups');

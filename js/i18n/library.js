@@ -405,5 +405,7 @@ I18n.rows([
     ["This item is no longer in the library.", "Hierdie item is nie meer in die biblioteek nie.", "Lokhu akusekho emtapweni wezincwadi.", "Le nto ayisekho kwithala leencwadi."],
     ["This loan has been deleted.", "Hierdie uitlening is geskrap.", "Lokhu kubolekwa kususiwe.", "Oku kubolekwa kucinyiwe."],
     ["This item has already been returned.", "Hierdie item is reeds teruggebring.", "Lokhu sekubuyisiwe.", "Le nto sele ibuyisiwe."],
-    ["Only an Administrator can do this.", "Slegs ’n Administrateur kan dit doen.", "Ngumlawuli kuphela ongakwenza lokhu.", "Ngumlawuli kuphela onokukwenza oku."]
+    ["Only an Administrator can do this.", "Slegs ’n Administrateur kan dit doen.", "Ngumlawuli kuphela ongakwenza lokhu.", "Ngumlawuli kuphela onokukwenza oku."],
+    ["Message the librarians", "Stuur ’n boodskap aan die bibliotekarisse", "Thumela umlayezo kubagcini bomtapo", "Thumela umyalezo kubagcini-thala"],
+    ["Sent to {who}. Their reply will come to your Messages.", "Aan {who} gestuur. Hulle antwoord sal na jou Boodskappe kom.", "Ithunyelwe ku-{who}. Impendulo yabo izofika eMilayezweni yakho.", "Ithunyelwe ku-{who}. Impendulo yabo iza kufika kwiMiyalezo yakho."]
 ]);

@@ -125,6 +125,37 @@ var Access = (function () {
     pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
       defaults: function (st) { return (st.rosterExtra || []).slice(); } }
   };
+  /* ---------- designated jobs (decided 10 Dec 2026): church-wide positions, not access levels ----------
+   * Chosen people, possibly on the staff, possibly not, kept in the settings as plain lists of person ids (settings.<key>) that the
+   * database rules read, as with settings.librarianIds. Never worked out from roles or from settings.rosterExtra, and no defaults:
+   * nobody holds one until an Administrator chooses them (Settings → Access and roles → Designated jobs). */
+  var POSITIONS = {
+    childMinisters: { key: 'childMinisterIds', label: TX('Children’s ministers'), one: TX('Children’s minister') },
+    secretary: { key: 'secretaryIds', label: TX('Church secretary'), one: TX('Church secretary') }
+  };
+  /** The people (ids) chosen for a designated job: as saved, once each, nothing guessed. */
+  function holders(pos, settings) {
+    var j = POSITIONS[pos], v = j ? (settings || {})[j.key] : null;
+    return Array.isArray(v) ? v.filter(function (x, i) { return typeof x === 'string' && x !== '' && v.indexOf(x) === i; }) : [];
+  }
+  /** Who else gets an under-18's message to the librarians, in order: the first group that is not empty once the child's own sign-in
+   *  is left out (firestore.rules libNote checks the same order). */
+  var CHILD_EXTRA = ['children', 'secretary', 'rector'];
+  function childExtra(settings) {
+    var st = settings || {};
+    return [['children', holders('childMinisters', st)], ['secretary', holders('secretary', st)], ['rector', st.seniorPastorId ? [st.seniorPastorId] : []]];
+  }
+  /** Under 18 (decided 10 Dec 2026): marked as a child in their household, or a birth date less than 18 years before today.
+   *  today: 'YYYY-MM-DD' in UTC, the database's clock (firestore.rules minor), so the app and the rules agree on the birthday itself.
+   *  Someone still marked as a child after turning 18 counts as under 18 until their record is changed, as everywhere else in the app. */
+  function under18(p, today) {
+    if (!p) return false;
+    if (p.familyRole === 'child') return true;
+    var b = typeof p.birthDate === 'string' ? p.birthDate.slice(0, 10) : '', t = String(today || new Date().toISOString()).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b) || !/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+    return b > String(Number(t.slice(0, 4)) - 18) + t.slice(4);
+  }
+
   /** The people (ids) with a job in a part: chosen in Settings, or the defaults. people: active people only, as the caller sees them. */
   function jobHolders(job, part, settings, people) {
     var j = JOBS[job]; if (!j || j.parts.indexOf(part) < 0) return [];
@@ -326,6 +357,9 @@ var Access = (function () {
       else if (on.indexOf('names') >= 0) see.push(line(TX('The names of Church Partners')));
       if (on.indexOf('write') >= 0) can.push(line(TX('Write to the Office, the ministers and their Midweek Group leaders')));
       if (on.indexOf('reply') >= 0) can.push(line(TX('Reply to any message sent to them')));
+      // Whatever Settings → Attendees says (js/messages.js kind library; roster "can't make it" notes, firestore.rules mayRosterNote)
+      if (mods.library === true && (st.librarianIds || []).length) can.push(line(TX('Write to the librarians')));
+      if (mods.rosters !== false) can.push(line(TX('Tell the roster team when they can’t make a turn they are on')));
       if (mods.events === true) can.push(line(TX('Sign up for events, with reminders 3 days and 1 day before')));
       if (!can.length) can.push(line(TX('Only read the messages the church sends them')));
     }
@@ -365,7 +399,7 @@ var Access = (function () {
     ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare,
-    JOBS: JOBS, jobHolders: jobHolders, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
+    JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
     APPS: APPS, apps: apps, MENU: MENU, bandOf: bandOf

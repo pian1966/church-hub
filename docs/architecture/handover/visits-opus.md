@@ -161,6 +161,8 @@ The roster tests in `tests/rules-rostering.mjs` must pass unchanged.
   Offline: add the visit, its note, a need's tick and the entry touch to `Offline.WAIT`; a referral may wait too.
 - `Store.careSave(entry)`: the entry with `forGroup`, `forOffice`, its `log` line and its timetable (`Visits.schedule`) in one write;
   `Store.careClose`. `Store.careCardSync`: keeps `card` in step with People (the coordinator's or a pastor's app, as Care Group cards).
+- `Store.needSave(need)`: the need, the `pc_help` message to a newly named helper (after the database has the need), and the entry's
+  timetable again, so the helper's "the day before" reminder is in it.
 - `Store.careTick()`: with the roster timer – writes this person's own `pc_` reminders (`Visits.remindersFor`), and keeps their
   `careDue/u_<me>` and (for the team) `careDue/_church` right, writing only when a fingerprint on the device differs. The church
   timetable's `to` always includes the coordinator, the deputy, the minister on duty and the Rector, so the robot can reach them about a

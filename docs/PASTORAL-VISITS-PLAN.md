@@ -161,13 +161,13 @@ Settings (`settings/church`, which everyone signed in already loads, so nothing 
 No diagnosis, no medication, no free text about the illness. `ward`, `kin` and `prayText` are the only free text, and they are short.
 
 ### `visits/{id}` – the fact
-`pid` (the person), `with` (others in the household who were there, up to 7), `hh`, `gid`, `day`, `time`, `ym` (the month), `kind` (`visit`,
+`pid` (the person), `hh` (their household), `gid`, `day`, `time`, `ym` (the month), `kind` (`visit`,
 `hospital`, `prayer`, `communion`, `bereavement`, `newcomer`, `welfare`, `call`, `video`), `where`, `place`, `lat`, `lng`, `by` (who went, up to
 6), `createdBy`, `writerRole` (`pastor` or `other`, checked by the rules against the writer's real role), `createdAt` (server time),
 `ill` (the person was at care level 1 or 2: this is what lets the secretary see the date), `two` (a second adult was present: `yes`, `no`,
 or not asked), `hasNote`, `notePrivacy`, `paper` (typed in from the paper list), `void` (`by`, `why`, `at`).
 
-One visit is about one person. A visit to a couple makes two facts that share a time, so each person's Care tab and each entry stays simple.
+One visit is about one person. A visit to a couple makes two facts that share a day and time, so each person's Care tab and each entry stays simple.
 `gid` and `ill` are copied from the entry's `forGroup` and `forOffice` when the person is on the care list, so a visit is never shown to
 someone the entry itself is hidden from. Lists are asked for with "equals" only (the person, the group, the month `ym`) and sorted on the
 phone, so the church makes no index by hand.
@@ -190,12 +190,13 @@ look-up of the visit. A Concern is the note with id `<visit>_c`: always privacy 
 - `careTeam/{person}`: `since`, `trained`, `check` (safeguarding check), `renew`, `state` (`active`, `break`, `stepping`).
 - `careRounds/{yyyy-mm}`: `week` (the week after the first Sunday), `rows` (person id → `name`, `addr`, `area`, `place`), `done`
   (person id → `on`, `by`).
-- `careDue/{id}`: `items` (lines of `code:date:person`, letters, digits, `:`, `_` and `-` only), `to` (everyone named in them), `ini`.
+- `careDue/{id}`: `items` (lines of `code:date:person`, letters, digits, `:`, `_` and `-` only), `to` (everyone named in them), `ini`, and
+  for an entry's timetable `due` (the same date as the entry's, which the rules compare).
 
 ## 6. How one visit is saved
 Three small writes instead of one large one, because Firestore counts the rule steps of a whole write together.
 
-1. **The visit**, with its note and any Concern (one write: the three documents are checked against each other).
+1. **The visit**, with its note and any Concern and its flag (one write: the documents are checked against each other).
 2. **The entry**, if the person is on the care list: `last`, `due`, `first`, the follow-up ticked – together with that entry's reminder
    timetable (`careDue`), so a recorded visit cancels its "overdue" reminders in the same moment.
 3. **The counts**: one up in the month's `careTally`, and the household's date in `careTally/last`.
@@ -250,7 +251,7 @@ as pull request 518 was, as the fourth person on one shared sign-in. **Aim: 600 
   and deputy, people in `carers.visits`, Care Group leaders, the secretary and communion assistants. Everyone else: **no reads at all**. A
   helper is told by a message and then opens that one need.
 - Open entries are few (about 40 in a church this size) and are the only list kept up to date. Visits are read one person at a time, when
-  someone opens that person's Care tab (the latest 20).
+  someone opens that person's Care tab (the latest 3 months first).
 - Expected for this module: about 500 reads a day. **Ceiling: 2,000 a day (4% of the free plan)**, counted in step 2 with the reads counter.
 
 ### 7.4 The overview and the reports, without reading every visit
@@ -259,7 +260,7 @@ as pull request 518 was, as the fourth person on one shared sign-in. **Aim: 600 
 | Cards: Follow-ups due, Seriously ill | the open entries the pastor's app already holds | 0 more |
 | Cards: Visited this month, Not visited in a while; the coverage ring; the map's pins and Gaps | `careTally/last`: one date for each household | 1 |
 | Graph: visits for each month, by kind; load by visitor | `careTally/{month}`: counts that go up by one with each visit | 1 a month shown |
-| Care timeline of one person | that person's visits, when opened | up to 20 |
+| Care timeline of one person | that person's visits for the latest 3 months, when opened; earlier ones when asked | about 15 |
 | **Monthly summary** (seven measures) | open entries and those closed this month (on time, overdue, people by level, load over 5, bereavement contacts), the month's needs, the month's communion list, the month's tally. Saved as `careMonth/{month}` (with names) and `careStats/{month}` (numbers only) | about 100, once a month, by the coordinator |
 | **Council report** (every 6 months) | twelve `careStats` months: this period and the last. The fuel fund figure is typed in | 12 |
 | **Yearly report** | twelve `careStats` months | 12 |
@@ -290,7 +291,8 @@ So nothing about anyone's health is stored in Messages, and a closed entry's rem
 one person to another, also without words: `pc_help` (you are asked to help), `pc_ack` ("contact has been made", to whoever sent a
 referral) and `pc_done` (your concern was dealt with).
 
-**By email: the robot** (`robot/roster-reminders.js`, extended; `docs/architecture/handover/visits-robot-opus.md`).
+**By email: the robot** (`robot/care-reminders.js`, a second job in the roster reminders workflow with the same sign-in and Gmail
+settings; `docs/architecture/handover/visits-robot-opus.md`).
 - **What it may read:** the church's settings, the timetables (`careDue`), the flags (`careFlags`), its own notes (`careSent`), and **one
   person's address at a time** (`remindTo`, exactly as for roster reminders: it writes down which timetable it is about, the rules check
   that the timetable names that person, and the address opens for 10 minutes).

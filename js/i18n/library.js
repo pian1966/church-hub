@@ -364,6 +364,7 @@ I18n.rows([
     ["Review deleted", "Resensie uitgevee", "Ukubuyekeza kususiwe", "Uphononongo lucinyiwe"],
     ["Reviews", "Resensies", "Ukubuyekeza", "Uphononongo"],
     ["Reviews hidden for more than 90 days are deleted when this list opens.", "Resensies wat langer as 90 dae versteek is, word uitgevee wanneer hierdie lys oopgemaak word.", "Ukubuyekeza okufihliwe ngaphezu kwezinsuku ezingu-90 kuyasulwa lapho lolu hlu luvulwa.", "Uphononongo olufihliwe ngaphezu kweentsuku ezingama-90 luyacinywa xa olu luhlu luvulwa."],
+    ["The reviews themselves are shown only to church members.", "Die resensies self word net aan kerklede gewys.", "Ukubuyekezwa ngokwakho kubonwa amalungu ebandla kuphela.", "Uphononongo ngokwalo lubonwa ngamalungu ebandla kuphela."],
     ["Reviews need a connection. Try again when you are back online.", "Resensies het ’n verbinding nodig. Probeer weer wanneer jy weer aanlyn is.", "Ukubuyekeza kudinga uxhumo. Zama futhi uma usubuyele online.", "Uphononongo lufuna uqhagamshelo. Zama kwakhona xa ubuyele kwi-intanethi."],
     ["Tap a star", "Tik op ’n ster", "Thinta inkanyezi", "Cofa inkwenkwezi"],
     ["Thank you – your review is posted", "Dankie – jou resensie is geplaas", "Ngiyabonga – ukubuyekeza kwakho kushicilelwe", "Enkosi – uphononongo lwakho lushicilelwe"],

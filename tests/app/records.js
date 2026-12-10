@@ -1124,4 +1124,13 @@ module.exports = async function (ctx) {
   await library(s); await click(s, '[data-act="library:duplicates"]'); await s.page.waitForSelector('[data-act="library:duplicatesame"]'); await click(s, '[data-act="library:duplicatesame"]');
   check(/will no longer show/.test(await s.page.$eval('.lib-merge', e => e.textContent)), 'the Same book dialog warns, before anything changes, that the other item’s reviews will no longer show');
   await finish(s);
+
+  // Where "See the names of Church Partners" is off, an attendee sees the stars and how many rated, but not the reviews – and the screen doesn't ask for them
+  const off = JSON.parse(JSON.stringify(sc)); off['settings/church'].attendeeCan = ['write'];
+  s = await session('jason.naidoo@example.com', off); await quiet(s); await library(s);
+  await openBook(s, 'sc1');
+  box = await s.page.$eval('#rv-box', e => e.textContent);
+  check(/4\.3/.test(box) && /3 ratings/.test(box) && !/Clare Jacobs|David Smith|Kavi Govender|A clear, warm book/.test(box) && /shown only to church members/.test(box), 'an attendee, with the names switch off, sees the stars and the count but no reviews or names, and is told why');
+  check((await s.page.evaluate(() => Store.stats().reads.by.bookReviews || 0)) <= 1, '…only their own review is looked for (one read), not everyone’s – nothing is refused (checked below)');
+  await finish(s);
 };

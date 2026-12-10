@@ -5622,6 +5622,7 @@ I18n.add('st', {
     "Review deleted": "Tlhahlobo e hlakotswe",
     "Reviews": "Ditlhahlobo",
     "Reviews hidden for more than 90 days are deleted when this list opens.": "Ditlhahlobo tse patilweng ho feta matsatsi a 90 di a hlakolwa ha lenane lena le bulwa.",
+    "The reviews themselves are shown only to church members.": "Litlhahlobo ka bohona li bonoa ke litho tsa kereke feela.",
     "Reviews need a connection. Try again when you are back online.": "Ditlhahlobo di hloka kopano ya inthanete. Leka hape ha o khutlela inthaneteng.",
     "Tap a star": "Tobetsa naleli",
     "Thank you – your review is posted": "Kea leboha – tlhahlobo ya hao e phatlaladitswe",

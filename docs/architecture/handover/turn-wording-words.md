@@ -163,16 +163,16 @@ Points a speaker should look at first:
 - **pl** keeps "dyżur" (duty) in rows 5, 8, 11, 39, 40 and 41, which the table did not list; it means a duty, like German "Einsatz".
 - **Chinese:** 服事安排 follows the file's 服事 (serve). Row 48 (接受 / 拒绝) was already fine.
 
-### Found but not changed (not in the old table)
+### Found later and done (0.146.8)
 
-These lines still use the old "turn" word. They were not in the "To review" table, so they were left alone as instructed:
+The old table missed these; they were fixed in a second pass, in the same words as the rest of each language:
 
-| Language | Row | Line now |
+| Language | Rows | Fair scheduling / scheduling word used |
 |---|---|---|
-| es | 13, 14 | "Turno justo: …" |
-| fr | 13, 14 | "Tour équitable : …" |
-| it | 13, 14 | "Turno equo: …" |
-| pt | 14 | "Vez justa: …" (row 13 is now "Escala justa") |
-| ss | 11 | "…emathuba ahlukaniswa ngekulingana" ("emathuba" = chances) |
+| es | 13, 14 | Programación justa |
+| fr | 13, 14 | Planification équitable |
+| it | 13, 14 | Programmazione equa |
+| pt | 14 | Escala justa (matches row 13) |
+| ss | 11 | kuhlela kuhlukaniswa ngekulingana (matches rows 13 and 14) |
 
-Rows 13 and 14 for **es, fr, it** and row 14 for **pt** could be done the same way as the others (Fair scheduling = fair roster-making); **ss** row 11 likewise.
+All five are AI suggestions and also need a fluent speaker. Nothing else is known to still say "turn".

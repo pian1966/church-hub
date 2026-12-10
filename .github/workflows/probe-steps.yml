@@ -1,5 +1,6 @@
 # A measuring tool for pull request 518 (not for merging): how many of Firestore's 1,000 steps a message write takes,
-# on main's rules and on the branch's (probe/branch.rules). Runs only on a push to this branch.
+# on main's rules and on the pull request branch's; then the branch's own rules tests against the emulator.
+# Runs only on a push to this branch (push an empty commit to measure again).
 name: Probe steps
 on:
   push: { branches: [probe-steps-518] }
@@ -9,11 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: message-librarians-opus, path: pr }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: 21 }
       - uses: actions/setup-node@v5
-        with: { node-version: '22' }
+        with: { node-version: 22 }
       - uses: actions/cache@v4
         with: { path: ~/.cache/firebase/emulators, key: test-tools-firebase-15 }
       - run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
-      - run: npx firebase emulators:exec --only firestore --project demo-probe "node probe/steps.mjs main=firestore.rules branch=probe/branch.rules"
+      - name: Steps, main and the branch
+        run: npx firebase emulators:exec --only firestore --project demo-probe "node probe/steps.mjs main=firestore.rules branch=pr/firestore.rules"
+      - name: The branch's rules tests against the emulator
+        if: always()
+        working-directory: pr
+        run: ../node_modules/.bin/firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"

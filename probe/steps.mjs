@@ -2,7 +2,7 @@
  * How many of Firestore's 1,000 steps a message write takes (not part of the app; a measuring tool for pull request 518).
  * For each rules file and each case, a padding function of known cost is put in front of the messages create check, and the
  * largest padding at which the write still passes is found. Calibration: the same padding alone on a collection of its own.
- *   npx firebase emulators:exec --only firestore --project demo-probe "node probe/steps.mjs main=firestore.rules branch=probe/branch.rules"
+ *   npx firebase emulators:exec --only firestore --project demo-probe "node probe/steps.mjs main=firestore.rules branch=pr/firestore.rules"
  * Made-up people only.
  */
 import { readFileSync } from 'node:fs';
@@ -10,11 +10,12 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 
 const files = process.argv.slice(2).map(a => { const [label, path] = a.split('='); return { label, text: readFileSync(path, 'utf8') }; });
 const ANCHOR = '      allow create: if anyone() && okAt()\n        && (!id.matches(';
-const unit = '(request.time != null)';
-const pad = n => 'function pad() { return ' + (n ? Array(n).fill(unit).join(' && ') : 'true') + '; }';
+// Padding as a tree of small functions (one long && chain is "too complex" for the compiler): padq<i> costs about 2^i units
+const TREE = Array.from({ length: 11 }, (_, i) => i === 0 ? 'function padq0() { return request.time != null; }' : 'function padq' + i + '() { return padq' + (i - 1) + '() && padq' + (i - 1) + '(); }').join('\n    ');
+const pad = n => { const b = []; for (let i = 0; i < 11; i++) if (n & (1 << i)) b.push('padq' + i + '()'); return 'function pad() { return ' + (b.length ? b.join(' && ') : 'true') + '; }'; };
 function padded(text, n) {
   if (text.indexOf(ANCHOR) < 0) throw new Error('anchor not found');
-  return text.replace('    match /messages/{id} {\n', '    match /probe/{x} { ' + pad(n) + ' allow create: if pad(); }\n    match /messages/{id} {\n      ' + pad(n) + '\n')
+  return text.replace('    match /messages/{id} {\n', '    ' + TREE + '\n    ' + pad(n) + '\n    match /probe/{x} { allow create: if pad(); }\n    match /messages/{id} {\n')
     .replace(ANCHOR, ANCHOR.replace('if anyone()', 'if pad() && anyone()'));
 }
 

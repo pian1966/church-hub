@@ -29,7 +29,7 @@ coordinator will tell you what to do. Church & Trellis does not do the check its
 For: Everyone
 Also asked: Welcome message. What do I do next? First Sunday.
 
-You see three things to do: add any days you're away, answer your turns with **Yes** or **I can't make it**, and ask your team
+You see three things to do: add any days you're away, answer your requests with **Yes** or **I can't make it**, and ask your team
 leader what to expect on your first Sunday. Your leader or the roster coordinator can send the same as a welcome in **Messages**.
 
 ## How do I choose which roles people may join at once?

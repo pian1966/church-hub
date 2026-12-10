@@ -474,7 +474,7 @@ console.log('Who could fill a place: green, amber, red (a leader’s list)');
   ok(R.candidates(apart, services[1], 'door').find(c => c.personId === 'p1').level === 'red', 'someone kept apart from a person already serving is red');
   const soon = Object.assign({}, d, { skills: d.skills.map(k => k.personId === 'p1' && k.positionId === 'door' ? { personId: 'p1', positionId: 'door', frequency: 'monthly' } : k), assignments: d.assignments.concat([{ id: 'a4', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'accepted', teamId: 'welcome' }]) });
   const c1 = R.candidates(soon, services[1], 'door').find(c => c.personId === 'p1');
-  ok(c1.level === 'amber' && /days after their last turn/.test(c1.why), 'someone asked for once a month but served last week is amber, with overcommitted()’s reason');
+  ok(c1.level === 'amber' && /days after they last served/.test(c1.why), 'someone asked for once a month but served last week is amber, with overcommitted()’s reason');
   const staff = Object.assign({}, soon, { people: soon.people.map(p => p.id === 'p1' ? Object.assign({}, p, { appRole: 'admin' }) : p) });
   ok(R.candidates(staff, services[1], 'door').find(c => c.personId === 'p1').level === 'green', '…but staff are never flagged, as in overcommitted()');
   const oc = R.overcommitted(Object.assign({}, soon, { assignments: soon.assignments.concat([{ id: '~', serviceId: 's1', positionId: 'door', personId: 'p1', status: 'pending' }]) }));

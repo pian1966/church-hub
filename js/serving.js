@@ -419,7 +419,7 @@ var Serving = (function () {
   function timesFor(chosen, slotsOfRole) { return !chosen || (slotsOfRole || []).length < 2 ? [] : [chosen]; }
 
   /* ---------- after joining a team: a welcome with three things to do ---------- */
-  var WELCOME = [TX('Add any days you’re away.'), TX('Answer your turns with Yes or I can’t make it.'), TX('Ask your team leader what to expect on your first Sunday.')];
+  var WELCOME = [TX('Add any days you’re away.'), TX('Answer your requests with Yes or I can’t make it.'), TX('Ask your team leader what to expect on your first Sunday.')];
   /** Who a trainee is learning with: someone else in the same role at the same service who isn't learning.
    *  turn = their own; others = [{ personId, positionId, trainee }] at that service → a person id, or ''. */
   function learningWith(turn, others) {

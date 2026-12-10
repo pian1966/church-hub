@@ -33,8 +33,8 @@ Administrator checks all teams and publishes; one message each) → 8 Answer (on
 volunteer's reasons or fatigue. 8. Room for longer languages (Afrikaans, isiZulu, isiXhosa, Sesotho): buttons wrap, check in the longest language.
 9. Phone first for volunteers, grid for leaders.
 
-Tap budget (release targets, counted from opening Me or the message): accept a turn 1; accept a month 1; can't make it and someone takes my place 3;
-can't make it, just tell my leader 2; offer to join an open team 3; add days away 3 (3 is for ticking service days; a longer time away needs its two dates); swap two turns 4.
+Tap budget (release targets, counted from opening Me or the message): accept a request 1; accept a month 1; can't make it and someone takes my place 3;
+can't make it, just tell my leader 2; offer to join an open team 3; add days away 3 (3 is for ticking service days; a longer time away needs its two dates); swap two scheduled positions 4.
 Before release, show the screens to three volunteers who are not on the roster team and ask "How would you say you can't come?" and "How would you
 offer to help with tea?". If anyone hesitates more than five seconds, rewrite the screen.
 
@@ -106,7 +106,7 @@ Leaders see other teams' drafts (names, positions, dates, marked draft). A candi
 and a **Message** button to that leader through in-app Messages. No phone numbers.
 
 ### Me and Serve
-- **Me** keeps: my status, my turns, my answers, notifications, days away, declined-offer notes.
+- **Me** keeps: my status, my schedule, my answers, notifications, days away, declined-offer notes.
 - **Serve** is a new page under "Church family and serving", built from position tooltips, teams and service slots: what the role involves, services,
   how often, who leads, child-protection check where required, trainees. Buttons: **Offer to join** (open roles) or **Ask to join** (needs approval).
   Existing positions start as Needs approval until a coordinator opens them. Trainees never reduce the "needed" number (`neededFor()` ignores them).

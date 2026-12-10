@@ -108,7 +108,7 @@ For: Everyone
 Also asked: It says I'm offline. Can I still make changes? What does "changes waiting to send" mean? What is a shared or public computer?
 
 Yes. Church & Trellis keeps a copy on your device, so you can open it and read your rosters, details and so on without a signal.
-You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** turn, **messages**, **leave requests**,
+You can also carry on with everyday things: **away dates**, saying yes or no to a **roster** request, **messages**, **leave requests**,
 **event sign-ups**, **your own details** and your own **petty cash spends** (with the slip photo). They are kept on your device and sent when you're back online; the bar at the top says
 how many **changes are waiting to send**, and **All your changes have been sent.** once they have. Other changes still need a
 connection: Church & Trellis says so if you try.
@@ -164,7 +164,7 @@ Also asked: What is the to-do list? What's new? Did you know? Coming up. Why doe
 Go: home
 
 Home is the first page you see, and it is different for each person, because it shows what concerns you:
-- **To do** – things that need you, such as roster turns to reply to, unread messages, or (for staff) requests waiting for an
+- **To do** – things that need you, such as requests to reply to, unread messages, or (for staff) requests waiting for an
   answer. **Nothing needs you right now.** means you're up to date.
 - **A birthday or anniversary card** – on your own birthday, or wedding anniversary, a warm card with a few falling petals greets you here and on your **Me** page.
 - **Church health tests** – for Administrators only: a short list of things in the church's records worth a look, each marked **Weekly**,

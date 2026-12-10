@@ -52,7 +52,7 @@
   function renderCrewView(st) {
     return '<section class="panel" id="st-crew"><h2>' + T('Who’s serving with you') + '</h2>' +
       '<label class="check"><input type="checkbox" id="st-crewview" data-act="settings:crewview"' + (st.crewView !== false ? ' checked' : '') + '><span><b>' + T('Volunteers see who else is serving at their services') + '</b><br>' +
-      '<span class="muted small">' + T('Names and jobs only, under each of their turns on Me → Serving – like the printed roster. No contact details.') + '</span></span></label></section>';
+      '<span class="muted small">' + T('Names and jobs only, under each of their scheduled positions on Me → Serving – like the printed roster. No contact details.') + '</span></span></label></section>';
   }
 
   /** The dated services (adding, changing, cancelling) live under Rosters → Service dates; only a pointer stays here. */
@@ -94,7 +94,7 @@
         return '<label class="set-row"><span class="set-l"><b>' + esc(T(r[1])) + '</b><small>' + esc(T(r[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-att" value="' + r[0] + '"' + (on.indexOf(r[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(T(r[1])) + '"></span></label>';
       }).join('') + '</div>' +
       '<p class="hint">' + T('Everyone always sees their own details, the rosters they are on and the messages sent to them.') + '</p>' +
-      '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the roster team when they can’t make a turn they are on, and apply to become a Church Partner.') + '</p>' +
+      '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the roster team when they can’t make a service they are scheduled for, and apply to become a Church Partner.') + '</p>' +
       '<button class="btn save" data-act="settings:attendees">' + T('Save') + '</button></section>';
   }
   /** The list of topics: grouped, with a search box that narrows it as you type (Enter opens the first one). */

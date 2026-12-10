@@ -218,7 +218,7 @@ var PeopleParts = { actions: {} };
   /** What it means to say no to (or withdraw) each consent – shown in orange when someone unticks one, and next to a "No" on Me → Consent. */
   var PURPOSE_WITHOUT = {
     'Church records': TX('Without this, the church can’t keep these details in Church & Trellis at all, so they may have to be removed – with no roster reminders, messages or Care Group contact through Church & Trellis.'),
-    'Email': TX('Without this, no church emails are sent – which can include reminders of roster duties and changes to the roster, so a turn to serve might be missed.'),
+    'Email': TX('Without this, no church emails are sent – which can include reminders of roster duties and changes to the roster, so a request to serve might be missed.'),
     'SMS': TX('Without this, no SMS messages are sent – which can include roster reminders and urgent news, such as a service being cancelled.'),
     'Church directory': TX('Without this, the name and photo come out of the church directory, so other members can’t look up these contact details there.'),
     'Care group': TX('Without this, the Care Group sees only the name – no photo, phone, email, address or birthday – so the group may not be able to keep in touch.'),

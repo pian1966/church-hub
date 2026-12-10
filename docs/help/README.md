@@ -16,7 +16,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [getting-started.md](getting-started.md) | Signing in, shared email addresses, the phone app, offline, language, light/dark, updates, using Help (and its privacy), the Home page, why something isn't visible, what the words mean, birthdays and anniversaries |
 | [me.md](me.md) | The Me page: my details, consent, days away, my serving, taking someone's place, offers to serve, becoming a Church Partner |
 | [serve.md](serve.md) | Serve: a card per role, joining or asking to join, the child-protection check, the welcome; for coordinators and team leaders: how people join, answering requests |
-| [rosters.md](rosters.md) | Replying to roster turns; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
+| [rosters.md](rosters.md) | Replying to requests; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
 | [leave.md](leave.md) | Staff leave: requesting, changing, cancelling; for Administrators: approving, settings, reports |
 | [care-groups.md](care-groups.md) | Care groups for members, carers and staff |
 | [midweek-groups.md](midweek-groups.md) | Midweek groups (Bible studies, life groups) for members, leaders and staff |

@@ -15,7 +15,7 @@ module.exports = async function (ctx) {
   // The window before it: how many turns, what to know first; nothing happens until Yes
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.click('.page-head details.menu > summary'); await s.page.click('[data-act="rosters:rostersettings"]'); await s.page.click('[data-act="rosters:prepareask"]'); await s.page.waitForSelector('#pp-n');
   const none = Object.values(await s.docsNow()).filter(d => d.serviceId && d.positionId && d.status && !d.state && !d.fromId).length, ask = await s.page.textContent('#modal');
-  check((await s.page.textContent('#pp-n')).includes('About ' + none + ' turns') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
+  check((await s.page.textContent('#pp-n')).includes('About ' + none + ' scheduled positions') && /can’t be undone/.test(ask) && /empty Serving list/.test(ask) && /quiet time/.test(ask) && !!(await s.page.$('#modal a[href="#/usage"]')) && !(await s.page.$('#pp-old')), 'Prepare existing rosters asks first: how many turns (' + none + '), and what to know; no Usage figures are fetched for it');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
   check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
@@ -377,7 +377,7 @@ module.exports = async function (ctx) {
   const openX = async () => { await s.page.evaluate(() => document.querySelectorAll('.pos-names').forEach(d => { d.open = true; })); await s.page.click('[data-act="rosters:unskill"][data-id="kDoorTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:unskillgo"]'); };
   await openX();
   let said = await s.page.textContent('#modal'); docs = await s.docsNow();
-  check(/Take Tim Jacobs off/.test(said) && /1 turn not yet published/.test(said) && /Send updates/.test(said) && !!docs['skills/kDoorTim'] && !!docs['assignments/dFeb'], 'taking someone off a role asks first, and says what happens to their turns');
+  check(/Take Tim Jacobs off/.test(said) && /1 scheduled position not yet published/.test(said) && /Send updates/.test(said) && !!docs['skills/kDoorTim'] && !!docs['assignments/dFeb'], 'taking someone off a role asks first, and says what happens to their turns');
   await s.page.click('#modal [data-act="rosters:unskillgo"]'); await s.settle(); docs = await s.docsNow();
   check(!docs['skills/kDoorTim'] && !docs['assignments/dFeb'] && !docs['assignments/dTim'] && !(await notes(s, 'off')).length, 'their draft and published turns for the role go, and nobody is told yet');
   await goJan(s);

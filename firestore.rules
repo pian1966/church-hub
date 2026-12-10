@@ -1074,26 +1074,32 @@ service cloud.firestore {
           && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
             || (m.about == 'event' && organises()));
       }
-      // Under 18 (js/access.js under18; decided 10 Dec 2026): marked as a child in their household, or a birth date (YYYY-MM-DD)
-      // after today's date 18 years ago, by the database's clock (UTC; the app uses the same date).
-      function minor(p) {
-        let b = p.get('birthDate', '');
-        return p.get('familyRole', '') == 'child' || (b is string && b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*')
-          && b[0:10] > string(request.time.year() - 18) + (request.time.month() < 10 ? '-0' : '-') + string(request.time.month()) + (request.time.day() < 10 ? '-0' : '-') + string(request.time.day()));
+      // Under 18 (js/access.js under18; decided 10 Dec 2026): marked as a child in their household (the people record, p), or a birth
+      // date (YYYY-MM-DD) after today's date 18 years ago, by the database's clock (UTC; the app uses the same date). The birth date is
+      // in the person's details record (js/store.js split), which not everyone has: none counts as no birth date.
+      function bornAfter(b) {
+        return b is string && b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*')
+          && b[0:10] > string(request.time.year() - 18) + (request.time.month() < 10 ? '-0' : '-') + string(request.time.month()) + (request.time.day() < 10 ? '-0' : '-') + string(request.time.day());
+      }
+      function minor(p, id) {
+        let dp = /databases/$(database)/documents/details/$(id);
+        return p.get('familyRole', '') == 'child' || (exists(dp) && bornAfter(get(dp).data.get('birthDate', '')));
       }
       // To the librarians (kind library; js/messages.js): from anyone signed in, to exactly the librarians in the settings
       // (librarianIds) other than the sender's sign-in, read as it is sent - nobody else can be reached this way, and nobody twice.
       // From someone under 18: the librarians and the first of these, once the sender's sign-in is left out, that has anyone in it -
       // the children's ministers (childMinisterIds), the church secretary (secretaryIds), the Rector (seniorPastorId); none of them:
-      // refused (decided 10 Dec 2026). Chosen in Settings, never guessed from roles or rosterExtra. Nothing rides on it.
+      // refused (decided 10 Dec 2026). Chosen in Settings, never guessed from roles or rosterExtra. Nothing rides on it. audience names
+      // the group used ('children', 'secretary', 'rector'; '' for an adult), so nobody can label it as reaching a group it didn't.
       function libNote(m, mine) {
         let st = churchSettings();
         let lib = st.get('librarianIds', []).removeAll(mine);
         let g1 = st.get('childMinisterIds', []).removeAll(mine);
         let g2 = st.get('secretaryIds', []).removeAll(mine);
-        let kid = minor(get(personRef(m.fromId)).data);
+        let kid = minor(get(personRef(m.fromId)).data, m.fromId);
         let want = kid ? lib.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : lib;
         return lib.size() > 0 && (!kid || want.size() > lib.size())
+          && m.get('audience', '') == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
           && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size()
           && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
       }

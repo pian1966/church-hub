@@ -70,6 +70,13 @@ module.exports = async function (ctx) {
   check(!/Birthday today/.test(await s.page.textContent('.page-head')), 'nobody who has died gets a 🎂');
   await finish(s);
 
+  /* ---------- Send a message is there for a birthday a few days ahead too ---------- */
+  const soon = new Date(now.getTime() + 3 * 86400000), soonMd = pad(soon.getMonth() + 1) + '-' + pad(soon.getDate());
+  s = await session('thandi.mokoena@example.com', docs(d => { d['details/p15'].birthDate = day(1982, soonMd); }));
+  await s.go('home'); await s.page.waitForSelector('.cel-week-card');
+  check(!!(await s.page.$('.cel-week-card li.cel-later a.btn[href*="/birthday"]')), 'a birthday three days ahead has Send a message too');
+  await finish(s);
+
   /* ---------- a wedding anniversary: Send a message goes to both of them ---------- */
   s = await session('thandi.mokoena@example.com', docs(d => {
     Object.assign(d['details/p14'], { maritalStatus: 'Married', spouseId: 'p15', keyDates: [{ label: 'Wedding anniversary', date: day(2008, md) }] });

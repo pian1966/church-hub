@@ -284,10 +284,11 @@
     return n === squash(str(p.firstName) + str(p.lastName)) || n === squash(str(p.preferredName) + str(p.lastName));
   }
   function minister(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'pastor'; }
-  /** Under 18 (firestore.rules minor; js/access.js under18): a child in the household, or a birth date after today's date 18 years ago (UTC). */
-  function minorRec(p) {
-    if (p.familyRole === 'child') return true;
-    var b = typeof p.birthDate === 'string' ? p.birthDate : '', t = new Date(nowMs()).toISOString();
+  /** Under 18 (firestore.rules minor; js/access.js under18): a child in the household (people/{id}), or a birth date after today's date
+   *  18 years ago (UTC) – the birth date from details/{id}, where the app keeps it; no details record: no birth date. */
+  function minorRec(id) {
+    if ((docs['people/' + id] || {}).familyRole === 'child') return true;
+    var d = docs['details/' + id] || {}, b = typeof d.birthDate === 'string' ? d.birthDate : '', t = new Date(nowMs()).toISOString();
     return /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(b) && b.slice(0, 10) > String(Number(t.slice(0, 4)) - 18) + t.slice(4, 10);
   }
   function mayDirect(c, a) {
@@ -992,12 +993,14 @@
           return a.about === 'event' && organises(c);
         }
         if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in, nobody twice; nothing rides on it (firestore.rules libNote)
-          var lst = docs['settings/church'] || {}, notMine = function (x) { return !isMe(c, x); }, lib = (lst.librarianIds || []).filter(notMine), want = lib;
-          if (minorRec(docs['people/' + a.fromId] || {})) {   // under 18: and the first group with anyone in it once the sign-in is left out
-            var grp = [lst.childMinisterIds || [], lst.secretaryIds || [], lst.seniorPastorId ? [lst.seniorPastorId] : []].map(function (g) { return g.filter(notMine); }).filter(function (g) { return g.length; })[0];
-            if (!grp) return false;
-            want = lib.concat(grp);
+          var lst = docs['settings/church'] || {}, notMine = function (x) { return !isMe(c, x); }, lib = (lst.librarianIds || []).filter(notMine), want = lib, aud = '';
+          if (minorRec(a.fromId)) {   // under 18: and the first group with anyone in it once the sign-in is left out, named in audience
+            var grps = [lst.childMinisterIds || [], lst.secretaryIds || [], lst.seniorPastorId ? [lst.seniorPastorId] : []].map(function (g) { return g.filter(notMine); });
+            var gi = grps.map(function (g) { return g.length > 0; }).indexOf(true);
+            if (gi < 0) return false;
+            want = lib.concat(grps[gi]); aud = ['children', 'secretary', 'rector'][gi];
           }
+          if ((a.audience || '') !== aud) return false;
           var distinct = want.filter(function (x, i) { return want.indexOf(x) === i; });
           return lib.length > 0 && ['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
             && a.to.every(function (x) { return want.indexOf(x) >= 0; }) && want.every(function (x) { return a.to.indexOf(x) >= 0; }) && a.to.length === distinct.length;

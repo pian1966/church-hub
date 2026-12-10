@@ -318,5 +318,24 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!(await has(s, '#lib-msg-body')) && (await ev(s, () => document.getElementById('modal').innerText)).includes('Please speak to a parent or a leader at church about this.'), 'with nobody to send it with, nothing can be sent: the child is asked to speak to a parent or a leader');
   await finish(s);
 
+  // A 17-year-old marked as an adult (the Architect's second read, finding 1): the birth date only in details/, where the app keeps it,
+  // on a sign-in shared with a parent – the person chosen is the sender, and their own birth date decides (the database rules agree)
+  const ago17 = (() => { const d = new Date().toISOString().slice(0, 10); return String(Number(d.slice(0, 4)) - 17) + d.slice(4); })();
+  const td = libSeed(), jr = td['roles/' + ATTENDEE];
+  td['settings/church'].childMinisterIds = ['p14']; delete td['settings/church'].seniorPastorId;
+  td['details/p10'] = Object.assign({}, td['details/p10'], { birthDate: ago17, familyRole: 'adult' });
+  check(td['people/p10'].familyRole === 'adult' && !('birthDate' in td['people/p10']), '(set-up) Jason is marked as an adult, and his people record carries no birth date');
+  td['roles/' + ATTENDEE] = { role: jr.role, personId: 'p11', also: ['p10'], people: { p11: { name: 'Priya Naidoo', role: jr.role }, p10: { name: 'Jason Naidoo', role: jr.role } } };
+  s = await session(ATTENDEE, td);
+  await s.page.click('[data-act="hub:choose"][data-id="p10"]'); await s.page.waitForSelector('.app'); await s.settle(); await open(s);
+  check((await ev(s, () => (Store.get('people', 'p10') || {}).birthDate)) === ago17, 'on a shared sign-in, the person chosen has their own birth date in the app');
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('Sent to the librarians and the children’s minister'), 'a 17-year-old marked as an adult is told it goes to the librarians and the children’s minister');
+  await s.page.fill('#lib-msg-body', 'Is there a book about exams?'); await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  const tmd = await s.docsNow(), tm = Object.values(tmd).filter(d => d && d.kind === 'library' && d.fromId === 'p10');
+  check(tm.length === 1 && tm[0].to.slice().sort().join() === 'p14,p17' && tm[0].audience === 'children',
+    'the database accepts it: to the librarian and the children’s minister, named as that group');
+  await finish(s);
+
   function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
 };

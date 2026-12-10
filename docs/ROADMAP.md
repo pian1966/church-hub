@@ -395,7 +395,14 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ Help pages in the member's own language (today the AI translates the answer; the pages themselves are English)
   - ⬜ A "Help" button on each page that opens Help already asking about that page
   - ⬜ Keep the rest of the help open in a small window while following a chip (noted 4 Dec 2026): when someone is in Help and clicks a chip that takes them to a page of the app, the rest of the help opens in a little window, so they can read what it says while they do the task on that page. Open: how it looks and behaves on a phone.
-  - ⬜ Check PR 321 (help and chips) (noted 4 Dec 2026): whether its functionality is already in the app; if not, decide whether it is still wanted. Checked 4 Dec 2026: no merged commit or changelog entry in the history refers to #321.
+  - ✅ Check PR 321 (help and chips) – answered 10 Dec 2026: merged as pull request 321 (0.145.7); the Show me tour and Do this now links are in `docs/CHANGELOG.md`, the tappable names are main's own (`Hub.nameChip`).
+  - ⬜ Help follow-ups from the 10 Dec 2026 skim of pull request 321 (none urgent):
+    - Drop the clause "screen names inside an answer can be tapped too" from the What's new line (`js/tips.js`, `js/i18n/tips.js`, `js/lang/st.js`): main announced it on 28 Nov 2026, so it reads as new.
+    - Give that What's new line `app: 'help'` and `btn: ['Help']`, like the other Help news lines, so "Help" is tappable.
+    - `docs/help/README.md` still says the `Go:` line feeds the "Open …" button; the link is now called **Do this now**.
+    - Correct the changelog's "in the person's own language" for Show me: the buttons are translated, but each step's sentence comes from the English help page (see the Phase 6 item on help pages in the member's own language).
+    - Show me waits half a second before pointing at the screen (`js/mod-help.js`, `show`); better to wait until the screen is drawn. It fails gently today ("Look for …").
+    - `index.html` loads `js/version.js` three times in a row (already on main); find out which tool writes it (`tools/stamp-files.js`?) and tidy it.
 - 🟡 **Leadership, Archive and Library** (built in 0.51, off until switched on in Settings → Apps). Church to do: switch them on,
   set up the Council under Leadership, name the librarians, and – if GitHub doesn't publish the database rules by itself yet –
   re-publish them (FIREBASE-SETUP.md step 7), or the three pages stay empty. Archives are now a Library tab; only

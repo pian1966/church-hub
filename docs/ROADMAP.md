@@ -73,31 +73,31 @@ Members see their own family (and give consent for their children), smart lists 
 - ⬜ Save searches as smart lists; use them for emails and SMS
 - ⬜ Partnership applications: an email to Administrators and Pastors when one arrives, as well as the message in Messages (needs a Firebase function); apply without an account yet (email link first); print badges from the Android app
 - ⬜ Ask in your own words: more kinds of questions (leave, care and midweek groups, messages), and save an asked question as a smart list
-- ⬜ Care board – like the whiteboard in Myra's office: a board of people who need care (ill, in hospital, bereaved, newcomers,
-  struggling…). Adding someone sends a message through to the Care Group leader(s) of that person's Care Group (and the
-  Midweek Group leaders if relevant) so they can be visited and cared for. Each name shows who is caring, when they were last
-  visited and a status (needs a visit → visited → follow up → resolved), with gentle reminders when no one has picked someone
-  up, and people not in any Care Group flagged for the Office/ministers – so no one falls through the cracks. Only pastoral
-  staff and the relevant leaders see the board; keep details minimal and POPIA-safe (read `docs/POPIA.md`)
-  - ⬜ **Seriously ill list** (asked 20 Nov 2026) – a section of the Care board for people who are seriously ill and need help:
-    **in hospital** (which hospital, ward if known) or **bedbound at home**. Putting someone on it sends a short note about their
-    situation through Messages to the leader(s) of each Care Group they're in, **and** to the church secretary and the pastors
-    (the Rector and the other ministers), so all of them can open the board and see everyone currently on the list. The
-    secretary is chosen as an extra person in Settings (like the roster "Also told when someone can't serve"), without other
-    rights. Updates (moved home, back in hospital, recovered, died) notify the same people; taking someone off keeps a dated
-    record for the pastors. Health details are special personal information: keep the note to the minimum needed to visit and
-    help, log who views it, and get the person's (or family's) consent where possible (`docs/POPIA.md`)
-  - ⬜ **Visit notes** (asked 20 Nov 2026) – anyone who visits someone on the list can note the visit: **when**, **where**
-    (hospital and ward, at home, elsewhere), **who visited** (one or more people), **how the person is** (their condition), and
-    **any special requests or needs** (e.g. communion, prayer, meals, lifts, help for the family). The notes show on that
-    person's card in date order, the latest visit's date updates "last visited", and the same people who were told about the
-    person (their Care Group leaders, the church secretary, the pastors) can read them. A new need can be flagged so the
-    pastors and secretary get a message about it. Same POPIA care as above: only what helps, nothing more
-  - ⬜ **Pastoral visits** (plan: `docs/PASTORAL-VISITS-PLAN.md`; handover for Opus: `docs/architecture/handover/visits-opus.md`, for Sonnet:
-    `visits-sonnet.md`; decided 27 Nov 2026) – the visit notes above grow into one visits system: Care Group leaders, staff, Council members
-    and appointed **pastoral care workers** record who was visited, when and where, with a note at one of three levels; the pastors see a
-    **map** (OpenStreetMap), **graphs** (visits per month, coverage ring, load by visitor, care timeline) and each person's **Care tab**;
-    Care Group leaders see **My group**; Council sees totals only; a Care Group leader never reads a pastor's note
+- ⬜ **Pastoral care and visits – one system** (design 10 Dec 2026: `docs/PASTORAL-VISITS-PLAN.md`; build order and prompts in the project
+  document `claude/pastoral-visits-build-prompts.md`). The Care board, the Seriously ill list, Visit notes and Pastoral visits are one
+  set of records: the **care list** (care levels 1 to 4, where the person is, named visitors, consent, next visit due), **visits** with a
+  note the writer chooses who may read, **needs** with a person responsible and a done-by date, **"Someone is unwell"** from anyone signed
+  in, dates that make follow-ups (an operation, a discharge, a death), the **communion round**, each visitor's **monthly return** and
+  safeguarding dates, reminders in Messages and by email (initials only, no health details), and reports from totals. The church's paper
+  pilot starts 1 March 2027.
+  - ⬜ **Step 1 – the design** (Architect; branch `visits-design-fable`, waiting for the owner's answers to the 24 questions in the plan's section 14).
+  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): the collections, `js/visits.js`, the
+    coordinator and communion assistants as designated jobs, the `carers` job, tests, POPIA. Within the plan's budgets: 24,000 bytes of
+    rules at most, 6 top-level functions, the six closest paths measured.
+  - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published).
+  - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My
+    people, My group, the Care tab, Someone is unwell, the communion round, the Seriously ill list for the secretary, Settings.
+  - ⬜ **Step 6 – screens, part 2: the overview and reports** (Sonnet): Pastoral care home, the map (OpenStreetMap), graphs, the monthly
+    summary, the Council and yearly reports, the coordinator's weekly checklist, Church health lines.
+  - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
+    reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
+  - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link
+    between the fuel fund and Petty cash; counselling case notes (a separate, more protected system).
+- ⬜ **Security rules: room to grow** (Architect, 10 Dec 2026). `firestore.rules` is 192,711 bytes of Firebase's 256 KB. The budget in
+  `docs/PASTORAL-VISITS-PLAN.md` section 7.1 gives pastoral care 24,000 bytes, the song library 12,000, Bible readers 5,000 and the service
+  outline 9,000, and keeps 13,289 back. Comment lines are 60,627 bytes of the file: if a later part runs short, move the long explanations
+  into a document (about 40,000 bytes freed, no rule changed; Opus, with the Architect's read that nothing but comments moved). Add the
+  size check to the tests with step 2 (the file may not pass 243,000 bytes).
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).

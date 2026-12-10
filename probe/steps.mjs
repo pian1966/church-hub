@@ -19,6 +19,9 @@ function padded(text, n) {
     .replace(ANCHOR, ANCHOR.replace('if anyone()', 'if pad() && anyone()'));
 }
 
+// The birth dates are in details/{id}, where the app keeps them (js/store.js split); a 17-year-old is born 17 years ago today
+const ago = n => { const d = new Date().toISOString().slice(0, 10); return String(Number(d.slice(0, 4)) - n) + d.slice(4); };
+const PIN = '27825550100-1@pin.church-hub.invalid';   // a number-and-PIN sign-in (firestore.rules pinUser)
 const NAMES = { p70: 'Ann Reader', p72: 'Kid Child', p74: 'Sam Visitor', p77: 'Lyn Librarian', p78: 'Pat Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second',
   p85: 'Kay Kidsmin', p86: 'Sue Secretary', p87: 'May Family', p88: 'Tom Teen' };
 const person = (pid, cat, more) => { const [f, l] = NAMES[pid].split(' '); return Object.assign({ firstName: f, lastName: l, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more); };
@@ -27,10 +30,14 @@ const base = {
   'people/p70': person('p70'), 'people/p72': person('p72', 'Church Partner', { familyRole: 'child' }), 'people/p74': person('p74', 'Attender'), 'people/p77': person('p77'),
   'people/p78': person('p78', 'Staff', { appRole: 'pastor' }), 'people/p84': person('p84'),
   'people/p80': person('p80', 'Attender'), 'people/p81': person('p81', 'Attender'), 'people/p82': person('p82', 'Attender'), 'people/p83': person('p83', 'Attender'),
-  'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Attender', { birthDate: '1980-01-01' }), 'people/p88': person('p88', 'Attender', { birthDate: '2012-05-01' }),
+  'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Attender'), 'people/p88': person('p88', 'Attender'),
+  'details/p87': { birthDate: '1980-01-01', familyRole: 'adult', keyDates: [] }, 'details/p88': { birthDate: ago(17), familyRole: 'adult', keyDates: [] },
   'roles/att@example.com': { role: 'member', personId: 'p74' }, 'roles/four@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p83'] },
   'roles/kid@example.com': { role: 'member', personId: 'p72' },
   'roles/four8@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p70'] },   // only the fourth a Church Partner: not an attendee sign-in
+  // The same four on a number-and-PIN sign-in. The app never shares one (a code's claim writes also: []), but the rules would let an
+  // Administrator write it by hand, so it is measured as the worst case
+  ['roles/' + PIN]: { role: 'member', roles: ['member'], personId: 'p80', also: ['p81', 'p82', 'p70'], people: {}, invite: 'X', name: '', linkedAt: '2026-12-10', login: '27825550100', pinV: 1, uid: 'uid-' + PIN },
   'messages/om3': { kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you', fromId: 'p74', fromName: NAMES.p74, to: ['p70'], deliveredBy: ['p74'], readBy: ['p74'] },
   // a family on one sign-in: the parent, the children's minister, the church secretary and a 17-year-old marked as an adult
   'roles/fam4@example.com': { role: 'member', personId: 'p87', also: ['p85', 'p86', 'p88'] },
@@ -40,19 +47,23 @@ const base = {
 };
 const msg = (from, to, more) => Object.assign({ kind: 'direct', groupId: '', audience: '', title: 'Re: Sunday', body: 'Thank you', fromId: from, fromName: NAMES[from], to,
   deliveredBy: [from], readBy: [from], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }, more);
-const lib = (from, to) => msg(from, to, { kind: 'library', title: 'A question', body: 'Do you have it?' });
+const lib = (from, to, aud) => msg(from, to, { kind: 'library', title: 'A question', body: 'Do you have it?', audience: aud || '' });
+const annie = { 'people/p70': person('p70', 'Church Partner', { preferredName: 'Annie' }) };   // known as Annie: her name matches through the second half of namedAs
 const settings = more => Object.assign({ churchName: 'Probe', librarianIds: LIB }, more);
 const kids = more => settings(Object.assign({ childMinisterIds: ['p85'], secretaryIds: ['p86'], seniorPastorId: 'p78' }, more));
 const CASES = [
   { name: 'Di (4th on a four-attendee sign-in) replies to a Pastor, default Attendees settings', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p78'], { replyTo: 'om1' }) },
   { name: 'Di replies to a non-minister with "reply" ticked', email: 'four@example.com', settings: settings({ attendeeCan: ['names', 'write', 'reply'] }), doc: () => msg('p83', ['p70'], { replyTo: 'om2' }) },
   { name: 'Ann (4th on a four-person sign-in, the only Church Partner) replies to a non-minister, default settings', email: 'four8@example.com', settings: settings({}), doc: () => msg('p70', ['p74'], { replyTo: 'om3' }) },
+  { name: '…the same, named by her known-as name (Annie Reader)', email: 'four8@example.com', settings: settings({}), extra: annie, doc: () => msg('p70', ['p74'], { replyTo: 'om3', fromName: 'Annie Reader' }) },
+  { name: '…the same four on a number-and-PIN sign-in', email: PIN, pin: true, settings: settings({}), doc: () => msg('p70', ['p74'], { replyTo: 'om3' }) },
+  { name: '…the PIN sign-in and the known-as name together', email: PIN, pin: true, settings: settings({}), extra: annie, doc: () => msg('p70', ['p74'], { replyTo: 'om3', fromName: 'Annie Reader' }) },
   { name: 'Di (an attendee librarian) answers a message to the librarians', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p74'], { replyTo: 'lm1' }), needs: 'library' },
   { name: 'Ada (four-attendee sign-in) writes to the librarians', email: 'four@example.com', settings: settings({}), doc: () => lib('p80', ['p77', 'p84']), needs: 'library' },
   { name: 'An attendee writes to the librarians', email: 'att@example.com', settings: settings({}), doc: () => lib('p74', LIB), needs: 'library' },
-  { name: 'A child (own sign-in): the librarians and the children\'s minister', email: 'kid@example.com', settings: kids({}), doc: () => lib('p72', LIB.concat(['p85'])), needs: 'childMinisterIds' },
-  { name: 'A child (own sign-in), no children\'s ministers or secretary: the Rector', email: 'kid@example.com', settings: kids({ childMinisterIds: [], secretaryIds: [] }), doc: () => lib('p72', LIB.concat(['p78'])), needs: 'childMinisterIds' },
-  { name: 'A 17-year-old by birth date on the four-person family sign-in (minister and secretary left out): the Rector', email: 'fam4@example.com', settings: kids({}), doc: () => lib('p88', LIB.concat(['p78'])), needs: 'childMinisterIds' },
+  { name: 'A child (own sign-in): the librarians and the children\'s minister', email: 'kid@example.com', settings: kids({}), doc: () => lib('p72', LIB.concat(['p85']), 'children'), needs: 'childMinisterIds' },
+  { name: 'A child (own sign-in), no children\'s ministers or secretary: the Rector', email: 'kid@example.com', settings: kids({ childMinisterIds: [], secretaryIds: [] }), doc: () => lib('p72', LIB.concat(['p78']), 'rector'), needs: 'childMinisterIds' },
+  { name: 'A 17-year-old by birth date (in details/) on the four-person family sign-in (minister and secretary left out): the Rector', email: 'fam4@example.com', settings: kids({}), doc: () => lib('p88', LIB.concat(['p78']), 'rector'), needs: 'childMinisterIds' },
   { name: 'The parent on that sign-in (an adult): exactly the librarians', email: 'fam4@example.com', settings: kids({}), doc: () => lib('p87', LIB), needs: 'childMinisterIds' }
 ];
 
@@ -60,8 +71,8 @@ let n = 0;
 async function attempt(text, padN, kase) {
   const env = await initializeTestEnvironment({ projectId: 'demo-probe-' + (n++), firestore: { rules: padN < 0 ? text : padded(text, padN) } });
   try {
-    await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore(); for (const p of Object.keys(base)) await d.doc(p).set(base[p]); if (kase) await d.doc('settings/church').set(kase.settings); });
-    const db = env.authenticatedContext('uid-' + (kase ? kase.email : 'x'), { email: kase ? kase.email : 'att@example.com', email_verified: true }).firestore();
+    await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore(); for (const p of Object.keys(base)) await d.doc(p).set(base[p]); if (kase) { await d.doc('settings/church').set(kase.settings); for (const p of Object.keys(kase.extra || {})) await d.doc(p).set(kase.extra[p]); } });
+    const db = env.authenticatedContext('uid-' + (kase ? kase.email : 'x'), { email: kase ? kase.email : 'att@example.com', email_verified: !(kase && kase.pin) }).firestore();
     try { await (kase ? db.doc('messages/probe').set(kase.doc()) : db.doc('probe/x').set({ a: 1 })); return { ok: true }; }
     catch (e) { return { ok: false, why: String(e.message || e).replace(/\s+/g, ' ').replace(/.*(maximum of 1000 expressions|false for 'create').*/, '$1').slice(0, 200) }; }
   } finally { await env.cleanup(); }

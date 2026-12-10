@@ -30,6 +30,8 @@ const base = {
   'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Attender', { birthDate: '1980-01-01' }), 'people/p88': person('p88', 'Attender', { birthDate: '2012-05-01' }),
   'roles/att@example.com': { role: 'member', personId: 'p74' }, 'roles/four@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p83'] },
   'roles/kid@example.com': { role: 'member', personId: 'p72' },
+  'roles/four8@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p70'] },   // only the fourth a Church Partner: not an attendee sign-in
+  'messages/om3': { kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you', fromId: 'p74', fromName: NAMES.p74, to: ['p70'], deliveredBy: ['p74'], readBy: ['p74'] },
   // a family on one sign-in: the parent, the children's minister, the church secretary and a 17-year-old marked as an adult
   'roles/fam4@example.com': { role: 'member', personId: 'p87', also: ['p85', 'p86', 'p88'] },
   'messages/om1': { kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you', fromId: 'p78', fromName: NAMES.p78, to: ['p83'], deliveredBy: ['p78'], readBy: ['p78'] },
@@ -44,6 +46,7 @@ const kids = more => settings(Object.assign({ childMinisterIds: ['p85'], secreta
 const CASES = [
   { name: 'Di (4th on a four-attendee sign-in) replies to a Pastor, default Attendees settings', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p78'], { replyTo: 'om1' }) },
   { name: 'Di replies to a non-minister with "reply" ticked', email: 'four@example.com', settings: settings({ attendeeCan: ['names', 'write', 'reply'] }), doc: () => msg('p83', ['p70'], { replyTo: 'om2' }) },
+  { name: 'Ann (4th on a four-person sign-in, the only Church Partner) replies to a non-minister, default settings', email: 'four8@example.com', settings: settings({}), doc: () => msg('p70', ['p74'], { replyTo: 'om3' }) },
   { name: 'Di (an attendee librarian) answers a message to the librarians', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p74'], { replyTo: 'lm1' }), needs: 'library' },
   { name: 'Ada (four-attendee sign-in) writes to the librarians', email: 'four@example.com', settings: settings({}), doc: () => lib('p80', ['p77', 'p84']), needs: 'library' },
   { name: 'An attendee writes to the librarians', email: 'att@example.com', settings: settings({}), doc: () => lib('p74', LIB), needs: 'library' },

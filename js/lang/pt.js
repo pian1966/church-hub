@@ -1543,7 +1543,7 @@ I18n.add('pt', {
     "(couldn’t place “{name}” together this time)": "(não foi possível pôr “{name}” juntos desta vez)",
     "their “must serve together” group can’t all serve": "o seu grupo “têm de servir juntos” não pode servir completo",
     "Fair scheduling: last served {n} week(s) before": "Escala justa: serviu pela última vez há {n} semana(s)",
-    "Fair scheduling: hasn’t served yet": "Vez justa: ainda não serviu",
+    "Fair scheduling: hasn’t served yet": "Escala justa: ainda não serviu",
     "{name} is away ({why}) but rostered for {position}.": "{name} está ausente ({why}) mas está na escala para {position}.",
     "{group}: {names} are both serving, but should be kept apart.": "{group}: {names} servem os dois, mas devem ficar separados.",
     "{group}: only {names} rostered – they asked to serve together.": "{group}: só {names} na escala – pediram para servir juntos.",

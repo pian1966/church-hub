@@ -37,7 +37,11 @@ Also asked: Why can't I write a message? Can I message the minister?
   **Message the librarians** button). It reaches every librarian; you aren't shown who they are.
 
 For people who aren't Church Partners yet (attendees), the church decides under **Settings → Attendees** whether they may
-write at all – except to the librarians, which everyone may. Applying to become a Church Partner always reaches the Office.
+write to the Office, the ministers and their Midweek Group leaders, and whether they may reply to any message. Whatever is
+ticked there, attendees can always:
+- write to the **Librarians**;
+- tell the roster team when they can't make a turn they are on (**Can't make it**);
+- apply to become a Church Partner – the application reaches the Office.
 
 ## What do the ticks mean?
 For: Everyone

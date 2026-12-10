@@ -301,9 +301,10 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - Who may send: anyone signed in to the Office; Administrators and Pastors to any group or to people they tick; carers to their own care group; group leaders
   to their own group; anyone on a leadership group (e.g. the Council) to that group. Anyone may reply privately to the
   sender of a message they received, or write to a minister or the leader of a Midweek Group they are in – a reply holds
-  nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) only as far as
-  Settings → Attendees allows; by default they write to the Office, the ministers and their Midweek Group leaders, and
-  reply only to a minister.
+  nothing new beyond the text and which message it answers. Attendees (Basic access, not Church Partners) write to the
+  Office, the ministers and their Midweek Group leaders, and reply, only as far as Settings → Attendees allows (by default
+  they write to those three and reply only to a minister). Whatever it says, they can always write to the librarians (below),
+  tell the roster team when they can't make a turn they are on, and apply to become a Church Partner.
 - Messages to the librarians (kind `library`, 0.146.0): anyone signed in, attendees too whatever Settings → Attendees says, may
   write to the librarians from the Library page or Messages. It goes to exactly the people in `settings.librarianIds` other than
   the sender (read when it is sent; the rules refuse any other list), so nobody keeps a list by hand. Purpose: questions about

@@ -256,7 +256,7 @@ var Store = (function () {
   function backfillAssignmentState() {
     if (blocked()) return refuse('view only');
     if (!isAdmin()) return refuse('Only an Administrator can prepare the rosters.');
-    if (!RosterCore.prepareSize(all('assignments')).fits) return refuse('There are too many turns to prepare in one day on the free plan.');
+    if (!RosterCore.prepareSize(all('assignments')).fits) return refuse('There are too many scheduled positions to prepare in one day on the free plan.');
     var done = function (n) { audit('Prepared the existing rosters for drafts: ' + n + ' turns', 'assignments'); save(); changed(); return { count: n }; };
     if (LIVE) return Live.backfillTurns().then(done);
     var todo = all('assignments').filter(function (a) { return !a.state; });

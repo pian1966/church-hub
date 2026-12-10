@@ -99,3 +99,34 @@ Not in the task's list, but its keys are the English text, so they had to change
 ## Other places touched (words only)
 
 `docs/help/me.md`, `serve.md`, `rosters.md`, `messages.md`, `settings.md`, `getting-started.md`, `README.md`; `docs/ROSTERING-PLAN.md` (tap-budget lines, "my schedule"); `docs/architecture/handover/rostering-words.md`; `site/setup-kit.js` (one sentence); `tests/roster.test.js`, `tests/offline.test.js`, `tests/app/rostering.js`, `tests/app/roles.js` (words only). Help "Also asked:" lines keep the old "turn" phrasings beside the new ones, so people who still say "turn" find the answer.
+
+## To review (translations still use the old "turn" word)
+
+The English in these lines now says schedule, request, scheduled position or Fair scheduling, but each translation below still uses its old word for "turn" (or an old isiZulu/isiXhosa word), because a fresh translation was not done well enough to trust. The old translation is left in place. A fluent speaker, or a Sonnet pass, should translate each line afresh. Numbers are the rows in the table above.
+
+| Language | Rows still using the old word |
+|---|---|
+| am | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| de | 13, 14 |
+| es | 5, 8, 9, 10, 11, 39, 40, 41 |
+| fr | 5, 8, 9, 10, 11, 39, 40, 41 |
+| it | 5, 8, 9, 10, 11, 39, 40, 41 |
+| nl | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| nr | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| nso | 5, 8, 9, 10, 11, 13, 14, 41 |
+| pl | 9, 10, 13, 14 |
+| pt | 5, 8, 9, 10, 11, 13, 39, 40, 41 |
+| sn | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| ss | 5, 8, 9, 10, 13, 14, 39, 40, 41 |
+| sw | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| tn | 5, 8, 9, 10, 11, 13, 14, 41 |
+| ts | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| ve | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| yo | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
+| zh-Hans | 5, 49 |
+| zh-Hant | 5, 49 |
+
+- **zh-Hans / zh-Hant**: row 5 and row 49 use 轮值 / 輪值 (rotation). Row 48 is fine. **ja**: none flagged; 当番 (duty) was left as it is.
+- **en-US**: the key and the value both now carry the new English (it is English, so no translation is needed).
+- **de** Row 13 and 14 use "Wechsel" (change or rotation); the other German lines use Einsatz (a duty) and are fine.
+

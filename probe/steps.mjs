@@ -20,19 +20,18 @@ function padded(text, n) {
 }
 
 const NAMES = { p70: 'Ann Reader', p72: 'Kid Child', p74: 'Sam Visitor', p77: 'Lyn Librarian', p78: 'Pat Pastor', p80: 'Ada Four', p81: 'Bo Four', p82: 'Cy Four', p83: 'Di Four', p84: 'Zoe Second',
-  p85: 'Kim Kids', p86: 'Sue Secretary', p87: 'Rex Rector', p88: 'Tom Teen' };
+  p85: 'Kay Kidsmin', p86: 'Sue Secretary', p87: 'May Family', p88: 'Tom Teen' };
 const person = (pid, cat, more) => { const [f, l] = NAMES[pid].split(' '); return Object.assign({ firstName: f, lastName: l, familyRole: 'adult', category: cat || 'Church Partner', active: true }, more); };
 const LIB = ['p77', 'p84', 'p83'];
 const base = {
-  'people/p70': person('p70'), 'people/p72': person('p72', 'Attender', { familyRole: 'child' }), 'people/p74': person('p74', 'Attender'), 'people/p77': person('p77'),
+  'people/p70': person('p70'), 'people/p72': person('p72', 'Church Partner', { familyRole: 'child' }), 'people/p74': person('p74', 'Attender'), 'people/p77': person('p77'),
   'people/p78': person('p78', 'Staff', { appRole: 'pastor' }), 'people/p84': person('p84'),
   'people/p80': person('p80', 'Attender'), 'people/p81': person('p81', 'Attender'), 'people/p82': person('p82', 'Attender'), 'people/p83': person('p83', 'Attender'),
-  'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Staff', { appRole: 'pastor' }),
-  'people/p88': person('p88', 'Attender', { familyRole: 'child' }),
+  'people/p85': person('p85'), 'people/p86': person('p86', 'Staff'), 'people/p87': person('p87', 'Attender', { birthDate: '1980-01-01' }), 'people/p88': person('p88', 'Attender', { birthDate: '2012-05-01' }),
   'roles/att@example.com': { role: 'member', personId: 'p74' }, 'roles/four@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p83'] },
-  'roles/lib@example.com': { role: 'member', personId: 'p77' },
-  // four children (attenders) on one sign-in, the fourth of them a children's minister in some cases: the most look-ups for a child
-  'roles/kids4@example.com': { role: 'member', personId: 'p72', also: ['p88', 'p82', 'p85'] },
+  'roles/kid@example.com': { role: 'member', personId: 'p72' },
+  // a family on one sign-in: the parent, the children's minister, the church secretary and a 17-year-old marked as an adult
+  'roles/fam4@example.com': { role: 'member', personId: 'p87', also: ['p85', 'p86', 'p88'] },
   'messages/om1': { kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you', fromId: 'p78', fromName: NAMES.p78, to: ['p83'], deliveredBy: ['p78'], readBy: ['p78'] },
   'messages/om2': { kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you', fromId: 'p70', fromName: NAMES.p70, to: ['p83'], deliveredBy: ['p70'], readBy: ['p70'] },
   'messages/lm1': { kind: 'library', groupId: '', audience: '', title: 'A question', body: 'Do you have it?', fromId: 'p74', fromName: NAMES.p74, to: LIB, deliveredBy: ['p74'], readBy: ['p74'] }
@@ -41,29 +40,27 @@ const msg = (from, to, more) => Object.assign({ kind: 'direct', groupId: '', aud
   deliveredBy: [from], readBy: [from], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }, more);
 const lib = (from, to) => msg(from, to, { kind: 'library', title: 'A question', body: 'Do you have it?' });
 const settings = more => Object.assign({ churchName: 'Probe', librarianIds: LIB }, more);
+const kids = more => settings(Object.assign({ childMinisterIds: ['p85'], secretaryIds: ['p86'], seniorPastorId: 'p78' }, more));
 const CASES = [
   { name: 'Di (4th on a four-attendee sign-in) replies to a Pastor, default Attendees settings', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p78'], { replyTo: 'om1' }) },
   { name: 'Di replies to a non-minister with "reply" ticked', email: 'four@example.com', settings: settings({ attendeeCan: ['names', 'write', 'reply'] }), doc: () => msg('p83', ['p70'], { replyTo: 'om2' }) },
   { name: 'Di (an attendee librarian) answers a message to the librarians', email: 'four@example.com', settings: settings({}), doc: () => msg('p83', ['p74'], { replyTo: 'lm1' }), needs: 'library' },
   { name: 'Ada (four-attendee sign-in) writes to the librarians', email: 'four@example.com', settings: settings({}), doc: () => lib('p80', ['p77', 'p84']), needs: 'library' },
   { name: 'An attendee writes to the librarians', email: 'att@example.com', settings: settings({}), doc: () => lib('p74', LIB), needs: 'library' },
-  // Under-18s (needs childMinisterIds in the rules): the librarians and the first group that is not empty
-  { name: 'A child on a four-child sign-in: librarians + children\'s ministers', email: 'kids4@example.com', settings: settings({ childMinisterIds: ['p70', 'p78'], secretaryIds: ['p86'], seniorPastorId: 'p87' }),
-    doc: () => lib('p72', LIB.concat(['p70', 'p78'])), needs: 'childMinisterIds' },
-  { name: 'A child on a four-child sign-in: the children\'s minister is on the sign-in, so the secretary', email: 'kids4@example.com', settings: settings({ childMinisterIds: ['p85'], secretaryIds: ['p86'], seniorPastorId: 'p87' }),
-    doc: () => lib('p72', LIB.concat(['p86'])), needs: 'childMinisterIds' },
-  { name: 'A child on a four-child sign-in: no ministers, no secretary, so the rector', email: 'kids4@example.com', settings: settings({ childMinisterIds: [], secretaryIds: [], seniorPastorId: 'p87' }),
-    doc: () => lib('p72', LIB.concat(['p87'])), needs: 'childMinisterIds' }
+  { name: 'A child (own sign-in): the librarians and the children\'s minister', email: 'kid@example.com', settings: kids({}), doc: () => lib('p72', LIB.concat(['p85'])), needs: 'childMinisterIds' },
+  { name: 'A child (own sign-in), no children\'s ministers or secretary: the Rector', email: 'kid@example.com', settings: kids({ childMinisterIds: [], secretaryIds: [] }), doc: () => lib('p72', LIB.concat(['p78'])), needs: 'childMinisterIds' },
+  { name: 'A 17-year-old by birth date on the four-person family sign-in (minister and secretary left out): the Rector', email: 'fam4@example.com', settings: kids({}), doc: () => lib('p88', LIB.concat(['p78'])), needs: 'childMinisterIds' },
+  { name: 'The parent on that sign-in (an adult): exactly the librarians', email: 'fam4@example.com', settings: kids({}), doc: () => lib('p87', LIB), needs: 'childMinisterIds' }
 ];
 
 let n = 0;
 async function attempt(text, padN, kase) {
-  const env = await initializeTestEnvironment({ projectId: 'demo-probe-' + (n++), firestore: { rules: padded(text, padN) } });
+  const env = await initializeTestEnvironment({ projectId: 'demo-probe-' + (n++), firestore: { rules: padN < 0 ? text : padded(text, padN) } });
   try {
     await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore(); for (const p of Object.keys(base)) await d.doc(p).set(base[p]); if (kase) await d.doc('settings/church').set(kase.settings); });
     const db = env.authenticatedContext('uid-' + (kase ? kase.email : 'x'), { email: kase ? kase.email : 'att@example.com', email_verified: true }).firestore();
     try { await (kase ? db.doc('messages/probe').set(kase.doc()) : db.doc('probe/x').set({ a: 1 })); return { ok: true }; }
-    catch (e) { return { ok: false, why: String(e.message || e).split('\n')[0].slice(0, 300) }; }
+    catch (e) { return { ok: false, why: String(e.message || e).replace(/\s+/g, ' ').replace(/.*(maximum of 1000 expressions|false for 'create').*/, '$1').slice(0, 200) }; }
   } finally { await env.cleanup(); }
 }
 // The largest padding (0..hi) at which the write still passes; -1 if it doesn't pass even with none
@@ -82,8 +79,9 @@ for (const f of files) {
   console.log('\n== ' + f.label + ' ==\ncalibration: padding alone passes up to ' + cal.max + ' units (about ' + per.toFixed(2) + ' steps a unit); refused after with: ' + cal.why);
   for (const k of CASES) {
     if (k.needs && f.text.indexOf(k.needs) < 0) { console.log('- ' + k.name + ': not in these rules'); continue; }
+    const raw = await attempt(f.text, -1, k);
     const r = await largest(f.text, k, cal.max);
-    console.log('- ' + k.name + ': ' + (r.max < 0 ? 'REFUSED with no padding: ' + r.why : 'about ' + Math.round(1000 - (r.max + 1) * per) + ' of 1,000 steps (room for ' + r.max + ' units; then: ' + r.why + ')'));
+    console.log('- ' + k.name + ' [as written: ' + (raw.ok ? 'allowed' : 'REFUSED, ' + raw.why) + ']: ' + (r.max < 0 ? 'REFUSED with no padding: ' + r.why : 'about ' + Math.round(1000 - (r.max + 1) * per) + ' of 1,000 steps (room for ' + r.max + ' units; then: ' + r.why + ')'));
   }
 }
 process.exit(0);

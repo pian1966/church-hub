@@ -486,6 +486,71 @@ export default async function (x) {
     await can(four.doc('messages/lr2').set(re));
   });
 
+  // The Architect's read of 10 Dec 2026 (claude/message-librarians-final-read-fable.md, finding 3): the gaps closed
+  await t('messages to the librarians: an Administrator and a Pastor reach only the librarians with it – never anyone else (it is decided before what they may otherwise send)', async () => {
+    await seed({ 'settings/church': libChurch });
+    const linda = (to, more) => note('p01', to, Object.assign({ fromName: 'Linda Admin' }, more));   // the emulator's wrapper puts p01's own name on it
+    await cannot(admin.doc('messages/la1').set(linda(['p71'])));
+    await cannot(admin.doc('messages/la2').set(linda(LIB.concat(['p71']))));
+    await cannot(pastor.doc('messages/la3').set(note('p78', ['p71'])));
+    await cannot(pastor.doc('messages/la4').set(note('p78', LIB.concat(['p70']))));
+    await cannot(pastorPeople.doc('messages/la5').set(note('p79', ['p77'])));                                        // one librarian left out
+    await can(admin.doc('messages/la6').set(linda(LIB)));
+    await can(pastor.doc('messages/la7').set(note('p78', LIB)));
+  });
+
+  await t('messages to the librarians: a librarian named twice is refused (the list is never longer than the librarians)', async () => {
+    await cannot(att.doc('messages/ld1').set(note('p74', ['p77', 'p77', 'p84', 'p83'])));
+    await cannot(att.doc('messages/ld2').set(note('p74', LIB.concat(LIB))));
+  });
+
+  await t('messages to the librarians: no librarians at all, or the only librarian on the sender’s own sign-in – refused', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: [] }) });
+    await cannot(att.doc('messages/le1').set(note('p74', [])));
+    await cannot(att.doc('messages/le2').set(note('p74', ['p77'])));
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p83'] }) });
+    await cannot(four.doc('messages/le3').set(note('p80', [])));
+    await cannot(four.doc('messages/le4').set(note('p80', ['p83'])));
+    await can(att.doc('messages/le5').set(note('p74', ['p83'])));                                                     // anyone else still can
+    await seed({ 'settings/church': libChurch });
+  });
+
+  await t('messages to the librarians: someone taken off the list keeps, and may answer, what they received – and gets nothing new', async () => {
+    await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p77', 'p83'] }) });   // Zoe (p84) is no longer a librarian
+    await can(att.doc('messages/lo1').set(note('p74', ['p77', 'p83'])));
+    await cannot(zoe.doc('messages/lo1').get());                                                                      // the new one: not hers
+    await can(zoe.doc('messages/lm1').get());                                                                         // the one she received before: still hers
+    await can(zoe.doc('messages/lo2').set({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'It is back on the shelf', fromId: 'p84', fromName: NAMES.p84,
+      to: ['p74'], replyTo: 'lm1', deliveredBy: ['p84'], readBy: ['p84'], createdAt: '2026-12-10T10:00:00.000Z', updatedAt: '2026-12-10T10:00:00.000Z' }));
+    await seed({ 'settings/church': libChurch });
+  });
+
+  await t('messages to the librarians: Administrators and Pastors who are not librarians read it, but cannot mark it delivered or read', async () => {
+    await can(admin.doc('messages/lm1').get()); await can(pastor.doc('messages/lm1').get());
+    await cannot(admin.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p01'] }));
+    await cannot(pastor.doc('messages/lm1').update({ readBy: ['p74', 'p77', 'p78'] }));
+    await cannot(pastor.doc('messages/lm1').update({ deliveredBy: ['p74', 'p77', 'p78'] }));
+  });
+
+  // Finding 1: an ordinary reply from the fourth person on a four-attendee sign-in must stay inside Firestore's 1,000 steps now that
+  // the library reply is looked at first. The longest path: the default Attendees settings (write, no reply), so a reply is allowed
+  // only to a minister, who is looked up.
+  await t('messages: Di (the fourth attendee on a shared sign-in) replies to ordinary messages – to a Pastor by default, to anyone with “reply” ticked', async () => {
+    const msg = (from, to) => ({ kind: 'people', groupId: '', audience: '', title: 'Sunday', body: 'See you on Sunday', fromId: from, fromName: NAMES[from], to,
+      deliveredBy: [from], readBy: [from], createdAt: '2026-12-10T07:00:00.000Z', updatedAt: '2026-12-10T07:00:00.000Z' });
+    const re = (to, rt, id) => four.doc('messages/' + id).set({ kind: 'direct', groupId: '', audience: NAMES[to], title: 'Re: Sunday', body: 'Thank you', fromId: 'p83', fromName: NAMES.p83,
+      to: [to], replyTo: rt, deliveredBy: ['p83'], readBy: ['p83'], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' });
+    const noAtt = Object.assign({}, libChurch); delete noAtt.attendeeCan;   // the default: write, no reply
+    await seed({ 'settings/church': noAtt, 'people/p78': person('p78', 'Staff', { appRole: 'pastor' }),
+      'messages/om1': msg('p78', ['p83']), 'messages/om2': msg('p70', ['p83']) });   // seeded as they would arrive (p70 is not a minister)
+    await can(re('p78', 'om1', 'or1'));                                                                               // to a Pastor's message: the longest path
+    await cannot(re('p70', 'om2', 'or2'));                                                                            // to a non-minister: only with "reply"
+    await seed({ 'settings/church': Object.assign({}, libChurch, { attendeeCan: ['names', 'write', 'reply'] }) });
+    await can(re('p70', 'om2', 'or3'));                                                                              // with "reply" ticked
+    await can(re('p78', 'om1', 'or4'));
+    await seed({ 'settings/church': church, 'people/p78': person('p78', 'Staff') });
+  });
+
   await t('messages to the librarians: the list follows the settings at once – someone taken off is no longer reached, someone added is', async () => {
     await seed({ 'settings/church': Object.assign({}, libChurch, { librarianIds: ['p77', 'p71'] }) });
     await cannot(att.doc('messages/lc1').set(note('p74', LIB)));

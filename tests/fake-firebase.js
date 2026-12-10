@@ -284,6 +284,12 @@
     return n === squash(str(p.firstName) + str(p.lastName)) || n === squash(str(p.preferredName) + str(p.lastName));
   }
   function minister(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'pastor'; }
+  /** Under 18 (firestore.rules minor; js/access.js under18): a child in the household, or a birth date after today's date 18 years ago (UTC). */
+  function minorRec(p) {
+    if (p.familyRole === 'child') return true;
+    var b = typeof p.birthDate === 'string' ? p.birthDate : '', t = new Date(nowMs()).toISOString();
+    return /^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(b) && b.slice(0, 10) > String(Number(t.slice(0, 4)) - 18) + t.slice(4, 10);
+  }
   function mayDirect(c, a) {
     if (a.kind !== 'direct' || a.to.length !== 1 || isMe(c, a.to[0])) return false;
     if (a.replyTo) {
@@ -985,10 +991,16 @@
           if (a.about === 'remind') return a.to.length === 1 && isMe(c, a.to[0]) && !!docs['events/' + a.aboutId];
           return a.about === 'event' && organises(c);
         }
-        if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in; nothing rides on it (firestore.rules libNote)
-          var lib = ((docs['settings/church'] || {}).librarianIds || []).filter(function (x) { return !isMe(c, x); });
-          return ['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
-            && a.to.every(function (x) { return lib.indexOf(x) >= 0; }) && lib.every(function (x) { return a.to.indexOf(x) >= 0; });
+        if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in, nobody twice; nothing rides on it (firestore.rules libNote)
+          var lst = docs['settings/church'] || {}, notMine = function (x) { return !isMe(c, x); }, lib = (lst.librarianIds || []).filter(notMine), want = lib;
+          if (minorRec(docs['people/' + a.fromId] || {})) {   // under 18: and the first group with anyone in it once the sign-in is left out
+            var grp = [lst.childMinisterIds || [], lst.secretaryIds || [], lst.seniorPastorId ? [lst.seniorPastorId] : []].map(function (g) { return g.filter(notMine); }).filter(function (g) { return g.length; })[0];
+            if (!grp) return false;
+            want = lib.concat(grp);
+          }
+          var distinct = want.filter(function (x, i) { return want.indexOf(x) === i; });
+          return lib.length > 0 && ['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
+            && a.to.every(function (x) { return want.indexOf(x) >= 0; }) && want.every(function (x) { return a.to.indexOf(x) >= 0; }) && a.to.length === distinct.length;
         }
         if (a.about === 'petty') return pettyNote(c, id, a);   // Petty cash: one person, its id made from what it is about (firestore.rules pettyNote)
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)

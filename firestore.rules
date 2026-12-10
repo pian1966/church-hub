@@ -916,26 +916,34 @@ service cloud.firestore {
       function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
       function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
       function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
-      // The message being answered came to this sign-in, from the person the reply goes to
-      function repliesTo(rt, to0) { return exists(msgRef(rt)) && get(msgRef(rt)).data.get('fromId', '') == to0 && meIn(get(msgRef(rt)).data.get('to', [])); }
+      // The message being answered (replyTo), read once for both the librarians' reply and an ordinary one ({} when there is none)
+      function answered(rt) { return rt != '' && exists(msgRef(rt)) ? get(msgRef(rt)).data : {}; }
       // A leader of a Midweek Group (life group) this sign-in is in
       function lifeLeader(gid, pid) {
         let g = careOf(gid);
         return g.get('type', '') == 'life' && pid in g.get('leaderIds', []) && meIn(g.get('memberIds', []));
       }
-      // What attendees may do is read once per check (Firestore allows only so many steps)
-      function directOk(m, to0) {
+      // What attendees may do is read once per check (Firestore allows only so many steps). got: a reply to a message that came to
+      // this sign-in from the person it goes to. mine: this sign-in's ids ('' taken out), as okMessage has them.
+      function directOk(m, to0, rt, got, mine) {
         let att = attendee();
         let on = att ? churchSettings().get('attendeeCan', ['names', 'write']) : ['write', 'reply'];
-        let rt = m.get('replyTo', '');
         let gid = m.get('groupId', '');
-        return !isMe(to0) && (rt != ''
-          ? repliesTo(rt, to0) && ('reply' in on || ('write' in on && minister(to0)))
+        return !(to0 in mine) && (rt != ''
+          ? got && ('reply' in on || ('write' in on && minister(to0)))
           : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
       }
-      // A librarian answers a message to the librarians (kind library) that reached them - before working out what attendees may do
-      function libReply(m, rt) { return rt != '' && exists(msgRef(rt)) && get(msgRef(rt)).data.get('kind', '') == 'library' && repliesTo(rt, m.to[0]); }   // never to oneself: a sender's sign-in is never on its to
-      function mayDirect(m) { return m.kind == 'direct' && m.to.size() == 1 && (libReply(m, m.get('replyTo', '')) || directOk(m, m.to[0])); }
+      // A reply checks the answered message once, with the ids okMessage already has (not meIn, which reads the sign-in again and
+      // again: an ordinary reply from the fourth person on a shared sign-in went over Firestore's 1000 steps, also on main).
+      // A librarian answers a message to the librarians (kind library) that reached them - decided before what attendees may do
+      // (never to oneself: a sender's sign-in is never on its to).
+      function mayDirect(m, mine) {
+        let rt = m.get('replyTo', '');
+        let ids = mine.removeAll(['']);
+        let o = answered(rt);
+        let got = rt != '' && m.to.size() == 1 && o.get('fromId', '') == m.to[0] && o.get('to', []).hasAny(ids);
+        return m.kind == 'direct' && m.to.size() == 1 && ((got && o.get('kind', '') == 'library') || directOk(m, m.to[0], rt, got, ids));
+      }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
       function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
@@ -1040,10 +1048,10 @@ service cloud.firestore {
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
           : (k in ['soon', 'answer', 'unanswered'] ? selfNote(m, k, mid) : leaderNote(m, k, mid))))))));
       }
-      function mayWriteTo(m) {
+      function mayWriteTo(m, mine) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
           || manager()
-          || mayDirect(m)
+          || mayDirect(m, mine)
           || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
           || (m.kind == 'group' && meIn(get(msgGroupRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(msgGroupRef(m.groupId)).data.get('memberIds', []).concat(get(msgGroupRef(m.groupId)).data.get('leaderIds', []))))
           || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
@@ -1065,21 +1073,39 @@ service cloud.firestore {
           && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
             || (m.about == 'event' && organises()));
       }
+      // Under 18 (js/access.js under18; decided 10 Dec 2026): marked as a child in their household, or a birth date (YYYY-MM-DD)
+      // after today's date 18 years ago, by the database's clock (UTC; the app uses the same date).
+      function minor(p) {
+        let b = p.get('birthDate', '');
+        return p.get('familyRole', '') == 'child' || (b is string && b.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}.*')
+          && b[0:10] > string(request.time.year() - 18) + (request.time.month() < 10 ? '-0' : '-') + string(request.time.month()) + (request.time.day() < 10 ? '-0' : '-') + string(request.time.day()));
+      }
       // To the librarians (kind library; js/messages.js): from anyone signed in, to exactly the librarians in the settings
-      // (librarianIds) other than the sender's sign-in, read as it is sent - nobody else can be reached this way. Nothing rides on it.
+      // (librarianIds) other than the sender's sign-in, read as it is sent - nobody else can be reached this way, and nobody twice.
+      // From someone under 18: the librarians and the first of these, once the sender's sign-in is left out, that has anyone in it -
+      // the children's ministers (childMinisterIds), the church secretary (secretaryIds), the Rector (seniorPastorId); none of them:
+      // refused (decided 10 Dec 2026). Chosen in Settings, never guessed from roles or rosterExtra. Nothing rides on it.
       function libNote(m, mine) {
-        let lib = churchSettings().get('librarianIds', []).removeAll(mine);
-        return m.to.hasOnly(lib) && m.to.hasAll(lib) && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'])
-          && m.get('groupId', '') == '';
+        let st = churchSettings();
+        let lib = st.get('librarianIds', []).removeAll(mine);
+        let g1 = st.get('childMinisterIds', []).removeAll(mine);
+        let g2 = st.get('secretaryIds', []).removeAll(mine);
+        let kid = minor(get(personRef(m.fromId)).data);
+        let want = kid ? lib.concat(g1.size() > 0 ? g1 : (g2.size() > 0 ? g2 : [st.get('seniorPastorId', '')].removeAll(mine.concat([''])))) : lib;
+        return lib.size() > 0 && (!kid || want.size() > lib.size())
+          && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size()
+          && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
       }
       // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
       // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
+      // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
+      // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.
       function maySendTo(m, id, about, mine) {
-        return m.kind == 'library' ? libNote(m, mine)
-          : (m.kind == 'roster' ? mayRosterNote(m, id)
+        return m.kind == 'roster' ? mayRosterNote(m, id)
+          : (m.kind == 'library' ? libNote(m, mine)
           : (m.kind == 'event' ? eventNote(m)
           : (about == 'petty' ? pettyNote(m, id)
-          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m))))));
+          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine))))));
       }
       // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
       // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)

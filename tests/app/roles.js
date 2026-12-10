@@ -319,7 +319,7 @@ module.exports = async function (ctx) {
   const mains = await s.page.$$eval('main .btn.primary', b => b.map(x => x.textContent.trim()));
   check(!!(await s.page.$('.answer-card')) && mains.join() === 'Yes' && !!(await s.page.$('.vol-chip')), 'Me: one card to answer a turn, one main button, and the Volunteer chip (' + mains.join(', ') + ')');
   const first = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
-  await tap1('.answer-card .btn.primary'); budget(1, 'accept a turn');
+  await tap1('.answer-card .btn.primary'); budget(1, 'accept a request');
   docs = await s.docsNow(); check(docs['assignments/' + first].status === 'accepted', '…and it is accepted');
   // Answer what is left of the first month, so the next month (two or more turns) is on the card
   while (await s.page.$('.answer-card') && !(await s.page.$('.answer-card [data-act="me:yesall"]'))) { await s.page.click('.answer-card .btn.primary'); await s.settle(); }

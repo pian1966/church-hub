@@ -359,7 +359,7 @@ var Access = (function () {
       if (on.indexOf('reply') >= 0) can.push(line(TX('Reply to any message sent to them')));
       // Whatever Settings → Attendees says (js/messages.js kind library; roster "can't make it" notes, firestore.rules mayRosterNote)
       if (mods.library === true && (st.librarianIds || []).length) can.push(line(TX('Write to the librarians')));
-      if (mods.rosters !== false) can.push(line(TX('Tell the roster team when they can’t make a turn they are on')));
+      if (mods.rosters !== false) can.push(line(TX('Tell the roster team when they can’t make a service they are scheduled for')));
       if (mods.events === true) can.push(line(TX('Sign up for events, with reminders 3 days and 1 day before')));
       if (!can.length) can.push(line(TX('Only read the messages the church sends them')));
     }

@@ -2,8 +2,8 @@
 
 **Me** is everyone's own page: **My details**, **Consent**, **Days away** and **Serving**. On a phone it is the first tab
 for members. Your own details come first on the page and your groups (your Care Group, then your Midweek Groups) come last.
-A turn waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
-your turns, each position you serve in with its services (8am, 10am, 5pm), your days away and who you serve with. To find
+A request waiting for your answer is at the top of **Me**. **Serving** is the one place for everything about your own serving:
+your schedule, each position you serve in with its services (8am, 10am, 5pm), your days away and who you serve with. To find
 somewhere new to help, open **Serve** (see [serve.md](serve.md)).
 
 ## How do I change my phone number, email or address?
@@ -37,40 +37,40 @@ Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unav
 
 Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
 (**Only the church office sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
-dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **Can't make it** for that turn.
+dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **Can't make it** for that scheduled position.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
 
 ## Where do I see when I'm serving?
 For: Everyone
-Also asked: When am I on duty? My roster. What's my next turn? Accept a turn. Reply to the roster. Yes to the whole month.
+Also asked: When am I on duty? My roster. What's my next turn? What's my schedule? Accept a request. Accept a turn. Reply to the roster. Yes to the whole month.
 
-Open **Me**. If a turn is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
-If more turns are waiting in the same month, **Yes to all in** that month answers them together. Below it, **Coming up** shows
-your next turns; **All my serving** (or **Me → Serving**) shows them all, with **Where I serve**. You also get a message in
-**Messages** when you're put on the roster. If you are learning a role, your turn says who you are learning with.
+Open **Me**. If a request is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
+If more requests are waiting in the same month, **Yes to all in** that month answers them together. Below it, **Coming up** shows
+your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **Where I serve**. You also get a message in
+**Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
 
-## I can't make a turn I accepted. What do I do?
+## I can't make a scheduled position I accepted. What do I do?
 For: Everyone
-Also asked: Swap my turn. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
+Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
-Tap **I can't make it** on the turn (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
-and add the day: Church & Trellis lists the turn with **Can't make it**. What happens next depends on your team's setting, **When someone can't make it**.
+Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
+and add the day: Church & Trellis lists the scheduled position with **Can't make it**. What happens next depends on your team's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People on
 your team who are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
 team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your team leader and the church office are
-told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the turn is theirs and
+told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
 you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, on your
 team and free that day, are offered.
 
-**What you see under your turn while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the turn is yours again and nobody else is asked. Only you and the roster team can do this.
+**What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the roster team can do this.
 
 ## Someone asked me to take their place. How do I answer?
 For: Everyone
-Also asked: Cover for someone. Swap a turn. Can you take my place? Yes, I'll do it. Can you take their place?
+Also asked: Cover for someone. Swap a turn. Swap a scheduled position. Can you take my place? Yes, I'll do it. Can you take their place?
 
 You get a message, **Can you take my place?** (or, when your team asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
-**Yes, I'll do it** – the turn becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and
+**Yes, I'll do it** – the scheduled position becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and
 they can ask someone else. The roster team is told when you say yes.
 
 ## The roster team asked "Are you away soon?" What do I do?
@@ -85,7 +85,7 @@ away soon?**, and a card on **Me → Serving**, **Planning the roster for {dates
 For: Everyone
 Also asked: Who is on with me? Who's serving with you. Who else is on Sunday? My crew.
 
-Yes. On **Me → Serving**, under each of your turns, **Who's serving with you** lists the others serving at that service,
+Yes. On **Me → Serving**, under each of your scheduled positions, **Who's serving with you** lists the others serving at that service,
 with their short names and jobs – your own team first. It shows names and jobs only, like the printed roster, never contact
 details, and only people serving at that service can see it. If your church has switched it off, you won't see it (the
 Administrator can change this under **Settings → Church Services**).

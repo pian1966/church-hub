@@ -1,21 +1,21 @@
 # Rosters
 
-Everyone can reply to their roster turns (also on the Me page – see [me.md](me.md)). Roster coordinators and
+Everyone can reply to their requests (also on the Me page – see [me.md](me.md)). Roster coordinators and
 Administrators plan the rosters. Rosters never put people in at random: families and friends who asked to serve together
-are kept together, people who are away are skipped, turns are shared fairly, and every suggestion says why.
+are kept together, people who are away are skipped, scheduling is shared fairly, and every suggestion says why.
 
-## How do I accept or decline a roster turn?
+## How do I accept or decline a request?
 For: Everyone
-Also asked: Confirm my duty. Say no to a roster. Reply to the roster.
+Also asked: Accept a roster turn. Confirm my duty. Say no to a roster. Reply to the roster.
 
 When you're put on the roster you get a message in **Messages** – tap **Yes** or **I can't make it** right there, or answer at the top of **Me**. You can
-also reply on **Me → Serving** (or **Rosters → My serving**). Turns waiting for your reply also show on your Home **To do**
+also reply on **Me → Serving** (or **Rosters → My serving**). Requests waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, your team's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people on your team who are
 free that day are asked one at a time. Otherwise a sheet opens with three choices: **Ask a person** (someone on your team who is free
 that day), **Ask the whole team** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
 line for them to read – only the people who hear about it see it. The roster team and your team's leaders get a message so
-they can find someone if nobody takes your place. You only see a roster turn once the month has been published.
+they can find someone if nobody takes your place. You only see your schedule once the month has been published.
 
 ## How do I see the whole roster?
 For: Roster coordinators, Administrators
@@ -27,7 +27,7 @@ the arrows **‹** and **›** either side of the date to move to earlier or lat
 to jump straight to a day. Colours show **Accepted**, **Waiting
 for a reply**, and suggestions (dashed border). The top row (date, time, communion) stays in view as you scroll down.
 Departments and positions that aren't needed at any of the services you're looking at (e.g. Creche at 8am, or communion
-roles when there's no communion) are left out. Members see their own turns under **My serving**.
+roles when there's no communion) are left out. Members see their own schedule under **My serving**.
 
 ## How do I print or download the roster?
 For: Everyone
@@ -56,7 +56,7 @@ who can't open the app yet is counted so you can tell them yourself. The service
 column marked **Cancelled** (and on the printed roster and PDF), nobody is asked for it, and it leaves "Please check" and
 "Fill the gaps". Everyone who was on it stays on the roster, out of sight. To undo it, tap **Put this service back…** under its date:
 the column is whole again, everyone is back, and you can tell them the good news. Volunteers see **Cancelled** on their
-turn under Me → Serving. Don't remove the service to cancel it – that takes everyone off it.
+scheduled position under Me → Serving. Don't remove the service to cancel it – that takes everyone off it.
 
 Pastors and the church secretary cancel under **Rosters → Service dates** (the same **Cancel this service…** beside the date).
 If you can't see who is serving, no message can be sent from there: ask the roster team to tell them.
@@ -89,35 +89,35 @@ Also asked: Ask the next free person. Tell my leader. Ask the whole team. What h
 
 On **Rosters → Teams**, open a team and find **When someone can't make it**. Choose one:
 - **Tell my leader**: the person who can't come tells their leader, as before, and nobody else is asked.
-- **Ask the next free person**: the people on the team who are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the turn is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your team's leaders and the roster team get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
-- **Ask the whole team**: everyone asked at once, and the first to say yes takes the turn, as before.
+- **Ask the next free person**: the people on the team who are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the service is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your team's leaders and the roster team get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
+- **Ask the whole team**: everyone asked at once, and the first to say yes takes the place, as before.
 
 Roster coordinators, Administrators, every Pastor, and a team's own leaders while they roster that team can change this setting.
 
-## Someone can't make their turn. What happens?
+## Someone can't make their scheduled position. What happens?
 For: Roster coordinators, Administrators
-Also asked: Declined a turn. Cover for a turn. Someone asked to swap. Take my place. Asked: who was asked.
+Also asked: Declined a turn. Declined a scheduled position. Cover for a turn. Someone asked to swap. Take my place. Asked: who was asked.
 
 When someone taps **I can't make it**, you and the team's leaders get a message in **Messages** (with the line they wrote, if they wrote one).
-What happens next follows the team's setting, above. When the team asks the next free person, the turn shows **Asked: …** with
-everyone asked so far, in order, and who is being asked now and until when. If someone says **Yes, I'll do it**, the turn becomes
-theirs (already accepted) and the roster team is told, so there is nothing for you to do. If nobody takes the turn, it shows as
+What happens next follows the team's setting, above. When the team asks the next free person, the scheduled position shows **Asked: …** with
+everyone asked so far, in order, and who is being asked now and until when. If someone says **Yes, I'll do it**, the scheduled position becomes
+theirs (already accepted) and the roster team is told, so there is nothing for you to do. If nobody takes it, it shows as
 **Can't make it** (or **A place is needed** when a chain ran out of people), and you can put someone else on it (**Change person**).
 
-Only the roster team and the person who can't come can stop a chain. While someone is being asked, the turn shows **They can come after all**: tap it, and the turn goes back to them and nobody else is asked. Team leaders see the **Asked: …** list but have no stop button.
+Only the roster team and the person who can't come can stop a chain. While someone is being asked, the scheduled position shows **They can come after all**: tap it, and it goes back to them and nobody else is asked. Team leaders see the **Asked: …** list but have no stop button.
 **Church health** on the Administrators' Home counts late changes (people who said they can't make it close to the day).
 
 ## How do I make next month's roster as a draft?
 For: Roster coordinators, Administrators
 Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready and published. Check before I publish.
 
-An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once). A window says how many turns will be
+An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
 Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
 looks across every team: teams still in draft, people on two teams at the same time and places still empty. You can still publish if you are
-happy. **Publish** then sends each person one message about all their turns.
+happy. **Publish** then sends each person one message about their schedule.
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators
@@ -139,7 +139,7 @@ computer** they are lost if you close the page. A change for a day that has pass
 For: Roster coordinators, Administrators
 Also asked: Remove someone from a team. Someone has stopped serving. Take a person off Tea.
 
-On **Rosters → Teams**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming turns
+On **Rosters → Teams**, open the names under the role and tap the **×** beside the person. You are asked first, and told how many of their coming scheduled positions
 for that role will be removed. Tap **Yes, take them off**. In a published month, nobody is told until you choose **Send updates**.
 
 ## Can a team's leaders make their own roster?
@@ -172,7 +172,7 @@ Also asked: Already on a draft. Someone else is rostering them. Warning when I a
 Another team has put this person on a draft roster for the same day – at this service or another one. A draft has not been sent to anyone yet, so
 nobody has been asked and they have not said yes. In **Who could serve?** and **Add someone** the name is amber with a **Draft** tag and says
 which team (and the time, if it is a different service). It is a warning, not a block: you can still add them (in **Who could serve?** you can also tap
-**Message** to ask that team's leader first). Suggestions from **Fill the gaps for me** show the same note under a name. A turn someone has already been asked about, at the
+**Message** to ask that team's leader first). Suggestions from **Fill the gaps for me** show the same note under a name. A scheduled position someone has already been asked about, at the
 same service, still says they are already serving there.
 
 ## Can a team leader put someone on their team?
@@ -199,7 +199,7 @@ For: Roster coordinators, Administrators
 Also asked: Change who is serving. Remove someone from the roster. Mark someone as accepted.
 
 On **Rosters**, tap the slot (the position on that date). Choose the person and **Add them**, or use **Take off the
-roster**. To swap someone, tap their name and use **Change person**: pick someone else and the turn moves in one go. The
+roster**. To swap someone, tap their name and use **Change person**: pick someone else and the scheduled position moves in one go. The
 new person is asked, and the first person's "You're on the roster" message is taken back if they haven't opened it (or
 they get a short "No longer needed" note). You can also **Mark accepted** or **Mark "can't make it"** for someone who told
 you in person.
@@ -239,7 +239,7 @@ Open **Rosters → Teams**.
 - New suggested positions (such as Verger, Ushers or Recorded Music) are offered with **Add them**.
 - Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
 - Two teams doing the same thing (e.g. Music and Worship)? On one of them, tap **Join with another team** beside its name: its
-  positions, people and turns move across, and nobody is in it twice.
+  positions, people and their place on the roster move across, and nobody is in it twice.
 - A team with no positions can be removed with the bin (**Delete team**) beside its name.
 - Teams can't be renamed yet.
 
@@ -260,13 +260,13 @@ on that team's roster. Tap **Yes** to put them on the team (or change how they s
 
 ## How does Church & Trellis choose who goes on the roster? Why wasn't I picked?
 For: Everyone
-Also asked: Why was I picked? Why am I always on? Why am I never asked? Fair turns. Is the roster random? Why is this person suggested?
+Also asked: Why was I picked? Why am I always on? Why am I never asked? Fair turns. Fair scheduling. Is the roster random? Why is this person suggested?
 
 Nothing is random. When **Fill the gaps for me** suggests people, it:
 - only looks at people in that position's **team**;
 - skips anyone who is away or on leave that day (their **days away** on **Me**, and approved **Leave** for staff);
 - keeps together the people who asked to serve together (family, a friend, a couple sharing a car), and apart those who should not serve together – see **Serving together**;
-- shares turns fairly: people who haven't served for the longest go first, and how often each person said they'd like to serve is respected;
+- shares scheduling fairly: people who haven't served for the longest go first, and how often each person said they'd like to serve is respected;
 - asks for the **Communion positions** only on services that have **Holy Communion**;
 - never puts someone who is still **learning** on a place alone: it looks for a fully trained person for every place first, and may then add a learner as an extra beside an experienced person at the same service and role. The reason says **Learning: an extra beside** that person, and a learner never counts towards the number needed.
 
@@ -289,7 +289,7 @@ Members can tap **Ask to serve with someone** there, or use **Serve with family 
 For: Administrators, Roster coordinators
 Also asked: Who's serving with you. Show or hide the crew. Turn off names on Me → Serving.
 
-Yes. Under each of a volunteer's turns on **Me → Serving**, **Who's serving with you** shows the other people serving at that
+Yes. Under each of a volunteer's scheduled positions on **Me → Serving**, **Who's serving with you** shows the other people serving at that
 service, with their short names and jobs (no contact details), only to people serving there. To switch it off, open
 **Settings → Church Services** and untick **Volunteers see who else is serving at their services**.
 

@@ -149,7 +149,7 @@
     var m = DUP.mergeFields(keep, drop), r = refsOf(drop.id), blocked = adminOnly(drop, r);
     var g = r.guardians.length + r.noCollect.length, aw = r.blockouts.length + r.serveOffers.length;
     var moving = [r.consents.length && TN('{n} consent', '{n} consents', r.consents.length), g && TN('{n} parent / guardian link', '{n} parent / guardian links', g),
-      r.notes.length && TN('{n} pastoral note', '{n} pastoral notes', r.notes.length), r.assignments.length && TN('{n} roster turn', '{n} roster turns', r.assignments.length),
+      r.notes.length && TN('{n} pastoral note', '{n} pastoral notes', r.notes.length), r.assignments.length && TN('{n} scheduled position', '{n} scheduled positions', r.assignments.length),
       r.skills.length && TN('{n} serving position', '{n} serving positions', r.skills.length), aw && TN('{n} away date or serving offer', '{n} away dates or serving offers', aw),
       r.groups.length && TN('{n} serve together / apart group', '{n} serve together / apart groups', r.groups.length), r.leave.length && TN('{n} leave record', '{n} leave records', r.leave.length)].filter(Boolean);
     var pick = function (p) { return '<button class="btn small' + (p.id === keep.id ? ' primary' : '') + '" data-act="people:fixkeep" data-a="' + aId + '" data-b="' + bId + '" data-keep="' + p.id + '" aria-pressed="' + (p.id === keep.id) + '">' + (p.createdAt ? T('Keep {name} (added {date})', { name: esc(H.name(p)), date: esc(H.fmt(p.createdAt.slice(0, 10), true)) }) : T('Keep {name}', { name: esc(H.name(p)) })) + '</button>'; };

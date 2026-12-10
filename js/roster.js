@@ -238,7 +238,7 @@ var RosterCore = (function () {
 
     function reasonFor(svc, pid) {
       var last = lastServed(pid, svc.date);
-      return last ? T('Fair turn: last served {n} week(s) before', { n: Math.round(daysBetween(last, svc.date) / 7) }) : T('Fair turn: hasn’t served yet');
+      return last ? T('Fair scheduling: last served {n} week(s) before', { n: Math.round(daysBetween(last, svc.date) / 7) }) : T('Fair scheduling: hasn’t served yet');
     }
   }
 
@@ -278,7 +278,7 @@ var RosterCore = (function () {
       for (var i = 1; i < list.length; i++) {
         var gap = FREQ_DAYS[list[i].freq] || 14, days = daysBetween(list[i - 1].date, list[i].date);
         if (days < gap) {
-          add(list[i].pid, T('Only {n} days after their last turn at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }));
+          add(list[i].pid, T('Only {n} days after they last served at {position} – they asked for one every {m} days', { n: days, position: (pos[list[i].pos] || {}).name || '', m: gap }));
           break;
         }
       }

@@ -84,7 +84,7 @@ I18n.rows([
     ['Record', 'Teken aan', 'Bhala', 'Bhala'],
     ['Recorded.', 'Aangeteken.', 'Kubhalisiwe.', 'Kubhalisiwe.'],
     ['Click again: undo the death record', 'Klik weer: ontdoen die aantekening van afsterwe', 'Chofoza futhi: hlehlisa ukubhaliswa kokushona', 'Cofa kwakhona: buyisela ukubhaliswa kokusweleka'],
-    ['Undone. Give them app access, teams and roster turns again if needed.', 'Ontdoen. Gee hulle weer toegang, spanne en roosterbeurte indien nodig.', 'Kuhlehlisiwe. Baphinde ubanike ukufinyelela, amathimba namathuba ohlelweni uma kudingeka.', 'Kubuyiselwe. Baphinde ubanike ukufikelela, amaqela namathuba kuludwe ukuba kuyimfuneko.'],
+    ['Undone. Give them app access, teams and their place on the roster again if needed.', 'Ontdoen. Gee hulle weer toegang, spanne en hul plek op die rooster indien nodig.', 'Kuhlehlisiwe. Baphinde ubanike ukufinyelela, amathimba nendawo yabo ohlelweni uma kudingeka.', 'Kubuyiselwe. Baphinde ubanike ukufikelela, amaqela nendawo yabo kuludwe ukuba kuyimfuneko.'],
     ['Click again: mark as left', 'Klik weer: merk as vertrek', 'Chofoza futhi: phawula njengohambile', 'Cofa kwakhona: phawula njengohambileyo'],
     ['{name} marked as left. Delete them later under Privacy → Retention.', '{name} as vertrek gemerk. Skrap hulle later onder Privaatheid → Bewaring.', 'U-{name} uphawulwe njengohambile. Mususe kamuva ngaphansi kokuthi Ubumfihlo → Ukugcinwa.', 'U-{name} uphawulwe njengohambileyo. Mcime kamva phantsi kwethi Imfihlo → Ukugcinwa.'],
     ['This may be someone already in Church & Trellis:', 'Dit kan iemand wees wat reeds in Church & Trellis is:', 'Lokhu kungaba umuntu osevele eku-Church & Trellis:', 'Oku kunokuba ngumntu osele ekwi-Church & Trellis:'],

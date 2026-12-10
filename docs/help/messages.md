@@ -43,7 +43,7 @@ For people who aren't Church Partners yet (attendees), the church decides under 
 write to the Office, the ministers and their Midweek Group leaders, and whether they may reply to any message. Whatever is
 ticked there, attendees can always:
 - write to the **Librarians**;
-- tell the roster team when they can't make a turn they are on (**Can't make it**);
+- tell the roster team when they can't make a service they are scheduled for (**Can't make it**);
 - apply to become a Church Partner – the application reaches the Office.
 
 ## What do the ticks mean?
@@ -58,7 +58,7 @@ Sent → What the signs mean** explains them, and you can show them as ticks, en
 For: Everyone who serves
 
 When you're put on the roster, Church & Trellis sends you a message – tap **Yes** or **I can't make it** right in it. You may
-also get a reminder if you haven't replied. If someone on your team can't make it and your team asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take a turn, your team's leaders and the roster team get a message titled **A place is needed**. See [rosters.md](rosters.md).
+also get a reminder if you haven't replied. If someone on your team can't make it and your team asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take their place, your team's leaders and the roster team get a message titled **A place is needed**. See [rosters.md](rosters.md).
 
 ## How do I send a message?
 For: Administrators, Pastors, carers, group leaders

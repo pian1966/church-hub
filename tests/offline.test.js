@@ -18,7 +18,7 @@ ok(!Offline.mayWait('pettyEntries', { type: 'transfer', tin: 't1', toTin: 't2', 
   'a transfer between tins never waits on the phone (stage 3: it is a Keeper’s change to two tins, approved by someone else – it needs a connection)');
 ok(!Offline.mayWait('families', {}, 'me') && !Offline.mayWait('services', {}, 'me') && !Offline.mayWait('settings', {}, 'me') && !Offline.mayWait('archive', {}, 'me'),
   'not households, services, settings or the Archive yet');
-ok(Offline.what('assignments/a1') === 'A roster turn' && Offline.what('people/p1') === 'Your details', 'each says what it is about');
+ok(Offline.what('assignments/a1') === 'A scheduled position' && Offline.what('people/p1') === 'Your details', 'each says what it is about');
 
 console.log('Merging box by box');
 const before = { firstName: 'Tim', mobile: '082 111', email: 'tim@example.com', address: '1 Main Rd', updatedAt: '1' };

@@ -471,7 +471,7 @@ var SetupKit = (function () {
         open(c.app('rosters/teams'), 'Open Rosters → Teams') + ' and, for a team whose leaders should roster it, choose ' + ui('Team leaders') + ' under ' + ui('Who rosters this team?') + ' and ' + ui('Add a leader') + '.',
         'Decide whether ' + ui('Allow leaders to edit after publishing') + ' should be on (in ' + ui('Roster settings…') + ').']); } },
     { id: 'team-decline', group: 'serving', title: 'What happens when someone can’t make it', mods: ['rosters'], since: '0.144',
-      what: 'Each team chooses what happens when someone on it can’t make a turn: tell their leader, ask the next free person one at a time, or ask the whole team. Roster coordinators, Administrators, Pastors and a team’s own leaders can change it. “Ask the next free person” works only when Messages is switched on.',
+      what: 'Each team chooses what happens when someone on it can’t make a service they are scheduled for: tell their leader, ask the next free person one at a time, or ask the whole team. Roster coordinators, Administrators, Pastors and a team’s own leaders can change it. “Ask the next free person” works only when Messages is switched on.',
       how: function (c) { return ol([open(c.app('rosters/teams'), 'Open Rosters → Teams') + ' and open the team.',
         'Under ' + ui('When someone can’t make it') + ', choose ' + ui('Tell my leader') + ', ' + ui('Ask the next free person') + ' or ' + ui('Ask the whole team') + '.']); } },
     { id: 'roster-rhythm', group: 'serving', title: 'How often rosters are made, and asking teams for days away', mods: ['rosters'], since: '0.145',

@@ -32,7 +32,7 @@
   function line(c) {
     var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
     return {
-      rosterGone: function () { return TN('{n} upcoming roster turn is held by someone who is no longer at the church', '{n} upcoming roster turns are held by people who are no longer at the church', n); },
+      rosterGone: function () { return TN('{n} upcoming scheduled position is held by someone who is no longer at the church', '{n} upcoming scheduled positions are held by people who are no longer at the church', n); },
       addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
       location: function () { return T(c.kind === 'review' ? 'Is your church’s location still hidden for a good reason? Look at it again (Settings → General)' : 'Your church has not given where it is yet (Settings → General)'); },
       marriage: function () { return TN('{n} person has marriage records that don’t agree', '{n} people have marriage records that don’t agree', n); },
@@ -50,7 +50,7 @@
       pettyNotClosed: function () { return TN("{n} petty cash wallet has a month still to close", "{n} petty cash wallets have a month still to close", n); },
       pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
       pettyAdjusted: function () { return year(TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n)); },
-      lateDeclines: function () { return TN('{n} turn was given up on the day or the day before', '{n} turns were given up on the day or the day before', n); },
+      lateDeclines: function () { return TN('{n} scheduled position was given up on the day or the day before', '{n} scheduled positions were given up on the day or the day before', n); },
       thinTeams: function () { return TN('{n} role has few regular volunteers for what it needs', '{n} roles have few regular volunteers for what they need', n); },
       trainees: function () { return TN('{n} person is still learning a role and waiting to be signed off', '{n} people are still learning a role and waiting to be signed off', n); },
       retention: function () { return TN('{n} person who left is due for review under Privacy', '{n} people who left are due for review under Privacy', n); }

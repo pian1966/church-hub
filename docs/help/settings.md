@@ -101,7 +101,7 @@ may do and tap **Save**:
 Everyone always sees their own details, the rosters they are on and the messages sent to them. Whatever is ticked, attendees
 can always:
 - write to the librarians;
-- tell the roster team when they can't make a turn they are on;
+- tell the roster team when they can't make a service they are scheduled for;
 - apply to become a Church Partner.
 
 ## How do I see Church & Trellis as another role sees it?
@@ -155,9 +155,9 @@ and lets Church & Trellis read photos of names (visitor cards and sign-up sheets
 church's Firebase project first (the setup guide is linked there: docs/AI-SEARCH-SETUP.md), and the Information Officer
 should agree, because questions go to Google's Gemini. No church records are sent – only the question (or the photo, for names, which isn't kept).
 
-## Who is told when someone can't make a roster turn?
+## Who is told when someone can't make a scheduled position?
 For: Administrators
-Also asked: Church secretary roster messages. Who hears about roster replies. Add someone to roster messages.
+Also asked: Church secretary roster messages. Someone can't make a roster turn. Who hears about roster replies. Add someone to roster messages.
 
 When someone is put on the roster they get a message in **Messages**; when they say they can't make it, the roster team gets one.
 Administrators and Roster coordinators always do. To add others, such as the church secretary, open **Settings → Church Services** and under

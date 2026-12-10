@@ -218,7 +218,7 @@
   function renderServe() {
     var turns = upcomingTurns(), sk = mySkills(), skillPos = sk.map(function (k) { return k.positionId; }), st = S.settings();
     var print = window.RosterHelpers && RosterHelpers.canPrint() ? '<button class="btn" data-act="rosters:print">' + T('Print or download the roster') + '</button>' : '';
-    var html = head(T('Serving'), T('Your turns, where you serve, and when you can serve.'), print, 'serve') + serveTop();
+    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop();
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });

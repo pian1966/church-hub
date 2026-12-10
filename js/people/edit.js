@@ -642,7 +642,7 @@
         p.active = true; p.category = p.staff ? 'Staff' : 'Church Partner'; delete p.deceasedAt; delete p.deathTidied;
         p.keyDates = (p.keyDates || []).filter(function (k) { return k.label !== 'Died' && k.label !== 'Funeral'; });
         S.put('people', p, 'Undid the death record of ' + H.name(p));
-        H.render(); H.toast(T('Undone. Give them app access, teams and roster turns again if needed.'));
+        H.render(); H.toast(T('Undone. Give them app access, teams and their place on the roster again if needed.'));
       },
     archive: function (el) {
         if (!H.confirmBtn(el, T('Click again: mark as left'))) return;

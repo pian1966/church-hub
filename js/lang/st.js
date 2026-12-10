@@ -5544,7 +5544,7 @@ I18n.add('st', {
     "Yes, take them off": "E, ba tlose",
     "Take off the team": "Tlosa sehlopheng",
     "{n} scheduled position prepared": "Sebaka se {n} se lokisitsoe",
-    "There are too many turns to prepare in one day on the free plan.": "Makhetlo a mangata haholo hore a ka lokiswa ka letsatsi le le leng moralong wa mahala.",
+    "There are too many scheduled positions to prepare in one day on the free plan.": "Dibaka tse ngata haholo hore di lokiswe ka letsatsi le le leng moralong wa mahala.",
     "This turns drafts on for the whole church.": "Sena se bulela kereke yohle meralo.",
     "About {n} scheduled position will be updated": "Hoo e ka bang sebaka se {n} se tla ntlafatswa",
     "About {n} scheduled positions will be updated": "Hoo e ka bang dibaka tse {n} di tla ntlafatswa",

@@ -4,10 +4,17 @@
 module.exports = async function (ctx) {
   // Some actions sit in a "More ▾" or row "⋯" menu, and the search fields in a folded panel: open it first, as a person would
   const reveal = (s, sel) => s.page.evaluate(sel => { let el = null; try { el = document.querySelector(sel); } catch (e) { return; } let d = el && el.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); } }, sel);
+  const here = (s, sel) => s.page.evaluate(q => { try { return !!document.querySelector(q); } catch (e) { return false; } }, sel);
   const click = async (s, sel, o) => {
     for (let i = 0; i < 3; i++) {   // a background refresh can redraw the page between opening a menu and clicking in it
       await reveal(s, sel);
-      try { return await s.page.click(sel, Object.assign({ timeout: i < 2 ? 2500 : 30000 }, o || {})); } catch (e) { if (i === 2) throw e; }
+      const was = await here(s, sel);
+      try { return await s.page.click(sel, Object.assign({ timeout: i < 2 ? 2500 : 30000 }, o || {})); } catch (e) {
+        if (i === 2) throw e;
+        // On a slow machine an attempt can land its click and still run out of time. If the button was there and has gone (a Save closing its
+        // dialog), the click worked: waiting 30 seconds for it to come back is what made this part fail now and then. The checks after it still run.
+        if (was && !(await here(s, sel))) return;
+      }
     }
   };
   const fill = async (s, sel, v) => { await reveal(s, sel); return s.page.fill(sel, v); };

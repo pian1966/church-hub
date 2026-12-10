@@ -69,7 +69,7 @@ The English text is the key. For a pair of lines (singular/plural) both forms ch
 
 ## Left on purpose (still the old English, not changed)
 
-- **There are too many turns to prepare in one day on the free plan.** It is written in `js/store.js`, which this task may not touch. When that file is changed, its key becomes "There are too many scheduled positions to prepare in one day on the free plan." and every language follows.
+- (Done in 0.146.6) "There are too many turns to prepare in one day on the free plan." is now "There are too many scheduled positions to prepare in one day on the free plan." in `js/store.js`, English, Afrikaans, isiZulu, isiXhosa and Sesotho. No other language file had that line. The isiZulu, isiXhosa and Sesotho versions need a fluent speaker.
 - Ordinary English: "taking turns with a baby", "turn it on/off", "turns blue/red", "in turn", "turns up".
 - Yes / I can’t make it / Yes to all, and "days away".
 - `js/i18n/tips.js`: the older "On each of your turns on Me → Serving you can now see who else is serving…" (history).

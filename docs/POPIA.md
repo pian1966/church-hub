@@ -323,9 +323,11 @@ nobody connects a Google account, and what is in the meeting or the document sta
   librarians'), and are never worked out from roles. "Under 18" means marked as a child in their household, or a birth date less
   than 18 years before today (the database's own date), so a 17-year-old not marked as a child is still covered; someone still
   marked as a child after turning 18 is treated as under 18 until their record is changed, as elsewhere in Church & Trellis.
-  The birth date is not copied anywhere: the rules read it from the sender's own record when the message is sent. If all three
-  are empty, nothing is sent and the child is asked to speak to a parent or a leader. The message names the group it also
-  went to (not the people), so everyone it reached sees who else has it. Anyone it reached may reply privately to the child,
+  The birth date is not copied anywhere: when the message is sent, the rules read it from the sender's details record
+  (`details/{id}`, where it is kept; one more record read, and none counts as no birth date) and "marked as a child" from their
+  people record. If all three are empty, nothing is sent and the child is asked to speak to a parent or a leader. The message
+  names the group it also went to (not the people; the rules check that it names the group actually used, and none for an
+  adult), so everyone it reached sees who else has it. Anyone it reached may reply privately to the child,
   as a librarian may; a librarian's reply goes to the child alone (Administrators and Pastors can open every message).
   On a sign-in shared with a parent, the message goes as whichever person is chosen as the sender.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns

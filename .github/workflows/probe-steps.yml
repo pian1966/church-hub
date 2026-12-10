@@ -1,0 +1,19 @@
+# A measuring tool for pull request 518 (not for merging): how many of Firestore's 1,000 steps a message write takes,
+# on main's rules and on the branch's (probe/branch.rules). Runs only on a push to this branch.
+name: Probe steps
+on:
+  push: { branches: [probe-steps-518] }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/firebase/emulators, key: test-tools-firebase-15 }
+      - run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
+      - run: npx firebase emulators:exec --only firestore --project demo-probe "node probe/steps.mjs main=firestore.rules branch=probe/branch.rules"

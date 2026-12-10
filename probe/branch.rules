@@ -1,0 +1,2323 @@
+rules_version = '2';
+
+// Church & Trellis - who may read and write what (POPIA "security safeguards", s19).
+// Paste this whole file into Firebase console > Firestore Database > Rules > Publish.
+// Tested by tests/rules.test.mjs (runs automatically on GitHub after every change).
+//
+// How access works:
+// - People sign in with Google or an email link. Their email address must be verified.
+// - roles/{email} says what they may do: admin, pastor, rosters, kids or member, and which person record is theirs.
+//   Only Administrators can change roles (and Pastors with the "access" tick, for the smaller roles). No roles document = no access at all.
+// - People who share one email address (often a couple) share one sign-in: their roles document lists everyone's roles
+//   (roles) and the other people it is for (also, at most 3). After signing in they choose who is using Church & Trellis;
+//   the rules let the sign-in do what any of them may do (whoever reads that inbox can sign in as any of them anyway).
+// - Medical notes (children) are for Children's ministry only. Pastoral notes are for Pastors only.
+//   Administrators cannot read either; they can only delete them when someone asks to be deleted (POPIA s24).
+// - Members see their own details, their own serving and leave, and the church directory
+//   (only people who agreed to be in it).
+// - Basic access comes in two kinds, decided by the person's category (automatically): Church Partners (and staff) get
+//   Church Partner access; everyone else on Basic access is an attendee, who sees and does only what Settings > Attendees
+//   allows (settings attendeeCan: names, directory, write, reply; ['names', 'write'] if the church hasn't chosen).
+// - Members with no email: an Administrator gives a person a single-use sign-in code (invites/{code}, 14 days). The member's
+//   phone signs in "anonymously" to read it, then chooses a 6-digit PIN: the account gets a made-up address that only Church & Trellis
+//   uses (<number>-<v>@pin.church-hub.invalid, number = their cellphone number, or "c" and a 6-digit church number) with the PIN
+//   as its password. In one write it records roles/{that address} (only ever Member access, for that person),
+//   pinLogins/{number} (which address that number uses now) and marks the code used. From then on they sign in on any phone
+//   with their number and PIN. With no roles document such an account can see nothing.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helpers used by one section stand inside that section (match block), not here: Firebase refuses to publish a file with too
+    // many functions on this level (it took 178 and refused 215), and only says so when publishing - the emulator doesn't.
+    // tests/access.test.js counts them.
+    // ---------- who is asking ----------
+    // A member signed in with their number and PIN (no email address of their own): see the top of this file. Their access
+    // entry is roles/{that made-up address}, so everyone is looked up the same way, in as few steps as possible.
+    function pinUser() { return request.auth != null && request.auth.token.get('email', '').matches('^c?[0-9]+-[0-9]+@pin[.]church-hub[.]invalid$'); }
+    function signedIn() { return request.auth != null && (request.auth.token.email_verified == true || pinUser()); }
+    function roleRef() { return /databases/$(database)/documents/roles/$(request.auth.token.email.lower()); }
+    function hasRole() { return signedIn() && exists(roleRef()); }
+    function access() { return get(roleRef()).data; }
+    function myRoles() { return access().get('roles', [access().role]); }
+    function isRole(list) { return hasRole() && myRoles().hasAny(list); }
+    function admin() { return isRole(['admin']); }
+    function staff() { return isRole(['admin', 'pastor', 'rosters', 'kids']); }
+    function anyone() { return isRole(['admin', 'pastor', 'rosters', 'kids', 'member']); }
+    function me() { return access().get('personId', ''); }
+    // The other people who share this sign-in (a shared email address), and "is this one of us?"
+    function also() { return access().get('also', []); }
+    function myIds() { return [me()].concat(also()); }
+    function isMe(pid) {
+      return pid != '' && (pid == me() || (also().size() > 0 && pid == also()[0])
+        || (also().size() > 1 && pid == also()[1]) || (also().size() > 2 && pid == also()[2]));
+    }
+    function meIn(list) {
+      return (me() != '' && me() in list) || (also().size() > 0 && also()[0] in list)
+        || (also().size() > 1 && also()[1] in list) || (also().size() > 2 && also()[2] in list);
+    }
+    function mine(personId) { return anyone() && isMe(personId); }
+    // Church Partner access or an attendee (see the top of this file): an attendee has only Basic access and none of the
+    // people on this sign-in is a Church Partner or on the staff (their category).
+    function personRef(pid) { return /databases/$(database)/documents/people/$(pid); }
+    function partnerPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('category', '') in ['Church Partner', 'Staff']; }
+    // Only after anyone(). The access-list entry is read once (Firestore allows only so many steps per check).
+    function attendee() {
+      let d = access();
+      let pid = d.get('personId', '');
+      let a = d.get('also', []);
+      return !d.get('roles', [d.role]).hasAny(['admin', 'pastor', 'rosters', 'kids'])
+        && !(pid != '' && partnerPerson(pid))
+        && !(a.size() > 0 && partnerPerson(a[0])) && !(a.size() > 1 && partnerPerson(a[1])) && !(a.size() > 2 && partnerPerson(a[2]));
+    }
+    function churchSettings() { return get(/databases/$(database)/documents/settings/church).data; }
+    function attendeeCan(x) { return x in churchSettings().get('attendeeCan', ['names', 'write']); }
+    function attendeeMay(x) { return anyone() && (!attendee() || attendeeCan(x)); }
+    // The Senior Pastor (Rector), chosen in Settings > What Pastors can do
+    function rector() { return isRole(['pastor']) && isMe(churchSettings().get('seniorPastorId', '')); }
+    // A day and month (MM-DD) - never a year, so a birthday in the directory can't give away anyone's age.
+    function dayOnly(v) { return v is string && v.matches('^[0-1][0-9]-[0-3][0-9]$'); }
+    // _at (below) may always change with the rest: it is the server's time of the change, never something the person chose
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().difference(['_at'].toSet()).hasOnly(keys) && okAt(); }
+    // "Download only what changed" (roadmap 032): each record of the lists in GONE_LISTS may carry _at, the time of its last
+    // change - always the server's own time (request.time), never the phone's. Phones then ask only for records changed since
+    // they last looked. A deleted record leaves a small gone/{list}~{id} (no content) so phones can drop it too.
+    function okAt() { return request.resource.data.get('_at', request.time) == request.time; }
+    // Administrators' apps add _at to records saved before it existed (once): nothing else may change
+    function stampOnly() { return admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['_at']) && request.resource.data._at == request.time; }
+    // What Pastors can do (Settings): an Administrator ticks abilities, which Church & Trellis copies onto each Pastor's
+    // access-list entry as "can". The Senior Pastor (Rector), if one is chosen, gets their own ticks (seniorCan). (Leave uses leaveAll() and leaveMay() below: only the Rector's "leave" tick counts.)
+    // Abilities: settings, access, people, idnumbers, leave, rosters, privacy, import, words.
+    // (These lists - the abilities, the roles and what attendees may do - are kept in js/access.js;
+    // tests/access.test.js checks that this file still matches it.)
+    function may(x) { return admin() || (isRole(['pastor']) && x in access().get('can', [])); }
+    function rosterer() { return isRole(['admin', 'rosters']) || may('rosters'); }
+    // Leave (decided 4 Dec 2026): everyone's leave is seen only by Administrators and the Rector (Senior Pastor). Managing it
+    // (approving, booking for others, the leave settings) is for Administrators, and for the Rector with the "leave" tick -
+    // never for other Pastors, even if an old "leave" tick is still on their access-list entry.
+    function leaveAll() { return admin() || rector(); }
+    function leaveMay() { return admin() || (rector() && 'leave' in access().get('can', [])); }
+    // The stand-in leave approver, between the dates on their access-list entry (Leave > Approvals > Stand-in approver)
+    function standIn() { return anyone() && access().get('standInFrom', 0) <= request.time.toMillis() && request.time.toMillis() <= access().get('standInTo', 0); }
+    // The roles a Pastor with "access" may give or take away (never Administrator or Pastor, never abilities)
+    function smallRole(r) { return r in ['rosters', 'kids', 'member']; }
+    function smallRoles(d) { return smallRole(d.role) && d.get('roles', [d.role]).hasOnly(['rosters', 'kids', 'member']); }
+    // A roles document: its roles, and at most 3 other people sharing the sign-in
+    // A Pastor with "access" links a sign-in only to people who aren't Administrators or Pastors themselves
+    // (their own record says appRole); a person not saved yet (same write) counts as theirs to link.
+    function notLeader(pid) { return !existsAfter(personRef(pid)) || !(getAfter(personRef(pid)).data.get('appRole', '') in ['admin', 'pastor']); }
+    function linksOk(d) {
+      let a = d.get('also', []);
+      return notLeader(d.get('personId', '')) && (a.size() < 1 || notLeader(a[0])) && (a.size() < 2 || notLeader(a[1])) && (a.size() < 3 || notLeader(a[2]));
+    }
+    function okRoles(d) {
+      return d.get('roles', []).hasOnly(['admin', 'pastor', 'rosters', 'kids', 'member'])
+        && d.get('also', []) is list && d.get('also', []).size() <= 3;
+    }
+    // The church's robot (GitHub Actions: the Elvanto updates, event emails, roster reminders) signs in with its own account. Its
+    // access-list entry names its account ID (uid), so nobody else can use that email address. What it may read and write is said
+    // section by section below (search for robot()); for roster reminders, see "Roster reminders".
+    function robot() {
+      return request.auth != null && request.auth.token.email != null && exists(roleRef())
+        && access().role == 'robot' && access().get('uid', '') == request.auth.uid;
+    }
+
+    // ---------- access list (Administrators manage it from People > Edit details) ----------
+    match /roles/{email} {
+      allow read: if signedIn() && (email == request.auth.token.email.lower() || may('access'));
+      allow create: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
+        || (may('access') && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && linksOk(request.resource.data))
+        || pinClaim(email);
+      allow update: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
+        || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+          && linksOk(request.resource.data))
+        || (leaveMay() && onlyChanges(['standInFrom', 'standInTo']) && request.resource.data.standInFrom is int && request.resource.data.standInTo is int);
+      allow delete: if admin() || (may('access') && smallRoles(resource.data));
+    }
+
+    // ---------- sign-in codes and PINs (members with no email address) ----------
+    // A PIN account's own access entry, roles/{its address}, made with a code: only ever Member access for the person on the
+    // code, in the same write that spends the code and records pinLogins/{its number}. login = that number, pinV = the
+    // version in its address, uid = its account id.
+    function pinClaim(email) {
+      let d = request.resource.data;
+      let inv = get(/databases/$(database)/documents/invites/$(d.invite)).data;
+      return pinUser() && email == request.auth.token.email
+        && d.keys().hasOnly(['role', 'roles', 'personId', 'also', 'people', 'invite', 'name', 'linkedAt', 'login', 'pinV', 'uid'])
+        && d.role == 'member' && d.roles == ['member'] && d.also == [] && d.people == {} && d.uid == request.auth.uid
+        && d.invite is string && d.login is string && d.pinV is int
+        && email == d.login + '-' + string(d.pinV) + '@pin.church-hub.invalid'
+        && inv.personId == d.personId && inv.get('usedBy', '') == '' && request.time.toMillis() < inv.expires
+        && getAfter(/databases/$(database)/documents/invites/$(d.invite)).data.usedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/pinLogins/$(d.login)).data.v == d.pinV;
+    }
+    // invites/{code}: { personId, name, role: 'member', expires: <ms>, by, createdAt, mobile?, dial?, usedBy?, usedAt? }. Knowing the
+    // code is the key: anyone signed in (the phone signs in anonymously first) may fetch one by its code, never list them.
+    // Only Administrators make or remove them.
+    match /invites/{code} {
+      allow get: if request.auth != null;
+      allow list: if admin();
+      allow create: if admin() && request.resource.data.role == 'member' && request.resource.data.get('usedBy', '') == ''
+        && request.resource.data.expires is int && request.resource.data.personId is string && request.resource.data.personId != '';
+      allow delete: if admin();
+      // Marked used in the same write as the PIN account's access entry (so a code works once, before it expires)
+      allow update: if pinUser()
+        && resource.data.get('usedBy', '') == '' && request.time.toMillis() < resource.data.expires
+        && onlyChanges(['usedBy', 'usedAt']) && request.resource.data.usedBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/roles/$(request.auth.token.email)).data.invite == code;
+    }
+    // pinLogins/{login}: which version of the address a number (or "c" and a church number) signs in with now: { v, uid }.
+    // The sign-in screen fetches it by the number typed, once the phone has signed in anonymously; nobody may list them.
+    // pinLogins/dial = { dial }: the church's country calling code, for numbers typed as 082... (written by Administrators).
+    match /pinLogins/{login} {
+      // Only once the phone has signed in (anonymously, before the number and PIN are typed): a stranger's script can't simply ask
+      // whether a number belongs to the church (rules review S1, 2 Dec 2026)
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow delete: if admin();
+      allow create, update: if (admin() && login == 'dial' && request.resource.data.keys().hasOnly(['dial']) && request.resource.data.dial is string)
+        || (pinUser() && login != 'dial'
+          && request.resource.data.keys().hasOnly(['v', 'uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.v is int
+          // only for this account's own address, in the write that makes its access entry
+          && request.auth.token.email == login + '-' + string(request.resource.data.v) + '@pin.church-hub.invalid'
+          && !exists(/databases/$(database)/documents/roles/$(request.auth.token.email))
+          && getAfter(/databases/$(database)/documents/roles/$(request.auth.token.email)).data.login == login
+          // a number already in use moves on only for the same person, or once that sign-in was switched off
+          && (resource == null || (request.resource.data.v > resource.data.v
+            && (!exists(/databases/$(database)/documents/roles/$(login + '-' + string(resource.data.v) + '@pin.church-hub.invalid'))
+              || get(/databases/$(database)/documents/roles/$(login + '-' + string(resource.data.v) + '@pin.church-hub.invalid')).data.personId
+                == getAfter(/databases/$(database)/documents/roles/$(request.auth.token.email)).data.personId))));
+    }
+
+    // ---------- church settings ----------
+    match /settings/{doc} {
+      // Older versions kept brochure wording here. Keep it private until an Administrator moves it to brochures/church.
+      allow read: if admin()
+        || (anyone() && !resource.data.keys().hasAny(['brochures']))
+        || (robot() && !resource.data.keys().hasAny(['brochures']));
+      allow create: if admin() && !request.resource.data.keys().hasAny(['brochures']);
+      allow delete: if admin();
+      // A Pastor with "settings" may change everything except what Pastors can do, what the Senior Pastor can do,
+      // and who the Senior Pastor is (only an Administrator sets those)
+      // The Senior Pastor may choose the librarians and record the review date, and what attendees may do, and change nothing else here
+      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures'])) || (may('settings')
+        && request.resource.data.get('pastorCan', []) == resource.data.get('pastorCan', [])
+        && request.resource.data.get('seniorCan', []) == resource.data.get('seniorCan', [])
+        && request.resource.data.get('seniorPastorId', '') == resource.data.get('seniorPastorId', '')
+        && request.resource.data.get('brochures', null) == resource.data.get('brochures', null)
+        && pettySettingsSame())
+        || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['librarianIds', 'librarianReviewedAt'])
+          && request.resource.data.get('librarianIds', []) is list
+          && request.resource.data.get('librarianReviewedAt', '') is string
+          && request.resource.data.get('librarianReviewedAt', '').size() >= 20
+          && request.resource.data.get('librarianReviewedAt', '').size() <= 40)
+        || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendeeCan'])
+          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply']))
+        // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
+        || (rector() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
+          && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
+          && request.resource.data.get('pettySelfApprove', false) is bool
+          && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
+    }
+    function pettySettingsSame() {
+      return request.resource.data.get('pettyLevel', null) == resource.data.get('pettyLevel', null)
+        && request.resource.data.get('pettySelfApprove', null) == resource.data.get('pettySelfApprove', null)
+        && request.resource.data.get('keepers', {}).get('petty', null) == resource.data.get('keepers', {}).get('petty', null);
+    }
+    // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
+    match /brochures/{id} {
+      allow read: if (admin() || rector()) && id == 'church';
+      allow write: if admin() && id == 'church';
+    }
+
+    // ---------- people ----------
+    // Name, family and contact details. Members may correct their own name and contact details, and note the day they
+    // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis).
+    match /people/{id} {
+      allow read: if staff() || mine(id);
+      allow create: if isRole(['admin', 'pastor']) && okAt();
+      allow update: if (isRole(['admin', 'pastor'])
+        || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'noCelebrate', 'updatedAt'])
+            && request.resource.data.get('noCelebrate', false) is bool)
+        || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
+      allow update: if stampOnly();
+      allow delete: if may('people');
+    }
+    // Birthday, key dates, staff details. Children's ministry sees children's details only.
+    match /details/{id} {
+      allow read: if isRole(['admin', 'pastor']) || mine(id)
+        || (isRole(['kids']) && resource.data.familyRole == 'child');
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']);
+    }
+    // Children's medical notes and allergies (special personal information): Children's ministry only.
+    match /medical/{id} {
+      allow read, create, update: if isRole(['kids']);
+      allow delete: if isRole(['kids']) || may('people');
+    }
+    // Pastoral notes, one document per person: Pastors only.
+    match /notes/{personId} {
+      allow read, create, update: if isRole(['pastor']);
+      allow delete: if isRole(['pastor']) || may('people');
+    }
+    // Adults responsible for a child (parents, guardians, carers, trusted collectors): who may consent, gets messages, may collect.
+    // Administrators, Pastors and Children's ministry manage them; an adult may see the links that name them.
+    match /guardians/{id} {
+      allow read: if isRole(['admin', 'pastor', 'kids']) || mine(resource.data.adultId);
+      allow create, update: if isRole(['admin', 'pastor', 'kids']) && okAt();
+      allow update: if stampOnly();
+      allow delete: if isRole(['admin', 'pastor', 'kids']);
+    }
+    // Not allowed to collect a child (e.g. a court order): restricted, views are logged by the app.
+    match /noCollect/{id} {
+      allow read, write: if isRole(['admin', 'pastor', 'kids']);
+    }
+    // Contact details, for adults who agreed to share them. directory: everyone signed in can read it - their name and photo,
+    // plus only what Settings lets Church Partners see (mobile, email, address, spouse). contacts: staff and leaders only -
+    // home address and spouse, when Settings lets Roster coordinators or Children's ministry see them.
+    // Attendees see it only when Settings > Attendees lets them (directory); otherwise at most names (below).
+    match /directory/{id} {
+      allow read: if staff() || attendeeMay('directory');
+      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'mobile', 'email', 'shareAddress', 'shareSpouse', 'photo', 'care', 'birthDay', 'weddingDay', '_at']) && okAt()
+        && dayOnly(request.resource.data.get('birthDay', '01-01')) && dayOnly(request.resource.data.get('weddingDay', '01-01'));
+      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+    }
+    // names: the names of Church Partners in the directory - all an attendee sees of other people (when Settings allows).
+    match /names/{id} {
+      allow read: if staff() || attendeeMay('names') || attendeeMay('directory');
+      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+    }
+    // pickNames: the name of every adult in the church (first, last and preferred name - nothing else), so a Midweek Group's
+    // leaders can add anyone to their group, attendees too. Read by Administrators, Pastors and anyone who leads a Midweek
+    // Group; lifeLeaders/all lists who that is. Administrators and Pastors keep both in step with People and the groups.
+    function leadsLife() { return anyone() && meIn(get(/databases/$(database)/documents/lifeLeaders/all).data.get('ids', [])); }
+    match /pickNames/{id} {
+      allow read: if isRole(['admin', 'pastor']) || leadsLife();
+      allow create, update: if isRole(['admin', 'pastor'])
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']);
+    }
+    match /lifeLeaders/{doc} {
+      allow read, delete: if isRole(['admin', 'pastor']);
+      allow create, update: if isRole(['admin', 'pastor']) && doc == 'all'
+        && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is list;
+    }
+    match /contacts/{id} {
+      allow read: if staff();
+      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
+        && request.resource.data.keys().hasOnly(['shareAddress', 'shareSpouse', '_at']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+    }
+    // Photos, one small picture per person. Adults: staff, the person, and members when the adult is in the directory.
+    // Children: Administrators, Pastors and Children's ministry only. Administrators and Pastors add photos; Children's
+    // ministry for children; anyone for themselves (adults).
+    function isChild(id) { return get(/databases/$(database)/documents/people/$(id)).data.get('familyRole', '') == 'child'; }
+    match /photos/{id} {
+      allow read: if isChild(id) ? isRole(['admin', 'pastor', 'kids'])
+        : (staff() || mine(id) || (attendeeMay('directory') && exists(/databases/$(database)/documents/directory/$(id))));
+      allow create, update: if request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 200000
+        && (isRole(['admin', 'pastor']) || (isChild(id) ? isRole(['kids']) : mine(id)));
+      allow delete: if isRole(['admin', 'pastor']) || (isChild(id) ? isRole(['kids']) : mine(id));
+    }
+    // Church office notes (e.g. brought across from Elvanto): Administrators and Pastors. Pastoral notes stay Pastors only.
+    match /officeNotes/{personId} {
+      allow read, delete: if isRole(['admin', 'pastor']);
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+    }
+    // ID numbers: Administrators only (and the person may see their own). Kept apart; every view is logged by the app.
+    match /idNumbers/{personId} {
+      allow read: if may('idnumbers') || mine(personId);
+      allow create, update: if may('idnumbers') && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value is string && request.resource.data.value.size() <= 20;
+      // Someone applying to become a Church Partner may give their own ID number once (never change one already kept)
+      allow create: if mine(personId) && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value is string && request.resource.data.value.size() <= 20;
+      allow delete: if may('idnumbers') || may('people');
+    }
+    match /families/{id} {
+      allow read: if staff();
+      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+      allow delete: if isRole(['admin', 'pastor']);
+    }
+    // Consent register. Members record their own choices; Children's ministry sees medical and photo consent.
+    match /consents/{id} {
+      allow read: if isRole(['admin', 'pastor']) || mine(resource.data.personId)
+        || (isRole(['kids']) && resource.data.purpose.matches('Children.s medical notes|Photos'));
+      allow create: if (isRole(['admin', 'pastor'])
+        || (mine(request.resource.data.personId) && request.resource.data.method == 'Changed in the app')) && okAt();
+      allow update: if (isRole(['admin', 'pastor'])
+        || (mine(resource.data.personId) && onlyChanges(['withdrawnAt', 'updatedAt']))) && okAt();
+      allow delete: if may('people');
+    }
+
+    // ---------- rosters ----------
+    // Drafts and team leaders (docs/ROSTERING-PLAN.md; POPIA "Rostering: drafts, decline reasons and leaders").
+    // rosterConfig/main:    allowLeaderPostPublishEdits (the church's switch), and draftsOn - set once, by an Administrator, when
+    //                       every turn says whether it is a draft or published (Store.backfillAssignmentState). Until then no draft
+    //                       can be saved at all, so turns may be listed as before; after it, nobody can switch it off again.
+    // rosterConfig/leaders: by = { team id: 'p1 p2' }, the leaders of every team in one place, so "is this person a team leader?"
+    //                       is one look-up. The rules only accept a change to a team's leaders together with this record, and a
+    //                       change to this record only for the one team it names (lastTeam), saying what that team itself says.
+    function rosterRef(x) { return /databases/$(database)/documents/rosterConfig/$(x); }
+    function rosterSwitch(x) { return exists(rosterRef('main')) && get(rosterRef('main')).data.get(x, false) == true; }
+    function draftsOn() { return rosterSwitch('draftsOn'); }
+    function allLeaders() { return exists(rosterRef('leaders')) ? get(rosterRef('leaders')).data.by.values().join(' ').split(' ') : []; }
+    // One of us (a shared sign-in has up to four people), read from the access list once: Firestore allows only 1000 steps per
+    // request. Only after anyone(), which checks the sign-in itself.
+    function weAreIn(list) { return list.removeAll(['']).hasAny(myIds()); }
+    function anyTeamLeader() { return anyone() && weAreIn(allLeaders()); }
+    // A team's line in rosterConfig/leaders says exactly what its leaderIds say. Compared as a list: a made-up id with a space in it
+    // ('p1 p2') would read as two people here and as nobody on the team's own screen.
+    function sameLeaders(line, ids) { return ids.size() == 0 ? line == '' : line.split(' ') == ids; }
+    function teamData(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
+    function positionData(id) { return get(/databases/$(database)/documents/positions/$(id)).data; }
+    // Leads this team (id is never ''), and may make its roster: only while the team is set to "Team leaders". Only after anyone().
+    function leadsTeam(id) { return weAreIn(teamData(id).get('leaderIds', [])); }
+    function rostersTeam(id) {
+      let t = teamData(id);
+      return t.get('rosteredBy', 'office') == 'leaders' && weAreIn(t.get('leaderIds', []));
+    }
+    match /rosterConfig/{doc} {
+      function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
+      // When a roster is due (js/roster.js dueSettings): rosterEvery month or quarter, dueDay and promptDays whole numbers 1 to 28
+      function okDay(x) { return x is int && x >= 1 && x <= 28; }
+      // Roster reminders (js/remind.js settings; catch-up plan step 5): remindOn, the first (firstDay 0-6 = Sunday-Saturday, firstAt HH:MM)
+      // and last (lastDay, lastAt) reminders, nudgeDays 1 to 28, quiet hours (quietFrom, quietTo). smsOn and smsLimit (0 to 5000 a month)
+      // cost money: only an Administrator changes them.
+      function okHhmm(x) { return x is string && x.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
+      function okWeekday(x) { return x is int && x >= 0 && x <= 6; }
+      function okReminders(d) {
+        return d.get('remindOn', false) is bool && okWeekday(d.get('firstDay', 3)) && okHhmm(d.get('firstAt', '10:00'))
+          && okWeekday(d.get('lastDay', 5)) && okHhmm(d.get('lastAt', '10:00'))
+          && d.get('nudgeDays', 7) is int && d.get('nudgeDays', 7) >= 1 && d.get('nudgeDays', 7) <= 28
+          && okHhmm(d.get('quietFrom', '20:00')) && okHhmm(d.get('quietTo', '07:00'))
+          && d.get('smsOn', false) is bool && d.get('smsLimit', 100) is int && d.get('smsLimit', 100) >= 0 && d.get('smsLimit', 100) <= 5000;
+      }
+      function okRosterMain(d, was) {
+        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt'])
+          && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
+          && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
+          && (d.get('draftsOn', false) == was.get('draftsOn', false) || (admin() && d.draftsOn == true))
+          && ((d.get('smsOn', false) == was.get('smsOn', false) && d.get('smsLimit', 100) == was.get('smsLimit', 100)) || admin());
+      }
+      // Everyone named here sees every draft, so nobody can be added to it alone (review of 8 Dec 2026, problem 4): a write is about
+      // one team (lastTeam), changes only that team's line, and the line is that team's leaders as they are after the write.
+      function okLeaders(d, was) {
+        let t = d.lastTeam;
+        return d.keys().hasOnly(['by', 'lastTeam']) && t is string && t != '' && d.by is map && d.by.values().join(' ').size() <= 20000
+          && d.by.diff(was).affectedKeys().hasOnly([t])
+          && sameLeaders(d.by.get(t, ''), existsAfter(/databases/$(database)/documents/teams/$(t)) ? getAfter(/databases/$(database)/documents/teams/$(t)).data.get('leaderIds', []) : []);
+      }
+      // The robot needs the church's settings (main), never the list of team leaders
+      allow read: if anyone() || (robot() && doc == 'main');
+      allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? {} : resource.data))
+        || (doc == 'leaders' && appoints() && okLeaders(request.resource.data, resource == null ? {} : resource.data.get('by', {})));
+    }
+    // A month of the roster (id 2027-01): Draft, Ready, Published. No record = published. Only the roster team changes its state;
+    // a leader may only mark their own team ready (or draft again) - lastTeam says which team the change is about. Never deleted.
+    match /rosterPeriods/{ym} {
+      function okPeriod(ym, d) {
+        return ym.matches('^20[0-9][0-9]-(0[1-9]|1[0-2])$')
+          && d.keys().hasOnly(['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
+          && d.state in ['draft', 'ready', 'published'] && d.get('teams', {}) is map
+          && (d.state == 'published' || draftsOn());
+      }
+      function marksOwnTeam(was, now) {
+        return onlyChanges(['teams', 'lastTeam', 'updatedAt']) && was.state in ['draft', 'ready']
+          && now.get('lastTeam', '') is string && now.get('lastTeam', '') != ''
+          && now.teams.diff(was.get('teams', {})).affectedKeys().hasOnly([now.lastTeam])
+          && now.teams.get(now.lastTeam, '') in ['draft', 'ready'] && rostersTeam(now.lastTeam);
+      }
+      allow read: if anyone() || robot();
+      allow create: if rosterer() && okPeriod(ym, request.resource.data);
+      allow update: if (rosterer() && okPeriod(ym, request.resource.data)) || (anyone() && marksOwnTeam(resource.data, request.resource.data));
+    }
+    // What a leader needs to make their own team's roster (id = the team): who is on it (id, short name, roles, how often), their
+    // days away as dates only (approved leave of staff on that team too, but only as "away": never a reason or the kind of leave)
+    // and who serves together or apart. Kept by the roster team's app. Leaders never read leaveRequests, away or blockouts.
+    match /teamPools/{id} {
+      allow read: if rosterer() || (anyone() && resource != null && rostersTeam(id));
+      allow write: if rosterer();
+    }
+    match /teams/{id} {
+      function ledAfter(id) { return existsAfter(rosterRef('leaders')) ? getAfter(rosterRef('leaders')).data.by.get(id, '') : ''; }
+      // Who leads a team (leaderIds) and who makes its roster (rosteredBy: office or leaders): Administrators, Pastors and Roster
+      // coordinators. A change of leaders comes with rosterConfig/leaders in the same write. What happens when someone can't make a turn
+      // (onDecline: leader - tell my leader, the default; next - ask the next free person; team - ask the whole team): the same people,
+      // and the team's own leaders while the team is set to "Team leaders" (decided 9 Dec 2026).
+      function okTeam(id, d, was) {
+        return d.get('rosteredBy', 'office') in ['office', 'leaders'] && d.get('leaderIds', []) is list && d.get('leaderIds', []).size() <= 20
+          && d.get('onDecline', 'leader') in ['leader', 'next', 'team']
+          && (d.get('leaderIds', []) == was || sameLeaders(ledAfter(id), d.get('leaderIds', [])));
+      }
+      allow read: if anyone() || robot();
+      allow create: if rosterer() && okAt() && okTeam(id, request.resource.data, []);
+      allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'])))
+        && okAt() && okTeam(id, request.resource.data, resource.data.get('leaderIds', []));
+      allow update: if anyone() && onlyChanges(['onDecline', 'updatedAt']) && request.resource.data.get('onDecline', 'leader') in ['leader', 'next', 'team'] && rostersTeam(id);
+      allow delete: if rosterer() && (resource == null || resource.data.get('leaderIds', []) == [] || ledAfter(id) == '');
+    }
+    match /positions/{id} {
+      allow read: if anyone() || robot();
+      // signup: open (Offer to join puts the person on the team at once) or approval (the usual, also when it isn't there)
+      allow create, update: if rosterer() && okAt() && request.resource.data.get('signup', 'approval') in ['open', 'approval']
+        && request.resource.data.get('requirements', []) is list;
+      allow delete: if rosterer();
+      // Any Pastor (the Rector and assistant ministers) may write a position's tooltip, and nothing else about it
+      allow update: if isRole(['pastor']) && onlyChanges(['tooltip', 'updatedAt']) && okAt();
+    }
+    match /services/{id} {
+      // Service dates (decided 7 Dec 2026; js/access.js rosters.dates): Administrators, Roster coordinators, every Pastor, and the church
+      // secretary (settings rosterExtra; never an attendee, as for Events). Nobody else: not team leaders, not Care Group leaders.
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
+      function setsDates() { return isRole(['admin', 'rosters', 'pastor']) || secretary(); }
+      allow read: if anyone() || robot();
+      allow create, update: if setsDates() && okAt();
+      // Cancelling keeps the record (an update): Pastors and the church secretary cancel. Deleting one is only for the roster team, who
+      // see every turn on it (drafts too) and take those away first. Nothing here can tell whether anyone is on a service: crews lists
+      // published turns at coming services only, so it can't decide this.
+      allow delete: if rosterer();
+    }
+    match /skills/{id} {
+      // Joining a team: yourself, when the role is open; or someone who offered, when a leader of that team says yes (decided 8 Dec
+      // 2026: a leader adds nobody who hasn't offered - they ask the Roster coordinator). The id is person_role, so there is only
+      // ever one per person and role: a second would be a change, which is the roster team's.
+      function joinsTeam(id, d) {
+        let pos = positionData(d.positionId);
+        return d.keys().hasOnly(['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt', '_at'])
+          && d.personId is string && d.personId != '' && id == d.personId + '_' + d.positionId
+          && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
+          && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || (leadsTeam(pos.teamId) && offered(d, pos.teamId)));
+      }
+      // Their own offer to join this very role, still waiting (the offer goes in the same write: get() sees it as it was before)
+      function offered(d, tid) {
+        let o = get(/databases/$(database)/documents/serveOffers/$(d.offerId)).data;
+        return o.status == 'waiting' && o.kind == 'join' && o.personId == d.personId && o.positionId == d.positionId && o.get('teamId', '') == tid;
+      }
+      allow read: if staff() || mine(resource.data.personId);
+      allow create: if okAt() && (rosterer() || (anyone() && joinsTeam(id, request.resource.data)));
+      allow update: if rosterer() && okAt();
+      allow delete: if rosterer();
+    }
+    // Members can accept or decline their own turns, nothing else (declinedAt: when they said no, for counting late ones; the
+    // reason is never kept on a turn) - and someone asked to take another's place (serveSwaps, same id) may take that turn
+    // over: it becomes theirs, accepted. toIds: the whole team was asked, and the first to say yes gets it.
+    function swapPath(id) { return /databases/$(database)/documents/serveSwaps/$(id); }
+    // A turn is a draft or published; one with no state (from before drafts) counts as published
+    function shownTurn(d) { return d.get('state', 'published') == 'published'; }
+    // Everyone who may see Church Partners' names may read who is serving where (so a volunteer can print the whole
+    // roster), unless the church switched that off (settings crewView, as for crews); the names themselves come from
+    // names/. No contact details are in an assignment.
+    match /assignments/{id} {
+      function periodRef(ym) { return /databases/$(database)/documents/rosterPeriods/$(ym); }
+      // For a leader's changes only. A month nobody has opened has no record: '' here, so a leader can do nothing in it (decided 8 Dec
+      // 2026). For reading, and for the roster team, such a month still counts as published.
+      function periodState(ym) { return exists(periodRef(ym)) ? get(periodRef(ym)).data.state : ''; }
+      function takesOver(id, was, now) {
+        let s = get(swapPath(id)).data;
+        return s.status in ['asked', 'taken'] && was.personId == s.fromId && now.status == 'accepted' && shownTurn(was)
+          && now.personId != '' && (now.personId == s.toId || now.personId in s.get('toIds', [])) && now.personId in myIds()
+          && onlyChanges(['personId', 'status', 'declinedAt', 'updatedAt', 'createdAt']);   // createdAt: a turn saved before it was noted
+      }
+      function okTurnState(d) { return draftsOn() ? d.get('state', '') in ['draft', 'published'] : shownTurn(d); }
+      // A team's leader makes its roster: only their own team, only while it is set to "Team leaders". The turn's team and month
+      // must be the role's and the service's own. Drafts while the month is a draft or ready; once it is published, only if the church
+      // allows it.
+      function leaderTurn(d) {
+        let st = periodState(d.periodId);
+        return rostersTeam(d.teamId) && positionData(d.positionId).teamId == d.teamId
+          && get(/databases/$(database)/documents/services/$(d.serviceId)).data.date[0:7] == d.periodId
+          && (st == 'published' ? d.state == 'published' && rosterSwitch('allowLeaderPostPublishEdits')
+            : st in ['draft', 'ready'] && d.state == 'draft' && d.status == 'pending');
+      }
+      // Their own, or everyone's: attendeeMay('names') or attendeeMay('directory'), with crewView on. The church's settings are asked
+      // first: while attendees may see names, nobody's own record is looked up. Four people on one sign-in took more look-ups than
+      // Firestore allows (it found that on 8 Dec 2026: an exists and a get of one record seem to count as two of the 10).
+      function seesTurn(d) { return mine(d.personId) || (anyone() && seesRoster(churchSettings())); }
+      function seesRoster(st) {
+        return st.get('crewView', true) == true && (st.get('attendeeCan', ['names', 'write']).hasAny(['names', 'directory']) || !attendee());
+      }
+      // The roster team; the person's own answer; the team's leader; or someone taking the turn over. Only after anyone().
+      function changesTurn(id, was, now) {
+        return rosterer() ? okTurnState(now)
+          : ((was.personId != '' && was.personId in myIds() && answersTurn(was, now))
+            || (hasTeam(was) && leaderChanges(was, now))
+            || (exists(swapPath(id)) && takesOver(id, was, now)));
+      }
+      function answersTurn(was, now) {
+        return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
+          && now.get('declinedAt', '') is string && now.get('declinedAt', '').size() <= 40;
+      }
+      // A leader changes who serves, never which role or service the turn is for - and never answers for them: someone new on a turn
+      // is always asked (pending), and an answer already given stays as it is or is asked for again
+      function leaderChanges(was, now) {
+        return rostersTeam(was.teamId) && okLeaderTurn(now)
+          && !now.diff(was).affectedKeys().hasAny(['serviceId', 'positionId', 'teamId', 'periodId', 'state'])
+          && (now.status == 'pending' || (now.status == was.status && now.personId == was.personId)) && leaderTurn(was);
+      }
+      function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
+      // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
+      function okLeaderTurn(d) {
+        return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
+          && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
+          && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
+          && d.get('reason', '') is string && d.get('reason', '').size() <= 300;
+      }
+      // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else must ask
+      // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
+      // nobody asked about counts as missing - so a list needs state itself, never a default (which would let drafts through).
+      allow get: if staff() || anyTeamLeader() || (shownTurn(resource.data) && seesTurn(resource.data));
+      allow list: if staff() || anyTeamLeader() || ((resource.data.state == 'published' || !draftsOn()) && seesTurn(resource.data));
+      // The reminder robot (catch-up plan steps 5 and 6): published turns only, as everyone else asks for them. A turn holds no contact
+      // details and never a reason for declining.
+      allow get: if robot() && shownTurn(resource.data);
+      allow list: if robot() && (resource.data.state == 'published' || !draftsOn());
+      allow create: if anyone() && okAt() && okTurnState(request.resource.data)
+        && (rosterer() || (hasTeam(request.resource.data) && request.resource.data.status == 'pending' && okLeaderTurn(request.resource.data) && leaderTurn(request.resource.data)));
+      allow delete: if rosterer() || (anyone() && hasTeam(resource.data) && leaderTurn(resource.data));
+      allow update: if anyone() && okAt() && changesTurn(id, resource.data, request.resource.data);
+      allow update: if stampOnly();
+    }
+    // Someone who can't make a turn asks someone else to take their place (id = the turn's id). They may only ask people
+    // the roster team listed as free for it (the turn's cover); the person asked says yes (taken) or no (declined).
+    match /serveSwaps/{id} {
+      // Their own published turn; one person (toId), or the whole team (toIds, toId empty), but only people listed as free for it
+      function asksCover(id, d) {
+        let turn = turnData(id);
+        let team = d.get('toIds', []);
+        return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
+          && d.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
+      }
+      // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
+      // (toId; the turn is theirs already), or someone adds only themselves to those who can't (nos).
+      function answersAsk(id, was, now) {
+        let ids = myIds();
+        return was.status == 'asked' && (was.get('toIds', []).size() == 0
+          ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && (now.status == 'taken' || (now.status == 'declined' && was.get('mode', '') != 'next'))
+          : weAreIn(was.toIds)
+            && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+                && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
+              || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
+                && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
+      }
+      // "Ask the next free person" (the team's onDecline is next; js/roster.js chainStart, chainNext): mode next. chain: who may be asked,
+      // in order - only people listed as free for the turn (its cover), never the person who can't come; asked: who has been asked so
+      // far, always the start of chain, the last of them being toId; before: everyone an earlier ask for this turn involved, never asked
+      // again; untilMs: when the person asked must answer by (24 hours, or 6 when the turn is near; the app works it out, the rules allow
+      // up to 24 hours and 5 minutes); teamId: the turn's team, so its leaders can see who was asked. Started by the person who can't
+      // come (their own published turn): over nothing, over their own ordinary ask, or over the ask that gave them this turn.
+      function okUntil(ms) { return ms is int && ms > request.time.toMillis() && ms <= request.time.toMillis() + 86700000; }
+      function earlier(was) {
+        return was.get('before', []).concat(was.get('asked', [])).concat(was.get('toIds', [])).concat([was.fromId, was.get('toId', '')]).removeAll(['']);
+      }
+      function startsChain(id, d, was) {
+        let turn = turnData(id);
+        let tid = turn.get('teamId', '');
+        let ch = d.get('chain', []);
+        let bf = d.get('before', []);
+        return d.get('mode', '') == 'next' && d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
+          && d.keys().hasOnly(['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && tid is string && tid != '' && d.get('teamId', '') == tid && teamData(tid).get('onDecline', 'leader') == 'next'
+          && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(turn.get('cover', [])) && !(d.fromId in ch)
+          && bf is list && bf.size() <= 60 && !ch.hasAny(bf)
+          && d.get('asked', []) == [ch[0]] && d.toId == ch[0] && d.get('toIds', []) == [] && d.get('nos', []) == [] && okUntil(d.get('untilMs', 0))
+          && (was == null || (bf.hasAll(earlier(was))
+            && ((was.fromId == d.fromId && (was.get('mode', '') != 'next' ? was.status in ['asked', 'declined'] : was.status == 'stopped'))
+              || (was.status == 'taken' && was.get('toId', '') == d.fromId))));
+      }
+      // The person who couldn't come can come after all (their turn is theirs again, not declined): they stop the chain. It is kept,
+      // so a new chain for this turn never asks the same people again; nobody but the roster team deletes one.
+      function stopsChain(id, was, now) {
+        let t = getAfter(/databases/$(database)/documents/assignments/$(id)).data;
+        return weAreIn([was.fromId]) && now.status == 'stopped' && onlyChanges(['status', 'updatedAt']) && t.personId == was.fromId && t.status != 'declined';
+      }
+      // Moving it on: the person asked says no (any time), or nobody answered in time (then the person who can't come, the team's
+      // leaders or the robot - the roster team may always). The next on chain is asked, with a new time to answer; after 3 people, or when
+      // chain runs out, it stops as needed (and the team's leaders and the roster team are told: a roster note needed).
+      function movesChain(was, now) {
+        let n = was.get('asked', []).size();
+        return (n >= 3 || n >= was.chain.size())
+          ? now.status == 'needed' && now.toId == '' && now.get('toName', '') == '' && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
+          : now.status == 'asked' && now.toId == was.chain[n] && now.get('asked', []) == was.asked.concat([was.chain[n]]) && okUntil(now.get('untilMs', 0))
+            && now.get('toName', '') is string && now.get('toName', '').size() <= 120 && onlyChanges(['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
+      }
+      function chainAsking(d) { return d.get('mode', '') == 'next' && d.status == 'asked'; }
+      function late(d) { return request.time.toMillis() > d.get('untilMs', 0); }
+      function movesOn(was) {
+        return (was.toId != '' && weAreIn([was.toId])) || (late(was) && (weAreIn([was.fromId]) || (was.get('teamId', '') != '' && leadsTeam(was.teamId))));
+      }
+      allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))
+        || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId))));
+      // The robot (step 6 of the catch-up plan) finds the chains whose time ran out: it asks for mode next only
+      allow read: if robot() && resource.data.get('mode', '') == 'next';
+      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data) || startsChain(id, request.resource.data, null));
+      // A chain that is still asking is checked on its own: Firestore allows only 1000 steps per request
+      allow update: if anyone() && (rosterer() || (chainAsking(resource.data)
+        ? (movesOn(resource.data) && movesChain(resource.data, request.resource.data)) || answersAsk(id, resource.data, request.resource.data)
+          || stopsChain(id, resource.data, request.resource.data)
+        : answersAsk(id, resource.data, request.resource.data) || startsChain(id, request.resource.data, resource.data)
+          || (resource.data.get('mode', '') != 'next' && resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data))));
+      allow update: if robot() && chainAsking(resource.data) && late(resource.data) && movesChain(resource.data, request.resource.data);
+      allow delete: if rosterer() || (mine(resource.data.fromId) && resource.data.get('mode', '') != 'next');
+    }
+    // Who's serving at each service (id = the service's id): names and positions only, published turns only,
+    // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).
+    match /crews/{id} {
+      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', [])) && churchSettings().get('crewView', true) == true);
+      allow write: if rosterer();
+    }
+    // Before planning a term, the roster team asks volunteers whether they'll be away (people = who was asked). Each one
+    // answers by adding themselves to free (no days away) or away (they added days away) - nothing else, and only if they were asked.
+    // The ask holds no dates or reasons: those stay in blockouts, which a leader never reads.
+    // A team's own leaders (a team set to "Team leaders") ask their team before its roster is due (teamId; catch-up plan step 3):
+    // only people on the team's list (teamPools ids, kept by the roster team's app), with nobody answered yet. They read their team's
+    // asks - who was asked and who has answered - and may delete them; they never change one. Office-run teams: the roster team.
+    match /awayAsks/{id} {
+      function okDate(x) { return x is string && x.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$'); }
+      function leadsAsk(d) { return anyone() && d.get('teamId', '') is string && d.get('teamId', '') != '' && rostersTeam(d.teamId); }
+      function okTeamAsk(d) {
+        return leadsAsk(d) && d.keys().hasOnly(['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
+          && okDate(d.from) && okDate(d.to) && d.from <= d.to && d.get('free', []) == [] && d.get('away', []) == []
+          && d.fromId is string && weAreIn([d.fromId]) && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120
+          && d.people is list && d.people.size() > 0 && d.people.size() <= 300
+          && d.people.hasOnly(get(/databases/$(database)/documents/teamPools/$(d.teamId)).data.get('ids', []));
+      }
+      function answers(k) {
+        let added = request.resource.data.get(k, []).removeAll(resource.data.get(k, []));
+        return request.resource.data.get(k, []) is list && request.resource.data.get(k, []).hasAll(resource.data.get(k, []))
+          && added.hasOnly(myIds()) && added.hasOnly(resource.data.get('people', []));
+      }
+      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', []))) || leadsAsk(resource.data);
+      allow create: if rosterer() || okTeamAsk(request.resource.data);
+      allow delete: if rosterer() || leadsAsk(resource.data);
+      allow update: if rosterer()
+        || (anyone() && meIn(resource.data.get('people', [])) && onlyChanges(['free', 'away', 'updatedAt']) && answers('free') && answers('away'));
+    }
+    // ---------- Roster reminders (catch-up plan step 5; js/remind.js; docs/POPIA.md "Roster reminders"; decided 9 Dec 2026) ----------
+    // Reminders go in each person's own Messages (their own app writes them, to themselves: messages soon, answer, unanswered) and by
+    // email or SMS through the reminder robot (robot/roster-reminders.js, step 6), which never sees a list of addresses or numbers.
+    // remindPrefs/{personId}: how they want to be reminded - email (on unless switched off), SMS (only for someone with no email address,
+    //   and only with their agreement: when, who recorded it, how - on their Me page, told a team leader, told the office - and when they
+    //   withdrew it), and their dates away as dates only (away: 'yyyy-mm-dd~yyyy-mm-dd', checked here; never a reason).
+    //   Read by the person, Administrators, Pastors, Roster coordinators, the robot, and the leaders of the team through which an agreement
+    //   was recorded (they see the whole record: email on or off and the dates away too). No address or number is kept here. Deleted only by
+    //   an Administrator's deletion request, never by the person: it is the church's record of consent.
+    // remindTo/{personId}: the robot's copy of the one address it may use - the email on People (unless switched off), or the mobile on
+    //   People when there is no email and they agreed to SMS. Written by the person and by Administrators, Pastors and Roster coordinators
+    //   (who see People already), only ever exactly what People says. Read by the person, and by the robot one at a time (never a list),
+    //   only after it has written down which turn it is about (forTurn, in the last 10 minutes), only while that turn is theirs, published,
+    //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
+    //   their choices.
+    // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'), written by the robot before it sends; the lists
+    //   only grow, never share an entry, and v goes up by one each time, so the same reminder can't be claimed twice (nor once each way).
+    //   Deleted 30 days after the service.
+    // smsUse/{yyyy-mm}: SMS sent this month (the server's month). Never past the church's monthly limit, only while SMS is on, and every SMS
+    //   noted on a turn is counted here in the same write. Each note is checked on its own, so one write claims SMS for one person only
+    //   (robot/roster-reminders.js; one SMS may cover that person's several turns).
+    match /remindPrefs/{pid} {
+      function office() { return isRole(['admin', 'pastor', 'rosters']); }
+      function smsKeys() { return ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy']; }
+      function okPrefs(d) {
+        return d.keys().hasOnly(['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
+          && d.get('email', true) is bool && d.get('sms', false) is bool && d.get('smsHow', '') in ['', 'me', 'leader', 'office']
+          && d.get('smsBy', '') is string && d.get('smsTeam', '') is string && d.get('smsPos', '') is string && d.get('smsOffBy', '') is string
+          && d.get('away', []) is list && d.get('away', []).size() <= 40
+          && d.get('away', []).join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})?(,[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})*$');
+      }
+      // Agreed now: the server's time, by this sign-in, and how. Only a leader names a team and role (smsTeam, smsPos). Agreed on
+      // their own Me page ('me'): recorded as the person themselves, even on a shared sign-in.
+      function smsOn(d, was, how) {
+        return d.get('sms', false) == true && was.get('sms', false) != true && d.get('smsAt', null) == request.time && weAreIn([d.get('smsBy', '')])
+          && (how != 'me' || d.get('smsBy', '') == pid) && d.get('smsHow', '') == how && (how == 'leader' || (d.get('smsTeam', '') == '' && d.get('smsPos', '') == ''))
+          && d.get('smsOffAt', null) == was.get('smsOffAt', null) && d.get('smsOffBy', '') == was.get('smsOffBy', '');
+      }
+      // Withdrawn now: the server's time and who; the earlier agreement stays on the record
+      function smsOff(d, was) {
+        return d.get('sms', false) == false && was.get('sms', false) == true && d.get('smsOffAt', null) == request.time && weAreIn([d.get('smsOffBy', '')])
+          && !d.diff(was).affectedKeys().hasAny(['smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos']);
+      }
+      function smsSame(d, was) { return !d.diff(was).affectedKeys().hasAny(smsKeys()); }
+      // A team leader records it for someone serving on their team: the role (smsPos) is that team's (smsTeam), they lead it, and the
+      // person has that role. Nothing but the SMS agreement; withdrawing one is only for an agreement recorded through their team.
+      function leaderFor(d) {
+        let pos = d.get('smsPos', '');
+        return anyone() && pos != '' && d.get('smsTeam', '') != '' && positionData(pos).teamId == d.smsTeam && leadsTeam(d.smsTeam)
+          && exists(/databases/$(database)/documents/skills/$(pid + '_' + pos));
+      }
+      function okChoice(d, was) {
+        return okPrefs(d) && ((mine(pid) && (smsSame(d, was) || smsOn(d, was, 'me') || smsOff(d, was)))
+          || (office() && (smsSame(d, was) || smsOn(d, was, 'office') || smsOff(d, was)))
+          || (d.diff(was).affectedKeys().hasOnly(smsKeys().concat(['updatedAt', '_at'])) && (smsOn(d, was, 'leader') || smsOff(d, was)) && leaderFor(d)));
+      }
+      allow read: if mine(pid) || office() || robot() || (anyone() && resource.data.get('smsTeam', '') != '' && leadsTeam(resource.data.smsTeam));
+      allow create, update: if okAt() && okChoice(request.resource.data, resource == null ? {} : resource.data);
+      // Not the person: it holds the church's record of their SMS agreement and its withdrawal. Only a deletion request removes it.
+      allow delete: if may('people');
+    }
+    match /remindTo/{pid} {
+      function writer() { return mine(pid) || isRole(['admin', 'pastor', 'rosters']); }
+      function prefsRef() { return /databases/$(database)/documents/remindPrefs/$(pid); }
+      // Exactly what js/remind.js copyFor makes from People (p) and the choices (c)
+      function okCopy(d, p, c) {
+        return d.keys().hasOnly(['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at'])
+          && d.email is string && d.mobile is string && (d.email != '' || d.mobile != '')
+          && (d.email == '' || (d.email == p.get('email', '') && c.get('email', true) != false))
+          && (d.mobile == '' || (d.mobile == p.get('mobile', '') && p.get('email', '') == '' && c.get('sms', false) == true))
+          && d.get('name', '') is string && (d.get('name', '') == '' || d.name == p.get('preferredName', '') || d.name == p.get('firstName', ''))
+          && d.get('lang', '') is string && d.get('lang', '').matches('^[A-Za-z-]{0,10}$');
+      }
+      // A replacement chain is asking this person to take the turn now
+      function asksNow(tid) {
+        let w = /databases/$(database)/documents/serveSwaps/$(tid);
+        return exists(w) && get(w).data.get('mode', '') == 'next' && get(w).data.status == 'asked' && get(w).data.toId == pid;
+      }
+      // The turn the robot is about to remind them of, as it is now: published, its service not cancelled and its day not past, and
+      // theirs and not declined - within 8 days, or still unanswered (for a nudge) - or a turn a chain is asking them to take now
+      function aboutTurn(tid) {
+        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
+        let sv = get(/databases/$(database)/documents/services/$(t.serviceId)).data;
+        let day = sv.date;
+        let ms = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis();
+        let now = request.time.toMillis();
+        return shownTurn(t) && sv.get('cancelled', false) != true && ms + 86400000 > now
+          && ((t.personId == pid && t.status != 'declined' && (ms <= now + 691200000 || t.status == 'pending')) || asksNow(tid));
+      }
+      allow get: if mine(pid);
+      allow get: if robot() && resource.data.get('forTurn', '') != '' && request.time < resource.data.forAt + duration.value(10, 'm')
+        && aboutTurn(resource.data.forTurn) && okCopy(resource.data, get(personRef(pid)).data, exists(prefsRef()) ? get(prefsRef()).data : {});
+      allow create, update: if writer() && okAt() && okCopy(request.resource.data, get(personRef(pid)).data, existsAfter(prefsRef()) ? getAfter(prefsRef()).data : {})
+        && ((request.resource.data.get('forTurn', '') == '' && request.resource.data.get('forAt', null) == null)
+          || (request.resource.data.get('forTurn', '') == (resource == null ? '' : resource.data.get('forTurn', ''))
+            && request.resource.data.get('forAt', null) == (resource == null ? null : resource.data.get('forAt', null))));   // the robot's pointer: kept or cleared
+      // The robot writes down which turn it is about, and nothing else
+      allow update: if robot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['forTurn', 'forAt'])
+        && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && aboutTurn(request.resource.data.forTurn);
+      allow delete: if writer() || may('people');
+    }
+    match /turnReminders/{tid} {
+      function okItems(l) { return l is list && l.size() <= 30 && l.toSet().size() == l.size(); }
+      // Entries are 'kind:personId' (fail adds ':mail' or ':sms'): letters, digits, ':', '_' and '-' only, so no words can travel
+      function plainItems(d) {
+        let j = d.get('mail', []).concat(d.get('sms', [])).concat(d.get('fail', [])).join(',');
+        return j.size() <= 2000 && j.matches('^[A-Za-z0-9:_,-]*$');
+      }
+      function grows(k, d, was) { return okItems(d.get(k, [])) && d.get(k, []).hasAll(was.get(k, [])); }
+      function noteMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
+      // Every SMS noted here is counted in this month's smsUse in the same write (whose own rule keeps it within the limit)
+      function smsCounted(d, was) {
+        let k = d.get('sms', []).size() - was.get('sms', []).size();
+        let u = /databases/$(database)/documents/smsUse/$(noteMonth());
+        return k == 0 || getAfter(u).data.get('sent', 0) == (exists(u) ? get(u).data.get('sent', 0) : 0) + k;
+      }
+      function okNote(d, was) {
+        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
+        return d.keys().hasOnly(['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at'])
+          && grows('mail', d, was) && grows('sms', d, was) && grows('fail', d, was) && d.get('v', 0) == was.get('v', 0) + 1
+          && !d.get('mail', []).hasAny(d.get('sms', [])) && plainItems(d)
+          && shownTurn(t) && d.get('personId', '') == t.personId && d.get('teamId', '') == t.get('teamId', '')
+          && d.get('date', '') == get(/databases/$(database)/documents/services/$(t.serviceId)).data.date && smsCounted(d, was);
+      }
+      function past30(d) { let day = d.get('date', '2000-01-01'); return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis() + 2592000000 < request.time.toMillis(); }
+      allow read: if robot() || rosterer() || mine(resource.data.get('personId', '')) || (anyone() && resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId));
+      allow create, update: if robot() && okNote(request.resource.data, resource == null ? {} : resource.data);
+      allow delete: if may('people') || (robot() && past30(resource.data));
+    }
+    match /smsUse/{ym} {
+      function useMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
+      function smsLimit() { return exists(rosterRef('main')) ? get(rosterRef('main')).data.get('smsLimit', 100) : 100; }
+      allow read: if isRole(['admin', 'rosters']) || may('rosters') || robot();
+      allow create, update: if robot() && ym == useMonth() && rosterSwitch('smsOn') && request.resource.data.keys().hasOnly(['sent', '_at'])
+        && request.resource.data.sent is int && request.resource.data.sent > (resource == null ? 0 : resource.data.get('sent', 0))
+        && request.resource.data.sent <= smsLimit();
+      allow delete: if admin();
+    }
+    // Serve together / keep apart. Members may set up groups they are part of.
+    match /groups/{id} {
+      allow read: if staff() || (anyone() && meIn(resource.data.memberIds));
+      allow create: if (rosterer() || (anyone() && meIn(request.resource.data.memberIds))) && okAt();
+      allow update: if (rosterer()
+        || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds))) && okAt();
+      allow delete: if rosterer() || (anyone() && meIn(resource.data.memberIds));
+    }
+    // Administrator-managed groups contain membership IDs only, never contact details.
+    match /customGroups/{id} {
+      allow read: if admin() || (anyone() && (resource.data.visibility == 'church' || meIn(resource.data.memberIds)));
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['name', 'description', 'memberIds', 'visibility', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 500
+        && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 5000
+        && request.resource.data.visibility in ['church', 'members']
+        && (!request.resource.data.keys().hasAny(['createdAt']) || request.resource.data.createdAt is string)
+        && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is string);
+      allow delete: if admin();
+    }
+    // Care groups. Administrators and Pastors set them up; a group's carers (leaderIds) may add and remove its members.
+    // Members read their own group, and each member's card in it (share/{person}): their name, and the rest only
+    // if they agreed (consent "Care group"). Each person keeps their own card up to date.
+    function careRef(gid) { return /databases/$(database)/documents/careGroups/$(gid); }
+    function inCare(gid) { return anyone() && meIn(get(careRef(gid)).data.get('memberIds', [])); }
+    function leadsCare(gid) { return anyone() && meIn(get(careRef(gid)).data.get('leaderIds', [])); }
+    // Settings -> Who can see what: Roster coordinators and Children's ministry may see every group and who is in it
+    // (settings seeCare), but not the members' cards
+    function seeCare() { return get(/databases/$(database)/documents/settings/church).data.get('seeCare', []); }
+    // Settings -> Who can see what: may members see everyone in their own group (seeCareOwn, on unless switched off)?
+    // When off they see their carers' cards and their own; the carers still see everyone in their group.
+    function careOwn() { return get(/databases/$(database)/documents/settings/church).data.get('seeCareOwn', true) != false; }
+    function careCarer(gid, pid) { return pid in get(careRef(gid)).data.get('leaderIds', []); }
+    function seesCare() { return (isRole(['rosters']) && 'rosters' in seeCare()) || (isRole(['kids']) && 'kids' in seeCare()); }
+    match /careGroups/{gid} {
+      allow read: if isRole(['admin', 'pastor']) || seesCare() || (anyone() && meIn(resource.data.get('memberIds', [])));
+      allow create, delete: if isRole(['admin', 'pastor']);
+      allow update: if isRole(['admin', 'pastor'])
+        || (anyone() && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['memberIds', 'names', 'updatedAt'])
+            && meIn(request.resource.data.memberIds) && request.resource.data.memberIds.hasAll(resource.data.get('leaderIds', [])))
+        // a life group's leaders (type life: Bible studies, midweek groups) may also name their group and say when and where it meets
+        || (anyone() && resource.data.get('type', '') == 'life' && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['name', 'memberIds', 'names', 'when', 'venue', 'roles', 'updatedAt'])
+            && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+            && meIn(request.resource.data.memberIds) && request.resource.data.memberIds.hasAll(resource.data.get('leaderIds', [])));
+      match /share/{pid} {
+        allow read: if isRole(['admin', 'pastor']) || (inCare(gid) && (careOwn() || mine(pid) || leadsCare(gid) || careCarer(gid, pid)));
+        allow create, update: if (isRole(['admin', 'pastor']) || (mine(pid) && inCare(gid)))
+          && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'ok', 'mobile', 'email', 'address', 'birthday', 'quiet', 'photo', 'leader', 'updatedAt', 'createdAt'])
+          && (request.resource.data.get('photo', '') is string) && request.resource.data.get('photo', '').size() < 40000;
+        allow delete: if isRole(['admin', 'pastor']) || mine(pid) || leadsCare(gid);
+      }
+    }
+    function manager() { return isRole(['admin', 'pastor']); }
+    // A direct message (kind direct) goes to one person: a reply goes back to the sender of a message that came to you
+    // (replyTo); a new one to a minister (a Pastor) or to a leader of a Midweek Group you are in (groupId). Attendees
+    // write only with Settings' "write" and reply only with "reply" (or to a minister, when they may write).
+    function careOf(gid) { return get(careRef(gid)).data; }
+    function turnData(id) { return get(/databases/$(database)/documents/assignments/$(id)).data; }
+    match /messages/{id} {
+      // Messages inside the app (js/messages.js). A message lists the people it went to (to), worked out when it was sent.
+      // Administrators and Pastors send to anyone (a group, or people they tick: kind people); a care group's carers (or a life group's leaders: kind life) to
+      // their group, a message group's leaders to theirs and anyone on a leadership group (kind leaders) to that group - all of
+      // it, or only some of its people (to is checked).
+      // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
+      // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
+      // The sender, Administrators and Pastors may delete it.
+      function msgGroupRef(gid) { return /databases/$(database)/documents/msgGroups/$(gid); }
+      function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
+      function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
+      function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
+      // The message being answered came to this sign-in, from the person the reply goes to
+      function repliesTo(rt, to0) { return exists(msgRef(rt)) && get(msgRef(rt)).data.get('fromId', '') == to0 && meIn(get(msgRef(rt)).data.get('to', [])); }
+      // A leader of a Midweek Group (life group) this sign-in is in
+      function lifeLeader(gid, pid) {
+        let g = careOf(gid);
+        return g.get('type', '') == 'life' && pid in g.get('leaderIds', []) && meIn(g.get('memberIds', []));
+      }
+      // What attendees may do is read once per check (Firestore allows only so many steps)
+      function directOk(m, to0) {
+        let att = attendee();
+        let on = att ? churchSettings().get('attendeeCan', ['names', 'write']) : ['write', 'reply'];
+        let rt = m.get('replyTo', '');
+        let gid = m.get('groupId', '');
+        return !isMe(to0) && (rt != ''
+          ? repliesTo(rt, to0) && ('reply' in on || ('write' in on && minister(to0)))
+          : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
+      }
+      // A librarian answers a message to the librarians (kind library) that reached them - before working out what attendees may do
+      function libReply(m, rt) { return rt != '' && exists(msgRef(rt)) && get(msgRef(rt)).data.get('kind', '') == 'library' && repliesTo(rt, m.to[0]); }   // never to oneself: a sender's sign-in is never on its to
+      function mayDirect(m) { return m.kind == 'direct' && m.to.size() == 1 && (libReply(m, m.get('replyTo', '')) || directOk(m, m.to[0])); }
+      // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
+      // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
+      function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
+      function aboutItem(m, mine) {
+        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
+          && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
+          && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
+      }
+      function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
+      // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
+      // reminds them to reply (ask, remind); a volunteer who can't make it tells the roster team (declined) - the
+      // Administrators, Roster coordinators and chosen people listed in settings.rosterTeam.
+      // Taking someone's place: the one who asks writes to the one asked, and the answer goes back (the turn's swap says who)
+      // The ask as it is after this write (getAfter). The app saves the ask first and the message after it, as two writes (a roster
+      // message is near Firestore's 1000 steps). In the "Ask the next free person" chain
+      // whoever moved it on (someone asked before, the person who can't come, the team's leaders, the roster team) asks the next person.
+      function swapNote(m) {
+        let s = getAfter(swapPath(m.turns[0])).data;
+        let ids = myIds();
+        return (m.to.size() == 1 && ((s.fromId in ids && m.to[0] == s.toId) || (s.toId != '' && s.toId in ids && m.to[0] == s.fromId)))
+          || (s.fromId in ids && m.to.hasOnly(s.get('toIds', [])))
+          || (s.get('mode', '') == 'next' && s.status == 'asked' && m.to.size() == 1 && m.to[0] == s.toId && movedChain(s, ids));
+      }
+      function movedChain(s, ids) {
+        return s.get('asked', []).hasAny(ids) || s.fromId in ids || rosterer() || (s.get('teamId', '') != '' && leadsTeam(s.teamId));
+      }
+      // The chain stopped after 3 people (or nobody was left to ask): the team's leaders and the roster team are told a place is needed
+      function neededNote(t) {
+        let s = getAfter(swapPath(t)).data;
+        return s.get('mode', '') == 'next' && s.status == 'needed' && movedChain(s, myIds());
+      }
+      // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
+      function hearsTurn(id) {
+        let tid = turnData(id).get('teamId', '');   // none, or a team that is gone: the roster team only
+        return churchSettings().get('rosterTeam', []).concat(tid != '' && exists(/databases/$(database)/documents/teams/$(tid)) ? teamData(tid).get('leaderIds', []) : []);
+      }
+      // Messages to and from team leaders, one person at a time (joined: to the leaders). turns[0] says what it is about.
+      //   ask, off - a leader tells someone about a late change to their own team's roster, in a month that has been published (its
+      //              record says so) and if the church allows late changes;
+      //              "off" may also follow once their app has taken the turn away: the note left by that delete says who
+      //              was on it (goneStaff takenOff), so nobody else can be told, and never about a draft
+      //   lead     - to another team's leader, or the roster team, about someone both want to roster
+      //   welcome  - to someone new on the leader's team (turns = the skill); once: its id is welcome_ and the skill's id, and a message
+      //              that is there can't be written again; offer - the answer to their offer (turns = the offer)
+      //   joined   - someone who joined an open role tells its leaders and the roster team (turns = their skill)
+      function leaderNote(m, k, mid) {
+        let id = m.turns[0];
+        return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1
+            && (k == 'ask' || exists(/databases/$(database)/documents/assignments/$(id)) ? leaderTells(turnData(id), m.to[0])
+              : leaderTold(get(/databases/$(database)/documents/goneStaff/$('assignments~' + id)).data, m.to[0]))
+          : (k == 'lead' ? m.to.size() == 1 && (rosterer() || anyTeamLeader()) && m.to[0] in allLeaders().concat(churchSettings().get('rosterTeam', []))
+          : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(/databases/$(database)/documents/serveOffers/$(id)).data, m.to[0])
+          : ((k == 'joined' || (k == 'welcome' && mid == 'welcome_' + id)) && skillNote(m, k, get(/databases/$(database)/documents/skills/$(id)).data))));
+      }
+      function leaderTells(t, to0) {
+        return t.personId == to0 && shownTurn(t) && t.get('teamId', '') != '' && rostersTeam(t.teamId) && rosterSwitch('allowLeaderPostPublishEdits')
+          && get(/databases/$(database)/documents/rosterPeriods/$(t.periodId)).data.state == 'published';   // no record: refused
+      }
+      function leaderTold(g, to0) { return g.get('teamId', '') != '' && g.personId == to0 && rostersTeam(g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
+      function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
+      function skillNote(m, k, s) {
+        let tid = positionData(s.positionId).teamId;
+        return k == 'joined' ? s.personId != '' && s.personId in myIds() && m.to.hasOnly(churchSettings().get('rosterTeam', []).concat(teamData(tid).get('leaderIds', [])))
+          : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
+      }
+      // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
+      // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now.
+      // Only reached from "allow create: if anyone() && ...", so neither asks again whether they are signed in (fewer steps).
+      function secretary() {
+        let ex = churchSettings().get('rosterExtra', []);
+        return ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+          || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
+      }
+      function dayNote(k, t, to0) {
+        return t.personId == to0 && shownTurn(t) && t.status != 'declined'
+          && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
+          && (myRoles().hasAny(['pastor']) || secretary());
+      }
+      // "Are you away soon?" (awayask) from a team's leader: about their own team's ask (turns = [its id]), to people it asked
+      function awayNote(m, tn) {
+        let q = get(/databases/$(database)/documents/awayAsks/$(tn[0])).data;
+        return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
+      }
+      // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
+      // soon and answer about their own turns (rr_<kind>_<turn>_<person>), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
+      function selfNote(m, k, mid) {
+        return m.to.size() == 1 && m.to[0] == m.fromId
+          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
+      }
+      // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
+      // their place" (covered) comes from whoever said yes
+      function mayRosterNote(m, mid) {
+        let k = m.get('roster', '');
+        let tn = m.get('turns', []);
+        return tn is list && tn.size() > 0 && tn.size() <= 100
+          && (k in ['declined', 'covered'] ? m.to.hasOnly(hearsTurn(tn[0])) && (k == 'covered' || shownTurn(turnData(tn[0])))
+              && ((tn.size() == 1 && weAreIn([k == 'declined' ? turnData(tn[0]).get('personId', '') : get(swapPath(tn[0])).data.get('toId', '')])) || rosterer())
+          : (k == 'cover' ? swapNote(m)
+          : (k in ['ask', 'off'] ? rosterer() || leaderNote(m, k, mid)
+          : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
+          : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
+          : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
+          : (k in ['soon', 'answer', 'unanswered'] ? selfNote(m, k, mid) : leaderNote(m, k, mid))))))));
+      }
+      function mayWriteTo(m) {
+        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
+          || manager()
+          || mayDirect(m)
+          || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
+          || (m.kind == 'group' && meIn(get(msgGroupRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(msgGroupRef(m.groupId)).data.get('memberIds', []).concat(get(msgGroupRef(m.groupId)).data.get('leaderIds', []))))
+          || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
+      }
+      // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request). A roster message is near
+      // Firestore's 1000 steps for some sign-ins (a cancelled service told by the church secretary; the kept-id check on the allow line took
+      // the last few steps until dayNote stopped asking twice whether they are signed in): a new kind goes last.
+      // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
+      // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
+      function studyNote(m) {
+        let g = careOf(m.groupId);
+        return m.kind == 'life' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
+          && (manager() || postsLife(g)) && m.to.hasOnly(g.get('memberIds', []));
+      }
+      // Events (js/events.js): a reminder (about remind) goes from a person to their own inbox, about an event they can see;
+      // a message to everyone coming (about event) is from the event's organisers
+      function eventNote(m) {
+        return m.kind == 'event' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
+          && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
+            || (m.about == 'event' && organises()));
+      }
+      // To the librarians (kind library; js/messages.js): from anyone signed in, to exactly the librarians in the settings
+      // (librarianIds) other than the sender's sign-in, read as it is sent - nobody else can be reached this way. Nothing rides on it.
+      function libNote(m, mine) {
+        let lib = churchSettings().get('librarianIds', []).removeAll(mine);
+        return m.to.hasOnly(lib) && m.to.hasAll(lib) && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'])
+          && m.get('groupId', '') == '';
+      }
+      // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
+      // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
+      function maySendTo(m, id, about, mine) {
+        return m.kind == 'library' ? libNote(m, mine)
+          : (m.kind == 'roster' ? mayRosterNote(m, id)
+          : (m.kind == 'event' ? eventNote(m)
+          : (about == 'petty' ? pettyNote(m, id)
+          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m))))));
+      }
+      // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
+      // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
+      // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
+      function namedAs(n, p) {
+        let l = p.get('lastName', '');
+        return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
+      }
+      function okMessage(d, id) {
+        let kind = d.kind;
+        let about = d.get('about', '');
+        let to = d.to;
+        let mine = myIds();
+        let from = d.get('fromName', '');
+        let reply = d.get('replyTo', '');
+        let title = d.get('title', '');
+        let aud = d.get('audience', '');
+        let got = d.get('deliveredBy', []);
+        return d.fromId != '' && d.fromId in mine
+          && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
+            || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
+          && d.get('showFrom', 0) is int
+          && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library']
+          && reply is string && reply.size() <= 100
+          && d.get('some', false) is bool
+          && d.body is string && d.body.size() > 0 && d.body.size() <= 4000
+          && title is string && title.size() <= 120
+          && from is string && from.size() <= 120
+          && aud is string && aud.size() <= 120
+          && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
+          && got is list && got.hasOnly(mine)
+          && d.readBy is list && d.readBy.hasOnly(mine)
+          && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
+          && maySendTo(d, id, about, mine);
+      }
+      // Messages about petty cash (js/petty.js notices; about petty, petty: what it says, aboutId: the entry - or the tin, for a low
+      // tin). Each goes to one person, and its id is made from what it is about, the note and that person (a spend sent back and sent
+      // again adds its round: the digits of when it was sent back), so the same message can't be written twice. Who may be told:
+      //  waiting  - from the spender, while it waits, to a Keeper or an Administrator (not the spender)
+      //  transfer - from whoever recorded it, while it waits, to a Keeper or an Administrator
+      //  second   - from the first approver, over the level, to an Administrator or Council member (neither spender nor first approver)
+      //  approved, back, paid - to the spender (or recorder), from an approver / an approver / whoever paid it back
+      //  low      - the tin is below its low mark: from someone who uses or sees the tin, to a Keeper or an Administrator, once per step
+      function pettyAdminPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'admin'; }
+      function pettyToBoss(pid) { return pettyKeeperOf(pid) || pettyAdminPerson(pid); }
+      function pettyRound(e) { return e.get('backNote', '') == '' ? '' : '_' + string(e.get('decidedAt', '')).replace('[^0-9]', ''); }
+      function pettyNote(m, id) {
+        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && !isMe(m.to[0])
+          && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && m.get('aboutId', '').size() <= 60
+          && (m.get('petty', '') == 'low' ? pettyLowNote(m, id, m.to[0]) : pettyEntryNote(m, id, m.get('petty', ''), m.to[0]));
+      }
+      function pettyLowNote(m, id, to0) {
+        let t = get(pettyRef('pettyTins', m.aboutId)).data;
+        return id == 'petty_' + m.aboutId + '_low' + string(t.steps) + '_' + to0
+          && t.get('low', 0) > 0 && t.cash < t.get('low', 0) && (meIn(t.users) || pettySeesAllOf(me())) && pettyToBoss(to0);
+      }
+      function pettyEntryNote(m, id, n, to0) {
+        let e = get(pettyRef('pettyEntries', m.aboutId)).data;
+        return id == 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0 && (
+          (n == 'waiting' && e.type == 'spend' && e.status == 'waiting' && isMe(e.by) && to0 != e.by && pettyToBoss(to0))
+          || (n == 'transfer' && e.type == 'transfer' && e.status == 'waiting' && isMe(e.by) && pettyToBoss(to0))
+          || (n == 'second' && e.status == 'waiting' && isMe(e.get('keeperOk', '')) && e.get('secondOk', '') == '' && e.amount > pettyLevel()
+            && to0 != e.by && to0 != e.get('keeperOk', '') && (pettyAdminPerson(to0) || pettyCouncilPerson(to0)))
+          || (n == 'approved' && e.status in ['approved', 'reimbursed'] && to0 == e.by && (isMe(e.get('keeperOk', '')) || isMe(e.get('secondOk', ''))))
+          || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
+          || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
+      }
+      // The reminder robot (catch-up plan step 6) moves an overdue chain on and tells the person it now asks (cover), or - after 3, or when
+      // nobody is left - the team's leaders and the roster team that a place is needed (needed). Its messages carry no words of their own
+      // (the app writes them in the reader's language), so no reason can travel; one id per step, so never twice. It reads only its own.
+      function robotNote(m, id) {
+        let tn = m.get('turns', []);
+        let s = get(swapPath(tn[0])).data;
+        return m.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && m.kind == 'roster' && m.fromId == 'robot' && m.get('fromName', '') == '' && m.get('title', '') == '' && m.get('audience', '') == '' && m.get('body', '') == ''
+          && m.get('createdAt', '').matches('^[0-9T:.Z+-]{0,40}$') && m.get('updatedAt', '').matches('^[0-9T:.Z+-]{0,40}$')
+          && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
+          && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
+            || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
+      }
+      allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
+      // The ids of the robot's notes (chain_, needed_) and of roster reminders (rr_, rl_) are kept for them: nobody may take one first
+      // with another message (selfNote ties a reminder to its own id). Checked here, not in okMessage, to stay inside the step limit.
+      allow create: if anyone() && okAt()
+        && (!id.matches('^(chain|needed|rr|rl)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered']))
+        && okMessage(request.resource.data, id);
+      allow create: if robot() && okAt() && robotNote(request.resource.data, id);
+      allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
+      allow update: if stampOnly();
+      allow update: if anyone() && mayTrackMessage(resource.data) && onlyChanges(['readBy', 'deliveredBy']) && okAt()
+        && request.resource.data.get('deliveredBy', []) is list
+        && request.resource.data.get('deliveredBy', []).hasAll(resource.data.get('deliveredBy', []))
+        && request.resource.data.get('deliveredBy', []).removeAll(resource.data.get('deliveredBy', [])).hasOnly(myIds())
+        && request.resource.data.get('readBy', []) is list
+        && request.resource.data.readBy.hasAll(resource.data.get('readBy', []))
+        && request.resource.data.readBy.removeAll(resource.data.get('readBy', [])).hasOnly(myIds());
+      // The sender may delete their own message, except a welcome to a team: it is sent once (its id says for whom), and deleting it
+      // would let them send another
+      allow delete: if manager() || (anyone() && isMe(resource.data.get('fromId', '')) && resource.data.get('roster', '') != 'welcome');
+    }
+    // Why someone can't make a turn (id = their "can't make it" message, which says only that they can't). Kept apart from the
+    // message because Administrators and Pastors can open every message, and Pastors see only counts (decided 7 Dec 2026): read by
+    // the people that message went to, the person themselves and Administrators. Deleted with the message, and after 90 days.
+    match /declineNotes/{id} {
+      function okDeclineNote(d, m) {
+        return d.keys().hasOnly(['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(d.fromId)
+          && m.kind == 'roster' && m.roster == 'declined' && m.fromId == d.fromId && m.to == d.to
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 300 && d.createdAt is string && d.createdAt.size() <= 40;
+      }
+      allow read: if admin() || (anyone() && (meIn(resource.data.to) || isMe(resource.data.fromId)));
+      allow create: if anyone() && okDeclineNote(request.resource.data, getAfter(/databases/$(database)/documents/messages/$(id)).data);
+      allow delete: if manager() || (anyone() && (meIn(resource.data.to) || isMe(resource.data.fromId)));
+    }
+    // Midweek Groups online (js/studies.js): this week's meeting and notes links. Posted by the group's leaders and co-leaders
+    // (and Administrators and Pastors); read by the group's members when it was posted (to) - or by anyone signed in when the
+    // group opened it to the whole church (open). Only web links (http or https).
+    function postsLife(g) {
+      return anyone() && g.get('type', '') == 'life'
+        && (meIn(g.get('leaderIds', [])) || (meIn(g.get('memberIds', [])) && g.get('roles', {}).get(me(), '') == 'coleader'));
+    }
+    function okLink(u) { return u is string && u.size() <= 500 && (u == '' || u.matches('https?://[^ ]+')); }
+    function okStudy(d) {
+      return d.keys().hasOnly(['groupId', 'groupName', 'date', 'time', 'meet', 'notes', 'topic', 'open', 'showFrom', 'to', 'fromId', 'fromName', 'createdAt', 'updatedAt'])
+        && d.groupId is string && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.time is string && d.time.matches('[0-2][0-9]:[0-5][0-9]')
+        && okLink(d.get('meet', '')) && okLink(d.get('notes', '')) && d.get('meet', '') + d.get('notes', '') != ''
+        && d.get('topic', '') is string && d.get('topic', '').size() <= 120 && d.get('groupName', '') is string && d.get('groupName', '').size() <= 80
+        && d.get('open', false) is bool && d.get('showFrom', 0) is int && d.to is list && d.to.size() <= 3000
+        && d.get('fromName', '') is string && d.get('fromName', '').size() <= 100 && d.get('fromId', '') is string;
+    }
+    function mayPostStudy(d) { let g = careOf(d.groupId); return (manager() || postsLife(g)) && d.to.hasOnly(g.get('memberIds', [])); }
+    match /studies/{id} {
+      allow read: if manager() || (anyone() && (resource.data.get('open', false) == true || meIn(resource.data.get('to', []))));
+      allow create: if anyone() && okStudy(request.resource.data) && isMe(request.resource.data.fromId) && mayPostStudy(request.resource.data);
+      allow update: if anyone() && okStudy(request.resource.data) && request.resource.data.groupId == resource.data.groupId && mayPostStudy(request.resource.data);
+      allow delete: if manager() || postsLife(careOf(resource.data.groupId));
+    }
+    // Message groups (e.g. Worship team leaders): Administrators and Pastors set them up; members see the groups they are in.
+    match /msgGroups/{gid} {
+      allow read: if manager() || (anyone() && meIn(resource.data.get('memberIds', [])));
+      allow write: if manager();
+    }
+    // Offers to serve: a person asks to join a position, change how often, or stop; the roster coordinator answers.
+    match /serveOffers/{id} {
+      // teamId (offers to join only): that team's leaders see the offer too, say "not now" (with a reply), or say yes - they
+      // add the person to the team (skills) and the offer goes
+      allow read: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId));
+      allow create: if rosterer()
+        || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
+            && request.resource.data.kind in ['join', 'change', 'stop']
+            && request.resource.data.keys().hasOnly(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
+            && (request.resource.data.get('teamId', '') == ''
+              || (request.resource.data.kind == 'join' && request.resource.data.teamId == positionData(request.resource.data.positionId).teamId)));
+      allow update: if rosterer()
+        || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId) && onlyChanges(['status', 'reply', 'updatedAt'])
+            && request.resource.data.status == 'declined' && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 500);
+      allow delete: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId));
+    }
+    // Family details people ask the church office to change (marital status, wedding anniversary, spouse, children).
+    // Nothing changes until an Administrator checks the request and makes the changes.
+    match /detailChanges/{id} {
+      allow read: if may('people') || mine(resource.data.personId);
+      allow create: if may('people')
+        || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
+            && request.resource.data.keys().hasOnly(['personId', 'maritalStatus', 'anniversary', 'spouse', 'children', 'note', 'status', 'createdAt', 'updatedAt']));
+      allow update: if may('people');
+      allow delete: if may('people') || mine(resource.data.personId);
+    }
+    // Applications to become a Church Partner, sent from the person's own page. Administrators and Pastors read and answer
+    // them (how someone came to faith is religious information: special personal information, kept for the church's members).
+    match /partnerApps/{id} {
+      allow read: if isRole(['admin', 'pastor']) || mine(resource.data.personId);
+      allow create: if isRole(['admin', 'pastor'])
+        || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
+            && request.resource.data.keys().hasOnly(['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich',
+              'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']));
+      allow update: if isRole(['admin', 'pastor']);
+      allow delete: if isRole(['admin', 'pastor']) || mine(resource.data.personId);
+    }
+    // Away dates people enter themselves.
+    match /blockouts/{id} {
+      allow read: if staff() || mine(resource.data.personId);
+      allow create, update: if (rosterer() || mine(request.resource.data.personId)) && okAt();
+      allow update: if stampOnly();
+      allow delete: if rosterer() || mine(resource.data.personId);
+    }
+    // Approved leave as plain dates (no leave type or reason), so rosters can skip people who are away.
+    // Dates away (decided 4 Dec 2026): the person themselves, Administrators and the Rector, the stand-in approver while
+    // standing in, and the people who make rosters (Roster coordinators, Pastors with the "rosters" tick, Children's
+    // ministry) - who see them on the roster only as "Away". Not other Pastors, other staff, members or attendees.
+    // The reminder robot reads them too (catch-up plan step 5, decided 9 Dec 2026), so nobody is reminded while away: dates only.
+    match /away/{id} {
+      allow read: if leaveAll() || rosterer() || isRole(['kids']) || standIn() || mine(resource.data.personId) || robot();
+      allow create, update: if (leaveMay()
+        || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
+      allow delete: if leaveMay() || mine(resource.data.personId);
+    }
+
+    // ---------- "download only what changed" (roadmap 032) ----------
+    // A deleted record of one of these lists leaves gone/{list}~{id}: only the list's name, the record's id and the server's
+    // time - nothing about the record. Anyone signed in may write one, but only for a record that no longer exists, and read
+    // them (an id says nothing). Administrators' apps clear them after 90 days.
+    // Three places, so a note is read only by people who may read that whole list (rules review G1, 2 Dec 2026): a note about a
+    // person-keyed record (officeNotes~p14) must not tell an attendee that Thandi had office notes.
+    //   gone       - lists anyone may read whole: teams, positions, services, groups, directory, names; and away, whose ids are
+    //                leave request ids (they say nothing about the person or the leave)
+    //   goneStaff  - lists the staff read whole: people, families, consents, skills, assignments, guardians, messages, blockouts,
+    //                pickNames, contacts
+    //   goneOffice - lists only Administrators and Pastors read whole, keyed by person: details, officeNotes
+    // A note is written only in the same write that deletes a record that existed (G2), so who may write one follows who may
+    // delete that record, and nobody can fill the place with made-up notes.
+    function goneNote(gid, lists) {
+      let d = request.resource.data;
+      return anyone() && d.keys().hasOnly(['c', 'id', '_at']) && d._at == request.time && d.id is string && d.c in lists
+        && gid == d.c + '~' + d.id
+        && exists(/databases/$(database)/documents/$(d.c)/$(d.id))
+        && !existsAfter(/databases/$(database)/documents/$(d.c)/$(d.id));
+    }
+    match /gone/{gid} {
+      allow read: if anyone();
+      allow create, update: if goneNote(gid, ['teams', 'positions', 'services', 'away', 'groups', 'directory', 'names']);
+      allow delete: if admin();
+    }
+    match /goneStaff/{gid} {
+      // A team leader who takes someone off a published turn also notes who was on it, the turn's team and which leader did it (by;
+      // record ids only), so the "no longer needed" message sent later can be checked (messages leaderTold). Only as the turn itself said, in the write that
+      // deletes it; never for a draft, or for someone who had already said no. Only the staff may read it, as they read every turn.
+      function takenOff(gid, d) {
+        let was = get(/databases/$(database)/documents/assignments/$(d.id)).data;
+        return d.keys().hasOnly(['c', 'id', '_at', 'personId', 'teamId', 'by']) && d._at == request.time && d.c == 'assignments' && gid == 'assignments~' + d.id
+          && d.get('by', '') != '' && d.by in myIds()
+          && !existsAfter(/databases/$(database)/documents/assignments/$(d.id))
+          && shownTurn(was) && was.status != 'declined' && d.personId != '' && d.personId == was.personId && d.teamId != '' && d.teamId == was.teamId;
+      }
+      allow read: if staff();
+      allow create, update: if goneNote(gid, ['people', 'families', 'consents', 'skills', 'assignments', 'guardians', 'messages', 'blockouts', 'pickNames', 'contacts'])
+        || (anyone() && takenOff(gid, request.resource.data));
+      allow delete: if admin();
+    }
+    match /goneOffice/{gid} {
+      allow read: if isRole(['admin', 'pastor']);
+      allow create, update: if goneNote(gid, ['details', 'officeNotes']);
+      allow delete: if admin();
+    }
+
+    // ---------- leave (same rules as Leave Manager) ----------
+    match /leave/{doc} {
+      allow read: if anyone();
+      allow write: if leaveMay();
+    }
+    // Staff see and request their own leave; everyone's is seen only by Administrators and the Rector (and the stand-in
+    // approver while standing in); Administrators (and the Rector with the "leave" tick) approve.
+    match /leaveRequests/{id} {
+      allow read: if leaveAll() || standIn() || mine(resource.data.staffId);
+      allow create: if leaveMay() || (mine(request.resource.data.staffId) && (
+        request.resource.data.status == 'Pending'
+        || (request.resource.data.status == 'Approved'
+            && request.resource.data.type in get(/databases/$(database)/documents/leave/config).data.autoApprove)));
+      allow update: if leaveMay()
+        || (mine(resource.data.staffId) && request.resource.data.status == 'Cancelled'
+            && onlyChanges(['status', 'cancelledBy']))
+        || (standIn() && !isMe(resource.data.staffId) && resource.data.status == 'Pending'
+            && request.resource.data.status in ['Approved', 'Declined'] && onlyChanges(['status', 'decidedBy', 'decidedOn']));
+      allow delete: if leaveMay();
+    }
+    match /leaveAdjustments/{id} {
+      allow read: if leaveAll() || mine(resource.data.staffId);
+      allow write: if leaveMay();
+    }
+
+    // ---------- Elvanto: approved leave as Unavailable Volunteers (names and dates only) ----------
+    // Administrators manage the list; staff add entries for their own leave (e.g. cancelling approved leave);
+    // the robot reads it and reports what it did.
+    match /elvantoSync/{id} {
+      allow read: if may('import') || robot() || mine(resource.data.personId);
+      allow create: if may('import')
+        || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.status == 'Waiting'
+            && request.resource.data.keys().hasOnly(['personId', 'name', 'start', 'end', 'want', 'have', 'haveNote', 'status', 'note', 'createdAt', 'updatedAt']));
+      allow update: if may('import')
+        || ((mine(resource.data.personId) || standIn()) && request.resource.data.personId == resource.data.personId && request.resource.data.status == 'Waiting'
+            && onlyChanges(['name', 'start', 'end', 'want', 'status', 'note', 'updatedAt']))
+        || (robot() && onlyChanges(['status', 'note', 'have', 'haveNote', 'doneAt']));
+      allow delete: if may('import');
+    }
+    // What the robot found in Elvanto (nightly, when switched on): names and dates of Unavailable Volunteers, for an
+    // Administrator to check and apply in Church & Trellis (Import). The robot writes it; only Administrators read or delete it.
+    match /elvantoFound/{id} {
+      allow read, delete: if may('import');
+      allow create, update: if robot() && request.resource.data.keys().hasOnly(['readAt', 'entries', 'rows', 'unread', 'pages', 'applied']);
+    }
+    match /robotStatus/{id} {
+      allow read: if may('import');
+      allow write: if robot();
+    }
+
+    // ---------- translations ----------
+    // Anyone signed in may suggest better wording in a language. The people who check a language (the languages on their
+    // access-list entry, set by an Administrator) and Administrators decide; approved wording goes into words/{language},
+    // which everyone signed in reads. A suggestion keeps who sent it, so the checker can thank or ask them.
+    function checks(lang) { return anyone() && lang in access().get('langs', []); }
+    match /words/{lang} {
+      allow read: if anyone();
+      allow create, update: if (may('words') || checks(lang)) && request.resource.data.keys().hasOnly(['words', 'updatedAt', 'createdAt', 'by'])
+        && request.resource.data.words is map;
+      allow delete: if may('words') || checks(lang);
+    }
+    match /wordIdeas/{id} {
+      allow read: if may('words') || mine(resource.data.personId) || checks(resource.data.lang);
+      allow create: if mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
+        && request.resource.data.keys().hasOnly(['lang', 'en', 'text', 'note', 'personId', 'name', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.lang is string && request.resource.data.en is string
+        && request.resource.data.text is string && request.resource.data.text.size() <= 3000
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 500;
+      allow update: if (may('words') || checks(resource.data.lang))
+        && onlyChanges(['status', 'reply', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+        && request.resource.data.status in ['used', 'declined'];
+      allow delete: if may('words') || checks(resource.data.lang) || mine(resource.data.personId);
+    }
+
+    // ---------- leadership groups (js/leaders.js): the Council, elders, ministry leaders ----------
+    // Names, roles, titles and portfolios only. Administrators and Pastors set them up. An open group is seen by everyone
+    // signed in; any other only by its own members.
+    function bodyRef(id) { return /databases/$(database)/documents/leaderBodies/$(id); }
+    function inBody(id) { return anyone() && meIn(get(bodyRef(id)).data.get('memberIds', [])); }
+    match /leaderBodies/{id} {
+      allow read: if manager() || (anyone() && (resource.data.get('open', false) == true || meIn(resource.data.get('memberIds', []))));
+      allow create, update: if manager() && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.open is bool && request.resource.data.memberIds is list;
+      allow delete: if manager();
+    }
+
+    // ---------- the Archive (js/archive.js): minutes, plans, staff contracts, appraisals ----------
+    // Archive access is limited to Administrators and Council members. The record's own access rule remains an
+    // additional limit for Council members; Administrators see and manage every record. Files follow the same rule.
+    function seniorId() { return get(/databases/$(database)/documents/settings/church).data.get('seniorPastorId', ''); }
+    function keeper() { return admin() || (isRole(['pastor']) && isMe(seniorId())); }
+    function archivePreviewMember(id) {
+      return id != '' && exists(/databases/$(database)/documents/archivePreviewMembers/$(id));
+    }
+    function councilMember() {
+      return anyone() && (archivePreviewMember(me())
+        || (also().size() > 0 && archivePreviewMember(also()[0]))
+        || (also().size() > 1 && archivePreviewMember(also()[1]))
+        || (also().size() > 2 && archivePreviewMember(also()[2])));
+    }
+    // Past the Administrator/Council gate: does the record's own access let this person see it? (Kept apart from the gate,
+    // so a rule checks the costly Council membership only once - Firestore allows 1000 steps per request.)
+    function recordAllows(d) {
+      return (d.get('access', '') == 'private' && keeper())
+        || (d.get('access', '') == 'all' && anyone())
+        || (d.get('access', '') == 'office' && manager())
+        || (d.get('bodyId', '') != '' && inBody(d.bodyId))
+        || mine(d.get('shownTo', ''));
+    }
+    function seesRecord(d) { return admin() || (councilMember() && recordAllows(d)); }
+    function okRecord(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 150
+        && d.access in ['all', 'body', 'office', 'private']
+        && d.get('bodyId', '') is string && (d.access == 'body') == (d.get('bodyId', '') != '')
+        && d.get('shownTo', '') is string && (d.get('shownTo', '') == '' || d.shownTo == d.get('aboutId', ''))
+        && d.get('displayOnApplication', false) is bool;
+    }
+    // Council members manage only records they may see, and can't change one into something they couldn't see
+    // (e.g. open up a private staff contract to themselves).
+    function archiveRef(id) { return /databases/$(database)/documents/archive/$(id); }
+    function managesRecord(id) { return admin() || (councilMember() && (!exists(archiveRef(id)) || recordAllows(get(archiveRef(id)).data))); }
+    // A record's file: as managesRecord, but never a record shown on the membership form (Administrators only)
+    function changesFile(id) {
+      return admin() || (councilMember() && (!exists(archiveRef(id))
+        || (recordAllows(get(archiveRef(id)).data) && !get(archiveRef(id)).data.get('displayOnApplication', false))));
+    }
+    match /archive/{id} {
+      allow read: if seesRecord(resource.data);
+      allow create: if okRecord(request.resource.data)
+        && (admin() || (councilMember() && !request.resource.data.get('displayOnApplication', false) && recordAllows(request.resource.data)));
+      allow update: if okRecord(request.resource.data)
+        && (admin() || (councilMember() && recordAllows(resource.data) && recordAllows(request.resource.data)
+          && request.resource.data.get('displayOnApplication', false) == resource.data.get('displayOnApplication', false)));
+      // Deleting follows editing: a Council member never deletes a record shown on the membership form (Administrators do)
+      allow delete: if admin() || (councilMember() && recordAllows(resource.data) && !resource.data.get('displayOnApplication', false));
+      // Parts are written before a new record, so a part of a record that doesn't exist yet may be written too.
+      match /parts/{n} {
+        allow read: if seesRecord(get(archiveRef(id)).data);
+        allow create, update: if changesFile(id) && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+        allow delete: if changesFile(id);
+      }
+    }
+    // A deliberately limited public copy of documents an Administrator selected for the membership form.
+    // Private archive notes, access rules, staff details and source files are never copied here.
+    match /applicationDocuments/{id} {
+      allow read: if anyone();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['title', 'date', 'link', 'fileName', 'fileType', 'parts', 'fileVersion'])
+        && request.resource.data.keys().hasAll(['title', 'date', 'link', 'fileName', 'fileType', 'parts', 'fileVersion'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150
+        && request.resource.data.date is string && request.resource.data.date.size() <= 10
+        && request.resource.data.link is string && request.resource.data.link.size() <= 500
+        && request.resource.data.fileName is string && request.resource.data.fileName.size() <= 150
+        && request.resource.data.fileType is string && request.resource.data.fileType.size() <= 150
+        && request.resource.data.parts is int && request.resource.data.parts >= 0 && request.resource.data.parts <= 24
+        && request.resource.data.fileVersion is string && request.resource.data.fileVersion.size() <= 80
+        && ((request.resource.data.parts == 0 && request.resource.data.fileVersion == '') || (request.resource.data.parts > 0 && request.resource.data.fileVersion.size() > 0));
+      allow delete: if admin();
+      match /files/{version}/parts/{n} {
+        allow read: if anyone() && exists(/databases/$(database)/documents/applicationDocuments/$(id))
+          && get(/databases/$(database)/documents/applicationDocuments/$(id)).data.fileVersion == version;
+        allow create, update: if admin() && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+        allow delete: if admin();
+      }
+    }
+    // Kept in step with Council membership in the Leadership page by Administrators and Pastors. Each entry names the
+    // Council (a leadership group with "council" in its name) and is only allowed if the person really is in it.
+    match /archivePreviewMembers/{id} {
+      allow read: if manager() || isMe(id);
+      allow create, update: if manager() && request.resource.data.keys().hasOnly(['personId', 'bodyId']) && request.resource.data.personId == id
+        && request.resource.data.bodyId is string && request.resource.data.bodyId.size() > 0
+        && exists(bodyRef(request.resource.data.bodyId))
+        && get(bodyRef(request.resource.data.bodyId)).data.name.lower().matches('.*council.*')
+        && id in get(bodyRef(request.resource.data.bodyId)).data.get('memberIds', []);
+      allow delete: if manager();
+    }
+    function okArchivePreviewPart(d) {
+      return d.keys().hasOnly(['data']) && d.data is string && d.data.size() <= 950000;
+    }
+    // A preview is an exact copy of a part of the record's own file, made by someone who may see that record.
+    match /archivePreviews/{id}/parts/{n} {
+      allow read: if seesRecord(get(archiveRef(id)).data);
+      allow create, update: if okArchivePreviewPart(request.resource.data)
+        && managesRecord(id)
+        && exists(/databases/$(database)/documents/archive/$(id)/parts/$(n))
+        && request.resource.data.data == get(/databases/$(database)/documents/archive/$(id)/parts/$(n)).data.data;
+      allow delete: if managesRecord(id);
+    }
+
+    // ---------- the Library (js/library.js) ----------
+    // Everyone signed in sees the items (books, DVDs, CDs...), their covers and the library's policy. The librarians
+    // (Administrators, and the people named in settings librarianIds by an Administrator or the Senior Pastor) add items,
+    // write the policy and record loans and returns. A loan is seen by the librarians and by the person who borrowed it.
+    // A new loan needs the borrower's name and mobile number (a visitor not on the church's list has no personId).
+    function librarian() {
+      return admin() || (anyone() && meIn(get(/databases/$(database)/documents/settings/church).data.get('librarianIds', [])));
+    }
+    match /books/{id} {
+      allow read: if anyone();
+      allow create: if librarian() && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150;
+      allow update: if (librarian() && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150)
+        || (anyone() && onlyChanges(['out', 'lastClaimId']) && validLibraryClaim(id));
+      allow delete: if librarian();
+    }
+    function okLoan(d) {
+      return d.bookId is string && d.personId is string && d.get('mobile', '') is string && d.get('mobile', '').size() <= 30
+        && (d.personId != '' || (d.get('visitor', false) == true && d.get('name', '') is string && d.get('name', '').size() > 0 && d.get('name', '').size() <= 100));
+    }
+    function pendingLibraryLoan(d) {
+      return d.status == 'pending' && d.get('back', '') == '' && d.get('visitor', false) == false
+        && d.personId is string && isMe(d.personId) && d.get('name', '') is string && d.get('name', '').size() > 0
+        && d.get('name', '').size() <= 100 && d.get('mobile', '') is string && d.get('mobile', '').size() >= 7
+        && d.get('mobile', '').size() <= 30
+        && d.get('note', '') is string && d.get('note', '').size() <= 300 && d.get('title', '') is string && d.get('title', '').size() <= 300
+        && d.get('out', '') is string && d.get('out', '').size() <= 40 && d.get('due', '') is string && d.get('due', '').size() <= 40
+        && d.keys().hasOnly(['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt']);
+    }
+    function validLibraryClaim(id) {
+      let bookPath = /databases/$(database)/documents/books/$(id);
+      let loanId = request.resource.data.get('lastClaimId', '');
+      let loanPath = /databases/$(database)/documents/loans/$(loanId);
+      return loanId is string && loanId.size() > 0 && existsAfter(loanPath) && !exists(loanPath)
+        && getAfter(loanPath).data.bookId == id && getAfter(loanPath).data.status == 'pending'
+        && isMe(getAfter(loanPath).data.personId) && getAfter(loanPath).data.get('back', '') == ''
+        && getAfter(bookPath).data.out == resource.data.get('out', 0) + 1
+        && getAfter(bookPath).data.out <= resource.data.get('copies', 1)
+        && resource.data.get('removed', '') == '' && resource.data.get('repairing', false) == false;
+    }
+    function validClaimedBook(id) {
+      let bookPath = /databases/$(database)/documents/books/$(request.resource.data.bookId);
+      return existsAfter(bookPath) && getAfter(bookPath).data.lastClaimId == id
+        && getAfter(bookPath).data.out == get(bookPath).data.get('out', 0) + 1
+        && getAfter(bookPath).data.out <= get(bookPath).data.get('copies', 1)
+        && get(bookPath).data.get('removed', '') == '' && get(bookPath).data.get('repairing', false) == false;
+    }
+    match /loans/{id} {
+      allow read: if librarian() || mine(resource.data.get('personId', ''));
+      allow create: if (librarian() && okLoan(request.resource.data) && request.resource.data.get('mobile', '').size() >= 7)
+        || (anyone() && pendingLibraryLoan(request.resource.data) && validClaimedBook(id));
+      allow update: if librarian() && okLoan(request.resource.data);
+      allow delete: if librarian();
+    }
+    match /libraryDuplicateIgnores/{id} {
+      allow read: if librarian();
+      allow create, update: if librarian() && request.resource.data.keys().hasOnly(['pair', 'createdAt', 'updatedAt'])
+        && request.resource.data.pair == id && id.size() <= 200;
+      allow delete: if librarian();
+    }
+    // The Library checks note: one record (libraryChecks/summary) holding the counts of possible duplicates and of authors
+    // spelt more than one way, with up to 10 short example lines of each (book titles or author names joined by " - "). The
+    // librarians' apps work it out from the books they already have open in the Library and save it here, so Home reads one
+    // record instead of every book. Only librarians (and Administrators) read or write it.
+    function okCheckLine(l, i) { return l.size() <= i || (l[i] is string && l[i].size() <= 400); }
+    function okCheckLines(l) {
+      return l is list && l.size() <= 10 && okCheckLine(l, 0) && okCheckLine(l, 1) && okCheckLine(l, 2) && okCheckLine(l, 3) && okCheckLine(l, 4)
+        && okCheckLine(l, 5) && okCheckLine(l, 6) && okCheckLine(l, 7) && okCheckLine(l, 8) && okCheckLine(l, 9);
+    }
+    function okLibraryChecks(d) {
+      return d.keys().hasOnly(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors'])
+        && d.checkedAt is string && d.checkedAt.size() >= 10 && d.checkedAt.size() <= 40
+        && d.duplicateCount is int && d.duplicateCount >= 0 && d.duplicateCount <= 999
+        && d.authorCount is int && d.authorCount >= 0 && d.authorCount <= 999
+        && okCheckLines(d.duplicates) && okCheckLines(d.authors)
+        && (!('createdAt' in d) || (d.createdAt is string && d.createdAt.size() <= 40))
+        && (!('updatedAt' in d) || (d.updatedAt is string && d.updatedAt.size() <= 40));
+    }
+    match /libraryChecks/{id} {
+      allow read: if librarian();
+      allow create, update: if librarian() && id == 'summary' && okLibraryChecks(request.resource.data);
+      allow delete: if librarian() && id == 'summary';
+    }
+    match /covers/{id} {
+      allow read: if anyone();
+      allow create, update: if librarian() && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 200000;
+      allow delete: if librarian();
+    }
+    match /libraryPolicy/{doc} {
+      allow read: if anyone();
+      allow create, update: if doc == 'policy' && (librarian() || keeper())
+        && request.resource.data.keys().hasOnly(['text', 'name', 'type', 'data', 'updatedAt', 'by'])
+        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 20000
+        && request.resource.data.get('data', '') is string && request.resource.data.get('data', '').size() <= 900000;
+      allow delete: if librarian() || keeper();
+    }
+
+    // ---------- the Library: the catalogue on a few pages (docs/architecture/handover/library-reads-design.md) ----------
+    // A copy of the items for reading, about 200 to a page, kept in step with books/{id} by the librarians' apps in the same write.
+    // Everyone signed in reads it (exactly who reads books today). Never deleted: switched off with `off` instead.
+    match /libraryCatalogue/{page} {
+      allow read: if anyone();
+      allow create, update: if librarian() && page.matches('^p[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['v', 'b', 'off', '_at'])
+        && request.resource.data.v == 1
+        && request.resource.data.b is map && request.resource.data.b.size() <= 250
+        && request.resource.data.get('off', false) is bool
+        && request.resource.data._at == request.time;
+      allow delete: if false;
+    }
+
+    // ---------- the Library: reviews (stars with a comment) and the scores (docs/architecture/handover/library-ratings-design.md) ----------
+    // A review: bookReviews/{personId}~{bookId}, one per person per item, posted under the writer's own full name by an adult on the
+    // active list. Everyone signed in reads the ones that are not hidden (attendees only where the church lets them see names); the
+    // writer reads their own; librarians, and those who may edit people (for tidying), read them all.
+    // The scores: libraryStats/ratings = { b: { bookId: { s: sum of the stars that count, c: how many count } }, last, at }. The two
+    // lock together: a review cannot change without its score moving by exactly what the change is worth (moved), and the score
+    // cannot move without its review, named in `last` (rateMove). Never edit either by hand in the console - nothing can repair it.
+    // Times lent: libraryStats/borrows = { n: { bookId: n }, since }, written by librarians only (a helpful number, not an audited one).
+    match /bookReviews/{rid} {
+      function ratingsPath() { return /databases/$(database)/documents/libraryStats/ratings; }
+      function scoresBefore() { return exists(ratingsPath()) ? get(ratingsPath()).data.get('b', {}) : {}; }
+      function scoresAfter() { return existsAfter(ratingsPath()) ? getAfter(ratingsPath()).data.get('b', {}) : {}; }
+      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
+      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
+      // Every change to a review moves its item's score by exactly the right amount, in the same write
+      function moved(bid, before, after) {
+        return scoresAfter().get(bid, {}).get('s', 0) == scoresBefore().get(bid, {}).get('s', 0) + val(after) - val(before)
+          && scoresAfter().get(bid, {}).get('c', 0) == scoresBefore().get(bid, {}).get('c', 0) + one(after) - one(before);
+      }
+      function bookPath(bid) { return /databases/$(database)/documents/books/$(bid); }
+      // The item has been deleted for good (purged): its reviews go without touching the score
+      function bookGone(bid) { return !existsAfter(bookPath(bid)); }
+      // The writer: an adult on the active list, under their own full name as their record has it (a missing record fails)
+      function okWriter(pid, name) {
+        let p = get(/databases/$(database)/documents/people/$(pid)).data;
+        let first = p.get('preferredName', '') != '' ? p.preferredName : p.get('firstName', '');
+        return p.get('familyRole', '') != 'child' && p.get('active', true) != false
+          && name == (first + ' ' + p.get('lastName', '')).trim();
+      }
+      function okReview(d) {
+        return d.keys().hasOnly(['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at',
+                                 'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+          && d.bookId is string && d.personId is string && rid == d.personId + '~' + d.bookId
+          && d.stars is int && d.stars >= 1 && d.stars <= 5
+          && d.text is string && d.text.size() >= 2 && d.text.size() <= 1000
+          && d.name is string && d.name.size() <= 100 && (d.name.size() > 0 || d.get('former', false) == true)
+          && d.agreed == true && d.notice is int && d.hidden is bool;
+      }
+      // The owner's answer 2: attendees see the reviews only where the church lets them see names
+      function seesNames() { return !attendee() || attendeeCan('names'); }
+      // The writer has left, died or been deleted
+      function goneOrLeft(pid) {
+        let ref = /databases/$(database)/documents/people/$(pid);
+        return !exists(ref) || get(ref).data.get('active', true) == false;
+      }
+
+      allow read: if (anyone() && resource.data.hidden == false && seesNames())
+        || mine(resource.data.personId) || librarian() || may('people');
+      // "Have I reviewed this yet?": looking up one's own review before it exists (the transaction that posts it starts so)
+      allow get: if resource == null && anyone() && isMe(rid.split('~')[0]);
+
+      allow create: if anyone() && isMe(request.resource.data.personId) && okReview(request.resource.data)
+        && request.resource.data.hidden == false
+        && !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
+        && request.resource.data.at == request.time
+        && okWriter(request.resource.data.personId, request.resource.data.name)
+        && get(bookPath(request.resource.data.bookId)).data.get('removed', '') == ''
+        && moved(request.resource.data.bookId, null, request.resource.data);
+
+      // The writer: stars and words only (and their name back, if they had left and are back). A hidden review stays hidden.
+      allow update: if mine(resource.data.personId) && okReview(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stars', 'text', 'name', 'notice', 'at', 'former'])
+        && !('former' in request.resource.data)
+        && request.resource.data.at == request.time
+        && okWriter(resource.data.personId, request.resource.data.name)
+        && moved(resource.data.bookId, resource.data, request.resource.data);
+
+      // A librarian: hide, or show again - nothing else
+      allow update: if librarian()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy'])
+        && request.resource.data.hidden is bool
+        && (request.resource.data.hidden
+          ? (isMe(request.resource.data.get('hiddenBy', '')) && request.resource.data.get('hiddenAt', null) == request.time
+            && request.resource.data.get('hiddenWhy', '') is string && request.resource.data.get('hiddenWhy', '').size() <= 200)
+          : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']))
+        && moved(resource.data.bookId, resource.data, request.resource.data);
+
+      // The writer has left or died: the name comes off, nothing else (stars and hidden can't change here, so the score stays)
+      allow update: if may('people') && goneOrLeft(resource.data.personId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'former'])
+        && request.resource.data.name == '' && request.resource.data.get('former', false) == true;
+
+      // Delete: the writer, but not while a librarian has hidden it (otherwise deleting and posting again would undo the hiding);
+      // a librarian; or whoever may edit people once the writer has left or been deleted (a person's own request to have their
+      // information deleted) - with the score move, unless the item itself is gone
+      allow delete: if ((mine(resource.data.personId) && (resource.data.hidden == false || bookGone(resource.data.bookId)))
+          || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
+        && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
+    }
+
+    match /libraryStats/{doc} {
+      // out: copies on loan, a mirror of books/{id}.out (docs/architecture/handover/library-reads-design.md). A librarian keeps it;
+      // anyone else may move one item's number, only to what the book itself says after this write, and only in the write that
+      // makes their own valid request (the book rule checks that).
+      function prevOut() { return resource == null ? {} : resource.data.get('o', {}); }
+      function bookRef(bid) { return /databases/$(database)/documents/books/$(bid); }
+      function claimedNow(bid) {
+        return exists(bookRef(bid)) && existsAfter(bookRef(bid))
+          && getAfter(bookRef(bid)).data.get('lastClaimId', '') != get(bookRef(bid)).data.get('lastClaimId', '')
+          && request.resource.data.o.get(bid, 0) == getAfter(bookRef(bid)).data.get('out', 0)
+          && request.resource.data.o.get(bid, 0) is int && request.resource.data.o.get(bid, 0) >= 1;
+      }
+      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
+      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
+      // ratings: changes only together with the one review named in `last`, and only by what that review's change is worth
+      function rateMove() {
+        let d = request.resource.data;
+        let path = /databases/$(database)/documents/bookReviews/$(d.last);
+        let before = exists(path) ? get(path).data : null;
+        let after = existsAfter(path) ? getAfter(path).data : null;
+        let bid = after != null ? after.bookId : before.bookId;
+        let prev = resource == null ? {} : resource.data.get('b', {});
+        let next = d.get('b', {});
+        return before != after
+          && next.diff(prev).affectedKeys().hasOnly([bid])
+          && next.get(bid, {}).keys().hasOnly(['s', 'c'])
+          && next.get(bid, {}).get('s', 0) == prev.get(bid, {}).get('s', 0) + val(after) - val(before)
+          && next.get(bid, {}).get('c', 0) == prev.get(bid, {}).get('c', 0) + one(after) - one(before)
+          && next.get(bid, {}).get('c', 0) >= 0 && next.get(bid, {}).get('s', 0) >= 0;
+      }
+      allow read: if anyone();
+      allow delete: if false;
+      allow create, update: if doc == 'ratings' && anyone()
+        && request.resource.data.keys().hasOnly(['b', 'last', 'at']) && request.resource.data.get('last', null) is string
+        && request.resource.data.get('at', null) == request.time && request.resource.data.get('b', null) is map
+        && rateMove();
+
+      // borrows: librarians only
+      allow create, update: if doc == 'borrows' && librarian()
+        && request.resource.data.keys().hasOnly(['n', 'since', 'updatedAt'])
+        && request.resource.data.get('n', {}) is map
+        && request.resource.data.get('since', '') is string && request.resource.data.get('since', '').size() <= 10
+        && request.resource.data.get('updatedAt', '') is string && request.resource.data.get('updatedAt', '').size() <= 40;
+
+      // out (see above): a librarian keeps it; anyone else only with their own valid request, to the true number
+      allow create, update: if doc == 'out'
+        && request.resource.data.keys().hasOnly(['o', 'last', 'at', 'checked', 'full'])
+        && request.resource.data.get('o', null) is map && request.resource.data.get('last', null) is string
+        && request.resource.data.get('at', null) == request.time
+        && request.resource.data.get('checked', '') is string && request.resource.data.get('checked', '').size() <= 40
+        && request.resource.data.get('full', '') is string && request.resource.data.get('full', '').size() <= 40
+        && (librarian()
+          || (anyone() && resource != null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['o', 'last', 'at'])
+            && request.resource.data.o.diff(prevOut()).affectedKeys().hasOnly([request.resource.data.last])
+            && claimedNow(request.resource.data.last)));
+    }
+
+    // What it takes to become a Church Partner (Me > Become a Church Partner): written, linked or attached by
+    // Administrators, Pastors with the "settings" tick and the Senior Pastor (Rector); everyone signed in reads it.
+    match /partnerInfo/{doc} {
+      allow read: if anyone();
+      allow create, update: if doc == 'requirements' && (may('settings') || rector())
+        && request.resource.data.keys().hasOnly(['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by'])
+        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 20000
+        && request.resource.data.get('link', '') is string && request.resource.data.get('link', '').size() <= 500
+        && request.resource.data.get('data', '') is string && request.resource.data.get('data', '').size() <= 900000;
+      allow delete: if may('settings') || rector();
+    }
+
+    // ---------- parts not built yet (js/access.js PARTS, marked soon) ----------
+    // Their sections are here so the people building them each fill in their own, without clashing. Closed to everyone
+    // until then. Who may do what is decided in js/access.js; write the rules to match it (and tests/fake-firebase.js,
+    // tests/rules.test.mjs) when the part is built.
+    // ---------- Community board and Marketplace (js/community.js; docs/COMMUNITY-PLAN.md parts 2 and 3) ----------
+    // Church Partners and staff (never attendees) see what is live and pin their own; it waits for a keeper first. Keepers
+    // (js/access.js JOBS.keepers): the people in settings keepers.board / keepers.market once the church chooses, until then
+    // the Administrators, the Pastors and the church secretary (settings rosterExtra); a keeper is never an attendee.
+    // status: waiting -> live (approved, for 30 days), change (asked for a change), declined; done = sorted / sold.
+    function communityPerson() { return anyone() && !attendee(); }
+    function keepsPart(p) {
+      let st = churchSettings();
+      let chosen = st.get('keepers', {});
+      return anyone() && (p in chosen ? meIn(chosen.get(p, [])) && !attendee()
+        : isRole(['admin', 'pastor']) || (meIn(st.get('rosterExtra', [])) && !attendee()));
+    }
+    function in31Days(ms) { return ms is int && ms <= request.time.toMillis() + 31 * 86400000; }
+    function okCommunity(p, d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.get('body', '') is string && d.get('body', '').size() <= (p == 'market' ? 1000 : 600)
+        && d.personId is string && d.get('name', '') is string && d.get('name', '').size() <= 60
+        && d.status in ['waiting', 'live', 'change', 'declined', 'done'] && d.endsAt is int
+        && d.get('renews', 0) is int && d.get('renews', 0) <= 2
+        && d.get('note', '') is string && d.get('note', '').size() <= 300 && d.get('by', '') is string && d.get('by', '').size() <= 60
+        && d.get('reports', []) is list && d.get('reports', []).size() <= 50
+        && (p == 'board'
+          ? d.keys().hasOnly(['kind', 'title', 'body', 'phone', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt'])
+            && d.kind in ['need', 'offer', 'notice', 'thanks'] && d.get('phone', '') is string && d.get('phone', '').size() <= 30
+          : d.keys().hasOnly(['kind', 'title', 'body', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt', 'price', 'offer', 'condition', 'category', 'area', 'photos', 'thumb'])
+            && d.kind in ['sale', 'wanted', 'free'] && d.get('price', 0) is number && d.get('price', 0) >= 0
+            && d.get('condition', '') is string && d.get('condition', '').size() <= 20 && d.get('category', '') is string && d.get('category', '').size() <= 20
+            && d.get('area', '') is string && d.get('area', '').size() <= 60
+            && d.get('photos', 0) is int && d.get('photos', 0) <= 3 && d.get('thumb', '') is string && d.get('thumb', '').size() <= 60000);
+    }
+    function seesItem(p, d) { return communityPerson() && (d.status in ['live', 'done'] || isMe(d.personId) || keepsPart(p)); }
+    // Cheap checks first, and the long one (okCommunity) last: Firestore allows 1000 steps per request.
+    function newItem(p, d) {
+      return d.status == 'waiting' && d.get('note', '') == '' && d.get('renews', 0) == 0 && d.get('reports', []).size() == 0
+        && in31Days(d.endsAt) && communityPerson() && isMe(d.personId) && okCommunity(p, d);
+    }
+    // The poster: a change goes back to the keepers; or sorted / sold, renewed (twice at most), or a lower price.
+    function posterChanges(p, b, d) {
+      return d.personId == b.personId && (
+        (d.status == 'waiting' && in31Days(d.endsAt) && d.get('renews', 0) == b.get('renews', 0) && d.get('reports', []).size() == 0
+          && d.get('by', '') == '' && d.get('decidedAt', 0) == 0)   // back to a keeper with no earlier approval left on it
+        || (b.status == 'live' && d.status == 'done' && onlyChanges(['status', 'doneAt', 'updatedAt']))
+        || (b.status == 'live' && onlyChanges(['endsAt', 'renews', 'updatedAt']) && d.get('renews', 0) == b.get('renews', 0) + 1 && in31Days(d.endsAt))
+        || (p == 'market' && b.status == 'live' && onlyChanges(['price', 'updatedAt']) && d.get('price', 0) < b.get('price', 0)))
+        && anyone() && isMe(b.personId);
+    }
+    // A keeper decides (and may clear reports); anyone who sees a live one may add themselves to its reports.
+    function othersChange(p, b, d) {
+      return (onlyChanges(['status', 'note', 'by', 'decidedAt', 'endsAt', 'reports', 'updatedAt']) && d.status in ['live', 'change', 'declined'] && in31Days(d.endsAt) && keepsPart(p))
+        || (b.status == 'live' && onlyChanges(['reports', 'updatedAt']) && d.reports.hasAll(b.get('reports', []))
+          && d.reports.removeAll(b.get('reports', [])).hasOnly(myIds()) && communityPerson());
+    }
+    function changesItem(p, b, d) { return (posterChanges(p, b, d) || othersChange(p, b, d)) && okCommunity(p, d); }
+    match /board/{id} {
+      allow read: if seesItem('board', resource.data);
+      allow create: if newItem('board', request.resource.data);
+      allow update: if changesItem('board', resource.data, request.resource.data);
+      allow delete: if (anyone() && isMe(resource.data.personId)) || keepsPart('board');
+    }
+    match /market/{id} {
+      allow read: if seesItem('market', resource.data);
+      allow create: if newItem('market', request.resource.data);
+      allow update: if changesItem('market', resource.data, request.resource.data);
+      allow delete: if (anyone() && isMe(resource.data.personId)) || keepsPart('market');
+    }
+    // A listing's photos (up to 3 small pictures), apart so the list doesn't download them: seen by whoever sees the listing;
+    // written by its poster while it waits for a keeper (new photos are checked like everything else).
+    function listingRef(id) { return /databases/$(database)/documents/market/$(id); }
+    match /marketPhotos/{id} {
+      allow read: if seesItem('market', get(listingRef(id)).data);
+      allow create, update: if anyone() && isMe(getAfter(listingRef(id)).data.personId) && getAfter(listingRef(id)).data.status == 'waiting'
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'createdAt']) && request.resource.data.data is list && request.resource.data.data.size() <= 3;
+      allow delete: if keepsPart('market') || (anyone() && exists(listingRef(id)) && isMe(get(listingRef(id)).data.personId));
+    }
+    // ---------- Events (js/events.js; docs/COMMUNITY-PLAN.md part 1) ----------
+    // Organisers (js/access.js JOBS.organisers): the people in settings organisers.events once the church chooses, until then
+    // the Administrators, the Pastors and the church secretary (settings rosterExtra); never an attendee. They put events up,
+    // see every sign-up and write to everyone coming. Everyone signed in sees the events for everyone; Church Partners and
+    // staff also those for Church Partners. A person signs up themselves (and people in their household); the email robot
+    // reads the sign-ups to send reminders by email to those who asked, and notes which it sent (mailed).
+    function eventRef(id) { return /databases/$(database)/documents/events/$(id); }
+    function organises() {
+      let st = churchSettings();
+      let chosen = st.get('organisers', {});
+      return anyone() && ('events' in chosen ? meIn(chosen.get('events', [])) && !attendee()
+        : isRole(['admin', 'pastor']) || (meIn(st.get('rosterExtra', [])) && !attendee()));
+    }
+    function okDay(s) { return s is string && s.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+    function okClock(s) { return s is string && (s == '' || s.matches('[0-2][0-9]:[0-5][0-9]')); }
+    function okEvent(d) {
+      return d.keys().hasOnly(['title', 'about', 'date', 'time', 'end', 'place', 'address', 'who', 'signup', 'closes', 'guests', 'email', 'status', 'byId', 'byName', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80 && d.get('about', '') is string && d.get('about', '').size() <= 1500
+        && okDay(d.date) && okClock(d.time) && d.time != '' && okClock(d.get('end', ''))
+        && d.get('place', '') is string && d.get('place', '').size() <= 80 && d.get('address', '') is string && d.get('address', '').size() <= 160
+        && d.who in ['all', 'partners'] && d.signup is bool && (d.get('closes', '') == '' || okDay(d.get('closes', '')))
+        && d.get('guests', 0) is int && d.get('guests', 0) >= 0 && d.get('guests', 0) <= 10 && d.get('email', false) is bool
+        && d.status in ['live', 'cancelled'] && d.get('byId', '') is string && d.get('byName', '') is string && d.get('byName', '').size() <= 100;
+    }
+    function seesEvent(d) { return anyone() && (d.who == 'all' || !attendee() || organises()); }
+    match /events/{id} {
+      allow read: if robot() || seesEvent(resource.data);
+      allow create, update: if organises() && okEvent(request.resource.data);
+      allow delete: if organises();
+    }
+    function okSignup(id, d) {
+      return d.keys().hasOnly(['eventId', 'by', 'people', 'names', 'guests', 'email', 'lang', 'mailed', 'addedBy', 'createdAt', 'updatedAt'])
+        && d.eventId is string && d.by is string && id == d.eventId + '_' + d.by
+        && d.people is list && d.people.size() > 0 && d.people.size() <= 12 && d.get('names', []) is list && d.get('names', []).size() <= 12
+        && d.get('guests', 0) is int && d.get('guests', 0) >= 0 && d.get('guests', 0) <= 10
+        && d.get('email', '') is string && d.get('email', '').size() <= 200 && d.get('lang', '') is string && d.get('lang', '').size() <= 10
+        && d.get('mailed', []) is list && d.get('mailed', []).size() <= 2 && d.get('addedBy', '') is string;
+    }
+    // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted
+    function mayJoin(d) {
+      let e = get(eventRef(d.eventId)).data;
+      return e.signup == true && e.status == 'live' && seesEvent(e) && d.get('guests', 0) <= e.get('guests', 0)
+        && (d.get('email', '') == '' || e.get('email', false) == true);
+    }
+    // Staff adding people (e.g. from a paper sign-up sheet; js/events.js add): in the person's own name, marked with who
+    // added them, with no email address; while the event is on and takes sign-ups (after the closing date too)
+    function mayAdd(d) {
+      let e = get(eventRef(d.eventId)).data;
+      return staff() && isMe(d.get('addedBy', '')) && d.get('email', '') == '' && d.get('mailed', []).size() == 0
+        && e.signup == true && e.status == 'live' && d.get('guests', 0) <= e.get('guests', 0);
+    }
+    match /eventSignups/{id} {
+      allow read: if robot() || (anyone() && (isMe(resource.data.by) || meIn(resource.data.people))) || organises() || staff();
+      allow create: if (anyone() && isMe(request.resource.data.by) && okSignup(id, request.resource.data)
+        && request.resource.data.get('mailed', []).size() == 0 && mayJoin(request.resource.data))
+        || (okSignup(id, request.resource.data) && mayAdd(request.resource.data));
+      allow update: if (robot() && onlyChanges(['mailed', 'updatedAt']) && request.resource.data.get('mailed', []) is list && request.resource.data.get('mailed', []).size() <= 2)
+        || (anyone() && isMe(resource.data.by) && okSignup(id, request.resource.data) && request.resource.data.by == resource.data.by
+          && request.resource.data.get('mailed', []) == resource.data.get('mailed', []) && mayJoin(request.resource.data))
+        || (organises() && okSignup(id, request.resource.data))
+        || (staff() && isMe(resource.data.get('addedBy', '')) && okSignup(id, request.resource.data) && request.resource.data.by == resource.data.by
+          && mayAdd(request.resource.data));
+      allow delete: if (anyone() && isMe(resource.data.by)) || organises() || (staff() && isMe(resource.data.get('addedBy', '')));
+    }
+    // ---------- Petty cash (js/petty.js; docs/PETTY-CASH-PLAN.md; POPIA "Petty cash") ----------
+    // Tins of cash for staff spends. pettyTins/{id}: name, kind, users (who may use it), float, low, selfApprove, colour, active,
+    // and the running total: cash (cents), steps, lastEntry. pettyEntries/{id}: one spend or top-up (js/petty.js describes the
+    // fields). pettySlips/{entryId}: the photo of its slip (a small JPEG as a data: address), apart so lists don't download it.
+    // Keepers (js/access.js JOBS.pettyKeepers): settings keepers.petty once chosen, until then the church secretary
+    // (settings rosterExtra). Keepers, Administrators and Council members (the Treasurer is on the Council) see everything;
+    // the people who use a tin see the tin and their own entries; nobody else sees anything.
+    // The running total: an entry that moves the cash (js/petty.js effect) must change the tin in the same write - one step
+    // on, pointing at the entry, by exactly that much - and the tin's total can change in no other way. So the total always
+    // equals the sum of its entries, and a tin can't go below zero unless a Keeper allows it (belowZero).
+    // Approvals: keeperOk (a Keeper or Administrator, not the spender; or the spender when own-spend approval is on for the tin
+    // and it is within the level; a lost slip: only an Administrator) and, over the level (settings pettyLevel, R500 =
+    // 50000 cents), secondOk (an Administrator or Council member, neither the spender nor whoever gave keeperOk).
+    // Nothing is deleted except a person's own draft; a mistake is voided with a reason.
+    // Month end (stage 2): a Keeper closes a month after counting the cash (pettyMonths/{tin}_{YYYY-MM}) and the tin's closedTo
+    // moves on to it in the same write; from then on nothing dated in or before that month may be recorded, changed or voided.
+    // A count that differs comes with an adjustment entry (type 'adjust', short or over, with the reason), which only an
+    // Administrator who didn't record it approves - then it moves the cash. A second person (an Administrator or Council member,
+    // not whoever closed it) confirms the month.
+    // Transfers (stage 3): a Keeper or Administrator records one (type 'transfer', from tin to toTin, with a reason); it waits and
+    // moves nothing. Someone else approves it - first a Keeper or Administrator who didn't record it (keeperOk), and over the level
+    // a second approver as for spends (secondOk). On approval both tins' running totals move in the same write, one step each:
+    // the entry's step points at its tin's new step, toStep at the other tin's; the tin it comes from never goes below zero.
+    // Neither tin may be closed for its date. A waiting transfer may be voided (even by whoever recorded it); an approved one is
+    // never voided - the cash is moved back with another transfer. Transfers need a connection (js/offline.js: never waiting).
+    // Own-spend approval per tin (stage 3): a tin's selfApprove (true: allowed on this tin, false: not on this tin, absent: the
+    // church's pettySelfApprove, which is off unless switched on) - only Administrators and the Rector set either.
+    // Firestore allows 1000 steps for a whole write (the entry, its tin and its slip together), so the person's id is looked up
+    // once and passed on as m, and each change is told apart by its new status first. A sign-in shared by several people acts
+    // here as its main person only.
+    function pettyRef(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+    function pettyKeeperOf(m) {
+      let st = churchSettings();
+      let chosen = st.get('keepers', {});
+      return m != '' && ('petty' in chosen ? m in chosen.get('petty', []) : m in st.get('rosterExtra', []));
+    }
+    function pettyBossOf(m) { return admin() || pettyKeeperOf(m); }
+    // Council: the person themselves, not someone sharing their sign-in (rules review P2, 2 Dec 2026)
+    function pettySeesAllOf(m) { return pettyBossOf(m) || pettyCouncilPerson(m); }
+    function pettyLevel() { return churchSettings().get('pettyLevel', 50000); }
+    function pettyCouncilPerson(pid) { return exists(/databases/$(database)/documents/archivePreviewMembers/$(pid)); }
+    match /pettyTins/{id} {
+      function okTin(d) {
+        return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+          && d.get('closedTo', '') is string
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
+          && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('low', 0) >= 0 && d.get('selfApprove', false) is bool && d.active is bool
+          && d.get('colour', '') is string && d.get('colour', '').size() <= 20 && d.cash is int && d.steps is int;
+      }
+      // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
+      function pettyCashMove(id) {
+        let d = request.resource.data;
+        let e = getAfter(pettyRef('pettyEntries', d.get('lastEntry', ''))).data;
+        return onlyChanges(['cash', 'steps', 'lastEntry', 'updatedAt']) && d.cash is int && d.steps == resource.data.steps + 1
+          && ((e.tin == id && e.step == d.steps) || (e.type == 'transfer' && e.toTin == id && e.toStep == d.steps));
+      }
+      // Keepers and Administrators change the tin itself (never its total); only Administrators and the Rector its own-spend switch
+      function pettyTinEdit(m) {
+        let d = request.resource.data;
+        let b = resource.data;
+        return (pettyBossOf(m) && d.cash == b.cash && d.steps == b.steps && d.get('lastEntry', '') == b.get('lastEntry', '') && d.get('closedTo', '') == b.get('closedTo', '')
+            && (d.get('selfApprove', null) == b.get('selfApprove', null) || admin() || rector()))
+          || (rector() && onlyChanges(['selfApprove', 'updatedAt']));
+      }
+      // Closing a month: closedTo moves on (never back) only with that month's record, made in the same write, by a Keeper
+      function pettyCloses(id, m) {
+        let mo = request.resource.data.get('closedTo', '');
+        return onlyChanges(['closedTo', 'updatedAt']) && mo is string && mo > resource.data.get('closedTo', '') && pettyKeeperOf(m)
+          && existsAfter(pettyRef('pettyMonths', id + '_' + mo)) && !exists(pettyRef('pettyMonths', id + '_' + mo));
+      }
+      allow read: if anyone() && (me() in resource.data.users || pettySeesAllOf(me()));
+      allow create: if anyone() && pettyBossOf(me()) && okTin(request.resource.data) && request.resource.data.cash == 0 && request.resource.data.steps == 0
+        && !('closedTo' in request.resource.data) && (!('selfApprove' in request.resource.data) || admin() || rector());
+      allow update: if anyone() && (pettyCashMove(id) || pettyCloses(id, me()) || (okTin(request.resource.data) && pettyTinEdit(me())));
+    }
+    match /pettyEntries/{id} {
+      function pettySelfOk(tin) { return tin.get('selfApprove', churchSettings().get('pettySelfApprove', false)) == true; }
+      // What an entry does to the cash in the tin, in cents (js/petty.js effect).
+      function pettyEffect(d) {
+        return d.status in ['draft', 'voided'] ? 0
+          : d.type == 'topup' ? d.amount
+          : d.type == 'adjust' ? (d.status != 'approved' ? 0 : d.kind == 'over' ? d.amount : 0 - d.amount)
+          : d.type == 'transfer' ? (d.status == 'approved' ? 0 - d.amount : 0)
+          : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
+          : d.status == 'reimbursed' ? 0 - d.amount : 0;
+      }
+      // b: the entry as it was (null for a new one), d: as it becomes, m: who is asking
+      function pettyCash(id, b, d, m) {
+        let delta = pettyEffect(d) - (b == null ? 0 : pettyEffect(b));
+        return delta == 0 ? d.step == (b == null ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
+      }
+      function pettyCashMoved(id, d, delta, m) {
+        let t0 = get(pettyRef('pettyTins', d.tin)).data;
+        let t1 = getAfter(pettyRef('pettyTins', d.tin)).data;
+        return t1.steps == t0.steps + 1 && d.step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta
+          && (t1.cash >= 0 || (d.get('belowZero', false) == true && pettyBossOf(m)));
+      }
+      function okEntry(d) {
+        return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
+            'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
+          && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
+          && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
+            : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
+          && (d.type != 'spend' || d.get('kind', '') in ['cash', 'paid'])
+          && d.amount is int && d.amount >= 0 && d.amount <= 100000000 && d.get('taken', 0) is int && d.get('taken', 0) >= 0 && d.get('taken', 0) <= 100000000
+          && d.get('category', '') is string && d.get('category', '').size() <= 40
+          && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
+          && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
+      }
+      function pettyHasSlip(id) { return existsAfter(pettyRef('pettySlips', id)); }
+      function pettyDone(d) { return d.get('keeperOk', '') != '' && (d.amount <= pettyLevel() || d.get('secondOk', '') != ''); }
+      function pettyNoExtras(d) { return !d.keys().hasAny(['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero']); }
+      // A new spend, by the person who spent it, on a tin they use: a draft, cash out, or sent with its slip
+      function pettyTinUser(tin, m) { let t = get(pettyRef('pettyTins', tin)).data; return m in t.users && t.active == true; }
+      function newPettySpend(id, d, m) {
+        return d.by == m && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && (d.status == 'draft' || (d.status == 'cash-out' && d.kind == 'cash' && d.taken > 0) || (d.status == 'waiting' && d.amount > 0 && pettyHasSlip(id)))
+          && pettyTinUser(d.tin, m);
+      }
+      // A top-up, put in by a Keeper or an Administrator, approved at once
+      function newPettyTopUp(d, m) {
+        return d.by == m && d.status == 'approved' && d.amount > 0 && d.get('keeperOk', '') == m && d.get('secondOk', '') == ''
+          && !d.keys().hasAny(['kind', 'taken', 'slipLost', 'voidBy', 'voidReason', 'paidBy']) && pettyBossOf(m);
+      }
+      // An adjustment: made only together with the month's record that counted a different amount (pettyCloseOk), by its Keeper
+      function newPettyAdjust(id, d, m) {
+        let mo = pettyRef('pettyMonths', d.tin + '_' + d.get('month', ''));
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+          && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
+      }
+      // A transfer between tins (stage 3), recorded by a Keeper or Administrator with a reason; it waits, moving nothing yet. The tin it
+      // goes to must be in use and open for its date (the tin it comes from is checked with every entry).
+      function newPettyTransfer(d, m) {
+        let to = get(pettyRef('pettyTins', d.toTin)).data;
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+          && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
+      }
+      // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
+      // neither step changes. b: as it was (null for a new one).
+      function pettyTransferCash(id, b, d) {
+        return (b != null && b.status == 'waiting' && d.status == 'approved')
+          ? pettyMoved(id, d.tin, d.step, 0 - d.amount) && pettyMoved(id, d.toTin, d.toStep, d.amount)
+            && getAfter(pettyRef('pettyTins', d.tin)).data.cash >= 0
+          : d.step == (b == null ? 0 : b.step) && d.toStep == (b == null ? 0 : b.toStep);
+      }
+      function pettyMoved(id, tin, step, delta) {
+        let t0 = get(pettyRef('pettyTins', tin)).data;
+        let t1 = getAfter(pettyRef('pettyTins', tin)).data;
+        return t1.steps == t0.steps + 1 && step == t1.steps && t1.lastEntry == id && t1.cash == t0.cash + delta;
+      }
+      // Nothing dated in (or before) a closed month: closedTo is 'YYYY-MM', so every date of that month is at most closedTo + '-31'
+      function pettyOpen(tin, date) { return date > tin.get('closedTo', '') + '-31'; }
+      function pettyCreate(id, d, m) {
+        return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m)
+            : d.type == 'transfer' ? newPettyTransfer(d, m) : newPettyTopUp(d, m))
+          && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date)
+          && (d.type == 'transfer' ? pettyTransferCash(id, null, d) : pettyCash(id, null, d, m));
+      }
+      // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
+      function pettyOwnerEdits(id, b, d, m) {
+        return b.type == 'spend' && b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
+          && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
+          && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
+          && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
+          && (d.status == b.status || d.status == 'waiting' || (b.status == 'draft' && d.status == 'cash-out'))
+          && (d.status != 'waiting' || (d.amount > 0 && pettyHasSlip(id)))
+          && (d.status != 'cash-out' || (d.kind == 'cash' && d.taken > 0));
+      }
+      // An approval: keeperOk or secondOk is given (by me); it becomes approved exactly when complete
+      function pettyApproves(id, b, d, m) {
+        return b.type == 'spend' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+          && onlyChanges(['keeperOk', 'secondOk', 'status', 'decidedAt', 'updatedAt'])
+          && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+            ? d.get('secondOk', '') == b.get('secondOk', '') && pettyKeeperOk(id, d, m)
+            : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+      }
+      function pettyKeeperOk(id, d, m) {
+        return d.get('secondOk', '') != m
+          && (('slipLost' in d) ? admin() && d.by != m
+            : pettyHasSlip(id) && (d.by != m ? pettyBossOf(m)
+              : pettySelfOk(get(pettyRef('pettyTins', d.tin)).data) && d.amount <= pettyLevel()));
+      }
+      function pettySecondOk(d, m) {
+        return d.by != m && d.get('keeperOk', '') != m && d.amount > pettyLevel() && (admin() || pettyCouncilPerson(m));
+      }
+      // A transfer's approval (stage 3): never by whoever recorded it. First a Keeper or Administrator; over the level a second
+      // approver as for spends (an Administrator or Council member, neither the recorder nor the first approver). Approved exactly
+      // when complete - and then both tins move (pettyTransferCash).
+      function pettyTransferOk(b, d, m) {
+        return b.status == 'waiting' && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d) && b.by != m
+          && onlyChanges(['keeperOk', 'secondOk', 'status', 'step', 'toStep', 'decidedAt', 'updatedAt'])
+          && (b.get('keeperOk', '') == '' && d.get('keeperOk', '') == m
+            ? d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m && pettyBossOf(m)
+            : b.get('secondOk', '') == '' && d.get('secondOk', '') == m && d.get('keeperOk', '') == b.get('keeperOk', '') && pettySecondOk(d, m));
+      }
+      // A lost slip: an Administrator (not the spender) gives the first approval with a reason
+      function pettyLostSlip(b, d, m) {
+        return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+          && d.slipLost.keys().hasOnly(['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
+          && d.slipLost.reason.size() > 0 && d.slipLost.reason.size() <= 300
+          && d.get('keeperOk', '') == m && d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m
+          && d.amount > 0 && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
+          && onlyChanges(['slipLost', 'keeperOk', 'status', 'amount', 'taken', 'step', 'decidedAt', 'updatedAt'])
+          && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0)) && admin();
+      }
+      // Back to the person with a note (approvals so far cleared)
+      function pettySendsBack(b, d, m) {
+        return b.type == 'spend' && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
+          && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
+          && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
+      }
+      // "I paid": the Keeper pays them back from the tin
+      function pettyReimburses(b, d, m) {
+        return b.type == 'spend' && b.kind == 'paid' && b.status == 'approved' && d.get('paidBy', '') == m
+          && onlyChanges(['status', 'paidBy', 'belowZero', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+      }
+      // A mistake: voided with a reason by a Keeper or Administrator - never their own spend (their own top-up they may, and their own
+      // transfer while it waits; an approved transfer is never voided - the cash goes back with another transfer)
+      function pettyVoids(b, d, m) {
+        return b.status != 'voided' && d.get('voidBy', '') == m && d.get('voidReason', '') is string
+          && d.get('voidReason', '').size() > 0 && d.get('voidReason', '').size() <= 300 && (b.type in ['topup', 'transfer'] || b.by != m)
+          && (b.type != 'transfer' || b.status == 'waiting')
+          && onlyChanges(['status', 'voidBy', 'voidReason', 'step', 'decidedAt', 'updatedAt']) && pettyBossOf(m);
+      }
+      // An adjustment: approved by an Administrator who didn't record it (never the Keeper alone); then it moves the cash
+      function pettyAdjustOk(b, d, m) {
+        return b.status == 'waiting' && d.status == 'approved' && d.get('keeperOk', '') == m && b.by != m && admin()
+          && onlyChanges(['keeperOk', 'status', 'step', 'belowZero', 'decidedAt', 'updatedAt']);
+      }
+      // Which change this is, told apart by the new status first (cheap), then only that change is checked. Nothing dated in a
+      // closed month changes (a draft may be moved out of one, to today).
+      function pettyUpdate(id, b, d, m) {
+        let t = get(pettyRef('pettyTins', b.tin)).data;
+        return d.tin == b.tin && d.type == b.type && d.get('toTin', '') == b.get('toTin', '') && okEntry(d) && pettyOpen(t, d.date) && (b.status == 'draft' || pettyOpen(t, b.date))
+          && (b.type != 'transfer' || pettyOpen(get(pettyRef('pettyTins', b.toTin)).data, b.date))
+          && (d.status == 'voided' ? pettyVoids(b, d, m)
+            : b.type == 'transfer' ? pettyTransferOk(b, d, m)
+            : b.type == 'adjust' ? pettyAdjustOk(b, d, m)
+            : d.status == 'reimbursed' ? pettyReimburses(b, d, m)
+            : (d.status == 'sent-back' && b.status == 'waiting') ? pettySendsBack(b, d, m)
+            : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
+            : b.status == 'waiting' ? pettyApproves(id, b, d, m)
+            : pettyOwnerEdits(id, b, d, m))
+          && (b.type == 'transfer' ? pettyTransferCash(id, b, d) : pettyCash(id, b, d, m));
+      }
+      allow read: if anyone() && (resource.data.by == me() || pettySeesAllOf(me()));
+      allow create: if anyone() && pettyCreate(id, request.resource.data, me());
+      allow update: if anyone() && pettyUpdate(id, resource.data, request.resource.data, me());
+      allow delete: if anyone() && resource.data.by == me() && resource.data.status == 'draft';
+    }
+    match /pettyMonths/{id} {
+      // A month closed (stage 2): the Keeper's count, read by those who see every entry; confirmed once by a second person.
+      function okMonth(id, d) {
+        return d.keys().hasOnly(['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+          && d.tin is string && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$') && id == d.tin + '_' + d.month
+          && d.expected is int && d.counted is int && d.counted >= 0 && d.difference == d.counted - d.expected
+          && d.get('note', '') is string && d.get('note', '').size() <= 300;
+      }
+      // expected is the tin's running total as it is (the total doesn't move in this write); a difference comes with its adjustment
+      function pettyCloseOk(d, m) {
+        let t0 = get(pettyRef('pettyTins', d.tin)).data;
+        return d.closedBy == m && pettyKeeperOf(m) && !('confirmedBy' in d) && d.expected == t0.cash
+          && getAfter(pettyRef('pettyTins', d.tin)).data.get('closedTo', '') == d.month && d.month > t0.get('closedTo', '')
+          && (d.difference == 0 ? !('adjust' in d) : d.get('note', '').size() > 0 && pettyAdjustFor(d));
+      }
+      function pettyAdjustFor(d) {
+        let a = getAfter(pettyRef('pettyEntries', d.adjust)).data;
+        return a.type == 'adjust' && a.tin == d.tin && a.month == d.month && a.status == 'waiting' && a.amount == math.abs(d.difference)
+          && a.kind == (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
+      }
+      function pettyConfirms(b, d, m) {
+        return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
+          && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || pettyCouncilPerson(m));
+      }
+      allow read: if anyone() && pettySeesAllOf(me());
+      allow create: if anyone() && okMonth(id, request.resource.data) && pettyCloseOk(request.resource.data, me());
+      allow update: if anyone() && okMonth(id, request.resource.data) && pettyConfirms(resource.data, request.resource.data, me());
+    }
+    // Names on petty cash records (pettyNames/{personId}: name) - so the Keepers, Administrators and Council members (who see every
+    // entry) can see who spent, approved, closed or confirmed, even someone who has left or isn't in the church directory. A person
+    // writes their own; a Keeper or an Administrator writes anyone's (from the people they can see). Kept with the petty cash
+    // records (POPIA "Petty cash"); only an Administrator removes one.
+    match /pettyNames/{pid} {
+      allow read: if anyone() && (isMe(pid) || pettySeesAllOf(me()));
+      allow create, update: if anyone() && (isMe(pid) || pettyBossOf(me()))
+        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
+      allow delete: if admin();
+    }
+    match /pettySlips/{id} {
+      // A slip's photo: seen by whoever sees its entry; added or changed by the spender only until it is sent for approval
+      function pettyEntryRef(id) { return pettyRef('pettyEntries', id); }
+      function pettySlipReader(id, m) { return get(pettyEntryRef(id)).data.by == m || pettySeesAllOf(m); }
+      function pettySlipWriter(id, m) {
+        let after = getAfter(pettyEntryRef(id)).data;
+        return after.by == m && after.status in ['draft', 'cash-out', 'sent-back', 'waiting']
+          && (!exists(pettyEntryRef(id)) || get(pettyEntryRef(id)).data.status in ['draft', 'cash-out', 'sent-back']);
+      }
+      function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
+      allow read: if anyone() && pettySlipReader(id, me());
+      allow create, update: if anyone() && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is string
+        && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 400000 && pettySlipWriter(id, me());
+      allow delete: if anyone() && pettySlipDraft(id, me());
+    }
+
+    // Subscription (js/mod-support.js; tasks 061, 067): the church's record of what it has paid, written by the
+    // Church & Trellis office only. Today the Subscription page keeps its choices in settings/church.
+    match /subscription/{doc} { allow read, write: if false; }
+
+    // ---------- How Church & Trellis is used (js/usage.js, js/usage-record.js, js/mod-usage.js; POPIA "Usage") ----------
+    // appUse/{personId}: when a person last opened Church & Trellis, which version, how (the Android app, the home screen or a
+    // browser) and, for each of the last 35 days, how many times and which parts - counts only. Each person's own app writes only
+    // their own record and may read it back (to add to it); only Administrators and Pastors read everyone's. Administrators delete
+    // it with the person (purge). The day-by-day counts can't be checked one by one here: js/usage.js keeps them tidy.
+    function okUse(pid, d) {
+      return d.keys().hasOnly(['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'])
+        && d.keys().hasAll(['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'])
+        && d.id == pid
+        && d.firstSeen is string && d.firstSeen.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
+        && d.lastSeen is string && d.lastSeen.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-9:.]{5,12}Z$')
+        && d.version is string && d.version.matches('^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$')
+        && d.platform in ['android', 'app', 'browser']
+        && d.days is map && d.days.size() <= 35;
+    }
+    match /appUse/{pid} {
+      allow read: if mine(pid) || isRole(['admin', 'pastor']);
+      allow create, update: if mine(pid) && okUse(pid, request.resource.data);
+      allow delete: if admin();
+    }
+
+    // ---------- Version history and Undo (js/history.js, js/history-ui.js; POPIA "Version history") ----------
+    // history/{id}: an earlier version of a record (a person, a household, a service...), kept 90 days so a mistake can be put
+    // right. It holds the record as it was and as it became - never medical notes, the photo, the ID number or a PIN.
+    // Written by the person who made the change, only for records they may change themselves; Administrators and Pastors read
+    // them; Administrators delete them (clearing out old ones, and with the person when someone asks to be deleted).
+    // The writer may widen their own version (several small saves within a few minutes become one); nobody else changes it.
+    function histKinds() { return ['edit', 'add', 'remove', 'restore']; }
+    function histRosters() { return ['services', 'positions', 'teams']; }
+    function histStaff() { return ['people', 'families', 'careGroups', 'groups', 'customGroups', 'leaderBodies', 'events', 'books', 'studies']; }
+    function histPrivate() { return ['medical', 'photo', 'idNumber', 'pin', 'pinHash']; }
+    function histClean(v) { return v == null || (v is map && !v.keys().hasAny(histPrivate())); }
+    function histMayWrite(d) {
+      return isRole(['admin', 'pastor'])
+        || (d.c in histRosters() && rosterer())
+        || (d.c == 'people' && mine(d.rid) && d.kind == 'edit'
+            && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate']));
+    }
+    function okHist(id, d) {
+      return d.keys().hasOnly(['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
+        && d.keys().hasAll(['id', 'c', 'rid', 'at', 'by', 'kind', 'fields'])
+        && d.id == id
+        && (d.c in histStaff() || d.c in histRosters())
+        && d.rid is string && d.rid.size() > 0 && d.rid.size() <= 100
+        && d.at is string && d.at.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]$')
+        && d.kind in histKinds()
+        && d.fields is list && d.fields.size() <= 200
+        && d.get('byName', '') is string && d.get('byName', '').size() <= 120
+        && histClean(d.get('before', null)) && histClean(d.get('after', null))
+        && isMe(d.by);
+    }
+    match /history/{id} {
+      allow read: if isRole(['admin', 'pastor']);
+      allow create: if anyone() && okHist(id, request.resource.data) && histMayWrite(request.resource.data);
+      allow update: if anyone() && okHist(id, request.resource.data) && histMayWrite(request.resource.data)
+        && resource.data.by == request.resource.data.by && resource.data.c == request.resource.data.c && resource.data.rid == request.resource.data.rid;
+      allow delete: if admin();
+    }
+
+    // ---------- POPIA registers (Administrators, and Pastors with "privacy") ----------
+    match /dsr/{id} { allow read, write: if may('privacy'); }
+    match /breaches/{id} { allow read, write: if may('privacy'); }
+    // The day's email prompts already sent or set aside (Home): Administrators only, cleared each day
+    match /emailPrompts/{id} { allow read, write: if may('settings'); }
+    // Audit log: everyone signed in can add an entry about themselves; only Administrators read it; nobody changes it.
+    match /audit/{id} {
+      allow read: if may('privacy');
+      allow create: if anyone()
+        && request.resource.data.byEmail == request.auth.token.email.lower()
+        && request.resource.data.ts == request.time
+        && request.resource.data.keys().hasOnly(['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts'])
+        && request.resource.data.get('action', '') is string && request.resource.data.get('action', '').size() <= 4000
+        && request.resource.data.get('who', '') is string && request.resource.data.get('who', '').size() <= 200
+        && request.resource.data.get('target', '') is string && request.resource.data.get('target', '').size() <= 500
+        && request.resource.data.get('at', '') is string && request.resource.data.get('at', '').size() <= 40
+        && request.resource.data.get('id', '') is string && request.resource.data.get('id', '').size() <= 100;
+      allow update, delete: if false;
+    }
+  }
+}

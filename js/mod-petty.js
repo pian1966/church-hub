@@ -100,7 +100,7 @@
   function card(t) {
     var f = P.figures(t, entries(), S.pettyPending(t.id)), u = me(), mineTin = u && (t.users || []).indexOf(u.id) >= 0, c = COLOURS.indexOf(t.colour) >= 0 ? t.colour : COLOURS[0];
     return '<li class="pc-tin' + (f.low ? ' low' : '') + '" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
-      '<p class="pc-big"><span>' + esc(money(f.cash)) + '</span> <small>' + T('Cash in the tin') + '</small></p>' +
+      '<p class="pc-big"><span>' + esc(money(f.cash)) + '</span> <small>' + T('Cash in the wallet') + '</small></p>' +
       (f.low ? '<p class="pc-low">' + T('Running low') + '</p>' : '') + ownTag(t) +
       (t.closedTo ? '<p class="pc-small pc-lock">' + T('Closed up to {month}', { month: mname(t.closedTo) }) + '</p>' : '') +
       (f.waiting.count ? '<p class="pc-small">' + T('Waiting for approval: {amount}', { amount: money(f.waiting.total) }) + '</p>' : '') +
@@ -122,9 +122,9 @@
       out.push('<button type="button" class="pc-act' + (main ? ' main' : '') + '" data-act="petty:' + act + '">' + H.icon(icon, 24) + '<span><b>' + title + '</b><small>' + hint + '</small></span></button>');
     }
     if (usable().length) add('spend', ICONS.spend, T('Record a spend'), T('Take cash or claim back'), true);
-    if (boss() && n) add('topup', ICONS.topup, T('Top up a tin'), T('Add cash to a tin'));
-    if (boss() && n > 1) add('transfer', ICONS.move, T('Move cash'), T('From one tin to another'));
-    if (boss() && n) add('tins', ICONS.tins, T('Manage tins'), T('Names, floats and people'));
+    if (boss() && n) add('topup', ICONS.topup, T('Top up a wallet'), T('Add cash to a wallet'));
+    if (boss() && n > 1) add('transfer', ICONS.move, T('Move cash'), T('From one wallet to another'));
+    if (boss() && n) add('tins', ICONS.tins, T('Manage wallets'), T('Names, floats and people'));
     return out.length ? '<div class="pc-acts">' + out.join('') + '</div>' : '';
   }
   function render(parts) {
@@ -133,9 +133,9 @@
     if ((tab === 'waiting' || tab === 'month' || tab === 'summary' || tab === 'reports') && !approver) tab = '';
     if (tab === 'summary') return summaryPage(parts[1], parts[2]);
     var ts = tins(), mineList = mineToFinish();
-    var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash tins – with a photo of every slip.') + '</p></div>' +
+    var html = '<div class="page-head pc-head"><div><h1>' + T('Petty cash') + '</h1><p class="lead">' + T('Small spends from the church’s cash wallets – with a photo of every slip.') + '</p></div>' +
       (admin() || senior() ? '<div class="pc-gear"><button type="button" class="icon-btn" data-act="petty:settings" aria-label="' + T('Petty cash settings') + '" title="' + T('Petty cash settings') + '">' + H.icon(ICONS.gear, 20) + '</button></div>' : '') + '</div>' + actions();
-    html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Tins') + '</a>' +
+    html += '<nav class="seg"><a href="#/petty"' + (tab === '' ? ' class="on"' : '') + '>' + T('Wallets') + '</a>' +
       (approver ? '<a href="#/petty/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (todo ? ' <span class="badge">' + todo + '</span>' : '') + '</a>' : '') +
       '<a href="#/petty/spends"' + (tab === 'spends' ? ' class="on"' : '') + '>' + (approver ? T('All spends') : T('My spends')) + '</a>' +
       (approver ? '<a href="#/petty/month"' + (tab === 'month' ? ' class="on"' : '') + '>' + T('Month end') + (monthTodo() ? ' <span class="badge">' + monthTodo() + '</span>' : '') + '</a>' : '') +
@@ -145,7 +145,7 @@
     if (tab === 'waiting') {
       var wt = entries().filter(function (e) { return e.status === 'waiting'; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       var moves = wt.filter(function (e) { return e.type === 'transfer'; }), others = wt.filter(function (e) { return e.type !== 'transfer'; });
-      return html + (wt.length ? (others.length ? list(others) : '') + (moves.length ? '<h2 class="pc-h2">' + T('Transfers between tins') + '</h2>' + list(moves) : '') : '<div class="empty pc-empty"><p>' + T('Nothing is waiting for approval.') + '</p></div>');
+      return html + (wt.length ? (others.length ? list(others) : '') + (moves.length ? '<h2 class="pc-h2">' + T('Transfers between wallets') + '</h2>' + list(moves) : '') : '<div class="empty pc-empty"><p>' + T('Nothing is waiting for approval.') + '</p></div>');
     }
     if (tab === 'spends') {
       var all = entries().slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.createdAt || '') < (b.createdAt || '') ? 1 : -1; });
@@ -153,22 +153,22 @@
         '<div class="empty pc-empty"><p>' + T('No spends yet.') + '</p>' + (usable().length ? '<button class="btn primary" data-act="petty:spend">' + T('Record a spend') + '</button>' : '') + '</div>');
     }
     if (!ts.length) {
-      return html + '<div class="empty pc-empty"><p>' + (boss() ? T('There are no tins yet. Make the first one, then top it up.') : T('There is no tin for you yet. Ask the Keeper to set one up.')) + '</p>' +
-        (boss() ? '<button class="btn primary" data-act="petty:tinform">' + T('Make a tin') + '</button>' : '') + '</div>';
+      return html + '<div class="empty pc-empty"><p>' + (boss() ? T('There are no wallets yet. Make the first one, then top it up.') : T('There is no wallet for you yet. Ask the Keeper to set one up.')) + '</p>' +
+        (boss() ? '<button class="btn primary" data-act="petty:tinform">' + T('Make a wallet') + '</button>' : '') + '</div>';
     }
     if (mineList.length) html += '<section class="pc-need"><h2>' + T('Waiting for you') + '</h2>' + list(mineList) + '</section>';
     if (approver) {
       var owed = ts.reduce(function (n, t) { return n + P.owed(entries(), t.id).total; }, 0), total = ts.reduce(function (n, t) { return n + P.figures(t, entries(), S.pettyPending(t.id)).cash; }, 0);
-      html += '<p class="pc-sum"><span>' + T('All tins together: {amount}', { amount: money(total) }) + '</span>' + (owed ? '<span>' + T('To pay back: {amount}', { amount: money(owed) }) + '</span>' : '') + '</p>';
+      html += '<p class="pc-sum"><span>' + T('All wallets together: {amount}', { amount: money(total) }) + '</span>' + (owed ? '<span>' + T('To pay back: {amount}', { amount: money(owed) }) + '</span>' : '') + '</p>';
     }
     return html + '<ul class="pc-tins">' + ts.map(card).join('') + '</ul>';
   }
 
   /* ---------- messages for the person ---------- */
   function friendly(x) {
-    var m = x && x.message || '', hit = /^There is only (.+) in this tin\.$/.exec(m);
-    if (hit) return T('There is only {amount} in this tin.', { amount: hit[1] });
-    var extra = ['The photo is too big. Please take it again.', 'This tin no longer exists.', 'Only a draft can be thrown away.'];
+    var m = x && x.message || '', hit = /^There is only (.+) in this wallet\.$/.exec(m);
+    if (hit) return T('There is only {amount} in this wallet.', { amount: hit[1] });
+    var extra = ['The photo is too big. Please take it again.', 'This wallet no longer exists.', 'Only a draft can be thrown away.'];
     return x && (x.petty || extra.indexOf(m) >= 0) ? T(m) : T('That didn’t save – please try again.');
   }
   function showErr(x, again) {
@@ -221,7 +221,7 @@
   function spendDialog(e, tinId) {
     var us = usable();
     if (!e) {
-      if (!us.length) { H.toast(T('There is no tin for you yet. Ask the Keeper to set one up.')); return; }
+      if (!us.length) { H.toast(T('There is no wallet for you yet. Ask the Keeper to set one up.')); return; }
       e = P.newSpend(tinId && us.some(function (t) { return t.id === tinId; }) ? tinId : us[0].id, me().id, 'paid'); e.id = newId();
     }
     var stale = false;
@@ -230,11 +230,11 @@
     form = { e: e, kind: saved || e.status !== 'draft' ? e.kind : '', slipData: '', pendingSlip: '', saved: saved, chain: Promise.resolve() };
     var tinList = us.some(function (t) { return t.id === e.tin; }) ? us : us.concat([tinOf(e.tin)]);
     var title = e.status === 'cash-out' ? T('Add the slip') : e.status === 'sent-back' ? T('Sent back to you') : T('Record a spend');
-    H.modal(H.dialogHead(title, e.status === 'cash-out' ? T('You took {amount} from the tin. Add the slip and what it really cost.', { amount: money(e.taken) }) : T('Saved by itself as you go – no Save button.')) +
+    H.modal(H.dialogHead(title, e.status === 'cash-out' ? T('You took {amount} from the wallet. Add the slip and what it really cost.', { amount: money(e.taken) }) : T('Saved by itself as you go – no Save button.')) +
       '<div class="dlg-body pc-form">' + offlineNote(true) +
       (stale ? '<p class="pc-over">' + T('This draft was dated in a month that has since been closed, so it now has today’s date.') + '</p>' : '') +
       (e.status === 'sent-back' && e.backNote ? '<p class="pc-back"><b>' + T('Please fix:') + '</b> ' + esc(e.backNote) + '</p>' : '') +
-      (tinList.length > 1 ? '<label class="field req">' + T('Which tin?') + '<select id="pc-tin" class="pc-f"' + (isNew ? '' : ' disabled') + '>' + tinList.map(function (t) {
+      (tinList.length > 1 ? '<label class="field req">' + T('Which wallet?') + '<select id="pc-tin" class="pc-f"' + (isNew ? '' : ' disabled') + '>' + tinList.map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (t.id === e.tin ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' : '<input type="hidden" id="pc-tin" value="' + esc(e.tin) + '">') +
       (isNew ? '<div class="pc-kinds" role="radiogroup" aria-label="' + esc(T('What happened?')) + '">' +
         ['cash', 'paid'].map(function (k) { return '<button type="button" class="pc-kindbtn" role="radio" aria-checked="false" data-act="petty:kind" data-k="' + k + '">' +
@@ -399,7 +399,7 @@
     if (!m || m.about !== 'petty' || !H.isOn('petty')) return null;
     var low = m.petty === 'low', x = low ? S.get('pettyTins', m.aboutId) : S.get('pettyEntries', m.aboutId);
     var w = !x ? null : !low ? noteText(m.petty, x) : typeof x.low === 'number' && (x.cash || 0) < x.low ? noteText('low', x)
-      : { title: T('A petty cash tin is low'), body: T('It has been topped up since.') };
+      : { title: T('A petty cash wallet is low'), body: T('It has been topped up since.') };
     var open = !low && x ? '<button class="btn small primary" data-act="petty:open" data-id="' + esc(x.id) + '">' + T('Open it') + '</button>' : '<a class="btn small" href="#/petty">' + T('Open Petty cash') + '</a>';
     return { title: w ? w.title : m.title, body: w ? w.body : m.body, open: open };
   }
@@ -427,12 +427,12 @@
     var steps = '';
     if (e.type === 'adjust' && e.status === 'waiting') steps = '<p class="pc-need-line">' + (may ? T('An Administrator who didn’t count the cash approves this.') : T('Waiting for an Administrator who didn’t count the cash.')) + '</p>';
     else if (moving && e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper ? T('Waiting for a Keeper or an Administrator who didn’t record it.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
-    else if (moving && e.status === 'approved') steps = '<p class="pc-need-line">' + T('Approved: the cash has moved from one tin to the other.') + '</p>';
+    else if (moving && e.status === 'approved') steps = '<p class="pc-need-line">' + T('Approved: the cash has moved from one wallet to the other.') + '</p>';
     else if (e.status === 'waiting') steps = '<p class="pc-need-line">' + (needs.keeper && !e.slipLost ? T('Waiting for the Keeper.') : '') + (needs.second ? ' ' + T('Waiting for a second approver.') : '') + '</p>';
     H.modal(H.dialogHead(title(e), t.name) +
       '<div class="dlg-body pc-view"><p class="pc-viewamt">' + esc(sign(e) + money(shown(e))) + ' ' + tag(e.status) + '</p>' + steps +
       (shut ? '<p class="pc-shut">' + T('This is in {month}, which has been closed, so it can’t be changed. If something was wrong, put it right in this month instead.', { month: mname(P.monthOf(e.date)) }) + '</p>' : '') +
-      '<dl class="pc-dl">' + (moving ? line(T('From'), esc(t.name)) + line(T('To'), esc(tinOf(e.toTin).name)) : line(T('Tin'), esc(t.name))) + line(T('Who'), esc(personName(e.by))) + line(T('Date'), esc(H.fmt(e.date, true))) +
+      '<dl class="pc-dl">' + (moving ? line(T('From'), esc(t.name)) + line(T('To'), esc(tinOf(e.toTin).name)) : line(T('Wallet'), esc(t.name))) + line(T('Who'), esc(personName(e.by))) + line(T('Date'), esc(H.fmt(e.date, true))) +
       (e.type === 'adjust' ? line(T('Month counted'), esc(mname(e.month))) : '') +
       (e.type === 'spend' ? line(T('What happened'), esc(e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing'))) : '') +
       (e.kind === 'cash' && e.taken && e.taken !== e.amount ? line(T('Cash taken'), esc(money(e.taken))) : '') +
@@ -469,7 +469,7 @@
   function diffText(d) { return d === 0 ? T('The count matches.') : d < 0 ? T('That is {amount} short.', { amount: money(-d) }) : T('That is {amount} over.', { amount: money(d) }); }
   function monthTab() {
     var ts = tins(), ms = monthsAll().slice().sort(function (a, b) { return a.month < b.month ? 1 : a.month > b.month ? -1 : a.tin < b.tin ? -1 : 1; });
-    if (!ts.length) return '<div class="empty pc-empty"><p>' + T('There are no tins yet. Make the first one, then top it up.') + '</p></div>';
+    if (!ts.length) return '<div class="empty pc-empty"><p>' + T('There are no wallets yet. Make the first one, then top it up.') + '</p></div>';
     var cards = ts.map(function (t) {
       var due = dueMonths(t), last = due[due.length - 1], open = last ? P.unfinished(entries(), t.id, last).length : 0, c = COLOURS.indexOf(t.colour) >= 0 ? t.colour : COLOURS[0];
       return '<li class="pc-tin" style="--c:' + c + '"><div class="pc-tin-h"><b>' + esc(t.name) + '</b><span class="pc-kind">' + (t.kind === 'personal' ? T('Personal') : T('Shared')) + '</span></div>' +
@@ -491,7 +491,7 @@
     var t = tinOf(tinId), due = keeper() ? dueMonths(t) : [];
     if (!due.length) { H.toast(T('There is no month to close yet.')); return; }
     var m = due[due.length - 1];
-    H.modal(H.dialogHead(T('Count the cash'), t.name + ' · ' + T('Count what is in the tin, write it down, then close the month.')) + '<div class="dlg-body pc-form">' + offlineNote() +
+    H.modal(H.dialogHead(T('Count the cash'), t.name + ' · ' + T('Count what is in the wallet, write it down, then close the month.')) + '<div class="dlg-body pc-form">' + offlineNote() +
       '<input type="hidden" id="pm-tin" value="' + esc(tinId) + '">' +
       (due.length > 1 ? '<label class="field req">' + T('Which month?') + '<select id="pm-month" data-plain>' + due.map(function (x) { return '<option value="' + esc(x) + '"' + (x === m ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select></label>' +
         '<small>' + T('Closing a later month closes the earlier ones with it.') + '</small>' : '<input type="hidden" id="pm-month" value="' + esc(m) + '"><p class="pc-month-is"><b>' + esc(mname(m)) + '</b></p>') +
@@ -509,13 +509,13 @@
   function figures(sum) {
     return '<dl class="pc-figs">' + fig(T('Opening'), money(sum.opening)) + fig(T('Top-ups'), (sum.topups ? '+' : '') + money(sum.topups)) + fig(T('Spent'), (sum.spent ? '−' : '') + money(sum.spent)) +
       (sum.adjusted ? fig(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') +
-      (sum.transferredIn ? fig(T('Moved in from other tins'), '+' + money(sum.transferredIn)) : '') + (sum.transferredOut ? fig(T('Moved out to other tins'), '−' + money(sum.transferredOut)) : '') +
+      (sum.transferredIn ? fig(T('Moved in from other wallets'), '+' + money(sum.transferredIn)) : '') + (sum.transferredOut ? fig(T('Moved out to other wallets'), '−' + money(sum.transferredOut)) : '') +
       fig(T('Closing'), money(sum.closing), 'tot') + '</dl>';
   }
   function monthRefresh() {
     var box = document.getElementById('pm-fig'); if (!box) return;
     var t = tinOf(val('pm-tin')), m = val('pm-month'), es = entries(), sum = P.monthSummary(t, es, m), open = P.unfinished(es, t.id, m), expected = t.cash || 0, c = P.cents(val('pm-count')), diff = isNaN(c) ? NaN : c - expected;
-    box.innerHTML = figures(sum) + '<p class="pc-expect"><span>' + T('Cash the tin should hold now') + '</span> <b>' + esc(money(expected)) + '</b></p><small>' + T('This is the tin’s total as it stands, so it may include a few days of the next month.') + '</small>' +
+    box.innerHTML = figures(sum) + '<p class="pc-expect"><span>' + T('Cash the wallet should hold now') + '</span> <b>' + esc(money(expected)) + '</b></p><small>' + T('This is the wallet’s total as it stands, so it may include a few days of the next month.') + '</small>' +
       (open.length ? '<div class="pc-unf"><p class="pc-need-line">' + T('Finish these first') + '</p>' + list(open) + '</div>' : '');
     var d = document.getElementById('pm-diff'), why = document.getElementById('pm-whyf'), go = document.getElementById('pm-go');
     if (d) { d.textContent = isNaN(diff) ? '' : diffText(diff); d.className = 'pc-diff' + (diff ? ' off' : ''); }
@@ -544,14 +544,14 @@
   }
 
   function typeText(e) {
-    if (e.type === 'transfer') return T('Cash moved between tins');
+    if (e.type === 'transfer') return T('Cash moved between wallets');
     return e.type === 'topup' ? T('Top-up') : e.type === 'adjust' ? title(e) : e.kind === 'cash' ? T('I took cash') : T('I paid and need reimbursing');
   }
   function adjustOf(tinId, m) { return entries().filter(function (e) { return e.tin === tinId && e.type === 'adjust' && e.month === m && e.status !== 'voided'; }); }
   /** The month summary page: what happened, the count, who confirmed – with Print and Download. */
   function summaryPage(tinId, m) {
     var t = S.get('pettyTins', tinId);
-    if (!t || !/^\d{4}-\d{2}$/.test(m || '')) return '<div class="empty pc-empty"><p>' + T('This tin no longer exists.') + '</p><a class="btn" href="#/petty/month">' + T('Month end') + '</a></div>';
+    if (!t || !/^\d{4}-\d{2}$/.test(m || '')) return '<div class="empty pc-empty"><p>' + T('This wallet no longer exists.') + '</p><a class="btn" href="#/petty/month">' + T('Month end') + '</a></div>';
     var sum = P.monthSummary(t, entries(), m), rec = monthOfTin(tinId, m), adj = adjustOf(tinId, m), conf = rec && mayConfirm(rec);
     var print = '<button class="btn' + (conf ? '' : ' primary') + '" data-act="petty:print" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Print') + '</button>';
     var down = '<button class="btn ghost" data-act="petty:csv" data-tin="' + esc(tinId) + '" data-m="' + esc(m) + '">' + T('Download as a spreadsheet') + '</button>';
@@ -561,13 +561,13 @@
     if (rec) {
       html += '<section class="pc-closed"><p class="pc-lockhead">' + T('This month is closed.') + '</p><dl class="pc-dl">' +
         line(T('Counted by'), esc(personName(rec.closedBy)) + ' · ' + esc(H.fmt(String(rec.closedAt || '').slice(0, 10), true))) +
-        line(T('Cash counted'), esc(money(rec.counted))) + line(T('Cash the tin should have held'), esc(money(rec.expected))) +
+        line(T('Cash counted'), esc(money(rec.counted))) + line(T('Cash the wallet should have held'), esc(money(rec.expected))) +
         line(T('Difference'), esc(rec.difference ? diffText(rec.difference).replace(/\.$/, '') : T('The count matches.').replace(/\.$/, ''))) + line(T('Why it differs'), esc(rec.note || '')) +
         line(T('Confirmed by'), rec.confirmedBy ? esc(personName(rec.confirmedBy.by)) + ' · ' + esc(H.fmt(String(rec.confirmedBy.at || '').slice(0, 10), true)) : '<span class="pc-tag st-waiting">' + T('Waiting to be confirmed') + '</span>') + '</dl></section>';
     } else html += '<p class="muted">' + T('This month has not been closed yet.') + '</p>';
     var from = P.yearStart(S.settings(), H.today());
     html += figures(sum) + '<p class="pc-year"><span>' + T('Petty cash this financial year: {amount}', { amount: '<b>' + esc(money(P.spentBetween(entries(), from, H.today()).spent)) + '</b>' }) +
-      '</span><small>' + esc(T('Spent from all tins since {date}.', { date: H.fmt(from, true) })) + '</small></p>';
+      '</span><small>' + esc(T('Spent from all wallets since {date}.', { date: H.fmt(from, true) })) + '</small></p>';
     if (adj.length) html += '<h2 class="pc-h2">' + T('Adjustment from the count') + '</h2>' + list(adj, tinId);
     html += '<h2 class="pc-h2">' + T('What happened in the month') + '</h2>' + (sum.entries.length ? list(sum.entries, tinId) : '<p class="muted">' + T('Nothing was recorded this month.') + '</p>');
     return html;
@@ -582,7 +582,7 @@
     }).join('');
     var html = '<section class="pc-sheet"><div class="pc-ph"><div><h1>' + esc(T('Petty cash')) + ' · ' + esc(t.name) + '</h1><p>' + esc(mname(m)) + '</p></div><div class="pc-church">' + esc(st.churchName || '') + '</div></div>' +
       '<table class="pc-fig"><tr>' + fg(T('Opening'), money(sum.opening)) + fg(T('Top-ups'), (sum.topups ? '+' : '') + money(sum.topups)) + fg(T('Spent'), (sum.spent ? '−' : '') + money(sum.spent)) + (sum.adjusted ? fg(T('Adjusted'), (sum.adjusted > 0 ? '+' : '−') + money(Math.abs(sum.adjusted))) : '') +
-        (sum.transferredIn ? fg(T('Moved in from other tins'), '+' + money(sum.transferredIn)) : '') + (sum.transferredOut ? fg(T('Moved out to other tins'), '−' + money(sum.transferredOut)) : '') + fg(T('Closing'), money(sum.closing)) + '</tr></table>' +
+        (sum.transferredIn ? fg(T('Moved in from other wallets'), '+' + money(sum.transferredIn)) : '') + (sum.transferredOut ? fg(T('Moved out to other wallets'), '−' + money(sum.transferredOut)) : '') + fg(T('Closing'), money(sum.closing)) + '</tr></table>' +
       (rec ? '<p class="pc-pc">' + esc(T('Counted by {name} on {date}', { name: personName(rec.closedBy), date: H.fmt(String(rec.closedAt || '').slice(0, 10), true) })) + ' · ' + esc(T('Cash counted') + ': ' + money(rec.counted) + ' (' + (rec.difference ? diffText(rec.difference).replace(/\.$/, '') : T('The count matches.').replace(/\.$/, '')) + ')') +
         (rec.note ? ' · ' + esc(rec.note) : '') + '<br>' + esc(rec.confirmedBy ? T('Confirmed by {name} on {date}', { name: personName(rec.confirmedBy.by), date: H.fmt(String(rec.confirmedBy.at || '').slice(0, 10), true) }) : T('Waiting to be confirmed')) + '</p>' : '') +
       (rows ? '<table class="pc-t"><thead><tr><th>' + esc(T('Date')) + '</th><th>' + esc(T('What happened')) + '</th><th>' + esc(T('Category')) + '</th><th>' + esc(T('Who')) + '</th><th class="num">' + esc(T('Amount')) + '</th><th>' + esc(T('Status')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>' + esc(T('Nothing was recorded this month.')) + '</p>') +
@@ -605,13 +605,13 @@
   function downloadSummary(tinId, m) {
     var t = S.get('pettyTins', tinId); if (!t) return;
     var sum = P.monthSummary(t, entries(), m), n = function (c) { return (c / 100).toFixed(2); }, out = [];
-    out.push([T('Date'), T('Tin'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status')]);
+    out.push([T('Date'), T('Wallet'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status')]);
     sum.entries.forEach(function (e) {
       var neg = e.type === 'transfer' ? P.effectOn(e, tinId) < 0 : signed(e) === '−';
       out.push([e.date, t.name, e.type === 'transfer' ? title(e) : typeText(e), e.type === 'spend' ? e.what : e.type === 'transfer' ? e.note || '' : '', e.category ? T(e.category) : '', personName(e.by), (neg ? '-' : '') + n(shown(e)), T(STATUS[e.status] || e.status)]);
     });
     out.push([]);
-    [[T('Opening'), sum.opening], [T('Top-ups'), sum.topups], [T('Spent'), -sum.spent], [T('Adjusted'), sum.adjusted], [T('Moved in from other tins'), sum.transferredIn], [T('Moved out to other tins'), -sum.transferredOut], [T('Closing'), sum.closing]].forEach(function (r) { out.push(['', t.name, r[0], '', '', '', n(r[1]), '']); });
+    [[T('Opening'), sum.opening], [T('Top-ups'), sum.topups], [T('Spent'), -sum.spent], [T('Adjusted'), sum.adjusted], [T('Moved in from other wallets'), sum.transferredIn], [T('Moved out to other wallets'), -sum.transferredOut], [T('Closing'), sum.closing]].forEach(function (r) { out.push(['', t.name, r[0], '', '', '', n(r[1]), '']); });
     H.download('Petty cash ' + t.name.replace(/[^\w\- ]+/g, '') + ' ' + m + '.csv', '﻿' + out.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'), 'text/csv');
     try { S.audit('Downloaded the petty cash summary for ' + m, 'pettyTins/' + tinId); } catch (e) {}
   }
@@ -635,7 +635,7 @@
     return { years: ys, quarters: qs, months: ms, range: range,
       report: range ? R.build({ tins: allTins(), entries: es, months: monthsAll(), tin: rp.tin, from: range.from, to: range.to, which: rp.which }) : null };
   }
-  function tinName() { return rp.tin ? tinOf(rp.tin).name : T('All tins'); }
+  function tinName() { return rp.tin ? tinOf(rp.tin).name : T('All wallets'); }
   function pick(key, label, options) {
     return '<label class="field">' + label + '<select data-rp="' + key + '" data-plain>' + options.map(function (o) {
       return '<option value="' + esc(o[0]) + '"' + (o[0] === rp[key] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
@@ -647,7 +647,7 @@
       rp.kind === 'month' ? pick('month', T('Which month?'), n.months.map(function (m) { return [m, mname(m)]; })) :
       dateBox('from', T('From')) + dateBox('to', T('To'));
     return '<div class="pc-choose">' + pick('kind', T('Period'), R.KINDS.map(function (k) { return [k, T(KIND_NAMES[k])]; })) + period +
-      pick('tin', T('Tin'), [['', T('All tins')]].concat(allTins().map(function (t) { return [t.id, t.name]; }))) +
+      pick('tin', T('Wallet'), [['', T('All wallets')]].concat(allTins().map(function (t) { return [t.id, t.name]; }))) +
       pick('which', T('Which transactions?'), R.WHICH.map(function (w) { return [w, T(WHICH_NAMES[w])]; })) +
       '<p class="pc-hint">' + T('Confirmed: in a month a second person has confirmed. Unconfirmed: everything else.') + '</p></div>';
   }
@@ -656,8 +656,8 @@
     var plusMinus = function (c) { return (c > 0 ? '+' : c < 0 ? '−' : '') + money(Math.abs(c)); };
     var out = [[T('Opening'), money(r.opening), r.opening], [T('Top-ups'), plusMinus(r.topups), r.topups], [T('Spent'), plusMinus(-r.spent), -r.spent]];
     if (r.adjusted) out.push([T('Adjusted'), plusMinus(r.adjusted), r.adjusted]);
-    if (r.movedIn) out.push([T('Moved in from other tins'), plusMinus(r.movedIn), r.movedIn]);
-    if (r.movedOut) out.push([T('Moved out to other tins'), plusMinus(-r.movedOut), -r.movedOut]);
+    if (r.movedIn) out.push([T('Moved in from other wallets'), plusMinus(r.movedIn), r.movedIn]);
+    if (r.movedOut) out.push([T('Moved out to other wallets'), plusMinus(-r.movedOut), -r.movedOut]);
     out.push([T('Closing'), money(r.closing), r.closing, 'tot']);
     return out;
   }
@@ -723,7 +723,7 @@
     var num = function (c) { return (c / 100).toFixed(2); }, out = [];
     out.push([T('Petty cash report'), tinName(), span(n.range.from, n.range.to), T(WHICH_NAMES[rp.which])]);
     out.push([]);
-    out.push([T('Date'), T('Tin'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status'), T('Confirmed')]);
+    out.push([T('Date'), T('Wallet'), T('What happened'), T('What was it for?'), T('Category'), T('Who'), T('Amount'), T('Status'), T('Confirmed')]);
     r.rows.forEach(function (x) {
       var e = x.e, neg = e.type === 'transfer' ? !!rp.tin && P.effectOn(e, rp.tin) < 0 : signed(e) === '−';
       out.push([e.date, tinOf(e.tin).name, e.type === 'transfer' ? title(e) : typeText(e), e.type === 'spend' ? e.what : e.type === 'transfer' ? e.note || '' : '', e.category ? T(e.category) : '', personName(e.by), (neg ? '-' : '') + num(shown(e)), T(STATUS[e.status] || e.status), x.confirmed ? T('Confirmed') : T('Unconfirmed')]);
@@ -748,12 +748,12 @@
 
   /* ---------- top up ---------- */
   function topupDialog(tinId) {
-    var ts = tins(); if (!boss() || !ts.length) { H.toast(T('Make a tin first.')); return; }
-    H.modal(H.dialogHead(T('Top up a tin'), T('Cash you have put into the tin.')) + '<div class="dlg-body">' + offlineNote() +
-      '<label class="field req">' + T('Which tin?') + '<select id="pc-tin">' + ts.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === tinId ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
+    var ts = tins(); if (!boss() || !ts.length) { H.toast(T('Make a wallet first.')); return; }
+    H.modal(H.dialogHead(T('Top up a wallet'), T('Cash you have put into the wallet.')) + '<div class="dlg-body">' + offlineNote() +
+      '<label class="field req">' + T('Which wallet?') + '<select id="pc-tin">' + ts.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === tinId ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="field req">' + T('Amount') + '<input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
       '<label class="field">' + T('A note (if you like)') + '<input id="pc-note" maxlength="300"></label><p class="pc-err" id="pc-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:topupsave">' + T('Top up') + '</button></div>', T('Top up a tin'));
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:topupsave">' + T('Top up') + '</button></div>', T('Top up a wallet'));
   }
   function topupSave() {
     var a = P.cents(val('pc-amt'));
@@ -762,20 +762,20 @@
 
   /* ---------- moving cash between tins (stage 3; Keepers and Administrators; someone else approves) ---------- */
   function transferDialog() {
-    var ts = tins(); if (!boss() || ts.length < 2) { H.toast(T('Make a tin first.')); return; }
+    var ts = tins(); if (!boss() || ts.length < 2) { H.toast(T('Make a wallet first.')); return; }
     var opts = function (sel) { return ts.map(function (t, i) { return '<option value="' + esc(t.id) + '"' + (i === sel ? ' selected' : '') + '>' + esc(t.name) + ' (' + esc(money(t.cash || 0)) + ')</option>'; }).join(''); };
     var end = function (id, label, sel) {
       return '<div class="pc-end" id="' + id + '-box"><label class="field req">' + label + '<select id="' + id + '" data-plain>' + opts(sel) + '</select></label>' +
         '<p class="pc-after" id="' + id + '-after"></p></div>';
     };
-    H.modal(H.dialogHead(T('Move cash between tins'), T('Someone else approves it; then the cash moves from one tin to the other. Move the cash itself once it is approved.')) +
+    H.modal(H.dialogHead(T('Move cash between wallets'), T('Someone else approves it; then the cash moves from one wallet to the other. Move the cash itself once it is approved.')) +
       '<div class="dlg-body pc-form">' + offlineNote() +
       '<div class="pc-move">' + end('pc-from', T('From'), 0) + '<span class="pc-arrow" aria-hidden="true">→</span>' + end('pc-to', T('To'), 1) + '</div>' +
       '<label class="field req">' + T('Amount') + '<input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
       '<label class="field req">' + T('Why is the cash moving?') + '<input id="pc-note" maxlength="300"></label>' +
       '<p class="pc-over" id="pc-over" hidden>' + T('This is over {amount}, so a second approver will be asked as well.', { amount: money(P.level(S.settings())) }) + '</p>' +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:transfersave"' + (S.offline() ? ' disabled' : '') + '>' + T('Send for approval') + '</button></div>', T('Move cash between tins'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:transfersave"' + (S.offline() ? ' disabled' : '') + '>' + T('Send for approval') + '</button></div>', T('Move cash between wallets'), true);
     var from = document.getElementById('pc-from'), to = document.getElementById('pc-to'), was = from.value;
     from.addEventListener('change', function () { if (to.value === from.value) to.value = was; was = from.value; transferRefresh(); });   // never the same tin twice
     to.addEventListener('change', transferRefresh);
@@ -804,12 +804,12 @@
   /* ---------- tins (Keepers and Administrators) ---------- */
   function tinsDialog() {
     var ts = allTins();
-    H.modal(H.dialogHead(T('Tins'), T('A tin is shared by several people or kept by one.')) + '<div class="dlg-body">' +
+    H.modal(H.dialogHead(T('Wallets'), T('A wallet is shared by several people or kept by one.')) + '<div class="dlg-body">' +
       (ts.length ? '<ul class="pc-list">' + ts.map(function (t) {
         return '<li><button type="button" class="pc-row" data-act="petty:tinform" data-id="' + esc(t.id) + '"><span class="pc-w"><b>' + esc(t.name) + '</b><small>' +
           (t.active === false ? T('Not in use') : (t.kind === 'personal' ? T('Personal') : T('Shared'))) + '</small></span><span class="pc-a">' + esc(money(t.cash || 0)) + '</span></button></li>'; }).join('') + '</ul>' :
-        '<p class="muted">' + T('There are no tins yet.') + '</p>') + '</div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn primary" data-act="petty:tinform">' + T('Make a tin') + '</button></div>', T('Tins'));
+        '<p class="muted">' + T('There are no wallets yet.') + '</p>') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn primary" data-act="petty:tinform">' + T('Make a wallet') + '</button></div>', T('Wallets'));
   }
   function staff() {
     return S.find('people', function (p) { return p.active !== false && !p.binnedAt && !p.mergedInto && STAFF.indexOf(p.appRole || 'member') >= 0; })
@@ -828,24 +828,24 @@
   }
   function tinForm(id) {
     var t = id ? S.get('pettyTins', id) : null, kind = t ? t.kind : 'shared', col = t && t.colour || COLOURS[0], users = t ? t.users || [] : [];
-    H.modal(H.dialogHead(t ? T('Change this tin') : T('Make a tin')) + '<div class="dlg-body pc-form">' + offlineNote() +
-      '<label class="field req">' + T('Name') + '<input id="pt-name" maxlength="60" value="' + esc(t ? t.name : '') + '" placeholder="' + esc(T('The office tin')) + '"></label>' +
+    H.modal(H.dialogHead(t ? T('Change this wallet') : T('Make a wallet')) + '<div class="dlg-body pc-form">' + offlineNote() +
+      '<label class="field req">' + T('Name') + '<input id="pt-name" maxlength="60" value="' + esc(t ? t.name : '') + '" placeholder="' + esc(T('The office wallet')) + '"></label>' +
       '<label class="field">' + T('Kept by') + '<select id="pt-kind" data-plain><option value="shared"' + (kind === 'shared' ? ' selected' : '') + '>' + T('Several people (shared)') + '</option><option value="personal"' + (kind === 'personal' ? ' selected' : '') + '>' + T('One person (personal)') + '</option></select></label>' +
       '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + '</legend>' + peopleChecks('pt-user', users) + '</fieldset>' +
-      '<label class="field">' + T('The usual amount in the tin') + '<input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></label>' +
+      '<label class="field">' + T('The usual amount in the wallet') + '<input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></label>' +
       '<label class="field">' + T('Say it is running low under') + '<input id="pt-low" inputmode="decimal" value="' + (t && t.low ? esc(String(t.low / 100)) : '') + '" placeholder="0.00"></label>' +
       '<div class="field"><span>' + T('Colour') + '</span><div class="pc-cols" id="pt-cols" data-c="' + esc(col) + '">' + COLOURS.map(function (c) {
         return '<button type="button" class="pc-col' + (c === col ? ' on' : '') + '" style="--c:' + c + '" data-act="petty:colour" data-c="' + c + '" aria-label="' + esc(c) + '"></button>'; }).join('') + '</div></div>' +
       (t ? '<label class="pc-check"><input type="checkbox" id="pt-off"' + (t.active === false ? ' checked' : '') + '> ' + T('Not in use any more') + '</label>' : '') +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="petty:tins">' + T('Back') + '</button><button class="btn primary" data-act="petty:tinsave"' + (t ? ' data-id="' + esc(t.id) + '"' : '') + '>' + T('Save') + '</button></div>', t ? T('Change this tin') : T('Make a tin'), true);
+      '<div class="dlg-foot"><button class="btn" data-act="petty:tins">' + T('Back') + '</button><button class="btn primary" data-act="petty:tinsave"' + (t ? ' data-id="' + esc(t.id) + '"' : '') + '>' + T('Save') + '</button></div>', t ? T('Change this wallet') : T('Make a wallet'), true);
   }
   function tinSave(id) {
     var old = id ? S.get('pettyTins', id) : null, f = P.cents(val('pt-float')), l = P.cents(val('pt-low'));
     var users = Array.prototype.map.call(document.querySelectorAll('.pt-user:checked'), function (el) { return el.value; }), kind = val('pt-kind') || 'shared';
     var err = document.getElementById('pc-err');
-    if (!val('pt-name')) { err.textContent = T('Give the tin a name.'); return; }
-    if (kind === 'personal' && users.length !== 1) { err.textContent = T('A personal tin belongs to exactly one person.'); return; }
+    if (!val('pt-name')) { err.textContent = T('Give the wallet a name.'); return; }
+    if (kind === 'personal' && users.length !== 1) { err.textContent = T('A personal wallet belongs to exactly one person.'); return; }
     if (!users.length) { err.textContent = T('Choose who may spend from it.'); return; }
     var off = document.getElementById('pt-off'), c = (document.getElementById('pt-cols') || {}).dataset;
     var t = Object.assign({}, old || {}, { name: val('pt-name'), kind: kind, users: users, float: isNaN(f) ? 0 : f, low: isNaN(l) ? 0 : l, colour: c ? c.c : COLOURS[0], active: !(off && off.checked) });
@@ -857,11 +857,11 @@
   function settingsDialog() {
     var st = S.settings() || {}, ks = P.keepers(st);
     H.modal(H.dialogHead(T('Petty cash settings')) + '<div class="dlg-body pc-form">' + offlineNote() +
-      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the tins up and pays people back.') + '</small>' + peopleChecks('ps-keeper', ks) + '</fieldset>' +
+      '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the wallets up and pays people back.') + '</small>' + peopleChecks('ps-keeper', ks) + '</fieldset>' +
       '<label class="field">' + T('A second approver is needed over') + '<input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
       '<label class="pc-check"><input type="checkbox" id="ps-self"' + (st.pettySelfApprove === true ? ' checked' : '') + '> ' + T('People may approve their own spends') + '</label>' +
       '<small>' + T('Off: someone else always approves. On: a Keeper’s own spend up to the amount above can be approved by themselves. Over it, someone else always must.') + '</small>' +
-      (allTins().length ? '<fieldset class="field pc-users"><legend>' + T('Own spends, tin by tin') + '</legend><small>' + T('A tin can follow the setting above, or allow or not allow own approval for itself.') + '</small>' +
+      (allTins().length ? '<fieldset class="field pc-users"><legend>' + T('Own spends, wallet by wallet') + '</legend><small>' + T('A wallet can follow the setting above, or allow or not allow own approval for itself.') + '</small>' +
         allTins().map(function (t) {
           var c = P.selfChoice(t);
           return '<div class="pc-three" role="radiogroup" aria-label="' + esc(t.name) + '"><b>' + esc(t.name) + '</b><div>' +
@@ -901,19 +901,19 @@
     if (back) out.push({ text: TN('{n} spend was sent back to you', '{n} spends were sent back to you', back), href: '#/petty' });
     if (slip) out.push({ text: TN('{n} slip still to add', '{n} slips still to add', slip), href: '#/petty' });
     var low = boss() ? tins().filter(function (t) { return P.figures(t, entries(), S.pettyPending(t.id)).low; }).length : 0;
-    if (low) out.push({ text: TN('{n} tin is running low', '{n} tins are running low', low), href: '#/petty', priority: true });   // priority: Home shows only the first 8
+    if (low) out.push({ text: TN('{n} wallet is running low', '{n} wallets are running low', low), href: '#/petty', priority: true });   // priority: Home shows only the first 8
     var due = dueTins().length, conf = toConfirm().length;
-    if (due) out.push({ text: TN('{n} tin ready for its month-end count', '{n} tins ready for their month-end count', due), href: '#/petty/month' });
+    if (due) out.push({ text: TN('{n} wallet ready for its month-end count', '{n} wallets ready for their month-end count', due), href: '#/petty/month' });
     if (conf) out.push({ text: TN('{n} month to confirm', '{n} months to confirm', conf), href: '#/petty/month' });
     return out;
   }
 
   H.register({
-    id: 'petty', name: 'Petty cash', desc: 'Cash tins for small spends, with slip photos, approvals and top-ups', tint: '#2F7D6B', optIn: true, roles: [], perm: 'petty.use', icon: TINS,
+    id: 'petty', name: 'Petty cash', desc: 'Cash wallets for small spends, with slip photos, approvals and top-ups', tint: '#2F7D6B', optIn: true, roles: [], perm: 'petty.use', icon: TINS,
     also: function () { return council(); },
     stat: function () {
       var n = actionable().length, ts = tins();
-      return n ? TN('{n} waiting for you', '{n} waiting for you', n) : ts.length ? TN('{n} tin', '{n} tins', ts.length) : T('Cash tins for small spends, with slip photos, approvals and top-ups');
+      return n ? TN('{n} waiting for you', '{n} waiting for you', n) : ts.length ? TN('{n} wallet', '{n} wallets', ts.length) : T('Cash wallets for small spends, with slip photos, approvals and top-ups');
     },
     badge: function () { return actionable().length; },
     todos: todos,

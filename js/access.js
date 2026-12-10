@@ -228,7 +228,7 @@ var Access = (function () {
     // Petty cash (docs/PETTY-CASH-PLAN.md, js/mod-petty.js). Who uses a tin is chosen per tin (its users), so petty.use only opens
     // the page; the Treasurer and Council see everything read-only through their Council membership (firestore.rules
     // councilMember), not a kind of person.
-    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash tins for small spends, with slip photos, approvals and top-ups'), optIn: true,
+    { id: 'petty', name: TX('Petty cash'), desc: TX('Cash wallets for small spends, with slip photos, approvals and top-ups'), optIn: true,
       perms: {
         'petty.use': { kinds: STAFF_ROLES.slice(), job: 'pettyKeepers' },
         'petty.keep': { kinds: [], job: 'pettyKeepers' },   // with Administrators: top-ups, tins, moving cash between tins (stage 3)

@@ -35,7 +35,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', seed); await s.go('home'); await s.page.waitForSelector('#health-card a[href="#/petty/spends"]');
   card = await s.page.textContent('#health-card');
   check(/1 petty cash spend still needs its slip/.test(card), 'with Petty cash on, the card counts what needs a look');
-  check(!/Craft supplies|office tin|Grace/i.test(card), '… counts only, no names of people, tins or spends');
+  check(!/Craft supplies|office wallet|Grace/i.test(card), '… counts only, no names of people, tins or spends');
   await s.page.click('#health-card a[href="#/petty/spends"]'); await s.settle();
   check(/All spends/.test(await s.text()), '… and the line opens the page');
   await finish(s);

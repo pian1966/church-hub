@@ -8,7 +8,7 @@ module.exports = async function (ctx) {
   console.log('Petty cash:');
   const seed = seedDocs();
   seed['settings/church'].modules.petty = true;
-  const LAST = Petty.monthBefore(new Date().toISOString().slice(0, 7));   // last month: Grace’s tin is counted for it
+  const LAST = Petty.monthBefore(new Date().toISOString().slice(0, 7));   // last month: Grace’s wallet is counted for it
   seed['pettyEntries/pe6'].date = LAST + '-10';
   // an old draft of Grace’s dated in that month (the month is closed below), to be dated today when she opens it
   seed['pettyEntries/pd1'] = { tin: 'pt2', type: 'spend', kind: 'paid', taken: 0, amount: 0, what: 'Old draft', category: '', date: LAST + '-05', by: 'p04', status: 'draft', keeperOk: '', secondOk: '', note: '', step: 0 };
@@ -18,8 +18,8 @@ module.exports = async function (ctx) {
   // Sipho, the Keeper: sees every tin, what is waiting, and approves
   let s = await session('sipho.dlamini@example.com', seed);
   await s.go('petty'); let t = await s.text();
-  check(/Petty cash/.test(t) && /The office tin/.test(t) && /Grace’s tin/.test(t), 'the Keeper sees every tin');
-  check(/R1,124\.50/.test(t) && /Cash in the tin/.test(t), 'each tin shows the cash that should be in it, worked out from its entries');
+  check(/Petty cash/.test(t) && /The office wallet/.test(t) && /Grace’s wallet/.test(t), 'the Keeper sees every tin');
+  check(/R1,124\.50/.test(t) && /Cash in the wallet/.test(t), 'each tin shows the cash that should be in it, worked out from its entries');
   check(/Waiting for approval: R1,170/.test(t) && /To pay back/.test(t) === false, 'and what is waiting for approval');
   check(/Slip still to come|slip still to come/.test(t) || /1 slip/.test(t), 'a slip still to come is counted for the Keeper');
   check(await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.isVisible('.pc-tin [data-act="petty:spend"][data-tin="pt2"]'), 'the Keeper can top up; Record a spend is only on a tin they may use');
@@ -55,17 +55,17 @@ module.exports = async function (ctx) {
   await s.go('petty'); await s.page.click('.pc-acts [data-act="petty:tins"]'); await s.page.waitForSelector('[data-act="petty:tinform"]');
   await s.page.click('.dlg-foot [data-act="petty:tinform"]'); await s.page.waitForSelector('#pt-name');
   await s.page.click('[data-act="petty:tinsave"]');
-  check(/Give the tin a name/.test(await s.page.textContent('#pc-err')), 'a tin needs a name');
-  await s.page.fill('#pt-name', 'Youth tin'); await s.page.click('[data-act="petty:tinsave"]');
+  check(/Give the wallet a name/.test(await s.page.textContent('#pc-err')), 'a tin needs a name');
+  await s.page.fill('#pt-name', 'Youth wallet'); await s.page.click('[data-act="petty:tinsave"]');
   check(/who may spend/i.test(await s.page.textContent('#pc-err')), 'and someone who may spend from it');
   await s.page.check('.pt-user[value="p04"]'); await s.page.fill('#pt-float', '500'); await s.page.click('[data-act="petty:tinsave"]'); await s.settle();
-  docs = await s.docsNow(); const yt = Object.keys(docs).find(k => k.startsWith('pettyTins/') && docs[k].name === 'Youth tin');
+  docs = await s.docsNow(); const yt = Object.keys(docs).find(k => k.startsWith('pettyTins/') && docs[k].name === 'Youth wallet');
   check(!!yt && docs[yt].float === 50000 && docs[yt].cash === 0 && docs[yt].users.join() === 'p04' && docs[yt].active === true, 'a new tin starts empty, with its float noted');
-  // Month end (stage 2 screens): Sipho counts Grace’s tin for last month and is R20 short
+  // Month end (stage 2 screens): Sipho counts Grace’s wallet for last month and is R20 short
   await s.go('petty/month'); t = await s.text();
-  check(/Month end/.test(t) && /Grace’s tin/.test(t) && /Not closed yet/.test(t) && /ready to count/.test(t), 'the Month end tab shows each tin and the month that is ready to be counted');
+  check(/Month end/.test(t) && /Grace’s wallet/.test(t) && /Not closed yet/.test(t) && /ready to count/.test(t), 'the Month end tab shows each tin and the month that is ready to be counted');
   await s.page.click('[data-act="petty:monthend"][data-tin="pt2"]'); await s.page.waitForSelector('#pm-count');
-  check(await s.page.isDisabled('#pm-go') && /Cash the tin should hold now/.test(await s.page.textContent('#pm-fig')) && /R500/.test(await s.page.textContent('#pm-fig')), 'counting the cash: the figures are shown and Close the month stays off until a count is written');
+  check(await s.page.isDisabled('#pm-go') && /Cash the wallet should hold now/.test(await s.page.textContent('#pm-fig')) && /R500/.test(await s.page.textContent('#pm-fig')), 'counting the cash: the figures are shown and Close the month stays off until a count is written');
   await s.page.fill('#pm-count', '480');
   check(/R20 short/.test(await s.page.textContent('#pm-diff')) && await s.page.isVisible('#pm-why') && await s.page.isDisabled('#pm-go'), 'a different count says by how much and asks why, before the month can be closed');
   await s.page.fill('#pm-why', 'Short R20 – cannot account for it');
@@ -92,12 +92,12 @@ module.exports = async function (ctx) {
   // The month summary: print and download
   await s.go('petty/month'); await s.page.click('[data-act="petty:summary"][data-tin="pt2"]'); await s.page.waitForSelector('.pc-closed');
   t = await s.text();
-  check(/Month summary/.test(t) && /Grace’s tin/.test(t) && /Cash counted/.test(t) && /R480/.test(t) && /R20 short/.test(t) && /Adjustment from the count/.test(t), 'the month summary shows the figures, the count and the adjustment');
+  check(/Month summary/.test(t) && /Grace’s wallet/.test(t) && /Cash counted/.test(t) && /R480/.test(t) && /R20 short/.test(t) && /Adjustment from the count/.test(t), 'the month summary shows the figures, the count and the adjustment');
   check(await s.page.isVisible('.page-head .btn.primary[data-act="petty:print"]') && !await s.page.isVisible('[data-act="petty:confirm"]'), 'one main button: Print (the Keeper who closed it can’t confirm)');
   await s.page.evaluate(() => { window.print = () => { window.__printed = (document.getElementById('print-only') || {}).innerHTML || ''; }; });
   await s.page.click('[data-act="petty:print"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
   const printed = await s.page.evaluate(() => window.__printed || '');
-  check(/pc-sheet/.test(printed) && /Grace’s tin/.test(printed) && /Closing/.test(printed) && /Counted by/.test(printed), 'Print puts the summary on paper, in the roster’s style');
+  check(/pc-sheet/.test(printed) && /Grace’s wallet/.test(printed) && /Closing/.test(printed) && /Counted by/.test(printed), 'Print puts the summary on paper, in the roster’s style');
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); const b = document.getElementById('print-only'); if (b) b.innerHTML = ''; });
   await s.page.evaluate(() => { Hub.download = (n, x, ty) => { window.__dl = { n, x, ty }; }; });
   await s.page.click('[data-act="petty:csv"]');
@@ -108,7 +108,7 @@ module.exports = async function (ctx) {
   // Thandi, a Pastor on the office tin: records a spend (cash taken, slip to follow – then the slip)
   s = await session('thandi.mokoena@example.com', seed);
   await s.go('petty'); t = await s.text();
-  check(/The office tin/.test(t) && !/Grace’s tin/.test(t) && await s.page.isVisible('.pc-acts [data-act="petty:spend"]'), 'a person sees only the tins they use, and Record a spend');
+  check(/The office wallet/.test(t) && !/Grace’s wallet/.test(t) && await s.page.isVisible('.pc-acts [data-act="petty:spend"]'), 'a person sees only the tins they use, and Record a spend');
   check(!await s.page.isVisible('.pc-tin [data-act="petty:topup"]') && !await s.page.$('.pc-gear, .pc-acts [data-act="petty:tins"], .pc-acts [data-act="petty:transfer"]'), 'and cannot top a tin up');
   await s.page.click('.pc-acts [data-act="petty:spend"]'); await s.page.waitForSelector('#pc-amt');
   check(await s.page.isDisabled('#pc-send'), 'Send for approval stays off until it is filled in');
@@ -125,7 +125,7 @@ module.exports = async function (ctx) {
   await s.go('petty'); t = await s.text();
   check(/Waiting for you/.test(t) && /Flowers for the Sunday service/.test(t) && /Slip to add/.test(t), 'it is on their list as a slip to add');
   await s.page.click('.pc-need [data-id="' + dk.split('/')[1] + '"]'); await s.page.waitForSelector('#pc-file');
-  check(/You took R120 from the tin/.test(await s.page.textContent('.dlg-h')), 'adding the slip says how much was taken');
+  check(/You took R120 from the wallet/.test(await s.page.textContent('.dlg-h')), 'adding the slip says how much was taken');
   await s.page.fill('#pc-amt', '95'); await s.page.dispatchEvent('#pc-amt', 'change');
   await s.page.setInputFiles('#pc-file', PNG); await s.page.waitForFunction(() => !document.getElementById('pc-send').disabled, null, { timeout: 8000 });
   await s.page.click('#pc-send'); await s.settle();
@@ -192,7 +192,7 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // Linda, an Administrator: second approver over the level; the settings
-  // Sipho closed last month on Grace’s tin with R20 short (as above): the month, its adjustment and the tin as they are then
+  // Sipho closed last month on Grace’s wallet with R20 short (as above): the month, its adjustment and the tin as they are then
   seed['pettyMonths/pt2_' + LAST] = { tin: 'pt2', month: LAST, expected: 50000, counted: 48000, difference: -2000, closedBy: 'p05', closedAt: '2026-12-01 09:00', note: 'Short R20', adjust: 'pa1' };
   seed['pettyEntries/pa1'] = { tin: 'pt2', type: 'adjust', kind: 'short', amount: 2000, what: '', category: '', date: Petty.monthAfter(LAST) + '-01', by: 'p05', status: 'waiting', keeperOk: '', secondOk: '', note: 'Short R20', month: LAST, step: 0 };
   seed['pettyTins/pt2'] = Object.assign({}, seed['pettyTins/pt2'], { closedTo: LAST });
@@ -236,7 +236,7 @@ module.exports = async function (ctx) {
   // Tim, a member: nothing of this
   s = await session('tim.jacobs@example.com', seed);
   await s.go('petty'); t = await s.text();
-  check(!/Cash in the tin/.test(t) && !/Record a spend/.test(t), 'a member sees no petty cash');
+  check(!/Cash in the wallet/.test(t) && !/Record a spend/.test(t), 'a member sees no petty cash');
   await finish(s);
 
   // Stage 3: moving cash between tins. Sipho (the Keeper) records it; it waits, and he can't approve his own
@@ -256,11 +256,11 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); const tk = Object.keys(docs).find(k => k.startsWith('pettyEntries/') && docs[k].type === 'transfer');
   check(!!tk && docs[tk].status === 'waiting' && docs[tk].tin === 'pt1' && docs[tk].toTin === 'pt2' && docs[tk].amount === 10000 && docs[tk].by === 'p05' && tin1(docs).cash === 112450,
     'a transfer is recorded and waits for approval: no cash moves yet');
-  check(Object.keys(docs).some(k => k.startsWith('audit/') && /transfer between tins was recorded/.test(docs[k].action)), 'and it is in the audit log');
+  check(Object.keys(docs).some(k => k.startsWith('audit/') && /transfer between wallets was recorded/.test(docs[k].action)), 'and it is in the audit log');
   await s.go('petty/waiting'); t = await s.text();
-  check(/Transfers between tins/.test(t) && /The office tin → Grace’s tin/.test(t) && /⇄ R100/.test(t), 'transfers wait under their own heading, From → To with ⇄');
+  check(/Transfers between wallets/.test(t) && /The office wallet → Grace’s wallet/.test(t) && /⇄ R100/.test(t), 'transfers wait under their own heading, From → To with ⇄');
   await s.page.click('[data-id="' + tk.split('/')[1] + '"]'); await s.page.waitForSelector('.pc-view');
-  check(!await s.page.isVisible('[data-act="petty:approve"]') && /Cash moved to Grace’s tin/.test(await s.page.textContent('.dlg-h')) && /didn’t record it/.test(await s.page.textContent('.pc-view')),
+  check(!await s.page.isVisible('[data-act="petty:approve"]') && /Cash moved to Grace’s wallet/.test(await s.page.textContent('.dlg-h')) && /didn’t record it/.test(await s.page.textContent('.pc-view')),
     'the Keeper who recorded it can’t approve it: someone else must');
   await finish(s);
   // Linda (an Administrator) approves a waiting transfer: both tins move together
@@ -274,17 +274,17 @@ module.exports = async function (ctx) {
     && docs['pettyTins/pt2'].lastEntry === 'ptx' && docs['pettyEntries/ptx'].toStep === docs['pettyTins/pt2'].steps, 'an Administrator approves it: R100 leaves one tin and arrives in the other, in the same write');
   const month = new Date().toISOString().slice(0, 7);
   await s.go('petty/summary/pt2/' + month); t = await s.text();
-  check(/\+R100/.test(t) && /Moved in from other tins/.test(t) && /Petty cash this financial year: R/.test(t), 'the receiving tin’s summary shows + in, and the year’s petty cash total');
+  check(/\+R100/.test(t) && /Moved in from other wallets/.test(t) && /Petty cash this financial year: R/.test(t), 'the receiving tin’s summary shows + in, and the year’s petty cash total');
   await s.page.evaluate(() => { window.print = () => { window.__printed = (document.getElementById('print-only') || {}).innerHTML || ''; }; });
   await s.page.click('[data-act="petty:print"]'); await s.page.waitForFunction(() => window.__printed, null, { timeout: 4000 }).catch(() => {});
-  check(/Moved in from other tins/.test(await s.page.evaluate(() => window.__printed || '')), 'and so does the printed summary');
+  check(/Moved in from other wallets/.test(await s.page.evaluate(() => window.__printed || '')), 'and so does the printed summary');
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); const b = document.getElementById('print-only'); if (b) b.innerHTML = ''; });
   await s.go('petty/summary/pt1/' + month); check(/−R100/.test(await s.text()), 'the other tin’s summary shows − out');
   // …and sets the own-spend switch for one tin in Petty cash settings
   await s.go('petty'); await s.page.click('.pc-gear [data-act="petty:settings"]'); await s.page.waitForSelector('.ps-tin[data-tin="pt1"]');
   check(await s.page.isChecked('.ps-tin[data-tin="pt1"][value="church"]'), 'each tin follows the church’s own-spend setting until it is given its own');
   await s.page.click('.ps-tin[data-tin="pt1"][value="on"] + span'); await s.page.click('[data-act="petty:settingssave"]'); await s.settle(); docs = await s.docsNow();
-  check(tin1(docs).selfApprove === true && docs['settings/church'].pettySelfApprove !== true && Object.keys(docs).some(k => k.startsWith('audit/') && /own-spend approval on the tin/.test(docs[k].action)),
+  check(tin1(docs).selfApprove === true && docs['settings/church'].pettySelfApprove !== true && Object.keys(docs).some(k => k.startsWith('audit/') && /own-spend approval on the wallet/.test(docs[k].action)),
     'one tin can allow own approval while the church’s setting stays off – and the change is in the audit log');
   await s.go('petty');
   check(/Own spends allowed/.test(await s.page.textContent('.pc-tins')), 'a tin that differs from the church’s setting says so on its card');
@@ -293,11 +293,11 @@ module.exports = async function (ctx) {
   // Reports: a year, quarter, month or any dates; Print and Download
   s = await session('sipho.dlamini@example.com', seed);
   await s.go('petty/reports'); await s.settle(); t = await s.text();
-  check(/All tins · Both/.test(t) && /Spent by category/.test(t) && /Spent by person/.test(t) && /entries are unconfirmed/.test(t), 'Reports opens on this financial year, all tins, confirmed and unconfirmed, with totals');
+  check(/All wallets · Both/.test(t) && /Spent by category/.test(t) && /Spent by person/.test(t) && /entries are unconfirmed/.test(t), 'Reports opens on this financial year, all tins, confirmed and unconfirmed, with totals');
   await s.page.selectOption('[data-rp="which"]', 'confirmed'); await s.settle(); t = await s.text();
-  check(/All tins · Confirmed/.test(t) && /Nothing to report for this choice/.test(t), 'Confirmed only: nothing is confirmed yet');
+  check(/All wallets · Confirmed/.test(t) && /Nothing to report for this choice/.test(t), 'Confirmed only: nothing is confirmed yet');
   await s.page.selectOption('[data-rp="which"]', 'both'); await s.page.selectOption('[data-rp="tin"]', 'pt1'); await s.settle(); t = await s.text();
-  check(/The office tin · Both/.test(t), 'and one tin can be chosen');
+  check(/The office wallet · Both/.test(t), 'and one tin can be chosen');
   await s.page.selectOption('[data-rp="kind"]', 'dates'); await s.settle();
   await s.page.fill('[data-rp="from"]', '2030-01-01'); await s.page.dispatchEvent('[data-rp="from"]', 'change'); await s.settle();
   check(/Choose a first and a last date/.test(await s.text()), 'dates that run backwards are not reported');
@@ -305,10 +305,10 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { window.print = () => {}; });
   await s.page.click('[data-act="petty:rprint"]');
   await s.page.waitForSelector('#print-only .pc-sheet', { state: 'attached' });
-  check(/Petty cash report · The office tin/.test(await s.page.textContent('#print-only')), 'Print makes the report’s sheet, headed with the tin');
+  check(/Petty cash report · The office wallet/.test(await s.page.textContent('#print-only')), 'Print makes the report’s sheet, headed with the tin');
   await s.page.evaluate(() => { document.documentElement.classList.remove('printing'); document.getElementById('print-only').innerHTML = ''; });
   const [file] = await Promise.all([s.page.waitForEvent('download'), s.page.click('[data-act="petty:rcsv"]')]);
-  check(/^Petty cash report The office tin 2026-01-01 to \d{4}-\d\d-\d\d Both\.csv$/.test(file.suggestedFilename()), 'Download’s file name says the tin, the dates and which transactions');
+  check(/^Petty cash report The office wallet 2026-01-01 to \d{4}-\d\d-\d\d Both\.csv$/.test(file.suggestedFilename()), 'Download’s file name says the tin, the dates and which transactions');
   await s.settle(); docs = await s.docsNow();
   check(['Printed', 'Downloaded'].every(w => Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].action.startsWith(w + ' a petty cash report'))), 'printing and downloading are in the audit log');
   await finish(s);
@@ -322,7 +322,7 @@ module.exports = async function (ctx) {
   council['pettyEntries/pe99'] = Object.assign({}, seed['pettyEntries/pe3'], { by: 'p99', what: 'Before they left', status: 'reimbursed', keeperOk: 'p05', paidBy: 'p05' });
   s = await session('tim.jacobs@example.com', council);
   await s.go('petty/reports'); await s.settle(); t = await s.text();
-  check(/All tins · Both/.test(t) && /Thandi Mokoena/.test(t) && !/Record a spend/.test(t), 'a Council member who is an ordinary member sees the reports, with names');
+  check(/All wallets · Both/.test(t) && /Thandi Mokoena/.test(t) && !/Record a spend/.test(t), 'a Council member who is an ordinary member sees the reports, with names');
   check(/Old Treasurer/.test(t) && !/Someone/.test(await s.page.textContent('.pc-two')), 'including someone who has left: the name kept with the records');
   await finish(s);
 
@@ -353,7 +353,7 @@ module.exports = async function (ctx) {
   const lowSeed = JSON.parse(JSON.stringify(seed)); lowSeed['pettyTins/pt1'].low = 200000;
   for (const [email, sees] of [['sipho.dlamini@example.com', true], ['linda.pillay@example.com', true], ['thandi.mokoena@example.com', false]]) {
     s = await session(email, lowSeed); await s.go('home'); await s.settle();
-    check(/1 tin is running low/.test(await s.text()) === sees, (sees ? 'a To do says a tin is running low: ' : 'no low-tin To do for ') + email.split('.')[0]);
+    check(/1 wallet is running low/.test(await s.text()) === sees, (sees ? 'a To do says a tin is running low: ' : 'no low-tin To do for ') + email.split('.')[0]);
     await finish(s);
   }
 

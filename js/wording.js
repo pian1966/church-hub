@@ -28,7 +28,9 @@ var Wording = (function () {
     ['worship', ['Worship', 'Worship'], 'Music in services (also teams and positions named after it)'],
     ['worshipTeam', ['Worship team', 'Worship teams'], 'The team that leads music in services'],
     ['worshipLeader', ['Worship leader', 'Worship leaders'], 'Who leads the music in a service'],
-    ['verger', ['Verger', 'Vergers'], 'Who gets the church ready and helps the service run (a position under Service Leading)']
+    ['verger', ['Verger', 'Vergers'], 'Who gets the church ready and helps the service run (a position under Service Leading)'],
+    // Petty cash: the screens say "Wallet"; the records keep their own name (pettyTins, a spend's tin), so renaming this changes only what is shown
+    ['wallet', ['Wallet', 'Wallets'], 'A cash wallet for petty cash (Petty cash → Wallets)']
   ];
   /** Quick choices for what the music in services is called (Settings → Terminology (Church Words)). */
   var MUSIC = {

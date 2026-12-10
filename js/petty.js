@@ -59,7 +59,7 @@ var Petty = (function () {
    */
   function setSelf(tin, choice, who) {
     if (!who || !(who.admin || who.rector)) fail('Only an Administrator or the Rector can change this.');
-    if (!tin) fail('This tin no longer exists.');
+    if (!tin) fail('This wallet no longer exists.');
     if (['on', 'off', 'church'].indexOf(choice) < 0) fail('Choose on, off or the church’s setting.');
     return choice === 'on' ? true : choice === 'off' ? false : null;
   }
@@ -266,7 +266,7 @@ var Petty = (function () {
   function tinMove(tin, prev, next, entryId, allowBelow) {
     var delta = effect(next) - effect(prev); if (!delta) return null;
     var cash = (tin.cash || 0) + delta;
-    if (cash < 0 && !allowBelow) fail('There is only ' + money(tin.cash || 0) + ' in this tin.');
+    if (cash < 0 && !allowBelow) fail('There is only ' + money(tin.cash || 0) + ' in this wallet.');
     return { cash: cash, steps: (tin.steps || 0) + 1, lastEntry: entryId };
   }
 
@@ -276,15 +276,15 @@ var Petty = (function () {
    * Neither tin may be closed for today. Transfers need a connection (they never wait on the phone: js/offline.js).
    */
   function newTransfer(from, to, who, amount, note, now) {
-    if (!who || !(who.keeper || who.admin)) fail('Only the Keeper or an Administrator can move cash between tins.');
-    if (!from || !to) fail('This tin no longer exists.');
-    if (from.id === to.id) fail('Choose two different tins.');
-    if (to.active === false) fail('That tin is not in use any more.');
+    if (!who || !(who.keeper || who.admin)) fail('Only the Keeper or an Administrator can move cash between wallets.');
+    if (!from || !to) fail('This wallet no longer exists.');
+    if (from.id === to.id) fail('Choose two different wallets.');
+    if (to.active === false) fail('That wallet is not in use any more.');
     if (!(amount > 0) || Math.round(amount) !== amount) fail('How much is moving?');
     var why = String(note || '').trim().slice(0, 300); if (!why) fail('Say why the cash is moving.');
     var d = today(now);
     if (!isOpen(from, d) || !isOpen(to, d)) fail('Its month is closed: put it right in this month instead.');
-    if (amount > (from.cash || 0)) fail('There is only ' + money(from.cash || 0) + ' in this tin.');
+    if (amount > (from.cash || 0)) fail('There is only ' + money(from.cash || 0) + ' in this wallet.');
     return { tin: from.id, toTin: to.id, type: 'transfer', amount: amount, what: '', category: '', date: d, by: who.id, status: 'waiting',
       keeperOk: '', secondOk: '', note: why, step: 0, toStep: 0 };
   }
@@ -294,7 +294,7 @@ var Petty = (function () {
    */
   function transferMove(from, to, prev, next, entryId) {
     var delta = effect(next) - effect(prev); if (!delta) return null;
-    if ((from.cash || 0) + delta < 0) fail('There is only ' + money(from.cash || 0) + ' in this tin.');
+    if ((from.cash || 0) + delta < 0) fail('There is only ' + money(from.cash || 0) + ' in this wallet.');
     return { from: { cash: (from.cash || 0) + delta, steps: (from.steps || 0) + 1, lastEntry: entryId },
       to: { cash: (to.cash || 0) - delta, steps: (to.steps || 0) + 1, lastEntry: entryId } };
   }
@@ -455,10 +455,10 @@ var Petty = (function () {
    */
   function noteWords(note, e) {
     e = e || {}; var w;
-    if (note === 'low') return { title: TX('A petty cash tin is low'), body: TX('{tin} has {amount} left – less than {low}. Time for a top-up.'), fill: { tin: e.id, amount: e.cash || 0, low: e.low || 0 } };
+    if (note === 'low') return { title: TX('A petty cash wallet is low'), body: TX('{tin} has {amount} left – less than {low}. Time for a top-up.'), fill: { tin: e.id, amount: e.cash || 0, low: e.low || 0 } };
     var move = e.type === 'transfer', adj = e.type === 'adjust';
     if (note === 'waiting') w = [TX('A petty cash spend is waiting for you'), TX('{name} spent {amount} on “{what}” ({tin}). Please approve it or send it back.')];
-    else if (note === 'transfer') w = [TX('Cash to move between tins'), TX('{name} wants to move {amount} from {tin} to {to}: {why}. Please approve it or void it.')];
+    else if (note === 'transfer') w = [TX('Cash to move between wallets'), TX('{name} wants to move {amount} from {tin} to {to}: {why}. Please approve it or void it.')];
     else if (note === 'second') w = [TX('A second approval is needed'), move ? TX('Moving {amount} from {tin} to {to} is over the level and needs a second approver.')
       : TX('{name}’s spend of {amount} on “{what}” ({tin}) is over the level and needs a second approver.')];
     else if (note === 'approved') w = move ? [TX('Your transfer is approved'), TX('Moving {amount} from {tin} to {to} is approved – you can move the cash now.')]

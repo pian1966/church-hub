@@ -3261,12 +3261,12 @@ var Store = (function () {
       var moved = function (t, tinId, after, steps) { info.tins[tinId] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef), t2Ref ? tx.get(t2Ref) : Promise.resolve(null)]).then(function (got) {
-          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This tin no longer exists.');
+          var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This wallet no longer exists.');
           var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
           if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
           info = { id: id, prev: prev ? Object.assign({ id: id }, prev) : null, next: null, tins: {} };
           if (t2Ref) {
-            var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This tin no longer exists.');
+            var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This wallet no longer exists.');
             var mv = Petty.transferMove(tin, to, prev, next, id);
             next.step = mv ? mv.from.steps : (prev ? prev.step || 0 : 0); next.toStep = mv ? mv.to.steps : (prev ? prev.toStep || 0 : 0);
             tx.set(eRef, next);
@@ -3313,7 +3313,7 @@ var Store = (function () {
       var tRef = doc('pettyTins/' + tinId);
       return fs.runTransaction(function (tx) {
         return tx.get(tRef).then(function (snap) {
-          if (!snap.exists) throw pettyFail('This tin no longer exists.');
+          if (!snap.exists) throw pettyFail('This wallet no longer exists.');
           var tin = Object.assign({ id: tinId }, snap.data()), r = make(tin), adjId = r.adjust ? uid('pa') : '';
           if (adjId) { r.month.adjust = adjId; tx.set(doc('pettyEntries/' + adjId), Object.assign({}, r.adjust, { createdAt: now(), updatedAt: now() })); }
           tx.set(doc('pettyMonths/' + tinId + '_' + r.month.month), Object.assign({}, r.month, { createdAt: now(), updatedAt: now() }));
@@ -3333,7 +3333,7 @@ var Store = (function () {
     function pettyQueue(id, entry, slip) {
       var path = 'pettyEntries/' + id, was = pettyWaiting(id), mine = clean(entry);
       var before = was ? was.before : known(path), tin = get('pettyTins', mine.tin);
-      if (!tin) return Promise.reject(pettyFail('This tin no longer exists.'));
+      if (!tin) return Promise.reject(pettyFail('This wallet no longer exists.'));
       try {   // the same sum the database will do, on what this phone knows (the tin's total and what is already waiting)
         Petty.tinMove({ cash: (tin.cash || 0) + pettyPending(mine.tin) - (was ? Petty.effect(was.mine) - Petty.effect(before) : 0) }, before, mine, id, false);
       } catch (x) { return Promise.reject(x); }
@@ -4106,19 +4106,19 @@ var Store = (function () {
         db.pettyEntries = all('pettyEntries').filter(function (x) { return x.id !== e.id; }).concat([o]);
         if (!LIVE && opts.slip) demoFiles['petty:' + e.id] = opts.slip;
         // a transfer is a Keeper's change to two tins: it goes into the audit log (spends carry their own record on the entry)
-        if (o.type === 'transfer') audit('Petty cash: a transfer between tins was ' + (o.status === 'approved' ? 'approved' : o.status === 'voided' ? 'voided' : (was ? 'given its first approval' : 'recorded')), 'pettyEntries/' + e.id);
+        if (o.type === 'transfer') audit('Petty cash: a transfer between wallets was ' + (o.status === 'approved' ? 'approved' : o.status === 'voided' ? 'voided' : (was ? 'given its first approval' : 'recorded')), 'pettyEntries/' + e.id);
         save(); changed(); return o;
       };
       if (LIVE && offline()) return Live.pettyQueue(e.id, e, opts.slip || '').then(done);
       // Live: the tin's new total comes back from the database by itself (its listener)
       if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
       try {   // the demo: the same sums on this browser's copy
-        var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This tin no longer exists.');
+        var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This wallet no longer exists.');
         var info = { id: e.id, prev: isNew ? null : copy(get('pettyEntries', e.id)), next: null, tins: {} };
         var moved = function (t, after, steps) { info.tins[t.id] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
         var told = function (o) { info.next = o; pettySaved(info); return o; };
         if (e.type === 'transfer') {
-          var to = get('pettyTins', e.toTin); if (!to) throw new Error('This tin no longer exists.');
+          var to = get('pettyTins', e.toTin); if (!to) throw new Error('This wallet no longer exists.');
           var old = isNew ? null : get('pettyEntries', e.id), mv = Petty.transferMove(tin, to, old, e, e.id);
           e.step = mv ? mv.from.steps : (old ? old.step || 0 : 0); e.toStep = mv ? mv.to.steps : (old ? old.toStep || 0 : 0);
           if (mv) { moved(tin, mv.from.cash, mv.from.steps); moved(to, mv.to.cash, mv.to.steps); Object.assign(tin, mv.from); Object.assign(to, mv.to); }
@@ -4151,9 +4151,9 @@ var Store = (function () {
       t.updatedAt = now(); if (!old) { t.createdAt = now(); t.cash = 0; t.steps = 0; t.lastEntry = ''; } else { t.cash = old.cash || 0; t.steps = old.steps || 0; t.lastEntry = old.lastEntry || ''; }
       t.by = user ? user.id : '';
       db.pettyTins = all('pettyTins').filter(function (x) { return x.id !== t.id; }).concat([t]);
-      audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the tin "' + t.name + '"'), 'pettyTins/' + t.id);
+      audit(auditText || ('Petty cash: ' + (old ? 'changed' : 'added') + ' the wallet "' + t.name + '"'), 'pettyTins/' + t.id);
       save(); changed();
-      return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this tin'); throw x; }) : Promise.resolve(t);
+      return LIVE ? Live.pettyTinSave(t, !old).then(function () { return t; }, function (x) { err(x, 'save this wallet'); throw x; }) : Promise.resolve(t);
     },
     /**
      * A tin's own-spend switch (stage 3; Administrators and the Rector – the rules say so too). value: true (allowed on this tin),
@@ -4161,10 +4161,10 @@ var Store = (function () {
      */
     pettyTinSwitch: function (tinId, value) {
       if (blocked()) return Promise.reject(new Error('view only'));
-      var t = get('pettyTins', tinId); if (!t) return Promise.reject(new Error('This tin no longer exists.'));
+      var t = get('pettyTins', tinId); if (!t) return Promise.reject(new Error('This wallet no longer exists.'));
       var n = copy(t); if (value === null) delete n.selfApprove; else n.selfApprove = !!value; n.updatedAt = now();
       db.pettyTins = all('pettyTins').map(function (x) { return x.id === tinId ? n : x; });
-      audit('Petty cash: own-spend approval on the tin "' + (t.name || '') + '" set to ' + (value === null ? 'the church’s setting' : value ? 'allowed' : 'not allowed'), 'pettyTins/' + tinId);
+      audit('Petty cash: own-spend approval on the wallet "' + (t.name || '') + '" set to ' + (value === null ? 'the church’s setting' : value ? 'allowed' : 'not allowed'), 'pettyTins/' + tinId);
       save(); changed();
       return LIVE ? Live.pettyTinSwitch(tinId, value === null ? null : !!value).then(function () { return n; }, function (x) { err(x, 'save this'); throw x; }) : Promise.resolve(n);
     },
@@ -4178,12 +4178,12 @@ var Store = (function () {
         db.pettyMonths = all('pettyMonths').filter(function (x) { return x.id !== r.month.tin + '_' + r.month.month; }).concat([Object.assign({ id: r.month.tin + '_' + r.month.month }, r.month)]);
         if (r.adjust) db.pettyEntries = all('pettyEntries').concat([r.adjust]);
         db.pettyTins = all('pettyTins').map(function (t) { return t.id === tinId ? Object.assign({}, t, { closedTo: r.month.month }) : t; });
-        audit('Petty cash: closed ' + r.month.month + ' on a tin' + (r.month.difference ? ' (the count differed)' : ''), 'pettyTins/' + tinId);
+        audit('Petty cash: closed ' + r.month.month + ' on a wallet' + (r.month.difference ? ' (the count differed)' : ''), 'pettyTins/' + tinId);
         save(); changed(); return r;
       };
       if (LIVE) return Live.pettyClose(tinId, make).then(done, function (x) { if (!x || !x.petty) err(x, 'close this month'); throw x; });
       try {
-        var tin = get('pettyTins', tinId); if (!tin) throw new Error('This tin no longer exists.');
+        var tin = get('pettyTins', tinId); if (!tin) throw new Error('This wallet no longer exists.');
         var r = make(tin); if (r.adjust) { r.adjust = Object.assign({ id: uid('pa') }, r.adjust); r.month.adjust = r.adjust.id; }
         return Promise.resolve(done(r));
       } catch (x) { return Promise.reject(x); }

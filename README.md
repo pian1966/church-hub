@@ -2,7 +2,7 @@
 
 Church & Trellis helps churches care for people and organise their work. It includes a people directory, households, consent and
 privacy tools; service rosters and leave; Care Groups, Midweek Groups and leadership; messages; events and sign-ups; a
-Community board and Marketplace; petty cash tins with slips, approvals, month end and reports; Bible reading plans
+Community board and Marketplace; petty cash wallets with slips, approvals, month end and reports; Bible reading plans
 and daily prayer for the nations; birthdays and anniversaries; Church health tests, Usage, Undo and Version history;
 working offline; a coffee-a-month subscription; Help that answers questions about using it; and a Library with
 protected Archives for Administrators and Council members, alongside lending, reports and book records. Members can

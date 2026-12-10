@@ -23,7 +23,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [leadership.md](leadership.md) | Leadership groups (the Council, elders, leaders): roles, titles and portfolios |
 | [archive.md](archive.md) | Library → Archives: minutes, plans, contracts and other church records, and who can see them |
 | [library.md](library.md) | The church Library: finding, borrowing and returning books; for librarians |
-| [petty-cash.md](petty-cash.md) | Petty cash tins: recording a spend with a slip photo, cash taken with the slip to follow, approvals and the second approver, paying back, topping up, tins and the settings |
+| [petty-cash.md](petty-cash.md) | Petty cash wallets: recording a spend with a slip photo, cash taken with the slip to follow, approvals and the second approver, paying back, topping up, wallets and the settings |
 | [messages.md](messages.md) | Reading and sending messages inside Church & Trellis |
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
 | [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |

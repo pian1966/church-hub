@@ -203,11 +203,11 @@ function makeSampleData() {
       { id: 'ev2', title: 'Church Partners’ evening', about: 'Hearing the vision for next year, with supper.', date: off(10), time: '18:30', end: '20:30', place: 'Church hall', address: '', who: 'partners', signup: true, closes: off(8), guests: 0, email: true, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-3) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
       { id: 'ev3', title: 'Carols by candlelight', about: '', date: off(20), time: '19:00', end: '', place: 'Howick Falls park', address: 'Falls Drive, Howick', who: 'all', signup: false, closes: '', guests: 0, email: false, status: 'live', byId: 'p03', byName: 'Pieter van Wyk', createdAt: off(-1) + ' 09:00', updatedAt: off(-1) + ' 09:00' }
     ],
-    // Petty cash (js/petty.js; off until switched on in Settings → Apps): two tins with made-up spends. The office tin holds
+    // Petty cash (js/petty.js; off until switched on in Settings → Apps): two wallets with made-up spends. The office wallet holds
     // 150,000 − 17,550 (tea, approved) − 20,000 (cash taken, slip to follow) cents; the Keeper is Sipho (p05).
     pettyTins: [
-      { id: 'pt1', name: 'The office tin', kind: 'shared', users: ['p01', 'p02', 'p04', 'p05'], float: 150000, low: 30000, colour: '#2F7D6B', active: true, cash: 112450, steps: 3, lastEntry: 'pe4', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
-      { id: 'pt2', name: 'Grace’s tin', kind: 'personal', users: ['p04'], float: 50000, low: 10000, colour: '#8E3FB5', active: true, cash: 50000, steps: 1, lastEntry: 'pe6', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-20) + ' 09:00' }
+      { id: 'pt1', name: 'The office wallet', kind: 'shared', users: ['p01', 'p02', 'p04', 'p05'], float: 150000, low: 30000, colour: '#2F7D6B', active: true, cash: 112450, steps: 3, lastEntry: 'pe4', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-3) + ' 09:00' },
+      { id: 'pt2', name: 'Grace’s wallet', kind: 'personal', users: ['p04'], float: 50000, low: 10000, colour: '#8E3FB5', active: true, cash: 50000, steps: 1, lastEntry: 'pe6', by: 'p05', createdAt: off(-30) + ' 09:00', updatedAt: off(-20) + ' 09:00' }
     ],
     pettyEntries: [
       { id: 'pe1', tin: 'pt1', type: 'topup', amount: 150000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: 'Float for the new year', step: 1, createdAt: off(-20) + ' 09:00' },

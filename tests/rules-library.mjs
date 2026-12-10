@@ -474,10 +474,16 @@ export default async function (x) {
     const re = (pid, to, rt, more) => Object.assign({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'Yes – come by on Sunday',
       fromId: pid, fromName: NAMES[pid], to, replyTo: rt, deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' }, more);
     await can(lib.doc('messages/lr1').set(re('p77', ['p74'], 'lm1')));
-    await can(four.doc('messages/lr2').set(re('p83', ['p74'], 'lm1')));                                              // Di has Basic access
+    await cannot(lib.doc('messages/lr6').set(re('p77', ['p77'], 'lm16')));                                           // not to oneself (their own message)
     await cannot(lib.doc('messages/lr3').set(re('p77', ['p71'], 'lm1')));                                            // not to anyone but the sender
     await cannot(other.doc('messages/lr4').set(re('p71', ['p74'], 'lm1')));                                          // only those it reached
     await cannot(att.doc('messages/lr5').set(re('p74', ['p77'], 'lm1')));                                            // the sender can't use it to reach a librarian
+  });
+
+  await t('messages to the librarians: a librarian with Basic access on a sign-in shared by four people replies too, inside the database’s limits', async () => {
+    const re = Object.assign({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: A question', body: 'Yes – come by on Sunday', fromId: 'p83', fromName: NAMES.p83, to: ['p74'], replyTo: 'lm1',
+      deliveredBy: ['p83'], readBy: ['p83'], createdAt: '2026-12-10T09:00:00.000Z', updatedAt: '2026-12-10T09:00:00.000Z' });
+    await can(four.doc('messages/lr2').set(re));
   });
 
   await t('messages to the librarians: the list follows the settings at once – someone taken off is no longer reached, someone added is', async () => {

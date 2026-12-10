@@ -934,7 +934,7 @@ service cloud.firestore {
           : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
       }
       // A librarian answers a message to the librarians (kind library) that reached them - before working out what attendees may do
-      function libReply(m, rt) { return rt != '' && exists(msgRef(rt)) && get(msgRef(rt)).data.get('kind', '') == 'library' && !isMe(m.to[0]) && repliesTo(rt, m.to[0]); }
+      function libReply(m, rt) { return rt != '' && exists(msgRef(rt)) && get(msgRef(rt)).data.get('kind', '') == 'library' && repliesTo(rt, m.to[0]); }   // never to oneself: a sender's sign-in is never on its to
       function mayDirect(m) { return m.kind == 'direct' && m.to.size() == 1 && (libReply(m, m.get('replyTo', '')) || directOk(m, m.to[0])); }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.

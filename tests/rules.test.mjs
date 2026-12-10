@@ -563,9 +563,10 @@ await t('not allowed to collect: Admin, Pastor and Children’s ministry only �
 });
 
 console.log('Elvanto robot');
-await t('the robot reads the Elvanto list and church settings, and nothing else', async () => {
+await t('the robot reads the Elvanto list and church settings – never people, details, leave requests or notes', async () => {
   await can(list(robotDb.collection('elvantoSync'))); await can(read(robotDb, 'settings/church'));
-  for (const p of ['people/p15', 'details/p15', 'directory/p15', 'leaveRequests/L1', 'notes/p15', 'medical/p12', 'roles/linda@example.com', 'away/L2']) await cannot(read(robotDb, p));
+  for (const p of ['people/p15', 'details/p15', 'directory/p15', 'leaveRequests/L1', 'notes/p15', 'medical/p12', 'roles/linda@example.com']) await cannot(read(robotDb, p));
+  await can(read(robotDb, 'away/L2'));   // dates away, dates only: so nobody is reminded of a turn while away (roster reminders, decided 9 Dec 2026)
 });
 await t('the robot reports results but can’t change who or when', async () => {
   await can(robotDb.doc('elvantoSync/L1').update({ status: 'Done', note: 'Added.', have: '2027-01-06 to 2027-01-06', doneAt: '2026-10-26T10:00:00Z' }));

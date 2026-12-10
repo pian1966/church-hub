@@ -724,6 +724,52 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **Nothing logged** about a person: the audit log notes only that an ask was sent (how many people, the dates) and a change to the rhythm. Asks are deleted with the
   person on erasure (their record number is taken out of every ask), and the roster team or the team's leader can delete one.
 
+## Roster reminders (catch-up plan step 5, 9 Dec 2026; `js/remind.js`, `firestore.rules` "Roster reminders", `docs/ROSTERING-PLAN.md` "Reminders")
+- **Purpose.** To remind someone of a turn they were asked to serve, or agreed to serve, before the service – and, if they haven't answered, to ask them to –
+  so nobody is chased by hand. Nothing else: no news, no other messages, and never anything about why someone else can't come.
+- **Lawful basis.** *Messages in the app and email*: the church's legitimate interest in organising volunteers who offered to serve (the same basis as the
+  roster itself); anyone can switch email off on their Me page, or ask the office to. *SMS*: the person's **consent**, because it goes to their phone number
+  and the church pays for it – only for someone with **no email address**, and only after they agreed.
+- **What is kept.**
+  - *Their choices* (`remindPrefs/{person}`): email on or off; whether they agreed to SMS, **when** (the server's time), **who recorded it** (a record number)
+    and **how** – on their own Me page, told a team leader (then also which team and role), or told the church office; and, if they withdrew it, when and by whom
+    (the earlier agreement stays on the record, so the church can show what it had). Their days away from today on, **as dates only** (never a reason), so the
+    robot doesn't remind them while away – kept as `yyyy-mm-dd~yyyy-mm-dd`, and the database rules refuse anything else. No address and no number is kept here.
+  - *The robot's copy of one address* (`remindTo/{person}`): the email on People (unless they switched email off), or – only with no email and their agreement –
+    the mobile on People; the name they go by and their language (a language code, letters only). The database rules accept only exactly what People says,
+    so nobody can point a reminder at another address. Deleted when no email or SMS can go to them.
+  - *Which reminders went* (`turnReminders/{turn}`): which kind (first, last, "you haven't answered", "can you take their place?") went to whom (record numbers)
+    by email or by SMS, and any that failed. No address, number, wording or reason: the rules accept only short entries of letters, digits, `:`, `_` and `-`,
+    and never the same reminder both ways.
+  - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
+  - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder can come 7 days later.
+- **Who sees what.**
+  - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
+  - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the
+    robot's copies right. **Not** the robot's copies: those hold nothing they can't already see on People, and nobody needs to open them.
+  - *A team leader*: may record that someone serving on their own team agreed (or no longer agrees) to SMS. Once they have, they – and that team's other
+    leaders – can read that person's whole choices record: the agreement, whether email is on or off, and their dates away (dates only, never a reason).
+    **Never a number or an address** – the number always comes from People.
+  - *The reminder robot* (the church's own robot account, `docs/ELVANTO-ROBOT.md`): the church's settings, everyone's choices, published turns (never drafts),
+    service dates, teams and roles, dates away (dates only), the replacement asks, and its own notes. It opens **one person's copy at a time, never a list**,
+    only after writing down which turn it is about, only while that turn is theirs, published, not declined and coming up (or a replacement chain is asking them
+    to take it now), only within 10 minutes of writing that down, and only while the copy still matches People and their choices. It never reads People,
+    contact details, why anyone is away, why anyone said no, or anyone's messages but its own. **Its log prints counts only** – never names, numbers, addresses
+    or dates. The SMS account's key and the Gmail app password are GitHub secrets; they are never in the app or the repository.
+  - *Everyone else*: nothing.
+- **What a reminder says.** The turn: the team or role, the day, the time and the church's name, and how to answer. **Never a reason for declining** (the
+  reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
+  messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
+  take one first with another message.
+- **Cost and abuse.** SMS go only while an Administrator has switched them on, and never past the church's monthly limit (100 until changed): the database
+  rules refuse to count past it, and every SMS must be counted in the same write that notes it.
+- **How long.** The notes of which reminders went are deleted 30 days after the service. Choices and the robot's copy are kept while the person serves, and
+  deleted when they ask for their information to be deleted (Privacy → deletion request), with the notes about them. A withdrawn SMS agreement is kept with
+  its dates as the record of consent until then: the person can switch SMS off at any time, but can't delete that record themselves – only an Administrator,
+  for a deletion request. A new agreement after a withdrawal replaces the earlier agreement's date; the full history is in the audit log.
+- **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
+  the audit log – never an address or number.
+
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets

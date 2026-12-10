@@ -76,6 +76,88 @@
     var q = (after || {})['awayAsks/' + a.turns[0]] || docs['awayAsks/' + a.turns[0]];
     return a.turns.length === 1 && leadsAsk(c, q) && a.to.every(function (x) { return (q.people || []).indexOf(x) >= 0; });
   }
+  /* Roster reminders (firestore.rules "Roster reminders"; js/remind.js) */
+  function isTs(v) { return !!v && v.__serverTs === true; }
+  function tsMs(v) { return !v ? 0 : v.__serverTs ? nowMs() : (v.seconds || 0) * 1000; }
+  function dayMs(date) { var d = String(date).split('-').map(Number); return Date.UTC(d[0], d[1] - 1, d[2]); }
+  function okReminders(d) {
+    var or = function (x, v) { return x === undefined ? v : x; }, clock = function (x) { return typeof x === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x); };
+    var wd = function (x) { return Number.isInteger(x) && x >= 0 && x <= 6; }, n = or(d.nudgeDays, 7), lim = or(d.smsLimit, 100);
+    return typeof or(d.remindOn, false) === 'boolean' && wd(or(d.firstDay, 3)) && clock(or(d.firstAt, '10:00')) && wd(or(d.lastDay, 5)) && clock(or(d.lastAt, '10:00'))
+      && Number.isInteger(n) && n >= 1 && n <= 28 && clock(or(d.quietFrom, '20:00')) && clock(or(d.quietTo, '07:00'))
+      && typeof or(d.smsOn, false) === 'boolean' && Number.isInteger(lim) && lim >= 0 && lim <= 5000;
+  }
+  function selfNote(mid, m) {
+    var p = mid.split('_');
+    return m.to.length === 1 && m.to[0] === m.fromId && (m.roster === 'unanswered' ? mid === 'rl_' + p[1] + '_' + m.fromId : /^rr_(first|nudge|last)_.+/.test(mid) && p[p.length - 1] === m.fromId);
+  }
+  function robotNote(id, m) {
+    var tn = m.turns, s = Array.isArray(tn) && docs['serveSwaps/' + tn[0]], hear;
+    if (!s || !onlyKeys(m, ['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])) return false;
+    if (m.kind !== 'roster' || m.fromId !== 'robot' || (m.fromName || '') !== '' || (m.title || '') !== '' || (m.audience || '') !== '' || (m.body || '') !== ''
+      || !sameList(m.deliveredBy, []) || !sameList(m.readBy, []) || tn.length !== 1 || s.mode !== 'next' || !Array.isArray(m.to)) return false;
+    var when = function (x) { return /^[0-9T:. Z+-]{0,40}$/.test(x === undefined ? '' : String(x)) && (x === undefined || typeof x === 'string'); };
+    if (!when(m.createdAt) || !when(m.updatedAt)) return false;   // dates only, no words
+    if (m.roster === 'cover') return s.status === 'asked' && sameList(m.to, [s.toId]) && id === 'chain_' + tn[0] + '_' + (s.asked || []).length;
+    hear = hearsTurn(tn[0]);
+    return m.roster === 'needed' && s.status === 'needed' && m.to.length > 0 && m.to.every(function (x) { return hear.indexOf(x) >= 0; }) && id === 'needed_' + tn[0];
+  }
+  var SMS_KEYS = ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy'];
+  function remindOffice(c) { return is(c, ['admin', 'pastor', 'rosters']); }
+  function changed(b, a) { var out = []; Object.keys(b || {}).concat(Object.keys(a || {})).forEach(function (k) { if (out.indexOf(k) < 0 && JSON.stringify((b || {})[k]) !== JSON.stringify((a || {})[k])) out.push(k); }); return out; }
+  function okPrefs(d, was) {
+    var str = function (x) { return x === undefined || typeof x === 'string'; };
+    return onlyKeys(d, ['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
+      && (d.email === undefined || typeof d.email === 'boolean') && (d.sms === undefined || typeof d.sms === 'boolean') && ['', 'me', 'leader', 'office'].indexOf(d.smsHow || '') >= 0
+      && str(d.smsBy) && str(d.smsTeam) && str(d.smsPos) && str(d.smsOffBy) && Array.isArray(d.away || []) && (d.away || []).length <= 40
+      && (d.away || []).every(function (x) { return typeof x === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x); });   // dates only
+  }
+  function smsOnNow(c, d, was, how) {
+    return d.sms === true && was.sms !== true && isTs(d.smsAt) && isMe(c, d.smsBy || '') && d.smsHow === how && (how === 'leader' || (!(d.smsTeam || '') && !(d.smsPos || '')))
+      && JSON.stringify(d.smsOffAt) === JSON.stringify(was.smsOffAt) && (d.smsOffBy || '') === (was.smsOffBy || '');
+  }
+  function smsOffNow(c, d, was) {
+    return (d.sms || false) === false && was.sms === true && isTs(d.smsOffAt) && isMe(c, d.smsOffBy || '')
+      && !changed(was, d).some(function (k) { return ['smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos'].indexOf(k) >= 0; });
+  }
+  function smsSame(d, was) { return !changed(was, d).some(function (k) { return SMS_KEYS.indexOf(k) >= 0; }); }
+  function smsLeader(c, pid, d) {
+    var pos = d.smsPos || '', po = docs['positions/' + pos];
+    return is(c, ANY) && !!pos && !!(d.smsTeam || '') && !!po && po.teamId === d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam) && !!docs['skills/' + pid + '_' + pos];
+  }
+  function okChoice(c, pid, d, was) {
+    return okPrefs(d, was) && ((mine(c, pid) && (smsSame(d, was) || smsOnNow(c, d, was, 'me') || smsOffNow(c, d, was)))
+      || (remindOffice(c) && (smsSame(d, was) || smsOnNow(c, d, was, 'office') || smsOffNow(c, d, was)))
+      || (changed(was, d).every(function (k) { return SMS_KEYS.concat(['updatedAt', '_at']).indexOf(k) >= 0; }) && (smsOnNow(c, d, was, 'leader') || smsOffNow(c, d, was)) && smsLeader(c, pid, d)));
+  }
+  /** remindTo: exactly what js/remind.js copyFor makes from People (p) and the choices (k) */
+  function okCopy(d, p, k) {
+    if (!p) return false; k = k || {};
+    return onlyKeys(d, ['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at']) && typeof d.email === 'string' && typeof d.mobile === 'string' && !!(d.email || d.mobile)
+      && (d.email === '' || (d.email === (p.email || '') && k.email !== false))
+      && (d.mobile === '' || (d.mobile === (p.mobile || '') && !(p.email || '') && k.sms === true))
+      && (d.name === undefined || (typeof d.name === 'string' && (d.name === '' || d.name === (p.preferredName || '') || d.name === (p.firstName || ''))))
+      && (d.lang === undefined || (typeof d.lang === 'string' && /^[A-Za-z-]{0,10}$/.test(d.lang)));
+  }
+  function aboutTurn(pid, tid) {
+    var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId], w = docs['serveSwaps/' + tid];
+    if (!t || !sv) return false;
+    var ms = dayMs(sv.date), now = nowMs();
+    return shownTurn(t) && !sv.cancelled && ms + 864e5 > now && ((t.personId === pid && t.status !== 'declined' && (ms <= now + 691200000 || t.status === 'pending'))
+      || (!!w && w.mode === 'next' && w.status === 'asked' && w.toId === pid));
+  }
+  function thisMonth() { return new Date(nowMs()).toISOString().slice(0, 7); }
+  function okNote(tid, d, was, after) {
+    var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId];
+    var grows = function (k) { var l = d[k] || [], o = was[k] || []; return Array.isArray(l) && l.length <= 30 && l.every(function (x, i) { return l.indexOf(x) === i; }) && o.every(function (x) { return l.indexOf(x) >= 0; }); };
+    if (!t || !sv || !onlyKeys(d, ['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at']) || !grows('mail') || !grows('sms') || !grows('fail')) return false;
+    var all = (d.mail || []).concat(d.sms || []).concat(d.fail || []);
+    if ((d.mail || []).some(function (x) { return (d.sms || []).indexOf(x) >= 0; })) return false;   // one reminder, one way
+    if (!all.every(function (x) { return typeof x === 'string'; }) || all.join(',').length > 2000 || !/^[A-Za-z0-9:_,-]*$/.test(all.join(','))) return false;   // no words
+    var k = (d.sms || []).length - (was.sms || []).length, u = 'smsUse/' + thisMonth();
+    return (d.v || 0) === (was.v || 0) + 1 && shownTurn(t) && (d.personId || '') === t.personId && (d.teamId || '') === (t.teamId || '') && (d.date || '') === sv.date
+      && (k === 0 || (!!after[u] && (after[u].sent || 0) === ((docs[u] || {}).sent || 0) + k));
+  }
   /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext) */
   function nowMs() { return Date.now() + (F.clock || 0); }
   function okUntil(ms) { return Number.isInteger(ms) && ms > nowMs() && ms <= nowMs() + 86700000; }
@@ -115,8 +197,8 @@
         : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
   function okLeaderTurn(c, d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'updatedBy', 'createdAt', 'updatedAt'])
-      && isMe(c, d.updatedBy)
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt'])
+      && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
   }
   function joinsTeam(c, id, d) {
@@ -680,31 +762,34 @@
         if (is(c, ['admin', 'pastor'])) return true;
         return op === 'create' ? mine(c, a.personId) && a.method === 'Changed in the app' : mine(c, b.personId) && onlyChanges(b, a, ['withdrawnAt', 'updatedAt']);
       } },
-    services: { read: function (c) { return is(c, ANY); },
+    services: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op) { return op === 'delete' ? rosterer(c) : setsDates(c); } },
-    rosterConfig: { read: function (c) { return is(c, ANY); },
+    rosterConfig: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return false;
         if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && okLeaders(a, (b || {}).by, after);
         var was = !!(b && b.draftsOn), now = a.draftsOn === undefined ? false : a.draftsOn;
         var day = function (x, d) { x = x === undefined ? d : x; return Number.isInteger(x) && x >= 1 && x <= 28; };   // when a roster is due (js/roster.js dueSettings)
-        return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
-          && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10)
-          && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true));
+        var or = function (x, d) { return x === undefined ? d : x; }, sms = function (d) { return JSON.stringify([or(d.smsOn, false), or(d.smsLimit, 100)]); };
+        return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+          && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
+          && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true))
+          && (sms(a) === sms(b || {}) || is(c, ['admin']));   // SMS cost money: Administrators only (firestore.rules okRosterMain)
       } },
-    rosterPeriods: { read: function (c) { return is(c, ANY); },
+    rosterPeriods: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return false;
         return (rosterer(c) && okPeriod(id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
       } },
     teamPools: { read: function (c, id, d) { return rosterer(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
-    teams: { read: function (c) { return is(c, ANY); },
+    teams: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
         if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)) return true;   // the team's own leaders
         return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
       } },
-    positions: { read: function (c) { return is(c, ANY); },
+    positions: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return op === 'delete' || (['open', 'approval'].indexOf(a.signup || 'approval') >= 0 && Array.isArray(a.requirements || []));
         return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['tooltip', 'updatedAt']);   // any Pastor: the tooltip only
@@ -712,11 +797,12 @@
     skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, id, a)); } },
     assignments: { read: function (c, id, d) {
+        if (c.robot) return !!d && shownTurn(d);   // the reminder robot: published turns (firestore.rules)
         return is(c, STAFF) || anyTeamLeader(c) || (!!d && (!draftsOn() || shownTurn(d)) && (mine(c, d.personId)
           || ((attendeeMay(c, 'names') || attendeeMay(c, 'directory')) && (docs['settings/church'] || {}).crewView !== false)));
       },
       // A list is judged by what was asked for, not by what happens to be there: once drafts are on, everyone else must ask for published turns
-      list: function (c, filters) { return is(c, STAFF) || anyTeamLeader(c) || !draftsOn() || filters.some(function (f) { return f[0] === 'state' && f[1] === '==' && f[2] === 'published'; }); },
+      list: function (c, filters) { return (!c.robot && (is(c, STAFF) || anyTeamLeader(c))) || !draftsOn() || filters.some(function (f) { return f[0] === 'state' && f[1] === '==' && f[2] === 'published'; }); },
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return op === 'delete' || okTurnState(a);
         if (!is(c, ANY)) return false;
@@ -819,7 +905,7 @@
     blockouts: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) { return rosterer(c) || mine(c, op === 'delete' ? b.personId : a.personId); } },
     away: { read: function (c, id, d) {   // the person, Administrators and the Rector, the people who make rosters, the stand-in approver
-        return leaveAll(c) || rosterer(c) || is(c, ['kids']) || !!c.standIn || (!!d && mine(c, d.personId)); },
+        return leaveAll(c) || rosterer(c) || is(c, ['kids']) || !!c.standIn || (!!d && mine(c, d.personId)) || c.robot; },   // the reminder robot: dates only
       write: function (c, op, id, b, a) { return leaveMay(c) || (op === 'delete' ? mine(c, b.personId) : (mine(c, a.personId) || c.standIn) && onlyKeys(a, ['personId', 'from', 'to'])); } },
     leave: { read: function (c) { return is(c, ANY); }, write: function (c) { return leaveMay(c); } },
     leaveRequests: { read: function (c, id, d) { return leaveAll(c) || c.standIn || (!!d && mine(c, d.staffId)); },
@@ -846,9 +932,11 @@
         return (is(c, ['admin', 'pastor']) || (mine(c, pid) && inCare(c, gid))) && onlyKeys(a, ['firstName', 'lastName', 'preferredName', 'ok', 'mobile', 'email', 'address', 'birthday', 'quiet', 'photo', 'leader', 'updatedAt', 'createdAt'])
           && (a.photo === undefined || (typeof a.photo === 'string' && a.photo.length < 40000));
       } },
-    messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))); },
+    messages: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || (is(c, ANY) && !!d && (meIn(c, (d.to || [])) || isMe(c, d.fromId))) || (c.robot && (!d ? /^(chain|needed)_.+/.test(id) : d.fromId === 'robot')); },
       write: function (c, op, id, b, a, after) {
         var mgr = is(c, ['admin', 'pastor']);
+        if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
+        if (op === 'create' && /^(chain|needed|rr|rl)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot and for reminders
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
@@ -876,6 +964,7 @@
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
+          if (['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0) return selfNote(id, a);   // roster reminders, to oneself (firestore.rules selfNote)
           if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))
             || (chainAsking(sw) && a.to.length === 1 && a.to[0] === sw.toId && movedChain(c, sw))); }
@@ -906,6 +995,33 @@
         if (!g || !meIn(c, (g.leaderIds || []))) return false;
         var ok = (g.memberIds || []).concat(a.kind === 'group' ? g.leaderIds || [] : []);
         return a.to.every(function (x) { return ok.indexOf(x) >= 0; });
+      } },
+    // Roster reminders (firestore.rules "Roster reminders"; js/remind.js; docs/POPIA.md "Roster reminders")
+    remindPrefs: { read: function (c, pid, d) { return mine(c, pid) || remindOffice(c) || c.robot || (is(c, ANY) && !!d && !!d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam)); },
+      write: function (c, op, pid, b, a) { return op === 'delete' ? may(c, 'people') : okChoice(c, pid, a, b || {}); } },   // the record of consent: only a deletion request removes it
+    remindTo: { read: function (c, pid, d) {
+        if (mine(c, pid)) return true;
+        var k = docs['remindPrefs/' + pid];
+        return c.robot && !!d && !!d.forTurn && nowMs() < tsMs(d.forAt) + 600000 && aboutTurn(pid, d.forTurn) && okCopy(d, docs['people/' + pid], k);
+      },
+      list: function () { return false; },   // never a list: one at a time
+      write: function (c, op, pid, b, a, after) {
+        var writer = mine(c, pid) || is(c, ['admin', 'pastor', 'rosters']);
+        if (op === 'delete') return writer || may(c, 'people');
+        if (c.robot) return op === 'update' && onlyChanges(b, a, ['forTurn', 'forAt']) && isTs(a.forAt) && typeof a.forTurn === 'string' && aboutTurn(pid, a.forTurn);
+        return writer && okCopy(a, docs['people/' + pid], (after || {})['remindPrefs/' + pid])
+          && ((!(a.forTurn || '') && a.forAt === undefined) || ((a.forTurn || '') === ((b || {}).forTurn || '') && JSON.stringify(a.forAt) === JSON.stringify((b || {}).forAt)));   // the robot's pointer: kept or cleared
+      } },
+    turnReminders: { read: function (c, tid, d) { return c.robot || rosterer(c) || (!!d && mine(c, d.personId || '')) || (is(c, ANY) && !!d && !!d.teamId && !!docs['teams/' + d.teamId] && leadsTeam(c, d.teamId)); },
+      write: function (c, op, tid, b, a, after) {
+        if (op === 'delete') return may(c, 'people') || (c.robot && dayMs((b || {}).date || '2000-01-01') + 2592000000 < nowMs());
+        return c.robot && okNote(tid, a, b || {}, after || {});
+      } },
+    smsUse: { read: function (c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters') || c.robot; },
+      write: function (c, op, ym, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        var lim = (docs['rosterConfig/main'] || {}).smsLimit; lim = lim === undefined ? 100 : lim;
+        return c.robot && ym === thisMonth() && rosterSwitch('smsOn') && onlyKeys(a, ['sent', '_at']) && Number.isInteger(a.sent) && a.sent > ((b || {}).sent || 0) && a.sent <= lim;
       } },
     pettyNames: { read: function (c, id) { return is(c, ANY) && (isMe(c, id) || pettySeesAll(c)); },   // firestore.rules pettyNames
       write: function (c, op, id, b, a) {

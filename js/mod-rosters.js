@@ -1789,8 +1789,13 @@
     var n = 0; orderedPositions().forEach(function (p) { if (runsAt(p, s)) n += Math.max(0, R.neededFor(p, s) - S.find('assignments', function (a) { return a.serviceId === s.id && a.positionId === p.id && a.status !== 'declined' && !a.trainee; }).length); });
     return { s: s, n: n };
   }
+  // Roster reminders (js/remind.js; Store.remindTick): this person's own reminders into their own Messages, the "still to answer" message
+  // for a team's leaders, and the robot's copy of addresses kept in step. Nothing while reminders are off (Settings → Reminders).
+  var remindIv = null;
+  function remindTick() { if (!H.isOn('messages') || (S.offline && S.offline())) return; try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); } }
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
+    signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },
     beforeRender: function () { if (!/^#\/rosters(\/|\?|$)/.test(location.hash)) state.others = false; },   // Children's ministry: other teams' drafts are hidden again each time the page opens
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {

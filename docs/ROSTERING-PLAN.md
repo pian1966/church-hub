@@ -274,7 +274,7 @@ refuse anyone else). `firestore.rules` okRosterMain checks every shape.
   are its decisions; `Remind.sentBy` reads a note.
 
 **Each person's choices** (`remindPrefs/{person}`; `Store.remindPrefs`, `setRemindPrefs`): `email` (missing = on), `sms`, `smsAt` (server time), `smsBy`, `smsHow`
-(`me`, `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
+(`me` – then `smsBy` is the person themselves, even on a shared sign-in – `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
 `away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
 and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
 rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through (the whole record: email on or off and dates
@@ -290,7 +290,7 @@ but the person and the robot.** The robot may: write `forTurn` (a turn id) and `
 not past, not cancelled and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
 it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
 
-**What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig`, published
+**What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig/main` (not `leaders`), published
 `assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`
 (mode next, as step 1), `turnReminders`, `smsUse`, and its own messages; opens one `remindTo` at a time as above. Writes `turnReminders`, `smsUse`, the
 pointer on `remindTo`, the chain moves of step 1, and two messages with no words of their own: `cover` to the person a chain now asks (id

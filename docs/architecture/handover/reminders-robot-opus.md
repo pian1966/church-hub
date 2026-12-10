@@ -47,14 +47,17 @@ date and team, only to that team's leaders or the roster team) with tests.
 10. Write `robotStatus/reminders` with counts only (sent by email, by SMS, failed, copies missing or out of date, SMS left this month) for the
     Church health line, and log the same counts. **Never print names, numbers, addresses or dates** – the log is public.
 
-## Rules that bite (Fable's read of step 5, 10 Dec 2026, and the follow-up 0.145.3)
-- **One write claims SMS for one person only.** Each note is checked against the month's count on its own, so two people's SMS in one commit would
-  be counted once. One SMS may cover one person's several turns (each of those notes adds its item; the count rises by one). Test it: a commit noting
-  SMS for two people is refused, or counted as two.
+## Rules that bite (Fable's read of step 5, 10 Dec 2026, and the follow-ups 0.145.3 and 0.145.4)
+- **One write may claim SMS for one person only.** Each note is checked against the month's count on its own, so the rules refuse a commit that
+  notes two people's SMS and raises the count by two, but **can't see** one that raises it by one – that would under-count, and only the robot can
+  prevent it. One SMS may cover one person's several turns (each of those notes adds its item; the count rises by one). Give each person their own
+  commit, and test it with the stand-in servers: a run that sends SMS to two people makes two writes, and the month's count rises by two.
+  (`tests/rules-rostering.mjs` already checks the rules' side.)
 - A reminder goes one way: an item may not be in both `mail` and `sms` of a note.
 - Note entries: letters, digits, `:`, `_`, `-` only, the three lists together at most 2,000 characters. `fail` items are `<kind>:<person>:<mail|sms>`.
-- The robot's messages: `createdAt` and `updatedAt`, if sent, only digits and `T : . Z + -` or a space (a date and time), at most 40 – or leave them out.
+- The robot's messages: `createdAt` and `updatedAt`, if sent, only digits and `- : . T Z +` (an ISO date and time, no spaces), at most 40 – or leave them out.
 - A turn on a **cancelled** service doesn't open an address.
+- The robot reads `rosterConfig/main` only; `rosterConfig/leaders` is refused (it has no need of it).
 - `remindPrefs.away` holds text ranges `yyyy-mm-dd~yyyy-mm-dd`: read them with `Remind.awayRanges` (`Remind.robotWork` already does).
 - Ids starting `chain_`, `needed_`, `rr_` or `rl_` are kept: nobody else can save a message under one. If a `get` of the robot's own id is refused
   anyway (a message saved before 0.145.3), count it and carry on – never stop the run.

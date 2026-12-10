@@ -732,7 +732,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   and the church pays for it – only for someone with **no email address**, and only after they agreed.
 - **What is kept.**
   - *Their choices* (`remindPrefs/{person}`): email on or off; whether they agreed to SMS, **when** (the server's time), **who recorded it** (a record number)
-    and **how** – on their own Me page, told a team leader (then also which team and role), or told the church office; and, if they withdrew it, when and by whom
+    and **how** – on their own Me page (then the record names the person themselves, even on a shared sign-in), told a team leader (then also which
+    team and role), or told the church office; and, if they withdrew it, when and by whom
     (the earlier agreement stays on the record, so the church can show what it had). Their days away from today on, **as dates only** (never a reason), so the
     robot doesn't remind them while away – kept as `yyyy-mm-dd~yyyy-mm-dd`, and the database rules refuse anything else. No address and no number is kept here.
   - *The robot's copy of one address* (`remindTo/{person}`): the email on People (unless they switched email off), or – only with no email and their agreement –

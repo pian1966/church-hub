@@ -416,7 +416,7 @@ var Store = (function () {
     if (!how) return refuse('Only the person, their team’s leader or the church office can change this.');
     if (c.email !== undefined) { if (how === 'leader') return refuse('Only the person or the church office can change this.'); if ((was.email !== false) !== !!c.email) f.email = !!c.email; }
     if (c.sms !== undefined && !!c.sms !== (was.sms === true)) {
-      if (c.sms) Object.assign(f, { sms: true, smsAt: now(), smsBy: user.id, smsHow: how, smsTeam: how === 'leader' ? via.teamId : '', smsPos: how === 'leader' ? via.positionId : '' });
+      if (c.sms) Object.assign(f, { sms: true, smsAt: now(), smsBy: how === 'me' ? pid : user.id, smsHow: how, smsTeam: how === 'leader' ? via.teamId : '', smsPos: how === 'leader' ? via.positionId : '' });
       else Object.assign(f, { sms: false, smsOffAt: now(), smsOffBy: user.id });
     }
     if (!Object.keys(f).length) return Promise.resolve(remindPrefs(pid));

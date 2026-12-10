@@ -12,8 +12,16 @@
   /** Who is writing: Administrators and Pastors (manager), and attendees with what Settings → Attendees lets them do. */
   function who() { var u = me(); return { id: u ? u.id : '', ids: S.myIds ? S.myIds() : [], manager: manager(), attendee: H.attendee(), can: Msg.attendeeCan(S.settings()) }; }
   /** Care groups and life groups only while switched on (Settings → Apps). */
-  function data() { return { ministers: S.ministers(), people: S.list('people'), careGroups: H.isOn('care') ? S.list('careGroups') : [], lifeGroups: H.isOn('life') ? S.list('lifeGroups') : [], msgGroups: S.list('msgGroups'), leaderBodies: H.isOn('leaders') ? S.list('leaderBodies') : [],
-    library: ((S.settings() || {}).modules || {}).library === true, librarianIds: (S.settings() || {}).librarianIds || [], myIds: S.myIds ? S.myIds() : [] }; }   // the librarians: straight from the settings
+  function data() {
+    var d = { ministers: S.ministers(), people: S.list('people'), careGroups: H.isOn('care') ? S.list('careGroups') : [], lifeGroups: H.isOn('life') ? S.list('lifeGroups') : [], msgGroups: S.list('msgGroups'), leaderBodies: H.isOn('leaders') ? S.list('leaderBodies') : [] };
+    var lib = Msg.libraryData(S.settings(), S.myIds ? S.myIds() : []);   // the librarians (and who else gets a child's message): straight from the settings
+    Object.keys(lib).forEach(function (k) { d[k] = lib[k]; });
+    return d;
+  }
+  /** The person writing, as their own record has them (a child's message to the librarians also goes to one more group). */
+  function writer() { var u = me(); return u ? S.get('people', u.id) || u : u; }
+  /** Who a message to the librarians went to, in words: "the librarians", or with the group that also got a child's message. */
+  function libWho(m) { var lib = (S.settings() || {}).librarianIds || []; return Msg.libraryWho(m.audience, (m.to || []).filter(function (x) { return lib.indexOf(x) < 0; }).length, T); }
   function audiences() { return Msg.audiences(who(), data()); }
   function key(a) { return a.kind === 'direct' ? 'direct/' + a.personId + (a.groupId ? '/' + a.groupId : '') : a.kind + (a.groupId ? '/' + a.groupId : ''); }
   /** The audience's name as shown: Staff and Church Partners in the chosen language, groups as they are called. */
@@ -23,7 +31,7 @@
     var n = (m.to || []).length;
     if (m.kind === 'people') return m.audience ? esc(m.audience) : esc(TN('{n} person', '{n} people', n));
     if (m.kind === 'direct') { var u = me(); return u && (m.to || []).indexOf(u.id) >= 0 ? T('you') : esc(m.audience || T('Someone')); }
-    if (m.kind === 'library') return T('the librarians');   // never their names (the sender isn't shown who they are)
+    if (m.kind === 'library') return esc(libWho(m));   // never their names (the sender isn't shown who they are)
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
@@ -228,7 +236,10 @@
   function reach(a) {
     var one = folks(a); if (one.length) return T('Only {name} will see it.', { name: folksName(one, true) });
     if (a.kind === 'office') return T('Sent to the Office; office staff can read it and reply.');
-    if (a.kind === 'library') return T('Sent to the librarians; any of them can read it and reply to you.');
+    if (a.kind === 'library') {
+      var lt = Msg.libraryTo(writer(), data());
+      return lt.extra === 'none' ? T('Please speak to a parent or a leader at church about this.') : T('Sent to {who}; any of them can read it and reply to you.', { who: Msg.libraryWho(lt.extra, lt.n, T) });
+    }
     if (a.kind === 'direct') return T('Only {name} will see it.', { name: a.name || personName(a.personId, a) });
     var all = Msg.recipients(a.kind, a.groupId, data()), ids = picking(a) ? ticked().filter(function (id) { return all.indexOf(id) >= 0; }) : all, n = ids.length;
     var txt = TN('Goes to {n} person', 'Goes to {n} people', n);
@@ -512,9 +523,9 @@
       send: function () {
         var a = audiences().filter(function (x) { return key(x) === (document.getElementById('ms-to') || {}).value; })[0], e = document.getElementById('ms-err');
         var title = document.getElementById('ms-title').value, body = document.getElementById('ms-body').value;
-        var m = a ? Msg.make(a, title, body, me(), data(), picking(a) ? ticked() : null) : { error: 'nobody' };
+        var m = a ? Msg.make(a, title, body, a.kind === 'library' ? writer() : me(), data(), picking(a) ? ticked() : null) : { error: 'nobody' };
         if (m.error) {
-          e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : m.error === 'none' ? T('Tick who should get it.') : T('There is no one in that group yet.');
+          e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : m.error === 'none' ? T('Tick who should get it.') : m.error === 'grownup' ? T('Please speak to a parent or a leader at church about this.') : T('There is no one in that group yet.');
           e.hidden = false; return;
         }
         var n = m.to.filter(function (x) { return x !== m.fromId; }).length;
@@ -526,7 +537,7 @@
       },
       sendnow: function () {
         var m = pending; if (!m) return; pending = null;
-        var target = m.kind === 'office' ? 'the Office' : m.kind === 'library' ? 'the librarians' : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
+        var target = m.kind === 'office' ? 'the Office' : m.kind === 'library' ? Msg.libraryWho(m.audience, 2) : m.kind === 'people' ? 'chosen people' : m.kind === 'direct' ? 'one person' : (m.some ? 'some of ' : '') + (m.kind === 'staff' ? 'the staff' : m.kind === 'partners' ? 'the Church Partners' : m.audience);
         S.put('messages', m, 'Sent a message to ' + target + (m.kind === 'office' ? '' : ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)')));
         draft = { to: draft.to, title: '', body: '', some: false, chosen: {}, only: '', tpl: '' };
         H.closeModal(); H.toast(T('Message sent')); H.go('messages/sent');

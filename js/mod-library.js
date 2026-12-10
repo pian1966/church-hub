@@ -229,14 +229,21 @@
 
   /* ---------- Message the librarians (js/messages.js kind 'library'): anyone signed in, from here or Messages → Write ----------
    * The librarians are read straight from the settings already loaded (librarianIds) – no reads, no books, nothing listening.
-   * The sender is never shown who they are; a librarian's reply comes back to the sender alone, in Messages. */
+   * The sender is never shown who they are; a librarian's reply comes back to the sender alone, in Messages. Someone under 18:
+   * the librarians and one more group (Msg.libraryTo), named on the dialog; with none, a plain message instead of the form. */
   function libAudience() {
-    var u = me(), st = S.settings() || {};
-    return { who: { id: u ? u.id : '', ids: S.myIds ? S.myIds() : [] }, d: { library: (st.modules || {}).library === true, librarianIds: st.librarianIds || [], myIds: S.myIds ? S.myIds() : [] } };
+    var u = me(), ids = S.myIds ? S.myIds() : [];
+    return { who: { id: u ? u.id : '', ids: ids }, d: Msg.libraryData(S.settings(), ids), from: u ? (S.get('people', u.id) || u) : null };
   }
   function mayMessageLibrarians() { var x = libAudience(); return !!me() && !!window.Msg && H.isOn('messages') && Msg.maySend(x.who, 'library', '', x.d); }
   function askLibrariansDialog() {
-    H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p class="hint" style="margin-top:0">' + T('Sent to the librarians; any of them can read it and reply to you.') + '</p>' +
+    var x = libAudience(), lt = Msg.libraryTo(x.from, x.d);
+    if (lt.extra === 'none') {   // under 18 and nobody to send it with: nothing is sent
+      H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p id="lib-msg-grownup">' + T('Please speak to a parent or a leader at church about this.') + '</p></div>' +
+        '<div class="dlg-foot"><button class="btn primary" data-act="hub:close">' + T('Close') + '</button></div>', T('Message the librarians'));
+      return;
+    }
+    H.modal(H.dialogHead(T('Message the librarians')) + '<div class="dlg-body"><p class="hint" style="margin-top:0">' + T('Sent to {who}; any of them can read it and reply to you.', { who: Msg.libraryWho(lt.extra, lt.n, T) }) + '</p>' +
       '<label class="field">' + T('Subject') + '<input id="lib-msg-title" maxlength="' + Msg.MAX_TITLE + '"></label>' +
       '<label class="field req">' + T('Message') + '<textarea id="lib-msg-body" rows="5" maxlength="' + Msg.MAX_BODY + '"></textarea></label><p id="lib-msg-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="library:asklibssend">' + T('Send') + '</button></div>', T('Message the librarians'));
@@ -245,10 +252,10 @@
   function askLibrariansSend() {
     var x = libAudience(), e = document.getElementById('lib-msg-err'), t = document.getElementById('lib-msg-title'), b = document.getElementById('lib-msg-body');
     if (!b || !mayMessageLibrarians()) { H.closeModal(); return; }
-    var m = Msg.make({ kind: 'library', groupId: '', name: 'Librarians' }, t ? t.value : '', b.value, me(), x.d);
-    if (m.error) { e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : T('There is no one in that group yet.'); e.hidden = false; return; }
-    S.put('messages', m, 'Sent a message to the librarians (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)'));
-    H.closeModal(); H.toast(T('Sent to the librarians. Their reply will come to your Messages.'));
+    var m = Msg.make({ kind: 'library', groupId: '', name: 'Librarians' }, t ? t.value : '', b.value, x.from, x.d);
+    if (m.error) { e.textContent = m.error === 'empty' ? T('Write the message first.') : m.error === 'long' ? T('The message is too long – please shorten it.') : m.error === 'grownup' ? T('Please speak to a parent or a leader at church about this.') : T('There is no one in that group yet.'); e.hidden = false; return; }
+    S.put('messages', m, 'Sent a message to ' + Msg.libraryWho(m.audience, 2) + ' (' + m.to.length + (m.to.length === 1 ? ' person)' : ' people)'));
+    H.closeModal(); H.toast(T('Sent to {who}. Their reply will come to your Messages.', { who: Msg.libraryWho(m.audience, Msg.libraryTo(x.from, x.d).n, T) }));
   }
 
   /** The page's title and buttons, the same on every tab. */

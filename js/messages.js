@@ -11,6 +11,10 @@
  *            attendees too, from the Library page or here; it goes to every librarian but the sender, and the sender is shown
  *            no names (Office-style ticks). Replies go back privately to the sender (a direct reply), from any librarian it
  *            reached. firestore.rules libNote checks the list is exactly the librarians.
+ *            Someone under 18 (Access.under18): the librarians and one more group, the first that is not empty once the sender's
+ *            sign-in is left out – the children's ministers, else the church secretary, else the Rector (Access.childExtra;
+ *            decided 10 Dec 2026). With none of the three, nothing is sent: the child is asked to speak to a parent or a leader.
+ *            audience names that group ('children', 'secretary', 'rector'; '' for an adult), so everyone it reached sees who has it.
  *   roster   about serving turns (js/mod-rosters.js; never chosen on the Write page): roster: 'ask' (you're on the roster) or
  *            'remind' (please reply), from a roster coordinator or Administrator to one volunteer; 'declined' (someone can't
  *            make it), from the volunteer to the roster team (settings.rosterTeam: Administrators, Roster coordinators and
@@ -102,6 +106,35 @@ var Msg = (function () {
   }
   /** The people on a list other than the sender and anyone sharing their sign-in (who.ids, as the rules' myIds). */
   function others(ids, who) { var mine = (who.ids || []).concat([who.id]); return (ids || []).filter(function (x) { return mine.indexOf(x) < 0; }); }
+  /** What a message to the librarians needs from the settings (screens pass it as d): the librarians, the groups that also get a
+   *  child's message, and the people on this sign-in. */
+  function libraryData(st, myIds) {
+    st = st || {};
+    return { library: (st.modules || {}).library === true, librarianIds: st.librarianIds || [], myIds: myIds || [],
+      childMinisterIds: A.holders('childMinisters', st), secretaryIds: A.holders('secretary', st), seniorPastorId: st.seniorPastorId || '' };
+  }
+  /** Who a message to the librarians from this person goes to: { to, extra } – extra '' (an adult: exactly the librarians), or the
+   *  group that also gets an under-18's message ('children', 'secretary', 'rector'), or 'none' when all three are empty (not sent).
+   *  d.today: 'YYYY-MM-DD' (UTC; for tests). firestore.rules libNote checks the same. */
+  function libraryTo(from, d) {
+    d = d || {}; var me = { id: (from || {}).id, ids: d.myIds }, lib = others(uniq(d.librarianIds), me);
+    if (!A.under18(from, d.today)) return { to: lib, extra: '' };
+    var lists = { children: d.childMinisterIds, secretary: d.secretaryIds, rector: d.seniorPastorId ? [d.seniorPastorId] : [] };
+    for (var i = 0; i < A.CHILD_EXTRA.length; i++) {
+      var k = A.CHILD_EXTRA[i], g = others(uniq(lists[k]), me);
+      if (g.length) return { to: uniq(lib.concat(g)), extra: k, n: g.length };
+    }
+    return { to: lib, extra: 'none' };
+  }
+  /** Who a message to the librarians went to, as words (t: the translator, T on screens; English otherwise): "the librarians", or
+   *  "the librarians and the children's minister(s) / church secretary / Senior Pastor" (the church's own word for the Rector). */
+  var TX = function (x) { return x; };   // translated where shown (the language test checks each has its words)
+  var LIB_WHO = { '': TX('the librarians'), children: TX('the librarians and the children’s minister'), childrenMany: TX('the librarians and the children’s ministers'),
+    secretary: TX('the librarians and the church secretary'), rector: TX('the librarians and the Senior Pastor') };
+  function libraryWho(extra, n, t) {
+    var k = extra === 'children' && n > 1 ? 'childrenMany' : Object.prototype.hasOwnProperty.call(LIB_WHO, extra || '') ? extra || '' : '';
+    return (t || String)(LIB_WHO[k]);
+  }
   /** May this person send to this audience? (The database rules check the same.) personId: for a direct message. */
   function maySend(who, kind, groupId, d, personId) {
     if (KINDS.indexOf(kind) < 0 || kind === 'roster') return false;   // roster messages are sent by Rosters, not written
@@ -135,14 +168,15 @@ var Msg = (function () {
 
   /** A new message, ready to save; or { error } saying what is missing. a = { kind, groupId, name }, from = person.
    *  chosen = the ids ticked on the checklist (needed for "Chosen people"; for a group, only those of its people get it).
-   *  To the librarians: every librarian but the sender (and anyone on their sign-in: d.myIds) – never ticked, never named. */
+   *  To the librarians: every librarian but the sender (and anyone on their sign-in: d.myIds) – never ticked, never named; from
+   *  someone under 18, with the first group of libraryTo too, or { error: 'grownup' } when there is none (nothing is sent). */
   function make(a, title, body, from, d, chosen) {
     title = String(title || '').trim(); body = String(body || '').trim();
     if (!body) return { error: 'empty' };
     if (body.length > MAX_BODY) return { error: 'long' };
-    var all = recipients(a.kind, a.groupId, d), to = all, some = false;
+    var all = recipients(a.kind, a.groupId, d), to = all, some = false, lt = null;
     if (a.kind === 'office') to = [];
-    if (a.kind === 'library') { to = others(all, { id: from.id, ids: (d || {}).myIds }); chosen = null; }
+    if (a.kind === 'library') { lt = libraryTo(from, d); if (lt.extra === 'none') return { error: 'grownup' }; to = lt.to; chosen = null; }
     if (a.kind === 'direct') { if (!a.personId || a.personId === from.id) return { error: 'nobody' }; to = [a.personId]; }
     else if (a.kind !== 'office' && a.kind !== 'library' && (a.kind === 'people' || chosen)) {
       var want = {}; (chosen || []).forEach(function (id) { want[id] = 1; });
@@ -156,7 +190,7 @@ var Msg = (function () {
     if (a.kind === 'people') m.audience = to.length === 1 ? nameOf(byId(d.people, to[0]) || {}) : '';
     if (some) m.some = true;
     if (a.kind === 'direct') { m.audience = a.name || ''; if (a.replyTo) m.replyTo = a.replyTo; }
-    if (a.kind === 'library') m.audience = '';   // shown as "the librarians" in the reader's language
+    if (a.kind === 'library') m.audience = lt.extra;   // shown as "the librarians" (and who else has it) in the reader's language
     return m;
   }
 
@@ -231,7 +265,7 @@ var Msg = (function () {
   }
   /** For a sent message's details: how many it went to, have it on their device, and have read it (the sender doesn't count). */
   function counts(m, people) {
-    var to = uniq(m.to || []).filter(function (x) { return x !== m.fromId; });
+    var to = m.kind === 'library' ? [] : uniq(m.to || []).filter(function (x) { return x !== m.fromId; });   // the librarians: no numbers (status)
     if (people) to = inApp(to, people);
     var read = to.filter(function (x) { return (m.readBy || []).indexOf(x) >= 0; });
     var got = to.filter(function (x) { return (m.deliveredBy || []).indexOf(x) >= 0 || read.indexOf(x) >= 0; });
@@ -273,7 +307,7 @@ var Msg = (function () {
   }
 
   return { arrived: arrived, selfNote: selfNote, officeNotice: officeNotice, ATTENDEE_CAN: ATTENDEE_CAN, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, attendeeCan: attendeeCan, partnerLevel: partnerLevel, mayWrite: mayWrite, mayReply: mayReply, reply: reply, isMinister: isMinister,
-    counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, audiences: audiences, maySend: maySend, make: make,
+    counts: counts, KINDS: KINDS, rosterNote: rosterNote, MAX_TURNS: MAX_TURNS, MAX_BODY: MAX_BODY, MAX_TITLE: MAX_TITLE, recipients: recipients, libraryData: libraryData, libraryTo: libraryTo, libraryWho: libraryWho, audiences: audiences, maySend: maySend, make: make,
     inbox: inbox, sent: sent, isUnread: isUnread, unread: unread, status: status, MARK_STYLES: MARK_STYLES, markStyle: markStyle, seen: seen, readers: readers, inApp: inApp, mayDelete: mayDelete, nameOf: nameOf, placeIn: placeIn, takeOut: takeOut, leads: leads };
 })();
 if (typeof module !== 'undefined') module.exports = Msg;

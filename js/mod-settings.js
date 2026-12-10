@@ -500,14 +500,36 @@
           (limited() ? '' : '<a class="acc-where" href="' + r[4] + '"><span>' + T('Where:') + '</span> ' + esc(r[5]) + '</a>') + '</div>';
       }).join('') + '</div></section>';
   }
+  /** Designated jobs (js/access.js POSITIONS; decided 10 Dec 2026): the children's ministers and the church secretary, chosen here
+   *  by name – settings.childMinisterIds and settings.secretaryIds, which the database rules read. Nothing is guessed from roles.
+   *  Today they matter for one thing: a message to the librarians from someone under 18 also goes to the first of the children's
+   *  ministers, the church secretary and the Senior Pastor (Rector) that has anyone in it (Msg.libraryTo, firestore.rules libNote). */
+  function positions(st) {
+    var edit = !limited(), finder = window.CareUI && CareUI.finder;
+    var one = function (pos) {
+      var j = Access.POSITIONS[pos], ids = Access.holders(pos, st);
+      var row = function (id) {
+        var p = S.get('people', id), name = p ? H.name(p) : T('Someone');
+        return '<div class="item">' + (p ? H.avatar(p, 32) : '') + '<span class="grow"><b>' + esc(name) + '</b></span>' +
+          (edit ? '<button class="icon-btn ghost" data-act="settings:posout" data-pos="' + pos + '" data-id="' + esc(id) + '" aria-label="' + esc(T('Take {name} out', { name: name })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
+      };
+      var pick = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && !p.binnedAt && !p.mergedInto && ids.indexOf(p.id) < 0; });
+      return '<div class="acc-pos" data-pos="' + pos + '"><h3>' + esc(T(j.label)) + '</h3>' +
+        (ids.length ? '<div class="list">' + ids.map(row).join('') + '</div>' : '<p class="muted small">' + T('No one yet.') + '</p>') +
+        (edit && finder ? '<div style="margin-top:8px">' + finder('pos-' + pos, pick, 'settings:posadd', { pos: pos }, null, T('Add someone: type part of their name')) + '</div>' : '') + '</div>';
+    };
+    return '<section class="panel" id="access-positions"><h2>' + T('Designated jobs') + '</h2><p class="hint" style="margin-top:0">' +
+      T('Chosen people, whatever their access. When someone under 18 writes to the librarians, it also goes to the children’s ministers – or, if there are none, the church secretary; if neither, the Senior Pastor.') + '</p>' +
+      one('childMinisters') + one('secretary') + '</section>';
+  }
   /** The page: the overview, the jobs, then each choice once – contact details and Care Groups, what Pastors can do, attendees.
    *  The Senior Pastor without the Settings tick sees the overview and the Attendees panel (as before). at: a panel to open at. */
   function renderAccessPage(st, at) {
     if (at) setTimeout(function () { var e = document.getElementById(at); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'start' }); }, 60);
-    var chips = limited() ? '' : '<nav class="acc-jump" aria-label="' + esc(T('On this page')) + '">' + [['access-kinds', T('Who can do what')], ['access-jobs', T('Jobs')], ['see-others', T('Contact details')], ['see-care', T('Care Groups')], ['pastor-can', T('What Pastors can do')], ['st-att', T('Attendees')]].map(function (c) {
+    var chips = limited() ? '' : '<nav class="acc-jump" aria-label="' + esc(T('On this page')) + '">' + [['access-kinds', T('Who can do what')], ['access-jobs', T('Jobs')], ['access-positions', T('Designated jobs')], ['see-others', T('Contact details')], ['see-care', T('Care Groups')], ['pastor-can', T('What Pastors can do')], ['st-att', T('Attendees')]].map(function (c) {
       return '<button type="button" data-act="settings:jump" data-to="' + c[0] + '">' + esc(c[1]) + '</button>'; }).join('') + '</nav>';
     if (limited()) return overview(st) + renderAttendees(st);
-    return chips + overview(st) + jobs(st) + renderAccess(st) + renderPastorCan(st) + renderAttendees(st);
+    return chips + overview(st) + jobs(st) + positions(st) + renderAccess(st) + renderPastorCan(st) + renderAttendees(st);
   }
 
   /** People in a care group whom Church Partners don't see on the Care groups page (it lists only the church directory),
@@ -904,6 +926,18 @@
       rtadd: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).slice(); if (!p || ids.indexOf(p.id) >= 0) return;
         ids.push(p.id); S.setRosterExtra(ids, H.name(p) + ' now hears about roster replies'); H.render(); H.toast(T('{name} added', { name: H.name(p) }));
+      },
+      // Designated jobs (Access.POSITIONS): an Administrator (or whoever may change Settings) chooses who holds them
+      posadd: function (el) {
+        var j = Access.POSITIONS[el.dataset.pos], p = S.get('people', el.dataset.id), st = S.settings() || {}; if (!j || !p || limited()) return;
+        var ids = Access.holders(el.dataset.pos, st); if (ids.indexOf(p.id) >= 0) return;
+        var ch = {}; ch[j.key] = ids.concat([p.id]); S.setSettings(ch, H.name(p) + ' is now a ' + j.one);
+        H.render(); H.toast(T('{name} added', { name: H.name(p) }));
+      },
+      posout: function (el) {
+        var j = Access.POSITIONS[el.dataset.pos], p = S.get('people', el.dataset.id), st = S.settings() || {}; if (!j || limited()) return;
+        var ch = {}; ch[j.key] = Access.holders(el.dataset.pos, st).filter(function (x) { return x !== el.dataset.id; });
+        S.setSettings(ch, (p ? H.name(p) : 'Someone') + ' is no longer a ' + j.one); H.render();
       },
       rtout: function (el) {
         var p = S.get('people', el.dataset.id), ids = ((S.settings() || {}).rosterExtra || []).filter(function (x) { return x !== el.dataset.id; });

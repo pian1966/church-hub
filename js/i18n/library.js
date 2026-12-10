@@ -406,5 +406,5 @@ I18n.rows([
     ["This item has already been returned.", "Hierdie item is reeds teruggebring.", "Lokhu sekubuyisiwe.", "Le nto sele ibuyisiwe."],
     ["Only an Administrator can do this.", "Slegs ’n Administrateur kan dit doen.", "Ngumlawuli kuphela ongakwenza lokhu.", "Ngumlawuli kuphela onokukwenza oku."],
     ["Message the librarians", "Stuur ’n boodskap aan die bibliotekarisse", "Thumela umlayezo kubagcini bomtapo", "Thumela umyalezo kubagcini-thala"],
-    ["Sent to the librarians. Their reply will come to your Messages.", "Aan die bibliotekarisse gestuur. Hulle antwoord sal na jou Boodskappe kom.", "Ithunyelwe kubagcini bomtapo. Impendulo yabo izofika eMilayezweni yakho.", "Ithunyelwe kubagcini-thala. Impendulo yabo iza kufika kwiMiyalezo yakho."]
+    ["Sent to {who}. Their reply will come to your Messages.", "Aan {who} gestuur. Hulle antwoord sal na jou Boodskappe kom.", "Ithunyelwe ku-{who}. Impendulo yabo izofika eMilayezweni yakho.", "Ithunyelwe ku-{who}. Impendulo yabo iza kufika kwiMiyalezo yakho."]
 ]);

@@ -116,6 +116,12 @@ I18n.rows([
     ['Worship Leader', 'Worship Leader', 'Worship Leader', 'Worship Leader'],
     ['Pastoral Care Worker', 'Pastoral Care Worker', 'Pastoral Care Worker', 'Pastoral Care Worker'],
     ['Church Secretary', 'Church Secretary', 'Church Secretary', 'Church Secretary'],
+    // Designated jobs (js/access.js POSITIONS; Settings → Access and roles)
+    ["Designated jobs", "Aangewese poste", "Imisebenzi eqokiwe", "Imisebenzi echongiweyo"],
+    ["Children’s ministers", "Kinderbedienaars", "Abafundisi bezingane", "Abalungiseleli babantwana"],
+    ["Children’s minister", "Kinderbedienaar", "Umfundisi wezingane", "Umlungiseleli wabantwana"],
+    ["Church secretary", "Kerksekretaris", "Unobhala webandla", "Unobhala wecawa"],
+    ["Chosen people, whatever their access. When someone under 18 writes to the librarians, it also goes to the children’s ministers – or, if there are none, the church secretary; if neither, the Senior Pastor.", "Gekose mense, wat ook al hulle toegang. Wanneer iemand onder 18 aan die bibliotekarisse skryf, gaan dit ook na die kinderbedienaars – of, as daar geen is nie, die kerksekretaris; as nie een nie, die Senior Pastoor.", "Abantu abakhethiwe, noma ngabe bafinyelela kanjani. Uma umuntu ongaphansi kweminyaka eyi-18 ebhalela abagcini bomtapo, umlayezo ufika nakubafundisi bezingane – noma, uma bengekho, kunobhala webandla; uma kungekho noyedwa, kuMfundisi Omkhulu.", "Abantu abakhethiweyo, nokuba bafikelela njani. Xa umntu ongaphantsi kweminyaka eli-18 ebhalela abagcini-thala, umyalezo uya nakubalungiseleli babantwana – okanye, ukuba abakho, kunobhala wecawa; ukuba akukho namnye, kuMfundisi Omkhulu."],
     ['App Administrator', 'App Administrator', 'App Administrator', 'App Administrator'],
     ['Rector', 'Rector', 'Rector', 'Rector'],
     ['Assistant Minister', 'Assistant Minister', 'Assistant Minister', 'Assistant Minister'],

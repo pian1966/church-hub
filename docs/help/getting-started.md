@@ -7,7 +7,8 @@ Also asked: Help page. I'm stuck. Ask Church & Trellis a question. How do I use 
 Open **Help** in the menu (on a phone: **All apps** → **Help**). Type your question – or tap the microphone and say it – and tap
 **Ask**. If your church has switched on AI, you get a short answer written for you, in your language, from these help pages,
 with the pages it came from underneath so you can check. If not, you see the help pages that match your question. You can
-also tap a topic under **Browse by topic** to read its questions.
+also tap a topic under **Browse by topic** to read its questions. Under many answers, **Show me** opens the real screen and points to each button in turn, one step at
+a time (**Next**, **Back**, **Pause**); **Do this now** just opens the screen. Names such as **Me → My details** in an answer can be tapped to go there.
 
 If Help can't find your answer, **write to the Office** (**Messages**) and someone at church will help.
 
@@ -97,6 +98,7 @@ Also asked: Can I install Church & Trellis? Is it on the Play Store / App Store?
 ## How do I update the app?
 For: Everyone
 Also asked: Am I on the latest version? Something looks old.
+Go: about
 
 Open **About** and tap **Check for updates**. If there's a newer version, tap **Update now**. In the Android app it also
 tells you when a newer app is available – tap **Download the new app**. Church & Trellis also checks once each time About opens.
@@ -143,6 +145,7 @@ Use the **Appearance** drop-down (the half-shaded circle) next to the language: 
 ## How do I add or change my photo?
 For: Everyone
 Also asked: Change my profile picture.
+Go: me
 
 In the Android app or a home-screen icon, Church & Trellis suggests **Add a photo of yourself** if you don't have one – tap
 **Take or choose a photo** (or **Not now** to be asked again in 30 days). On your own page you can also use **Add photo** /
@@ -158,6 +161,7 @@ in again next time. Signing out also removes the copy kept on that device – do
 ## What's on the Home page?
 For: Everyone
 Also asked: What is the to-do list? What's new? Did you know? Coming up. Why does Home look different from someone else's?
+Go: home
 
 Home is the first page you see, and it is different for each person, because it shows what concerns you:
 - **To do** – things that need you, such as roster turns to reply to, unread messages, or (for staff) requests waiting for an
@@ -192,6 +196,7 @@ your birthday, marital status and **Wedding anniversary** must be filled in – 
 ## How do I stop my birthday being shown?
 For: Everyone
 Also asked: Hide my birthday. Don't celebrate my birthday. I don't want people to know it's my birthday. Turn off the cake. Celebrate my birthday switch.
+Go: me
 
 There is no separate switch for birthdays and anniversaries. Church & Trellis shows 🎂 or 💍 (the day only, never the year) beside the
 name of people who agreed to the **Church directory**. To be left out, change your **Church directory** choice under **Me → Consent**.

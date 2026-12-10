@@ -235,7 +235,7 @@ calendar quarters) – but only the roster team could send one, to everyone on a
   `Hub.can('rosters.askAway', teamId)`.
 - **Reads**: none for the prompt; a leader's app asks for its teams' asks once per team (`plan()`, `awayAsks:<teamId>`). The office already had every ask.
 - **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
-  needs a sender; the hourly robot (step 6, 0.145.7) doesn't send it yet (it would need a rule like `robotNote`), so the prompt is the Home card.
+  needs a sender; the hourly robot (step 6, 0.145.8) doesn't send it yet (it would need a rule like `robotNote`), so the prompt is the Home card.
 
 ## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026)
 Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.
@@ -297,7 +297,7 @@ pointer on `remindTo`, the chain moves of step 1, and two messages with no words
 `chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
 exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
 
-**The robot** (catch-up plan step 6, built 0.145.7: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly at 17 minutes past, one run at
+**The robot** (catch-up plan step 6, built 0.145.8: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly at 17 minutes past, one run at
 a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/roster-reminders.test.js` with stand-in servers and `FAKE_MAIL`/`FAKE_SMS`). Each run:
 1. reads `settings/church`, `rosterConfig/main`, `smsUse/<server's month>`, services from today on, teams, and the chains still asking (`serveSwaps` where
    `mode == next` and `status == asked`);

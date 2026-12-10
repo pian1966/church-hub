@@ -1,6 +1,6 @@
 # Roster reminders – step 6, the robot (for Opus, high effort)
 
-**Built in 0.145.7** (`robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, `tests/roster-reminders.test.js`, `docs/ROSTER-REMINDERS.md`);
+**Built in 0.145.8** (`robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, `tests/roster-reminders.test.js`, `docs/ROSTER-REMINDERS.md`);
 what it does now is in `docs/ROSTERING-PLAN.md` "Reminders", "The robot". This brief is kept as the record of what was asked.
 
 Catch-up plan step 6. Step 5 (rules, data, pure rules) is built: read `docs/ROSTERING-PLAN.md` "Reminders" first – it says exactly what the

@@ -111,6 +111,7 @@ edit the email templates. Church & Trellis opens each email ready to send – yo
 ## How do I bring people across from my old church management system?
 For: Administrators
 Also asked: Import from another system. Migrate our data. Switch systems.
+Go: import
 
 **Import**: export People from your old system as a CSV (include a member ID if it has one – it stops people being doubled), choose
 the file, match the columns and categories, check the preview, and import. Importing again updates people rather than
@@ -118,6 +119,7 @@ doubling them. If it went wrong, remove everyone brought in and import again. No
 
 ## How do I bring staff leave across from Leave Manager?
 For: Administrators
+Go: import
 
 **Import → From Leave Manager**: in the Google Sheet use **File → Download → Microsoft Excel (.xlsx)**, then choose that file.
 Match staff to people, check the balances in the preview, and import. Running it again updates rather than doubles, so you
@@ -152,6 +154,7 @@ looks after Church & Trellis. Closing other Church & Trellis tabs and using **Up
 ## How do I change the brochures?
 For: Administrators
 Also asked: Edit the brochure. Change the brochure colour. Put our phone number on the brochure. Print the brochure.
+Go: about
 
 Open **About → Brochures** and choose **For our members**, **For other churches** or **For administrators** (how Church & Trellis is built and what it takes to run it).
 - **Edit the wording**: click any heading or text on the brochure and type – for example your office's phone and email in
@@ -186,6 +189,7 @@ church's copy. The list is kept on the computer you used; **More → Save progre
 
 ## How do I check which version we're on?
 For: Everyone
+Go: about
 
 **About** shows the version and date, **What's new**, and **Check for updates**. Administrators also find the printable
 **Brochures** there (for members and for other churches).

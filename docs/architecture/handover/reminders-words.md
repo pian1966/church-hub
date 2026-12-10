@@ -5,7 +5,7 @@ and reminders stay off until the roster team switches them on. No lines for `js/
 
 The words still to come are listed in `reminders-sonnet.md` (the screens and the new message kinds) and `reminders-robot-opus.md` (the emails and SMS).
 
-## Step 6 – the reminder robot (0.145.7)
+## Step 6 – the reminder robot (0.145.8)
 
 The robot's emails and SMS (`robot/roster-reminders.js`) use six new lines, added to `js/i18n/rosters.js` with English, Afrikaans, isiZulu and isiXhosa.
 **Still to do (light model):** add the six to `js/lang/st.js` (Sesotho; grep for a neighbouring line such as `"Reminder: {title}"`), keeping each `{role}`, `{when}`

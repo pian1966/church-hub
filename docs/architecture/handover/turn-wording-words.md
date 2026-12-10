@@ -100,11 +100,13 @@ Not in the task's list, but its keys are the English text, so they had to change
 
 `docs/help/me.md`, `serve.md`, `rosters.md`, `messages.md`, `settings.md`, `getting-started.md`, `README.md`; `docs/ROSTERING-PLAN.md` (tap-budget lines, "my schedule"); `docs/architecture/handover/rostering-words.md`; `site/setup-kit.js` (one sentence); `tests/roster.test.js`, `tests/offline.test.js`, `tests/app/rostering.js`, `tests/app/roles.js` (words only). Help "Also asked:" lines keep the old "turn" phrasings beside the new ones, so people who still say "turn" find the answer.
 
-## To review (translations still use the old "turn" word)
+## Translations redone (10 December 2026, Sonnet pass, branch `turn-wording-translations`)
 
-The English in these lines now says schedule, request, scheduled position or Fair scheduling, but each translation below still uses its old word for "turn" (or an old isiZulu/isiXhosa word), because a fresh translation was not done well enough to trust. The old translation is left in place. A fluent speaker, or a Sonnet pass, should translate each line afresh. Numbers are the rows in the table above.
+Each translation below was rewritten to match the new English, using the words the same file already had for request, roster, serve and position. Only the translated value changed; the keys are as before. 148 lines in 19 languages. Numbers are the rows in the table above.
 
-| Language | Rows still using the old word |
+### Done
+
+| Language | Rows rewritten |
 |---|---|
 | am | 5, 8, 9, 10, 11, 13, 14, 39, 40, 41 |
 | de | 13, 14 |
@@ -126,7 +128,51 @@ The English in these lines now says schedule, request, scheduled position or Fai
 | zh-Hans | 5, 49 |
 | zh-Hant | 5, 49 |
 
-- **zh-Hans / zh-Hant**: row 5 and row 49 use 轮值 / 輪值 (rotation). Row 48 is fine. **ja**: none flagged; 当番 (duty) was left as it is.
-- **en-US**: the key and the value both now carry the new English (it is English, so no translation is needed).
-- **de** Row 13 and 14 use "Wechsel" (change or rotation); the other German lines use Einsatz (a duty) and are fine.
+Left alone on purpose: **ja** (当番 kept), **en-US** (English, key and value already new), the isiZulu, isiXhosa, Afrikaans and Sesotho lines (done earlier).
 
+### Needs a fluent speaker
+
+Every line above is a best suggestion by an AI, built from words already in the same file. Words used (the same word is used on every row of that language; "Fair scheduling" is rows 13 and 14, and in some languages 11 as well):
+
+| Language | request | schedule (a person's own list) | scheduled position | Fair scheduling | Rows |
+|---|---|---|---|---|---|
+| am (Amharic) | ጥያቄ | የአገልግሎት ፕሮግራም | የፕሮግራም ቦታ | ፍትሃዊ ፕሮግራም | all 10 |
+| de (German) | – | – | – | Faire Einteilung | 13, 14 |
+| es (Spanish) | solicitud | programación | puesto programado | – | all 8 |
+| fr (French) | demande | programme | poste planifié | planification (row 11) | all 8 |
+| it (Italian) | richiesta | programmazione | incarico programmato | programmazione (row 11) | all 8 |
+| nl (Dutch) | verzoek | rooster | ingeroosterde plek | Eerlijk inroosteren | all 10 |
+| nr (Ndebele) | isibawo / iimbawo | uhlelo lakho | isikhundla / izikhundla ohlelweni | Ukuhlela okulinganako | all 10 |
+| nso (Northern Sotho) | kgopelo / dikgopelo | lenaneo la gago | dibaka (row 11), sebaka (row 41); rows 39 and 40 were already done | Peakanyo ya toka | all 8 |
+| pl (Polish) | prośba | – | – | Sprawiedliwy grafik | 9, 10, 13, 14 |
+| pt (Portuguese) | pedido | escala | função na escala | Escala justa | all 9 |
+| sn (Shona) | chikumbiro / zvikumbiro | chirongwa | chigaro / zvigaro pachirongwa | Kurongwa kwakaenzana | all 10 |
+| ss (Swati) | sicelo / ticelo | luhlelo | sikhundla / tikhundla eluhlelweni | Kuhlela lokulinganako | all 9 |
+| sw (Swahili) | ombi / maombi | ratiba | nafasi kwenye ratiba | Upangaji wa haki | all 10 |
+| tn (Tswana) | kopo / dikopo | lenaane | sebaka (rows 11 and 41; 39 and 40 were already done) | Thulaganyo ya tekatekano | all 8 |
+| ts (Tsonga) | xikombelo / swikombelo | nongonoko | xikhundla / swikhundla eka nongonoko | Nongonoko lowu ringanaka | all 10 |
+| ve (Venda) | khumbelo | mutevhe | tshiimo / zwiimo kha mutevhe | Mudzudzanyo wo linganaho | all 10 |
+| yo (Yoruba) | ìbéèrè | ètò iṣẹ́ | ipò / àwọn ipò nínú ètò iṣẹ́ | Ìṣètò títọ́ | all 10 |
+| zh-Hans | – | 服事安排 | – | 服事安排 (row 49) | 5, 49 |
+| zh-Hant | – | 服事安排 | – | 服事安排 (row 49) | 5, 49 |
+
+Points a speaker should look at first:
+
+- **es, fr, it, pt, nl, am, sw, ve, ts, tn, nr, ss, yo, sn, nso:** in these files the same word already means the whole roster, so a person's "schedule" and "the roster" read alike in rows 5 and 8 (as for isiZulu and isiXhosa). A speaker may know a better word for "your own schedule".
+- **es** keeps "turnos" where the file already uses it for the roster itself (rows 5 and 41); only the meaning of "turn" was removed from the lines.
+- **pl** keeps "dyżur" (duty) in rows 5, 8, 11, 39, 40 and 41, which the table did not list; it means a duty, like German "Einsatz".
+- **Chinese:** 服事安排 follows the file's 服事 (serve). Row 48 (接受 / 拒绝) was already fine.
+
+### Found but not changed (not in the old table)
+
+These lines still use the old "turn" word. They were not in the "To review" table, so they were left alone as instructed:
+
+| Language | Row | Line now |
+|---|---|---|
+| es | 13, 14 | "Turno justo: …" |
+| fr | 13, 14 | "Tour équitable : …" |
+| it | 13, 14 | "Turno equo: …" |
+| pt | 14 | "Vez justa: …" (row 13 is now "Escala justa") |
+| ss | 11 | "…emathuba ahlukaniswa ngekulingana" ("emathuba" = chances) |
+
+Rows 13 and 14 for **es, fr, it** and row 14 for **pt** could be done the same way as the others (Fair scheduling = fair roster-making); **ss** row 11 likewise.

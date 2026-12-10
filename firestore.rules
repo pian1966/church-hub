@@ -416,7 +416,8 @@ service cloud.firestore {
           && d.by.diff(was).affectedKeys().hasOnly([t])
           && sameLeaders(d.by.get(t, ''), existsAfter(/databases/$(database)/documents/teams/$(t)) ? getAfter(/databases/$(database)/documents/teams/$(t)).data.get('leaderIds', []) : []);
       }
-      allow read: if anyone() || robot();
+      // The robot needs the church's settings (main), never the list of team leaders
+      allow read: if anyone() || (robot() && doc == 'main');
       allow create, update: if (doc == 'main' && rosterer() && okRosterMain(request.resource.data, resource == null ? {} : resource.data))
         || (doc == 'leaders' && appoints() && okLeaders(request.resource.data, resource == null ? {} : resource.data.get('by', {})));
     }
@@ -738,10 +739,11 @@ service cloud.firestore {
           && d.get('away', []) is list && d.get('away', []).size() <= 40
           && d.get('away', []).join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})?(,[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})*$');
       }
-      // Agreed now: the server's time, by this sign-in, and how. Only a leader names a team and role (smsTeam, smsPos).
+      // Agreed now: the server's time, by this sign-in, and how. Only a leader names a team and role (smsTeam, smsPos). Agreed on
+      // their own Me page ('me'): recorded as the person themselves, even on a shared sign-in.
       function smsOn(d, was, how) {
         return d.get('sms', false) == true && was.get('sms', false) != true && d.get('smsAt', null) == request.time && weAreIn([d.get('smsBy', '')])
-          && d.get('smsHow', '') == how && (how == 'leader' || (d.get('smsTeam', '') == '' && d.get('smsPos', '') == ''))
+          && (how != 'me' || d.get('smsBy', '') == pid) && d.get('smsHow', '') == how && (how == 'leader' || (d.get('smsTeam', '') == '' && d.get('smsPos', '') == ''))
           && d.get('smsOffAt', null) == was.get('smsOffAt', null) && d.get('smsOffBy', '') == was.get('smsOffBy', '');
       }
       // Withdrawn now: the server's time and who; the earlier agreement stays on the record
@@ -1144,7 +1146,7 @@ service cloud.firestore {
         let s = get(swapPath(tn[0])).data;
         return m.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
           && m.kind == 'roster' && m.fromId == 'robot' && m.get('fromName', '') == '' && m.get('title', '') == '' && m.get('audience', '') == '' && m.get('body', '') == ''
-          && m.get('createdAt', '').matches('^[0-9T:. Z+-]{0,40}$') && m.get('updatedAt', '').matches('^[0-9T:. Z+-]{0,40}$')
+          && m.get('createdAt', '').matches('^[0-9T:.Z+-]{0,40}$') && m.get('updatedAt', '').matches('^[0-9T:.Z+-]{0,40}$')
           && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
           && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));

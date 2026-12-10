@@ -96,7 +96,7 @@
     if (!s || !onlyKeys(m, ['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])) return false;
     if (m.kind !== 'roster' || m.fromId !== 'robot' || (m.fromName || '') !== '' || (m.title || '') !== '' || (m.audience || '') !== '' || (m.body || '') !== ''
       || !sameList(m.deliveredBy, []) || !sameList(m.readBy, []) || tn.length !== 1 || s.mode !== 'next' || !Array.isArray(m.to)) return false;
-    var when = function (x) { return /^[0-9T:. Z+-]{0,40}$/.test(x === undefined ? '' : String(x)) && (x === undefined || typeof x === 'string'); };
+    var when = function (x) { return /^[0-9T:.Z+-]{0,40}$/.test(x === undefined ? '' : String(x)) && (x === undefined || typeof x === 'string'); };
     if (!when(m.createdAt) || !when(m.updatedAt)) return false;   // dates only, no words
     if (m.roster === 'cover') return s.status === 'asked' && sameList(m.to, [s.toId]) && id === 'chain_' + tn[0] + '_' + (s.asked || []).length;
     hear = hearsTurn(tn[0]);
@@ -112,8 +112,8 @@
       && str(d.smsBy) && str(d.smsTeam) && str(d.smsPos) && str(d.smsOffBy) && Array.isArray(d.away || []) && (d.away || []).length <= 40
       && (d.away || []).every(function (x) { return typeof x === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x); });   // dates only
   }
-  function smsOnNow(c, d, was, how) {
-    return d.sms === true && was.sms !== true && isTs(d.smsAt) && isMe(c, d.smsBy || '') && d.smsHow === how && (how === 'leader' || (!(d.smsTeam || '') && !(d.smsPos || '')))
+  function smsOnNow(c, d, was, how, pid) {
+    return d.sms === true && was.sms !== true && isTs(d.smsAt) && isMe(c, d.smsBy || '') && (how !== 'me' || d.smsBy === pid) && d.smsHow === how && (how === 'leader' || (!(d.smsTeam || '') && !(d.smsPos || '')))
       && JSON.stringify(d.smsOffAt) === JSON.stringify(was.smsOffAt) && (d.smsOffBy || '') === (was.smsOffBy || '');
   }
   function smsOffNow(c, d, was) {
@@ -126,7 +126,7 @@
     return is(c, ANY) && !!pos && !!(d.smsTeam || '') && !!po && po.teamId === d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam) && !!docs['skills/' + pid + '_' + pos];
   }
   function okChoice(c, pid, d, was) {
-    return okPrefs(d, was) && ((mine(c, pid) && (smsSame(d, was) || smsOnNow(c, d, was, 'me') || smsOffNow(c, d, was)))
+    return okPrefs(d, was) && ((mine(c, pid) && (smsSame(d, was) || smsOnNow(c, d, was, 'me', pid) || smsOffNow(c, d, was)))
       || (remindOffice(c) && (smsSame(d, was) || smsOnNow(c, d, was, 'office') || smsOffNow(c, d, was)))
       || (changed(was, d).every(function (k) { return SMS_KEYS.concat(['updatedAt', '_at']).indexOf(k) >= 0; }) && (smsOnNow(c, d, was, 'leader') || smsOffNow(c, d, was)) && smsLeader(c, pid, d)));
   }
@@ -764,7 +764,7 @@
       } },
     services: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op) { return op === 'delete' ? rosterer(c) : setsDates(c); } },
-    rosterConfig: { read: function (c) { return is(c, ANY) || c.robot; },
+    rosterConfig: { read: function (c, id) { return is(c, ANY) || (c.robot && id === 'main'); },   // the robot: the settings, never the leaders
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return false;
         if (id === 'leaders') return is(c, ['admin', 'pastor', 'rosters']) && okLeaders(a, (b || {}).by, after);

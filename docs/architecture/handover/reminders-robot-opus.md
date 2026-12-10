@@ -1,5 +1,8 @@
 # Roster reminders – step 6, the robot (for Opus, high effort)
 
+**Built in 0.145.8** (`robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, `tests/roster-reminders.test.js`, `docs/ROSTER-REMINDERS.md`);
+what it does now is in `docs/ROSTERING-PLAN.md` "Reminders", "The robot". This brief is kept as the record of what was asked.
+
 Catch-up plan step 6. Step 5 (rules, data, pure rules) is built: read `docs/ROSTERING-PLAN.md` "Reminders" first – it says exactly what the
 robot may read and write – then `js/remind.js` (the decisions are already there and tested), `robot/event-mail.js` (the same kind of robot:
 REST sign-in, Firestore REST, Gmail with an app password, stand-in servers and `FAKE_MAIL` for tests) and the "Roster reminders" section of

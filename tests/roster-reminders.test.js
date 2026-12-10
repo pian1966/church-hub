@@ -1,0 +1,282 @@
+// Run: node tests/roster-reminders.test.js – the roster reminder robot (robot/roster-reminders.js) against stand-in Google and BulkSMS
+// servers. The stand-in database keeps the parts of firestore.rules "Roster reminders" the robot leans on (a note's v goes up by one, an
+// SMS is counted in the same write, never past the limit, a chain moves only once its time is up, the copy opens only after the pointer).
+// Nothing is really sent (FAKE_MAIL and FAKE_SMS write it to files; one run uses the stand-in BulkSMS). Made-up people only.
+const http = require('http'), { execFile } = require('child_process'), path = require('path'), fs = require('fs'), os = require('os');
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
+const R = require('../robot/robot.js');
+const M = require('../robot/roster-reminders.js');
+const HOUR = 36e5;
+// The church's clock is South Africa (UTC+2): sast(2027, 3, 10, 10, 30) is Wednesday 10 March 2027, 10:30
+const sast = (y, m, d, h, min) => Date.UTC(y, m - 1, d, h - 2, min || 0);
+const WED = sast(2027, 3, 10, 10, 30);   // the first reminder for Sunday 14 March is due (Wednesday 10:00)
+
+console.log('Words');
+const one = M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Sound desk' }], { name: 'Anna' }, 'St Example’s', 'en');
+ok(one.sms === "St Example's: You are serving on Sound desk, Sun 14 Mar, 10am. Please open Church & Trellis to answer or change.", 'the SMS: the church, the role, the day and time, and "open Church & Trellis"');
+const long = M.texts([{ kind: 'last', svc: { date: '2027-03-14', time: '09:30' }, role: 'The person who looks after the projector, the slides and the live stream' },
+  { kind: 'first', svc: { date: '2027-03-21', time: '09:30' }, role: 'Welcome' }], {}, 'The Anglican Church of Christ the King in a Very Long Place', 'zu');
+ok(long.sms.length <= 160 && /^[A-Za-z0-9 .,:;!?'"()&+\-\/@#%*=]+$/.test(long.sms), 'always one message of plain letters (160 at most), in any language');
+ok(/Liewe Anna/.test(M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Klank' }], { name: 'Anna' }, 'X', 'af').text), 'the email in the person’s language');
+ok(M.intl('082 111 0002', '27') === '+27821110002' && M.intl('+27 82 111 0002', '27') === '+27821110002' && M.intl('0027821110002', '27') === '+27821110002' && M.intl('12345', '27') === '', 'mobile numbers in +27 form; anything else is not used');
+ok(!/\d{7}|@/.test(M.safe(new Error('x 082 111 0002 anna@example.org'))), 'an error in the log never shows a number or an address');
+
+// ---- stand-in Google servers, with the rules that matter here ----
+const DB = {}, calls = [], commits = [], queries = [];
+let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false;
+const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
+const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
+const deny = () => { const e = new Error('denied'); e.code = 403; e.status = 'PERMISSION_DENIED'; return e; };
+const pre = () => { const e = new Error('precondition'); e.code = 400; e.status = 'FAILED_PRECONDITION'; return e; };
+const cfg = () => (DB['rosterConfig/main'] || {}).data || {};
+const month = () => new Date(TIME).toISOString().slice(0, 7);
+function checkWrite(p, before, after, all) {
+  const [coll, id] = p.split('/');
+  if (REFUSE[p]) { delete REFUSE[p]; throw deny(); }
+  if (coll === 'turnReminders') {
+    if (!after) { if (Date.parse(before.date) + 30 * 864e5 >= TIME) throw deny(); return; }
+    const was = before || {}, grow = k => (after[k] || []).every((x, i, l) => l.indexOf(x) === i) && (was[k] || []).every(x => (after[k] || []).indexOf(x) >= 0);
+    if (after.v !== (was.v || 0) + 1 || !grow('mail') || !grow('sms') || !grow('fail') || (after.mail || []).some(x => (after.sms || []).indexOf(x) >= 0)) throw deny();
+    const t = (DB['assignments/' + id] || {}).data; if (!t || t.state !== 'published' || after.personId !== t.personId) throw deny();
+    const k = (after.sms || []).length - (was.sms || []).length, u = 'smsUse/' + month();
+    if (k && (!all[u] || all[u].sent !== (((DB[u] || {}).data || {}).sent || 0) + k)) throw deny();   // each note on its own, as the rules do
+  } else if (coll === 'smsUse') {
+    if (id !== month() || cfg().smsOn !== true || !(after.sent > ((before || {}).sent || 0)) || after.sent > (cfg().smsLimit === undefined ? 100 : cfg().smsLimit)) throw deny();
+  } else if (coll === 'serveSwaps') {
+    if (!(before && before.mode === 'next' && before.status === 'asked' && TIME > before.untilMs)) throw deny();
+  } else if (coll === 'messages') {
+    if (before || after.fromId !== 'robot' || after.body !== '' || after.fromName !== '') throw deny();
+  } else if (coll === 'remindTo') {
+    if (!before) throw pre();
+  } else if (coll !== 'robotStatus') throw deny();
+}
+const match = (d, f) => {
+  const ff = f.fieldFilter, k = ff.field.fieldPath, want = R.fromValue(ff.value);
+  const v = k === '__name__' ? 'projects/demo/databases/(default)/documents/' + d : DB[d].data[k];
+  if (v === undefined) return false;
+  return ff.op === 'EQUAL' ? v === want : ff.op === 'GREATER_THAN_OR_EQUAL' ? v >= want : false;
+};
+const srv = http.createServer((req, res) => {
+  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+    const u = new URL(req.url, 'http://x'), send = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (u.pathname.startsWith('/sms/')) {   // BulkSMS
+      smsCalls.push({ auth: req.headers.authorization, body: JSON.parse(body) });
+      if (SMS_FAIL) return send(500, { title: 'oops' });
+      return send(201, JSON.parse(body).map(() => ({ status: { type: 'ACCEPTED' } })));
+    }
+    calls.push({ method: req.method, path: u.pathname, referer: req.headers.referer });
+    if (u.pathname.endsWith('/accounts:signInWithPassword')) {
+      const b = JSON.parse(body);
+      return b.email === 'robot@example.com' && b.password === 'secret' ? send(200, { idToken: 'TOKEN' }) : send(400, { error: { message: 'INVALID_PASSWORD' } });
+    }
+    if (req.headers.authorization !== 'Bearer TOKEN') return send(403, { error: { status: 'PERMISSION_DENIED' } });
+    if (u.pathname.endsWith(':runQuery')) {
+      const q = JSON.parse(body).structuredQuery, coll = q.from[0].collectionId, w = q.where, filters = w.compositeFilter ? w.compositeFilter.filters : [w];
+      queries.push({ coll, filters: filters.map(f => f.fieldFilter.field.fieldPath + ' ' + f.fieldFilter.op + ' ' + JSON.stringify(R.fromValue(f.fieldFilter.value))) });
+      if (coll === 'assignments' && !filters.some(f => f.fieldFilter.field.fieldPath === 'state')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
+      if (coll === 'serveSwaps' && !filters.some(f => f.fieldFilter.field.fieldPath === 'mode')) return send(403, [{ error: { status: 'PERMISSION_DENIED' } }]);
+      if (coll === 'assignments' && filters.length > 1 && !INDEX) return send(400, [{ error: { status: 'FAILED_PRECONDITION', message: 'The query requires an index. You can create it here: https://console.firebase.google.com/...' } }]);
+      const hits = Object.keys(DB).filter(k => k.startsWith(coll + '/') && k.split('/').length === 2 && filters.every(f => match(k, f)));
+      return send(200, hits.length ? hits.map(k => ({ document: docJSON(k) })) : [{ readTime: 'x' }]);
+    }
+    if (u.pathname.endsWith(':commit')) {
+      const writes = JSON.parse(body).writes, after = {}, plan = [];
+      try {
+        for (const w of writes) {
+          const p = decodeURIComponent((w.update ? w.update.name : w.delete).split('/documents/')[1]), cur = DB[p];
+          if (w.currentDocument && w.currentDocument.exists === false && cur) throw pre();
+          if (w.currentDocument && w.currentDocument.exists === true && !cur) throw pre();
+          if (w.currentDocument && w.currentDocument.updateTime && (!cur || cur.updateTime !== w.currentDocument.updateTime)) throw pre();
+          if (w.delete) { plan.push([p, null]); continue; }
+          const next = Object.assign({}, cur ? cur.data : {});
+          (w.updateMask ? w.updateMask.fieldPaths : Object.keys(w.update.fields)).forEach(k => { if (w.update.fields[k]) next[k] = R.fromValue(w.update.fields[k]); else delete next[k]; });
+          (w.updateTransforms || []).forEach(t => { if (t.setToServerValue === 'REQUEST_TIME') next[t.fieldPath] = TIME; });
+          after[p] = next; plan.push([p, next]);
+        }
+        plan.forEach(([p, next]) => checkWrite(p, DB[p] ? DB[p].data : null, next, after));
+      } catch (e) { return send(e.code, { error: { status: e.status, message: e.message } }); }
+      commits.push(plan.map(x => x[0]));
+      const results = plan.map(([p, next]) => { if (next) put(p, next); else delete DB[p]; return { updateTime: next ? DB[p].updateTime : 'gone' }; });
+      return send(200, { writeResults: results });
+    }
+    const m = u.pathname.match(/\/documents\/?(.*)$/), p = m ? decodeURIComponent(m[1]) : '';
+    if (req.method === 'GET' && p.split('/').length === 1) {
+      if (['people', 'blockouts', 'declineNotes', 'remindTo', 'serveSwaps', 'assignments', 'rosterConfig'].indexOf(p) >= 0) return send(403, { error: { status: 'PERMISSION_DENIED' } });   // never a list
+      return send(200, { documents: Object.keys(DB).filter(k => k.startsWith(p + '/')).map(docJSON) });
+    }
+    if (req.method === 'GET') {
+      if (/^(people|blockouts|declineNotes|contacts|directory)\//.test(p) || p === 'rosterConfig/leaders') return send(403, { error: { status: 'PERMISSION_DENIED' } });
+      if (p.startsWith('remindTo/')) {   // only after the pointer, within 10 minutes, and while it still matches People
+        const d = DB[p]; if (!d) return send(404, { error: { status: 'NOT_FOUND' } });
+        if (!d.data.forTurn || !(TIME < d.data.forAt + 10 * 6e4) || d.data.stale) return send(403, { error: { status: 'PERMISSION_DENIED' } });
+      }
+      if (p.startsWith('messages/') && DB[p] && DB[p].data.fromId !== 'robot') return send(403, { error: { status: 'PERMISSION_DENIED' } });
+      return DB[p] ? send(200, docJSON(p)) : send(404, { error: { status: 'NOT_FOUND' } });
+    }
+    send(404, {});
+  });
+});
+
+// ---- made-up church ----
+const turn = (pid, o) => Object.assign({ serviceId: 's14', positionId: 'pSound', teamId: 'tSound', personId: pid, status: 'accepted', state: 'published', periodId: '2027-03', askedAt: '2027-02-20 08:00' }, o);
+function reset(o) {
+  Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true;
+  put('settings/church', { churchName: 'St Example’s', rosterTeam: ['p09'], modules: { messages: true } });
+  put('rosterConfig/main', Object.assign({ remindOn: true, smsOn: true, smsLimit: 5 }, (o || {}).cfg));
+  put('services/s14', { date: '2027-03-14', time: '10:00', name: 'Morning' });
+  put('services/s28', { date: '2027-03-28', time: '10:00', name: 'Morning' });
+  put('services/sOld', { date: '2027-02-21', time: '10:00', name: 'Morning' });
+  put('teams/tSound', { name: 'Sound', leaderIds: ['p08'], rosteredBy: 'office' });
+  put('positions/pSound', { teamId: 'tSound', name: 'Sound desk' });
+  put('rosterPeriods/2027-03', { state: 'published', publishedAt: '2027-02-20 08:00' });
+  put('assignments/tnAnna', turn('p1'));
+  put('assignments/tnBen', turn('p2'));
+  put('assignments/tnCara', turn('p3'));
+  put('assignments/tnDan', turn('p4', { status: 'pending' }));   // hasn't said yes yet
+  put('assignments/tnEve', turn('p5'));
+  put('assignments/tnEve28', turn('p5', { serviceId: 's28' }));      // later: not due yet
+  put('assignments/tnGus', turn('p7'));
+  put('assignments/tnFay', turn('p6', { status: 'declined', declinedAt: '2027-03-01 08:00' }));
+  put('assignments/tnHal', turn('p13', { status: 'declined', declinedAt: '2027-03-01 08:00' }));
+  put('assignments/tnDraft', turn('p1', { state: 'draft', serviceId: 's28' }));
+  put('assignments/tnOld', turn('p1', { serviceId: 'sOld', periodId: '2027-02' }));
+  // "Ask the next free person": Fay can't come; Zed was asked and didn't answer in time. Hal's chain has asked three people already.
+  const cover = { cover: ['p10', 'p11', 'p12'], coverNames: ['Zed Example', 'Yan Example', 'Xia Example'], teamId: 'tSound' };
+  put('serveSwaps/tnFay', { mode: 'next', status: 'asked', fromId: 'p6', fromName: 'Fay Example', toId: 'p10', toName: 'Zed Example', toIds: [], nos: [], chain: ['p10', 'p11', 'p12'], asked: ['p10'],
+    before: [], untilMs: WED - HOUR, teamId: 'tSound', serviceId: 's14', positionId: 'pSound', turn: cover });
+  put('serveSwaps/tnHal', { mode: 'next', status: 'asked', fromId: 'p13', fromName: 'Hal Example', toId: 'p12', toName: 'Xia Example', toIds: [], nos: [], chain: ['p10', 'p11', 'p12'], asked: ['p10', 'p11', 'p12'],
+    before: [], untilMs: WED - HOUR, teamId: 'tSound', serviceId: 's14', positionId: 'pSound', turn: cover });
+  // Choices and copies of an address (what People says, as the person's own app wrote it)
+  put('remindPrefs/p2', { sms: true, smsHow: 'me' }); put('remindPrefs/p3', { sms: false }); put('remindPrefs/p4', { sms: true }); put('remindPrefs/p5', { sms: true, smsHow: 'leader' });
+  put('remindTo/p1', { email: 'anna@example.org', mobile: '', name: 'Anna', lang: 'af' });
+  put('remindTo/p2', { email: '', mobile: '082 111 0002', name: 'Ben', lang: 'en' });
+  put('remindTo/p3', { email: '', mobile: '082 111 0003', name: 'Cara', lang: 'en' });       // no agreement: never SMS
+  put('remindTo/p4', { email: 'dan@example.org', mobile: '082 111 0004', name: 'Dan', lang: 'en' });   // an email address: never SMS
+  put('remindTo/p5', { email: '', mobile: '082 111 0005', name: 'Eve', lang: 'zu' });
+  put('remindTo/p7', { email: 'gus@example.org', mobile: '', name: 'Gus', lang: 'en', stale: true });   // no longer matches People
+  put('remindTo/p11', { email: 'yan@example.org', mobile: '', name: 'Yan', lang: 'en' });
+  put('turnReminders/tnGone', { personId: 'p1', teamId: 'tSound', date: '2027-01-31', mail: ['first:p1'], sms: [], fail: [], v: 1 });   // 38 days ago
+  put('turnReminders/tnRecent', { personId: 'p1', teamId: 'tSound', date: '2027-03-07', mail: ['first:p1'], sms: [], fail: [], v: 1 });
+}
+
+const mailFile = path.join(os.tmpdir(), 'roster-mail-' + Date.now() + '.jsonl'), smsFile = path.join(os.tmpdir(), 'roster-sms-' + Date.now() + '.jsonl');
+const cfgPath = path.join(os.tmpdir(), 'roster-reminders-config.js');
+const lines = f => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); } catch (e) { return []; } };
+function run(now, extraEnv) {
+  TIME = now;
+  [mailFile, smsFile].forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
+  const port = srv.address().port;
+  return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'roster-reminders.js')], {
+    env: Object.assign({}, process.env, { ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_MAIL: mailFile, FAKE_SMS: smsFile, NOW: String(now),
+      GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '',
+      AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', SMS_URL: 'http://127.0.0.1:' + port + '/sms/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
+  }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile) })));
+}
+const doc = p => (DB[p] || {}).data;
+// Nothing in the public log that names a person or a turn: names (also those inside turns and chains), addresses, numbers, dates, ids
+const PRIVATE = /Anna|Ben|Cara|Dan|Eve|Gus|Fay|Hal|Zed|Yan|Xia|example\.org|082|\+27|2027-|tn[A-Z]|p1[0-3]\b|Sound desk|St Example/;
+
+srv.listen(0, '127.0.0.1', async () => {
+  fs.writeFileSync(cfgPath, "window.CHURCH_HUB_FIREBASE = { apiKey: 'test-key', authDomain: 'x', projectId: 'demo', appId: 'x' };\n");
+  try {
+    console.log('Not set up yet');
+    let r = await new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'roster-reminders.js')], { env: Object.assign({}, process.env, { ROBOT_EMAIL: '', ROBOT_PASSWORD: '' }) }, (err, stdout) => resolve({ err, stdout })));
+    ok(!r.err && /no Church & Trellis sign-in yet/.test(r.stdout), 'without the robot’s sign-in it says so and stops – nothing breaks');
+
+    console.log('A run on Wednesday at 10:30');
+    reset();
+    r = await run(WED);
+    if (process.env.SHOW_LOG) console.log(r.stdout);
+    ok(!r.err, 'the run succeeds');
+    const to = r.mails.map(m => m.to).sort(), smsTo = r.sms.map(m => m.to).sort();
+    ok(JSON.stringify(to) === '["anna@example.org","dan@example.org","yan@example.org"]', 'email: Anna and Dan (their first reminder) and Yan (asked to take a place) – not Gus, whose copy is out of date');
+    ok(JSON.stringify(smsTo) === '["+27821110002","+27821110005"]', 'SMS: only Ben and Eve, who have no email address and agreed');
+    ok(!smsTo.some(n => /0003|0004/.test(n)), 'never SMS to someone with an email address (Dan), nor to someone who didn’t agree (Cara)');
+    const anna = r.mails.find(m => m.to === 'anna@example.org'), yan = r.mails.find(m => m.to === 'yan@example.org');
+    ok(/^Herinnering: Dien – St Example’s$/.test(anna.subject) && /Liewe Anna/.test(anna.text) && /Sound desk, So 14 Mrt, 10:00/.test(anna.text) && anna.fromName === 'St Example’s', 'in her language (Afrikaans), with the role, the day and time, from the church');
+    ok(/Can you take a place serving on Sound desk, Sun 14 Mar, 10am\?/.test(yan.text) && !/Fay|Zed|Hal|Xia/.test(yan.text), '"Can you take a place?" – and nothing about who can’t come, or why');
+    ok(r.sms.every(m => m.body.length <= 160 && /^St Example's: /.test(m.body) && /Church & Trellis/.test(m.body)), 'each SMS: one message, from the church, pointing to Church & Trellis');
+    ok(r.sms.find(m => /0002$/.test(m.to)).body === "St Example's: You are serving on Sound desk, Sun 14 Mar, 10am. Please open Church & Trellis to answer or change." &&
+      /^St Example's: Ukhonza: Sound desk, Son 14 Mas, 10:00\./.test(r.sms.find(m => /0005$/.test(m.to)).body), 'in each person’s language (Ben English, Eve isiZulu)');
+    ok(JSON.stringify(doc('turnReminders/tnAnna').mail) === '["first:p1"]' && doc('turnReminders/tnAnna').v === 1 && doc('turnReminders/tnAnna').date === '2027-03-14' && doc('turnReminders/tnAnna').personId === 'p1',
+      'each reminder is noted on its turn before it is sent');
+    ok(JSON.stringify(doc('turnReminders/tnBen').sms) === '["first:p2"]' && JSON.stringify(doc('turnReminders/tnFay').mail) === '["ask:p11"]', 'SMS noted as SMS; the ask noted on the turn it is about');
+    // One SMS, one person, one write: two people by SMS are two writes, and the month's count rises by two
+    const smsWrites = commits.filter(c => c.indexOf('smsUse/2027-03') >= 0);
+    ok(smsWrites.length === 2 && smsWrites.every(c => c.filter(p => p.startsWith('turnReminders/')).length === 1) && doc('smsUse/2027-03').sent === 2,
+      'two people’s SMS: two writes, each claiming one person, and this month’s count is 2');
+    ok(!doc('turnReminders/tnCara') && !doc('turnReminders/tnGus'), 'no copy, or one out of date: nothing claimed, nothing sent');
+    // The chains
+    ok(doc('serveSwaps/tnFay').toId === 'p11' && JSON.stringify(doc('serveSwaps/tnFay').asked) === '["p10","p11"]' && doc('serveSwaps/tnFay').untilMs > WED, 'a chain nobody answered moves on to the next person');
+    const cover = doc('messages/chain_tnFay_2');
+    ok(cover && cover.roster === 'cover' && JSON.stringify(cover.to) === '["p11"]' && cover.body === '' && cover.title === '' && cover.fromId === 'robot' && /^[0-9T:.Z+-]+$/.test(cover.createdAt),
+      'and the person now asked gets the robot’s note in Messages (no words of its own)');
+    ok(doc('serveSwaps/tnHal').status === 'needed' && JSON.stringify(doc('messages/needed_tnHal').to.slice().sort()) === '["p08","p09"]', 'after three, it stops as needed: the team’s leaders and the roster team are told');
+    ok(!doc('turnReminders/tnGone') && doc('turnReminders/tnRecent'), 'notes of services more than 30 days ago are deleted, newer ones kept');
+    const st = doc('robotStatus/reminders');
+    ok(st && st.sentMail === 3 && st.sentSms === 2 && st.failed === 0 && st.noCopy === 1 && st.smsLeft === 3 && st.chainsMoved === 2, 'records the counts (and only counts) for Church health');
+    ok(!PRIVATE.test(r.stdout) && /3 by email, 2 by SMS/.test(r.stdout), 'the public log: counts only – no names, numbers, addresses, dates or turn ids');
+    ok(!PRIVATE.test(JSON.stringify(Object.assign({}, st, { lastRun: '' }))), 'and so is the status record (only the time of the run)');
+    const aq = queries.find(q => q.coll === 'assignments');
+    ok(aq && aq.filters.join() === 'state EQUAL "published",periodId GREATER_THAN_OR_EQUAL "2027-03"', 'asks only for published turns from this month on');
+    ok(queries.find(q => q.coll === 'services').filters.join() === 'date GREATER_THAN_OR_EQUAL "2027-03-10"' && queries.find(q => q.coll === 'away').filters.join() === 'to GREATER_THAN_OR_EQUAL "2027-03-10"',
+      'and only services and days away from today on');
+    ok(!calls.some(c => /\/documents\/(people|blockouts|declineNotes|contacts|directory)|rosterConfig\/leaders/.test(c.path)) && !calls.some(c => /\/documents\/remindTo$/.test(c.path)),
+      'never reads People, blockouts or reasons, and never lists the copies');
+    ok(calls.every(c => c.referer === 'https://app.churchandtrellis.com/'), 'says it comes from the church’s website');
+
+    console.log('Never twice');
+    r = await run(WED + HOUR);
+    ok(!r.mails.length && !r.sms.length && doc('smsUse/2027-03').sent === 2, 'the next run sends nothing again');
+    ok(doc('serveSwaps/tnFay').toId === 'p11', 'and doesn’t move a chain whose new time isn’t up');
+    r = await run(sast(2027, 3, 12, 10, 30));
+    ok(r.mails.length === 1 && r.mails[0].to === 'dan@example.org' && /You haven’t answered yet: you are on the roster for Sound desk, Sun 14 Mar, 10am\./.test(r.mails[0].text) && !r.sms.length,
+      'Friday: the last reminder, only to Dan, who hasn’t said yes');
+    ok(JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4","last:p4"]' && doc('turnReminders/tnDan').v === 2, 'noted after the first, with v one up');
+    reset(); REFUSE['turnReminders/tnAnna'] = true;
+    r = await run(WED);
+    ok(!r.mails.some(m => m.to === 'anna@example.org') && r.mails.length === 2, 'a claim the database refuses (another run got there first) is not sent');
+
+    console.log('Quiet hours, reminders off');
+    reset(); r = await run(sast(2027, 3, 10, 21, 0));
+    ok(!r.mails.length && !r.sms.length && /quiet hours/.test(r.stdout), 'nothing between 20:00 and 07:00');
+    ok(doc('serveSwaps/tnFay').toId === 'p11', 'but a chain whose time is up still moves on');
+    reset({ cfg: { remindOn: false } }); r = await run(WED);
+    ok(!r.mails.length && !r.sms.length && /reminders are off/.test(r.stdout) && doc('messages/needed_tnHal'), 'nothing while reminders are off – the chains still move on');
+
+    console.log('The monthly SMS limit');
+    reset({ cfg: { smsLimit: 1 } }); r = await run(WED);
+    ok(r.sms.length === 1 && doc('smsUse/2027-03').sent === 1 && /SMS limit is reached/.test(r.stdout) && r.mails.length === 3, 'at the limit SMS stops (email carries on)');
+    reset(); put('smsUse/2027-03', { sent: 5 }); r = await run(WED);
+    ok(!r.sms.length && doc('smsUse/2027-03').sent === 5, 'a month already at its limit sends no SMS');
+    reset({ cfg: { smsOn: false } }); r = await run(WED);
+    ok(!r.sms.length && r.mails.length === 3, 'no SMS while the church has SMS off');
+
+    console.log('Missing secrets');
+    reset(); r = await run(WED, { FAKE_MAIL: '', FAKE_SMS: '' });
+    ok(!r.err && !r.mails.length && !r.sms.length && /3 waiting for email to be set up/.test(r.stdout) && /2 waiting for SMS to be set up/.test(r.stdout), 'no Gmail and no BulkSMS: both skipped, the log counts what waited, the run succeeds');
+    ok(!doc('turnReminders/tnAnna') && !doc('turnReminders/tnBen') && !doc('smsUse/2027-03'), 'and nothing is claimed, so it goes once they are set up');
+    ok(doc('messages/chain_tnFay_2'), 'the chains still move on');
+    reset(); r = await run(WED, { FAKE_MAIL: '' });
+    ok(!r.err && !r.mails.length && r.sms.length === 2 && /3 waiting for email/.test(r.stdout), 'no Gmail: SMS still goes');
+
+    console.log('BulkSMS');
+    reset(); r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret', SMS_SENDER: 'StExample' });
+    ok(smsCalls.length === 1 && smsCalls[0].body.length === 2 && smsCalls[0].auth === 'Basic ' + Buffer.from('tok-id:tok-secret').toString('base64'), 'several SMS in one request, with the API token (HTTP Basic)');
+    ok(smsCalls[0].body.every(m => /^\+27\d{9}$/.test(m.to) && m.from === 'StExample'), 'numbers in +27 form, from the church’s sender name');
+    ok(!/tok-|StExample/.test(r.stdout), 'the token never shows in the log');
+    reset(); SMS_FAIL = true; r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(JSON.stringify(doc('turnReminders/tnBen').fail) === '["first:p2:sms"]' && doc('turnReminders/tnBen').v === 2 && doc('robotStatus/reminders').failed === 2 && !r.err,
+      'a send that failed is noted on the turn (kind:person:way) and counted; email still went');
+
+    console.log('Before the index is made');
+    reset(); INDEX = false; r = await run(WED);
+    ok(!r.err && r.mails.length === 3 && /index for published turns isn’t made yet/.test(r.stdout), 'it reads every published turn instead, and says so');
+  } finally {
+    [cfgPath, mailFile, smsFile].forEach(f => { try { fs.unlinkSync(f); } catch (e) {} });
+    srv.close();
+    console.log(fails ? '\n' + fails + ' FAILED' : '\nAll roster reminder robot tests passed');
+    process.exit(fails ? 1 : 0);
+  }
+});

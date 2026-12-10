@@ -235,7 +235,7 @@ calendar quarters) – but only the roster team could send one, to everyone on a
   `Hub.can('rosters.askAway', teamId)`.
 - **Reads**: none for the prompt; a leader's app asks for its teams' asks once per team (`plan()`, `awayAsks:<teamId>`). The office already had every ask.
 - **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
-  needs a sender, so it can come from the hourly robot (step 6) – until then the prompt is the Home card.
+  needs a sender; the hourly robot (step 6, 0.145.8) doesn't send it yet (it would need a rule like `robotNote`), so the prompt is the Home card.
 
 ## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026)
 Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.
@@ -297,9 +297,32 @@ pointer on `remindTo`, the chain moves of step 1, and two messages with no words
 `chain_<turn>_<n>`, n = how many have been asked) and `needed` to the team's leaders and the roster team (id `needed_<turn>`); it may `get` such an id before it
 exists. Never `people`, `directory`, `contacts`, `details`, `blockouts` (they hold reasons), `declineNotes`, `awayAsks`, `skills`, `teamPools` or anyone's messages.
 
-**Not in this step.** The robot (step 6: `robot/roster-reminders.js`, its workflow, the BulkSMS and Gmail senders, the words of the emails and SMS, the setup page);
-the screens (step 7: Me page choice, recording an agreement, Settings → Reminders, Church health lines; the words for messages `soon`, `answer`, `unanswered`, and
-the robot's `cover`/`needed` with no body). Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
+**The robot** (catch-up plan step 6, built 0.145.8: `robot/roster-reminders.js`, `.github/workflows/roster-reminders.yml`, hourly at 17 minutes past, one run at
+a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/roster-reminders.test.js` with stand-in servers and `FAKE_MAIL`/`FAKE_SMS`). Each run:
+1. reads `settings/church`, `rosterConfig/main`, `smsUse/<server's month>`, services from today on, teams, and the chains still asking (`serveSwaps` where
+   `mode == next` and `status == asked`);
+2. moves on each chain whose time is up (`RosterCore.chainNext`, with the update time it read, so an app that moved it first wins) and writes its note: `cover`
+   to the person now asked (`chain_<turn>_<n>`) or `needed` to the roster team and the team's leaders (`needed_<turn>`, `RosterCore.hearsDecline`) – only for
+   moves it made itself (the app sends its own); it `get`s the id first and counts a refused `get` – whether reminders are on or not (unless Messages is switched off);
+3. stops while `remindOn` is false or in quiet hours;
+4. reads published turns `where state == published and periodId >= this month` (composite index `assignments`: `state` ↑, `periodId` ↑ – the owner makes it,
+   `docs/ROSTER-REMINDERS.md` step 5; without it the robot reads every published turn and says so), positions, `rosterPeriods` from this month on, `away` with
+   `to >=` today, `remindPrefs` and `turnReminders`; `Remind.robotWork` plus `Remind.askWork` (with the chains just moved), one item per turn, grouped by person;
+5. for each person: the pointer on `remindTo` (a commit with `updateMask forTurn` and `REQUEST_TIME` for `forAt`; a reminder's turn first, then an ask's), then `get`
+   (missing or refused: counted, nothing sent), then `Remind.pickWay`; a way whose secrets are missing is counted as waiting and **not claimed**, so it goes once set up;
+6. claims every turn of the person in **one write**, each note `v + 1` with the item under `mail` or `sms`, and with SMS `smsUse.sent` + 1 (one SMS covers their
+   turns; two people by SMS are always two writes); a refusal means it isn't sent;
+7. sends: email one by one (Gmail, the person's language), SMS together in one BulkSMS request (Basic auth with the API token, `+27…`, plain letters, at most 160);
+   a failure adds `<kind>:<person>:<mail|sms>` to `fail` (v + 1);
+8. deletes notes whose service was more than 30 days ago, and writes counts only to `robotStatus/reminders` (`sentMail`, `sentSms`, `failed`, `noCopy`,
+   `smsLeft`, `smsOn`, `chainsMoved`, `mailWaiting`, `smsWaiting`, `reads`, `state`, `lastRun`). The log is counts only: never names, numbers, addresses, dates or ids.
+
+The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
+name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
+
+**Not built yet.** The screens (step 7: Me page choice, recording an agreement, Settings → Reminders, Church health lines; the words for messages `soon`, `answer`,
+`unanswered`, and the robot's `cover`/`needed` with no body); a message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`).
+Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
 
 ## Sources
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on

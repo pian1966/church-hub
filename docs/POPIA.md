@@ -762,6 +762,9 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
   messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
   take one first with another message.
+- **Who delivers it.** The church's own accounts: Google (the church's Gmail) receives the email address and the email, and BulkSMS receives the mobile
+  number and the SMS, only to deliver that one reminder (`robot/roster-reminders.js`, set up in `docs/ROSTER-REMINDERS.md`). BulkSMS is reached with an API
+  token the church can delete at any time, never the account's password.
 - **Cost and abuse.** SMS go only while an Administrator has switched them on, and never past the church's monthly limit (100 until changed): the database
   rules refuse to count past it, and every SMS must be counted in the same write that notes it.
 - **How long.** The notes of which reminders went are deleted 30 days after the service. Choices and the robot's copy are kept while the person serves, and

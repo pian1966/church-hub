@@ -1,0 +1,54 @@
+# Church & Trellis – roster reminders by email and SMS (robot/roster-reminders.js; set up: docs/ROSTER-REMINDERS.md).
+# Every hour it moves on "Ask the next free person" requests nobody answered in time, then – while the roster team has reminders
+# switched on, and outside quiet hours – emails (or, for someone with no email address who agreed, texts) the reminders that are due.
+# The reminders in Messages don't need this: each person's own app writes those.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   ROBOT_EMAIL, ROBOT_PASSWORD                  – the robot's own Church & Trellis sign-in (the same as the event and Elvanto robots')
+#   GMAIL_USER, GMAIL_APP_PASSWORD               – the church's Gmail address and an app password for it (never the real password)
+#   BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET       – a BulkSMS API token (never the BulkSMS account password)
+#   SMS_SENDER (optional)                        – the church's sender name on BulkSMS
+# Missing email or SMS secrets: that way is skipped and the log says so. This repository is public: the log shows counts only.
+name: Roster reminders
+
+on:
+  schedule:
+    - cron: '17 * * * *'        # every hour at 17 minutes past (minute 0 is GitHub's busiest)
+  workflow_dispatch:
+
+concurrency:
+  group: roster-reminders
+  cancel-in-progress: false     # two runs never overlap: a second one waits for the first
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Africa/Johannesburg       # the church's time zone
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the email sender
+        run: mkdir -p /tmp/mailer && npm install --prefix /tmp/mailer --no-audit --no-fund nodemailer@6.9.16
+
+      - name: Move on unanswered asks and send the reminders that are due
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          BULKSMS_TOKEN_ID: ${{ secrets.BULKSMS_TOKEN_ID }}
+          BULKSMS_TOKEN_SECRET: ${{ secrets.BULKSMS_TOKEN_SECRET }}
+          SMS_SENDER: ${{ secrets.SMS_SENDER }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          SMS_COUNTRY_CODE: ${{ vars.SMS_COUNTRY_CODE }}   # empty: South Africa (27)
+          NODE_PATH: /tmp/mailer/node_modules
+        run: node robot/roster-reminders.js

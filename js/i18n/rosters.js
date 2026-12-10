@@ -728,4 +728,11 @@ I18n.rows([
     ["Due on day {n} of the month before", "Verskuldig op dag {n} van die vorige maand", "Kumele kuphele ngosuku lwe-{n} lwenyanga edlule", "Kufuneka kugqitywe ngomhla we-{n} wenyanga edlulileyo"],
     ["Remind leaders {n} days before", "Herinner leiers {n} dae vooraf", "Khumbuza abaholi ngaphambi kwezinsuku ezingu-{n}", "Khumbuza abakhokheli kwiintsuku ezi-{n} ngaphambi"],
     ["Choose a number from 1 to 28.", "Kies ’n getal van 1 tot 28.", "Khetha inombolo kusuka ku-1 kuya ku-28.", "Khetha inani ukusuka kwi-1 ukuya kwi-28."],
+    // The reminder robot's emails and SMS (robot/roster-reminders.js; catch-up plan step 6). Never a reason, never anyone else.
+    ["You are serving on {role}, {when}.", "Jy dien as {role}, {when}.", "Ukhonza: {role}, {when}.", "Ukhonza: {role}, {when}."],
+    ["You haven’t answered yet: you are on the roster for {role}, {when}.", "Jy het nog nie geantwoord nie: jy is op die rooster vir {role}, {when}.", "Awukaphenduli: usohlwini lokukhonza ({role}), {when}.", "Akukaphenduli: ukuludwe lokukhonza ({role}), {when}."],
+    ["Can you take a place serving on {role}, {when}?", "Kan jy ’n plek inneem om te dien as {role}, {when}?", "Ungathatha indawo yokukhonza ({role}), {when}?", "Ungathatha indawo yokukhonza ({role}), {when}?"],
+    ["Please open Church & Trellis to answer or change.", "Maak asseblief Church & Trellis oop om te antwoord of te verander.", "Sicela uvule i-Church & Trellis ukuze uphendule noma ushintshe.", "Nceda uvule i-Church & Trellis ukuze uphendule okanye utshintshe."],
+    ["And {n} more.", "En nog {n}.", "Nokunye okungu-{n}.", "Nezinye ezi-{n}."],
+    ["You are getting this email because you serve at church. You can choose how you are reminded on your Me page in Church & Trellis.", "Jy kry hierdie e-pos omdat jy by die kerk dien. Jy kan op jou Ek-blad in Church & Trellis kies hoe jy herinner word.", "Uthola le imeyili ngoba ukhonza esontweni. Ungakhetha ukuthi ukhunjuzwa kanjani ekhasini lakho elithi Mina ku-Church & Trellis.", "Ufumana le imeyile kuba ukhonza ecaweni. Ungakhetha indlela okhunjuzwa ngayo kwiphepha lakho elithi Mna kwi-Church & Trellis."],
 ]);

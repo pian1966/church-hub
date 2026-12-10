@@ -114,8 +114,9 @@ service cloud.firestore {
       return d.get('roles', []).hasOnly(['admin', 'pastor', 'rosters', 'kids', 'member'])
         && d.get('also', []) is list && d.get('also', []).size() <= 3;
     }
-    // The Elvanto robot (GitHub Actions) signs in with its own account. Its access-list entry names its account ID (uid),
-    // so nobody else can use that email address. It can only read church settings and work on the Elvanto list.
+    // The church's robot (GitHub Actions: the Elvanto updates, event emails, roster reminders) signs in with its own account. Its
+    // access-list entry names its account ID (uid), so nobody else can use that email address. What it may read and write is said
+    // section by section below (search for robot()); for roster reminders, see "Roster reminders".
     function robot() {
       return request.auth != null && request.auth.token.email != null && exists(roleRef())
         && access().role == 'robot' && access().get('uid', '') == request.auth.uid;
@@ -711,9 +712,10 @@ service cloud.firestore {
     // email or SMS through the reminder robot (robot/roster-reminders.js, step 6), which never sees a list of addresses or numbers.
     // remindPrefs/{personId}: how they want to be reminded - email (on unless switched off), SMS (only for someone with no email address,
     //   and only with their agreement: when, who recorded it, how - on their Me page, told a team leader, told the office - and when they
-    //   withdrew it), and their dates away as dates only (away; never a reason).
+    //   withdrew it), and their dates away as dates only (away: 'yyyy-mm-dd~yyyy-mm-dd', checked here; never a reason).
     //   Read by the person, Administrators, Pastors, Roster coordinators, the robot, and the leaders of the team through which an agreement
-    //   was recorded. No address or number is kept here.
+    //   was recorded (they see the whole record: email on or off and the dates away too). No address or number is kept here. Deleted only by
+    //   an Administrator's deletion request, never by the person: it is the church's record of consent.
     // remindTo/{personId}: the robot's copy of the one address it may use - the email on People (unless switched off), or the mobile on
     //   People when there is no email and they agreed to SMS. Written by the person and by Administrators, Pastors and Roster coordinators
     //   (who see People already), only ever exactly what People says. Read by the person, and by the robot one at a time (never a list),
@@ -721,9 +723,11 @@ service cloud.firestore {
     //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
     //   their choices.
     // turnReminders/{turnId}: which reminders went by email or SMS, to whom ('first:p51'), written by the robot before it sends; the lists
-    //   only grow and v goes up by one each time, so the same reminder can't be claimed twice. Deleted 30 days after the service.
+    //   only grow, never share an entry, and v goes up by one each time, so the same reminder can't be claimed twice (nor once each way).
+    //   Deleted 30 days after the service.
     // smsUse/{yyyy-mm}: SMS sent this month (the server's month). Never past the church's monthly limit, only while SMS is on, and every SMS
-    //   noted on a turn is counted here in the same write.
+    //   noted on a turn is counted here in the same write. Each note is checked on its own, so one write claims SMS for one person only
+    //   (robot/roster-reminders.js; one SMS may cover that person's several turns).
     match /remindPrefs/{pid} {
       function office() { return isRole(['admin', 'pastor', 'rosters']); }
       function smsKeys() { return ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy']; }
@@ -731,7 +735,8 @@ service cloud.firestore {
         return d.keys().hasOnly(['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
           && d.get('email', true) is bool && d.get('sms', false) is bool && d.get('smsHow', '') in ['', 'me', 'leader', 'office']
           && d.get('smsBy', '') is string && d.get('smsTeam', '') is string && d.get('smsPos', '') is string && d.get('smsOffBy', '') is string
-          && d.get('away', []) is list && d.get('away', []).size() <= 40;
+          && d.get('away', []) is list && d.get('away', []).size() <= 40
+          && d.get('away', []).join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})?(,[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2})*$');
       }
       // Agreed now: the server's time, by this sign-in, and how. Only a leader names a team and role (smsTeam, smsPos).
       function smsOn(d, was, how) {
@@ -759,7 +764,8 @@ service cloud.firestore {
       }
       allow read: if mine(pid) || office() || robot() || (anyone() && resource.data.get('smsTeam', '') != '' && leadsTeam(resource.data.smsTeam));
       allow create, update: if okAt() && okChoice(request.resource.data, resource == null ? {} : resource.data);
-      allow delete: if mine(pid) || may('people');
+      // Not the person: it holds the church's record of their SMS agreement and its withdrawal. Only a deletion request removes it.
+      allow delete: if may('people');
     }
     match /remindTo/{pid} {
       function writer() { return mine(pid) || isRole(['admin', 'pastor', 'rosters']); }
@@ -771,21 +777,22 @@ service cloud.firestore {
           && (d.email == '' || (d.email == p.get('email', '') && c.get('email', true) != false))
           && (d.mobile == '' || (d.mobile == p.get('mobile', '') && p.get('email', '') == '' && c.get('sms', false) == true))
           && d.get('name', '') is string && (d.get('name', '') == '' || d.name == p.get('preferredName', '') || d.name == p.get('firstName', ''))
-          && d.get('lang', '') is string && d.get('lang', '').size() <= 10;
+          && d.get('lang', '') is string && d.get('lang', '').matches('^[A-Za-z-]{0,10}$');
       }
       // A replacement chain is asking this person to take the turn now
       function asksNow(tid) {
         let w = /databases/$(database)/documents/serveSwaps/$(tid);
         return exists(w) && get(w).data.get('mode', '') == 'next' && get(w).data.status == 'asked' && get(w).data.toId == pid;
       }
-      // The turn the robot is about to remind them of, as it is now: published, its day not past, and theirs and not declined - within
-      // 8 days, or still unanswered (for a nudge) - or a turn a chain is asking them to take now
+      // The turn the robot is about to remind them of, as it is now: published, its service not cancelled and its day not past, and
+      // theirs and not declined - within 8 days, or still unanswered (for a nudge) - or a turn a chain is asking them to take now
       function aboutTurn(tid) {
         let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
-        let day = get(/databases/$(database)/documents/services/$(t.serviceId)).data.date;
+        let sv = get(/databases/$(database)/documents/services/$(t.serviceId)).data;
+        let day = sv.date;
         let ms = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis();
         let now = request.time.toMillis();
-        return shownTurn(t) && ms + 86400000 > now
+        return shownTurn(t) && sv.get('cancelled', false) != true && ms + 86400000 > now
           && ((t.personId == pid && t.status != 'declined' && (ms <= now + 691200000 || t.status == 'pending')) || asksNow(tid));
       }
       allow get: if mine(pid);
@@ -802,6 +809,11 @@ service cloud.firestore {
     }
     match /turnReminders/{tid} {
       function okItems(l) { return l is list && l.size() <= 30 && l.toSet().size() == l.size(); }
+      // Entries are 'kind:personId' (fail adds ':mail' or ':sms'): letters, digits, ':', '_' and '-' only, so no words can travel
+      function plainItems(d) {
+        let j = d.get('mail', []).concat(d.get('sms', [])).concat(d.get('fail', [])).join(',');
+        return j.size() <= 2000 && j.matches('^[A-Za-z0-9:_,-]*$');
+      }
       function grows(k, d, was) { return okItems(d.get(k, [])) && d.get(k, []).hasAll(was.get(k, [])); }
       function noteMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
       // Every SMS noted here is counted in this month's smsUse in the same write (whose own rule keeps it within the limit)
@@ -814,6 +826,7 @@ service cloud.firestore {
         let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
         return d.keys().hasOnly(['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at'])
           && grows('mail', d, was) && grows('sms', d, was) && grows('fail', d, was) && d.get('v', 0) == was.get('v', 0) + 1
+          && !d.get('mail', []).hasAny(d.get('sms', [])) && plainItems(d)
           && shownTurn(t) && d.get('personId', '') == t.personId && d.get('teamId', '') == t.get('teamId', '')
           && d.get('date', '') == get(/databases/$(database)/documents/services/$(t.serviceId)).data.date && smsCounted(d, was);
       }
@@ -1129,12 +1142,17 @@ service cloud.firestore {
         let s = get(swapPath(tn[0])).data;
         return m.keys().hasOnly(['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
           && m.kind == 'roster' && m.fromId == 'robot' && m.get('fromName', '') == '' && m.get('title', '') == '' && m.get('audience', '') == '' && m.get('body', '') == ''
+          && m.get('createdAt', '').matches('^[0-9T:. Z+-]{0,40}$') && m.get('updatedAt', '').matches('^[0-9T:. Z+-]{0,40}$')
           && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && tn.size() == 1 && s.get('mode', '') == 'next' && m.to is list
           && ((m.get('roster', '') == 'cover' && s.status == 'asked' && m.to == [s.toId] && id == 'chain_' + tn[0] + '_' + string(s.get('asked', []).size()))
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      allow create: if anyone() && okAt() && okMessage(request.resource.data, id);
+      // The ids of the robot's notes (chain_, needed_) and of roster reminders (rr_, rl_) are kept for them: nobody may take one first
+      // with another message (selfNote ties a reminder to its own id). Checked here, not in okMessage, to stay inside the step limit.
+      allow create: if anyone() && okAt()
+        && (!id.matches('^(chain|needed|rr|rl)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered']))
+        && okMessage(request.resource.data, id);
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();

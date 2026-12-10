@@ -29,7 +29,8 @@
  * Ways: Messages always (each person's own app writes it into their own inbox – fixed ids, so never twice); email when they have an
  * address and haven't switched email off; SMS only for someone with no email address who agreed to SMS, while the church has SMS on
  * and is under its monthly limit. The robot sends email and SMS, notes them on the turn (turnReminders/{turnId}: lists mail, sms
- * and fail of 'kind:personId') before sending, and never writes a reminder in Messages.
+ * and fail of 'kind:personId') before sending, and never writes a reminder in Messages. One write claims SMS for one person only (one SMS
+ * may cover several of their turns): each note is checked against the month's count on its own.
  */
 var Remind = (function () {
   'use strict';
@@ -232,7 +233,7 @@ var Remind = (function () {
     var svcs = byId(d.services), months = byId(d.periods), prefs = d.prefs || {}, away = d.away || {}, notes = d.notes || {};
     return (d.turns || []).map(function (t) {
       if (!t || !anyWay(prefs[t.personId], d.cfg)) return null;
-      var pp = prefs[t.personId] || {}, ranges = (away[t.personId] || []).concat(pp.away || []);
+      var pp = prefs[t.personId] || {}, ranges = (away[t.personId] || []).concat(awayRanges(pp.away));
       var k = due(t, { svc: svcs[t.serviceId], period: months[t.periodId], away: ranges, cfg: d.cfg, offsetMin: d.offsetMin }, now, sentBy(notes[t.id], t.personId));
       return k ? { turnId: t.id, personId: t.personId, kind: k } : null;
     }).filter(Boolean);
@@ -277,8 +278,14 @@ var Remind = (function () {
     if (!was && !now) return true; if (!was || !now) return false;
     return ['email', 'mobile', 'name', 'lang'].every(function (k) { return (was[k] || '') === (now[k] || ''); });
   }
-  /** Their dates away from today on, as dates only (never a reason), joined where they touch: at most 40. */
-  function awayDates(ranges, today) {
+  /** Their dates away from today on, as dates only (never a reason), joined where they touch, at most 40, each as text
+   *  'yyyy-mm-dd~yyyy-mm-dd' – the form remindPrefs.away keeps (firestore.rules checks it is dates and nothing else). */
+  function awayDates(ranges, today) { return awayJoined(ranges, today).map(function (x) { return x.from + '~' + x.to; }); }
+  /** remindPrefs.away back to [{ from, to }] (anything that isn't a pair of dates is left out). */
+  function awayRanges(list) {
+    return (list || []).map(function (x) { var p = String(x || '').split('~'); return DATE.test(p[0] || '') && DATE.test(p[1] || '') ? { from: p[0], to: p[1] } : null; }).filter(Boolean);
+  }
+  function awayJoined(ranges, today) {
     var r = (ranges || []).filter(function (x) { return x && DATE.test(x.from || '') && (x.to || x.from) >= today; })
       .map(function (x) { return { from: x.from, to: DATE.test(x.to || '') ? x.to : x.from }; })
       .sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }), out = [];
@@ -299,7 +306,7 @@ var Remind = (function () {
     messageId: messageId, messaged: messaged, toWrite: toWrite, message: message,
     toldAbout: toldAbout, leaderNotices: leaderNotices, noticeId: noticeId, notice: notice,
     noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork, pickWay: pickWay, smsLeft: smsLeft,
-    copyFor: copyFor, sameCopy: sameCopy, awayDates: awayDates, sameAway: sameAway
+    copyFor: copyFor, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway
   };
 })();
 if (typeof module !== 'undefined') module.exports = Remind;

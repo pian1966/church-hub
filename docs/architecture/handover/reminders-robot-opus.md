@@ -47,7 +47,23 @@ date and team, only to that team's leaders or the roster team) with tests.
 10. Write `robotStatus/reminders` with counts only (sent by email, by SMS, failed, copies missing or out of date, SMS left this month) for the
     Church health line, and log the same counts. **Never print names, numbers, addresses or dates** – the log is public.
 
+## Rules that bite (Fable's read of step 5, 10 Dec 2026, and the follow-up 0.145.3)
+- **One write claims SMS for one person only.** Each note is checked against the month's count on its own, so two people's SMS in one commit would
+  be counted once. One SMS may cover one person's several turns (each of those notes adds its item; the count rises by one). Test it: a commit noting
+  SMS for two people is refused, or counted as two.
+- A reminder goes one way: an item may not be in both `mail` and `sms` of a note.
+- Note entries: letters, digits, `:`, `_`, `-` only, the three lists together at most 2,000 characters. `fail` items are `<kind>:<person>:<mail|sms>`.
+- The robot's messages: `createdAt` and `updatedAt`, if sent, only digits and `T : . Z + -` or a space (a date and time), at most 40 – or leave them out.
+- A turn on a **cancelled** service doesn't open an address.
+- `remindPrefs.away` holds text ranges `yyyy-mm-dd~yyyy-mm-dd`: read them with `Remind.awayRanges` (`Remind.robotWork` already does).
+- Ids starting `chain_`, `needed_`, `rr_` or `rl_` are kept: nobody else can save a message under one. If a `get` of the robot's own id is refused
+  anyway (a message saved before 0.145.3), count it and carry on – never stop the run.
+
 ## Watch for
 - The robot never reads `people`, `directory`, `contacts`, `blockouts` or `declineNotes`, and never lists `remindTo`: the rules refuse them.
 - `Remind.robotWork` already skips declined, draft, cancelled, past, away (from `away` plus `remindPrefs.away`) and anything already noted.
 - Firestore's free plan: about 50,000 reads a day. Read the lists once per run and only from today on where a query can say so; count the reads.
+  Published turns have no date of their own, so "all published turns" grows for ever and the robot runs hourly: ask for `state == 'published'`
+  **and** `periodId >=` this month (the rules allow the extra filter; it needs a composite index – add it to `firestore.indexes.json` if the
+  repository has one, or say in `docs/ROSTER-REMINDERS.md` which index to create).
+- Names sit inside turns and chains (`coverNames`, `fromName`, `toName`); the robot may read them but must never log them.

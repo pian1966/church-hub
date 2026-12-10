@@ -133,7 +133,7 @@ console.log('Email and SMS: the robot');
   ok(R.robotWork(data, sa('2027-01-06', '21:00')).length === 0, 'nothing in quiet hours');
   ok(R.robotWork(Object.assign({}, data, { cfg: { smsOn: true } }), now).length === 0, 'nothing while reminders are off');
   ok(R.robotWork(Object.assign({}, data, { away: { p1: [{ from: '2027-01-05', to: '2027-01-06' }] } }), now).every(x => x.personId !== 'p1'), 'away: it waits');
-  ok(R.robotWork(Object.assign({}, data, { prefs: { p1: { away: [{ from: '2027-01-10', to: '2027-01-10' }] } } }), now).every(x => x.personId !== 'p1'), 'the dates away kept with their choices count too');
+  ok(R.robotWork(Object.assign({}, data, { prefs: { p1: { away: ['2027-01-10~2027-01-10'] } } }), now).every(x => x.personId !== 'p1'), 'the dates away kept with their choices count too');
   ok(R.sentBy({ mail: ['first:p1', 'ask:p1'], sms: ['nudge:p1', 'first:p2'] }, 'p1').sort().join() === 'first,nudge', 'what was sent to whom, either way');
   // Which way, once the copy is open
   ok(R.pickWay({ email: 'a@x.org', mobile: '' }, {}, on, 0) === 'mail', 'an email address: email');
@@ -158,7 +158,8 @@ console.log('The robot’s copy of an address');
   ok(R.copyFor(Object.assign({}, person, { preferredName: 'Tee' }), {}, 'zu').name === 'Tee' && R.copyFor(person, {}, 'zu').lang === 'zu', 'the name they go by and their language');
   ok(R.sameCopy({ email: 'a', mobile: '', name: 'A', lang: '', forTurn: 'x' }, { email: 'a', mobile: '', name: 'A', lang: '' }) && !R.sameCopy(null, { email: 'a' }), 'a copy is only rewritten when it changed');
   const a = R.awayDates([{ personId: 'p1', from: '2027-01-05', to: '2027-01-07', reason: 'Away: wedding' }, { from: '2027-01-08' }, { from: '2026-12-01', to: '2026-12-02' }, { from: '2027-02-01', to: '2027-02-03' }], '2027-01-01');
-  ok(JSON.stringify(a) === JSON.stringify([{ from: '2027-01-05', to: '2027-01-08' }, { from: '2027-02-01', to: '2027-02-03' }]), 'dates away: dates only (never a reason), past ones dropped, touching ones joined');
+  ok(JSON.stringify(a) === JSON.stringify(['2027-01-05~2027-01-08', '2027-02-01~2027-02-03']), 'dates away: dates only (never a reason), past ones dropped, touching ones joined, kept as text the rules can check');
+  ok(JSON.stringify(R.awayRanges(a)) === JSON.stringify([{ from: '2027-01-05', to: '2027-01-08' }, { from: '2027-02-01', to: '2027-02-03' }]) && R.awayRanges(['nonsense', '2027-01-01']).length === 0, '…and read back as ranges');
   ok(R.awayDates(Array.from({ length: 50 }, (_, i) => ({ from: R.addDays('2027-01-01', i * 3) })), '2027-01-01').length === 40, 'at most 40');
 }
 

@@ -557,6 +557,7 @@ export default async function (x) {
     'roles/rbot@example.com': { role: 'robot', uid: 'uid-rbot@example.com' },
     'assignments/rr61': rt(), 'assignments/rr61far': rt({ serviceId: 'rfar' }), 'assignments/rr61no': rt({ status: 'declined', declinedAt: 'x' }),
     'assignments/rr61d': rt({ state: 'draft' }), 'assignments/rr61gone': rt({ serviceId: 'rgone' }), 'assignments/rrx': rt({ personId: 'p54' }),
+    'services/rcan': { date: soon, time: '18:00', name: 'Evening', cancelled: true }, 'assignments/rr61can': rt({ serviceId: 'rcan' }),
     'assignments/rr62': rt({ serviceId: 'rfar', personId: 'p62', status: 'pending' }),
     'assignments/rr63': rt({ personId: 'p54', status: 'declined', declinedAt: 'x' }),
     'serveSwaps/rr63': { mode: 'next', status: 'asked', fromId: 'p54', toId: 'p61', toName: 'Rem p61', toIds: [], nos: [], chain: ['p61', 'p53'], asked: ['p61'], before: [], untilMs: Date.now() + 36e5, teamId: 'rrem', serviceId: 'rsoon', positionId: 'rremp' },
@@ -591,6 +592,13 @@ export default async function (x) {
     await can(visitor.doc('remindPrefs/p53').set(agree('p53', 'me', { smsTeam: '', smsPos: '' }), { merge: true }));   // and agreed again themselves
     await cannot(lead2.doc('remindPrefs/p53').set({ sms: false, smsOffAt: x.at(), smsOffBy: 'p52' }, { merge: true }));   // no longer through the team
     await cannot(rem.doc('remindPrefs/p62').delete()); await can(sms.doc('remindPrefs/p62').get());
+    // The record of consent: the person can't delete it, only an Administrator's deletion request
+    await cannot(sms.doc('remindPrefs/p62').delete()); await cannot(rosters.doc('remindPrefs/p53').delete()); await can(admin.doc('remindPrefs/p53').delete());
+    // Dates away: dates only, as 'from~to'
+    await can(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01~2031-06-03', '2031-07-01~2031-07-01'] }, { merge: true }));
+    await cannot(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01~2031-06-03 family wedding'] }, { merge: true }));
+    await cannot(rem.doc('remindPrefs/p61').set({ away: [{ from: '2031-06-01', to: '2031-06-03' }] }, { merge: true })); await cannot(rem.doc('remindPrefs/p61').set({ away: ['2031-06-01'] }, { merge: true }));
+    await can(rem.doc('remindPrefs/p61').set({ away: [] }, { merge: true }));
   });
 
   await t('rosters: reminders – the robot’s copy of an address: only what People says, read by the person and by nobody else', async () => {
@@ -600,6 +608,7 @@ export default async function (x) {
     await cannot(rem.doc('remindTo/p61').set(copy({ name: 'Somebody' }))); await cannot(rem.doc('remindTo/p61').set(copy({ forTurn: 'rr61' })));
     await can(rem.doc('remindTo/p61').set(copy()));
     await can(rosters.doc('remindTo/p61').set(copy({ lang: '' }))); await can(admin.doc('remindTo/p61').set(copy()));
+    await cannot(rem.doc('remindTo/p61').set(copy({ lang: 'say hi!' }))); await can(rem.doc('remindTo/p61').set(copy({ lang: 'zu' })));   // a language code, never words
     await cannot(kids.doc('remindTo/p61').set(copy())); await cannot(lead2.doc('remindTo/p61').set(copy())); await cannot(mate.doc('remindTo/p61').set(copy()));
     await cannot(sms.doc('remindTo/p62').set({ email: '', mobile: '0820000001', name: 'Smiso' }));     // not their number
     await can(sms.doc('remindTo/p62').set({ email: '', mobile: '0820000002', name: 'Smiso' }));       // no email, agreed to SMS: their number
@@ -614,7 +623,7 @@ export default async function (x) {
 
   await t('rosters: reminders – the robot opens one address, only for a turn of theirs that is coming up, and only while it is still right', async () => {
     const point = (pid, tid) => bot.doc('remindTo/' + pid).set({ forTurn: tid, forAt: x.at() }, { merge: true });
-    for (const tid of ['rr61far', 'rr61no', 'rr61d', 'rr61gone', 'rrx', 'nothing']) await cannot(point('p61', tid));   // too far ahead and answered, declined, a draft, past, someone else's
+    for (const tid of ['rr61far', 'rr61no', 'rr61d', 'rr61gone', 'rr61can', 'rrx', 'nothing']) await cannot(point('p61', tid));   // too far ahead and answered, declined, a draft, past, cancelled, someone else's
     await cannot(bot.doc('remindTo/p61').set({ forTurn: 'rr61', forAt: x.at(), email: 'x@example.org' }, { merge: true }));            // the pointer only
     await cannot(bot.doc('remindTo/p61').get());
     await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());
@@ -644,6 +653,8 @@ export default async function (x) {
     await can(bot.doc('turnReminders/rr61').set(note()));
     await cannot(bot.doc('turnReminders/rr61').set(note()));                                                  // the same claim again (a second run): refused
     await cannot(bot.doc('turnReminders/rr61').set(note({ mail: [], v: 2 })));                                // nothing is taken off
+    await cannot(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61', 'last:p61 (they said they would be late)'], v: 2 })));   // no words
+    await cannot(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61'], fail: ['x'.repeat(2001)], v: 2 })));
     await can(bot.doc('turnReminders/rr61').set(note({ mail: ['first:p61', 'last:p61'], v: 2 })));
     // Who reads it: the person, the team's leaders, the roster team, the robot
     await can(rem.doc('turnReminders/rr61').get()); await can(lead2.doc('turnReminders/rr61').get()); await can(rosters.doc('turnReminders/rr61').get()); await can(bot.collection('turnReminders').get());
@@ -656,6 +667,8 @@ export default async function (x) {
     await can(admin.doc('rosterConfig/main').set({ smsOn: true }, { merge: true }));
     await can(smsNote(1, ['nudge:p62'], 1)); await cannot(smsNote(3, ['nudge:p62', 'first:p62'], 2));          // counted wrongly
     await can(smsNote(2, ['nudge:p62', 'first:p62'], 2)); await cannot(smsNote(3, ['nudge:p62', 'first:p62', 'last:p62'], 3));   // the limit
+    await cannot(bot.doc('turnReminders/rr62').set(note({ personId: 'p62', date: far, mail: ['first:p62'], sms: ['nudge:p62', 'first:p62'], v: 3 })));   // one reminder, one way
+    await can(bot.doc('turnReminders/rr62').set(note({ personId: 'p62', date: far, mail: ['last:p62'], sms: ['nudge:p62', 'first:p62'], v: 3 })));
     await cannot(bot.doc('smsUse/2020-01').set({ sent: 1 })); await cannot(bot.doc('smsUse/' + month).set({ sent: 1 }));   // only this month, and only up
     await can(rosters.doc('smsUse/' + month).get()); await can(admin.doc('smsUse/' + month).get()); await cannot(mate.doc('smsUse/' + month).get()); await cannot(rosters.doc('smsUse/' + month).set({ sent: 0 }));
     await can(admin.doc('rosterConfig/main').set({ smsOn: false }, { merge: true }));
@@ -673,6 +686,11 @@ export default async function (x) {
     await cannot(lead2.doc('messages/rl_' + soon + '_p61').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'] })));
     // The robot: "Can you take their place?" to the person a chain asks now; "a place is needed" to the team's leaders and the roster team
     // No fromName: the robot's notes carry no sender name (tests/rules.test.mjs fills in a person's name on any message that has one)
+    // Nobody takes an id kept for the robot's notes or for someone's reminder first (the roster team may send this note under any other id)
+    const nudge = (o) => Object.assign({ kind: 'roster', roster: 'remind', turns: ['rr62'], fromId: 'p05', fromName: 'A p05', to: ['p62'], title: '', audience: '', body: 'Please answer', deliveredBy: [], readBy: [] }, o);
+    for (const id of ['needed_rr64', 'chain_rr63_2', 'rr_first_rr62_p62', 'rl_' + soon + '_p62']) await cannot(rosters.doc('messages/' + id).set(nudge()));
+    await cannot(rem.doc('messages/needed_rr65').set(m({ roster: 'soon' })));   // a reminder only under its own kind of id
+    await can(rosters.doc('messages/x_remind_rr62').set(nudge()));
     const r = (o) => Object.assign({ kind: 'roster', roster: 'cover', turns: ['rr63'], fromId: 'robot', to: ['p61'], title: '', audience: '', body: '', deliveredBy: [], readBy: [] }, o);
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ body: 'They can’t come because…' })));            // no words of its own
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
@@ -682,7 +700,8 @@ export default async function (x) {
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
     await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own
     await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p51'] })));
-    await can(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'] })));
+    await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: 'They can’t come because…' })));   // dates only
+    await can(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: '2026-12-10 06:00', updatedAt: '2026-12-10T06:00:00.000Z' })));
     await cannot(bot.doc('messages/needed_rr63').set(r({ roster: 'needed', to: ['p05'] })));                 // that chain is still asking
   });
 

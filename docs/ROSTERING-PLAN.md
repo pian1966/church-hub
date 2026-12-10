@@ -263,10 +263,13 @@ refuse anyone else). `firestore.rules` okRosterMain checks every shape.
 - **The leader is told** the same way: once a turn's last reminder (or its first, when it has none) has gone and it is still unanswered, the app of each of its team's
   leaders (when they roster it) or of each person on the roster team (`settings.rosterTeam`, for the teams the office rosters) writes one message to themselves for
   that week (`roster` `unanswered`, the turns, id `rl_<week's Wednesday>_<person>`). Needs no robot and no reads.
+- **Kept ids.** Nobody may save another message under an id starting `chain_`, `needed_`, `rr_` or `rl_` (`firestore.rules`, on the allow line of
+  messages), so nobody can take the robot's note or someone's reminder first.
 - **Email and SMS are the robot's** (step 6), never the app's – so the app and the robot can never both send the same one: the app only ever writes Messages, the robot
   never writes a reminder in Messages. The robot notes each one on the turn **before** sending: `turnReminders/{turn}` lists `mail` and `sms` of `kind:person`
-  (`first:p51`, `ask:p54` for "can you take their place?") and `fail`; the lists only grow, have no repeats, and `v` must go up by exactly one each write, so a
-  second run that read the note before the first wrote it is refused (it skips). An SMS noted there must be counted in `smsUse/{yyyy-mm}` (the server's month) in
+  (`first:p51`, `ask:p54` for "can you take their place?") and `fail`; the lists only grow, have no repeats, never share an entry (one reminder, one way),
+  hold only letters, digits, `:`, `_` and `-`, and `v` must go up by exactly one each write, so a second run that read the note before the first wrote it is
+  refused (it skips). One write claims SMS for one person only. An SMS noted there must be counted in `smsUse/{yyyy-mm}` (the server's month) in
   the same write, and that count's own rule never lets it pass `smsLimit` or go up while `smsOn` is false. `Remind.robotWork`, `askWork`, `pickWay`, `smsLeft`
   are its decisions; `Remind.sentBy` reads a note.
 
@@ -274,15 +277,17 @@ refuse anyone else). `firestore.rules` okRosterMain checks every shape.
 (`me`, `leader`, `office`), `smsTeam`/`smsPos` (a leader's: the team and the person's role in it), `smsOffAt`/`smsOffBy` (withdrawn; the agreement stays),
 `away` (their blockouts from today on, as dates only – kept by `Store` whenever a blockout is saved or deleted). Written by the person, by Administrators, Pastors
 and Roster coordinators, and – the SMS agreement only, for someone who has that role on their team – by a team leader (`Hub.can('rosters.recordSms', teamId)`;
-rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through. Loaded: one record for most people, all of them
-for Administrators, Pastors and Roster coordinators (`plan()`).
+rules `leaderFor`). Read by the same, the robot, and the leaders of the team an agreement was recorded through (the whole record: email on or off and dates
+away too). `away` is kept as text `yyyy-mm-dd~yyyy-mm-dd` (`Remind.awayDates`; `Remind.awayRanges` reads it back), which the rules check. Deleted only by an
+Administrator's deletion request, never by the person (it is the record of consent). Loaded: one record for most people, all of them for Administrators,
+Pastors and Roster coordinators (`plan()`).
 
 **The robot's copy of an address** (`remindTo/{person}`: `email`, `mobile`, `name`, `lang`, and the robot's pointer `forTurn`, `forAt`; `Remind.copyFor`,
 `Store.syncRemindCopy`): exactly what People says – the email unless switched off; the mobile only with no email and an agreement. Written (merged, keeping the
 pointer) by the person's own app and by the roster team's app for everyone serving in the next 8 weeks or asked to cover, whenever it differs from what that
 device last wrote (a fingerprint on the device, never the address; wiped at sign-out); and after a change to someone's email, mobile or name. **Nobody reads it
 but the person and the robot.** The robot may: write `forTurn` (a turn id) and `forAt` (server time) and nothing else, for a turn of theirs that is published,
-not past and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
+not past, not cancelled and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
 it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
 
 **What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig`, published

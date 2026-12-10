@@ -96,6 +96,8 @@
     if (!s || !onlyKeys(m, ['kind', 'roster', 'turns', 'fromId', 'fromName', 'to', 'title', 'audience', 'body', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])) return false;
     if (m.kind !== 'roster' || m.fromId !== 'robot' || (m.fromName || '') !== '' || (m.title || '') !== '' || (m.audience || '') !== '' || (m.body || '') !== ''
       || !sameList(m.deliveredBy, []) || !sameList(m.readBy, []) || tn.length !== 1 || s.mode !== 'next' || !Array.isArray(m.to)) return false;
+    var when = function (x) { return /^[0-9T:. Z+-]{0,40}$/.test(x === undefined ? '' : String(x)) && (x === undefined || typeof x === 'string'); };
+    if (!when(m.createdAt) || !when(m.updatedAt)) return false;   // dates only, no words
     if (m.roster === 'cover') return s.status === 'asked' && sameList(m.to, [s.toId]) && id === 'chain_' + tn[0] + '_' + (s.asked || []).length;
     hear = hearsTurn(tn[0]);
     return m.roster === 'needed' && s.status === 'needed' && m.to.length > 0 && m.to.every(function (x) { return hear.indexOf(x) >= 0; }) && id === 'needed_' + tn[0];
@@ -107,7 +109,8 @@
     var str = function (x) { return x === undefined || typeof x === 'string'; };
     return onlyKeys(d, ['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
       && (d.email === undefined || typeof d.email === 'boolean') && (d.sms === undefined || typeof d.sms === 'boolean') && ['', 'me', 'leader', 'office'].indexOf(d.smsHow || '') >= 0
-      && str(d.smsBy) && str(d.smsTeam) && str(d.smsPos) && str(d.smsOffBy) && Array.isArray(d.away || []) && (d.away || []).length <= 40;
+      && str(d.smsBy) && str(d.smsTeam) && str(d.smsPos) && str(d.smsOffBy) && Array.isArray(d.away || []) && (d.away || []).length <= 40
+      && (d.away || []).every(function (x) { return typeof x === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}~[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x); });   // dates only
   }
   function smsOnNow(c, d, was, how) {
     return d.sms === true && was.sms !== true && isTs(d.smsAt) && isMe(c, d.smsBy || '') && d.smsHow === how && (how === 'leader' || (!(d.smsTeam || '') && !(d.smsPos || '')))
@@ -134,13 +137,13 @@
       && (d.email === '' || (d.email === (p.email || '') && k.email !== false))
       && (d.mobile === '' || (d.mobile === (p.mobile || '') && !(p.email || '') && k.sms === true))
       && (d.name === undefined || (typeof d.name === 'string' && (d.name === '' || d.name === (p.preferredName || '') || d.name === (p.firstName || ''))))
-      && (d.lang === undefined || (typeof d.lang === 'string' && d.lang.length <= 10));
+      && (d.lang === undefined || (typeof d.lang === 'string' && /^[A-Za-z-]{0,10}$/.test(d.lang)));
   }
   function aboutTurn(pid, tid) {
     var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId], w = docs['serveSwaps/' + tid];
     if (!t || !sv) return false;
     var ms = dayMs(sv.date), now = nowMs();
-    return shownTurn(t) && ms + 864e5 > now && ((t.personId === pid && t.status !== 'declined' && (ms <= now + 691200000 || t.status === 'pending'))
+    return shownTurn(t) && !sv.cancelled && ms + 864e5 > now && ((t.personId === pid && t.status !== 'declined' && (ms <= now + 691200000 || t.status === 'pending'))
       || (!!w && w.mode === 'next' && w.status === 'asked' && w.toId === pid));
   }
   function thisMonth() { return new Date(nowMs()).toISOString().slice(0, 7); }
@@ -148,6 +151,9 @@
     var t = docs['assignments/' + tid], sv = t && docs['services/' + t.serviceId];
     var grows = function (k) { var l = d[k] || [], o = was[k] || []; return Array.isArray(l) && l.length <= 30 && l.every(function (x, i) { return l.indexOf(x) === i; }) && o.every(function (x) { return l.indexOf(x) >= 0; }); };
     if (!t || !sv || !onlyKeys(d, ['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at']) || !grows('mail') || !grows('sms') || !grows('fail')) return false;
+    var all = (d.mail || []).concat(d.sms || []).concat(d.fail || []);
+    if ((d.mail || []).some(function (x) { return (d.sms || []).indexOf(x) >= 0; })) return false;   // one reminder, one way
+    if (!all.every(function (x) { return typeof x === 'string'; }) || all.join(',').length > 2000 || !/^[A-Za-z0-9:_,-]*$/.test(all.join(','))) return false;   // no words
     var k = (d.sms || []).length - (was.sms || []).length, u = 'smsUse/' + thisMonth();
     return (d.v || 0) === (was.v || 0) + 1 && shownTurn(t) && (d.personId || '') === t.personId && (d.teamId || '') === (t.teamId || '') && (d.date || '') === sv.date
       && (k === 0 || (!!after[u] && (after[u].sent || 0) === ((docs[u] || {}).sent || 0) + k));
@@ -930,6 +936,7 @@
       write: function (c, op, id, b, a, after) {
         var mgr = is(c, ['admin', 'pastor']);
         if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
+        if (op === 'create' && /^(chain|needed|rr|rl)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot and for reminders
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
@@ -991,7 +998,7 @@
       } },
     // Roster reminders (firestore.rules "Roster reminders"; js/remind.js; docs/POPIA.md "Roster reminders")
     remindPrefs: { read: function (c, pid, d) { return mine(c, pid) || remindOffice(c) || c.robot || (is(c, ANY) && !!d && !!d.smsTeam && !!docs['teams/' + d.smsTeam] && leadsTeam(c, d.smsTeam)); },
-      write: function (c, op, pid, b, a) { return op === 'delete' ? mine(c, pid) || may(c, 'people') : okChoice(c, pid, a, b || {}); } },
+      write: function (c, op, pid, b, a) { return op === 'delete' ? may(c, 'people') : okChoice(c, pid, a, b || {}); } },   // the record of consent: only a deletion request removes it
     remindTo: { read: function (c, pid, d) {
         if (mine(c, pid)) return true;
         var k = docs['remindPrefs/' + pid];

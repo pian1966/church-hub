@@ -701,7 +701,7 @@ module.exports = async function (ctx) {
   check(docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'me' && docs['remindPrefs/p14'].smsBy === 'p14' && !!docs['remindPrefs/p14'].smsAt && !docs['remindTo/p14'],
     'agreed to SMS on their own page, kept with the date – but with an email address on People, the robot still gets no number');
   await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2031-06-01', to: '2031-06-03', reason: 'Away: a wedding' })); await s.settle(); docs = await s.docsNow();
-  check(JSON.stringify(docs['remindPrefs/p14'].away) === JSON.stringify([{ from: '2031-06-01', to: '2031-06-03' }]), 'their days away are kept with their choices as dates only – never the reason');
+  check(JSON.stringify(docs['remindPrefs/p14'].away) === JSON.stringify(['2031-06-01~2031-06-03']), 'their days away are kept with their choices as dates only – never the reason');
   await finish(s);
   s = await session('linda.pillay@example.com', remindSeed(true));
   await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();

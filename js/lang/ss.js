@@ -1109,7 +1109,7 @@ I18n.add('ss', {
     "Fill the gaps for me": "Ngigcwalisela tikhala",
     "{n} suggestion": "Siphakamiso se-{n}",
     "{n} suggestions": "Tiphakamiso te-{n}",
-    "shown with a dashed border. Families and friends are kept together, people who are away are skipped, and scheduling is shared fairly.": "tikhonjiswa ngemngcele wemachashati. Imindeni nebangani bagcinwa ndzawonye, labangekho bayeciwa, futsi emathuba ahlukaniswa ngekulingana.",
+    "shown with a dashed border. Families and friends are kept together, people who are away are skipped, and scheduling is shared fairly.": "tikhonjiswa ngemngcele wemachashati. Imindeni nebangani bagcinwa ndzawonye, labangekho bayeciwa, futsi kuhlela kuhlukaniswa ngekulingana.",
     "Hover or tap a suggestion to see why.": "Khomba nobe utsintse siphakamiso kute ubone kutsi kungani.",
     "{n} slot still can’t be filled": "Sikhala se-{n} asikakhoni kugcwaliswa",
     "{n} slots still can’t be filled": "Tikhala te-{n} atikakhoni kugcwaliswa",

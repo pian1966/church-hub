@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.145';
   var NEWS = [
+    { date: '2026-12-10', who: ['everyone'], text: TX('Help answers now have Show me, which opens the screen and points to each button in turn, and a small Do this now link; screen names inside an answer can be tapped too.') },
     { date: '2026-12-10', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Petty cash now calls a cash tin a wallet, and an Administrator can choose your church’s own word for it under Settings → Terminology (Church Words).') },
     { date: '2026-12-10', who: ['admin', 'pastor'], app: 'home', text: TX('Birthdays and anniversaries this week: you can now write to someone ahead of their day, not only on it.') },
     { date: '2026-12-09', who: ['librarian'], app: 'library', btn: ['Library'], text: TX('A giver’s name in the From box is now shown to everyone who opens the item. Please look through the names already there, and empty the box if the giver would rather not be named.') },

@@ -923,15 +923,16 @@ service cloud.firestore {
         let g = careOf(gid);
         return g.get('type', '') == 'life' && pid in g.get('leaderIds', []) && meIn(g.get('memberIds', []));
       }
-      // What attendees may do is read once per check (Firestore allows only so many steps). got: a reply to a message that came to
-      // this sign-in from the person it goes to. mine: this sign-in's ids ('' taken out), as okMessage has them.
+      // got: a reply to a message that came to this sign-in from the person it goes to. mine: this sign-in's ids ('' taken out), as
+      // okMessage has them. Attendees write and reply only as far as Settings > Attendees allows (on); everyone else may always do
+      // both - so when the settings alone allow it, whether this sign-in is an attendee doesn't matter, and attendee() (four people
+      // looked up on a shared sign-in) is worked out only when they don't. The same answers as asking attendee() first, in fewer steps.
       function directOk(m, to0, rt, got, mine) {
-        let att = attendee();
-        let on = att ? churchSettings().get('attendeeCan', ['names', 'write']) : ['write', 'reply'];
+        let on = churchSettings().get('attendeeCan', ['names', 'write']);
         let gid = m.get('groupId', '');
         return !(to0 in mine) && (rt != ''
-          ? got && ('reply' in on || ('write' in on && minister(to0)))
-          : 'write' in on && (gid == '' ? minister(to0) : lifeLeader(gid, to0)));
+          ? got && ('reply' in on || ('write' in on && minister(to0)) || !attendee())
+          : (gid == '' ? minister(to0) : lifeLeader(gid, to0)) && ('write' in on || !attendee()));
       }
       // A reply checks the answered message once, with the ids okMessage already has (not meIn, which reads the sign-in again and
       // again: an ordinary reply from the fourth person on a shared sign-in went over Firestore's 1000 steps, also on main).

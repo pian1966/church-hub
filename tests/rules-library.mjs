@@ -553,6 +553,11 @@ export default async function (x) {
     await seed({ 'settings/church': Object.assign({}, libChurch, { attendeeCan: ['names', 'write', 'reply'] }) });
     await can(re('p70', 'om2', 'or3'));                                                                              // with "reply" ticked
     await can(re('p78', 'om1', 'or4'));
+    // The most look-ups left: four on one sign-in, only the fourth a Church Partner (so not an attendee sign-in), answering a
+    // non-minister with "reply" not ticked – whether they are attendees must be worked out, all four people looked up
+    await seed({ 'settings/church': noAtt, 'roles/four8@example.com': { role: 'member', personId: 'p80', also: ['p81', 'p82', 'p70'] }, 'messages/om3': msg('p74', ['p70']) });
+    await can(user('four8@example.com').doc('messages/or5').set({ kind: 'direct', groupId: '', audience: NAMES.p74, title: 'Re: Sunday', body: 'Thank you', fromId: 'p70', fromName: NAMES.p70,
+      to: ['p74'], replyTo: 'om3', deliveredBy: ['p70'], readBy: ['p70'], createdAt: '2026-12-10T08:00:00.000Z', updatedAt: '2026-12-10T08:00:00.000Z' }));
     await seed({ 'settings/church': church, 'people/p78': person('p78', 'Staff') });
   });
 

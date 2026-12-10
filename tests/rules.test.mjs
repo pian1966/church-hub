@@ -27,7 +27,7 @@ const RAW = { set: DR.set, update: DR.update, delete: DR.delete, bset: WB.set, b
 // A message carries its sender's own name (firestore.rules senderNamed), as the app writes it: the wrappers fill it in from
 // the made-up people below. A test that means to send under another name writes it as { fromName: KEEP('Linda') }.
 const NAMES = { p12: 'Child One', p16: 'Hope Visitor', p30: 'Ben Made-up', p31: 'Ann Made-up', p40: 'Test Person',
-  p70: 'Ann Reader', p71: 'Ben Other', p72: 'Kid Child', p74: 'Sam Visitor', p78: 'Pat Pastor', p79: 'Pip Pastor', p77: 'Lyn Librarian', p80: 'Ada Four', p83: 'Di Four', p84: 'Zoe Second', p85: 'Kay Kidsmin', p86: 'Sue Secretary', p87: 'May Family', p88: 'Tom Teen' };   // the Library's checks (tests/rules-library.mjs)
+  p70: 'Ann Reader', p71: 'Ben Other', p72: 'Kid Child', p74: 'Sam Visitor', p78: 'Pat Pastor', p79: 'Pip Pastor', p77: 'Lyn Librarian', p80: 'Ada Four', p83: 'Di Four', p84: 'Zoe Second', p85: 'Kay Kidsmin', p86: 'Sue Secretary', p87: 'May Family', p88: 'Tom Teen', p89: 'Ivy Teen' };   // the Library's checks (tests/rules-library.mjs)
 const KEEP = name => '\u0000' + name;
 const named = (ref, data) => {
   if (!/^messages\//.test(ref.path) || !data || typeof data !== 'object' || typeof data.fromName !== 'string') return data;

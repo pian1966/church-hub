@@ -998,16 +998,17 @@ service cloud.firestore {
           : m.to.size() == 1 && s.personId == m.to[0] && (rosterer() || leadsTeam(tid));
       }
       // "Let the people serving know" (cancelled, back) from the others who set service dates - a Pastor or the church secretary, as
-      // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now
+      // services setsDates: one person, about their own published turn (not if they said no), and only what is true of the service now.
+      // Only reached from "allow create: if anyone() && ...", so neither asks again whether they are signed in (fewer steps).
       function secretary() {
         let ex = churchSettings().get('rosterExtra', []);
-        return anyone() && ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
+        return ((me() in ex && partnerPerson(me())) || (also().size() > 0 && also()[0] in ex && partnerPerson(also()[0]))
           || (also().size() > 1 && also()[1] in ex && partnerPerson(also()[1])) || (also().size() > 2 && also()[2] in ex && partnerPerson(also()[2])));
       }
       function dayNote(k, t, to0) {
         return t.personId == to0 && shownTurn(t) && t.status != 'declined'
           && (get(/databases/$(database)/documents/services/$(t.serviceId)).data.get('cancelled', false) == true) == (k == 'cancelled')
-          && (isRole(['pastor']) || secretary());
+          && (myRoles().hasAny(['pastor']) || secretary());
       }
       // "Are you away soon?" (awayask) from a team's leader: about their own team's ask (turns = [its id]), to people it asked
       function awayNote(m, tn) {
@@ -1044,7 +1045,8 @@ service cloud.firestore {
           || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
       }
       // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request). A roster message is near
-      // Firestore's 1000 steps for some sign-ins (a cancelled service: two steps more and a Pastor runs out): a new kind goes last.
+      // Firestore's 1000 steps for some sign-ins (a cancelled service told by the church secretary; the kept-id check on the allow line took
+      // the last few steps until dayNote stopped asking twice whether they are signed in): a new kind goes last.
       // A message about a notice or listing is checked on its own as well (aboutItem): fewer steps.
       // This week's links for a Midweek Group (about study): from its leaders or co-leaders (or Administrators and Pastors), to its members
       function studyNote(m) {

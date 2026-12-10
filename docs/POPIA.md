@@ -313,6 +313,21 @@ nobody connects a Google account, and what is in the meeting or the document sta
   `settings.librarianIds` already holds for everyone signed in. Read by the librarians it went to, the sender, Administrators
   and Pastors; a librarian it reached replies privately to the sender alone. Someone who stops being a librarian keeps the
   messages they already received (as with any group), and gets no new ones.
+- Messages to the librarians from someone under 18 (decided by the church, 10 Dec 2026; 0.146.1): it goes to the librarians and
+  one more group, the first that has anyone in it once the child's own sign-in is left out – the children's ministers
+  (`settings.childMinisterIds`), else the church secretary (`settings.secretaryIds`), else the Rector (`settings.seniorPastorId`).
+  Adults' messages go to exactly the librarians, as before. Purpose: safeguarding – a librarian is a volunteer, and a child's
+  private message to them is also seen by someone the church has made responsible for children. Basis: the church's legitimate
+  interest in caring for children. The two lists are designated jobs (not access levels), chosen by name by an Administrator in
+  Settings → Access and roles → Designated jobs; they hold record numbers only, readable by everyone signed in (as the
+  librarians'), and are never worked out from roles. "Under 18" means marked as a child in their household, or a birth date less
+  than 18 years before today (the database's own date), so a 17-year-old not marked as a child is still covered; someone still
+  marked as a child after turning 18 is treated as under 18 until their record is changed, as elsewhere in Church & Trellis.
+  The birth date is not copied anywhere: the rules read it from the sender's own record when the message is sent. If all three
+  are empty, nothing is sent and the child is asked to speak to a parent or a leader. The message names the group it also
+  went to (not the people), so everyone it reached sees who else has it. Anyone it reached may reply privately to the child,
+  as a librarian may; a librarian's reply goes to the child alone (Administrators and Pastors can open every message).
+  On a sign-in shared with a parent, the message goes as whichever person is chosen as the sender.
 - Roster messages (kind `roster`): a person put on the roster, or reminded to reply, gets a message about their own turns
   (record numbers of the turns, plus the service, position and date in the text) from a Roster coordinator or Administrator,
   who already see the roster. When they say they can't make it, a message goes to the roster team only

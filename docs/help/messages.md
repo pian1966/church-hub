@@ -34,7 +34,10 @@ Also asked: Why can't I write a message? Can I message the minister?
   (e.g. the Council).
 - **Everyone else**: the **Office**, the ministers, and the leaders of their own Midweek Groups.
 - **Everyone**, once the Library is on and the church has chosen librarians: the **Librarians** (also from the Library's
-  **Message the librarians** button). It reaches every librarian; you aren't shown who they are.
+  **Message the librarians** button). It reaches every librarian; you aren't shown who they are. From someone under 18 it
+  also goes to the **children's minister** (or, if there is none, the **church secretary**; if neither, the **Senior Pastor**) –
+  the screen says who before you send it, and if there is nobody to send it with, the app asks you to speak to a parent or a
+  leader instead.
 
 For people who aren't Church Partners yet (attendees), the church decides under **Settings → Attendees** whether they may
 write to the Office, the ministers and their Midweek Group leaders, and whether they may reply to any message. Whatever is

@@ -301,5 +301,22 @@ module.exports = async function ({ seedDocs, session, check, finish, ROOT, path 
   check(!(await ev(s, () => document.body.innerText.includes('Is there a second copy?'))), 'someone else (not a librarian) never sees it');
   await finish(s);
 
+  // Someone under 18 (decided 10 Dec 2026): the librarians and the children's minister, named as a group on the window; with nobody
+  // to send it with (no children's minister, secretary or Rector), nothing can be sent
+  const asChild = d => { d['people/p10'] = Object.assign({}, d['people/p10'], { familyRole: 'child' }); delete d['settings/church'].seniorPastorId; return d; };
+  const kd = asChild(libSeed()); kd['settings/church'].childMinisterIds = ['p14'];
+  s = await session(ATTENDEE, kd); await open(s);
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-body');
+  check((await ev(s, () => document.getElementById('modal').innerText)).includes('Sent to the librarians and the children’s minister; any of them can read it and reply to you.') && !(await ev(s, () => document.getElementById('modal').innerText.includes('Tim'))), 'a child is told it goes to the librarians and the children’s minister – naming nobody');
+  await s.page.fill('#lib-msg-body', 'Is there a children’s Bible?'); await click(s, '[data-act="library:asklibssend"]'); await s.settle();
+  check(await say(s, 'Sent to the librarians and the children’s minister. Their reply will come to your Messages.'), 'it says who it went to');
+  const kmd = await s.docsNow(), km = Object.values(kmd).filter(d => d && d.kind === 'library')[0];
+  check(!!km && km.to.slice().sort().join() === 'p14,p17' && km.audience === 'children', 'it goes to the librarian and the children’s minister, and names the group (not the people)');
+  await finish(s);
+  s = await session(ATTENDEE, asChild(libSeed())); await open(s);
+  await click(s, '[data-act="library:asklibs"]'); await s.page.waitForSelector('#lib-msg-grownup');
+  check(!(await has(s, '#lib-msg-body')) && (await ev(s, () => document.getElementById('modal').innerText)).includes('Please speak to a parent or a leader at church about this.'), 'with nobody to send it with, nothing can be sent: the child is asked to speak to a parent or a leader');
+  await finish(s);
+
   function d2Count(d) { return Object.keys(d).filter(k => /^books\//.test(k)).length; }
 };

@@ -83,16 +83,21 @@ Members see their own family (and give consent for their children), smart lists 
   - Steps 1 to 4 are done and on `main` (the design, pull request 524; the data layer and rules, 0.146.9 and 0.147.1, pull request 525;
     "declined" tied to consent, 0.148.1 and 0.148.2): see `docs/CHANGELOG.md`. Rules 219,683 bytes; this module 24,699 of 24,700.
   - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" has failed (the live
-    rules are 0.147.0's). The `409 ... already exists` is firebase-tools hiding the real refusal (after any failed release update it
-    tries "create"). 0.149.1 removed the console's null type errors; Firebase then said "Ruleset is too complex to compile. Reduce the
-    number of functions declared in the same scope". **0.149.2** moved 44 one-block helpers off the database level (131 to 87): the
-    rules now **compile every time** (no warnings), but the **release is still refused** (twice on 11 Dec 2026), and the Firebase
-    console also only says "Error saving rules - An unknown error occurred". The publish workflow now (branch `rules-release-reason`)
-    deploys once more with `--debug` when it fails and prints Firebase's own answer to the release request (`tools/rules-release-reason.mjs`,
-    masked and cut short), with the reason on the run's summary page. What to do about the rules waits for that reason (the Architect
-    plans it): a limit on the whole ruleset (Firebase documents 250 KB for the compiled ruleset when it is made active; 0.147.0 was 195 KB
-    of text, 0.149.2 is 221 KB) would mean making the file smaller without changing a decision. **Pastoral care must not be switched on
-    at a real church until the rules on `main` are live.**
+    rules are 0.147.0's). The real reason, first shown 11 Dec 2026 (run 48848747937, now printed by the workflow itself whenever a
+    release is refused): `400 ... Total size of compiled executables must be smaller than 256000 bytes (actual: 260373 bytes).`
+    The `409 ... already exists` before it was firebase-tools hiding this; 0.149.1 (the console's null errors) and 0.149.2 (functions
+    off the database level) fixed real problems on the way, but not this one. Comments and spacing don't count, code does: estimated
+    from tokens (`node tools/rules-size.mjs`; 48,450 tokens made 260,373 bytes). **0.149.3** writes checks that were written out word
+    for word in many places once, as shared helpers (`okStr` 53 places, `onlyKeys` 42, `keysOnly` 43, `touched` 11, `okReqStr` 16,
+    `pettyNoOks` 5, and the existing `manager()` 40), never inside Messages or anything it calls: 46,108 tokens, about 247,800 bytes.
+    `node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules` proves every helper stands for exactly the
+    text it replaced. The test is the publish run after the merge ("released rules firestore.rules to cloud.firestore"); if refused,
+    it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
+  - ⬜ **The rules are at Firebase's ceiling** (the Architect, before any further rules change): after 0.149.3 they are at about 97% of
+    the 256,000-byte compiled limit (`tests/access.test.js` stops them above 250,000), the last three days of features added about
+    65,000 bytes, and the database level is at its guard of 92 functions. The next module with rules of its own (the every-church data
+    chain, service planning) will not fit by trimming: every later rules change needs the Architect's plan for room first (a deeper
+    tidy of the largest sections, Messages 13% and petty cash 8%; fewer, shared validators; or a second database with its own rules).
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

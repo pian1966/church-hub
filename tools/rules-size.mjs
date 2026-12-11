@@ -1,0 +1,112 @@
+/*
+ * Church & Trellis – how big firestore.rules is once Firebase compiles it (an estimate).
+ * Firebase refuses to make rules live when "Total size of compiled executables must be smaller than 256000 bytes" (seen
+ * 11 Dec 2026: 260,373 bytes). Nothing offline reports that size, so it is estimated from that one real figure: comments and
+ * indentation don't count, code does – 48,450 tokens made 260,373 bytes, about 5.374 bytes a token (0.147.0, which published,
+ * comes out at about 218,000; every refused version above 259,000). tests/access.test.js keeps the estimate at or under 250,000.
+ *
+ *   node tools/rules-size.mjs [file]                 tokens and the estimate (default: firestore.rules)
+ *   node tools/rules-size.mjs --expand [file] [out]  the file with every call of the shared helpers named in EXPAND put back as
+ *                                                    the text it stands for (the helper's own body, its arguments filled in), and
+ *                                                    those helpers' definitions taken out; prints its tokens
+ *   node tools/rules-size.mjs --same a b             do a and b have the same tokens (comments, blank lines and spacing ignored)?
+ *   node tools/rules-size.mjs --check old [new]      expand both (EXPAND helpers back to their bodies, their definitions out) and
+ *                                                    compare: the same tokens means new decides exactly as old
+ * The proof for 0.149.3: node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export const BYTES_PER_TOKEN = 260373 / 48450;
+// The shared helpers that save size (0.149.3: the first six are new; manager() is older and now used wherever its body was
+// written out). Each stands for its body, word for word.
+export const EXPAND = ['okStr', 'onlyKeys', 'touched', 'keysOnly', 'okReqStr', 'pettyNoOks', 'manager'];
+
+/** The text with // comments (outside quotes) taken out. */
+export function uncomment(text) {
+  let out = '', i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === "'" || c === '"') { const j = text.indexOf(c, i + 1); out += text.slice(i, j + 1); i = j + 1; }
+    else if (c === '/' && text[i + 1] === '/') { const j = text.indexOf('\n', i); i = j < 0 ? text.length : j; }
+    else { out += c; i++; }
+  }
+  return out;
+}
+export const tokens = text => uncomment(text).match(/[A-Za-z_]\w*|\d+|'[^']*'|"[^"]*"|\S/g) || [];
+export const estimate = text => Math.round(tokens(text).length * BYTES_PER_TOKEN);
+
+/** Every top-level argument of the call whose '(' is at open; returns [args (token lists), index after ')']. */
+function callArgs(t, open) {
+  const args = [[]]; let depth = 0, i = open + 1;
+  for (; i < t.length; i++) {
+    const x = t[i];
+    if (x === '(' || x === '[' || x === '{') depth++;
+    if (x === ')' || x === ']' || x === '}') { if (depth === 0) break; depth--; }
+    if (x === ',' && depth === 0) { args.push([]); continue; }
+    args[args.length - 1].push(x);
+  }
+  if (args.length === 1 && !args[0].length) args.pop();
+  return [args, i + 1];
+}
+
+/** Tokens with the helpers in names put back as their bodies, and their definitions removed. */
+export function expand(text, names = EXPAND) {
+  let t = tokens(text);
+  const defs = {};
+  for (const name of names) {
+    const at = t.findIndex((x, i) => x === 'function' && t[i + 1] === name && t[i + 2] === '(');
+    if (at < 0) continue;
+    const [params, after] = callArgs(t, at + 2);
+    // { return BODY ; }
+    if (t[after] !== '{' || t[after + 1] !== 'return') throw new Error(name + ': body must be { return ...; }');
+    let end = after + 2, depth = 0;
+    for (; ; end++) { if ('([{'.includes(t[end])) depth++; if (')]}'.includes(t[end])) depth--; if (t[end] === ';' && depth === 0) break; }
+    if (t[end + 1] !== '}') throw new Error(name + ': one return only');
+    defs[name] = { params: params.map(p => p.join(' ')), body: t.slice(after + 2, end) };
+    t = t.slice(0, at).concat(t.slice(end + 2));
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < t.length; i++) {
+      const d = defs[t[i]];
+      if (!d || t[i + 1] !== '(' || t[i - 1] === '.') continue;
+      const [args, after] = callArgs(t, i + 1);
+      if (args.length !== d.params.length) throw new Error(t[i] + ': ' + args.length + ' arguments, expected ' + d.params.length);
+      const body = [];
+      d.body.forEach((x, k) => {
+        const p = d.params.indexOf(x);
+        body.push(...(p >= 0 && d.body[k - 1] !== '.' ? args[p] : [x]));
+      });
+      t = t.slice(0, i).concat(body, t.slice(after));
+      changed = true;
+    }
+  }
+  return t;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const a = process.argv.slice(2);
+  if (a[0] === '--same') {
+    const x = tokens(readFileSync(a[1], 'utf8')), y = tokens(readFileSync(a[2], 'utf8'));
+    const i = x.findIndex((v, k) => v !== y[k]);
+    const same = x.length === y.length && i < 0;
+    console.log(same ? 'same tokens (' + x.length + ')' : 'DIFFERENT at token ' + (i < 0 ? Math.min(x.length, y.length) : i) + ': ' + x.slice(Math.max(0, i - 8), i + 8).join(' ') + '  |  ' + y.slice(Math.max(0, i - 8), i + 8).join(' '));
+    process.exit(same ? 0 : 1);
+  } else if (a[0] === '--check') {
+    const x = expand(readFileSync(a[1], 'utf8')), y = expand(readFileSync(a[2] || 'firestore.rules', 'utf8'));
+    const i = x.findIndex((v, k) => v !== y[k]);
+    const same = x.length === y.length && i < 0;
+    console.log(same ? 'expanded, the same tokens (' + x.length + '): every call of ' + EXPAND.join(', ') + ' stands for exactly what was there'
+      : 'DIFFERENT at token ' + (i < 0 ? Math.min(x.length, y.length) : i) + ': ' + x.slice(Math.max(0, i - 10), i + 10).join(' ') + '  |  ' + y.slice(Math.max(0, i - 10), i + 10).join(' '));
+    process.exit(same ? 0 : 1);
+  } else if (a[0] === '--expand') {
+    const t = expand(readFileSync(a[1] || 'firestore.rules', 'utf8'));
+    if (a[2]) writeFileSync(a[2], t.join(' ') + '\n');
+    console.log('expanded: ' + t.length + ' tokens' + (a[2] ? ', written to ' + a[2] : ''));
+  } else {
+    const text = readFileSync(a[0] || 'firestore.rules', 'utf8'), n = tokens(text).length;
+    console.log((a[0] || 'firestore.rules') + ': ' + n + ' tokens, about ' + Math.round(n * BYTES_PER_TOKEN).toLocaleString('en') + ' bytes compiled (Firebase allows under 256,000)');
+  }
+}

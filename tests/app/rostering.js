@@ -819,8 +819,13 @@ module.exports = async function (ctx) {
   check(!!(await s.page.$('#rm-sms')), 'an Administrator sees the SMS box');
   await s.page.check('#rm-smsOn'); await s.page.fill('#rm-smsLimit', '60'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].smsOn === true && docs['rosterConfig/main'].smsLimit === 60, '…and can switch SMS on with a monthly limit');
-  await s.page.fill('#rm-smsLimit', '-5'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
-  check(!(await s.page.$eval('#rm-sms-err', e => e.hidden)) && docs['rosterConfig/main'].smsLimit === 60, '…a limit that is not allowed is refused');
+  // Typed, saved and read in one step: the page redraws whenever the database confirms the save above, which can come at any moment
+  const refused = await s.page.evaluate(() => {
+    document.getElementById('rm-smsLimit').value = '-5'; document.querySelector('[data-act="settings:smssave"]').click();
+    return !document.getElementById('rm-sms-err').hidden;
+  });
+  await s.settle(); docs = await s.docsNow();
+  check(refused && docs['rosterConfig/main'].smsLimit === 60, '…a limit that is not allowed is refused');
   await finish(s);
   s = await session('sipho.dlamini@example.com', Object.assign(screenSeed(), { 'rosterConfig/main': { draftsOn: true } }));
   await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');

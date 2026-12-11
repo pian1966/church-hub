@@ -17,6 +17,32 @@ confirmed that a Concern is emailed to every pastor, gave the reason for 5 years
 **Administrators change the concern contacts, everyone on the old and new list is told, and ministers and Administrators are asked every
 year to check it** (plan section 9, "Keeping the concern contacts right"). Nothing is left to confirm. Then merge the design (step 2 of the project document).
 
+## Built in step 2 (0.146.9, branch `visits-data-opus`) – and where it differs from this page
+Everything below was built as written, except these, each for the reason given (the Architect checks them in step 3):
+- **`careConcernOk` is `{ on, by }`**, `on` today's date as a number (`yyyymmdd`, the server's day: the rules compare it with
+  `request.time`), not a time. The app copies settings as plain data and writes the whole record back; a time read from the database would
+  come back as plain numbers and every later Settings save would be refused.
+- **The Care Groups rule does not check `settings/careLeads`.** `Store.careLeadsSync` keeps it in step (on every change of a Care Group's
+  leaders by an Administrator or Pastor, and once a session on a pastor's app), and Church health counts any difference. A rule would refuse
+  Care Group saves from phones still on the older app while the new rules are live, and imports; the list only ever opens the Seriously
+  ill list (care levels 1 and 2, after consent) to Care Group leaders, so missing someone is the safe way round.
+- **Reminder message ids are `pc_<code>_<yyyymmdd>_<person>`** (one a kind a day), not keyed by the person cared for: Administrators and
+  Pastors can open every message, and an id naming someone would tell an Administrator who is on the care list. The screen lists who it
+  is about from its own data. Person-to-person: `pc_help_<need>`, `pc_ack_<referral>`, `pc_done_<visit>`, `pc_clist_<in|out|same>_<ms>_<person>`.
+  No `pc_done` for a concern about a minister (a pastor could open it).
+- **`careDue.to` may hold 30 people** (not 12): the church's timetable names the coordinator, deputy, Rector, pastors, concern contacts,
+  ministers, communion assistants and the secretary.
+- **A note always has `about`** (`''` or `'minister'`), so a list can say `about == ''` and the rules can prove a list never reaches a
+  concern about a minister. The read rules are written without `? :` so a list can be proved.
+- **A need has `doneOn`** (the day it was done), for "needs met by their done-by date".
+- **A visit's own `hold` is not kept**: a hold on the entry keeps its visits (and a note's own hold keeps the note).
+- **Deleting notes:** a note may be deleted by the team once its visit is gone (the visit's rule holds the dates); a concern about a
+  minister only by the concern contacts, or by the team once its visit is gone and `visitsKeep` months after it was written.
+- **The secretary** is a designated job (`settings.secretaryIds`) everywhere here.
+- **Not built here** (later steps): a referral or a need's tick waiting offline (a visit does wait), a helper's own "the day before"
+  reminder in Messages (the robot emails it), Messages showing `pc_` messages, and the menu place (to confirm with the owner; the part is
+  a placeholder until the screens).
+
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the
   file's size before and after. Add to `tests/access.test.js` (beside the count of top-level functions): the file is at most **243,000

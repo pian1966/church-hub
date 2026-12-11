@@ -2545,6 +2545,7 @@ service cloud.firestore {
     match /careTeam/{pid} {
       allow read: if mine(pid) || pcTeam();
       allow write: if pcTeam() && (request.resource == null || request.resource.data.keys().hasOnly(['since', 'trained', 'check', 'renew', 'state', '_at']));
+      allow delete: if may('privacy');
     }
     // The month's communion round: an assistant reads it and only ticks people off
     match /careRounds/{ym} {

@@ -83,9 +83,12 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Step 1 – the design** (Architect; pull request 524, branch `visits-design-fable`). The owner answered all 24 questions on
     11 Dec 2026 (the plan's section 14): records kept 5 years, every Care Group leader sees the Seriously ill list, a concern about a
     minister goes to the churchwardens, Council chair and safeguarding officer. Step 2 merges it.
-  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): the collections, `js/visits.js`, the
-    coordinator and communion assistants as designated jobs, the `carers` job, tests, POPIA. Within the plan's budgets: 24,000 bytes of
-    rules at most, 6 top-level functions, the six closest paths measured.
+  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): built on branch `visits-data-opus`
+    (pull request 525, 0.146.9), waiting for the Architect's read. Rules 23,634 bytes (budget 24,000), 6 top-level functions, the six
+    closest paths measured on GitHub by `tools/rule-steps.mjs`. Left for later steps: a referral or a need's tick waiting offline (a
+    visit does), a helper's own "the day before" reminder in Messages (they get the email and the "asked to help" message), and Messages
+    showing the `pc_` reminders (screens, part 1). Where to put Pastoral care in the menu: to be confirmed with the owner before the
+    screens (`Access.MENU`; the part is a placeholder until then).
   - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published).
   - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My
     people, My group, the Care tab, Someone is unwell, the communion round, the Seriously ill list for the secretary, Settings.

@@ -748,7 +748,7 @@
           && ['well', 'tired', 'break'].indexOf(a.me === undefined ? 'well' : a.me) >= 0 && pcStr(a.worseText, 300) && pcStr(a.unmet, 300) && pcStr(a.meText, 300);
       } },
     careTeam: { read: function (c, pid) { return mine(c, pid) || pcTeam(c); },
-      write: function (c, op, pid, b, a) { return pcTeam(c) && (op === 'delete' || onlyKeys(a, ['since', 'trained', 'check', 'renew', 'state', '_at'])); } },
+      write: function (c, op, pid, b, a) { return (op === 'delete' && may(c, 'privacy')) || (pcTeam(c) && (op === 'delete' || onlyKeys(a, ['since', 'trained', 'check', 'renew', 'state', '_at']))); } },
     careRounds: { read: function (c) { return pcTeam(c) || meIn(c, pcSt().communionIds || []); },
       write: function (c, op, id, b, a) {
         if (pcTeam(c)) return true;

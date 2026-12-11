@@ -686,6 +686,12 @@ I18n.rows([
     ["Your details", "Jou besonderhede", "Imininingwane yakho", "Iinkcukacha zakho"],
     ["A change", "’n Verandering", "Ushintsho", "Utshintsho"],
     ["A place is needed", "’n Plek moet gevul word", "Indawo idinga umuntu", "Indawo ifuna umntu"],
+    // Roster reminders (js/remind.js): the day before, and the roster team told when someone switches reminders off (js/mod-messages.js, js/store.js)
+    ["Serving tomorrow", "Dien môre", "Ukhonza kusasa", "Ukhonza ngomso"],
+    ["Reminders switched off", "Herinnerings afgeskakel", "Izikhumbuzo zivaliwe", "Izikhumbuzo zicinyiwe"],
+    ["{name} has switched off reminders by email.", "{name} het herinnerings per e-pos afgeskakel.", "{name} uvale izikhumbuzo nge-imeyili.", "{name} ucime izikhumbuzo nge-imeyile."],
+    ["{name} has switched off reminders by SMS.", "{name} het herinnerings per SMS afgeskakel.", "{name} uvale izikhumbuzo nge-SMS.", "{name} ucime izikhumbuzo nge-SMS."],
+    ["You may want to phone them before they serve.", "Jy wil hulle dalk bel voordat hulle dien.", "Ungase ufune ukubashayela ucingo ngaphambi kokuba bakhonze.", "Unokufuna ukubatsalela umnxeba phambi kokuba bakhonze."],
     ["Can you take {name}’s place?", "Kan jy {name} se plek inneem?", "Ungathatha indawo ka-{name}?", "Ungathatha indawo ka-{name}?"],
     ["Their place is theirs again, and nobody else is asked.", "Hulle plek is weer hulle s’n, en niemand anders word gevra nie.", "Indawo yabo iphinde yaba ngeyabo, futhi akekho omunye ocelwayo.", "Indawo yabo iphinde yaba yeyabo, kwaye akukho mntu wumbi ocelwayo."],
     ["Tells your leader, and asks the next free person to take your place", "Lig jou leier in en vra die volgende vrye persoon om jou plek in te neem", "Wazisa umholi wakho, futhi acele umuntu okhululekile olandelayo athathe indawo yakho", "Yazisa umkhokheli wakho, kwaye icele umntu okhululekileyo olandelayo athathe indawo yakho"],

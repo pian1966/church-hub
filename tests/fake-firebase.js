@@ -85,11 +85,25 @@
     var wd = function (x) { return Number.isInteger(x) && x >= 0 && x <= 6; }, n = or(d.nudgeDays, 7), lim = or(d.smsLimit, 100);
     return typeof or(d.remindOn, false) === 'boolean' && wd(or(d.firstDay, 3)) && clock(or(d.firstAt, '10:00')) && wd(or(d.lastDay, 5)) && clock(or(d.lastAt, '10:00'))
       && Number.isInteger(n) && n >= 1 && n <= 28 && clock(or(d.quietFrom, '20:00')) && clock(or(d.quietTo, '07:00'))
-      && typeof or(d.smsOn, false) === 'boolean' && Number.isInteger(lim) && lim >= 0 && lim <= 5000;
+      && typeof or(d.smsOn, false) === 'boolean' && Number.isInteger(lim) && lim >= 0 && lim <= 5000 && okKinds(d, or, clock);
+  }
+  // Each kind's switch, days before the service and time (firestore.rules okKinds; js/remind.js settings)
+  function okKinds(d, or, clock) {
+    var before = function (x, most) { return Number.isInteger(x) && x >= 1 && x <= most; };
+    return ['nudgeOn', 'firstOn', 'lastOn', 'dayBeforeOn'].every(function (k) { return typeof or(d[k], true) === 'boolean'; })
+      && before(or(d.nudgeBefore, 7), 28) && before(or(d.firstBefore, 4), 7) && before(or(d.lastBefore, 2), 7) && clock(or(d.nudgeAt, '10:00')) && clock(or(d.dayBeforeAt, '16:00'));
   }
   function selfNote(mid, m) {
     var p = mid.split('_');
-    return m.to.length === 1 && m.to[0] === m.fromId && (m.roster === 'unanswered' ? mid === 'rl_' + p[1] + '_' + m.fromId : /^rr_(first|nudge|last)_.+/.test(mid) && p[p.length - 1] === m.fromId);
+    return m.to.length === 1 && m.to[0] === m.fromId && (m.roster === 'unanswered' ? mid === 'rl_' + p[1] + '_' + m.fromId : /^rr_(first|nudge|last|day)_.+/.test(mid) && p[p.length - 1] === m.fromId);
+  }
+  // Someone switched reminders off (firestore.rules offNote): their own published, undeclined turn; the roster team only; the change on the
+  // database already; the id ro_<email|sms>_<person>_<today, UTC>
+  function offNote(mid, m) {
+    var w = mid.split('_')[1], t = docs['assignments/' + m.turns[0]], rp = docs['remindPrefs/' + m.fromId], team = (docs['settings/church'] || {}).rosterTeam || [];
+    var today = new Date(nowMs()).toISOString().slice(0, 10);
+    return (w === 'email' || w === 'sms') && mid === 'ro_' + w + '_' + m.fromId + '_' + today && !!t && t.personId === m.fromId && shownTurn(t) && t.status !== 'declined'
+      && m.to.every(function (x) { return team.indexOf(x) >= 0; }) && m.to.indexOf(m.fromId) < 0 && !!rp && (w === 'email' ? rp.email === false : rp.sms === false);
   }
   function robotNote(id, m) {
     var tn = m.turns, s = Array.isArray(tn) && docs['serveSwaps/' + tn[0]], hear;
@@ -779,7 +793,8 @@
         var day = function (x, d) { x = x === undefined ? d : x; return Number.isInteger(x) && x >= 1 && x <= 28; };   // when a roster is due (js/roster.js dueSettings)
         var or = function (x, d) { return x === undefined ? d : x; }, sms = function (d) { return JSON.stringify([or(d.smsOn, false), or(d.smsLimit, 100)]); };
         return id === 'main' && rosterer(c) && onlyKeys(a, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
-            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
+            'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt']) && typeof (a.allowLeaderPostPublishEdits || false) === 'boolean'
           && ['month', 'quarter'].indexOf(a.rosterEvery === undefined ? 'month' : a.rosterEvery) >= 0 && day(a.dueDay, 20) && day(a.promptDays, 10) && okReminders(a)
           && typeof now === 'boolean' && (now === was || (is(c, ['admin']) && now === true))
           && (sms(a) === sms(b || {}) || is(c, ['admin']));   // SMS cost money: Administrators only (firestore.rules okRosterMain)
@@ -943,7 +958,7 @@
       write: function (c, op, id, b, a, after) {
         var mgr = is(c, ['admin', 'pastor']);
         if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
-        if (op === 'create' && /^(chain|needed|rr|rl)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot and for reminders
+        if (op === 'create' && /^(chain|needed|rr|rl|ro)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot, for reminders and "switched off" notes
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
@@ -971,7 +986,8 @@
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
-          if (['soon', 'answer', 'unanswered'].indexOf(a.roster) >= 0) return selfNote(id, a);   // roster reminders, to oneself (firestore.rules selfNote)
+          if (['soon', 'answer', 'unanswered', 'tomorrow'].indexOf(a.roster) >= 0) return selfNote(id, a);   // roster reminders, to oneself (firestore.rules selfNote)
+          if (a.roster === 'remindoff') return offNote(id, a);   // someone switched reminders off: to the roster team (firestore.rules offNote)
           if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))
             || (chainAsking(sw) && a.to.length === 1 && a.to[0] === sw.toId && movedChain(c, sw))); }

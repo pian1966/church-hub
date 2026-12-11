@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.146';
+  var NEWS_FOR = '0.147';
   var NEWS = [
+    { date: '2026-12-11', who: ['admin', 'rosters'], app: 'rosters', text: TX('Roster reminders, once switched on, count back from each service’s own day – Good Friday and Christmas Day too – with a note in Messages the day before, and the roster team is told if someone serving switches reminders off.') },
     { date: '2026-12-10', who: ['everyone'], app: 'me', text: TX('Wording: your list on Me → Serving is now your “schedule”, and something waiting for your answer is a “request” (it used to be called a “turn”).') },
     { date: '2026-12-10', who: ['admin'], app: 'library', text: TX("Under-18s who write to the librarians: the message now also goes to the children’s ministers (or, if there are none, the church secretary, then the Senior Pastor). Choose them in Settings → Access and roles → Designated jobs.") },
     { date: '2026-12-10', who: ['everyone'], app: 'library', btn: ['Library'], text: TX('The Library has a new Message the librarians button: ask about a book or the library, and a librarian replies to you in Messages.') },

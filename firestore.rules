@@ -388,21 +388,29 @@ service cloud.firestore {
       function appoints() { return isRole(['admin', 'pastor', 'rosters']); }
       // When a roster is due (js/roster.js dueSettings): rosterEvery month or quarter, dueDay and promptDays whole numbers 1 to 28
       function okDay(x) { return x is int && x >= 1 && x <= 28; }
-      // Roster reminders (js/remind.js settings; catch-up plan step 5): remindOn, the first (firstDay 0-6 = Sunday-Saturday, firstAt HH:MM)
-      // and last (lastDay, lastAt) reminders, nudgeDays 1 to 28, quiet hours (quietFrom, quietTo). smsOn and smsLimit (0 to 5000 a month)
-      // cost money: only an Administrator changes them.
+      // Roster reminders (js/remind.js settings; catch-up plan step 5; counted from the service's own day since 10 Dec 2026): remindOn; for
+      // each kind a switch (nudgeOn, firstOn, lastOn, dayBeforeOn), days before (nudgeBefore 1-28, firstBefore and lastBefore 1-7) and a time
+      // (nudgeAt, firstAt, lastAt, dayBeforeAt HH:MM); quiet hours (quietFrom, quietTo). The older firstDay, lastDay (0-6) and nudgeDays are
+      // ignored by the app and still accepted as they were. smsOn and smsLimit (0 to 5000 a month) cost money: only an Administrator changes them.
       function okHhmm(x) { return x is string && x.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'); }
       function okWeekday(x) { return x is int && x >= 0 && x <= 6; }
+      function okBefore(x, most) { return x is int && x >= 1 && x <= most; }
+      function okKinds(d) {
+        return d.get('nudgeOn', true) is bool && d.get('firstOn', true) is bool && d.get('lastOn', true) is bool && d.get('dayBeforeOn', true) is bool
+          && okBefore(d.get('nudgeBefore', 7), 28) && okBefore(d.get('firstBefore', 4), 7) && okBefore(d.get('lastBefore', 2), 7)
+          && okHhmm(d.get('nudgeAt', '10:00')) && okHhmm(d.get('dayBeforeAt', '16:00'));
+      }
       function okReminders(d) {
         return d.get('remindOn', false) is bool && okWeekday(d.get('firstDay', 3)) && okHhmm(d.get('firstAt', '10:00'))
           && okWeekday(d.get('lastDay', 5)) && okHhmm(d.get('lastAt', '10:00'))
           && d.get('nudgeDays', 7) is int && d.get('nudgeDays', 7) >= 1 && d.get('nudgeDays', 7) <= 28
           && okHhmm(d.get('quietFrom', '20:00')) && okHhmm(d.get('quietTo', '07:00'))
-          && d.get('smsOn', false) is bool && d.get('smsLimit', 100) is int && d.get('smsLimit', 100) >= 0 && d.get('smsLimit', 100) <= 5000;
+          && d.get('smsOn', false) is bool && d.get('smsLimit', 100) is int && d.get('smsLimit', 100) >= 0 && d.get('smsLimit', 100) <= 5000 && okKinds(d);
       }
       function okRosterMain(d, was) {
         return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
-            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'createdAt', 'updatedAt'])
+            'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
+            'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
           && d.get('rosterEvery', 'month') in ['month', 'quarter'] && okDay(d.get('dueDay', 20)) && okDay(d.get('promptDays', 10)) && okReminders(d)
           && (d.get('draftsOn', false) == was.get('draftsOn', false) || (admin() && d.draftsOn == true))
@@ -1029,10 +1037,27 @@ service cloud.firestore {
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
       // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
-      // soon and answer about their own turns (rr_<kind>_<turn>_<person>), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
+      // soon, answer and tomorrow (the day before) about their own turns (rr_<kind>_<service day>_<person>; before 0.147.0 the turn's id
+      // instead of the day), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
       function selfNote(m, k, mid) {
         return m.to.size() == 1 && m.to[0] == m.fromId
-          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
+          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last|day)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
+      }
+      // Someone switched reminders off (remindoff; decided 10 Dec 2026): from the person, about a published scheduled position of their own
+      // they haven't declined, to the roster team only, once the database has the change (email off, or an SMS agreement withdrawn). Its id
+      // is what it is about - ro_<email or sms>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
+      function utcDay() {
+        let t = request.time;
+        return string(t.year()) + (t.month() < 10 ? '-0' : '-') + string(t.month()) + (t.day() < 10 ? '-0' : '-') + string(t.day());
+      }
+      function offNote(m, mid) {
+        let w = mid.split('_')[1];
+        let t = turnData(m.turns[0]);
+        let rp = get(/databases/$(database)/documents/remindPrefs/$(m.fromId)).data;
+        return w in ['email', 'sms'] && mid == 'ro_' + w + '_' + m.fromId + '_' + utcDay()
+          && t.personId == m.fromId && shownTurn(t) && t.get('status', '') != 'declined'
+          && m.to.hasOnly(churchSettings().get('rosterTeam', [])) && !(m.fromId in m.to)
+          && (w == 'email' ? rp.get('email', true) == false : rp.get('sms', true) == false);
       }
       // "Can't make it" (declined) is about the sender's own turn, and a published one (nobody is told they are on a draft); "taking
       // their place" (covered) comes from whoever said yes
@@ -1047,7 +1072,7 @@ service cloud.firestore {
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
           : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
-          : (k in ['soon', 'answer', 'unanswered'] ? selfNote(m, k, mid) : leaderNote(m, k, mid))))))));
+          : (k in ['soon', 'answer', 'unanswered', 'tomorrow'] ? selfNote(m, k, mid) : (k == 'remindoff' ? offNote(m, mid) : leaderNote(m, k, mid)))))))));
       }
       function mayWriteTo(m, mine) {
         return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
@@ -1195,10 +1220,11 @@ service cloud.firestore {
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      // The ids of the robot's notes (chain_, needed_) and of roster reminders (rr_, rl_) are kept for them: nobody may take one first
-      // with another message (selfNote ties a reminder to its own id). Checked here, not in okMessage, to stay inside the step limit.
+      // The ids of the robot's notes (chain_, needed_), of roster reminders (rr_, rl_) and of the "switched off" notes (ro_) are kept for
+      // them: nobody may take one first with another message (selfNote and offNote tie each to its own id). Checked here, not in okMessage,
+      // to stay inside the step limit.
       allow create: if anyone() && okAt()
-        && (!id.matches('^(chain|needed|rr|rl)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered']))
+        && (!id.matches('^(chain|needed|rr|rl|ro)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff']))
         && okMessage(request.resource.data, id);
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');

@@ -12,10 +12,14 @@ const ctx = (o) => Object.assign({ svc: sun, cfg: on }, o);
 console.log('Settings');
 {
   const s = R.settings({});
-  ok(s.remindOn === false && s.firstDay === 3 && s.firstAt === '10:00' && s.lastDay === 5 && s.lastAt === '10:00', 'off until switched on; Wednesday and Friday at 10:00');
-  ok(s.nudgeDays === 7 && s.quietFrom === '20:00' && s.quietTo === '07:00' && s.smsOn === false && s.smsLimit === 100, 'a nudge after 7 days, quiet 20:00 to 07:00, no SMS, 100 a month');
-  ok(R.settings({ firstDay: 9, firstAt: '25:00', smsLimit: -1, nudgeDays: 0 }).firstDay === 3 && R.settings({ firstAt: '25:00' }).firstAt === '10:00' && R.settings({ smsLimit: -1 }).smsLimit === 100, 'nonsense falls back to the defaults');
-  ok(R.checkSettings({ firstDay: 2, firstAt: '09:30', smsLimit: 250 }).ok && !R.checkSettings({ firstAt: '9:30' }).ok && !R.checkSettings({ smsLimit: 6000 }).ok && !R.checkSettings({ lastDay: 7 }).ok, 'the settings screen can check a change first');
+  ok(s.remindOn === false && s.firstBefore === 4 && s.firstAt === '10:00' && s.lastBefore === 2 && s.lastAt === '10:00', 'off until switched on; the first reminder 4 days before, the final one 2 days before, at 10:00');
+  ok(s.nudgeBefore === 7 && s.nudgeAt === '10:00' && s.dayBeforeAt === '16:00' && s.nudgeOn && s.firstOn && s.lastOn && s.dayBeforeOn, 'a nudge 7 days before, the day-before message at 16:00; all four on');
+  ok(s.quietFrom === '20:00' && s.quietTo === '07:00' && s.smsOn === false && s.smsLimit === 100, 'quiet 20:00 to 07:00, no SMS, 100 a month');
+  ok(R.settings({ firstBefore: 9, firstAt: '25:00', smsLimit: -1, nudgeBefore: 0 }).firstBefore === 4 && R.settings({ firstAt: '25:00' }).firstAt === '10:00' && R.settings({ smsLimit: -1 }).smsLimit === 100 && R.settings({ nudgeBefore: 0 }).nudgeBefore === 7, 'nonsense falls back to the defaults');
+  ok(R.settings({ firstDay: 5, lastDay: 6, nudgeDays: 3 }).firstBefore === 4 && !('firstDay' in R.settings({ firstDay: 5 })), 'the older keys (weekdays, days after being asked) are ignored');
+  ok(R.settings({ nudgeOn: false, dayBeforeOn: false }).nudgeOn === false && R.settings({ nudgeOn: 'no' }).nudgeOn === true, 'each kind can be switched off on its own');
+  ok(R.checkSettings({ firstBefore: 3, firstAt: '09:30', smsLimit: 250, dayBeforeOn: false }).ok && !R.checkSettings({ firstAt: '9:30' }).ok && !R.checkSettings({ smsLimit: 6000 }).ok
+    && !R.checkSettings({ lastBefore: 8 }).ok && !R.checkSettings({ nudgeBefore: 29 }).ok && !R.checkSettings({ firstOn: 'yes' }).ok, 'the settings screen can check a change first');
 }
 
 console.log('The church’s clock and quiet hours');
@@ -29,65 +33,92 @@ console.log('The church’s clock and quiet hours');
   ok(R.smsMonth(Date.parse('2027-01-31T21:00:00Z')) === '2027-01', 'SMS are counted by the server’s month');
 }
 
-console.log('When the reminders for a Sunday go');
+console.log('When the reminders for a Sunday go: counted back from the service’s own day');
 {
   const m = R.moments(sun, on);
-  ok(m.first === sa('2027-01-06', '10:00') && m.last === sa('2027-01-08', '10:00'), 'Wednesday 10:00 to everyone, Friday 10:00 to people who haven’t said yes');
-  const thu = R.moments({ date: '2027-01-14', time: '19:00' }, on);
-  ok(thu.first === sa('2027-01-13', '10:00') && thu.last === 0, 'a Thursday service: the Wednesday before, and no Friday message');
-  ok(R.moments({ date: '2027-01-13' }, on).first === sa('2027-01-06', '10:00'), 'a Wednesday service: the Wednesday a week before');
-  ok(R.moments({ date: '2027-01-16' }, on).last === sa('2027-01-15', '10:00'), 'a Saturday service: the Friday before');
-  const own = R.moments(sun, { firstDay: 4, firstAt: '18:00', lastDay: 6, lastAt: '08:00' });
-  ok(own.first === sa('2027-01-07', '18:00') && own.last === sa('2027-01-09', '08:00'), 'the church can choose other days and times');
+  ok(m.nudge === sa('2027-01-03', '10:00') && m.first === sa('2027-01-06', '10:00') && m.last === sa('2027-01-08', '10:00') && m.day === sa('2027-01-09', '16:00'),
+    'Sunday 10 January: a nudge on the Sunday before, Wednesday and Friday at 10:00, Saturday at 16:00');
+  const gf = R.moments({ date: '2027-03-26', time: '09:00' }, on);   // Good Friday 2027
+  ok(gf.nudge === sa('2027-03-19', '10:00') && gf.first === sa('2027-03-22', '10:00') && gf.last === sa('2027-03-24', '10:00') && gf.day === sa('2027-03-25', '16:00'),
+    'Good Friday: the Friday before, Monday, Wednesday, and Maundy Thursday at 16:00 – not the weekdays of a Sunday');
+  const xmas = R.moments({ date: '2027-12-25', time: '08:00' }, on);   // Christmas Day 2027 is a Saturday
+  ok(xmas.first === sa('2027-12-21', '10:00') && xmas.last === sa('2027-12-23', '10:00') && xmas.day === sa('2027-12-24', '16:00'), 'Christmas Day (a Saturday): Tuesday, Thursday, and Christmas Eve at 16:00');
+  const wed = R.moments({ date: '2027-01-13', time: '19:00' }, on);
+  ok(wed.first === sa('2027-01-09', '10:00') && wed.last === sa('2027-01-11', '10:00'), 'a midweek service: 4 and 2 days before, whatever the weekday');
+  const own = R.moments(sun, { nudgeBefore: 10, firstBefore: 5, firstAt: '18:00', lastBefore: 1, lastAt: '08:00', dayBeforeAt: '12:00' });
+  ok(own.nudge === sa('2026-12-31', '10:00') && own.first === sa('2027-01-05', '18:00') && own.last === sa('2027-01-09', '08:00') && own.day === sa('2027-01-09', '12:00'), 'the church can choose other day counts and times');
 }
 
-console.log('What a turn gets');
+console.log('What a scheduled position gets');
 {
-  const p = R.plan(turn(), ctx(), sa('2027-01-01', '09:00'));
-  ok(p.map(x => x.kind).join() === 'first,last', 'not answered: the first reminder and the Friday message');
-  ok(R.plan(turn({ status: 'accepted' }), ctx(), 0).map(x => x.kind).join() === 'first', 'said yes: only the first reminder');
+  const asked = sa('2026-12-20', '11:00');
+  const p = R.plan(turn({ askedAt: asked }), ctx(), sa('2027-01-01', '09:00'));
+  ok(p.map(x => x.kind).join() === 'nudge,first,last,day', 'not answered: the nudge, the first, the final one and the day before');
+  ok(R.plan(turn({ status: 'accepted', askedAt: asked }), ctx(), 0).map(x => x.kind).join() === 'first,day', 'said yes: the first reminder and the day before');
   ok(R.plan(turn({ status: 'declined' }), ctx(), 0).length === 0, 'said no: nothing, ever');
   ok(R.plan(turn({ state: 'draft' }), ctx(), 0).length === 0, 'a draft: nothing');
   ok(R.plan(turn(), ctx({ svc: Object.assign({}, sun, { cancelled: true }) }), 0).length === 0, 'a cancelled service: nothing');
   ok(R.plan(turn(), ctx(), sa('2027-01-10', '10:00')).length === 0, 'once the service has started: nothing');
-  ok(R.plan(turn({ state: undefined }), ctx(), 0).length === 2, 'a turn from before drafts counts as published');
+  ok(R.plan(turn({ state: undefined }), ctx(), 0).length === 3, 'a scheduled position from before drafts counts as published');
+  const gf = { id: 's1', date: '2027-03-26', time: '09:00' };
+  ok(R.plan(turn({ askedAt: sa('2027-02-28', '09:00') }), ctx({ svc: gf }), 0).map(x => x.at).join() === [sa('2027-03-19', '10:00'), sa('2027-03-22', '10:00'), sa('2027-03-24', '10:00'), sa('2027-03-25', '16:00')].join(),
+    'Good Friday gets all four, counted from Friday');
 }
 
-console.log('The nudge 7 days after being asked');
+console.log('Switched off, kind by kind');
+{
+  const asked = sa('2026-12-20', '11:00'), kinds = cfg => R.plan(turn({ askedAt: asked }), ctx({ cfg: Object.assign({ remindOn: true }, cfg) }), 0).map(x => x.kind).join();
+  ok(kinds({ nudgeOn: false }) === 'first,last,day' && kinds({ firstOn: false }) === 'nudge,last,day' && kinds({ lastOn: false }) === 'nudge,first,day' && kinds({ dayBeforeOn: false }) === 'nudge,first,last',
+    'each of the four can be switched off on its own');
+  ok(kinds({ nudgeOn: false, firstOn: false, lastOn: false, dayBeforeOn: false }) === '', 'all four off: nothing');
+  ok(kinds({ firstBefore: 1, lastBefore: 3 }) === 'nudge,first,day', 'a final reminder set before the first one is left out');
+}
+
+console.log('The nudge 7 days before the service');
 {
   const asked = sa('2026-12-20', '11:00');
   const p = R.plan(turn({ askedAt: asked }), ctx(), 0);
-  ok(p[0].kind === 'nudge' && p[0].at === asked + 7 * D, '7 days after they were asked, while they haven’t answered');
-  ok(R.plan(turn({ askedAt: sa('2027-01-01', '11:00') }), ctx(), 0)[0].kind === 'first', 'not when that would come after the first reminder');
+  ok(p[0].kind === 'nudge' && p[0].at === sa('2027-01-03', '10:00'), '7 days before the service, while they haven’t answered – not 7 days after they were asked');
+  ok(R.plan(turn({ askedAt: sa('2027-01-07', '11:00') }), ctx(), 0).every(x => x.kind !== 'nudge'), 'asked 3 days before the service: no nudge');
+  ok(R.plan(turn({ askedAt: sa('2027-01-03', '11:00') }), ctx(), 0).every(x => x.kind !== 'nudge') && R.plan(turn({ askedAt: sa('2027-01-03', '09:59') }), ctx(), 0)[0].kind === 'nudge',
+    'asked after the nudge’s time: none; asked 7 days before, just before it: the nudge');
   ok(R.plan(turn({ askedAt: asked, status: 'accepted' }), ctx(), 0).every(x => x.kind !== 'nudge'), 'not once they said yes');
-  ok(R.plan(turn({ askedAt: sa('2026-12-19', '21:30') }), ctx(), 0)[0].at === sa('2026-12-27', '07:00'), 'a nudge that falls at night waits until 07:00');
-  ok(R.plan(turn(), ctx({ period: { publishedAt: '2026-12-20 09:00' } }), 0)[0].at === Date.parse('2026-12-27T09:00Z'), 'an older turn counts from when its month was published');
+  ok(R.plan(turn(), ctx(), 0).every(x => x.kind !== 'nudge'), 'nobody knows when they were asked: no nudge');
+  ok(R.plan(turn(), ctx({ period: { publishedAt: '2026-12-20 09:00' } }), 0)[0].kind === 'nudge', 'an older scheduled position counts from when its month was published');
   ok(R.plan(turn({ createdAt: '2026-12-21 09:00' }), ctx(), 0)[0].kind === 'nudge', '…or from when it was made');
-  ok(R.plan(turn({ askedAt: R.msOf('2026-12-20 09:00') }), ctx({ cfg: { remindOn: true, nudgeDays: 3 } }), 0)[0].at === Date.parse('2026-12-23T09:00Z'), 'the church chooses how many days');
+  ok(R.plan(turn({ askedAt: asked }), ctx({ cfg: { remindOn: true, nudgeAt: '21:30' } }), 0)[0].at === sa('2027-01-04', '07:00'), 'a nudge set in quiet hours waits until 07:00');
+  // A quarterly roster, published on one day: each service's nudge a week before it, never all at once
+  const pub = sa('2026-12-28', '12:00'), svcs = ['2027-01-10', '2027-01-17', '2027-01-24'].map((d, i) => ({ id: 'q' + i, date: d, time: '10:00' }));
+  const nudges = svcs.map((v, i) => R.plan(turn({ id: 'tq' + i, serviceId: v.id, askedAt: pub }), ctx({ svc: v }), 0)[0]);
+  ok(nudges.every(n => n.kind === 'nudge') && nudges.map(n => n.at).join() === [sa('2027-01-03', '10:00'), sa('2027-01-10', '10:00'), sa('2027-01-17', '10:00')].join(),
+    'a quarter published on one day: the nudges spread out, one week before each Sunday');
 }
 
 console.log('Away');
 {
   ok(R.plan(turn(), ctx({ away: [{ from: '2027-01-10', to: '2027-01-10' }] }), 0).length === 0, 'away on the day: no reminder at all');
   const p = R.plan(turn({ status: 'accepted' }), ctx({ away: [{ from: '2027-01-04', to: '2027-01-07' }] }), 0);
-  ok(p.length === 1 && p[0].at === sa('2027-01-08', '10:00'), 'away when the reminder is due: it waits for the first morning they are back');
+  ok(p.length === 2 && p[0].at === sa('2027-01-08', '10:00') && p[1].kind === 'day', 'away when the first reminder is due: it waits for the first morning they are back');
   const q = R.plan(turn(), ctx({ away: [{ from: '2027-01-05', to: '2027-01-08' }] }), 0);
-  ok(q.map(x => x.kind).join() === 'first' && q[0].at === sa('2027-01-09', '10:00'), 'back only on Saturday: one reminder then, not two');
+  ok(q.map(x => x.kind).join() === 'first,day' && q[0].at === sa('2027-01-09', '10:00'), 'back only on Saturday: one reminder then, not two – and the day-before message that afternoon');
   ok(R.plan(turn(), ctx({ away: [{ from: '2027-01-05', to: '2027-01-07' }, { from: '2027-01-08', to: '2027-01-09' }] }), 0).length === 0, 'back only on the day itself, after the service: nothing (the leader sees it on the roster)');
   ok(R.awayOn([{ from: '2027-01-01' }], '2027-01-01') && !R.awayOn([{ from: '2027-01-01' }], '2027-01-02'), 'a single day away');
 }
 
-console.log('Only the latest goes, once');
+console.log('Only the latest goes, once – a missed time never goes back');
 {
-  const c = ctx();
-  ok(R.due(turn(), c, sa('2027-01-05', '09:00'), []) === '', 'nothing before Wednesday');
-  ok(R.due(turn(), c, sa('2027-01-06', '10:00'), []) === 'first', 'Wednesday 10:00: the first reminder');
-  ok(R.due(turn(), c, sa('2027-01-07', '12:00'), ['first']) === '', 'not twice');
-  ok(R.due(turn(), c, sa('2027-01-08', '10:30'), ['first']) === 'last', 'Friday: the last one');
-  ok(R.due(turn(), c, sa('2027-01-08', '10:30'), []) === 'last', 'both missed: only the latest goes');
-  ok(R.due(turn(), c, sa('2027-01-09', '10:30'), ['last']) === '', 'one sent later means the earlier ones are past');
+  const c = ctx(), t = turn({ askedAt: sa('2026-12-20', '11:00') });
+  ok(R.due(t, c, sa('2027-01-03', '09:00'), []) === '', 'nothing before the nudge');
+  ok(R.due(t, c, sa('2027-01-03', '10:00'), []) === 'nudge', 'a week before: the nudge');
+  ok(R.due(t, c, sa('2027-01-06', '10:00'), ['nudge']) === 'first', 'Wednesday 10:00: the first reminder');
+  ok(R.due(t, c, sa('2027-01-07', '12:00'), ['nudge', 'first']) === '', 'not twice');
+  ok(R.due(t, c, sa('2027-01-08', '10:30'), ['nudge', 'first']) === 'last', 'Friday: the final one');
+  ok(R.due(t, c, sa('2027-01-08', '10:30'), []) === 'last', 'a missed time (the app wasn’t opened, the robot was down): only the latest goes');
+  ok(R.due(t, c, sa('2027-01-09', '17:00'), ['nudge']) === 'day', '…and on Saturday afternoon that is the day-before message');
+  ok(R.due(t, c, sa('2027-01-09', '17:00'), ['nudge'], R.MAIL_KINDS) === 'last', 'by email the day-before message doesn’t count: the final reminder still goes');
+  ok(R.due(t, c, sa('2027-01-09', '10:30'), ['last']) === '' && R.due(t, c, sa('2027-01-08', '10:30'), ['day']) === '', 'one sent later means the earlier ones are past');
   ok(R.due(turn({ status: 'accepted' }), c, sa('2027-01-08', '10:30'), ['first']) === '', 'said yes after Wednesday: no Friday message');
-  ok(R.due(turn(), c, sa('2027-01-10', '10:00'), []) === '', 'never once the service has started');
+  ok(R.due(t, c, sa('2027-01-10', '10:00'), []) === '', 'never once the service has started');
 }
 
 console.log('Messages: each person’s own app, into their own inbox');
@@ -95,27 +126,48 @@ console.log('Messages: each person’s own app, into their own inbox');
   const data = { turns: [turn(), turn({ id: 't2', personId: 'p2' }), turn({ id: 't3', status: 'declined' })], services: [sun], cfg: on };
   const now = sa('2027-01-06', '11:00');
   const w = R.toWrite('p1', data, now, []);
-  ok(w.length === 1 && w[0].turn.id === 't1' && w[0].kind === 'first', 'only their own turns, never a declined one');
+  ok(w.length === 1 && w[0].turns.map(t => t.id).join() === 't1' && w[0].kind === 'first' && w[0].date === '2027-01-10', 'only their own scheduled positions, never a declined one');
   ok(R.toWrite('p1', Object.assign({}, data, { cfg: {} }), now, []).length === 0, 'nothing while reminders are off');
-  ok(R.toWrite('p1', data, now, [R.messageId('first', 't1', 'p1')]).length === 0, 'a reminder already in their Messages is not written again');
-  const m = R.message(turn(), 'first', 'p1', 'A p1');
-  ok(m.id === 'rr_first_t1_p1' && m.kind === 'roster' && m.roster === 'soon' && JSON.stringify(m.to) === '["p1"]' && m.fromId === 'p1' && JSON.stringify(m.turns) === '["t1"]', 'the reminder is from them, to them, with a fixed id');
-  ok(R.message(turn(), 'last', 'p1').roster === 'answer' && R.message(turn(), 'nudge', 'p1').roster === 'answer', 'the nudge and the Friday message ask for an answer');
+  ok(R.toWrite('p1', data, now, [R.messageId('first', '2027-01-10', 'p1')]).length === 0, 'a reminder already in their Messages is not written again');
+  ok(R.toWrite('p1', data, now, ['rr_first_t1_p1']).length === 0, '…nor one written before 0.147.0 under the scheduled position’s own id');
+  const m = R.message(w[0], 'p1', 'A p1');
+  ok(m.id === 'rr_first_2027-01-10_p1' && m.kind === 'roster' && m.roster === 'soon' && JSON.stringify(m.to) === '["p1"]' && m.fromId === 'p1' && JSON.stringify(m.turns) === '["t1"]',
+    'the reminder is from them, to them, with a fixed id: the kind, the service day and the person');
+  ok(R.message({ kind: 'last', date: 'x', turns: [] }, 'p1').roster === 'answer' && R.message({ kind: 'nudge', date: 'x', turns: [] }, 'p1').roster === 'answer' && R.message({ kind: 'day', date: 'x', turns: [] }, 'p1').roster === 'tomorrow',
+    'the nudge and the final one ask for an answer; the day before says what and when');
   ok(!/reason|why|note/i.test(JSON.stringify(Object.keys(m))), 'a reminder carries no reason');
 }
 
-console.log('The leader is told after the Friday message');
+console.log('Two jobs on one day: one message listing both');
+{
+  const early = { id: 's8', date: '2027-01-10', time: '08:00' };
+  const turns = [turn({ id: 'tB', serviceId: 's1', positionId: 'read' }), turn({ id: 'tA', serviceId: 's8', positionId: 'sound', status: 'accepted' }), turn({ id: 'tC', serviceId: 's9' })];
+  const data = { turns, services: [sun, early, { id: 's9', date: '2027-01-17', time: '10:00' }], cfg: on };
+  const w = R.toWrite('p1', data, sa('2027-01-06', '11:00'), []);
+  ok(w.length === 1 && w[0].kind === 'first' && w[0].turns.map(t => t.id).join() === 'tA,tB', 'Wednesday: one first reminder for the 8:00 and the 10:00, earliest first (next week’s Sunday not yet)');
+  const f = R.toWrite('p1', data, sa('2027-01-08', '11:00'), [R.messageId('first', '2027-01-10', 'p1')]);
+  ok(f.length === 1 && f[0].kind === 'last' && f[0].turns.map(t => t.id).join() === 'tB', 'Friday: the final reminder only for the one they haven’t said yes to');
+  const d = R.toWrite('p1', data, sa('2027-01-09', '16:00'), ['rr_first_2027-01-10_p1', 'rr_last_2027-01-10_p1']);
+  ok(d.length === 1 && d[0].kind === 'day' && d[0].turns.length === 2 && R.message(d[0], 'p1').id === 'rr_day_2027-01-10_p1', 'Saturday 16:00: one day-before message with both');
+  const items = [{ time: '08:00', role: 'Sound desk' }, { time: '10:00', role: 'Reader' }];
+  ok(R.dayText('Sun 10 Jan', items.slice(1)) === 'Tomorrow, Sun 10 Jan, you are serving at 10:00 as Reader.', 'the words: what and when, with the position’s name as the roster has it');
+  ok(R.dayText('Sun 10 Jan', items) === 'Tomorrow, Sun 10 Jan, you are serving:\n08:00 – Sound desk\n10:00 – Reader', 'serving twice: both listed in one message');
+  ok(R.dayText('So 10 Jan', items.slice(1), (s, v) => s === 'Tomorrow, {day}, you are serving at {time} as {role}.' ? 'Môre, ' + v.day + ', dien jy om ' + v.time + ' as ' + v.role + '.' : s) === 'Môre, So 10 Jan, dien jy om 10:00 as Reader.', 'in the person’s own language');
+}
+
+console.log('The leader is told after the final reminder');
 {
   const teams = [{ id: 'tech', name: 'Sound', rosteredBy: 'leaders', leaderIds: ['L1'] }, { id: 'door', name: 'Welcome', leaderIds: ['L2'] }];
   const turns = [turn(), turn({ id: 't2', personId: 'p2', status: 'accepted' }), turn({ id: 't3', personId: 'p3', teamId: 'door', positionId: 'd' }), turn({ id: 't4', personId: 'p4', status: 'declined' })];
   const data = { turns, services: [sun], teams, positions: [], cfg: on, rosterTeam: ['R1'] };
-  ok(R.leaderNotices(['L1'], data, sa('2027-01-08', '09:00'), []).length === 0, 'not before the Friday message');
+  ok(R.leaderNotices(['L1'], data, sa('2027-01-08', '09:00'), []).length === 0, 'not before the final reminder (2 days before)');
   const n = R.leaderNotices(['L1'], data, sa('2027-01-08', '10:00'), []);
   ok(n.length === 1 && n[0].turns.join() === 't1' && n[0].id === 'rl_2027-01-06_L1', 'a team its leaders roster: its leader, about who hasn’t answered (not a yes, not a no)');
   const r = R.leaderNotices(['R1'], data, sa('2027-01-08', '10:00'), []);
   ok(r.length === 1 && r[0].turns.join() === 't3', 'a team the office rosters: the roster team');
   ok(R.leaderNotices(['L2'], data, sa('2027-01-08', '10:00'), []).length === 0, 'that team’s own leader isn’t told twice over the office');
   ok(R.leaderNotices(['L1'], data, sa('2027-01-08', '10:00'), ['rl_2027-01-06_L1']).length === 0, 'once a week');
+  ok(R.leaderNotices(['L1'], Object.assign({}, data, { cfg: { remindOn: true, lastOn: false } }), sa('2027-01-08', '10:00'), []).length === 1, 'the final reminder switched off: the leader is still told at its time');
   ok(R.leaderNotices(['L1'], data, sa('2027-01-10', '10:00'), []).length === 0, 'not once the service has started');
   ok(R.notice(n[0], 'L1', 'A L1').to.join() === 'L1' && R.notice(n[0], 'L1').roster === 'unanswered', 'written by the leader’s own app, to themselves');
 }
@@ -135,6 +187,10 @@ console.log('Email and SMS: the robot');
   ok(R.robotWork(Object.assign({}, data, { away: { p1: [{ from: '2027-01-05', to: '2027-01-06' }] } }), now).every(x => x.personId !== 'p1'), 'away: it waits');
   ok(R.robotWork(Object.assign({}, data, { prefs: { p1: { away: ['2027-01-10~2027-01-10'] } } }), now).every(x => x.personId !== 'p1'), 'the dates away kept with their choices count too');
   ok(R.sentBy({ mail: ['first:p1', 'ask:p1'], sms: ['nudge:p1', 'first:p2'] }, 'p1').sort().join() === 'first,nudge', 'what was sent to whom, either way');
+  ok(R.robotWork(data, sa('2027-01-09', '16:30')).every(x => x.kind === 'last') && R.robotWork(Object.assign({}, data, { notes: { t1: { mail: ['last:p1'] } } }), sa('2027-01-09', '16:30')).every(x => x.personId !== 'p1'),
+    'never the day-before message by email or SMS (it is in Messages only)');
+  const gf = Object.assign({}, data, { services: [{ id: 's1', date: '2027-03-26', time: '09:00' }] });
+  ok(R.robotWork(gf, sa('2027-03-22', '10:05')).length === 2 && R.robotWork(gf, sa('2027-03-21', '10:05')).length === 0, 'Good Friday: the first reminder on the Monday');
   // Which way, once the copy is open
   ok(R.pickWay({ email: 'a@x.org', mobile: '' }, {}, on, 0) === 'mail', 'an email address: email');
   ok(R.pickWay({ email: '', mobile: '0821234567' }, { sms: true }, { smsOn: true }, 5) === 'sms', 'no email, agreed to SMS: SMS');
@@ -145,6 +201,26 @@ console.log('Email and SMS: the robot');
   const sw = { id: 't1', mode: 'next', status: 'asked', toId: 'p5', untilMs: now + 6 * H };
   ok(R.askWork({ swaps: [sw], prefs: {}, cfg: on }, now).map(x => x.personId + x.kind).join() === 'p5ask', 'the person asked to cover is told by email too');
   ok(R.askWork({ swaps: [sw], prefs: {}, notes: { t1: { mail: ['ask:p5'] } }, cfg: on }, now).length === 0 && R.askWork({ swaps: [Object.assign({}, sw, { untilMs: now - 1 })], cfg: on }, now).length === 0, 'once, and not after their time is up');
+}
+
+console.log('Switching reminders off: the roster team is told');
+{
+  ok(R.switchedOff({}, { email: false }).join() === 'email' && R.switchedOff({ email: false }, { email: false }).length === 0, 'email switched off: told once (not again while it stays off)');
+  ok(R.switchedOff({ sms: true }, { sms: false }).join() === 'sms' && R.switchedOff({}, { sms: false }).length === 0, 'an SMS agreement withdrawn: told; never agreed: nothing to tell');
+  ok(R.switchedOff({}, { email: true, sms: true }).length === 0, 'switching on: nothing');
+  const turns = [turn({ id: 'tLate', serviceId: 's2' }), turn(), turn({ id: 'tNo', status: 'declined' }), turn({ id: 'tDraft', state: 'draft' }), turn({ id: 'tGone', serviceId: 's0' }), turn({ id: 'tX', serviceId: 's3' }), turn({ id: 'tOther', personId: 'p2' })];
+  const services = [sun, { id: 's2', date: '2027-01-17', time: '10:00' }, { id: 's0', date: '2027-01-03', time: '10:00' }, { id: 's3', date: '2027-01-24', cancelled: true }];
+  const now = sa('2027-01-05', '12:00');
+  const coming = R.comingTurns('p1', turns, services, now);
+  ok(coming.join() === 't1,tLate', 'only their scheduled positions still to come: published, not declined, not cancelled – soonest first');
+  const n = R.offNote('email', 'p1', 'Anna Example', coming, ['R1', 'R2', 'p1'], now, 'Anna Example has switched off reminders by email.');
+  ok(n.id === 'ro_email_p1_2027-01-05' && n.roster === 'remindoff' && n.kind === 'roster' && n.fromId === 'p1' && n.to.join() === 'R1,R2' && n.turns.join() === 't1,tLate',
+    'one note from them to the roster team (not to themselves), its id made from the way, the person and the day – so never twice');
+  ok(!/reason|why|note/i.test(JSON.stringify(Object.keys(n))) && !/because/i.test(n.body), 'which way, never a reason');
+  ok(R.offNote('sms', 'p1', 'A', [], ['R1'], now) === null && R.offNote('sms', 'p1', 'A', ['t1'], [], now) === null && R.offNote('sms', 'p1', 'A', ['t1'], ['p1'], now) === null,
+    'nobody serving soon, or nobody on the roster team: no note');
+  ok(R.offNote('post', 'p1', 'A', ['t1'], ['R1'], now) === null, 'only email or SMS');
+  ok(R.offNoteId('sms', 'p1', Date.parse('2027-01-05T23:30:00Z')) === 'ro_sms_p1_2027-01-05', 'the day is the server’s (UTC), as the database rules check it');
 }
 
 console.log('The robot’s copy of an address');

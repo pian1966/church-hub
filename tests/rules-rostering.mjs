@@ -542,6 +542,12 @@ export default async function (x) {
     await cannot(pastor.doc('rosterConfig/main').set({ remindOn: false }, { merge: true })); await cannot(lead.doc('rosterConfig/main').set({ remindOn: false }, { merge: true }));
     await cannot(admin.doc('rosterConfig/main').set({ smsLimit: 5001 }, { merge: true })); await can(admin.doc('rosterConfig/main').set({ smsLimit: 2 }, { merge: true }));
     await can(rosters.doc('rosterConfig/main').set({ quietFrom: '21:00' }, { merge: true }));   // the roster team's own settings still change with SMS set
+    // Counted from the service's own day (10 Dec 2026): a switch, days before and a time for each kind; the older weekday keys still accepted
+    await can(rosters.doc('rosterConfig/main').set({ nudgeOn: true, nudgeBefore: 7, nudgeAt: '10:00', firstOn: true, firstBefore: 4, lastOn: false, lastBefore: 2, dayBeforeOn: true, dayBeforeAt: '16:00' }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ firstBefore: 8 }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ lastBefore: 0 }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ nudgeBefore: 29 }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ dayBeforeOn: 'yes' }, { merge: true }));
+    await cannot(rosters.doc('rosterConfig/main').set({ dayBeforeAt: '4pm' }, { merge: true })); await cannot(rosters.doc('rosterConfig/main').set({ firstBefore: 4.5 }, { merge: true }));
+    await cannot(lead.doc('rosterConfig/main').set({ nudgeOn: false }, { merge: true }));
   });
 
   // Dates from today, so these checks keep working whenever they run
@@ -725,6 +731,32 @@ export default async function (x) {
     await cannot(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], updatedAt: '2026-12-10T06:00:00.000Z' + '0'.repeat(20) })));   // at most 40
     await can(bot.doc('messages/needed_rr64').set(r({ roster: 'needed', turns: ['rr64'], to: ['p05', 'p52'], createdAt: '2026-12-10T06:00:00+02:00', updatedAt: '2026-12-10T06:00:00.000Z' })));
     await cannot(bot.doc('messages/needed_rr63').set(r({ roster: 'needed', to: ['p05'] })));                 // that chain is still asking
+  });
+
+  await t('rosters: reminders – the day before (one per person and day), and the roster team told when someone switches reminders off', async () => {
+    const m = (o) => Object.assign({ kind: 'roster', roster: 'tomorrow', turns: ['rr61'], fromId: 'p61', fromName: 'Rem p61', to: ['p61'], title: '', audience: '', body: 'Tomorrow, you are serving at 10:00 as Door.', deliveredBy: [], readBy: [] }, o);
+    await can(rem.doc('messages/rr_day_' + soon + '_p61').set(m()));
+    await cannot(rem.doc('messages/rr_day_' + soon + '_p61').set(m({ body: 'again' })));                    // one a day: never a second one
+    await cannot(rem.doc('messages/rr_day_' + far + '_p61').set(m({ to: ['p05'] })));                      // only to themselves
+    await cannot(rem.doc('messages/rr_day_' + far + '_p54').set(m()));                                       // under their own id only
+    const today = new Date().toISOString().slice(0, 10), yday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    // A message to others carries the sender's own name: on the emulator tests/rules.test.mjs fills it in unless it is kept (x.keep)
+    const keep = x.keep || (n => n);
+    const off = (o) => Object.assign({ kind: 'roster', roster: 'remindoff', turns: ['rr61'], fromId: 'p61', fromName: keep('Rem p61'), to: ['p01', 'p05'], title: '', audience: '', body: 'Rem p61 has switched off reminders by email.', deliveredBy: [], readBy: [] }, o);
+    const id = 'messages/ro_email_p61_' + today;
+    await can(rem.doc('remindPrefs/p61').set({ email: true }, { merge: true }));
+    await cannot(rem.doc(id).set(off()));                                                                    // email is still on: not before the change is on the database
+    await can(rem.doc('remindPrefs/p61').set({ email: false }, { merge: true }));
+    await cannot(rem.doc(id).set(off({ to: ['p01', 'p54'] }))); await cannot(rem.doc(id).set(off({ to: ['p01', 'p61'] })));   // the roster team only
+    for (const tid of ['rrx', 'rr61no', 'rr61d', 'nothing']) await cannot(rem.doc(id).set(off({ turns: [tid] })));   // someone else's, declined, a draft, none
+    await cannot(rem.doc('messages/ro_email_p61_' + yday).set(off())); await cannot(rem.doc('messages/ro_email_p54_' + today).set(off()));   // its id is today's and theirs
+    await cannot(rem.doc('messages/ro_sms_p61_' + today).set(off()));                                      // no SMS agreement was withdrawn
+    await cannot(rem.doc(id).set(off({ fromName: keep('The office') })));                                          // in their own name
+    await cannot(mate.doc(id).set({ kind: 'office', audience: 'Office', title: '', body: 'x', fromId: 'p54', fromName: 'A p54', to: [], deliveredBy: ['p54'], readBy: ['p54'] }));   // nobody takes the id first
+    await can(rem.doc(id).set(off()));
+    await cannot(rem.doc(id).set(off({ body: 'again' })));                                                   // once a day for each way
+    await can(rosters.doc(id).get());                                                                         // the roster team reads it
+    await can(rem.doc('remindPrefs/p61').set({ email: true }, { merge: true }));
   });
 
   await t('rosters: reminders – what the robot reads, and what it never reads', async () => {

@@ -43,7 +43,7 @@
 var Msg = (function () {
   'use strict';
   var KINDS = ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library'];
-  var ROSTER_NOTES = ['ask', 'remind', 'declined', 'off', 'awayask', 'cover', 'covered', 'cancelled', 'back', 'lead', 'offer', 'welcome', 'joined', 'needed'], MAX_TURNS = 100;
+  var ROSTER_NOTES = ['ask', 'remind', 'declined', 'off', 'awayask', 'cover', 'covered', 'cancelled', 'back', 'lead', 'offer', 'welcome', 'joined', 'needed'], MAX_TURNS = 100;   // reminders (js/remind.js) are made there
   var MAX_BODY = 4000, MAX_TITLE = 120;
   /** What attendees may do (Settings → Attendees): the choices and the default are kept with the rest of "who can see what"
    *  in js/access.js. */
@@ -232,8 +232,9 @@ var Msg = (function () {
   function inbox(messages, pid, office, now) { return (messages || []).filter(function (m) { return ((m.to || []).indexOf(pid) >= 0 || (office && m.kind === 'office' && m.fromId !== pid)) && arrived(m, pid, now); }).sort(newestFirst); }
   /** Messages this person sent (or, for Administrators and Pastors, everyone's: all = true), newest first. */
   function sent(messages, pid, all) { return (messages || []).filter(function (m) { return (all || m.fromId === pid) && !selfNote(m); }).sort(newestFirst); }
-  /** An event reminder, written by a person's own Church & Trellis into their own inbox (js/events.js reminder). */
-  function selfNote(m) { return !!m && m.kind === 'event' && m.about === 'remind'; }
+  /** A reminder written by a person's own Church & Trellis into their own inbox: an event reminder (js/events.js reminder), or a roster
+   *  reminder (js/remind.js: soon, answer, the day before, and the leader's "still to answer") – shown as new, never as sent. */
+  function selfNote(m) { return !!m && ((m.kind === 'event' && m.about === 'remind') || (m.kind === 'roster' && ['soon', 'answer', 'tomorrow', 'unanswered'].indexOf(m.roster) >= 0 && (m.to || []).length === 1 && m.to[0] === m.fromId)); }
   function isUnread(m, pid, office, now) { return ((m.to || []).indexOf(pid) >= 0 || (office && m.kind === 'office')) && (m.fromId !== pid || selfNote(m)) && (m.readBy || []).indexOf(pid) < 0 && arrived(m, pid, now); }
   function unread(messages, pid, office, now) { return (messages || []).filter(function (m) { return isUnread(m, pid, office, now); }); }
   /** Ticks, as on WhatsApp: 'sent' (✓ grey) – 'delivered' (✓✓ grey) once it has reached EVERYONE it went to – 'some'

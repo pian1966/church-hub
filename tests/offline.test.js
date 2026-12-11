@@ -6,6 +6,7 @@ const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if 
 console.log('What may be changed offline (stage 1)');
 ok(Offline.mayWait('assignments', { personId: 'x' }, 'me') && Offline.mayWait('messages', {}, 'me') && Offline.mayWait('leaveRequests', {}, 'me')
   && Offline.mayWait('blockouts', {}, 'me') && Offline.mayWait('eventSignups', {}, 'me'), 'roster replies, messages, leave requests, away dates, event sign-ups');
+ok(Offline.mayWait('visits', { pid: 'x' }, 'me'), 'recording a pastoral visit (Store.visitSave asks this too, so nothing waits on a shared computer)');
 ok(Offline.mayWait('people', { id: 'me' }, 'me') && !Offline.mayWait('people', { id: 'someone' }, 'me'), 'your own details, not someone else’s (that is stage 2)');
 ok(Offline.mayWait('people', { id: 'spouse' }, ['me', 'spouse']), 'or someone sharing your sign-in');
 ok(Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'draft' }, 'me') && Offline.mayWait('pettyEntries', { type: 'spend', by: 'me', status: 'cash-out' }, 'me')

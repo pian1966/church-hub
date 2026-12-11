@@ -2,7 +2,8 @@
  * Church & Trellis – pastoral care and visits: the rules in one place (docs/PASTORAL-VISITS-PLAN.md; the data layer handover
  * docs/architecture/handover/visits-opus.md section 4). Pure: nothing here reads or writes the database. The screens, js/store.js, the
  * rules tests and the reminder robot all use it; nobody works any of this out again elsewhere. firestore.rules "Pastoral care and visits"
- * enforces the same answers about who sees what (tests/rules-visits.mjs checks both agree on every case).
+ * enforces the same answers about who sees what (tests/rules-visits.mjs checks, for every read it tries, that canSeeEntry, canSeeVisit and
+ * canReadNote give the rules' answer).
  *
  * Two kinds of level, kept apart: the CARE LEVEL of an entry (1 Urgent, 2 Seriously ill, 3 Recovering, 4 Long-term housebound; 0 for
  * someone bereaved or listed for another reason) and the PRIVACY of a note (1 Team, 2 Leader and pastors, 3 Pastors only).
@@ -69,25 +70,33 @@ var Visits = (function () {
   function canSeeNeed(w, need, e) { return !!need && (team(w) || inList(w, [need.who, need.createdBy]) || leads(w, need.gid) || named(w, e)); }
   /** May this person record a visit to pid? round: this month's careRounds record (a communion assistant's visit). */
   function mayRecord(w, pid, e, opts) {
-    var o = opts || {}, g = o.gid !== undefined ? o.gid : e ? e.forGroup : '';
+    var o = opts || {}, g = o.gid !== undefined && o.gid !== '' ? o.gid : e && e.open === true && e.forGroup ? e.forGroup : e ? e.gid || '' : '';   // closed or before consent: the caring group
     if (o.kind === 'communion' && communion(w) && !!o.round && !!(o.round.rows || {})[pid]) return true;
     return !!(w && w.staff) || coord(w) || named(w, e) || (leads(w, g) && ((w.groups[g] || {}).memberIds || []).indexOf(pid) >= 0) || !!(w && w.council);
   }
   function mayTouch(w, e) { return !!e && e.open === true && (named(w, e) || leads(w, e.forGroup)); }
   function mayManage(w) { return team(w); }
-  /** The caring group of a visit to someone (gid and ill come from their entry; without one, a Care Group they are in). */
+  /** The caring group of a visit to someone: an open entry's forGroup (and ill from forList); a closed entry counts as none. try: the gids
+   *  to try in turn when this phone holds no open entry – each Care Group the person is in, then '' (Store.visitSave stops at the first
+   *  the rules accept). */
   function visitGroup(pid, e, groups) {
-    if (e) return { gid: e.forGroup || '', ill: e.forList === true };
+    if (e && e.open === true) return { gid: e.forGroup || '', ill: e.forList === true, try: [e.forGroup || ''] };
     var ids = Object.keys(groups || {}).filter(function (g) { return groups[g].type !== 'life' && (groups[g].memberIds || []).indexOf(pid) >= 0; });
-    return { gid: ids.length === 1 ? ids[0] : '', ill: false };
+    return { gid: ids.length === 1 ? ids[0] : '', ill: false, try: ids.concat(['']) };
   }
-  /** Should the visitor be reminded that a second adult is advised? Under 18 (as js/access.js under18) or the entry says so. */
-  function secondAdult(e, person, today) {
-    if (e && e.two === true) return true;
+  /** Under 18 today (as js/access.js under18): a child, or a birth date less than 18 years ago. */
+  function under18(person, today) {
     if (!person) return false;
     if (person.familyRole === 'child') return true;
     var b = String(person.birthDate || '').slice(0, 10), t = String(today || '').slice(0, 10);
     return /^\d{4}-\d{2}-\d{2}$/.test(b) && /^\d{4}-\d{2}-\d{2}$/.test(t) && b > String(Number(t.slice(0, 4)) - 18) + t.slice(4);
+  }
+  /** Should the visitor be reminded that a second adult is advised? The entry says so (two), the person is under 18, or this phone does
+   *  not know the person at all (a member's phone holds no birth dates: better a reminder too many). */
+  function secondAdult(e, person, today) {
+    if (e && e.two === true) return true;
+    if (!person) return true;
+    return under18(person, today);
   }
 
   /* ---------- the care list ---------- */
@@ -343,20 +352,26 @@ var Visits = (function () {
   }
   /** A map pin for "area only": about a kilometre out, the same each time. */
   function fuzz(lat, lng) { return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 }; }
-  /** What is past its date (section 10): { care: [pid], visits: [id] } – a note goes with its visit. keep: months (6–60). */
-  function sweep(entries, visits, today, keep) {
-    var k = Math.min(60, Math.max(6, keep || 60)), byPid = {}, out = { care: [], visits: [] };
+  /** What is past its date (section 10). entries: every entry this phone knows (open ones too, so their visits are kept); visits: visits
+   *  asked for by month; refs: referrals asked for by date. { care: [pid] – each goes with its visits, notes, needs and referrals (asked
+   *  for by pid), the entry last; visits: [id] – a visit to someone with no entry, with its notes; refs: [id] – a referral about nobody on
+   *  the list }. A held entry keeps everything; a refused consent goes after 30 days. keep: months (6–60). */
+  function sweep(entries, visits, today, keep, refs) {
+    var k = Math.min(60, Math.max(6, keep || 60)), byPid = {}, out = { care: [], visits: [], refs: [] };
+    var past = function (from, days) { return !!from && add(String(from).slice(0, 10), days) < today; };
     (entries || []).forEach(function (e) {
       byPid[e.id] = e;
-      if (e.open || e.hold === true || !e.closedAt) return;
-      if (add(String(e.closedAt).slice(0, 10), e.closedWhy === 'declined' ? 30 : 30 * k) < today) out.care.push(e.id);
+      if (!e.open && e.hold !== true && past(e.closedAt, e.closedWhy === 'declined' ? 30 : 30 * k)) out.care.push(e.id);
     });
-    (visits || []).forEach(function (v) {
-      var e = byPid[v.pid];
-      var from = e ? (e.open || e.hold === true || !e.closedAt ? '' : String(e.closedAt).slice(0, 10)) : String(v.createdAt || v.day || '').slice(0, 10);
-      if (from && add(from, 30 * k) < today) out.visits.push(v.id);
-    });
+    (visits || []).forEach(function (v) { if (!byPid[v.pid] && past(v.createdAt || v.day, 30 * k)) out.visits.push(v.id); });
+    (refs || []).forEach(function (r) { if (!(r.pid && byPid[r.pid]) && past(r.at, 30 * k)) out.refs.push(r.id); });
     return out;
+  }
+  /** The dates and months before which things go (section 10): closed (an entry closed before it is past, 'yyyy-mm-dd'), ym (visits
+   *  made in or before that month may be past), returnsYm (returns are kept 12 months), monthYm (careMonth and careRounds: visitsKeep). */
+  function cutoffs(today, keep) {
+    var k = Math.min(60, Math.max(6, keep || 60)), closed = add(today, -30 * k);
+    return { closed: closed, ym: closed.slice(0, 7), returnsYm: addMonths(today, -12).slice(0, 7), monthYm: addMonths(today, -k).slice(0, 7) };
   }
   /** Church health lines (counts only, never names). */
   function healthLines(d, today) {
@@ -387,13 +402,13 @@ var Visits = (function () {
     add: add, addMonths: addMonths, mondayOf: mondayOf, nextMonday: nextMonday, tsMs: tsMs,
     coord: coord, team: team, named: named, leads: leads, leader: leader, secretary: secretary, concernContact: concernContact, communion: communion,
     share: share, canSeeEntry: canSeeEntry, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
-    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult,
+    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18,
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,
     robotWork: robotWork, sentence: sentence, concernCheckDue: concernCheckDue, concernNotices: concernNotices,
     measures: measures, statsOf: statsOf, council: council, yearly: yearly, notVisited: notVisited, coverage: coverage,
-    roundWeek: roundWeek, roundFor: roundFor, fuzz: fuzz, sweep: sweep, healthLines: healthLines
+    roundWeek: roundWeek, roundFor: roundFor, fuzz: fuzz, sweep: sweep, cutoffs: cutoffs, healthLines: healthLines
   };
 })();
 if (typeof module !== 'undefined') module.exports = Visits;

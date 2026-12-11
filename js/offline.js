@@ -22,7 +22,8 @@ var Offline = (function () {
     leaveRequests: 'any', away: 'any',   // asking for leave (and the away dates of leave approved at once)
     eventSignups: 'any',   // signing up for an event
     people: 'own', details: 'own', directory: 'own', contacts: 'own',   // Me: a person's own details (and what follows from them)
-    pettyEntries: 'spend'  // a petty cash spend of one's own: filling it in, cash taken, sending it with its slip (it waits as a whole)
+    pettyEntries: 'spend', // a petty cash spend of one's own: filling it in, cash taken, sending it with its slip (it waits as a whole)
+    visits: 'any'          // recording a pastoral visit (it waits whole, with its note; Store.visitSave)
   };
   /** The petty cash statuses a spender may leave a spend in while offline (approving, paying back and voiding need a connection). */
   var PETTY_OWN = ['draft', 'cash-out', 'waiting', 'sent-back'];

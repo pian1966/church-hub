@@ -1551,13 +1551,13 @@
   // { source: 'cache' }: the copy on the device – the database itself unless a test froze an older copy (F.freezeCache())
   Query.prototype.get = function (opts) { try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); } };
   Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
-  function matches(q, d) {
+  function matches(q, d, k) {
     var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time
-    return q.filters.every(function (f) { var v = d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
+    return q.filters.every(function (f) { var v = f[0] === '__name__' ? lastId(k) : d[f[0]]; return f[1] === '==' ? v === f[2] : f[1] === '<' ? v !== undefined && num(v) < num(f[2]) : f[1] === '<=' ? v !== undefined && num(v) <= num(f[2]) : f[1] === '>' ? v !== undefined && num(v) > num(f[2]) : f[1] === '>=' ? v !== undefined && num(v) >= num(f[2]) : f[1] === 'array-contains' ? Array.isArray(v) && v.indexOf(f[2]) >= 0 : f[1] === 'in' ? f[2].indexOf(v) >= 0 : f[1] === 'array-contains-any' ? Array.isArray(v) && v.some(function (x) { return f[2].indexOf(x) >= 0; }) : false; });
   }
   function run(q, from) {
     var docs = from || F.docs;
-    var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k]); });
+    var out = Object.keys(docs).filter(function (k) { return parentOf(k) === q.coll && matches(q, docs[k], k); });
     // Like Firestore, a query is refused if it could return anything the reader may not see.
     var pol = POLICY[q.coll]; if (pol && pol.list && !pol.list(ctx(), q.filters)) throw denied('list ' + q.coll + ' ' + JSON.stringify(q.filters));
     var bad = out.filter(function (k) { return !canRead(k, docs[k]); });

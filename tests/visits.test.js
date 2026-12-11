@@ -32,8 +32,14 @@ console.log('Who sees what (the same answers as firestore.rules)');
   ok(V.mayTouch(who('vis'), e) && !V.mayTouch(who('vis'), entry({ open: false, visitors: ['vis'] })) && V.mayManage(who('co')) && !V.mayManage(who('vis')), 'touching and managing an entry');
   ok(V.visitGroup('x1', e).gid === 'g1' && V.visitGroup('x1', e).ill && V.visitGroup('x2', null, groups).gid === 'g1' && V.visitGroup('x1', null, groups).gid === '',
     'a visit\'s group comes from the entry; without one, the one Care Group they are in (two: none)');
+  const closedE = entry({ open: false, visitors: [], forGroup: '', forList: false, closedWhy: 'recovered' });
+  ok(V.visitGroup('x2', Object.assign({}, closedE, { id: 'x2' }), groups).gid === 'g1' && !V.visitGroup('x2', closedE, groups).ill && V.visitGroup('x2', closedE, groups).try.join() === 'g1,'
+    && V.visitGroup('x1', e).try.join() === 'g1', 'a closed entry counts as none: each Care Group the person is in is tried, then none');
+  ok(V.mayRecord(who('ld'), 'x1', closedE) && V.mayRecord(who('ld'), 'x1', entry({ consent: 'none', forGroup: '', forList: false })) && !V.mayRecord(who('ld2'), 'x1', closedE),
+    'the caring group\'s leader may record a visit after the entry closes, and before the person agrees');
   ok(V.secondAdult(null, { birthDate: '2010-05-01' }, '2026-12-11') && !V.secondAdult(null, { birthDate: '1990-05-01' }, '2026-12-11') && V.secondAdult({ two: true }, {}, '2026-12-11')
-    && V.secondAdult(null, { familyRole: 'child' }, '2026-12-11'), 'a second adult is advised: under 18, or when the entry says so');
+    && V.secondAdult(null, { familyRole: 'child' }, '2026-12-11') && V.secondAdult(null, null, '2026-12-11') && V.under18({ birthDate: '2010-05-01' }, '2026-12-11') && !V.under18(null, '2026-12-11'),
+    'a second adult is advised: under 18, when the entry says so, or when this phone doesn\'t know the person (no birth year)');
 }
 
 console.log('The care list');
@@ -122,7 +128,13 @@ console.log('Counts and reports');
   ok(JSON.stringify(V.fuzz(-29.48731, 30.23109)) === '{"lat":-29.49,"lng":30.23}', 'area-only pins');
   const sw = V.sweep([{ id: 'a', open: false, closedAt: '2021-01-01' }, { id: 'b', open: false, closedAt: '2021-01-01', hold: true }, { id: 'c', open: false, closedWhy: 'declined', closedAt: '2026-11-01' },
     { id: 'd', open: true }], [{ id: 'v1', pid: 'a' }, { id: 'v2', pid: 'b' }, { id: 'v3', pid: 'z', createdAt: '2020-01-01' }, { id: 'v4', pid: 'd', createdAt: '2020-01-01' }], '2026-12-11', 60);
-  ok(sw.care.join() === 'a,c' && sw.visits.join() === 'v1,v3', 'past its date: 60 months after care ended (30 days after a refusal); never held; kept while still cared for');
+  ok(sw.care.join() === 'a,c' && sw.visits.join() === 'v3', 'past its date: 60 months after care ended (30 days after a refusal); never held; kept while still cared for; '
+    + 'a listed person\'s visits go with their entry (asked for by person), a visit to someone never listed on its own');
+  const sw2 = V.sweep([{ id: 'd', open: true }], [], '2026-12-11', 60, [{ id: 'r1', at: '2020-01-01' }, { id: 'r2', pid: 'd', at: '2020-01-01' }, { id: 'r3', at: '2026-01-01' }, { id: 'r4', pid: 'z', at: '2020-01-01' }]);
+  ok(sw2.refs.join() === 'r1,r4', 'a referral about nobody on the list goes 60 months after it was sent; one about someone listed goes with them');
+  const cut = V.cutoffs('2026-12-11', 60);
+  ok(cut.closed === '2022-01-06' && cut.ym === '2022-01' && cut.returnsYm === '2025-12' && cut.monthYm === '2021-12' && V.cutoffs('2026-12-11', 6).returnsYm === '2025-12',
+    'the clean-up\'s dates: entries closed before the cut-off, returns 12 months, the monthly summary and the round visitsKeep months');
   const h = V.healthLines({ entries: [entry({ due: '2026-12-01' })], settings: { careConcernIds: [] }, careLeads: ['ld', 'gone'], leaderIds: ['ld'], visitors: ['vis'], returns: {}, team: [{ renew: '2026-11-01' }] }, '2026-12-11');
   ok(['careLate', 'careCheck', 'careReturn', 'careLeads', 'careConcernEmpty'].every(id => h.some(x => x.id === id)) && h.every(x => typeof x.n === 'number'), 'Church health: counts only');
 }

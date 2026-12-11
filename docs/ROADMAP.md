@@ -89,8 +89,8 @@ Members see their own family (and give consent for their children), smart lists 
     0.147.0 was released with seven of them, so they may not be the whole reason: Pastoral care also added 43 functions, 15 match blocks
     and 22 KB in the merge that started failing (compare 0.138.2, refused for too many top-level functions). Next: the owner pastes the
     0.149.1 file into the console (Firestore -> Rules -> Publish). If it is accepted, the workflow should succeed on its next run; if
-    not, the console's exact message says what is left. Rule steps on the closest paths after 0.149.1: see the pull request's
-    "Rule steps" log (no look-up was added; a few more arguments only). **Pastoral care must not be switched on at a real church until
+    not, the console's exact message says what is left. Rule steps on the closest paths after 0.149.1 (measured on GitHub,
+    pull request 535) are the same as 0.149.0's: A 820, B 743, C 443, D 347, E 144, F 383, G 150, H 168, I 443, J 443, K 437. **Pastoral care must not be switched on at a real church until
     the rules on `main` are live.**
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is

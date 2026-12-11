@@ -740,7 +740,9 @@ export default async function (x) {
     await cannot(rem.doc('messages/rr_day_' + far + '_p61').set(m({ to: ['p05'] })));                      // only to themselves
     await cannot(rem.doc('messages/rr_day_' + far + '_p54').set(m()));                                       // under their own id only
     const today = new Date().toISOString().slice(0, 10), yday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-    const off = (o) => Object.assign({ kind: 'roster', roster: 'remindoff', turns: ['rr61'], fromId: 'p61', fromName: 'Rem p61', to: ['p01', 'p05'], title: '', audience: '', body: 'Rem p61 has switched off reminders by email.', deliveredBy: [], readBy: [] }, o);
+    // A message to others carries the sender's own name: on the emulator tests/rules.test.mjs fills it in unless it is kept (x.keep)
+    const keep = x.keep || (n => n);
+    const off = (o) => Object.assign({ kind: 'roster', roster: 'remindoff', turns: ['rr61'], fromId: 'p61', fromName: keep('Rem p61'), to: ['p01', 'p05'], title: '', audience: '', body: 'Rem p61 has switched off reminders by email.', deliveredBy: [], readBy: [] }, o);
     const id = 'messages/ro_email_p61_' + today;
     await can(rem.doc('remindPrefs/p61').set({ email: true }, { merge: true }));
     await cannot(rem.doc(id).set(off()));                                                                    // email is still on: not before the change is on the database
@@ -749,7 +751,7 @@ export default async function (x) {
     for (const tid of ['rrx', 'rr61no', 'rr61d', 'nothing']) await cannot(rem.doc(id).set(off({ turns: [tid] })));   // someone else's, declined, a draft, none
     await cannot(rem.doc('messages/ro_email_p61_' + yday).set(off())); await cannot(rem.doc('messages/ro_email_p54_' + today).set(off()));   // its id is today's and theirs
     await cannot(rem.doc('messages/ro_sms_p61_' + today).set(off()));                                      // no SMS agreement was withdrawn
-    await cannot(rem.doc(id).set(off({ fromName: 'The office' })));                                          // in their own name
+    await cannot(rem.doc(id).set(off({ fromName: keep('The office') })));                                          // in their own name
     await cannot(mate.doc(id).set({ kind: 'office', audience: 'Office', title: '', body: 'x', fromId: 'p54', fromName: 'A p54', to: [], deliveredBy: ['p54'], readBy: ['p54'] }));   // nobody takes the id first
     await can(rem.doc(id).set(off()));
     await cannot(rem.doc(id).set(off({ body: 'again' })));                                                   // once a day for each way

@@ -82,16 +82,16 @@ Members see their own family (and give consent for their children), smart lists 
   pilot starts 1 March 2027.
   - Steps 1 to 4 are done and on `main` (the design, pull request 524; the data layer and rules, 0.146.9 and 0.147.1, pull request 525;
     "declined" tied to consent, 0.148.1 and 0.148.2): see `docs/CHANGELOG.md`. Rules 219,683 bytes; this module 24,699 of 24,700.
-  - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" fails at its last step
-    (`409 ... already exists`). The live rules are 0.147.0's. **0.149.1** removes the eight places the console refused ("Invalid type.
-    Received one of [null]. Expected one of [map]") without changing any decision. The 409 is firebase-tools hiding the real refusal (after
-    any failed release update it tries "create", which says "already exists"). Its compile step printed the same eight as warnings – but
-    0.147.0 was released with seven of them, so they may not be the whole reason: Pastoral care also added 43 functions, 15 match blocks
-    and 22 KB in the merge that started failing (compare 0.138.2, refused for too many top-level functions). Next: the owner pastes the
-    0.149.1 file into the console (Firestore -> Rules -> Publish). If it is accepted, the workflow should succeed on its next run; if
-    not, the console's exact message says what is left. Rule steps on the closest paths after 0.149.1 (measured on GitHub,
-    pull request 535) are the same as 0.149.0's: A 820, B 743, C 443, D 347, E 144, F 383, G 150, H 168, I 443, J 443, K 437. **Pastoral care must not be switched on at a real church until
-    the rules on `main` are live.**
+  - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" has failed (the live
+    rules are 0.147.0's). The `409 ... already exists` was firebase-tools hiding the real refusal (after any failed release update it
+    tries "create"). With the nulls gone (0.149.1), Firebase said it on 11 Dec 2026 (run 48819281980): `Ruleset is too complex to
+    compile. Reduce the number of functions declared in the same scope (for example, at the service or database level), or move helper
+    functions into the match blocks that use them.` On the database level: 0.147.0 had 125 functions and 91 match blocks (published);
+    0.147.1 to 0.149.1 had 131 and 106 (refused). **0.149.2** moves the 44 helpers that only one block uses into that block (nothing
+    else changed), leaving 87; `tests/access.test.js` now allows at most 92 there and 45 in any one block (messages has 45). The test is
+    the "Publish database rules" run after the merge: it must print "released rules firestore.rules to cloud.firestore". If Firebase
+    still refuses: the fullest blocks next (messages 45, pettyEntries 28), then the size of the file (a second task, planned by the
+    Architect). **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

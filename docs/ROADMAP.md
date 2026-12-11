@@ -89,8 +89,8 @@ Members see their own family (and give consent for their children), smart lists 
     visit 407, their entry and timetable 443, the coordinator 347, a leader's list of notes 144, Settings 144–162, the robot 365; an
     ordinary Messages reply stays at 820. Left for later steps: a referral or a need's tick waiting offline (a
     visit does), a helper's own "the day before" reminder in Messages (they get the email and the "asked to help" message), and Messages
-    showing the `pc_` reminders (screens, part 1). Where to put Pastoral care in the menu: to be confirmed with the owner before the
-    screens (`Access.MENU`; the part is a placeholder until then).
+    showing the `pc_` reminders (screens, part 1). Pastoral care's place in the menu is agreed with the owner (11 December 2026): under "Church family and
+    serving", right after Care Groups (`Access.MENU`, set with the screens; the part is a placeholder until then).
   - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published).
   - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My
     people, My group, the Care tab, Someone is unwell, the communion round, the Seriously ill list for the secretary, Settings.

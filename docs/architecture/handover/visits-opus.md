@@ -47,8 +47,7 @@ Everything below was built as written, except these, each for the reason given (
   H 162, I/J 407; A (an ordinary Messages reply) 820 with or without the care line.
 - **The secretary** is a designated job (`settings.secretaryIds`) everywhere here.
 - **Not built here** (later steps): a referral or a need's tick waiting offline (a visit does wait), a helper's own "the day before"
-  reminder in Messages (the robot emails it), Messages showing `pc_` messages, and the menu place (to confirm with the owner; the part is
-  a placeholder until the screens).
+  reminder in Messages (the robot emails it), and Messages showing `pc_` messages. The menu place is agreed (below); the part stays a placeholder until the screens.
 
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the
@@ -75,7 +74,7 @@ Everything below was built as written, except these, each for the reason given (
   coordinator, deputy, pastors), `visits.mine` (a named visitor), `visits.group` (a Care Group leader), `visits.ill` (the Seriously ill list: the secretary and every Care Group leader),
   `visits.round` (communion assistants), `visits.overview` (pastors and the coordinator), `visits.totals` (Council), `visits.refer`
   (everyone), `visits.settings`. `Hub.can` answers from the settings and groups the app already holds; the screens never work these out.
-- Its place in `Access.MENU`: under "Church family and serving", after Care Groups. **Confirm the place with the owner before coding it**
+- Its place in `Access.MENU`: under "Church family and serving", after Care Groups. **Confirmed by the owner on 11 December 2026**
   (CLAUDE.md, App order).
 
 ## 2. Rules (`firestore.rules`, one section "Pastoral care and visits"; the copy in `tests/fake-firebase.js`; `plan()`)

@@ -128,6 +128,8 @@ jobs:
         run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
       - name: Database security rules (firestore.rules)
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
+      - name: Rule steps on the closest paths (tools/rule-steps.mjs; limit 1,000, stop above 900)
+        run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
       - name: The office's security rules (office/firestore.rules)
         run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"
 

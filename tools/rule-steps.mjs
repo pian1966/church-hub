@@ -1,0 +1,108 @@
+/*
+ * Church & Trellis – how many of Firestore's 1,000 rule steps a request takes (the kept measuring tool the roadmap asked for).
+ * Firestore stops a request that evaluates more than 1,000 expressions, and says nothing about how many it used. So: put a padding of
+ * known cost in front of the rule line a request passes through, and find the largest padding with which the request still succeeds.
+ * The padding's cost is calibrated first on a collection of its own (stepPad). steps = 1000 - padding that fits (about +/- 3).
+ *
+ * Run (Java 21, Node 22; on GitHub in .github/workflows/tests.yml after the rules tests):
+ *   npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
+ *   npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
+ * It fails (exit 1) when a path takes more than 900 steps, or when the pastoral care line makes an ordinary reply in Messages dearer by
+ * more than 5 (docs/PASTORAL-VISITS-PLAN.md section 7.2). Made-up people only. Add a path to PATHS for a new closest path.
+ */
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+
+const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const TERM = 'request.time != null';
+const pad = n => n ? '(' + Array(n).fill(TERM).join(' && ') + ') && ' : '';
+let runs = 0;
+/** Put the padding after "allow …: if " on the first line that starts with anchor. */
+function padded(rules, anchor, n) {
+  const at = rules.indexOf(anchor); if (at < 0) throw new Error('anchor not found: ' + anchor);
+  const ifAt = rules.indexOf(': if ', at) + 5;
+  return rules.slice(0, ifAt) + pad(n) + rules.slice(ifAt);
+}
+async function tryOnce(rules, path, n) {
+  const env = await initializeTestEnvironment({ projectId: 'steps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } });
+  try {
+    await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
+    const db = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();
+    await path.run(db);
+    return true;
+  } catch (e) { return false; } finally { await env.cleanup(); }
+}
+/** The largest padding with which the request still goes through (-1: it fails even without padding). */
+async function fits(rules, path) {
+  if (!(await tryOnce(rules, path, 0))) return -1;
+  let lo = 0, hi = 700;
+  while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await tryOnce(rules, path, mid)) lo = mid; else hi = mid; }
+  return lo;
+}
+
+const at = () => firebase.firestore.FieldValue.serverTimestamp();
+const today = new Date().toISOString().slice(0, 10), ym = today.slice(0, 7);
+const P = (first, last, more) => Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: 'Church Partner', active: true }, more);
+// The fourth person on one shared sign-in: every check that looks at "us" looks at all four (the dearest case)
+const FOUR = { 'roles/four@example.com': { role: 'member', personId: 'q1', also: ['q2', 'q3', 'q4'] },
+  'people/q1': P('Ada', 'Four'), 'people/q2': P('Bo', 'Four'), 'people/q3': P('Cy', 'Four'), 'people/q4': P('Di', 'Four') };
+const church = { churchName: 'Test church', seniorPastorId: 'r1', careCoordIds: ['c1'], communionIds: [], careConcernIds: ['w1'], secretaryIds: ['s1'],
+  carers: { visits: ['q4'] }, careRemindOn: true, attendeeCan: ['names', 'write'] };
+const entry = more => Object.assign({ open: true, level: 2, why: 'ill', where: 'home', gid: 'g1', visitors: ['v1'], consent: 'person', forGroup: 'g1', forList: true, due: '2027-01-05',
+  log: ['2026-12-11 c1 added'] }, more);
+const base = () => Object.assign({ 'settings/church': church, 'settings/careLeads': { ids: ['l1'] }, 'roles/coord@example.com': { role: 'member', personId: 'c1' },
+  'roles/robot@example.com': { role: 'robot', uid: 'uid-robot@example.com' }, 'people/s1': P('Sam', 'Sender'), 'people/x1': P('Ida', 'Ill', { email: 'ida@example.com' }),
+  'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1', 'q4'], memberIds: ['l1', 'q4', 'x1'] }, 'care/x1': entry(), 'careDue/x1': { items: ['late:2027-01-06:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-05' } }, FOUR);
+const visit = (by, more) => Object.assign({ pid: 'x1', hh: 'hx1', gid: 'g1', day: today, ym, kind: 'visit', where: 'home', by: [by], createdBy: by, writerRole: 'other', createdAt: at(),
+  ill: true, hasNote: true, notePrivacy: 1 }, more);
+const note = (v, privacy, more) => Object.assign({ v, pid: 'x1', gid: 'g1', privacy, writerRole: 'other', createdBy: 'q4', createdAt: at(), text: 'Made-up', about: '' }, more);
+const batch = (d, ops) => { const b = d.batch(); ops.forEach(([k, p, x]) => k === 'set' ? b.set(d.doc(p), x) : k === 'update' ? b.update(d.doc(p), x) : b.delete(d.doc(p))); return b.commit(); };
+
+const PATHS = [
+  { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
+    run: db => db('four@example.com').doc('messages/r1').set({ kind: 'direct', replyTo: 'm1', fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '',
+      deliveredBy: ['q4'], readBy: ['q4'] }) },
+  { id: 'B', what: 'write 1 by a Council member (the fourth on one sign-in): the visit, its note, a Concern and its flag', anchor: '      allow create: if anyone() && okAt() && okNew(',
+    seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['v1'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] },
+      'archivePreviewMembers/q4': { name: 'Di Four' } }),
+    run: db => batch(db('four@example.com'), [['set', 'visits/b1', visit('q4')], ['set', 'visitNotes/b1', note('b1', 1)], ['set', 'visitNotes/b1_c', note('b1', 3)],
+      ['set', 'careFlags/b1', { kind: 'concern', at: at(), by: 'q4' }]]) },
+  { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry and its timetable', anchor: '      allow update: if (pcNamed(resource.data) || pcLeads(resource.data.forGroup)) && okE(',
+    seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careDue/x1': { items: [], to: ['q4'], ini: 'II', due: '2027-01-05' } }),
+    run: db => batch(db('four@example.com'), [['update', 'care/x1', { last: today, lastKind: 'visit', lastBy: 'q4', due: '2027-01-12' }],
+      ['set', 'careDue/x1', { items: ['late:2027-01-13:q4'], to: ['q4'], ini: 'II', due: '2027-01-12' }]]) },
+  { id: 'D', what: 'the coordinator changes an entry (and its timetable)', anchor: '      allow create, update: if pcTeam() && okAt() && okE(',
+    seed: () => base(),
+    run: db => batch(db('coord@example.com'), [['update', 'care/x1', { level: 3, forList: false, levelOn: today, due: '2027-01-20', log: ['2026-12-11 c1 added', '2026-12-12 c1 level 2>3'] }],
+      ['set', 'careDue/x1', { items: ['late:2027-01-21:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-20' }]]) },
+  { id: 'E', what: 'a Care Group leader (the fourth on one sign-in) lists the notes about one person', anchor: "      allow read: if (resource.data.about == 'minister'",
+    seed: () => Object.assign(base(), { 'visits/e1': visit('v1'), 'visitNotes/e1': note('e1', 1, { createdBy: 'v1' }) }),
+    run: db => db('four@example.com').collection('visitNotes').where('gid', '==', 'g1').where('about', '==', '').where('writerRole', '==', 'other').where('privacy', 'in', [1, 2]).get() },
+  { id: 'F', what: 'the robot opens one address for a care reminder', anchor: "      allow get: if robot() && resource.data.get('forTurn', '') != ''",
+    seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { email: 'di@example.com' }), 'remindPrefs/q4': { email: true },
+      'remindTo/q4': { email: 'di@example.com', mobile: '', name: 'Di', lang: 'en', forTurn: 'care_x1', forAt: at() } }),
+    run: db => db('robot@example.com').doc('remindTo/q4').get() }
+];
+
+const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
+  { anchor: '    match /stepPad/{id} { allow write', seed: () => ({}), run: db => db('anyone@example.com').doc('stepPad/x').set({ a: 1 }) });
+const per = 1000 / (cal + 1);   // the cost of one term (the request itself costs next to nothing)
+console.log('Calibration: ' + cal + ' terms fit, about ' + per.toFixed(2) + ' steps each');
+let bad = 0;
+const steps = n => n < 0 ? 'FAILS without padding' : Math.round(1000 - n * per);
+for (const p of PATHS) {
+  const n = await fits(RULES, p), s = steps(n);
+  console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
+  if (n < 0 || s > 900) bad++;
+}
+// Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5)
+const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|pc)_", "^(chain|needed|rr|rl)_");
+const a0 = await fits(before, PATHS[0]), a1 = await fits(RULES, PATHS[0]), grew = Math.round((a0 - a1) * per);
+console.log('A without the pastoral care line: ' + steps(a0) + ' – the line adds about ' + grew + ' steps (limit 5)');
+if (grew > 5) bad++;
+console.log(bad ? '\nA path is too close to the limit (or failed): see docs/PASTORAL-VISITS-PLAN.md section 7.2' : '\nEvery path is within its limit');
+process.exit(bad ? 1 : 0);

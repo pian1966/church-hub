@@ -7,7 +7,9 @@
  *      This happens whether reminders are on or not;
  *   3. stops there while reminders are off, or in quiet hours;
  *   4. reads the published turns from this month on and everything js/remind.js needs, and works out what is due (Remind.robotWork) and
- *      who a chain is asking now (Remind.askWork) – one email or SMS per person per run, however many turns it covers;
+ *      who a chain is asking now (Remind.askWork) – one email or SMS per person per run, however many turns it covers (two scheduled
+ *      positions the same day: one email listing both). Every reminder counts back from the service's own day (nudge 7, first 4, final 2
+ *      days before; js/remind.js); the day-before message is in Messages only, never sent here;
  *   5. for each person: writes which turn it is about on their copy of an address (remindTo/{person}), opens the copy, and picks the way
  *      (Remind.pickWay: email; SMS only for someone with no email address who agreed, while the church has SMS on and is under its limit);
  *   6. claims before sending: notes the reminder on each turn (turnReminders/{turn}, v one more than before), and with SMS raises this

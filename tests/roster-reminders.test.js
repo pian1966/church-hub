@@ -10,7 +10,7 @@ const M = require('../robot/roster-reminders.js');
 const HOUR = 36e5;
 // The church's clock is South Africa (UTC+2): sast(2027, 3, 10, 10, 30) is Wednesday 10 March 2027, 10:30
 const sast = (y, m, d, h, min) => Date.UTC(y, m - 1, d, h - 2, min || 0);
-const WED = sast(2027, 3, 10, 10, 30);   // the first reminder for Sunday 14 March is due (Wednesday 10:00)
+const WED = sast(2027, 3, 10, 10, 30);   // the first reminder for Sunday 14 March is due (4 days before: Wednesday 10:00)
 
 console.log('Words');
 const one = M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Sound desk' }], { name: 'Anna' }, 'St Example’s', 'en');
@@ -269,6 +269,44 @@ srv.listen(0, '127.0.0.1', async () => {
     reset(); SMS_FAIL = true; r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
     ok(JSON.stringify(doc('turnReminders/tnBen').fail) === '["first:p2:sms"]' && doc('turnReminders/tnBen').v === 2 && doc('robotStatus/reminders').failed === 2 && !r.err,
       'a send that failed is noted on the turn (kind:person:way) and counted; email still went');
+
+    console.log('Counted from the service’s own day');
+    reset(); put('services/sGF', { date: '2027-03-26', time: '09:00', name: 'Good Friday' }); put('assignments/tnAnnaGF', turn('p1', { serviceId: 'sGF' }));
+    r = await run(sast(2027, 3, 21, 10, 30));
+    ok(!r.mails.some(m => m.to === 'anna@example.org'), 'Good Friday: nothing on the Sunday before for someone who said yes');
+    r = await run(sast(2027, 3, 22, 10, 30));
+    ok(r.mails.length === 1 && r.mails[0].to === 'anna@example.org' && /Vr 26 Mrt, 09:00/.test(r.mails[0].text), 'Good Friday: the first reminder on the Monday (4 days before), not on a Wednesday');
+    reset(); put('services/sXmas', { date: '2027-12-25', time: '08:00', name: 'Christmas Day' }); put('assignments/tnAnnaX', turn('p1', { serviceId: 'sXmas', periodId: '2027-12', askedAt: '2027-11-20 08:00' }));
+    put('assignments/tnDanX', turn('p4', { serviceId: 'sXmas', periodId: '2027-12', status: 'pending', askedAt: '2027-11-20 08:00' }));
+    r = await run(sast(2027, 12, 18, 10, 30));
+    ok(r.mails.length === 1 && r.mails[0].to === 'dan@example.org' && /You haven’t answered yet/.test(r.mails[0].text) && JSON.stringify(doc('turnReminders/tnDanX').mail) === '["nudge:p4"]',
+      'Christmas Day (a Saturday): the nudge a week before, only to Dan, who hasn’t answered');
+    r = await run(sast(2027, 12, 21, 10, 30));
+    ok(r.mails.map(m => m.to).sort().join() === 'anna@example.org,dan@example.org' && /Sa 25 Des, 08:00/.test(r.mails.find(m => m.to === 'anna@example.org').text), 'and the first reminder on the Tuesday, to both');
+    r = await run(sast(2027, 12, 23, 10, 30));
+    ok(r.mails.map(m => m.to).join() === 'dan@example.org', 'Thursday: the final one, to Dan');
+    r = await run(sast(2027, 12, 24, 16, 30));
+    ok(!r.mails.length && !r.sms.length, 'Christmas Eve at 16:00 is the day-before message: in Messages only, never by email or SMS');
+
+    console.log('Asked 3 days before, two jobs on one day, a missed time, kinds switched off');
+    reset(); put('assignments/tnDan28', turn('p4', { serviceId: 's28', periodId: '2027-03', status: 'pending', askedAt: '2027-03-25 06:00' }));
+    r = await run(sast(2027, 3, 25, 12, 0));
+    const dan = r.mails.find(m => m.to === 'dan@example.org');
+    ok(dan && /You are serving on Sound desk/.test(dan.text) && !/haven’t answered/.test(dan.text) && JSON.stringify(doc('turnReminders/tnDan28').mail) === '["first:p4"]', 'asked 3 days before the service: no nudge (the first reminder, already due, goes)');
+    reset(); put('services/s14early', { date: '2027-03-14', time: '08:00', name: 'Early' }); put('assignments/tnAnna8', turn('p1', { serviceId: 's14early' }));
+    r = await run(WED);
+    const annas = r.mails.filter(m => m.to === 'anna@example.org');
+    ok(annas.length === 1 && /So 14 Mrt, 08:00[\s\S]*So 14 Mrt, 10:00/.test(annas[0].text) && JSON.stringify(doc('turnReminders/tnAnna8').mail) === '["first:p1"]',
+      'serving at 8:00 and 10:00 the same day: one email listing both, each noted');
+    reset(); r = await run(sast(2027, 3, 12, 10, 30));   // the robot was down from Wednesday to Friday morning
+    ok(JSON.stringify(doc('turnReminders/tnDan').mail) === '["last:p4"]' && /You haven’t answered yet/.test(r.mails.find(m => m.to === 'dan@example.org').text), 'a missed time: only the latest kind goes (Dan: the final one, never Wednesday’s as well)');
+    r = await run(sast(2027, 3, 13, 10, 30));
+    ok(!r.mails.length && !r.sms.length, 'and it never goes back to an earlier one');
+    reset({ cfg: { firstOn: false } }); r = await run(WED);
+    ok(r.mails.every(m => !/You are serving on/.test(m.text)) && !r.sms.length && r.mails.some(m => m.to === 'yan@example.org'), 'the first reminder switched off: none goes (asking someone to take a place still does)');
+    reset({ cfg: { nudgeOn: false, lastOn: false } }); r = await run(WED); r = await run(sast(2027, 3, 12, 10, 30));
+    ok(!r.mails.length && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]', 'the nudge and the final reminder switched off: only Wednesday’s, nothing on Friday');
+    ok(!PRIVATE.test(r.stdout), 'the log is still counts only');
 
     console.log('Before the index is made');
     reset(); INDEX = false; r = await run(WED);

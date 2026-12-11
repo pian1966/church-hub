@@ -95,6 +95,11 @@ ok(M.inbox(msgs, 'a', true).some(x => x.id === 'office') && M.inbox(msgs, 'b', f
   ok(M.arrived(wait, 'a', 1000), 'its sender sees it straight away');
 }
 ok(M.unread(msgs, 'd').map(x => x.id).join() === 'm1,m2' && M.unread(msgs, 'b').map(x => x.id).join() === 'm3' && M.unread(msgs, 'c').length === 0 && M.unread(msgs, 'a', true).some(x => x.id === 'office'), 'unread: not opened yet, including Office messages for staff, and never my own');
+{
+  const rr = { id: 'rr_day_2027-01-09_d', kind: 'roster', roster: 'tomorrow', fromId: 'd', to: ['d'], readBy: [], createdAt: '2027-01-08 14:00' };
+  ok(M.isUnread(rr, 'd') && M.sent([rr], 'd').length === 0 && M.selfNote(rr), 'a roster reminder written to oneself counts as new, and never shows under Sent');
+  ok(!M.selfNote(Object.assign({}, rr, { roster: 'declined', to: ['x'] })) && !M.selfNote(Object.assign({}, rr, { to: ['x'] })), '…but not a roster message to others');
+}
 ok(M.sent(msgs, 'a').map(x => x.id).join() === 'm2,m3' && M.sent(msgs, 'x', true).length === 4, 'sent: mine, or everyone’s for Administrators and Pastors');
 ok(M.status({ fromId: 'a', deliveredBy: ['a'], readBy: ['a'] }) === 'sent'
   && M.status({ fromId: 'a', deliveredBy: ['a', 'b'], readBy: ['a'] }) === 'delivered'

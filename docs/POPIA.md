@@ -769,7 +769,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
     by email or by SMS, and any that failed. No address, number, wording or reason: the rules accept only short entries of letters, digits, `:`, `_` and `-`,
     and never the same reminder both ways.
   - *The month's SMS count* (`smsUse/{month}`): a number, nothing about a person.
-  - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder can come 7 days later.
+  - *When someone was asked* (`assignments.askedAt`): the time a turn was published to them, so the "you haven't answered" reminder (7 days before the
+    service) goes only to someone who was asked before then.
 - **Who sees what.**
   - *The person*: their own choices, their own copy, and the notes of reminders sent to them.
   - *Administrators, Pastors and Roster coordinators*: everyone's choices (they see People already), to record an agreement someone gave them and to keep the
@@ -784,7 +785,12 @@ card, sharing with other churches starts only once Church & Trellis's office exi
     contact details, why anyone is away, why anyone said no, or anyone's messages but its own. **Its log prints counts only** – never names, numbers, addresses
     or dates. The SMS account's key and the Gmail app password are GitHub secrets; they are never in the app or the repository.
   - *Everyone else*: nothing.
-- **What a reminder says.** The turn: the team or role, the day, the time and the church's name, and how to answer. **Never a reason for declining** (the
+- **When the roster team is told.** If someone with a scheduled position still to come switches email reminders off, or withdraws their SMS agreement, on
+  their own Me page, the roster team (`settings.rosterTeam`) gets one note in Messages from them: their name, which way (email or SMS) and their coming
+  scheduled positions – **never a reason**, and nothing the roster team can't already see. Purpose: so someone can phone them instead (the same legitimate
+  interest as the roster). The choice stays theirs. At most once a day for each way (its id is made from what it is about; the database rules check it).
+- **What a reminder says.** The turn: the team or role, the day, the time and the church's name, and how to answer. The day-before message (in Messages only,
+  never email or SMS) says what and when: "Tomorrow, Sun 14 Dec, you are serving at 10:00 as Reader."  **Never a reason for declining** (the
   reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
   messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
   take one first with another message.

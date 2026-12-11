@@ -691,12 +691,16 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('tim.jacobs@example.com', remindSeed(true));
   const wrote = await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
-  const rmId = 'messages/rr_' + pick.k + '_rmTim_p14';
+  const rmId = 'messages/' + Remind.messageId(pick.k, pick.svc.date, 'p14');   // one per person, kind and service day
   check(wrote >= 1 && !!docs[rmId] && docs[rmId].to.join() === 'p14' && docs[rmId].fromId === 'p14' && docs[rmId].kind === 'roster', 'reminders on: their own reminder, from them to their own Messages');
   check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email && docs['remindTo/p14'].mobile === '' && docs['remindTo/p14'].lang === 'en', '…and the robot’s copy of their email address, never their number');
   check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'never twice');
   await s.page.evaluate(() => Store.setRemindPrefs('p14', { email: false })); await s.settle(); docs = await s.docsNow();
   check(docs['remindPrefs/p14'].email === false && !docs['remindTo/p14'], 'email switched off: the robot’s copy goes');
+  const offId = 'messages/ro_email_p14_' + new Date().toISOString().slice(0, 10), offN = docs[offId];
+  check(!!offN && offN.roster === 'remindoff' && offN.fromId === 'p14' && offN.to.join() === docs['settings/church'].rosterTeam.filter(x => x !== 'p14').join() && offN.turns.includes('rmTim') && !/because|reason/i.test(offN.body),
+    '…and the roster team is told in Messages who switched off which way, about their coming scheduled position (never a reason)');
+  check(Object.keys(docs).filter(k => k.startsWith('messages/ro_')).length === 1, '…once');
   await s.page.evaluate(() => Store.setRemindPrefs('p14', { sms: true })); await s.settle(); docs = await s.docsNow();
   check(docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'me' && docs['remindPrefs/p14'].smsBy === 'p14' && !!docs['remindPrefs/p14'].smsAt && !docs['remindTo/p14'],
     'agreed to SMS on their own page, kept with the date – but with an email address on People, the robot still gets no number');

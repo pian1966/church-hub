@@ -237,34 +237,55 @@ calendar quarters) – but only the roster team could send one, to everyone on a
 - **Not in this step**: the screens (step 4: the Home card, the confirm window, "9 of 14 have answered" with Remind); a message to the leader on the prompt date
   needs a sender; the hourly robot (step 6, 0.145.8) doesn't send it yet (it would need a rule like `robotNote`), so the prompt is the Home card.
 
-## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026)
+## Reminders (catch-up plan step 5, rules and data built 0.145.2; the owner's answers of 9 Dec 2026; timing from the service day 0.147.0, decided 10 Dec 2026)
 Nothing is sent until the roster team switches reminders on (`rosterConfig/main.remindOn`, Settings → Reminders, step 7); the robot is step 6.
 
 **The church's settings** (`rosterConfig/main`, already read by everyone, so no extra reads; `Store.setReminders`, `Hub.can('rosters.reminders')` – the roster team):
-`remindOn` (false), `firstDay`/`firstAt` (3, '10:00' – Wednesday), `lastDay`/`lastAt` (5, '10:00' – Friday), `nudgeDays` (7), `quietFrom`/`quietTo` ('20:00', '07:00'),
-on the church's clock (South Africa). `smsOn` (false) and `smsLimit` (100, 0–5000) only an Administrator changes (`Store.setSms`, `Hub.can('rosters.sms')`; the rules
+`remindOn` (false); for each kind a switch, a number of days before the service and a time: `nudgeOn`/`nudgeBefore`/`nudgeAt` (true, 7, '10:00'),
+`firstOn`/`firstBefore`/`firstAt` (true, 4, '10:00'), `lastOn`/`lastBefore`/`lastAt` (true, 2, '10:00'), `dayBeforeOn`/`dayBeforeAt` (true, '16:00'; always 1 day
+before); `quietFrom`/`quietTo` ('20:00', '07:00'); on the church's clock (South Africa). `nudgeBefore` 1–28, `firstBefore` and `lastBefore` 1–7 (the robot may open an
+address only within 8 days of a turn someone said yes to). The older `firstDay`, `lastDay` (weekdays) and `nudgeDays` (days after being asked) are ignored; the rules
+still accept them as they were, so a saved record keeps working. `smsOn` (false) and `smsLimit` (100, 0–5000) only an Administrator changes (`Store.setSms`, `Hub.can('rosters.sms')`; the rules
 refuse anyone else). `firestore.rules` okRosterMain checks every shape.
 
-**What is due when** (`js/remind.js`, pure, `tests/remind.test.js`): kinds `nudge`, `first`, `last`.
+**What is due when** (`js/remind.js`, pure, `tests/remind.test.js`): kinds `nudge`, `first`, `last`, `day`, each counted back from the **service's own day**, so
+Good Friday, Christmas Day and a midweek service work like a Sunday. Each service is worked out on its own: a quarter published on one day gets its nudges one
+week before each Sunday, never all at once (no "one nudge listing all Sundays").
 - Only a published turn its person hasn't declined, on a service that isn't cancelled and hasn't started.
-- `first`: the latest firstDay at firstAt strictly before the service's day (every service gets one, 1–7 days before – a Sunday's is the Wednesday). `last`: the latest
-  lastDay before the service's day, only when it comes after `first` (a Thursday service has none) and only while the person hasn't said yes. Then the leader is told.
-- `nudge`: `nudgeDays` after they were asked (`assignments.askedAt`, written when a turn is published to them – publishing a month sets it on each turn; the roster
-  team or a leader putting someone on a published turn sets it; older turns fall back to the month's `publishedAt`, then `createdAt`), only while unanswered and
-  only when it comes before `first`.
+- `nudge`: `nudgeBefore` days before at `nudgeAt`, only while unanswered, and only if they were asked before then (`assignments.askedAt`, written when a turn is
+  published to them – publishing a month sets it on each turn; the roster team or a leader putting someone on a published turn sets it; older turns fall back to the
+  month's `publishedAt`, then `createdAt`; nobody knows when: no nudge). Asked 3 days before the service: no nudge.
+- `first`: `firstBefore` days before at `firstAt` (a Sunday's is the Wednesday), to everyone serving.
+- `last`: `lastBefore` days before at `lastAt` (a Sunday's is the Friday), only while the person hasn't said yes. Then the leader is told (at this time even if the
+  church switched the final reminder off).
+- `day`: the day before at `dayBeforeAt`, to everyone serving, **in Messages only** (never email or SMS): "Tomorrow, Sun 14 Dec, you are serving at 10:00 as
+  Reader." in the person's language, with the position's name as the roster has it (`Remind.dayText`, `roster` `tomorrow`).
+- Each kind switched off (`…On` false) is left out; a kind comes only after the one before it that is kept (a final reminder set before the first is left out).
 - Away on the service's day (leave or blockouts): nothing. A reminder that falls while they are away waits until the morning after (at firstAt), if still before the
-  service. Quiet hours move a reminder to quietTo. Several due at once: only the latest; one sent (or a later one) means the earlier are past.
+  service. Quiet hours move a reminder to quietTo. Several due at once (the app not opened, the robot down): only the latest; one sent (or a later one) means the
+  earlier are past – it never goes back. The robot counts only nudge, first and last (`Remind.MAIL_KINDS`): the day-before message is not its business.
+- **Per person, per kind, per day:** someone serving twice on one day (8:00 and 10:00) gets one message listing both. In Messages the id is
+  `rr_<kind>_<service day>_<person>` with all their turns that day; the robot already sends one email or SMS per person per run.
 
 **Ways.** Messages always; email unless switched off; SMS only for someone with **no email address** on People who **agreed**, while `smsOn` and under the limit.
 - **Messages are written by each person's own app**, as event reminders are: `Store.remindTick` (called by `js/mod-rosters.js` 4 seconds after sign-in and every
-  15 minutes) writes `Remind.toWrite` into their own inbox – kind `roster`, `roster` `soon` (first) or `answer` (nudge, last), `turns: [turn]`, from them to them,
-  id `rr_<kind>_<turn>_<person>`. The rules (`selfNote`) allow a roster reminder only to oneself, with that id. A second write of an id that exists is an update,
+  15 minutes) writes `Remind.toWrite` into their own inbox – kind `roster`, `roster` `soon` (first), `answer` (nudge, last) or `tomorrow` (the day before, with its
+  words in `body`), `turns`: their turns that day, from them to them, id `rr_<kind>_<service day>_<person>` (before 0.147.0 `rr_<kind>_<turn>_<person>`;
+  `Remind.messaged` knows both, so nobody is reminded twice across the change). The rules (`selfNote`) allow a roster reminder only to oneself, with such an id.
+  They count as new in the inbox and never show under Sent (`Msg.selfNote`). A second write of an id that exists is an update,
   which the rules refuse for anything but read and delivered marks: so two devices, or the app and itself, never write one twice.
 - **The leader is told** the same way: once a turn's last reminder (or its first, when it has none) has gone and it is still unanswered, the app of each of its team's
   leaders (when they roster it) or of each person on the roster team (`settings.rosterTeam`, for the teams the office rosters) writes one message to themselves for
   that week (`roster` `unanswered`, the turns, id `rl_<week's Wednesday>_<person>`). Needs no robot and no reads.
-- **Kept ids.** Nobody may save another message under an id starting `chain_`, `needed_`, `rr_` or `rl_` (`firestore.rules`, on the allow line of
-  messages), so nobody can take the robot's note or someone's reminder first.
+- **Kept ids.** Nobody may save another message under an id starting `chain_`, `needed_`, `rr_`, `rl_` or `ro_` (`firestore.rules`, on the allow line of
+  messages), so nobody can take the robot's note, someone's reminder or a "switched off" note first.
+- **The roster team is told when someone switches reminders off** (decided 10 Dec 2026). When a person with a scheduled position still to come (published, not
+  declined, service not cancelled) switches email off, or withdraws their SMS agreement, **on their own Me page** while reminders are on, their app – after the
+  database has the change – writes one message to the roster team (`settings.rosterTeam`, never themselves): kind `roster`, `roster` `remindoff`, `turns` their
+  coming turns, from them in their own name, id `ro_<email|sms>_<person>_<today, UTC>` (`Store.remindOffNotes`, `Remind.switchedOff`, `comingTurns`, `offNote`).
+  It names the person and the way – never a reason – so the team can phone them; it stays the person's own choice. The rules (`offNote`) check every part: the
+  id, their own published undeclined turn, the roster team only, and that `remindPrefs` already says email `false` (or `sms` `false`). So it is never sent
+  twice a day for one way, and nobody can take its id first. The reader sees it in their own language (`js/mod-messages.js`).
 - **Email and SMS are the robot's** (step 6), never the app's – so the app and the robot can never both send the same one: the app only ever writes Messages, the robot
   never writes a reminder in Messages. The robot notes each one on the turn **before** sending: `turnReminders/{turn}` lists `mail` and `sms` of `kind:person`
   (`first:p51`, `ask:p54` for "can you take their place?") and `fail`; the lists only grow, have no repeats, never share an entry (one reminder, one way),
@@ -320,8 +341,12 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
 name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
 
-**Not built yet.** The screens (step 7: Me page choice, recording an agreement, Settings → Reminders, Church health lines; the words for messages `soon`, `answer`,
-`unanswered`, and the robot's `cover`/`needed` with no body); a message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`).
+**Not built yet.** The screens (step 7: Me page choice, recording an agreement, Settings → Reminders – with these `rosterConfig/main` fields: `remindOn`,
+`nudgeOn`, `nudgeBefore`, `nudgeAt`, `firstOn`, `firstBefore`, `firstAt`, `lastOn`, `lastBefore`, `lastAt`, `dayBeforeOn`, `dayBeforeAt`, `quietFrom`, `quietTo`
+(the roster team, `Store.setReminders`; `Remind.checkSettings` before saving; "days before", never weekdays) and `smsOn`, `smsLimit` (Administrators, `Store.setSms`);
+Church health lines; the words for messages `soon`, `answer`, `unanswered`, and the robot's `cover`/`needed` with no body – `tomorrow` and `remindoff` have theirs);
+a message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a
+separate later step (Fable plans it first).
 Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
 
 ## Sources

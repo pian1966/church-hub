@@ -35,7 +35,7 @@
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
-      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed') return T('the roster team');
+      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed' || m.roster === 'remindoff') return T('the roster team');
       var p = S.get('people', (m.to || [])[0]); return p ? esc(H.name(p)) : esc(TN('{n} person', '{n} people', n));
     }
     var base = m.kind === 'care' ? T('Care Group') + ' · ' + esc(m.audience) : m.kind === 'life' ? T('Midweek Group') + ' · ' + esc(m.audience) : m.kind === 'leaders' ? T('Leadership') + ' · ' + esc(m.audience) : m.kind === 'group' ? esc(m.audience) : esc(audName(m.kind));
@@ -132,6 +132,8 @@
     if (m.roster === 'offer') return T('About your offer to serve');
     if (m.roster === 'welcome') return T('Welcome to the team');
     if (m.roster === 'joined') return T('Someone has joined your team');
+    if (m.roster === 'tomorrow') return T('Serving tomorrow');   // the day-before reminder: its own words say what and when (js/remind.js dayText)
+    if (m.roster === 'remindoff') return T('Reminders switched off');
     if (m.roster === 'needed') return T('A place is needed');   // in the reader's language: nobody could take a turn (the message's own words say which)
     if (m.roster === 'cover') { var cs = window.RosterHelpers && RosterHelpers.swapOf((m.turns || [])[0]); if (cs && cs.mode === 'next') return T('Can you take {name}’s place?', { name: cs.fromName || T('Someone') }); }
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
@@ -151,7 +153,11 @@
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
     if (m.roster === 'joined') return joinedPart(m);
-    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed') return '';   // the message's own words say it
+    if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed' || m.roster === 'tomorrow') return '';   // the message's own words say it
+    if (m.roster === 'remindoff') {   // in the reader's language: who, and which way (from the id: ro_<way>_…) – never a reason
+      var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: m.fromName || T('Someone') }) : T('{name} has switched off reminders by email.', { name: m.fromName || T('Someone') });
+      return '<p class="msg-body">' + esc(by) + ' ' + esc(T('You may want to phone them before they serve.')) + '</p>';
+    }
     var RH = window.RosterHelpers;
     if (m.roster === 'awayask') { var q = RH && S.get('awayAsks', (m.turns || [])[0]); return q ? RH.askCard(q) : ''; }
     if (m.roster === 'cover') { var sw = RH && RH.swapOf((m.turns || [])[0]), v = me(); return sw && v && RH.swapFor(sw) && (m.fromId === sw.fromId || sw.mode === 'next') ? '<p class="msg-body">' + bodyHtml(m.body) + '</p><div class="list msg-turns">' + RH.swapCard(sw) + '</div>' : ''; }

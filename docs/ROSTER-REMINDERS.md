@@ -1,7 +1,18 @@
 # Roster reminders by email and SMS – setting it up
 
-Church & Trellis reminds people who are on the roster: on **Wednesday at 10:00** before they serve, and on **Friday at 10:00** if
-they haven't said yes yet. People who haven't answered at all get a nudge 7 days after they were asked.
+Church & Trellis reminds people who are on the roster, counting back from the day of each service – so Good Friday, Christmas Day
+and a midweek service work just like a Sunday:
+
+| When | Who | How |
+|---|---|---|
+| **7 days before**, 10:00 – a nudge | people who haven't answered yet (only if they were asked before then) | Messages, email or SMS |
+| **4 days before**, 10:00 (a Wednesday for a Sunday) | everyone serving | Messages, email or SMS |
+| **2 days before**, 10:00 (a Friday for a Sunday) | people who haven't said yes | Messages, email or SMS |
+| **The day before**, 16:00 – "Tomorrow, Sun 14 Dec, you are serving at 10:00 as Reader." | everyone serving | Messages only |
+
+Each of the four can be switched off on its own, and the days and times changed (Settings → Reminders, coming in the next update).
+Someone serving twice on one day (8:00 and 10:00) gets one message listing both. If someone serving switches email or SMS
+reminders off on their Me page, the roster team gets a note in Messages so they can phone them.
 
 - **In Messages – always, nothing to set up.** Each person's own Church & Trellis puts the reminder in their Messages.
 - **By email** – from the church's Gmail, in each person's own language.
@@ -66,9 +77,9 @@ has happened already. Otherwise copy the rules again as in `docs/FIREBASE-SETUP.
 - the rules file: **https://raw.githubusercontent.com/pian1966/church-hub/main/firestore.rules**
 - paste them here and click **Publish**: **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/security/rules**
 
-## Step 5 – Make one index (so the robot reads only this month's turns)
-The robot asks for published turns from this month on. The database needs an **index** for that question, or each run would have to
-read every turn ever published, which would slowly use up the free plan's 50,000 reads a day. Until the index is made, the robot
+## Step 5 – Make one index (so the robot reads only this month's schedule)
+The robot asks for published scheduled positions from this month on. The database needs an **index** for that question, or each run would have to
+read every scheduled position ever published, which would slowly use up the free plan's 50,000 reads a day. Until the index is made, the robot
 still works and its log says "the index for published turns isn't made yet".
 1. Open **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/indexes**.
 2. On the **Composite** tab, click **Create index** (or **Add index**).
@@ -84,20 +95,23 @@ still works and its log says "the index for published turns isn't made yet".
    "Reminders are off" is right until the roster team switches them on. The log never shows names, numbers or addresses (this page is public).
 3. If it says email or SMS **isn't set up**, check the secret names in Step 3 – they must be spelt exactly as above.
 4. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building).
-5. Once reminders are switched on, the next Wednesday's reminders show as counts in the same place (and on Administrators' Church health, once that line is built).
+5. Once reminders are switched on, the next reminders that are due show as counts in the same place (and on Administrators' Church health, once that line is built).
 
 ## Good to know
-- **Each reminder goes once.** The robot notes each reminder on the turn **before** sending it, so a second run can't send it again.
-  If a run is missed, only the latest reminder goes (nobody gets Wednesday's the day before).
+- **Each reminder goes once.** The robot notes each reminder on the scheduled position **before** sending it, so a second run can't send it again.
+  If a run is missed, only the latest reminder goes, and never an earlier one after it (nobody gets the 4-days-before one on the day before).
+- **Every service on its own:** a roster made for a whole quarter doesn't send everyone a nudge on the day it is published – each
+  service's nudge comes a week before that service.
 - **Quiet hours:** nothing is sent between 20:00 and 07:00; what falls inside waits until 07:00.
-- **Who gets what:** nobody is reminded about a turn they declined, a cancelled service, or a day they are away. A reminder never
+- **Who gets what:** nobody is reminded about a request they declined, a cancelled service, or a day they are away. A reminder never
   gives a reason for declining, and never says anything about anyone else.
-- **One email or SMS per person each hour**, however many turns it covers.
+- **One email or SMS per person each hour**, however many scheduled positions it covers. The day-before message is never sent by email
+  or SMS (it is in Messages only), so SMS costs stay the same.
 - **Cost:** at the monthly SMS limit the robot stops SMS for the month (email and Messages carry on). Each reminder SMS is one
   message of 160 plain letters.
 - **Gmail's limit** is about 500 emails a day – plenty for a church.
 - **Privacy (POPIA):** the robot never sees the list of people. It opens one person's email address or number at a time, only for a
-  turn of theirs that is coming up, and only while it still matches People and their choices (`docs/POPIA.md`, "Roster reminders").
+  scheduled position of theirs that is coming up, and only while it still matches People and their choices (`docs/POPIA.md`, "Roster reminders").
   To stop email, delete the `GMAIL_APP_PASSWORD` secret (or remove the app password in Google); to stop SMS, delete the BulkSMS token.
 - **Another time zone:** the robot works on South African time. A church elsewhere changes `TZ` in
   `.github/workflows/roster-reminders.yml`; a church outside South Africa also adds a repository variable

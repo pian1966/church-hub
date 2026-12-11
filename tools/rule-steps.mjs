@@ -117,7 +117,7 @@ for (const p of PATHS) {
   if (n < 0 || s > 900) bad++;
 }
 // Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5)
-const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|pc)_", "^(chain|needed|rr|rl)_");
+const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|ro|pc)_", "^(chain|needed|rr|rl|ro)_");
 const a0 = await fits(before, PATHS[0]), a1 = await fits(RULES, PATHS[0]), grew = Math.round((a0 - a1) * per);
 console.log('A without the pastoral care line: ' + steps(a0) + ' – the line adds about ' + grew + ' steps (limit 5)');
 if (grew > 5) bad++;

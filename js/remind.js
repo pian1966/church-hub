@@ -4,64 +4,76 @@
  * by js/store.js (the robot's copy of an address, the dates away kept with the choices) and by the reminder robot (step 6,
  * robot/roster-reminders.js). firestore.rules says the same in its "Roster reminders" section; docs/POPIA.md "Roster reminders".
  *
- * The church's settings (rosterConfig/main, read by everyone already; js/store.js setReminders, setSmsLimit):
+ * The church's settings (rosterConfig/main, read by everyone already; js/store.js setReminders, setSmsLimit). Every reminder counts back
+ * from the service's own day (decided 10 Dec 2026), so Good Friday, Christmas Day and a midweek service work like a Sunday:
  *   remindOn   – reminders go at all (false until the roster team switches them on in Settings → Reminders)
- *   firstDay, firstAt – the first reminder: Wednesday (3) 10:00, to everyone serving in the week after it
- *   lastDay, lastAt   – the last one: Friday (5) 10:00, only to people who haven't said yes; then their leader is told
- *   nudgeDays  – "you haven't answered": this many days after someone was asked (7), when that is before the first reminder
+ *   nudgeOn, nudgeBefore, nudgeAt – "you haven't answered": 7 days before at 10:00, only to someone who hasn't answered and was asked
+ *                before then (asked 3 days before the service: no nudge)
+ *   firstOn, firstBefore, firstAt – the first reminder: 4 days before (a Wednesday for a Sunday) at 10:00, to everyone serving
+ *   lastOn, lastBefore, lastAt    – the final reminder: 2 days before (a Friday for a Sunday) at 10:00, only to people who haven't said
+ *                yes; then their leader is told
+ *   dayBeforeOn, dayBeforeAt      – the day before at 16:00, to everyone serving, in Messages only (never email or SMS): what and when
  *   quietFrom, quietTo – nothing is sent between these (20:00 to 07:00); what falls inside waits for quietTo
  *   smsOn, smsLimit – SMS at all, and at most this many a month (100); Administrators only
- * Days 0–6 are Sunday–Saturday; times 'HH:MM'. Every date and time is on the church's own clock (offsetMin: minutes ahead of UTC;
+ * Each of the four can be switched off on its own (…On false). The older keys firstDay, lastDay and nudgeDays (weekdays, days after
+ * being asked) are ignored. Times 'HH:MM'. Every date and time is on the church's own clock (offsetMin: minutes ahead of UTC;
  * South Africa +120, the default – as RosterCore.serviceMs).
  *
- * Which reminder a turn gets (kinds, in order): 'nudge', 'first', 'last'.
+ * Which reminder a scheduled position (a "turn" in the code) gets (kinds, in order): 'nudge', 'first', 'last', 'day'.
  *   - Only a published turn that its person hasn't declined, on a service that isn't cancelled and hasn't started.
- *   - The first reminder is the latest firstDay at firstAt strictly before the service's day, so every service – a Sunday or any
- *     other day – gets one, 1 to 7 days before. The last is the latest lastDay before the service's day, only when that comes after
- *     the first (a Thursday service has none), and only while the person hasn't said yes.
- *   - A nudge 7 days after they were asked (askedAt – written when a turn is published to them; older turns: the month's publishedAt,
- *     then createdAt), only while they haven't answered and only when that comes before the first reminder.
+ *   - Each service is worked out on its own, so a quarter's nudges come one week before each Sunday, never all on the day it was published.
+ *   - A kind comes only after the one before it that is kept (a church that sets the final reminder before the first gets no final one).
  *   - Nobody is reminded of a turn on a day they are away. A reminder that falls while they are away waits until the first morning
  *     they are back (the day after, at firstAt), if that is still before the service. Quiet hours move a reminder to quietTo.
  *   - If several are due at once (the app wasn't opened, the robot missed a run), only the latest goes; one already sent, or a later
  *     one sent, means the earlier ones are past.
  *
- * Ways: Messages always (each person's own app writes it into their own inbox – fixed ids, so never twice); email when they have an
- * address and haven't switched email off; SMS only for someone with no email address who agreed to SMS, while the church has SMS on
- * and is under its monthly limit. The robot sends email and SMS, notes them on the turn (turnReminders/{turnId}: lists mail, sms
- * and fail of 'kind:personId') before sending, and never writes a reminder in Messages. One write claims SMS for one person only (one SMS
- * may cover several of their turns): each note is checked against the month's count on its own.
+ * Ways: Messages always (each person's own app writes it into their own inbox – one message per person, per kind, per service day, so
+ * someone serving at 8:00 and 10:00 gets one listing both; fixed ids, so never twice); email when they have an address and haven't
+ * switched email off; SMS only for someone with no email address who agreed to SMS, while the church has SMS on and is under its
+ * monthly limit. The day-before message is in Messages only. The robot sends email and SMS (nudge, first, last), notes them on the turn
+ * (turnReminders/{turnId}: lists mail, sms and fail of 'kind:personId') before sending, and never writes a reminder in Messages. One
+ * write claims SMS for one person only (one SMS may cover several of their turns): each note is checked against the month's count on its own.
+ *
+ * Switching reminders off: someone with a coming scheduled position who switches email off, or withdraws their SMS agreement, on their own
+ * Me page – the roster team gets one note in Messages (offNote: who, and which way; never a reason), once a day for each way, so they can phone.
  */
 var Remind = (function () {
   'use strict';
   var DAY = 864e5, MIN = 6e4;
-  var DEFAULTS = { remindOn: false, firstDay: 3, firstAt: '10:00', lastDay: 5, lastAt: '10:00', nudgeDays: 7, quietFrom: '20:00', quietTo: '07:00', smsOn: false, smsLimit: 100 };
-  var KINDS = ['nudge', 'first', 'last'];
+  var DEFAULTS = { remindOn: false, nudgeOn: true, nudgeBefore: 7, nudgeAt: '10:00', firstOn: true, firstBefore: 4, firstAt: '10:00', lastOn: true, lastBefore: 2, lastAt: '10:00',
+    dayBeforeOn: true, dayBeforeAt: '16:00', quietFrom: '20:00', quietTo: '07:00', smsOn: false, smsLimit: 100 };
+  var KINDS = ['nudge', 'first', 'last', 'day'], MAIL_KINDS = ['nudge', 'first', 'last'];
+  /** Each kind's settings: its switch, how many days before the service (day: always 1), and its time. */
+  var KEYS = { nudge: ['nudgeOn', 'nudgeBefore', 'nudgeAt'], first: ['firstOn', 'firstBefore', 'firstAt'], last: ['lastOn', 'lastBefore', 'lastAt'], day: ['dayBeforeOn', '', 'dayBeforeAt'] };
+  /** The most days before a service each may be: the robot may open someone's address only within 8 days of a turn they said yes to. */
+  var BEFORE_MAX = { nudgeBefore: 28, firstBefore: 7, lastBefore: 7 };
   var SMS_MAX = 5000, NUDGE_MAX = 28, AWAY_MAX = 40, NOTE_MAX = 30;
   var TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
+  var SWITCHES = ['remindOn', 'nudgeOn', 'firstOn', 'lastOn', 'dayBeforeOn', 'smsOn'], TIMES = ['nudgeAt', 'firstAt', 'lastAt', 'dayBeforeAt', 'quietFrom', 'quietTo'];
 
   function int(x, lo, hi, d) { return typeof x === 'number' && x % 1 === 0 && x >= lo && x <= hi ? x : d; }
   /** The church's settings with the defaults filled in (firestore.rules okRosterMain accepts only these shapes). */
   function settings(cfg) {
-    var c = cfg || {}, t = function (x, d) { return typeof x === 'string' && TIME.test(x) ? x : d; };
-    return { remindOn: c.remindOn === true, firstDay: int(c.firstDay, 0, 6, DEFAULTS.firstDay), firstAt: t(c.firstAt, DEFAULTS.firstAt),
-      lastDay: int(c.lastDay, 0, 6, DEFAULTS.lastDay), lastAt: t(c.lastAt, DEFAULTS.lastAt), nudgeDays: int(c.nudgeDays, 1, NUDGE_MAX, DEFAULTS.nudgeDays),
-      quietFrom: t(c.quietFrom, DEFAULTS.quietFrom), quietTo: t(c.quietTo, DEFAULTS.quietTo),
-      smsOn: c.smsOn === true, smsLimit: int(c.smsLimit, 0, SMS_MAX, DEFAULTS.smsLimit) };
+    var c = cfg || {}, out = {};
+    out.remindOn = c.remindOn === true; out.smsOn = c.smsOn === true;
+    ['nudgeOn', 'firstOn', 'lastOn', 'dayBeforeOn'].forEach(function (k) { out[k] = c[k] !== false; });
+    Object.keys(BEFORE_MAX).forEach(function (k) { out[k] = int(c[k], 1, BEFORE_MAX[k], DEFAULTS[k]); });
+    TIMES.forEach(function (k) { out[k] = typeof c[k] === 'string' && TIME.test(c[k]) ? c[k] : DEFAULTS[k]; });
+    out.smsLimit = int(c.smsLimit, 0, SMS_MAX, DEFAULTS.smsLimit);
+    return out;
   }
   /** Is this a change the rules accept? { ok, why } – for the settings screen (step 7) before it saves. */
   function checkSettings(o) {
     var c = o || {}, bad = function (why) { return { ok: false, why: why }; };
-    if (c.remindOn !== undefined && typeof c.remindOn !== 'boolean') return bad('remindOn');
-    if (['firstDay', 'lastDay'].some(function (k) { return c[k] !== undefined && int(c[k], 0, 6, null) === null; })) return bad('day');
-    if (['firstAt', 'lastAt', 'quietFrom', 'quietTo'].some(function (k) { return c[k] !== undefined && !(typeof c[k] === 'string' && TIME.test(c[k])); })) return bad('time');
-    if (c.nudgeDays !== undefined && int(c.nudgeDays, 1, NUDGE_MAX, null) === null) return bad('nudgeDays');
-    if (c.smsOn !== undefined && typeof c.smsOn !== 'boolean') return bad('smsOn');
+    if (SWITCHES.some(function (k) { return c[k] !== undefined && typeof c[k] !== 'boolean'; })) return bad('switch');
+    if (Object.keys(BEFORE_MAX).some(function (k) { return c[k] !== undefined && int(c[k], 1, BEFORE_MAX[k], null) === null; })) return bad('days');
+    if (TIMES.some(function (k) { return c[k] !== undefined && !(typeof c[k] === 'string' && TIME.test(c[k])); })) return bad('time');
     if (c.smsLimit !== undefined && int(c.smsLimit, 0, SMS_MAX, null) === null) return bad('smsLimit');
     return { ok: true, why: '' };
   }
 
-  /* ---------- the church's clock ---------- */
+/* ---------- the church's clock ---------- */
   function off(o) { return o === undefined ? 120 : o; }
   function minutes(hhmm) { var m = TIME.exec(hhmm || ''); return m ? +hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5) : 0; }
   /** A day and a time on the church's clock, as milliseconds. */
@@ -101,14 +113,17 @@ var Remind = (function () {
     var t = /^(\d{1,2}):(\d{2})/.exec(svc.time || '');
     return at(svc.date, t ? (t[1].length === 1 ? '0' : '') + t[1] + ':' + t[2] : '00:00', o);
   }
-  /** The latest day of the week dayNo strictly before date (1 to 7 days before). */
-  function dayBefore(date, dayNo) { for (var n = 1; n <= 7; n++) { var d = addDays(date, -n); if (dow(d) === dayNo) return d; } return addDays(date, -7); }
-  /** When the first and last reminders for this service are due, before away and quiet hours: { first, last } (last 0 when none). */
+  /**
+   * When each kind is due for this service, before away and quiet hours, counted back from the service's own day:
+   * { nudge, first, last, day } in milliseconds (all 0 when the service has no date). A kind switched off is still worked out here.
+   */
   function moments(svc, cfg, o) {
-    var s = settings(cfg);
-    if (!svc || !DATE.test(svc.date || '')) return { first: 0, last: 0 };
-    var first = at(dayBefore(svc.date, s.firstDay), s.firstAt, o), last = at(dayBefore(svc.date, s.lastDay), s.lastAt, o);
-    return { first: first, last: last > first ? last : 0 };
+    var s = settings(cfg), out = {};
+    KINDS.forEach(function (k) {
+      var key = KEYS[k];
+      out[k] = svc && DATE.test(svc.date || '') ? at(addDays(svc.date, -(key[1] ? s[key[1]] : 1)), s[key[2]], o) : 0;
+    });
+    return out;
   }
   /** When this person was asked about this turn (ms; 0 when nobody knows). */
   function askedMs(turn, period) { return msOf(turn && turn.askedAt) || msOf(period && period.publishedAt) || msOf(turn && turn.createdAt); }
@@ -129,54 +144,86 @@ var Remind = (function () {
       && !!svc && !svc.cancelled && now < startOf(svc, o);
   }
   /**
-   * The reminders this turn's person gets, with when each is due: [{ kind, at }] in order (nudge, first, last). ctx = { svc, period,
+   * The reminders this turn's person gets, with when each is due: [{ kind, at }] in order (nudge, first, last, day). ctx = { svc, period,
    * away: the person's dates away, cfg: rosterConfig/main, offsetMin }. Empty when the turn is declined, a draft, cancelled, past, or
-   * on a day they are away. Whether the person has said yes is read from the turn as it is now.
+   * on a day they are away. Whether the person has answered or said yes is read from the turn as it is now.
    */
   function plan(turn, ctx, now) {
     var c = ctx || {}, s = settings(c.cfg), o = c.offsetMin, svc = c.svc;
     if (!live(turn, svc, now === undefined ? 0 : now, o) || awayOn(c.away, svc.date)) return [];
-    var start = startOf(svc, o), m = moments(svc, s, o), pending = turn.status !== 'accepted', out = [];
-    var first = shift(m.first, s, c.away, o), asked = askedMs(turn, c.period);
-    if (pending && asked) { var n = shift(asked + s.nudgeDays * DAY, s, c.away, o); if (n < first && n < start) out.push({ kind: 'nudge', at: n }); }
-    if (first < start) out.push({ kind: 'first', at: first });
-    if (pending && m.last) { var l = shift(m.last, s, c.away, o); if (l < start && l > first) out.push({ kind: 'last', at: l }); }
+    var start = startOf(svc, o), m = moments(svc, s, o), pending = turn.status !== 'accepted', asked = askedMs(turn, c.period), out = [], prev = 0;
+    // the nudge: not answered (declined turns never get here), and asked before the nudge's time – asked later, or nobody knows when: none
+    var want = { nudge: s.nudgeOn && pending && !!asked && asked < m.nudge, first: s.firstOn, last: s.lastOn && pending, day: s.dayBeforeOn };
+    KINDS.forEach(function (k) {
+      if (!want[k]) return;
+      var x = shift(m[k], s, c.away, o);
+      if (x < start && x > prev) { out.push({ kind: k, at: x }); prev = x; }
+    });
     return out;
   }
   /**
    * The one reminder to send now for this turn, or '': the latest whose time has come, unless it – or one after it – was already
    * sent (done: the kinds already sent to this person, by the way being asked about). Never once the service has started.
+   * kinds: only these (the robot: MAIL_KINDS – the day-before message is in Messages only).
    */
-  function due(turn, ctx, now, done) {
-    var p = plan(turn, ctx, now).filter(function (x) { return x.at <= now; });
+  function due(turn, ctx, now, done, kinds) {
+    var only = kinds || KINDS;
+    var p = plan(turn, ctx, now).filter(function (x) { return x.at <= now && only.indexOf(x.kind) >= 0; });
     if (!p.length) return '';
     var last = p[p.length - 1].kind, sent = done || [];
-    var later = KINDS.slice(KINDS.indexOf(last));
+    var later = only.slice(only.indexOf(last));
     return later.some(function (k) { return sent.indexOf(k) >= 0; }) ? '' : last;
   }
 
   /* ---------- Messages: each person's own app writes their reminders into their own inbox ---------- */
-  /** The fixed id of a reminder in Messages (so it is written once, whichever device gets there first). */
-  function messageId(kind, turnId, pid) { return 'rr_' + kind + '_' + turnId + '_' + pid; }
-  /** The kinds already in this person's Messages for this turn (have: message ids on the device). */
-  function messaged(have, turnId, pid) { var got = {}; (have || []).forEach(function (id) { got[id] = 1; }); return KINDS.filter(function (k) { return got[messageId(k, turnId, pid)]; }); }
+  /** The fixed id of a reminder in Messages: one per person, per kind, per service day (so it is written once, whichever device gets
+   *  there first, and someone serving twice that day gets one). Before 0.147.0 the middle part was the turn's id: messaged knows both. */
+  function messageId(kind, date, pid) { return 'rr_' + kind + '_' + date + '_' + pid; }
+  /** The kinds already in this person's Messages for this turn (have: message ids on the device; date: its service's day). */
+  function messaged(have, turnId, pid, date) {
+    var got = {}; (have || []).forEach(function (id) { got[id] = 1; });
+    return KINDS.filter(function (k) { return got[messageId(k, turnId, pid)] || (date && got[messageId(k, date, pid)]); });
+  }
   /**
-   * The reminders this person's app should write now: [{ turn, kind }]. data = { turns: their own turns (published), services,
-   * periods, away: their dates away, cfg, offsetMin }; have: message ids already on the device. Nothing while reminders are off.
+   * The reminders this person's app should write now: [{ kind, date, turns }] – one for each kind and service day, listing every
+   * turn of theirs that day it is due for. data = { turns: their own turns (published), services, periods, away: their dates away,
+   * cfg, offsetMin }; have: message ids already on the device. Nothing while reminders are off.
    */
   function toWrite(pid, data, now, have) {
     var d = data || {}, s = settings(d.cfg); if (!s.remindOn || !pid) return [];
-    var svcs = byId(d.services), months = byId(d.periods);
-    return (d.turns || []).filter(function (t) { return t && t.personId === pid; }).map(function (t) {
-      var svc = svcs[t.serviceId], k = due(t, { svc: svc, period: months[t.periodId], away: d.away, cfg: d.cfg, offsetMin: d.offsetMin }, now, messaged(have, t.id, pid));
-      return k ? { turn: t, kind: k } : null;
-    }).filter(Boolean);
+    var svcs = byId(d.services), months = byId(d.periods), groups = {};
+    (d.turns || []).filter(function (t) { return t && t.personId === pid; }).forEach(function (t) {
+      var svc = svcs[t.serviceId]; if (!svc) return;
+      var k = due(t, { svc: svc, period: months[t.periodId], away: d.away, cfg: d.cfg, offsetMin: d.offsetMin }, now, messaged(have, t.id, pid, svc.date));
+      if (!k) return;
+      var key = svc.date + ' ' + k;
+      (groups[key] = groups[key] || { kind: k, date: svc.date, turns: [] }).turns.push(t);
+    });
+    return Object.keys(groups).sort().map(function (key) {
+      var g = groups[key];
+      g.turns.sort(function (a, b) { var x = (svcs[a.serviceId].time || '') + a.id, y = (svcs[b.serviceId].time || '') + b.id; return x < y ? -1 : x > y ? 1 : 0; });
+      return g;
+    });
   }
-  /** The reminder itself: from the person to their own inbox (firestore.rules allows a roster reminder only to oneself). The words
-   *  are written by the app in the reader's language from roster and turns (js/mod-messages.js); body is a plain fallback. */
-  function message(turn, kind, pid, fromName, body) {
-    return { id: messageId(kind, turn.id, pid), kind: 'roster', roster: kind === 'first' ? 'soon' : 'answer', turns: [turn.id], fromId: pid,
-      fromName: String(fromName || '').slice(0, 120), to: [pid], title: '', audience: '', body: String(body || '-').slice(0, 4000), readBy: [], deliveredBy: [] };
+  /** The reminder itself: from the person to their own inbox (firestore.rules allows a roster reminder only to oneself). x = one of
+   *  toWrite's { kind, date, turns }. roster: 'soon' (first), 'answer' (nudge, last), 'tomorrow' (the day before). The words of soon
+   *  and answer are written by the app in the reader's language from the turns (js/mod-messages.js); body is a plain fallback – for
+   *  the day-before message it is the message itself (dayText), in the person's language. */
+  function message(x, pid, fromName, body) {
+    return { id: messageId(x.kind, x.date, pid), kind: 'roster', roster: x.kind === 'first' ? 'soon' : x.kind === 'day' ? 'tomorrow' : 'answer',
+      turns: (x.turns || []).map(function (t) { return t.id; }).slice(0, 100), fromId: pid, fromName: String(fromName || '').slice(0, 120), to: [pid],
+      title: '', audience: '', body: String(body || '-').slice(0, 4000), readBy: [], deliveredBy: [] };
+  }
+  /**
+   * The words of the day-before message: "Tomorrow, Sun 14 Dec, you are serving at 10:00 as Reader." – or, serving more than once
+   * that day, "Tomorrow, Sun 14 Dec, you are serving:" and a line for each ("08:00 – Reader"). items: [{ time, role }] in order (the
+   * position's name as the roster has it); day: the day as the app shows it; T: the app's words (I18n.t), in the person's language.
+   */
+  function dayText(day, items, T) {
+    var t = T || function (x, v) { return String(x).replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); };
+    var list = (items || []).filter(Boolean);
+    if (list.length === 1) return t('Tomorrow, {day}, you are serving at {time} as {role}.', { day: day, time: list[0].time || '', role: list[0].role || '' });
+    return t('Tomorrow, {day}, you are serving:', { day: day }) + '\n' + list.map(function (x) { return (x.time ? x.time + ' – ' : '') + (x.role || ''); }).join('\n');
   }
 
   /* ---------- the leader is told: after the last reminder, who still hasn't said yes ---------- */
@@ -188,8 +235,9 @@ var Remind = (function () {
   /**
    * What this person should be told now, as one message each week: [{ id, week, turns }]. data = { turns (published, any person),
    * services, teams, positions, periods, away: { personId: [ranges] } (optional), cfg, rosterTeam: settings.rosterTeam, offsetMin };
-   * ids: this sign-in's person ids; have: message ids already on the device. A turn counts once its last reminder (or its first, when it
-   * has no last) has gone and it is still unanswered, until its service starts.
+   * ids: this sign-in's person ids; have: message ids already on the device. A turn counts from the final reminder's time (lastBefore
+   * days before, at lastAt – even when the church has switched that reminder off; the first's, if a church set the final one before it)
+   * while it is still unanswered, until its service starts. week: the day of the first reminder (a Sunday's Wednesday), as before.
    */
   function leaderNotices(ids, data, now, have) {
     var d = data || {}, s = settings(d.cfg); if (!s.remindOn || !(ids || []).length) return [];
@@ -199,7 +247,7 @@ var Remind = (function () {
       var svc = svcs[t.serviceId]; if (!t || t.status !== 'pending' || !live(t, svc, now, d.offsetMin)) return;
       var tid = t.teamId || (pos[t.positionId] || {}).teamId || '', who = toldAbout(teams[tid], d.rosterTeam);
       if (!ids.some(function (x) { return who.indexOf(x) >= 0; })) return;
-      var m = moments(svc, s, d.offsetMin), when = outOfQuiet(m.last || m.first, s, d.offsetMin);
+      var m = moments(svc, s, d.offsetMin), when = outOfQuiet(m.last > m.first ? m.last : m.first, s, d.offsetMin);
       if (now < when) return;
       var week = local(m.first, d.offsetMin).date;
       (weeks[week] = weeks[week] || []).push(t.id);
@@ -226,7 +274,8 @@ var Remind = (function () {
   /**
    * The robot's work now: [{ turnId, personId, kind }] – a reminder whose time has come, for someone who may get email or SMS, not
    * yet sent either way. data = { turns, services, periods, prefs: { personId: remindPrefs }, away: { personId: [ranges] }, notes:
-   * { turnId: turnReminders }, cfg, offsetMin }. Nothing while reminders are off, or inside quiet hours.
+   * { turnId: turnReminders }, cfg, offsetMin }. Nothing while reminders are off, or inside quiet hours. Only nudge, first and last: the
+   * day-before message is in Messages only. Two turns of one person the same day come as two items: the robot sends them in one email or SMS.
    */
   function robotWork(data, now) {
     var d = data || {}, s = settings(d.cfg); if (!s.remindOn || quiet(now, s, d.offsetMin)) return [];
@@ -234,7 +283,7 @@ var Remind = (function () {
     return (d.turns || []).map(function (t) {
       if (!t || !anyWay(prefs[t.personId], d.cfg)) return null;
       var pp = prefs[t.personId] || {}, ranges = (away[t.personId] || []).concat(awayRanges(pp.away));
-      var k = due(t, { svc: svcs[t.serviceId], period: months[t.periodId], away: ranges, cfg: d.cfg, offsetMin: d.offsetMin }, now, sentBy(notes[t.id], t.personId));
+      var k = due(t, { svc: svcs[t.serviceId], period: months[t.periodId], away: ranges, cfg: d.cfg, offsetMin: d.offsetMin }, now, sentBy(notes[t.id], t.personId), MAIL_KINDS);
       return k ? { turnId: t.id, personId: t.personId, kind: k } : null;
     }).filter(Boolean);
   }
@@ -297,13 +346,43 @@ var Remind = (function () {
   }
   function sameAway(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
 
+  /* ---------- the roster team is told when someone switches reminders off (decided 10 Dec 2026) ---------- */
+  /** The ways a change to someone's choices switches off: ['email'] when email goes off, ['sms'] when an SMS agreement is withdrawn. */
+  function switchedOff(was, change) {
+    var w = was || {}, c = change || {}, out = [];
+    if (c.email === false && w.email !== false) out.push('email');
+    if (c.sms === false && w.sms === true) out.push('sms');
+    return out;
+  }
+  /** Their scheduled positions still to come, published, not declined, on a service that isn't cancelled: the turn ids, soonest first. */
+  function comingTurns(pid, turns, services, now, o) {
+    var svcs = byId(services), t = now === undefined ? Date.now() : now;
+    return (turns || []).filter(function (x) { return x && x.personId === pid && live(x, svcs[x.serviceId], t, o); })
+      .sort(function (a, b) { return startOf(svcs[a.serviceId], o) - startOf(svcs[b.serviceId], o) || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.id; });
+  }
+  /** The note's id: what it is about – the way, the person and the day (the server's, UTC) – so it can never be written twice that day,
+   *  and nobody else can take it first (firestore.rules offNote checks every part). */
+  function offNoteId(way, pid, ms) { return 'ro_' + way + '_' + pid + '_' + new Date(ms === undefined ? Date.now() : ms).toISOString().slice(0, 10); }
+  /**
+   * The note itself, from the person to the roster team (to: settings.rosterTeam, without themselves), about their coming scheduled
+   * positions (turns, soonest first). roster 'remindoff'; which way is in the id. No reason, ever: body is a plain fallback the person's
+   * app writes in their own language; the app shows it to the reader in theirs (js/mod-messages.js). null when nobody is to be told.
+   */
+  function offNote(way, pid, fromName, turnIds, rosterTeam, ms, body) {
+    var to = (rosterTeam || []).filter(function (x, i, l) { return x && x !== pid && l.indexOf(x) === i; });
+    if ((way !== 'email' && way !== 'sms') || !pid || !to.length || !(turnIds || []).length) return null;
+    return { id: offNoteId(way, pid, ms), kind: 'roster', roster: 'remindoff', turns: turnIds.slice(0, 100), fromId: pid, fromName: String(fromName || '').slice(0, 120),
+      to: to, title: '', audience: '', body: String(body || '-').slice(0, 4000), readBy: [], deliveredBy: [] };
+  }
+
   function byId(list) { var m = {}; (list || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
 
   return {
-    DEFAULTS: DEFAULTS, KINDS: KINDS, SMS_MAX: SMS_MAX, NUDGE_MAX: NUDGE_MAX, AWAY_MAX: AWAY_MAX, NOTE_MAX: NOTE_MAX,
+    DEFAULTS: DEFAULTS, KINDS: KINDS, MAIL_KINDS: MAIL_KINDS, BEFORE_MAX: BEFORE_MAX, SMS_MAX: SMS_MAX, NUDGE_MAX: NUDGE_MAX, AWAY_MAX: AWAY_MAX, NOTE_MAX: NOTE_MAX,
     settings: settings, checkSettings: checkSettings, at: at, local: local, addDays: addDays, quiet: quiet, outOfQuiet: outOfQuiet, msOf: msOf, smsMonth: smsMonth,
     startOf: startOf, moments: moments, askedMs: askedMs, awayOn: awayOn, plan: plan, due: due,
-    messageId: messageId, messaged: messaged, toWrite: toWrite, message: message,
+    messageId: messageId, messaged: messaged, toWrite: toWrite, message: message, dayText: dayText,
+    switchedOff: switchedOff, comingTurns: comingTurns, offNoteId: offNoteId, offNote: offNote,
     toldAbout: toldAbout, leaderNotices: leaderNotices, noticeId: noticeId, notice: notice,
     noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork, pickWay: pickWay, smsLeft: smsLeft,
     copyFor: copyFor, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway

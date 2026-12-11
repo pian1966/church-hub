@@ -373,16 +373,19 @@ var Store = (function () {
    * Nothing at all is sent until the roster team switches reminders on (rosterConfig/main remindOn; Settings → Reminders, step 7). ---------- */
   /** The church's reminder settings, with the defaults filled in (Remind.settings). */
   function reminders() { return Remind.settings(rosterConfig()); }
-  var REMIND_KEYS = ['remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt', 'nudgeDays', 'quietFrom', 'quietTo'];
-  /** The roster team: reminders on or off, and when they go ({ remindOn, firstDay, firstAt, lastDay, lastAt, nudgeDays, quietFrom, quietTo }). */
+  var REMIND_KEYS = ['remindOn', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'firstAt', 'lastOn', 'lastBefore', 'lastAt', 'dayBeforeOn', 'dayBeforeAt', 'quietFrom', 'quietTo'];
+  /** The roster team: reminders on or off, and when each kind goes, counted back from the service's own day ({ remindOn, nudgeOn,
+   *  nudgeBefore, nudgeAt, firstOn, firstBefore, firstAt, lastOn, lastBefore, lastAt, dayBeforeOn, dayBeforeAt, quietFrom, quietTo }).
+   *  The older firstDay, lastDay and nudgeDays are ignored (js/remind.js). */
   function setReminders(o) {
     if (blocked()) return refuse('view only');
     if (!rosterOffice()) return refuse('Only the roster team can change this.');
     var f = {}; REMIND_KEYS.forEach(function (k) { if (o && o[k] !== undefined) f[k] = o[k]; });
-    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('That isn’t a day or a time Church & Trellis can use.');
+    if (!Object.keys(f).length || !Remind.checkSettings(f).ok) return refuse('That isn’t a number of days or a time Church & Trellis can use.');
     db.rosterConfig = Object.assign({}, db.rosterConfig, f);
-    var r = reminders();
-    audit('Roster reminders ' + (r.remindOn ? 'on' : 'off') + ': day ' + r.firstDay + ' at ' + r.firstAt + ', day ' + r.lastDay + ' at ' + r.lastAt + ', a nudge after ' + r.nudgeDays + ' days, quiet ' + r.quietFrom + ' to ' + r.quietTo, 'rosterConfig/main');
+    var r = reminders(), one = function (on, n, at) { return on ? n + ' days before at ' + at : 'off'; };
+    audit('Roster reminders ' + (r.remindOn ? 'on' : 'off') + ': nudge ' + one(r.nudgeOn, r.nudgeBefore, r.nudgeAt) + ', first ' + one(r.firstOn, r.firstBefore, r.firstAt) +
+      ', final ' + one(r.lastOn, r.lastBefore, r.lastAt) + ', the day before ' + (r.dayBeforeOn ? 'at ' + r.dayBeforeAt : 'off') + ', quiet ' + r.quietFrom + ' to ' + r.quietTo, 'rosterConfig/main');
     save(); changed();
     return LIVE ? Live.rosterSwitch(f, true) : Promise.resolve();
   }
@@ -410,7 +413,9 @@ var Store = (function () {
    * Change how someone is reminded. change: { email: true or false } – the person or the office; { sms: true or false } – the person,
    * the office, or a leader of the team in via ({ teamId, positionId }: the role the person has on that team). An agreement is kept with
    * the server's time, who recorded it and how (on their Me page, told a team leader, told the office); withdrawing it keeps that and adds
-   * when and by whom. Then the robot's copy of their address follows (syncRemindCopy). Resolves the saved choices.
+   * when and by whom. Then the robot's copy of their address follows (syncRemindCopy). Someone with a coming scheduled position who
+   * switches email off or withdraws SMS on their own (not the office or a leader for them) – the roster team is told in Messages, once
+   * the database has the change (remindOffNotes; only while reminders are on). Resolves the saved choices.
    */
   function setRemindPrefs(pid, change, via) {
     if (blocked() || !user || previewRole || !pid) return refuse('view only');
@@ -423,11 +428,29 @@ var Store = (function () {
       else Object.assign(f, { sms: false, smsOffAt: now(), smsOffBy: user.id });
     }
     if (!Object.keys(f).length) return Promise.resolve(remindPrefs(pid));
-    var next = Object.assign({ id: pid }, copy(was), f);
+    var next = Object.assign({ id: pid }, copy(was), f), off = how === 'me' ? Remind.switchedOff(was, f) : [];
     localUpsert('remindPrefs', next);
     audit('Reminders for ' + personName(pid) + ': ' + (f.email !== undefined ? 'email ' + (f.email ? 'on' : 'off') + ' ' : '') + (f.sms !== undefined ? 'SMS ' + (f.sms ? 'agreed (' + how + ')' : 'withdrawn') : ''), 'remindPrefs/' + pid);
     save(); changed();
-    return (LIVE ? Live.remindPrefs(pid, f) : Promise.resolve()).then(function () { syncRemindCopy(pid); return remindPrefs(pid); });
+    return (LIVE ? Live.remindPrefs(pid, f) : Promise.resolve()).then(function () { syncRemindCopy(pid); remindOffNotes(pid, off); return remindPrefs(pid); });
+  }
+  /**
+   * The roster team is told that this person switched reminders off by email or by SMS (ways), so they can phone them – only while
+   * they have a scheduled position still to come (published, not declined, service not cancelled). One note per way and day, from the
+   * person, naming them and the way, never a reason (Remind.offNote; firestore.rules offNote checks the change is on the database).
+   */
+  function remindOffNotes(pid, ways) {
+    try {
+      if (!(ways || []).length || !reminders().remindOn || ((db.settings || {}).modules || {}).messages === false) return 0;   // nothing to miss while reminders are off
+      var turns = Remind.comingTurns(pid, all('assignments').filter(function (a) { return !RosterCore.isDraft(a); }), all('services'), Date.now());
+      var name = personName(pid), T = typeof I18n !== 'undefined' ? I18n.t : null, n = 0;
+      ways.forEach(function (w) {
+        var say = w === 'email' ? '{name} has switched off reminders by email.' : '{name} has switched off reminders by SMS.';
+        var m = Remind.offNote(w, pid, name, turns, rosterTeam(), Date.now(), T ? T(say, { name: name }) : say.replace('{name}', name));
+        if (m && !get('messages', m.id)) { put('messages', m); n++; }
+      });
+      return n;
+    } catch (e) { console.error('reminders', e); return 0; }
   }
   function personName(pid) { var p = get('people', pid); return p ? ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim() : pid; }
   /**
@@ -487,6 +510,16 @@ var Store = (function () {
       if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
     } catch (e) { console.error('reminders', e); }
   }
+  /** The day-before message in this person's language: what and when, every scheduled position of theirs that day (Remind.dayText). */
+  function dayBeforeWords(x) {
+    var I = typeof I18n !== 'undefined' ? I18n : null, d = x.date.split('-').map(Number), day = new Date(Date.UTC(d[0], d[1] - 1, d[2]));
+    var label = I ? I.dow()[day.getUTCDay()] + ' ' + d[2] + ' ' + I.mon()[d[1] - 1] : x.date;
+    var items = x.turns.map(function (t) {
+      var sv = get('services', t.serviceId) || {}, po = get('positions', t.positionId) || {}, tm = get('teams', t.teamId || po.teamId) || {};
+      return { time: sv.time || '', role: po.name || tm.name || '' };
+    });
+    return Remind.dayText(label, items, I ? I.t : null);
+  }
   var remindWritten = {};
   /**
    * Called by the app every so often (js/mod-rosters.js): this person's own reminders into their own Messages, the "still to answer"
@@ -501,7 +534,7 @@ var Store = (function () {
     var away = all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; });
     var write = function (m) { remindWritten[m.id] = 1; n++; var id = m.id; put('messages', m); return id; };
     Remind.toWrite(me, { turns: shown, services: all('services'), periods: all('rosterPeriods'), away: away, cfg: cfg }, t, have).forEach(function (x) {
-      write(Remind.message(x.turn, x.kind, me, personName(me)));
+      write(Remind.message(x, me, personName(me), x.kind === 'day' ? dayBeforeWords(x) : ''));
     });
     Remind.leaderNotices(myIds(), { turns: shown, services: all('services'), teams: all('teams'), positions: all('positions'), cfg: cfg, rosterTeam: rosterTeam() }, t, have).forEach(function (x) {
       write(Remind.notice(x, me, personName(me)));

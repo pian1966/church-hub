@@ -199,6 +199,7 @@ export default async function (x) {
     await cannot(vis.doc('messages/pc_done_v4').set(m('p92', { care: 'done', on: 'v4' })));
     await can(admin.doc('messages/pc_clist_out_1765400000000_p101').set(m('p101', { care: 'clist', fromId: 'p96' })));
     await cannot(pastor.doc('messages/pc_clist_in_1765400000000_p100').set(m('p100', { care: 'clist', fromId: 'p90' })));
+    for (const r of ['remindoff', 'tomorrow']) await cannot(mem.doc('messages/pc_' + r + '_1').set({ kind: 'roster', roster: r, fromId: 'p98', fromName: '', to: ['p98'], body: '', deliveredBy: [], readBy: [] }));   // the roster kinds main added open no pc_ id
     await cannot(mem.doc('messages/pc_x_1').set({ kind: 'direct', fromId: 'p98', fromName: 'Matt', to: ['p90'], body: 'Hello', deliveredBy: [], readBy: [] }));   // an ordinary message under a kept id
   });
 

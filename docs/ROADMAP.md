@@ -88,8 +88,9 @@ Members see their own family (and give consent for their children), smart lists 
     The `409 ... already exists` before it was firebase-tools hiding this; 0.149.1 (the console's null errors) and 0.149.2 (functions
     off the database level) fixed real problems on the way, but not this one. Comments and spacing don't count, code does: estimated
     from tokens (`node tools/rules-size.mjs`; 48,450 tokens made 260,373 bytes). **0.149.3** writes checks that were written out word
-    for word in many places once, as shared helpers (`okStr` 53 places, `onlyKeys` 42, `keysOnly` 43, `touched` 11, `okReqStr` 16,
-    `pettyNoOks` 5, and the existing `manager()` 40), never inside Messages or anything it calls: 46,108 tokens, about 247,800 bytes.
+    for word in many places once, as shared helpers (`okStr` 53 places, `onlyKeys` 39, `keysOnly` 29, `okReqStr` 16, `okLen` 16,
+    `pettyNoOks` 5, and the existing `manager()` 39 and `churchSettings()` 4), never inside Messages, Pastoral care, settings or the
+    reminder robot's records, nor anything they call (their rule steps stay as they were): 46,094 tokens, about 247,700 bytes.
     `node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules` proves every helper stands for exactly the
     text it replaced. The test is the publish run after the merge ("released rules firestore.rules to cloud.firestore"); if refused,
     it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**

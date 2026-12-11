@@ -18,9 +18,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const BYTES_PER_TOKEN = 260373 / 48450;
-// The shared helpers that save size (0.149.3: the first six are new; manager() is older and now used wherever its body was
+// The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were
 // written out). Each stands for its body, word for word.
-export const EXPAND = ['okStr', 'onlyKeys', 'touched', 'keysOnly', 'okReqStr', 'pettyNoOks', 'manager'];
+export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pettyNoOks', 'manager', 'churchSettings'];
 
 /** The text with // comments (outside quotes) taken out. */
 export function uncomment(text) {

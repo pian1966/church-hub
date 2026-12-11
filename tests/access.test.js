@@ -180,7 +180,7 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   const ruleTokens = (code.match(/[A-Za-z_]\w*|\d+|'[^']*'|"[^"]*"|\S/g) || []).length, compiled = Math.round(ruleTokens * 260373 / 48450);
   console.log('  firestore.rules: ' + ruleTokens + ' tokens, about ' + compiled + ' bytes once compiled (node tools/rules-size.mjs)');
   ok(compiled <= 250000, 'firestore.rules: about ' + compiled + ' bytes once compiled, at most 250,000 (Firebase refuses 256,000) – write a check that is'
-    + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okReqStr, onlyKeys, keysOnly, touched, manager);'
+    + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okLen, okReqStr, onlyKeys, keysOnly, manager, churchSettings);'
     + ' never inside match /messages (its steps); a module with rules of its own needs the Architect\'s plan for room first');
   // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
   // still need room, and 13,289 bytes are kept back for fixes. Pastoral care's own part is measured between its two markers.

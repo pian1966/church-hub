@@ -150,9 +150,23 @@ ok(/isRole\(\['admin', 'pastor'\]\) \|\| \(meIn\(st\.get\('rosterExtra', \[\]\)\
 ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) && A.PARTS.filter(p => p.id === 'board' || p.id === 'market').every(p => p.perms[p.id + '.view'].kinds.join() === A.NOT_ATTENDEES.join()), 'never attendees, in the rules as in js/access.js');
 
 {
-  // Firebase refuses to publish rules with too many functions on the database level (178 was accepted, 215 refused on 7 Dec 2026); the emulator doesn't notice
+  // Firebase refuses rules with too many functions in one scope ("Ruleset is too complex to compile. Reduce the number of functions
+  // declared in the same scope"); the emulator doesn't notice, and firebase-tools showed it as "409 ... already exists". On the database level:
+  //   0.147.0: 125 functions, 91 match blocks – published;  0.147.1 to 0.149.0: 131, 106 – release refused;
+  //   0.149.1: 131, 106 – compile refused once, release refused once.  0.149.2 moved 44 one-block helpers into their blocks: 87.
   const top = (rules.match(/^ {4}function \w+/gm) || []).length;
-  ok(top > 50 && top <= 150, 'firestore.rules: at most 150 functions on the top level (' + top + ') – put a helper used by one section inside its match block');
+  ok(top > 50 && top <= 92, 'firestore.rules: at most 92 functions on the database level (' + top + ') – put a helper used by one section inside its match block');
+  // ...and no one match block gets too full either (messages has 45: put nothing more in it without a plan)
+  const perBlock = {};
+  let block = null;
+  rules.split('\n').forEach(line => {
+    const m = line.match(/^ {4}match (\S+)/);
+    if (m) { block = /\}\s*$/.test(line) && (line.match(/\{/g) || []).length === (line.match(/\}/g) || []).length ? null : m[1]; perBlock[m[1]] = 0; return; }
+    if (/^ {4}\}/.test(line)) { block = null; return; }
+    if (block && /^ {6,}function \w+\(/.test(line)) perBlock[block]++;
+  });
+  const fullest = Object.keys(perBlock).sort((a, b) => perBlock[b] - perBlock[a])[0];
+  ok(Object.keys(perBlock).length > 90 && perBlock[fullest] <= 45, 'firestore.rules: at most 45 functions in any one match block (' + fullest + ': ' + perBlock[fullest] + ')');
   // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
   // still need room, and 13,289 bytes are kept back for fixes. Pastoral care's own part is measured between its two markers.
   const bytes = Buffer.byteLength(rules), pc = (rules.match(/\/\/ ---------- Pastoral care and visits[\s\S]*?\/\/ ---------- end of Pastoral care and visits ----------/) || [''])[0];

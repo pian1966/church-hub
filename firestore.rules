@@ -2474,9 +2474,9 @@ service cloud.firestore {
           && d.privacy in [1, 2, 3] && d.text.size() > 0 && d.text.size() <= 2000 && request.time < v.createdAt + duration.value(24, 'h')
           && v.pid == d.pid && v.gid == d.gid && v.createdBy == d.createdBy && v.writerRole == d.writerRole;
       }
-      allow read: if resource.data.about == 'minister' ? isMe(resource.data.createdBy) || mc()
-        : isRole(['pastor']) || isMe(resource.data.createdBy) || (resource.data.privacy == 1 && (pcCoord() || pcNamed(pcEntry(resource.data.pid))))
-          || (resource.data.privacy in [1, 2] && resource.data.writerRole == 'other' && pcLeads(resource.data.gid));
+      allow read: if (resource.data.about == 'minister' && (isMe(resource.data.createdBy) || mc())) || (resource.data.about != 'minister' && (isRole(['pastor'])
+        || isMe(resource.data.createdBy) || (resource.data.privacy == 1 && (pcCoord() || pcNamed(pcEntry(resource.data.pid))))
+        || (resource.data.privacy in [1, 2] && resource.data.writerRole == 'other' && pcLeads(resource.data.gid))));
       allow create: if anyone() && okAt() && isMe(request.resource.data.createdBy) && request.resource.data.createdAt == request.time
         && request.resource.data.get('hold', false) == false && okNote(request.resource.data);
       allow update: if isMe(resource.data.createdBy) && request.time < resource.data.createdAt + duration.value(24, 'h') && onlyChanges(['text', 'privacy'])
@@ -2525,7 +2525,8 @@ service cloud.firestore {
           : d.kind in ['concern', 'minister'] && getAfter(/databases/$(database)/documents/visitNotes/$(id + (d.kind == 'concern' ? '_c' : '_m'))).data.createdBy == d.by);
       }
       allow create: if anyone() && okAt() && okF(request.resource.data);
-      allow read: if robot() || (resource.data.kind == 'minister' ? isMe(resource.data.by) || mc() : isRole(['pastor']) || (resource.data.kind == 'ref' && by('ref')));
+      allow read: if robot() || (resource.data.kind == 'minister' && (isMe(resource.data.by) || mc()))
+        || (resource.data.kind != 'minister' && isRole(['pastor'])) || (resource.data.kind == 'ref' && by('ref'));
       allow update: if by(resource.data.kind) && onlyChanges(['doneAt', 'doneBy']) && request.resource.data.doneAt == request.time && isMe(request.resource.data.doneBy);
       allow delete: if by(resource.data.kind);
     }

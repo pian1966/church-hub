@@ -1468,7 +1468,8 @@
   /** The fields of an update as [[segments, value]…]: from { field: value } (top level, as before) or from field, value pairs. */
   function updatePairs(args) {
     var a = Array.prototype.slice.call(args);
-    if (a.length === 1 && a[0] && typeof a[0] === 'object' && !(a[0] instanceof FieldPath)) return Object.keys(a[0]).map(function (k) { return [[k], a[0][k]]; });
+    // update({ 'n.visit': … }): a dotted name is a path into a map, as in Firestore
+    if (a.length === 1 && a[0] && typeof a[0] === 'object' && !(a[0] instanceof FieldPath)) return Object.keys(a[0]).map(function (k) { return [k.split('.'), a[0][k]]; });
     var out = []; for (var i = 0; i + 1 < a.length; i += 2) out.push([a[i] instanceof FieldPath ? a[i].segs : String(a[i]).split('.'), a[i + 1]]);
     return out;
   }

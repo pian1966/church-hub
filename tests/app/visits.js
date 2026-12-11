@@ -111,6 +111,8 @@ module.exports = async function (ctx) {
   r = await run(s, async () => {
     await Store.careSave('p09', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'Anja Botha' } }, 'added');
     await Store.careSave('p18', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'David Smith' } }, 'added');
+    // Wait for this phone's copy to hold both entries (slower on GitHub)
+    for (let i = 0; i < 50 && !(Store.get('care', 'p09') && Store.get('care', 'p18')); i++) await new Promise(x => setTimeout(x, 100));
     let first = 'closed';
     try { await Store.careClose('p09', 'declined'); } catch (e) { first = e.code || e.message; }
     const still = Store.get('care', 'p09').open;
@@ -119,6 +121,7 @@ module.exports = async function (ctx) {
     return first + '|' + still;
   });
   d = await s.docsNow();
+  if (r !== 'needs-confirm|true') console.log('    (closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
   check(r === 'needs-confirm|true', 'closing a current member’s care as declined is refused until the pastor confirms (needs-confirm), and nothing changes');
   check(d['care/p09'].open === false && d['care/p09'].closedWhy === 'declined' && d['care/p09'].consent === 'no' && d['care/p09'].consentBy === 'p03' && !d['careDue/p09'],
     '… confirmed, it closes and the consent is recorded as "no" in the same write');

@@ -24,7 +24,9 @@ ok(!/\d{7}|@/.test(M.safe(new Error('x 082 111 0002 anna@example.org'))), 'an er
 
 // ---- stand-in Google servers, with the rules that matter here ----
 const DB = {}, calls = [], commits = [], queries = [];
-let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false;
+let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false, SMS_AUTH = 200, smsChecks = [];
+// Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status }
+let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [];
 const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
 const deny = () => { const e = new Error('denied'); e.code = 403; e.status = 'PERMISSION_DENIED'; return e; };
@@ -60,6 +62,10 @@ const match = (d, f) => {
 const srv = http.createServer((req, res) => {
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
     const u = new URL(req.url, 'http://x'), send = (code, j) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (u.pathname.startsWith('/sms/') && req.method === 'GET' && u.pathname.endsWith('/profile')) {   // BulkSMS "Get profile": sends nothing
+      smsChecks.push({ auth: req.headers.authorization });
+      return SMS_AUTH === 200 ? send(200, { id: 'x', username: 'x', credits: { balance: 10 } }) : send(SMS_AUTH, { title: 'Unauthorized' });
+    }
     if (u.pathname.startsWith('/sms/')) {   // BulkSMS
       smsCalls.push({ auth: req.headers.authorization, body: JSON.parse(body) });
       if (SMS_FAIL) return send(500, { title: 'oops' });
@@ -82,6 +88,12 @@ const srv = http.createServer((req, res) => {
     }
     if (u.pathname.endsWith(':commit')) {
       const writes = JSON.parse(body).writes, after = {}, plan = [];
+      const paths = writes.map(w => decodeURIComponent((w.update ? w.update.name : w.delete).split('/documents/')[1]));
+      const isClaim = paths.some(x => x.startsWith('turnReminders/')) && writes.every(w => w.update) && !writes.some(w => (w.update.fields.fail || {}).arrayValue && ((w.update.fields.fail.arrayValue.values || []).length > ((DB[decodeURIComponent(w.update.name.split('/documents/')[1])] || { data: {} }).data.fail || []).length));
+      const isPointer = paths.length === 1 && paths[0].startsWith('remindTo/');
+      if (TROUBLE && ((isClaim && ++claimsSeen === TROUBLE.claim) || (isPointer && ++pointersSeen === TROUBLE.pointer))) {
+        troubleAt.push(paths); return send(TROUBLE.code, { error: { status: TROUBLE.status, message: 'trouble' } });
+      }
       try {
         for (const w of writes) {
           const p = decodeURIComponent((w.update ? w.update.name : w.delete).split('/documents/')[1]), cur = DB[p];
@@ -122,6 +134,7 @@ const srv = http.createServer((req, res) => {
 const turn = (pid, o) => Object.assign({ serviceId: 's14', positionId: 'pSound', teamId: 'tSound', personId: pid, status: 'accepted', state: 'published', periodId: '2027-03', askedAt: '2027-02-20 08:00' }, o);
 function reset(o) {
   Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true;
+  SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = [];
   put('settings/church', { churchName: 'St Example’s', rosterTeam: ['p09'], modules: { messages: true } });
   put('rosterConfig/main', Object.assign({ remindOn: true, smsOn: true, smsLimit: 5 }, (o || {}).cfg));
   put('services/s14', { date: '2027-03-14', time: '10:00', name: 'Morning' });
@@ -169,7 +182,7 @@ function run(now, extraEnv) {
   const port = srv.address().port;
   return new Promise(resolve => execFile(process.execPath, [path.join(__dirname, '..', 'robot', 'roster-reminders.js')], {
     env: Object.assign({}, process.env, { ROBOT_EMAIL: 'robot@example.com', ROBOT_PASSWORD: 'secret', FAKE_MAIL: mailFile, FAKE_SMS: smsFile, NOW: String(now),
-      GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '',
+      GMAIL_USER: '', GMAIL_APP_PASSWORD: '', BULKSMS_TOKEN_ID: '', BULKSMS_TOKEN_SECRET: '', SMS_SENDER: '', GITHUB_EVENT_NAME: '', FAKE_MAIL_SIGNIN: '',
       AUTH_URL: 'http://127.0.0.1:' + port + '/v1', FS_URL: 'http://127.0.0.1:' + port + '/v1', SMS_URL: 'http://127.0.0.1:' + port + '/sms/v1', FIREBASE_CONFIG_FILE: cfgPath }, extraEnv || {})
   }, (err, stdout) => resolve({ err, stdout, mails: lines(mailFile), sms: lines(smsFile) })));
 }
@@ -307,6 +320,66 @@ srv.listen(0, '127.0.0.1', async () => {
     reset({ cfg: { nudgeOn: false, lastOn: false } }); r = await run(WED); r = await run(sast(2027, 3, 12, 10, 30));
     ok(!r.mails.length && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]', 'the nudge and the final reminder switched off: only Wednesday’s, nothing on Friday');
     ok(!PRIVATE.test(r.stdout), 'the log is still counts only');
+
+    console.log('Database trouble half-way: what was claimed is still sent, the rest goes next time');
+    // The robot works through Anna (email), Ben (SMS), Cara (no way), Dan (email), Eve (SMS), Gus (copy out of date), Yan (email)
+    const ALL5 = 'anna@example.org,dan@example.org,yan@example.org,+27821110002,+27821110005';
+    const reached = x => x.mails.map(m => m.to).concat(x.sms.map(m => m.to));
+    reset(); TROUBLE = { claim: 3, code: 503, status: 'UNAVAILABLE' };   // Dan's claim: a server error
+    r = await run(WED);
+    ok(r.err && r.err.code === 1, 'a server error while claiming the third person: the run ends as failed, so GitHub tells the owner');
+    ok(reached(r).sort().join() === '+27821110002,anna@example.org' && JSON.stringify(doc('turnReminders/tnAnna').mail) === '["first:p1"]' && JSON.stringify(doc('turnReminders/tnBen').sms) === '["first:p2"]',
+      'the first two (Anna by email, Ben by SMS) get theirs, each noted on the turn');
+    ok(JSON.stringify(troubleAt) === '[["turnReminders/tnDan"]]' && !doc('turnReminders/tnDan') && !doc('turnReminders/tnEve') && !doc('turnReminders/tnFay'), 'the third (Dan) is not claimed, and nobody after him is');
+    ok(doc('smsUse/2027-03').sent === 1 && doc('robotStatus/reminders').state === 'stopped early' && doc('robotStatus/reminders').sentMail === 1 && doc('robotStatus/reminders').sentSms === 1,
+      'the counts are written (one email, one SMS) and the run is marked as stopped early');
+    if (process.env.SHOW_LOG) console.log(r.stdout);
+    ok(/stopped early: the database didn’t answer \(HTTP 503\)/.test(r.stdout) && /the rest goes at the next run/.test(r.stdout) && !PRIVATE.test(r.stdout), 'the log says so in plain words – counts only');
+    ok(doc('turnReminders/tnGone'), 'old notes wait for a run without trouble');
+    let later = await run(WED + 15 * 6e4);
+    ok(!later.err && reached(later).sort().join() === '+27821110005,dan@example.org,yan@example.org' && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]',
+      'the next run sends Dan’s, and the others not reached');
+    ok(reached(r).concat(reached(later)).sort().join() === ALL5.split(',').sort().join() && doc('smsUse/2027-03').sent === 2, 'over the two runs: everyone once, nobody twice');
+    reset(); TROUBLE = { pointer: 4, code: 429, status: 'RESOURCE_EXHAUSTED' };   // the day's allowance runs out while opening Dan's copy
+    r = await run(WED);
+    ok(r.err && reached(r).sort().join() === '+27821110002,anna@example.org' && JSON.stringify(troubleAt) === '[["remindTo/p4"]]' && !doc('turnReminders/tnDan'),
+      'the daily allowance used up while opening a copy: the same – Anna and Ben get theirs, Dan is not claimed, the run fails');
+    ok(/daily allowance is used up/.test(r.stdout) && !PRIVATE.test(r.stdout) && doc('robotStatus/reminders').state === 'stopped early', 'and the log says the allowance is used up');
+    later = await run(WED + 15 * 6e4);
+    ok(reached(later).sort().join() === '+27821110005,dan@example.org,yan@example.org', 'the next run sends the rest');
+
+    console.log('The sign-ins are checked before anything is claimed');
+    reset(); r = await run(WED, { FAKE_MAIL_SIGNIN: 'fail' });
+    ok(!r.mails.length && !doc('turnReminders/tnAnna') && !doc('turnReminders/tnDan') && !doc('turnReminders/tnFay'), 'a Gmail sign-in that fails: nothing is claimed by email');
+    ok(r.sms.length === 2 && doc('smsUse/2027-03').sent === 2, 'SMS still goes');
+    ok(/Gmail refused the robot’s sign-in/.test(r.stdout) && /GMAIL_USER/.test(r.stdout) && /GMAIL_APP_PASSWORD/.test(r.stdout) && /3 waiting for the Gmail sign-in to work/.test(r.stdout) && r.err && !PRIVATE.test(r.stdout),
+      'the log says so, names the secrets to check, counts the 3 as waiting, and the run fails so the owner hears of it');
+    ok(doc('robotStatus/reminders').state === 'reminders are on' && doc('robotStatus/reminders').sentSms === 2, 'the counts are written');
+    r = await run(WED + 15 * 6e4);
+    ok(r.mails.map(m => m.to).sort().join() === 'anna@example.org,dan@example.org,yan@example.org' && !r.sms.length, 'once the password is right, the waiting emails go (and the SMS are not sent again)');
+    reset(); SMS_AUTH = 401; put('smsUse/2027-03', { sent: 1 });
+    r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(smsChecks.length === 1 && !smsCalls.length && !doc('turnReminders/tnBen') && !doc('turnReminders/tnEve'), 'a BulkSMS token that fails: checked once, nothing claimed by SMS, nothing sent');
+    ok(doc('smsUse/2027-03').sent === 1, 'and the month’s SMS count does not move');
+    ok(r.mails.length === 3, 'email still goes');
+    ok(/BulkSMS refused the API token/.test(r.stdout) && /BULKSMS_TOKEN_ID/.test(r.stdout) && /BULKSMS_TOKEN_SECRET/.test(r.stdout) && /2 waiting for the BulkSMS token to work/.test(r.stdout) && r.err && !/tok-/.test(r.stdout) && !PRIVATE.test(r.stdout),
+      'the log says so, names the secrets (never the token), and the run fails');
+    reset(); r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(smsChecks.length === 1 && smsCalls.length === 1 && !r.err && !/it works/.test(r.stdout), 'a token that works: checked once per run, then the SMS go in one request (a run on the timetable doesn’t say “it works”)');
+
+    console.log('The trial run (started by hand)');
+    reset({ cfg: { remindOn: false } });
+    r = await run(WED, { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(!r.err && !r.mails.length && !r.sms.length && !smsCalls.length && smsChecks.length === 1 && /reminders are off/.test(r.stdout), 'with reminders off: both checks are made, and nothing is sent');
+    ok(/Gmail sign-in: it works/.test(r.stdout) && /BulkSMS token: it works/.test(r.stdout) && !PRIVATE.test(r.stdout), 'and the log says each works');
+    reset(); SMS_AUTH = 401;
+    r = await run(sast(2027, 3, 10, 21, 0), { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_MAIL_SIGNIN: 'fail', FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(r.err && /quiet hours/.test(r.stdout) && /Gmail refused/.test(r.stdout) && /BulkSMS refused/.test(r.stdout) && !r.mails.length && !smsCalls.length && !PRIVATE.test(r.stdout),
+      'in quiet hours with a wrong password and a wrong token: both found, said plainly, and the run fails');
+    reset({ cfg: { remindOn: false } }); r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
+    ok(!smsChecks.length && !/it works/.test(r.stdout), 'an hourly run while reminders are off checks nothing');
+    reset({ cfg: { remindOn: false } }); r = await run(WED, { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_MAIL: '', FAKE_SMS: '' });
+    ok(!r.err && !smsChecks.length && /email isn’t set up/.test(r.stdout) && /SMS isn’t set up/.test(r.stdout), 'a trial run without the secrets: nothing to check, and it says they aren’t set up');
 
     console.log('Before the index is made');
     reset(); INDEX = false; r = await run(WED);

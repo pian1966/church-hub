@@ -95,13 +95,16 @@ Members see their own family (and give consent for their children), smart lists 
     (project document `claude/visits-data-final-read-fable.md`: fix first, then read again); the owner decided D1–D6 the same day (plan
     section 14). The fixes are built on the same branch (0.147.1; status: project document `claude/visits-data-fixes-status.md`), rules
     219,659 bytes (this module 24,675 of the 24,700 allowed), all 243 rule checks green on GitHub's emulator; steps A 820, B 743, C 443, D 347, E 144, F 365, G 150, H 168, I and J 443. **Waiting for the Architect's second read** (the fix commits only). Pull request 525 stays a draft until then.
-  - ⬜ **"Declined" tied to consent** (note 1 of `claude/visits-data-second-read-merged-fable.md`; branch `declined-consent-opus`, 0.148.1,
-    draft pull request): closing as "declined" only with the consent recorded as "no" (rules and copy), `Store.careClose` records it in
-    the same write and asks the pastor to confirm for a current member (`Visits.declineWarning`; a person's own "no" is never refused).
-    **Waiting for the Architect's read of this change.** The confirmation's screen is part of step 5 (wording in `visits-sonnet.md`).
+  - ⬜ **"Declined" tied to consent** (note 1 of `claude/visits-data-second-read-merged-fable.md`): merged as 0.148.1 (pull request 528) –
+    closing as "declined" only with the consent recorded as "no" (rules and copy), recorded by `Store.careClose` in the same write. Read by
+    the Architect (`claude/declined-consent-read-fable.md`): the confirmation never showed on the coordinator's or deputy's phone. Fixed in
+    0.148.2 (branch `declined-confirm-fixes`, draft pull request): asked for a current member, staff, a child or anyone the phone cannot
+    tell about (`Visits.declineWarning`: `'member'` / `'check'`); no rule change. **Waiting for the Architect's skim.** The confirmation's
+    screen is part of step 5 (wording in `visits-sonnet.md`).
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
     record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.
+    The module is at 24,699 of 24,700 bytes: before D3, raise the allowance or move the long comments out (owner's decision).
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My

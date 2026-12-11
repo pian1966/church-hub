@@ -646,11 +646,12 @@ service cloud.firestore {
       // again; untilMs: when the person asked must answer by (24 hours, or 6 when the turn is near; the app works it out, the rules allow
       // up to 24 hours and 5 minutes); teamId: the turn's team, so its leaders can see who was asked. Started by the person who can't
       // come (their own published turn): over nothing, over their own ordinary ask, or over the ask that gave them this turn.
+      // fresh: true when there is nothing before (a create; was is then {}) - the Firebase console refuses a bare null here.
       function okUntil(ms) { return ms is int && ms > request.time.toMillis() && ms <= request.time.toMillis() + 86700000; }
       function earlier(was) {
         return was.get('before', []).concat(was.get('asked', [])).concat(was.get('toIds', [])).concat([was.fromId, was.get('toId', '')]).removeAll(['']);
       }
-      function startsChain(id, d, was) {
+      function startsChain(id, d, was, fresh) {
         let turn = turnData(id);
         let tid = turn.get('teamId', '');
         let ch = d.get('chain', []);
@@ -662,7 +663,7 @@ service cloud.firestore {
           && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(turn.get('cover', [])) && !(d.fromId in ch)
           && bf is list && bf.size() <= 60 && !ch.hasAny(bf)
           && d.get('asked', []) == [ch[0]] && d.toId == ch[0] && d.get('toIds', []) == [] && d.get('nos', []) == [] && okUntil(d.get('untilMs', 0))
-          && (was == null || (bf.hasAll(earlier(was))
+          && (fresh || (bf.hasAll(earlier(was))
             && ((was.fromId == d.fromId && (was.get('mode', '') != 'next' ? was.status in ['asked', 'declined'] : was.status == 'stopped'))
               || (was.status == 'taken' && was.get('toId', '') == d.fromId))));
       }
@@ -691,12 +692,12 @@ service cloud.firestore {
         || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId))));
       // The robot (step 6 of the catch-up plan) finds the chains whose time ran out: it asks for mode next only
       allow read: if robot() && resource.data.get('mode', '') == 'next';
-      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data) || startsChain(id, request.resource.data, null));
+      allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data) || startsChain(id, request.resource.data, {}, true));
       // A chain that is still asking is checked on its own: Firestore allows only 1000 steps per request
       allow update: if anyone() && (rosterer() || (chainAsking(resource.data)
         ? (movesOn(resource.data) && movesChain(resource.data, request.resource.data)) || answersAsk(id, resource.data, request.resource.data)
           || stopsChain(id, resource.data, request.resource.data)
-        : answersAsk(id, resource.data, request.resource.data) || startsChain(id, request.resource.data, resource.data)
+        : answersAsk(id, resource.data, request.resource.data) || startsChain(id, request.resource.data, resource.data, false)
           || (resource.data.get('mode', '') != 'next' && resource.data.fromId == request.resource.data.fromId && resource.data.status in ['asked', 'declined'] && asksCover(id, request.resource.data))));
       allow update: if robot() && chainAsking(resource.data) && late(resource.data) && movesChain(resource.data, request.resource.data);
       allow delete: if rosterer() || (mine(resource.data.fromId) && resource.data.get('mode', '') != 'next');
@@ -1738,12 +1739,13 @@ service cloud.firestore {
       function ratingsPath() { return /databases/$(database)/documents/libraryStats/ratings; }
       function scoresBefore() { return exists(ratingsPath()) ? get(ratingsPath()).data.get('b', {}) : {}; }
       function scoresAfter() { return existsAfter(ratingsPath()) ? getAfter(ratingsPath()).data.get('b', {}) : {}; }
-      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
-      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
+      // r: a review; real: whether there is one (false: r is {}, a review that does not exist - the console refuses a bare null)
+      function val(r, real) { return real && r.hidden == false ? r.stars : 0; }
+      function one(r, real) { return real && r.hidden == false ? 1 : 0; }
       // Every change to a review moves its item's score by exactly the right amount, in the same write
-      function moved(bid, before, after) {
-        return scoresAfter().get(bid, {}).get('s', 0) == scoresBefore().get(bid, {}).get('s', 0) + val(after) - val(before)
-          && scoresAfter().get(bid, {}).get('c', 0) == scoresBefore().get(bid, {}).get('c', 0) + one(after) - one(before);
+      function moved(bid, before, hasBefore, after, hasAfter) {
+        return scoresAfter().get(bid, {}).get('s', 0) == scoresBefore().get(bid, {}).get('s', 0) + val(after, hasAfter) - val(before, hasBefore)
+          && scoresAfter().get(bid, {}).get('c', 0) == scoresBefore().get(bid, {}).get('c', 0) + one(after, hasAfter) - one(before, hasBefore);
       }
       function bookPath(bid) { return /databases/$(database)/documents/books/$(bid); }
       // The item has been deleted for good (purged): its reviews go without touching the score
@@ -1783,7 +1785,7 @@ service cloud.firestore {
         && request.resource.data.at == request.time
         && okWriter(request.resource.data.personId, request.resource.data.name)
         && get(bookPath(request.resource.data.bookId)).data.get('removed', '') == ''
-        && moved(request.resource.data.bookId, null, request.resource.data);
+        && moved(request.resource.data.bookId, {}, false, request.resource.data, true);
 
       // The writer: stars and words only (and their name back, if they had left and are back). A hidden review stays hidden.
       allow update: if mine(resource.data.personId) && okReview(request.resource.data)
@@ -1791,7 +1793,7 @@ service cloud.firestore {
         && !('former' in request.resource.data)
         && request.resource.data.at == request.time
         && okWriter(resource.data.personId, request.resource.data.name)
-        && moved(resource.data.bookId, resource.data, request.resource.data);
+        && moved(resource.data.bookId, resource.data, true, request.resource.data, true);
 
       // A librarian: hide, or show again - nothing else
       allow update: if librarian()
@@ -1801,7 +1803,7 @@ service cloud.firestore {
           ? (isMe(request.resource.data.get('hiddenBy', '')) && request.resource.data.get('hiddenAt', null) == request.time
             && request.resource.data.get('hiddenWhy', '') is string && request.resource.data.get('hiddenWhy', '').size() <= 200)
           : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']))
-        && moved(resource.data.bookId, resource.data, request.resource.data);
+        && moved(resource.data.bookId, resource.data, true, request.resource.data, true);
 
       // The writer has left or died: the name comes off, nothing else (stars and hidden can't change here, so the score stays)
       allow update: if may('people') && goneOrLeft(resource.data.personId)
@@ -1813,7 +1815,7 @@ service cloud.firestore {
       // information deleted) - with the score move, unless the item itself is gone
       allow delete: if ((mine(resource.data.personId) && (resource.data.hidden == false || bookGone(resource.data.bookId)))
           || librarian() || (may('people') && goneOrLeft(resource.data.personId)))
-        && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, null));
+        && (bookGone(resource.data.bookId) || moved(resource.data.bookId, resource.data, true, {}, false));
     }
 
     match /libraryStats/{doc} {
@@ -1828,22 +1830,25 @@ service cloud.firestore {
           && request.resource.data.o.get(bid, 0) == getAfter(bookRef(bid)).data.get('out', 0)
           && request.resource.data.o.get(bid, 0) is int && request.resource.data.o.get(bid, 0) >= 1;
       }
-      function val(r) { return r != null && r.hidden == false ? r.stars : 0; }
-      function one(r) { return r != null && r.hidden == false ? 1 : 0; }
-      // ratings: changes only together with the one review named in `last`, and only by what that review's change is worth
+      function val(r, real) { return real && r.hidden == false ? r.stars : 0; }
+      function one(r, real) { return real && r.hidden == false ? 1 : 0; }
+      // ratings: changes only together with the one review named in `last`, and only by what that review's change is worth.
+      // A review that does not exist is {} with hasBefore / hasAfter false (the console refuses a bare null); neither existing still fails at bid.
       function rateMove() {
         let d = request.resource.data;
         let path = /databases/$(database)/documents/bookReviews/$(d.last);
-        let before = exists(path) ? get(path).data : null;
-        let after = existsAfter(path) ? getAfter(path).data : null;
-        let bid = after != null ? after.bookId : before.bookId;
+        let hasBefore = exists(path);
+        let hasAfter = existsAfter(path);
+        let before = hasBefore ? get(path).data : {};
+        let after = hasAfter ? getAfter(path).data : {};
+        let bid = hasAfter ? after.bookId : before.bookId;
         let prev = resource == null ? {} : resource.data.get('b', {});
         let next = d.get('b', {});
         return before != after
           && next.diff(prev).affectedKeys().hasOnly([bid])
           && next.get(bid, {}).keys().hasOnly(['s', 'c'])
-          && next.get(bid, {}).get('s', 0) == prev.get(bid, {}).get('s', 0) + val(after) - val(before)
-          && next.get(bid, {}).get('c', 0) == prev.get(bid, {}).get('c', 0) + one(after) - one(before)
+          && next.get(bid, {}).get('s', 0) == prev.get(bid, {}).get('s', 0) + val(after, hasAfter) - val(before, hasBefore)
+          && next.get(bid, {}).get('c', 0) == prev.get(bid, {}).get('c', 0) + one(after, hasAfter) - one(before, hasBefore)
           && next.get(bid, {}).get('c', 0) >= 0 && next.get(bid, {}).get('s', 0) >= 0;
       }
       allow read: if anyone();
@@ -2115,10 +2120,10 @@ service cloud.firestore {
           : d.kind == 'cash' ? 0 - (d.status == 'cash-out' ? d.taken : d.amount)
           : d.status == 'reimbursed' ? 0 - d.amount : 0;
       }
-      // b: the entry as it was (null for a new one), d: as it becomes, m: who is asking
-      function pettyCash(id, b, d, m) {
-        let delta = pettyEffect(d) - (b == null ? 0 : pettyEffect(b));
-        return delta == 0 ? d.step == (b == null ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
+      // b: the entry as it was ({} for a new one), d: as it becomes, m: who is asking, fresh: a new one (the console refuses a bare null)
+      function pettyCash(id, b, d, m, fresh) {
+        let delta = pettyEffect(d) - (fresh ? 0 : pettyEffect(b));
+        return delta == 0 ? d.step == (fresh ? 0 : b.step) : pettyCashMoved(id, d, delta, m);
       }
       function pettyCashMoved(id, d, delta, m) {
         let t0 = get(pettyRef('pettyTins', d.tin)).data;
@@ -2169,12 +2174,12 @@ service cloud.firestore {
           && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
       }
       // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
-      // neither step changes. b: as it was (null for a new one).
-      function pettyTransferCash(id, b, d) {
-        return (b != null && b.status == 'waiting' && d.status == 'approved')
+      // neither step changes. b: as it was ({} for a new one, with fresh true).
+      function pettyTransferCash(id, b, d, fresh) {
+        return (!fresh && b.status == 'waiting' && d.status == 'approved')
           ? pettyMoved(id, d.tin, d.step, 0 - d.amount) && pettyMoved(id, d.toTin, d.toStep, d.amount)
             && getAfter(pettyRef('pettyTins', d.tin)).data.cash >= 0
-          : d.step == (b == null ? 0 : b.step) && d.toStep == (b == null ? 0 : b.toStep);
+          : d.step == (fresh ? 0 : b.step) && d.toStep == (fresh ? 0 : b.toStep);
       }
       function pettyMoved(id, tin, step, delta) {
         let t0 = get(pettyRef('pettyTins', tin)).data;
@@ -2187,7 +2192,7 @@ service cloud.firestore {
         return okEntry(d) && (d.type == 'spend' ? newPettySpend(id, d, m) : d.type == 'adjust' ? newPettyAdjust(id, d, m)
             : d.type == 'transfer' ? newPettyTransfer(d, m) : newPettyTopUp(d, m))
           && pettyOpen(get(pettyRef('pettyTins', d.tin)).data, d.date)
-          && (d.type == 'transfer' ? pettyTransferCash(id, null, d) : pettyCash(id, null, d, m));
+          && (d.type == 'transfer' ? pettyTransferCash(id, {}, d, true) : pettyCash(id, {}, d, m, true));
       }
       // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
       function pettyOwnerEdits(id, b, d, m) {
@@ -2274,7 +2279,7 @@ service cloud.firestore {
             : (('slipLost' in d) && !('slipLost' in b)) ? pettyLostSlip(b, d, m)
             : b.status == 'waiting' ? pettyApproves(id, b, d, m)
             : pettyOwnerEdits(id, b, d, m))
-          && (b.type == 'transfer' ? pettyTransferCash(id, b, d) : pettyCash(id, b, d, m));
+          && (b.type == 'transfer' ? pettyTransferCash(id, b, d, false) : pettyCash(id, b, d, m, false));
       }
       allow read: if anyone() && (resource.data.by == me() || pettySeesAllOf(me()));
       allow create: if anyone() && pettyCreate(id, request.resource.data, me());
@@ -2470,14 +2475,15 @@ service cloud.firestore {
       }
       // Council last (dearest); over 60 days old: the team only
       function okNew(d, w) {
-        let e = exists(/databases/$(database)/documents/care/$(d.pid)) ? pcEntry(d.pid) : null;
-        let g = d.gid != '' ? get(careRef(d.gid)).data : (e != null && e.get('gid', '') != '' ? get(careRef(e.gid)).data : {});
+        let hasEntry = exists(/databases/$(database)/documents/care/$(d.pid));   // e is {} when there is no entry (the console refuses a bare null)
+        let e = hasEntry ? pcEntry(d.pid) : {};
+        let g = d.gid != '' ? get(careRef(d.gid)).data : (hasEntry && e.get('gid', '') != '' ? get(careRef(e.gid)).data : {});
         let team = pcTeam(w);
         return okV(d) && d.createdBy in w.ids && d.createdAt == request.time && d.writerRole == ('pastor' in w.r ? 'pastor' : 'other') && !('void' in d)
-          && (e == null || e.open != true ? !d.ill && (d.gid == '' || (d.pid in g.get('memberIds', []) && g.get('type', '') != 'life'))
+          && (!hasEntry || e.open != true ? !d.ill && (d.gid == '' || (d.pid in g.get('memberIds', []) && g.get('type', '') != 'life'))
             : d.gid == e.get('forGroup', '') && (!d.ill || e.get('forList', false) == true))
           && (team || dayOf(d) > request.time - duration.value(60, 'd'))
-          && (team || w.r.hasAny(['admin', 'rosters', 'kids']) || (e != null && w.ids.hasAny(e.get('visitors', [])))
+          && (team || w.r.hasAny(['admin', 'rosters', 'kids']) || (hasEntry && w.ids.hasAny(e.get('visitors', [])))
             || (d.kind == 'communion' && !d.hasNote && w.ids.hasAny(w.st.get('communionIds', []))
               && d.pid in get(/databases/$(database)/documents/careRounds/$(d.ym)).data.get('rows', {}))
             || (w.ids.hasAny(g.get('leaderIds', [])) && d.pid in g.get('memberIds', [])) || councilMember());

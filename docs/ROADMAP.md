@@ -83,9 +83,15 @@ Members see their own family (and give consent for their children), smart lists 
   - Steps 1 to 4 are done and on `main` (the design, pull request 524; the data layer and rules, 0.146.9 and 0.147.1, pull request 525;
     "declined" tied to consent, 0.148.1 and 0.148.2): see `docs/CHANGELOG.md`. Rules 219,683 bytes; this module 24,699 of 24,700.
   - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" fails at its last step
-    (`409 ... already exists`; the real reason is hidden). The live rules are 0.147.0's. The owner publishes by hand and copies the
-    console's exact message if it refuses (project document `claude/visits-data-second-read-merged-fable.md`). **Pastoral care must
-    not be switched on at a real church until the rules on `main` are live.**
+    (`409 ... already exists`). The live rules are 0.147.0's. **0.149.1** removes the eight places the console refused ("Invalid type.
+    Received one of [null]. Expected one of [map]") without changing any decision. The 409 is firebase-tools hiding the real refusal (after
+    any failed release update it tries "create", which says "already exists"). Its compile step printed the same eight as warnings – but
+    0.147.0 was released with seven of them, so they may not be the whole reason: Pastoral care also added 43 functions, 15 match blocks
+    and 22 KB in the merge that started failing (compare 0.138.2, refused for too many top-level functions). Next: the owner pastes the
+    0.149.1 file into the console (Firestore -> Rules -> Publish). If it is accepted, the workflow should succeed on its next run; if
+    not, the console's exact message says what is left. Rule steps on the closest paths after 0.149.1: see the pull request's
+    "Rule steps" log (no look-up was added; a few more arguments only). **Pastoral care must not be switched on at a real church until
+    the rules on `main` are live.**
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

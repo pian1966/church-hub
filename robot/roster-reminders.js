@@ -186,16 +186,21 @@ async function sendMail(to, subject, text, fromName) {
   }
   await transport.sendMail({ from: { name: fromName, address: process.env.GMAIL_USER }, to, subject, text });
 }
-/** Does Gmail accept the robot's sign-in (GMAIL_USER, GMAIL_APP_PASSWORD)? Sends nothing. true or false – never the error's words. */
+/** What a failed verify() means. Nodemailer's error reference (nodemailer.com/errors) marks "the server rejected the provided
+ *  credentials or authentication method" with err.code 'EAUTH'; every other code (ECONNECTION, ETIMEDOUT, EDNS, ESOCKET, ETLS…) is
+ *  the connection: Gmail didn't answer. */
+function mailCheck(e) { return e && e.code === 'EAUTH' ? 'refused' : 'down'; }
+/** Does Gmail accept the robot's sign-in (GMAIL_USER, GMAIL_APP_PASSWORD)? Sends nothing. 'ok', 'refused' (Gmail said the sign-in is
+ *  wrong) or 'down' (anything else: a time-out, a network fault) – never the error's words. */
 async function mailSignIn() {
-  if (process.env.FAKE_MAIL) return process.env.FAKE_MAIL_SIGNIN !== 'fail';
+  if (process.env.FAKE_MAIL) return process.env.FAKE_MAIL_SIGNIN === 'fail' ? 'refused' : process.env.FAKE_MAIL_SIGNIN === 'down' ? 'down' : 'ok';
   try {
     if (!transport) {
       const nodemailer = require('nodemailer');
       transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
     }
-    await transport.verify(); return true;
-  } catch (e) { return false; }
+    await transport.verify(); return 'ok';
+  } catch (e) { return mailCheck(e); }
 }
 /** Does BulkSMS accept the API token? GET /profile (BulkSMS JSON REST API v1, "Get profile": the account's details, sends nothing).
  *  'ok', 'refused' (401 or 403: the token is wrong or deleted) or 'down' (BulkSMS didn't answer). Nothing from the answer is kept. */
@@ -288,7 +293,7 @@ function stopOn(e, c) {
 async function wayReady(ctx, way) {
   const k = way === 'mail' ? 'mail' : 'sms';
   if (!(way === 'mail' ? ctx.mailOk : ctx.smsOk)) return false;
-  if (ctx.check[k] === undefined) ctx.check[k] = way === 'mail' ? (await mailSignIn() ? 'ok' : 'refused') : await smsSignIn();
+  if (ctx.check[k] === undefined) ctx.check[k] = way === 'mail' ? await mailSignIn() : await smsSignIn();
   return ctx.check[k] === 'ok';
 }
 
@@ -418,13 +423,15 @@ async function main() {
       (c.noteGetRefused ? ', ' + c.noteGetRefused + ' message ids taken by an older message' : '') + (c.chainSkipped ? ', ' + c.chainSkipped + ' for services already past' : '') + '.');
     // The sign-in checks, in plain words that name the secrets to look at (never what Gmail or BulkSMS said)
     if (ctx.check.mail === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER (the church’s Gmail address) and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
+    else if (ctx.check.mail === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent this run. It is tried again at the next run.');
     else if (ctx.check.mail === 'ok' && byHand) log('Gmail sign-in: it works.');
     if (ctx.check.sms === 'refused') log('BulkSMS refused the API token, so no SMS was sent. Check the secrets BULKSMS_TOKEN_ID and BULKSMS_TOKEN_SECRET (an API token, not the BulkSMS password).');
     else if (ctx.check.sms === 'down') log('BulkSMS didn’t answer the check of the API token, so no SMS was sent. It is tried again at the next run.');
     else if (ctx.check.sms === 'ok' && byHand) log('BulkSMS token: it works.');
     if (c.stopped) log('The run stopped early: ' + (c.stoppedQuota ? 'the database’s daily allowance is used up' : 'the database didn’t answer') + ' (HTTP ' + c.stopped + '). ' +
       'What it had already claimed was sent (or noted as failed); the rest goes at the next run.');
-    const extra = [], mailWhy = ctx.check.mail === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)';
+    const extra = [], mailWhy = ctx.check.mail === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)'
+      : ctx.check.mail === 'down' ? 'waiting for Gmail to answer' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)';
     const smsWhy = ctx.check.sms === 'refused' || ctx.check.sms === 'down' ? 'waiting for the BulkSMS token to work (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET)' : 'waiting for SMS to be set up (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET)';
     if (c.mailWaiting) extra.push(c.mailWaiting + ' ' + mailWhy);
     if (c.smsWaiting) extra.push(c.smsWaiting + ' ' + smsWhy);
@@ -441,8 +448,9 @@ async function main() {
     if (ctx.indexMissing) extra.push('the index for published turns isn’t made yet, so every published turn was read (docs/ROSTER-REMINDERS.md, step 5)');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
     log('Database reads this run: about ' + READS + '.');
-    // A failing run tells the owner (GitHub emails them): nothing went although some failed, the run stopped early, or a sign-in failed
-    if ((c.failed && !c.sentMail && !c.sentSms) || c.stopped || ctx.check.mail === 'refused' || ctx.check.sms === 'refused') process.exitCode = 1;
+    // A failing run tells the owner (GitHub emails them): nothing went although some failed, the run stopped early, or a sign-in failed.
+    // Gmail not answering fails only a run started by hand (the trial hasn't proved the password); on the timetable it waits for the next run
+    if ((c.failed && !c.sentMail && !c.sentSms) || c.stopped || ctx.check.mail === 'refused' || ctx.check.sms === 'refused' || (byHand && ctx.check.mail === 'down')) process.exitCode = 1;
   };
   // 3. Nothing more while reminders are off, or in quiet hours
   if (!cfg.remindOn) return finish('reminders are off');
@@ -483,4 +491,4 @@ async function main() {
 /** Nothing from an error that could name a person, a number or an address. */
 const safe = (e) => String((e && e.message) || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/\+?\d[\d\s-]{6,}\d/g, '<number>').slice(0, 200);
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { texts, plain, intl, clock, shortDay, words, safe };
+module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck };

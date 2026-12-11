@@ -100,6 +100,7 @@ still works and its log says "the index for published turns isn't made yet".
      account the app password was made in. Then run it again.
    - **BulkSMS refused the API token** (a **red cross** too): the token is wrong or was deleted. Make a new one (Step 2) and paste
      both parts again in Step 3 (`BULKSMS_TOKEN_ID` and `BULKSMS_TOKEN_SECRET`). Then run it again.
+   - **Gmail didn't answer**: wait a few minutes and run it again.
    - **BulkSMS didn't answer**: BulkSMS was busy. Wait a few minutes and run it again.
    - Once reminders are on, a wrong password or token works the same way: nothing goes that way, nothing is lost (those reminders
      wait and go once it is put right), and the run shows a red cross so GitHub emails you.

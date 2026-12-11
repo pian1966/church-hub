@@ -387,6 +387,18 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(doc('robotStatus/reminders').state === 'reminders are on' && doc('robotStatus/reminders').sentSms === 2, 'the counts are written');
     r = await run(WED + 15 * 6e4);
     ok(r.mails.map(m => m.to).sort().join() === 'anna@example.org,dan@example.org,yan@example.org' && !r.sms.length, 'once the password is right, the waiting emails go (and the SMS are not sent again)');
+    // Gmail didn't answer (Architect's F3): not a wrong password
+    ok(M.mailCheck(Object.assign(new Error('Invalid login: 535-5.7.8 Username and Password not accepted'), { code: 'EAUTH', responseCode: 535 })) === 'refused',
+      'nodemailer marks a refused sign-in with code EAUTH (its error reference): that is a wrong password');
+    ok(['ETIMEDOUT', 'ECONNECTION', 'EDNS', 'ESOCKET', 'ETLS', undefined].every(code => M.mailCheck(Object.assign(new Error('x'), code ? { code } : {})) === 'down'),
+      'a time-out, a dropped connection, DNS, the socket, TLS or no code at all: Gmail didn’t answer');
+    reset(); r = await run(WED, { FAKE_MAIL_SIGNIN: 'down' });
+    ok(!r.err && !r.mails.length && !doc('turnReminders/tnAnna') && !doc('turnReminders/tnDan') && r.sms.length === 2,
+      'Gmail didn’t answer the sign-in check (a run on the timetable): nothing claimed by email, SMS still goes, and the run does not fail');
+    ok(/Gmail didn’t answer the sign-in check, so no email was sent this run\. It is tried again at the next run\./.test(r.stdout) && /3 waiting for Gmail to answer/.test(r.stdout) &&
+      !/Gmail refused|GMAIL_APP_PASSWORD/.test(r.stdout) && !PRIVATE.test(r.stdout), '…the log says Gmail didn’t answer, counts the 3 as waiting, and does not send the owner to the password');
+    r = await run(WED + 15 * 6e4);
+    ok(r.mails.map(m => m.to).sort().join() === 'anna@example.org,dan@example.org,yan@example.org' && !r.sms.length, '…the next run sends the waiting emails');
     reset(); SMS_AUTH = 401; put('smsUse/2027-03', { sent: 1 });
     r = await run(WED, { FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
     ok(smsChecks.length === 1 && !smsCalls.length && !doc('turnReminders/tnBen') && !doc('turnReminders/tnEve'), 'a BulkSMS token that fails: checked once, nothing claimed by SMS, nothing sent');
@@ -403,6 +415,9 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(!r.err && !r.mails.length && !r.sms.length && !smsCalls.length && smsChecks.length === 1 && /reminders are off/.test(r.stdout), 'with reminders off: both checks are made, and nothing is sent');
     ok(/Gmail sign-in: it works/.test(r.stdout) && /BulkSMS token: it works/.test(r.stdout) && !PRIVATE.test(r.stdout), 'and the log says each works');
     reset(); SMS_AUTH = 401;
+    r = await run(sast(2027, 3, 10, 21, 0), { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_MAIL_SIGNIN: 'down' });
+    ok(r.err && /Gmail didn’t answer the sign-in check/.test(r.stdout) && !/Gmail refused|Gmail sign-in: it works/.test(r.stdout) && !r.mails.length && !PRIVATE.test(r.stdout),
+      'a run started by hand while Gmail doesn’t answer: it fails (the trial hasn’t proved the password) and says Gmail didn’t answer');
     r = await run(sast(2027, 3, 10, 21, 0), { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_MAIL_SIGNIN: 'fail', FAKE_SMS: '', BULKSMS_TOKEN_ID: 'tok-id', BULKSMS_TOKEN_SECRET: 'tok-secret' });
     ok(r.err && /quiet hours/.test(r.stdout) && /Gmail refused/.test(r.stdout) && /BulkSMS refused/.test(r.stdout) && !r.mails.length && !smsCalls.length && !PRIVATE.test(r.stdout),
       'in quiet hours with a wrong password and a wrong token: both found, said plainly, and the run fails');

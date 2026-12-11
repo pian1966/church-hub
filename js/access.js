@@ -139,7 +139,7 @@ var Access = (function () {
     // settings): the coordinator first, then the deputy; the concern contacts hear a concern about a minister (changed with careConcernOk)
     careCoord: { key: 'careCoordIds', label: TX('Pastoral care coordinator and deputy'), one: TX('Pastoral care coordinator'), max: 2, by: ['admin', 'rector'] },
     communion: { key: 'communionIds', label: TX('Communion assistants'), one: TX('Communion assistant'), by: ['admin', 'rector', 'careCoord'] },
-    careConcern: { key: 'careConcernIds', label: TX('Concern contacts'), one: TX('Concern contact'), max: 5, by: ['admin'] }
+    careConcern: { key: 'careConcernIds', label: TX('Concern contacts'), one: TX('Concern contact'), max: 5, by: ['admin'], not: ['pastor'] }   // not: never by an Administrator who is also a pastor (decided 11 Dec 2026)
   };
   /** The people (ids) chosen for a designated job: as saved, once each, nothing guessed. */
   function holders(pos, settings) {

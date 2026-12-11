@@ -87,7 +87,7 @@ ok(A.PARTS.filter(p => p.soon).map(p => p.id).join() === 'visits', 'one placehol
 {
   const st = { careCoordIds: ['co', 'dep'], communionIds: ['ca'], careConcernIds: ['cw', 'pp'], secretaryIds: ['sec'], carers: { visits: ['vis'] }, seniorPastorId: 'rec' };
   const ppl = people.concat([{ id: 'vis' }]), w = (kind, id, more) => Object.assign(who(kind, id), { settings: st, people: ppl }, more);
-  ok(A.holders('careCoord', st).join() === 'co,dep' && A.POSITIONS.careCoord.max === 2 && A.POSITIONS.careConcern.by.join() === 'admin' && A.POSITIONS.careCoord.by.join() === 'admin,rector',
+  ok(A.holders('careCoord', st).join() === 'co,dep' && A.POSITIONS.careCoord.max === 2 && A.POSITIONS.careConcern.by.join() === 'admin' && A.POSITIONS.careConcern.not.join() === 'pastor' && A.POSITIONS.careCoord.by.join() === 'admin,rector',
     'the coordinator and deputy, communion assistants and concern contacts are designated jobs (the concern contacts: Administrators only)');
   ok(A.jobHolders('carers', 'visits', st, ppl).join() === 'vis' && A.jobHolders('carers', 'visits', {}, ppl).length === 0, 'pastoral visitors: chosen, nobody by default');
   ok(A.allows('visits.list', w('partner', 'co')) && A.allows('visits.list', w('pastor', 'x')) && !A.allows('visits.list', w('partner', 'vis')) && !A.allows('visits.list', w('admin', 'a')),

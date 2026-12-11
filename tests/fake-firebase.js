@@ -636,7 +636,7 @@
       && (d.hold || false) === (w.hold || false)
       && (d.open ? !!due && (due.due || '') === (d.due || '')
         : d.level === 0 && d.visitors.length === 0 && ['recovered', 'moved', 'died', 'declined', 'other'].indexOf(d.closedWhy) >= 0 && !due
-          && (JSON.stringify(d.closedAt) === JSON.stringify(w.closedAt) || isTs(d.closedAt)));
+          && (w.open === false ? JSON.stringify(d.closedAt) === JSON.stringify(w.closedAt) && (d.closedWhy === 'declined') === (w.closedWhy === 'declined') : isTs(d.closedAt)));
   }
   function pcOkG(pid, g) { var x = docs['careGroups/' + g]; return !!x && x.type !== 'life' && (x.memberIds || []).indexOf(pid) >= 0; }
   function pcDayMs(day) { return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day || '') ? dayMs(day) : NaN; }
@@ -644,18 +644,21 @@
     return onlyKeys(d, ['pid', 'hh', 'gid', 'day', 'time', 'ym', 'kind', 'where', 'place', 'lat', 'lng', 'by', 'createdBy', 'writerRole', 'createdAt', 'ill', 'two', 'hasNote', 'notePrivacy', 'paper', 'void', '_at'])
       && typeof d.gid === 'string' && Array.isArray(d.by) && d.by.length <= 6 && d.by.indexOf(d.createdBy) >= 0 && typeof d.ill === 'boolean' && typeof d.hasNote === 'boolean'
       && pcDayMs(d.day) < nowMs() + 2 * 864e5 && d.ym === d.day.slice(0, 7) && ['home', 'hospital', 'carehome', 'church', 'phone', 'other'].indexOf(d.where) >= 0
-      && ['visit', 'hospital', 'prayer', 'communion', 'bereavement', 'newcomer', 'welfare', 'call', 'video'].indexOf(d.kind) >= 0;
+      && ['visit', 'hospital', 'prayer', 'communion', 'bereavement', 'newcomer', 'welfare', 'call', 'video'].indexOf(d.kind) >= 0
+      && pcStr(d.time, 40) && pcStr(d.place, 40) && pcStr(d.two, 40) && pcStr(d.hh, 40);
   }
+  // The group a visit is checked against: its own, or (with none) the caring group of the person's entry – a closed entry, or before consent
+  function pcVisitGid(d) { var e = docs['care/' + d.pid]; return d.gid !== '' ? d.gid : e && e.gid ? e.gid : ''; }
   function pcWho(c, d) {
-    var round = docs['careRounds/' + d.ym], e = docs['care/' + d.pid], g = docs['careGroups/' + d.gid];
+    var round = docs['careRounds/' + d.ym], e = docs['care/' + d.pid], gid = pcVisitGid(d), g = docs['careGroups/' + gid];
     return (d.kind === 'communion' && !d.hasNote && meIn(c, pcSt().communionIds || []) && !!round && Object.prototype.hasOwnProperty.call(round.rows || {}, d.pid))
-      || is(c, STAFF) || pcCoord(c) || (!!e && pcNamed(c, e)) || (pcLeads(c, d.gid) && (g.memberIds || []).indexOf(d.pid) >= 0) || councilMember(c);
+      || is(c, STAFF) || pcCoord(c) || (!!e && pcNamed(c, e)) || (!!g && leadsCare(c, gid) && (g.memberIds || []).indexOf(d.pid) >= 0) || councilMember(c);
   }
   function pcNewVisit(c, d) {
     var e = docs['care/' + d.pid];
     return pcOkV(d) && isMe(c, d.createdBy) && isTs(d.createdAt) && d.writerRole === (is(c, ['pastor']) ? 'pastor' : 'other') && d.void === undefined
       && (pcDayMs(d.day) > nowMs() - 60 * 864e5 || pcTeam(c))
-      && (e ? d.gid === (e.forGroup || '') && (!d.ill || e.forList === true) : !d.ill && (d.gid === '' || pcOkG(d.pid, d.gid))) && pcWho(c, d);
+      && (e && e.open === true ? d.gid === (e.forGroup || '') && (!d.ill || e.forList === true) : !d.ill && (d.gid === '' || pcOkG(d.pid, d.gid))) && pcWho(c, d);
   }
   function pcOkNote(id, d, after) {
     var v = after['visits/' + d.v];
@@ -695,7 +698,7 @@
   var PC_POLICY = {
     care: { read: function (c, pid, d) { return pcTeam(c) || pcNamed(c, d) || pcLeads(c, (d || {}).forGroup) || (!!d && d.forList === true && (pcSec(c) || pcLeader(c))); },
       write: function (c, op, pid, b, a, after) {
-        if (op === 'delete') return may(c, 'privacy') || (pcTeam(c) && !!b && b.hold !== true && b.open === false && nowMs() > tsMs(b.closedAt) + (b.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs()));
+        if (op === 'delete') return !!b && b.hold !== true && (may(c, 'privacy') || (pcTeam(c) && b.open === false && nowMs() > tsMs(b.closedAt) + (b.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs())));
         var w = b || {};
         if (pcTeam(c) && pcOkE(pid, a, w, after) && (a.gid === '' || a.gid === (w.gid || '') || pcOkG(pid, a.gid))) return true;
         if (op === 'update' && (pcNamed(c, b) || pcLeads(c, b.forGroup)) && onlyChanges(b, a, PC_TOUCH) && pcOkE(pid, a, b, after) && (a.consent === b.consent || isMe(c, a.consentBy || ''))) return true;
@@ -715,11 +718,12 @@
       write: function (c, op, id, b, a) {
         if (op === 'create') return is(c, ANY) && pcNewVisit(c, a);
         if (op === 'delete') {
-          if (may(c, 'privacy')) return true;
           var e = docs['care/' + b.pid];
-          return pcTeam(c) && (e ? e.open === false && e.hold !== true && nowMs() > tsMs(e.closedAt) + pcKeepMs() : nowMs() > tsMs(b.createdAt) + pcKeepMs());
+          if (e) return e.hold !== true && (may(c, 'privacy') || (pcTeam(c) && e.open === false && nowMs() > tsMs(e.closedAt) + (e.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs())));
+          return may(c, 'privacy') || (pcTeam(c) && nowMs() > tsMs(b.createdAt) + pcKeepMs());
         }
-        if (isMe(c, b.createdBy) && nowMs() < tsMs(b.createdAt) + 864e5 && pcOkV(a) && !changed(b, a).some(function (k) { return ['pid', 'createdBy', 'createdAt', 'writerRole', 'gid', 'ill', 'void'].indexOf(k) >= 0; })) return true;
+        if (isMe(c, b.createdBy) && nowMs() < tsMs(b.createdAt) + 864e5 && pcOkV(a) && !changed(b, a).some(function (k) { return ['pid', 'createdBy', 'createdAt', 'writerRole', 'gid', 'ill', 'void'].indexOf(k) >= 0; })
+          && (a.day === b.day || pcDayMs(a.day) > nowMs() - 60 * 864e5 || pcTeam(c))) return true;
         if (!onlyChanges(b, a, ['void', '_at'])) return false;
         var x = a.void;
         if (x === undefined || x === null) return is(c, ['pastor']);   // only a pastor clears a void
@@ -728,14 +732,14 @@
     visitNotes: { read: function (c, id, d) { return !!d && pcReadNote(c, d); },
       write: function (c, op, id, b, a, after) {
         if (op === 'create') return is(c, ANY) && isMe(c, a.createdBy) && isTs(a.createdAt) && !a.hold && pcOkNote(id, a, after);
-        if (op === 'delete') return (b.about === 'minister' ? pcMc(c) : may(c, 'privacy'))
+        if (op === 'delete') return (b.about === 'minister' ? pcMc(c) : may(c, 'privacy') && b.hold !== true)
           || (pcTeam(c) && b.hold !== true && !after['visits/' + b.v] && (b.about !== 'minister' || nowMs() > tsMs(b.createdAt) + pcKeepMs()));
         if (isMe(c, b.createdBy) && nowMs() < tsMs(b.createdAt) + 864e5 && onlyChanges(b, a, ['text', 'privacy', '_at']) && pcOkNote(id, a, after)) return true;
         return onlyChanges(b, a, ['hold', '_at']) && typeof a.hold === 'boolean' && (b.about === 'minister' ? pcMc(c) : is(c, ['pastor']));
       } },
     careNeeds: { read: function (c, id, d) { return pcTeam(c) || (!!d && (isMe(c, d.who) || isMe(c, d.createdBy) || pcLeads(c, d.gid) || pcNamed(c, pcEntry(d.pid)))); },
       write: function (c, op, id, b, a) {
-        if (op === 'delete') return pcTeam(c) || may(c, 'privacy');
+        if (op === 'delete') { var ne = docs['care/' + b.pid]; return may(c, 'privacy') || (pcTeam(c) && (!ne || ne.open === false)); }   // with the entry
         if (op === 'create') return isMe(c, a.createdBy) && pcOkN(a) && pcNeedBy(c, a);
         if (pcOkN(a) && pcNeedBy(c, b) && a.pid === b.pid && a.createdBy === b.createdBy) return true;
         return isMe(c, b.who) && onlyChanges(b, a, ['done', 'doneBy', 'doneOn', '_at']) && typeof a.done === 'boolean' && isMe(c, a.doneBy);
@@ -750,10 +754,10 @@
       write: function (c, op, id, b, a, after) {
         if (op === 'create') {
           var src = a.kind === 'ref' ? after['careRefs/' + id] : (a.kind === 'concern' || a.kind === 'minister') ? after['visitNotes/' + id + (a.kind === 'concern' ? '_c' : '_m')] : null;
-          return is(c, ANY) && isTs(a.at) && isMe(c, a.by) && onlyKeys(a, ['kind', 'at', 'by', '_at']) && !!src && (a.kind === 'ref' ? src.from : src.createdBy) === a.by;
+          return is(c, ANY) && isTs(a.at) && isMe(c, a.by) && a.open === true && onlyKeys(a, ['kind', 'at', 'by', 'open', '_at']) && !!src && (a.kind === 'ref' ? src.from : src.createdBy) === a.by;
         }
         if (!pcFlagBy(c, b.kind)) return false;
-        return op === 'delete' || (onlyChanges(b, a, ['doneAt', 'doneBy', '_at']) && isTs(a.doneAt) && isMe(c, a.doneBy));
+        return op === 'delete' || (onlyChanges(b, a, ['doneAt', 'doneBy', 'open', '_at']) && isTs(a.doneAt) && isMe(c, a.doneBy) && a.open === false);
       } },
     careReturns: { read: function (c, id) { return mine(c, id.slice(8)) || pcTeam(c); },
       write: function (c, op, id, b, a) {
@@ -772,7 +776,10 @@
     careStats: { read: function (c) { return pcTeam(c) || councilMember(c); },
       write: function (c, op, id, b, a) {
         return pcTeam(c) && (op === 'delete' || (onlyKeys(a, ['ym', 'from', 'to', 'people', 'joined', 'left', 'visits', 'kinds', 'onTime', 'contacts', 'overdue', 'needs', 'needsMet', 'communions',
-          'housebound', 'bereave', 'bereaveOn', 'help', 'load5', 'visitors', 'fuel', 'well', 'hard', 'ask', '_at']) && pcStr(a.well, 600) && pcStr(a.hard, 600) && pcStr(a.ask, 600)));
+          'housebound', 'bereave', 'bereaveOn', 'help', 'load5', 'visitors', 'fuel', 'well', 'hard', 'ask', '_at']) && pcStr(a.well, 600) && pcStr(a.hard, 600) && pcStr(a.ask, 600)
+          && ['visits', 'joined', 'left', 'onTime', 'contacts', 'overdue', 'needs', 'needsMet', 'communions', 'housebound', 'bereave', 'bereaveOn', 'help', 'load5', 'visitors', 'fuel']
+            .every(function (k) { return a[k] === undefined || typeof a[k] === 'number'; })
+          && Object.keys(a.people || {}).length <= 4 && Object.keys(a.kinds || {}).length <= 9));
       } },
     visitPlaces: { read: function (c) { return is(c, ANY) && !attendee(c); },
       write: function (c, op, id, b, a) { return pcTeam(c) && (op === 'delete' || (onlyKeys(a, ['name', 'kind', 'area', 'lat', 'lng', '_at']) && typeof a.name === 'string' && a.name.length <= 80)); } },
@@ -785,18 +792,19 @@
     var k = a.visitsKeep === undefined ? 60 : a.visitsKeep, ok = a.careConcernOk;
     return Number.isInteger(k) && k >= 6 && k <= 60 && (a.careCoordIds || []).length <= 2
       && ((JSON.stringify(a.careConcernIds || []) === JSON.stringify((b || {}).careConcernIds || []) && JSON.stringify(ok) === JSON.stringify((b || {}).careConcernOk))
-        || ((a.careConcernIds || []).length <= 5 && !!ok && onlyKeys(ok, ['on', 'by']) && ok.on === Number(new Date(nowMs()).toISOString().slice(0, 10).replace(/-/g, '')) && isMe(c, ok.by)));
+        || ((a.careConcernIds || []).length <= 5 && !!ok && onlyKeys(ok, ['on', 'by']) && ok.on === Number(new Date(nowMs()).toISOString().slice(0, 10).replace(/-/g, '')) && isMe(c, ok.by)
+          && !is(c, ['pastor'])));   // never by a pastor, an Administrator who is also one included (decided 11 Dec 2026)
   }
   /** firestore.rules pcNote: Pastoral care's reminders and notices – no words; a code, a record's id or a date, one person. */
   function pcNote(c, id, m) {
     var to0 = (m.to || [])[0], when = function (x) { return x === undefined || (typeof x === 'string' && /^[0-9T:.Z+-]{0,40}$/.test(x)); };
     var base = onlyKeys(m, ['kind', 'care', 'on', 'fromId', 'to', 'title', 'body', 'fromName', 'audience', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])
       && m.kind === 'visits' && !m.title && !m.body && !m.fromName && !m.audience && !(m.deliveredBy || []).length && !(m.readBy || []).length
-      && isMe(c, m.fromId) && Array.isArray(m.to) && m.to.length === 1 && typeof m.care === 'string' && when(m.createdAt) && when(m.updatedAt);
+      && isMe(c, m.fromId) && Array.isArray(m.to) && m.to.length === 1 && typeof m.care === 'string' && when(m.createdAt) && when(m.updatedAt) && pcStr(m.on, 60);
     if (!base) return false;
     if (to0 === m.fromId && /^[a-z0-9]{1,8}$/.test(m.care) && new RegExp('^pc_' + m.care + '_[0-9]{8}_' + to0 + '$').test(id)) return true;
     var n = docs['careNeeds/' + m.on], r = docs['careRefs/' + m.on], v = docs['visits/' + m.on];
-    return (m.care === 'help' && id === 'pc_help_' + m.on && !!n && to0 === n.who && (pcTeam(c) || isMe(c, n.createdBy)))
+    return (m.care === 'help' && id === 'pc_help_' + m.on && !!n && to0 === n.who && (pcTeam(c) || isMe(c, n.createdBy) || pcNamed(c, pcEntry(n.pid)) || pcLeads(c, n.gid)))
       || (m.care === 'ack' && id === 'pc_ack_' + m.on && !!r && to0 === r.from && (pcTeam(c) || pcSec(c)))
       || (m.care === 'done' && id === 'pc_done_' + m.on && !!v && to0 === v.createdBy && is(c, ['pastor']))
       || (m.care === 'clist' && new RegExp('^pc_clist_(in|out|same)_[0-9]+_' + to0 + '$').test(id) && is(c, ['admin']));
@@ -892,7 +900,7 @@
         return is(c, ['admin']) ? op === 'delete' || (!Object.prototype.hasOwnProperty.call(a || {}, 'brochures') && pcSet(c, a, b)) : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a)
           && pcSet(c, a, b) && !changed(b, a).some(function (k) { return ['careCoordIds', 'careConcernIds', 'careConcernOk'].indexOf(k) >= 0; }))
         // Pastoral care: the coordinator and the Rector choose the visitors and communion assistants and switch the reminders; the Rector the coordinator
-        || (op === 'update' && (pcCoord(c) || rector(c)) && onlyChanges(b, a, rector(c) ? ['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'] : ['carers', 'communionIds', 'careRemindOn', '_at'])
+        || (op === 'update' && id === 'church' && (pcCoord(c) || rector(c) || is(c, ['pastor'])) && onlyChanges(b, a, rector(c) ? ['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'] : pcCoord(c) ? ['carers', 'communionIds', 'careRemindOn', '_at'] : ['carers', '_at'])
           && (a.careCoordIds || []).length <= 2 && onlyChanges(b.carers || {}, a.carers || {}, ['visits']) && (a.careRemindOn === undefined || typeof a.careRemindOn === 'boolean'))
         // the Senior Pastor may choose the librarians and record the review date, and change nothing else here
         || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['librarianIds', 'librarianReviewedAt']) && Array.isArray(a.librarianIds || []) && typeof a.librarianReviewedAt === 'string' && a.librarianReviewedAt.length >= 20 && a.librarianReviewedAt.length <= 40)

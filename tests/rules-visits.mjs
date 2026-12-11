@@ -8,6 +8,8 @@
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules (null: no
  *      such record), peek(path), at() the server's time, ago(days) a time that many days ago, inc(n), del(), keep(name) a sender's name as given }
  */
+import { createRequire } from 'node:module';
+const Visits = createRequire(import.meta.url)('../js/visits.js');
 export default async function (x) {
   const { t, can, cannot, user, seed, peek, at, ago, inc, del, keep } = x;
   const today = new Date().toISOString().slice(0, 10), ym = today.slice(0, 7), ymd = today.replace(/-/g, '');
@@ -35,6 +37,7 @@ export default async function (x) {
     'roles/mem9@example.com': { role: 'member', personId: 'p98' }, 'roles/comm9@example.com': { role: 'member', personId: 'p99' },
     'roles/warden9@example.com': { role: 'member', personId: 'p100' }, 'roles/pastorcc9@example.com': { role: 'pastor', personId: 'p101' },
     'roles/robot9@example.com': { role: 'robot', uid: 'uid-robot9@example.com' }, 'archivePreviewMembers/p97': { name: 'Cara Council' },
+    'roles/adminpastor9@example.com': { role: 'admin', personId: 'p114', roles: ['admin', 'pastor'] },
     'careGroups/g9': { name: 'Hilltop', leaderIds: ['p93'], memberIds: ['p93', 'p102', 'p103'] },
     'careGroups/g8': { name: 'Riverside', leaderIds: ['p94'], memberIds: ['p94', 'p104', 'p102'] },
     'careGroups/l9': { name: 'Tuesday study', type: 'life', leaderIds: ['p98'], memberIds: ['p98', 'p102'] },
@@ -45,8 +48,8 @@ export default async function (x) {
     'visits/v2': visit('p102', 'p90', { writerRole: 'pastor' }), 'visitNotes/v2': note('v2', 'p102', 'p90', 1, { writerRole: 'pastor' }),
     'visits/v3': visit('p102', 'p92'), 'visitNotes/v3': note('v3', 'p102', 'p92', 2),
     'visits/v4': visit('p102', 'p92'), 'visitNotes/v4': note('v4', 'p102', 'p92', 3),
-    'visitNotes/v1_c': note('v1', 'p102', 'p92', 3), 'careFlags/v1': { kind: 'concern', at: at(), by: 'p92' },
-    'visitNotes/v1_m': note('v1', 'p102', 'p92', 3, { about: 'minister' }), 'careFlags/v1m': { kind: 'minister', at: at(), by: 'p92' },
+    'visitNotes/v1_c': note('v1', 'p102', 'p92', 3), 'careFlags/v1': { kind: 'concern', at: at(), by: 'p92', open: true },
+    'visitNotes/v1_m': note('v1', 'p102', 'p92', 3, { about: 'minister' }), 'careFlags/v1m': { kind: 'minister', at: at(), by: 'p92', open: true },
     'visits/v5': visit('p104', 'p91', { gid: 'g8', ill: false }),
     'careNeeds/n1': { pid: 'p102', gid: 'g9', kind: 'meal', who: 'p98', by: '2026-12-20', text: 'Supper', done: false, createdBy: 'p92', createdAt: at() },
     'careStats/2026-11': { ym: '2026-11', visits: 12 }, ['careTally/' + ym]: { v: 'v0', n: { visit: 3 }, by: { p92: 3 } }, 'careTally/last': { v: 'v0', h: { hp102: '2026-01-01' } },
@@ -57,7 +60,7 @@ export default async function (x) {
   const pastor = user('pastor9@example.com'), coord = user('coord9@example.com'), vis = user('vis9@example.com'), lead = user('lead9@example.com'),
     lead8 = user('lead8@example.com'), sec = user('sec9@example.com'), admin = user('admin9@example.com'), council = user('council9@example.com'),
     mem = user('mem9@example.com'), comm = user('comm9@example.com'), warden = user('warden9@example.com'), pastorCc = user('pastorcc9@example.com'),
-    robot = user('robot9@example.com');
+    robot = user('robot9@example.com'), adminPastor = user('adminpastor9@example.com');
   const get = (db, p) => db.doc(p).get();
   const list = (db, c, ...w) => { let q = db.collection(c); for (const [f, o, v] of w) q = q.where(f, o, v); return q.get(); };
   const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const r = db.doc(p); if (k === 'set') b.set(r, d); else if (k === 'update') b.update(r, d); else b.delete(r); }); return b.commit(); };
@@ -94,9 +97,11 @@ export default async function (x) {
     await can(get(warden, 'careFlags/v1m')); for (const db of [pastor, pastorCc, coord]) await cannot(get(db, 'careFlags/v1m'));
     await can(list(pastor, 'careFlags', ['kind', 'in', ['ref', 'concern']])); await cannot(list(pastor, 'careFlags', ['kind', '==', 'minister']));
     await can(list(warden, 'careFlags', ['kind', '==', 'minister'])); await cannot(list(warden, 'careFlags', ['kind', '==', 'concern']));
-    await cannot(pastorCc.doc('visitNotes/v1_m').delete()); await cannot(pastorCc.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p101' }));
-    await can(warden.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p100' }));
-    await cannot(pastor.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p90' }));
+    await cannot(pastorCc.doc('visitNotes/v1_m').delete()); await cannot(pastorCc.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p101', open: false }));
+    await can(list(warden, 'careFlags', ['kind', '==', 'minister'], ['open', '==', true]));
+    await cannot(warden.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p100' }));                  // dealt with: no longer open
+    await can(warden.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p100', open: false }));
+    await cannot(pastor.doc('careFlags/v1m').update({ doneAt: at(), doneBy: 'p90', open: false }));
   });
 
   await t('pastoral care: visits – who may record, never forged, 24 hours to change, voided with a reason, never deleted from a phone', async () => {
@@ -131,14 +136,16 @@ export default async function (x) {
 
   await t('pastoral care: a note and its Concern are written with their visit, copying who and whose', async () => {
     await can(write(vis, [['set', 'visits/c1', visit('p102', 'p92')], ['set', 'visitNotes/c1', note('c1', 'p102', 'p92', 1)],
-      ['set', 'visitNotes/c1_c', note('c1', 'p102', 'p92', 3)], ['set', 'careFlags/c1', { kind: 'concern', at: at(), by: 'p92' }]]));
+      ['set', 'visitNotes/c1_c', note('c1', 'p102', 'p92', 3)], ['set', 'careFlags/c1', { kind: 'concern', at: at(), by: 'p92', open: true }]]));
     await cannot(write(vis, [['set', 'visits/c2', visit('p102', 'p92')], ['set', 'visitNotes/c2_c', note('c2', 'p102', 'p92', 1)]]));   // a Concern is Pastors only
     await cannot(write(vis, [['set', 'visits/c3', visit('p102', 'p92')], ['set', 'visitNotes/c3', note('c3', 'p102', 'p92', 1, { writerRole: 'pastor' })]]));   // forged
     await cannot(write(vis, [['set', 'visits/c4', visit('p102', 'p92')], ['set', 'visitNotes/c4', note('c4', 'p102', 'p92', 1, { gid: '' })]]));
     await can(write(vis, [['set', 'visits/c5', visit('p102', 'p92')], ['set', 'visitNotes/c5_m', note('c5', 'p102', 'p92', 3, { about: 'minister' })],
-      ['set', 'careFlags/c5', { kind: 'minister', at: at(), by: 'p92' }]]));
+      ['set', 'careFlags/c5', { kind: 'minister', at: at(), by: 'p92', open: true }]]));
     await cannot(write(vis, [['set', 'visits/c6', visit('p102', 'p92')], ['set', 'visitNotes/c6', note('c6', 'p102', 'p92', 3, { about: 'minister' })]]));   // only as _m
-    await cannot(mem.doc('careFlags/c1x').set({ kind: 'concern', at: at(), by: 'p98' }));                  // a flag needs its note
+    await cannot(mem.doc('careFlags/c1x').set({ kind: 'concern', at: at(), by: 'p98', open: true }));      // a flag needs its note
+    await cannot(write(vis, [['set', 'visits/c7', visit('p102', 'p92')], ['set', 'visitNotes/c7_c', note('c7', 'p102', 'p92', 3)],
+      ['set', 'careFlags/c7', { kind: 'concern', at: at(), by: 'p92' }]]));                                // a flag is made open
   });
 
   await t('pastoral care: "Someone is unwell" – anyone sends, reads nothing back, at most 5 a day', async () => {
@@ -149,7 +156,7 @@ export default async function (x) {
     await cannot(mem.doc('careRefs/p98_' + ymd + '_5').set(r()));                                 // a sixth
     await cannot(mem.doc('careRefs/p98_20200101_1').set(r()));                                    // another day
     await cannot(mem.doc('careRefs/p93_' + ymd + '_1').set(Object.assign(r(), { from: 'p93' })));   // in someone else's name
-    await can(write(mem, [['set', 'careRefs/p98_' + ymd + '_1', r()], ['set', 'careFlags/p98_' + ymd + '_1', { kind: 'ref', at: at(), by: 'p98' }]]));
+    await can(write(mem, [['set', 'careRefs/p98_' + ymd + '_1', r()], ['set', 'careFlags/p98_' + ymd + '_1', { kind: 'ref', at: at(), by: 'p98', open: true }]]));
     for (const db of [pastor, coord, sec]) await can(get(db, 'careRefs/p98_' + ymd + '_0'));
     for (const db of [lead, vis, admin, council]) await cannot(get(db, 'careRefs/p98_' + ymd + '_0'));
     await can(sec.doc('careRefs/p98_' + ymd + '_0').update({ state: 'contacted', handledBy: 'p95', handledAt: today }));
@@ -243,5 +250,85 @@ export default async function (x) {
     await can(coord.doc('care/p105').delete()); await cannot(coord.doc('care/p106').delete()); await can(coord.doc('care/p107').delete());
     await cannot(vis.doc('care/p106').delete()); await cannot(coord.doc('visitNotes/old2').delete());               // a note goes with its visit
     await can(write(coord, [['delete', 'visits/old2'], ['delete', 'visitNotes/old2']]));
+  });
+
+  // ---------- The fixes after the Architect's read of 11 Dec 2026 (claude/visits-data-final-read-fable.md) ----------
+  const closedE = more => entry(Object.assign({ open: false, level: 0, visitors: [], consent: 'person', closedWhy: 'recovered', closedAt: ago(40) }, more));
+  await seed({ 'careGroups/g7': { name: 'Valley', leaderIds: ['p93'], memberIds: ['p93', 'p109', 'p110'] },
+    'people/p109': P('Cas', 'Closed'), 'people/p110': P('Pat', 'Pending'), 'people/p91': P('Tim', 'Coord'), 'people/p93': P('Lee', 'Leader'), 'people/p99': P('Cal', 'Communion'),
+    'care/p109': closedE({ gid: 'g7' }), 'care/p110': entry({ gid: 'g7', consent: 'none', visitors: [] }), 'careDue/p110': due(['p91']) });
+
+  await t('pastoral care: a visit to someone whose entry is closed, or still waiting for consent, is not refused', async () => {
+    const v = (by, gid, more) => visit('p109', by, Object.assign({ gid, ill: false }, more));
+    await can(lead.doc('visits/f3a').set(v('p93', 'g7')));                                          // their own group's member, entry closed
+    await can(lead.doc('visits/f3b').set(v('p93', '')));                                            // … or with no group
+    await cannot(lead8.doc('visits/f3c').set(v('p94', '')));                                        // not the caring group's leader
+    await can(council.doc('visits/f3d').set(v('p97', 'g7'))); await can(admin.doc('visits/f3e').set(v('p96', 'g7')));   // the group the app sends
+    await cannot(council.doc('visits/f3f').set(v('p97', 'g7', { ill: true })));                     // a closed entry is not on the Seriously ill list
+    const p = (by, gid, more) => visit('p110', by, Object.assign({ gid, ill: false }, more));
+    await can(lead.doc('visits/f3g').set(p('p93', '')));                                            // before consent: the caring group's leader, no group
+    await cannot(lead.doc('visits/f3h').set(p('p93', 'g7')));                                       // an open entry stays strict: its forGroup is still empty
+    await cannot(lead8.doc('visits/f3i').set(p('p94', '')));
+    await cannot(lead.doc('visits/f3j').set(p('p93', '', { ill: true })));
+    await can(get(lead, 'visits/f3g')); await cannot(get(lead8, 'visits/f3g'));
+  });
+
+  await t('pastoral care: a deletion request leaves what a pastor keeps for safeguarding', async () => {
+    await seed({ 'care/p111': entry({ visitors: [] }), 'care/p115': closedE({ hold: true }), 'visits/h1': visit('p115', 'p92', { gid: '', ill: false }),
+      'visitNotes/h1': note('h1', 'p115', 'p92', 1, { gid: '', hold: true }), 'visitNotes/h2': note('h2', 'p115', 'p92', 1, { gid: '' }) });
+    await cannot(get(admin, 'care/p111')); await can(admin.doc('care/p111').delete());               // without being able to read it
+    await cannot(admin.doc('care/p115').delete()); await cannot(admin.doc('visits/h1').delete()); await cannot(coord.doc('visits/h1').delete());
+    await cannot(admin.doc('visitNotes/h1').delete()); await can(admin.doc('visitNotes/h2').delete());
+  });
+
+  await t('pastoral care: nobody brings a deletion date forward', async () => {
+    await seed({ 'care/p112': closedE({ closedWhy: 'moved' }), 'care/p113': entry({ visitors: [] }), 'careDue/p113': due(['p91']), 'care/p116': closedE({ gid: 'g9' }) });
+    await cannot(coord.doc('care/p112').update({ closedWhy: 'declined' }));                       // 30 days instead of 60 months
+    await can(coord.doc('care/p112').update({ closedWhy: 'died' }));
+    await cannot(coord.doc('care/p112').update({ closedAt: at() }));                               // a closed entry keeps its date
+    const closing = { open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: 'recovered', closedBy: 'p91' };
+    await cannot(write(coord, [['update', 'care/p113', Object.assign({ closedAt: ago(100) }, closing)], ['delete', 'careDue/p113']]));   // an old date
+    await cannot(write(coord, [['update', 'care/p113', closing], ['delete', 'careDue/p113']]));                                       // no date at all
+    await can(write(coord, [['update', 'care/p116', { open: true, level: 3, forGroup: 'g9', forList: false, due: '2027-01-05' }], ['set', 'careDue/p116', due(['p91'])]]));   // reopened
+    await cannot(write(coord, [['update', 'care/p116', closing], ['delete', 'careDue/p116']]));                                       // closed again: from now, not the first time
+    await can(write(coord, [['update', 'care/p116', Object.assign({ closedAt: at() }, closing)], ['delete', 'careDue/p116']]));
+  });
+
+  await t('pastoral care: no pastor changes the concern contacts, an Administrator who is also a pastor included', async () => {
+    await cannot(adminPastor.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { on: Number(ymd), by: 'p114' } }));
+    await cannot(adminPastor.doc('settings/church').update({ careConcernOk: { on: Number(ymd), by: 'p114' } }));
+    await can(admin.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { on: Number(ymd), by: 'p96' } }));
+    await seed({ 'settings/church': church });
+  });
+
+  await t('pastoral care: any pastor names visitors; Council\'s totals are numbers only', async () => {
+    await can(pastorCc.doc('settings/church').update({ carers: { visits: ['p92', 'p101'] } }));    // a pastor who is not the Rector
+    await cannot(pastorCc.doc('settings/church').update({ communionIds: ['p101'] }));
+    await cannot(lead.doc('settings/church').update({ carers: { visits: ['p92', 'p93'] } }));
+    await cannot(coord.doc('settings/careLeads').update({ carers: { visits: ['p92'] } }));          // the pastoral line is for the church's settings only
+    await seed({ 'settings/church': church });
+    await cannot(pastor.doc('careStats/2026-12').set({ ym: '2026-12', visits: 'Ida Ill' }));           // a name in a count
+    await cannot(pastor.doc('careStats/2026-12').set({ ym: '2026-12', people: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } }));
+    await can(pastor.doc('careStats/2026-12').set({ ym: '2026-12', visits: 3, kinds: { visit: 3 }, people: { 1: 1 }, onTime: 100, well: 'Made-up' }));
+  });
+
+  await t('pastoral care: the small limits – settings, a visit\'s day and boxes, a notice\'s record, asking for help, deleting a need', async () => {
+    await seed({ 'care/p117': entry({ visitors: ['p92'] }), 'careDue/p117': due(['p92']),
+      'careNeeds/n7': { pid: 'p117', gid: 'g9', kind: 'meal', who: 'p98', by: '2027-01-01', text: 'Soup', done: false, createdBy: 'p90', createdAt: at() },
+      'careNeeds/n8': { pid: 'p117', gid: 'g9', kind: 'lift', who: 'p98', by: '2027-01-01', text: '', done: false, createdBy: 'p90', createdAt: at() } });
+    await can(vis.doc('visits/w1').update({ day: Visits.add(today, -10), ym: Visits.add(today, -10).slice(0, 7) }));
+    await cannot(vis.doc('visits/w1').update({ day: Visits.add(today, -70), ym: Visits.add(today, -70).slice(0, 7) }));   // not moved more than 60 days back
+    await cannot(vis.doc('visits/f16a').set(visit('p117', 'p92', { time: 'x'.repeat(41) })));
+    await cannot(vis.doc('visits/f16b').set(visit('p117', 'p92', { place: 'x'.repeat(41) })));
+    await can(vis.doc('visits/f16c').set(visit('p117', 'p92', { time: '10:30', place: 'Ward 3', two: 'Made-up Helper' })));
+    const m = (to, more) => Object.assign({ kind: 'visits', care: 'visit', fromId: 'p92', to: [to], title: '', body: '', fromName: keep(''), audience: '', deliveredBy: [], readBy: [] }, more);
+    await cannot(vis.doc('messages/pc_visit_' + ymd + '_p92').set(m('p92', { on: 'x'.repeat(61) })));
+    await can(vis.doc('messages/pc_help_n7').set(m('p98', { care: 'help', on: 'n7' })));                      // a named visitor asks for help
+    await cannot(lead8.doc('messages/pc_help_n8').set(m('p98', { care: 'help', on: 'n8', fromId: 'p94' })));  // not the caring group's leader
+    await can(lead.doc('messages/pc_help_n8').set(m('p98', { care: 'help', on: 'n8', fromId: 'p93' })));      // the caring group's leader
+    await cannot(coord.doc('careNeeds/n7').delete());                                                       // the entry is open
+    await seed({ 'careNeeds/n9': { pid: 'p112', gid: '', kind: 'meal', who: '', by: '', text: '', done: true, createdBy: 'p91', createdAt: at() },
+      'careNeeds/n10': { pid: 'p199', gid: '', kind: 'meal', who: '', by: '', text: '', done: true, createdBy: 'p91', createdAt: at() } });
+    await can(coord.doc('careNeeds/n9').delete()); await can(coord.doc('careNeeds/n10').delete());           // closed, or no entry at all
   });
 }

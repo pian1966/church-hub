@@ -254,10 +254,11 @@ var Visits = (function () {
   function sentence(code, inis) { return { text: SENTENCES[code] || '', list: (inis || []).join(', ') }; }
 
   /** The yearly check of the concern contacts: due 12 months after the list was last confirmed, then every 14 days until it is.
-   *  ok: settings.careConcernOk ({ at: time in ms, by }); ids: the list. Returns '' or the yyyymmdd of this round (for the message id). */
+   *  ok: settings.careConcernOk ({ on: yyyymmdd as a number, by }); ids: the list. Returns '' or the yyyymmdd of this round (for the
+   *  message id). */
   function concernCheckDue(ok, ids, nowMs) {
     if (!(ids || []).length) return '';                     // an empty list: Church health says so instead
-    var at = ok && typeof ok.at === 'number' ? ok.at : 0, start = at + 365 * DAY;
+    var on = ok && ok.on ? String(ok.on) : '', at = on.length === 8 ? ms(on.slice(0, 4) + '-' + on.slice(4, 6) + '-' + on.slice(6)) : 0, start = at + 365 * DAY;
     if (nowMs < start) return '';
     return ymd(day(start + Math.floor((nowMs - start) / (14 * DAY)) * 14 * DAY));
   }
@@ -376,7 +377,7 @@ var Visits = (function () {
     if (stale) lines.push({ id: 'careLeads', n: stale, every: 'month' });
     var st2 = x.settings || {};
     if (!(st2.careConcernIds || []).length) lines.push({ id: 'careConcernEmpty', n: 1, every: 'month' });
-    else if (concernCheckDue(st2.careConcernOk && { at: tsMs(st2.careConcernOk.at) }, st2.careConcernIds, ms(today))) lines.push({ id: 'careConcernCheck', n: 1, every: 'month' });
+    else if (concernCheckDue(st2.careConcernOk, st2.careConcernIds, ms(today))) lines.push({ id: 'careConcernCheck', n: 1, every: 'month' });
     return lines;
   }
   function tsMs(v) { return typeof v === 'number' ? v : v && typeof v.toMillis === 'function' ? v.toMillis() : v && v.seconds ? v.seconds * 1000 : 0; }

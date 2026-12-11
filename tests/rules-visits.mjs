@@ -205,9 +205,10 @@ export default async function (x) {
   await t('pastoral care: Settings – the concern contacts only by Administrators with the check date; the coordinator chooses visitors', async () => {
     await cannot(pastor.doc('settings/church').update({ careConcernIds: ['p100'] }));
     await cannot(admin.doc('settings/church').update({ careConcernIds: ['p100'] }));                               // without careConcernOk
-    await cannot(admin.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { at: at(), by: 'p90' } }));   // someone else
-    await can(admin.doc('settings/church').update({ careConcernIds: ['p100', 'p101'], careConcernOk: { at: at(), by: 'p96' } }));
-    await can(admin.doc('settings/church').update({ careConcernOk: { at: at(), by: 'p96' } }));                    // "This list is right"
+    await cannot(admin.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { on: Number(ymd), by: 'p90' } }));   // someone else
+    await can(admin.doc('settings/church').update({ careConcernIds: ['p100', 'p101'], careConcernOk: { on: Number(ymd), by: 'p96' } }));
+    await can(admin.doc('settings/church').update({ careConcernOk: { on: Number(ymd), by: 'p96' } }));                    // "This list is right"
+    await cannot(admin.doc('settings/church').update({ careConcernOk: { on: 20200101, by: 'p96' } }));                    // not another day
     await cannot(admin.doc('settings/church').update({ visitsKeep: 61 })); await can(admin.doc('settings/church').update({ visitsKeep: 60 }));
     await can(coord.doc('settings/church').update({ carers: { visits: ['p92', 'p98'] } }));
     await cannot(coord.doc('settings/church').update({ careCoordIds: ['p91', 'p98'] }));

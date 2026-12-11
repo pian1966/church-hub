@@ -198,12 +198,13 @@ service cloud.firestore {
         || (robot() && !resource.data.keys().hasAny(['brochures']));
       allow create: if admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, {});
       allow delete: if admin();
-      // Pastoral care: the concern contacts are changed by Administrators only, always with careConcernOk (when and by whom, now: a
-      // change counts as the yearly check); records kept 6 to 60 months; settings/careLeads (every Care Group leader) kept by the app
+      // Pastoral care: the concern contacts are changed by Administrators only, always with careConcernOk (today, yyyymmdd as a number
+      // - settings are copied as plain data - and by whom: a change counts as the yearly check); records kept 6 to 60 months
       function pcSet(d, w) {
         return d.get('visitsKeep', 60) is int && d.get('visitsKeep', 60) >= 6 && d.get('visitsKeep', 60) <= 60 && d.get('careCoordIds', []).size() <= 2
           && (d.get('careConcernIds', []) == w.get('careConcernIds', []) && d.get('careConcernOk', null) == w.get('careConcernOk', null)
-            || d.get('careConcernIds', []).size() <= 5 && d.careConcernOk.keys().hasOnly(['at', 'by']) && d.careConcernOk.at == request.time && isMe(d.careConcernOk.by));
+            || d.get('careConcernIds', []).size() <= 5 && d.careConcernOk.keys().hasOnly(['on', 'by']) && isMe(d.careConcernOk.by)
+              && d.careConcernOk.on == request.time.year() * 10000 + request.time.month() * 100 + request.time.day());
       }
       allow create, update: if doc == 'careLeads' && isRole(['admin', 'pastor']) && okAt() && request.resource.data.keys().hasOnly(['ids', 'updatedAt', '_at'])
         && request.resource.data.ids.size() <= 200;

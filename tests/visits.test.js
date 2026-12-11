@@ -91,10 +91,10 @@ console.log('Reminders');
 
 console.log('The concern contacts');
 {
-  const D = 864e5, at = Date.UTC(2026, 0, 10);
-  ok(V.concernCheckDue({ at }, ['cw'], at + 364 * D) === '' && V.concernCheckDue({ at }, ['cw'], at + 365 * D) === '20270110', 'asked 12 months after the list was confirmed');
-  ok(V.concernCheckDue({ at }, ['cw'], at + 379 * D) === '20270124' && V.concernCheckDue({ at }, ['cw'], at + 378 * D) === '20270110', '…again every 14 days until it is');
-  ok(V.concernCheckDue({ at }, [], at + 400 * D) === '' && V.concernCheckDue(null, ['cw'], at) !== '', 'never with an empty list (Church health says so); at once if never confirmed');
+  const D = 864e5, at = Date.UTC(2026, 0, 10), ok1 = { on: 20260110, by: 'a' };
+  ok(V.concernCheckDue(ok1, ['cw'], at + 364 * D) === '' && V.concernCheckDue(ok1, ['cw'], at + 365 * D) === '20270110', 'asked 12 months after the list was confirmed');
+  ok(V.concernCheckDue(ok1, ['cw'], at + 379 * D) === '20270124' && V.concernCheckDue(ok1, ['cw'], at + 378 * D) === '20270110', '…again every 14 days until it is');
+  ok(V.concernCheckDue(ok1, [], at + 400 * D) === '' && V.concernCheckDue(null, ['cw'], at) !== '', 'never with an empty list (Church health says so); at once if never confirmed');
   const t = V.concernNotices(['cw', 'old'], ['cw', 'new']);
   ok(JSON.stringify(t) === JSON.stringify([{ person: 'cw', kind: 'same' }, { person: 'new', kind: 'in' }, { person: 'old', kind: 'out' }]), 'a change: everyone on the old and new lists told; the one taken off once');
 }

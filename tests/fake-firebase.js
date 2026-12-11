@@ -766,12 +766,12 @@
     careTally: { read: function (c) { return pcTeam(c); },
       write: function (c, op, id, b, a) { return pcTeam(c) || (op !== 'delete' && is(c, ANY) && pcOkT(c, id, a, b || {}, docs['visits/' + a.v])); } }
   };
-  /** firestore.rules pcSet: the concern contacts only with careConcernOk (now, by the writer); records kept 6 to 60 months. */
+  /** firestore.rules pcSet: the concern contacts only with careConcernOk (today as yyyymmdd, by the writer); records kept 6 to 60 months. */
   function pcSet(c, a, b) {
     var k = a.visitsKeep === undefined ? 60 : a.visitsKeep, ok = a.careConcernOk;
     return Number.isInteger(k) && k >= 6 && k <= 60 && (a.careCoordIds || []).length <= 2
       && ((JSON.stringify(a.careConcernIds || []) === JSON.stringify((b || {}).careConcernIds || []) && JSON.stringify(ok) === JSON.stringify((b || {}).careConcernOk))
-        || ((a.careConcernIds || []).length <= 5 && !!ok && onlyKeys(ok, ['at', 'by']) && isTs(ok.at) && isMe(c, ok.by)));
+        || ((a.careConcernIds || []).length <= 5 && !!ok && onlyKeys(ok, ['on', 'by']) && ok.on === Number(new Date(nowMs()).toISOString().slice(0, 10).replace(/-/g, '')) && isMe(c, ok.by)));
   }
   /** firestore.rules pcNote: Pastoral care's reminders and notices – no words; a code, a record's id or a date, one person. */
   function pcNote(c, id, m) {

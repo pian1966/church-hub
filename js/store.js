@@ -254,16 +254,26 @@ var Store = (function () {
     a.updatedBy = user.id;
   }
   function refuse(msg) { return Promise.reject(new Error(msg)); }
-  /** Once, by an Administrator: every turn without a state becomes published, and drafts can be used from then on. Safe to run
-   *  again. Resolves { count } – how many turns were changed. */
+  /** What preparing needs from this device: the services and roles it holds, and today on the church's clock. */
+  function prepareMore() { return { services: all('services'), positions: all('positions'), today: RosterCore.churchDay(Date.now()) }; }
+  /** "Prepare existing rosters" for one turn (RosterCore.prepareFields): what to fill in, from the service and role this device holds. */
+  function prepareFill() {
+    var m = prepareMore(), sv = {}, po = {};
+    m.services.forEach(function (s) { sv[s.id] = s; }); m.positions.forEach(function (p) { po[p.id] = p; });
+    return function (a) { return RosterCore.prepareFields(a, sv[a.serviceId], po[a.positionId], m.today); };
+  }
+  /** By an Administrator, at first once (it turns drafts on), and again whenever needed: every turn without a state becomes published,
+   *  and every turn on a service from today on gets its month and team if it lacks them (the reminder robot finds turns by month).
+   *  Nothing else on a turn changes and nobody is told anything. Safe to run again. Resolves { count } – how many turns were changed. */
   function backfillAssignmentState() {
     if (blocked()) return refuse('view only');
     if (!isAdmin()) return refuse('Only an Administrator can prepare the rosters.');
-    if (!RosterCore.prepareSize(all('assignments')).fits) return refuse('There are too many scheduled positions to prepare in one day on the free plan.');
+    if (!RosterCore.prepareSize(all('assignments'), prepareMore()).fits) return refuse('There are too many scheduled positions to prepare in one day on the free plan.');
     var done = function (n) { audit('Prepared the existing rosters for drafts: ' + n + ' turns', 'assignments'); save(); changed(); return { count: n }; };
-    if (LIVE) return Live.backfillTurns().then(done);
-    var todo = all('assignments').filter(function (a) { return !a.state; });
-    todo.forEach(function (a) { a.state = 'published'; });
+    var fill = prepareFill();
+    if (LIVE) return Live.backfillTurns(fill).then(done);
+    var todo = all('assignments').filter(function (a) { return Object.keys(fill(a)).length > 0; });
+    todo.forEach(function (a) { Object.assign(a, fill(a)); });
     all('serveSwaps').forEach(function (x) { if (x.turn && !x.turn.state) x.turn.state = 'published'; });
     db.rosterConfig = Object.assign({}, db.rosterConfig, { draftsOn: true });
     return Promise.resolve(done(todo.length));
@@ -1359,27 +1369,32 @@ var Store = (function () {
     /* ---------- rosters: drafts, publishing, team leaders (see the shared part above) ---------- */
     function rosterer() { return !!session && !previewRole && (is('admin', 'rosters') || may('rosters')); }
     /** Many turns, a few fields each, in batches; keeps _at so other devices fetch only these. */
+    /** fields: the same for every turn, or a function (id) → that turn's own fields. */
     function patchTurns(ids, fields) {
-      var left = ids.slice(), step = function () {
+      var left = ids.slice(), of = function (id) { return typeof fields === 'function' ? fields(id) : fields; }, step = function () {
         var part = left.splice(0, 400); if (!part.length) return Promise.resolve();
-        var b = fs.batch(); part.forEach(function (id) { b.update(doc('assignments/' + id), stamped('assignments/' + id, fields)); });
+        var b = fs.batch(); part.forEach(function (id) { b.update(doc('assignments/' + id), stamped('assignments/' + id, of(id))); });
         lastWrite = Date.now(); stats.writes += part.length;
-        return b.commit().then(function () { part.forEach(function (id) { var p = 'assignments/' + id; if (local[p]) local[p] = Object.assign({}, local[p], fields); }); return step(); });
+        return b.commit().then(function () { part.forEach(function (id) { var p = 'assignments/' + id; if (local[p]) local[p] = Object.assign({}, local[p], of(id)); }); return step(); });
       };
       return step();
     }
-    /** Every turn that has no state, as the database holds them now, becomes published; then drafts are switched on; then once more,
-     *  for a turn an older app may have added meanwhile (after the switch the rules refuse turns without a state).
+    /** Every turn that has no state, as the database holds them now, becomes published – and every turn on a service from today on gets
+     *  its month and team if it lacks them (fill: Store's prepareFill, RosterCore.prepareFields; one write for each turn that changes);
+     *  then drafts are switched on; then once more, for a turn an older app may have added meanwhile (after the switch the rules refuse
+     *  turns without a state).
      *  The second full read stays (looked at 8 Dec 2026). A turn left without a state vanishes from its volunteer's list, and nothing
      *  cheaper is sure to find one: Firestore can't ask for records that lack a box; asking for what changed since the first read
      *  needs _at, which older apps don't write (firestore.rules okAt allows that); updatedAt is the phone's own clock; and this
      *  version of the Firebase library can't ask the database to count. */
-    function backfillTurns() {
+    function backfillTurns(fill) {
       var n = 0, pass = function () {
         return fs.collection('assignments').get({ source: 'server' }).then(function (snap) {
           took('assignments', size(snap));
-          var ids = snap.docs.filter(function (d) { return !(d.data() || {}).state; }).map(function (d) { return d.id; });
-          n += ids.length; return patchTurns(ids, { state: 'published' });
+          var want = {};
+          snap.docs.forEach(function (d) { var f = fill ? fill(Object.assign({ id: d.id }, d.data() || {})) : (!(d.data() || {}).state ? { state: 'published' } : {}); if (Object.keys(f).length) want[d.id] = f; });
+          var ids = Object.keys(want);
+          n += ids.length; return patchTurns(ids, function (id) { return want[id]; });
         });
       };
       var swaps = function () {   // an ask to take someone's place carries a copy of the turn

@@ -381,6 +381,18 @@ srv.listen(0, '127.0.0.1', async () => {
     reset({ cfg: { remindOn: false } }); r = await run(WED, { GITHUB_EVENT_NAME: 'workflow_dispatch', FAKE_MAIL: '', FAKE_SMS: '' });
     ok(!r.err && !smsChecks.length && /email isn’t set up/.test(r.stdout) && /SMS isn’t set up/.test(r.stdout), 'a trial run without the secrets: nothing to check, and it says they aren’t set up');
 
+    console.log('Older scheduled positions (made before drafts) and the index');
+    const RC = require('../js/roster.js'), older = turn('p1'); delete older.periodId; delete older.teamId;   // before 0.138.2, prepared once already: published, but no month or team
+    reset(); put('assignments/tnAnna', older); INDEX = true;
+    r = await run(WED);
+    ok(!r.mails.some(m => m.to === 'anna@example.org') && r.mails.length === 2, 'with the index made, an older position with no month is never found: no email');
+    const prepared = Object.assign({}, older, RC.prepareFields(older, doc('services/s14'), doc('positions/pSound'), '2027-03-09'));   // what "Prepare the rosters" writes
+    ok(prepared.state === 'published' && prepared.periodId === '2027-03' && prepared.teamId === 'tSound', 'preparing gives it its state, its month and its team');
+    reset(); put('assignments/tnAnna', prepared); INDEX = true;
+    r = await run(WED);
+    ok(r.mails.some(m => m.to === 'anna@example.org') && JSON.stringify(doc('turnReminders/tnAnna').mail) === '["first:p1"]' && !/index for published turns/.test(r.stdout),
+      'once prepared, the robot finds it through the index, and the reminder goes');
+
     console.log('Before the index is made');
     reset(); INDEX = false; r = await run(WED);
     ok(!r.err && r.mails.length === 3 && /index for published turns isn’t made yet/.test(r.stdout), 'it reads every published turn instead, and says so');

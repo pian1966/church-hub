@@ -113,7 +113,7 @@ Also asked: Draft roster. Nobody should be told yet. Publish the roster. Ready a
 
 An Administrator first opens **Rosters → ☰ → Roster settings…** and taps **Prepare existing rosters** (once). A window says how many scheduled positions will be
 updated and what to know first: wait until nearly everyone has the new version (**Usage** shows it), because phones on an old version show an empty
-Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
+Serving list until they update; pick a quiet time, not a Sunday; it can't be undone. Then tap **Yes, prepare them**. Nobody is sent a message. It is safe to do again later (**Run it again**): it only fills in what older scheduled positions are missing, such as their month, so reminders find them. After that, above the roster you see the month with three steps: **Draft**, **Ready** and **Published**. Tap **Start a draft for
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
 looks across every team: teams still in draft, people on two teams at the same time and places still empty. You can still publish if you are

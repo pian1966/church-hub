@@ -78,6 +78,11 @@ export default async function (x) {
     await cannot(admin.doc('rosterConfig/main').set({ draftsOn: false }, { merge: true })); await cannot(admin.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
     await cannot(admin.doc('rosterConfig/main').delete()); await cannot(admin.doc('rosterConfig/leaders').delete());
     await cannot(admin.doc('rosterConfig/main').set({ other: 1 }, { merge: true }));
+    // Prepared again with drafts on (0.148.1): an older turn gets its month and team, as the app writes it (patchTurns: the fields, and _at)
+    await seed({ 'assignments/prep52': { serviceId: 'rfeb', positionId: 'rdesk', personId: 'p51', status: 'accepted', state: 'published' } });   // prepared before, no month or team
+    await cannot(vol.doc('assignments/prep52').update({ periodId: '2027-02' })); await cannot(lead.doc('assignments/prep52').update({ teamId: 'rsound' }));
+    await can(admin.doc('assignments/prep52').update({ periodId: '2027-02', teamId: 'rsound', _at: x.at() }));
+    await can(admin.doc('assignments/prep52').delete());
   });
 
   await t('rosters: a month – the roster team opens it and publishes it; nobody deletes it', async () => {

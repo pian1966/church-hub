@@ -19,12 +19,24 @@ module.exports = async function (ctx) {
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
   check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
-  let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length;
+  let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length, before = JSON.parse(JSON.stringify(docs));
   check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
   const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
   docs = await s.docsNow();
   check(first.count === n && Object.keys(docs).filter(k => k.startsWith('assignments/')).every(k => docs[k].state === 'published') && docs['rosterConfig/main'].draftsOn === true, 'Prepare existing rosters: every turn is published (' + n + '), and drafts are on');
+  const today = await s.page.evaluate(() => RosterCore.churchDay(Date.now())), turnKeys = Object.keys(docs).filter(k => k.startsWith('assignments/'));
+  const coming = turnKeys.filter(k => (docs['services/' + docs[k].serviceId] || {}).date >= today);
+  check(coming.length > 0 && coming.every(k => docs[k].state === 'published' && docs[k].periodId === docs['services/' + docs[k].serviceId].date.slice(0, 7) && docs[k].teamId === (docs['positions/' + docs[k].positionId] || {}).teamId),
+    '…and every coming one has its month and team as well, so the reminder robot finds it (' + coming.length + ')');
+  check(turnKeys.every(k => Object.keys(docs[k]).every(f => ['state', 'periodId', 'teamId', '_at'].indexOf(f) >= 0 || JSON.stringify(docs[k][f]) === JSON.stringify(before[k][f]))),
+    '…nothing else on a scheduled position changes');
   check((await s.page.evaluate(() => Store.backfillAssignmentState())).count === 0, '…and running it again changes nothing');
+  // Run again with drafts on: an older coming position that has lost its month and team (as before 0.138.2) gets them back
+  const older = coming[0];
+  await s.page.evaluate(k => { const d = window.__fake.docs[k]; delete d.periodId; delete d.teamId; }, older);
+  const again = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle(); docs = await s.docsNow();
+  check(again.count === 1 && docs[older].periodId === docs['services/' + docs[older].serviceId].date.slice(0, 7) && docs[older].teamId === docs['positions/' + docs[older].positionId].teamId && docs[older].state === 'published',
+    'run again with drafts on (the rules let an Administrator): an older coming position gets its month and team, and only that one is written');
   await s.page.evaluate(() => {
     Store.put('services', { id: 'svJan', date: '2031-01-05', time: '09:30', name: 'Morning service' });
     Store.setTeamLeaders('tech', ['p14'], 'leaders'); Store.setTeamLeaders('welcome', ['p15']);

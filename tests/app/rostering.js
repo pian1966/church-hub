@@ -712,6 +712,19 @@ module.exports = async function (ctx) {
   const copies = Object.keys(docs).filter(k => k.startsWith('remindTo/'));
   check(copies.includes('remindTo/p14') && copies.every(k => !docs[k].mobile && docs[k].email === docs['people/' + k.slice(9)].email),
     'the roster team’s app keeps the robot’s copies for everyone serving soon: exactly the email on People');
+  // Someone who has left or died: their copy goes at once, and the roster team's app never writes it back (catch-up plan step 8, R1)
+  await s.page.evaluate(() => { const p = Store.get('people', 'p14'); p.active = false; p.category = 'Former member'; p.archivedAt = '2031-01-01'; Store.put('people', p); });   // as Mark as left does it
+  await s.settle(); docs = await s.docsNow();
+  check(docs['people/p14'].active === false && !docs['remindTo/p14'], 'marked as left: the robot’s copy of their address is deleted at once');
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['assignments/rmTim'].personId === 'p14' && Object.keys(docs).some(k => k.startsWith('remindTo/')),
+    '…and though they are still on a published roster, the roster team’s app writes no copy for them (it still does for the others)');
+  await finish(s);
+  const gone = remindSeed(false); gone['remindTo/p14'] = { email: gone['people/p14'].email, mobile: '', name: '', lang: 'en' };
+  s = await session('linda.pillay@example.com', gone);
+  await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.active = false; p.category = 'Deceased'; p.deceasedAt = '2031-01-01'; p.appRole = 'none'; Store.put('people', p); });   // as Record a death does it
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['people/p14'].active === false, 'with reminders switched off too: recording a death deletes their copy');
   await finish(s);
 
   /* ---------- the reminder screens (catch-up plan step 7): Me, a leader's list, Settings → Reminders, Messages, Church health ---------- */

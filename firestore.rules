@@ -744,7 +744,8 @@ service cloud.firestore {
     //   was recorded (they see the whole record: email on or off and the dates away too). No address or number is kept here. Deleted only by
     //   an Administrator's deletion request, never by the person: it is the church's record of consent.
     // remindTo/{personId}: the robot's copy of the one address it may use - the email on People (unless switched off), or the mobile on
-    //   People when there is no email and they agreed to SMS. Written by the person and by Administrators, Pastors and Roster coordinators
+    //   People when there is no email and they agreed to SMS; none for someone who has left or died (People active false), and the robot
+    //   cannot open one either. Written by the person and by Administrators, Pastors and Roster coordinators
     //   (who see People already), only ever exactly what People says. Read by the person, and by the robot one at a time (never a list),
     //   only after it has written down which turn it is about (forTurn, in the last 10 minutes), only while that turn is theirs, published,
     //   not declined and coming up (or a replacement chain is asking them to take it now), and only while the copy still matches People and
@@ -798,9 +799,10 @@ service cloud.firestore {
     match /remindTo/{pid} {
       function writer() { return mine(pid) || isRole(['admin', 'pastor', 'rosters']); }
       function prefsRef() { return /databases/$(database)/documents/remindPrefs/$(pid); }
-      // Exactly what js/remind.js copyFor makes from People (p) and the choices (c)
+      // Exactly what js/remind.js copyFor makes from People (p) and the choices (c); never for someone who has left or died (active false)
       function okCopy(d, p, c) {
-        return d.keys().hasOnly(['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at'])
+        return p.get('active', true) != false
+          && d.keys().hasOnly(['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at'])
           && d.email is string && d.mobile is string && (d.email != '' || d.mobile != '')
           && (d.email == '' || (d.email == p.get('email', '') && c.get('email', true) != false))
           && (d.mobile == '' || (d.mobile == p.get('mobile', '') && p.get('email', '') == '' && c.get('sms', false) == true))

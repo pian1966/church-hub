@@ -653,6 +653,24 @@ export default async function (x) {
     await can(rem.doc('remindTo/p61').delete());
   });
 
+  await t('rosters: reminders – nobody who has left or died: the robot can’t open their copy, nobody can write one, an Administrator can still delete it', async () => {
+    const point = (pid, tid) => bot.doc('remindTo/' + pid).set({ forTurn: tid, forAt: x.at() }, { merge: true });
+    const copy = { email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en' }, rem0 = person('p61', 'Church Partner', { firstName: 'Rem', email: 'rem@example.org', mobile: '0820000001' });
+    await can(rem.doc('remindTo/p61').set(copy)); await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());   // as it was: it opens
+    for (const [cat, more] of [['Former member', { archivedAt: '2027-01-01' }], ['Deceased', { deceasedAt: '2027-01-01', appRole: 'none' }]]) {
+      // Marked as left, or a death recorded (active false); the copy was written before. The pointer and the scheduled position are
+      // otherwise right (a turn of theirs, published, coming up, not declined) – but the copy no longer opens
+      await seed({ 'people/p61': Object.assign({}, rem0, { category: cat, active: false }, more), 'remindTo/p61': copy });
+      await can(point('p61', 'rr61')); await cannot(bot.doc('remindTo/p61').get());
+      await can(point('p61', 'rr63')); await cannot(bot.doc('remindTo/p61').get());                                     // nor through a chain asking them
+      for (const db of [rem, rosters, admin, pastor]) await cannot(db.doc('remindTo/p61').set(copy));                  // nobody can write one
+      await can(admin.doc('remindTo/p61').delete());                                                                    // and it can still be deleted
+      await cannot(rem.doc('remindTo/p61').set(copy));
+    }
+    await seed({ 'people/p61': rem0 }); await can(rem.doc('remindTo/p61').set(copy));                                 // back (Undo the death record): a copy again
+    await can(rem.doc('remindTo/p61').delete());
+  });
+
   await t('rosters: reminders – the note on a turn: written by the robot before it sends, never twice, every SMS counted within the limit', async () => {
     const note = (o) => Object.assign({ personId: 'p61', teamId: 'rrem', date: soon, mail: ['first:p61'], sms: [], fail: [], v: 1 }, o);
     await cannot(rosters.doc('turnReminders/rr61').set(note())); await cannot(rem.doc('turnReminders/rr61').set(note()));

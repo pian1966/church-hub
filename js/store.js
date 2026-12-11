@@ -172,7 +172,7 @@ var Store = (function () {
     if (auditText) audit(auditText, c + '/' + obj.id);
     if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
     save(); changed();
-    remindAfter(c, obj, prev);
+    remindAfter(c, obj, prev, was);
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor()) && JSON.stringify((prev || {}).leaderIds || []) !== JSON.stringify(obj.leaderIds || [])) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
     return obj;
   }
@@ -469,6 +469,19 @@ var Store = (function () {
     Live.remindCopy(pid, want).catch(function () { delete copyMemo()[pid]; copyMemoSave(); });
     return true;
   }
+  /**
+   * Someone has left or died (People active false – "Mark as left" and "Record a death" both set it): their copy is deleted at once,
+   * whether reminders are on or not, so the robot can never email or text them (roster or pastoral care reminders). Not held back by
+   * what this device remembers writing (copyMemo): the delete always goes, and the memory then says "nothing", so this device writes a
+   * copy again only if they come back (Undo the death record sets active true). The rules refuse a copy for them too (okCopy).
+   */
+  function dropRemindCopy(pid) {
+    if (!user || previewRole || !pid) return false;
+    var memo = copyMemo(); memo[pid] = { k: '', lang: '' }; copyMemoSave();
+    if (!LIVE) { db.remindTo = (db.remindTo || []).filter(function (x) { return x.id !== pid; }); save(); return true; }
+    Live.remindCopy(pid, null).catch(function () { delete copyMemo()[pid]; copyMemoSave(); });   // refused or offline: the next sync tries again
+    return true;
+  }
   /** What this device last wrote to each copy ({ personId: { k: a fingerprint – never the address itself, lang } }), per sign-in; kept
    *  with the device's own data and wiped with it at sign-out, never on a shared computer (there it is only for this visit). */
   var copyMemoCache = null;
@@ -490,6 +503,7 @@ var Store = (function () {
       if (a.personId && !RosterCore.isDraft(a) && a.status !== 'declined' && sv && sv.date >= today && sv.date <= until) who[a.personId] = 1;
     });
     all('serveSwaps').forEach(function (w) { if (w.mode === 'next' && w.status === 'asked' && w.toId) who[w.toId] = 1; });
+    // Someone who has left or died still on a roster: never a copy (Remind.copyFor gives none, so syncRemindCopy only ever deletes theirs)
     return Object.keys(who).filter(function (pid) { return myIds().indexOf(pid) < 0 && syncRemindCopy(pid); }).length;
   }
   /** Their dates away, as dates only (never a reason), kept with their choices so the robot doesn't remind them while away. */
@@ -502,10 +516,16 @@ var Store = (function () {
     save();
     return true;
   }
-  /** After any save: a person's address or name changed (their copy), or someone's days away (theirs, as dates). */
-  function remindAfter(c, obj, prev) {
+  /** After any save: someone has left or died (their copy goes at once), a person's address or name changed (their copy), or someone's
+   *  days away (theirs, as dates). was: the record as the database held it before (Live.saved – "Mark as left" changes the screen's
+   *  copy in place, so prev already says active false). */
+  function remindAfter(c, obj, prev, was) {
     if (!obj || previewRole) return;
     try {
+      if (c === 'people' && obj.active === false) {   // left or died: deleted when it changes to that (an import of former members writes nothing)
+        var before = was || prev; if (!before || before.active !== false) dropRemindCopy(obj.id);
+        return;
+      }
       if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);
       if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
     } catch (e) { console.error('reminders', e); }

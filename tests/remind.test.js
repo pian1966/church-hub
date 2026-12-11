@@ -231,6 +231,9 @@ console.log('The robot’s copy of an address');
   ok(R.copyFor(person, { email: false, sms: true }) === null, 'agreed to SMS but has an email address: still no number');
   ok(R.copyFor(Object.assign({}, person, { email: '' }), { sms: true }).mobile === '0821234567', 'no email address and agreed to SMS: the number');
   ok(R.copyFor(Object.assign({}, person, { email: '' }), {}) === null, 'no email address, no SMS agreement: nothing');
+  ok(R.copyFor(Object.assign({}, person, { active: false, category: 'Former member' }), {}) === null && R.copyFor(Object.assign({}, person, { email: '', active: false, category: 'Deceased' }), { sms: true }) === null,
+    'someone who has left or died: no copy at all (by email or SMS), so the next app to sync deletes it');
+  ok(R.copyFor(Object.assign({}, person, { active: true }), {}).email === 'thandi@example.org', 'active (or not said): as before');
   ok(R.copyFor(Object.assign({}, person, { preferredName: 'Tee' }), {}, 'zu').name === 'Tee' && R.copyFor(person, {}, 'zu').lang === 'zu', 'the name they go by and their language');
   ok(R.sameCopy({ email: 'a', mobile: '', name: 'A', lang: '', forTurn: 'x' }, { email: 'a', mobile: '', name: 'A', lang: '' }) && !R.sameCopy(null, { email: 'a' }), 'a copy is only rewritten when it changed');
   const a = R.awayDates([{ personId: 'p1', from: '2027-01-05', to: '2027-01-07', reason: 'Away: wedding' }, { from: '2027-01-08' }, { from: '2026-12-01', to: '2026-12-02' }, { from: '2027-02-01', to: '2027-02-03' }], '2027-01-01');

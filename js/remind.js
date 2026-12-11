@@ -314,10 +314,13 @@ var Remind = (function () {
   /**
    * What remindTo/{personId} should hold, from their People record and their choices: { email, mobile, name, lang }, or null when no
    * email or SMS can go (then the copy is deleted). firestore.rules (okCopy) accepts exactly this: the email on People unless they
-   * switched email off; the mobile on People only when there is no email and they agreed to SMS.
+   * switched email off; the mobile on People only when there is no email and they agreed to SMS; nothing at all for someone who has
+   * left or died (active false – "Mark as left" and "Record a death" both set it).
    */
   function copyFor(person, prefs, lang) {
-    var p = person || {}, c = prefs || {}, email = c.email === false ? '' : p.email || '';
+    var p = person || {}, c = prefs || {};
+    if (p.active === false) return null;
+    var email = c.email === false ? '' : p.email || '';
     var mobile = !p.email && c.sms === true ? p.mobile || '' : '';
     if (!email && !mobile) return null;
     return { email: email, mobile: mobile, name: p.preferredName || p.firstName || '', lang: String(lang || '').slice(0, 10) };

@@ -12,9 +12,9 @@ plan wins: stop and say so.
 ## Before anything else: the owner's answers
 The owner answered all 24 questions on 11 Dec 2026 (plan section 14, "Decisions"). Changed from the recommendations: **every Care Group
 leader sees the Seriously ill list** (7), **records are kept 60 months** (18), **a concern about a minister goes to the churchwardens, the
-Council chair and the safeguarding officer** (13), and **"the coordinator and the Rector" replace the minister on duty** (20). Confirm the
-two readings at the end of plan section 14 with the owner in your plan, and ask for the reason for 5 years (plan section 10) if it has not
-been given. Then merge the design (step 2 of the project document).
+Council chair and the safeguarding officer** (13), and **"the coordinator and the Rector" replace the minister on duty** (20). The owner
+confirmed that a Concern is emailed to every pastor, and gave the reason for 5 years (plan section 10). Who may change the concern contacts
+is still to confirm (end of plan section 14); do not build that rule until it is. Then merge the design (step 2 of the project document).
 
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the

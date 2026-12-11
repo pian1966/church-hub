@@ -352,8 +352,8 @@ changed to say the same.
 - `visitsKeep` is 60 by default and is also the longest allowed. A church may choose a shorter time (6 to 60 months) in Settings → Pastoral
   care; it may not keep things longer.
 - While a person stays on the care list (someone housebound for years), their visits are kept: their timeline and the reports need them.
-- POPIA (section 14) allows keeping records only as long as the purpose needs. The POPIA section must give the church's reason for 5 years
-  in its own words; step 2 asks the owner for it if it has not been given.
+- POPIA (section 14) allows keeping records only as long as the purpose needs. **The church's reason (owner, 11 Dec 2026):** so that the
+  history of a person's care, and any safeguarding question, can be looked back on. The POPIA section gives this reason.
 - Leaving the church or dying closes the entry, which starts the same clock. Membership no longer decides anything.
 - A person's own request to see or delete what is recorded goes through Privacy and is answered by a pastor, with the same exception.
 - Returns are kept 12 months. A refused consent: 30 days. The robot's notes: 2 months.
@@ -424,9 +424,10 @@ days, visitors carrying more than 5, a safeguarding check past its date, returns
 24. **When a death is recorded in People:** the pastors' Home suggests adding the family to the care list, and a pastor decides; nothing is
     added by itself.
 
-**Two readings to confirm with the owner in step 2:** (a) a Concern that is not about a minister is emailed to every pastor, because the
-coordinator now stands where "the minister on duty" stood but is not told of concerns (13); (b) only Administrators change the concern
-contacts, and every change tells everyone on the old and the new list, so no minister can quietly remove a churchwarden.
+**Confirmed by the owner, 11 Dec 2026:** a Concern that is not about a minister is emailed to every pastor (the coordinator is not told).
+
+**Still to confirm:** who may change the concern contacts. The Architect's reading: only Administrators, and every change tells everyone on
+the old and the new list, so no minister can quietly remove a churchwarden.
 
 ## 15. Out of scope for now
 Counselling case notes (a separate, more protected system); prayer requests (already in the prayer features); care reminders by SMS; push

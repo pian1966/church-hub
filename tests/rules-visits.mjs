@@ -311,6 +311,22 @@ export default async function (x) {
     await can(write(coord, [['update', 'care/p116', Object.assign({ closedAt: at() }, closing)], ['delete', 'careDue/p116']]));
   });
 
+  await t('pastoral care: "declined" only when the consent recorded is "no" (deleted 30 days on)', async () => {
+    const open = (consent, more) => entry(Object.assign({ visitors: [], consent }, more));
+    await seed({ 'care/p117': open('none'), 'careDue/p117': due(['p91']), 'care/p118': open('person'), 'careDue/p118': due(['p91']), 'care/p119': open('kin'), 'careDue/p119': due(['p91']),
+      'care/p120': open('person'), 'careDue/p120': due(['p91']), 'care/p121': open('person'), 'careDue/p121': due(['p91']),
+      'care/p122': closedE({ consent: 'no', closedWhy: 'moved' }), 'care/p123': closedE({ consent: 'no', closedWhy: 'declined' }) });
+    const closing = (why, more) => Object.assign({ open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: at(), closedBy: 'p91' }, more);
+    const shut = (db, pid, why, more) => write(db, [['update', 'care/' + pid, closing(why, more)], ['delete', 'careDue/' + pid]]);
+    for (const pid of ['p117', 'p118', 'p119']) { await cannot(shut(coord, pid, 'declined')); await cannot(shut(pastor, pid, 'declined')); }   // consent none, person, kin
+    await can(shut(coord, 'p117', 'declined', { consent: 'no', consentOn: today, consentBy: 'p91' }));          // recorded as "no" in the same write
+    await can(shut(pastor, 'p118', 'declined', { consent: 'no', consentOn: today, consentBy: 'p90' }));
+    await can(shut(coord, 'p120', 'other')); await can(shut(pastor, 'p121', 'moved'));                          // any other reason: as before
+    await cannot(coord.doc('care/p122').update({ closedWhy: 'declined' }));                                     // a closed entry is never relabelled "declined"
+    await cannot(coord.doc('care/p123').update({ closedWhy: 'other' }));                                        // nor out of it
+    await cannot(coord.doc('care/p123').update({ consent: 'person' }));                                         // a declined entry keeps its "no"
+  });
+
   await t('pastoral care: no pastor changes the concern contacts, an Administrator who is also a pastor included', async () => {
     await cannot(adminPastor.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { on: Number(ymd), by: 'p114' } }));
     await cannot(adminPastor.doc('settings/church').update({ careConcernOk: { on: Number(ymd), by: 'p114' } }));

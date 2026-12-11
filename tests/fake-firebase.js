@@ -635,7 +635,7 @@
       && log.length <= 30 && /^[A-Za-z0-9 :>_|.-]*$/.test(log.join('|')) && d.forGroup === (sh ? d.gid : '') && d.forList === (sh && (d.level === 1 || d.level === 2))
       && (d.hold || false) === (w.hold || false)
       && (d.open ? !!due && (due.due || '') === (d.due || '')
-        : d.level === 0 && d.visitors.length === 0 && ['recovered', 'moved', 'died', 'declined', 'other'].indexOf(d.closedWhy) >= 0 && !due
+        : d.level === 0 && d.visitors.length === 0 && ['recovered', 'moved', 'died', 'declined', 'other'].indexOf(d.closedWhy) >= 0 && (d.closedWhy !== 'declined' || d.consent === 'no') && !due
           && (w.open === false ? JSON.stringify(d.closedAt) === JSON.stringify(w.closedAt) && (d.closedWhy === 'declined') === (w.closedWhy === 'declined') : isTs(d.closedAt)));
   }
   function pcOkG(pid, g) { var x = docs['careGroups/' + g]; return !!x && x.type !== 'life' && (x.memberIds || []).indexOf(pid) >= 0; }

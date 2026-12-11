@@ -91,6 +91,14 @@ var Visits = (function () {
     var b = String(person.birthDate || '').slice(0, 10), t = String(today || '').slice(0, 10);
     return /^\d{4}-\d{2}-\d{2}$/.test(b) && /^\d{4}-\d{2}-\d{2}$/.test(t) && b > String(Number(t.slice(0, 4)) - 18) + t.slice(4);
   }
+  /** Closing as "declined" deletes the entry, its visits and notes 30 days on (sweep), and needs the consent recorded as "no" (the rules).
+   *  Does closing this person's open entry as declined need the pastor's confirmation first? Only for a current member: a Church Partner
+   *  (an adult, as js/people/core.js counts them) who has not left, died or been marked inactive. A warning, never a refusal: a person's own
+   *  "no" is always honoured (POPIA lets anyone withdraw consent). Screens ask this, never work it out themselves. */
+  function declineWarning(person, entry) {
+    if (!person || (entry && entry.open === false)) return false;
+    return person.category === 'Church Partner' && person.active !== false && person.familyRole !== 'child' && !person.deceasedAt && !person.mergedInto && !person.binnedAt;
+  }
   /** Should the visitor be reminded that a second adult is advised? The entry says so (two), the person is under 18, or this phone does
    *  not know the person at all (a member's phone holds no birth dates: better a reminder too many). */
   function secondAdult(e, person, today) {
@@ -402,7 +410,7 @@ var Visits = (function () {
     add: add, addMonths: addMonths, mondayOf: mondayOf, nextMonday: nextMonday, tsMs: tsMs,
     coord: coord, team: team, named: named, leads: leads, leader: leader, secretary: secretary, concernContact: concernContact, communion: communion,
     share: share, canSeeEntry: canSeeEntry, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
-    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18,
+    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning,
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,

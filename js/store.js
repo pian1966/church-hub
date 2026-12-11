@@ -4158,11 +4158,18 @@ var Store = (function () {
     var carers = Object.assign({}, st.carers || {}, { visits: have.concat(add) });
     return careOps([{ how: 'update', path: 'settings/church', data: { carers: carers } }]).then(function () { return e; }, function () { e.unlisted = add; return e; });
   }
-  /** Close an entry: its care level ends, its visitors and sharing are emptied, its reminders go (the rules check all of it). */
-  function careClose(pid, why) {
+  /** Close an entry: its care level ends, its visitors and sharing are emptied, its reminders go (the rules check all of it).
+   *  "declined" records the consent as "no" in the same write (the rules accept "declined" only then; it is deleted 30 days on). For a current
+   *  member (Visits.declineWarning) it is refused with code 'needs-confirm' until the screen has shown the warning and the pastor confirmed
+   *  ({ confirmed: true }) – a confirmation only: a person's own "no" is never refused. */
+  function careClose(pid, why, opts) {
     var was = get('care', pid); if (!was) return Promise.reject(new Error('not found'));
-    var me = careMe(), data = { open: false, levelEnd: was.level || 0, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: '__now__', closedBy: me,
-      times: (was.times || 0) + 1, log: Visits.logAdd(was.log, Visits.logLine(careToday(), me, 'closed ' + why)), updatedAt: now() };
+    if (why === 'declined' && Visits.declineWarning(get('people', pid), was) && !(opts && opts.confirmed === true)) {
+      var ask = new Error('needs-confirm'); ask.code = 'needs-confirm'; return Promise.reject(ask);
+    }
+    var me = careMe(), today = careToday(), data = { open: false, levelEnd: was.level || 0, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: '__now__', closedBy: me,
+      times: (was.times || 0) + 1, log: Visits.logAdd(was.log, Visits.logLine(today, me, 'closed ' + why)), updatedAt: now() };
+    if (why === 'declined' && was.consent !== 'no') Object.assign(data, { consent: 'no', consentOn: today, consentBy: me });
     return careOps([{ how: 'update', path: 'care/' + pid, data: data }, { how: 'delete', path: 'careDue/' + pid }]).then(function () { audit('Pastoral care: an entry was closed', 'care'); });
   }
   /** Keep for safeguarding (a pastor): nothing about the entry is deleted until a pastor releases it. */

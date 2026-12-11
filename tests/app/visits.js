@@ -104,6 +104,33 @@ module.exports = async function (ctx) {
   check((tal.n || {}).visit === 3 && (tal.n || {}).call === 1 && Object.keys(last).length >= 2, 'the counts only ever go up by one, and keep every household’s last visit');
   await s.close();
 
+  // Closing as declined (Pieter, a pastor): the consent becomes "no" in the same write; for a current member (Anja) only after the pastor
+  // confirms; for someone who has left (David, marked as left here) at once. Their records go 30 days on.
+  d['people/p18'] = Object.assign({}, d['people/p18'], { active: false, category: 'Former member' });
+  s = await session('pieter.vanwyk@example.com', d); await s.go('home');
+  r = await run(s, async () => {
+    await Store.careSave('p09', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'Anja Botha' } }, 'added');
+    await Store.careSave('p18', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'David Smith' } }, 'added');
+    // Wait for this phone's copy to hold both entries (slower on GitHub)
+    for (let i = 0; i < 50 && !(Store.get('care', 'p09') && Store.get('care', 'p18')); i++) await new Promise(x => setTimeout(x, 100));
+    let first = 'closed';
+    try { await Store.careClose('p09', 'declined'); } catch (e) { first = e.code || e.message; }
+    const still = Store.get('care', 'p09').open;
+    await Store.careClose('p09', 'declined', { confirmed: true });
+    await Store.careClose('p18', 'declined');
+    return first + '|' + still;
+  });
+  d = await s.docsNow();
+  if (r !== 'needs-confirm|true') console.log('    (closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
+  check(r === 'needs-confirm|true', 'closing a current member’s care as declined is refused until the pastor confirms (needs-confirm), and nothing changes');
+  check(d['care/p09'].open === false && d['care/p09'].closedWhy === 'declined' && d['care/p09'].consent === 'no' && d['care/p09'].consentBy === 'p03' && !d['careDue/p09'],
+    '… confirmed, it closes and the consent is recorded as "no" in the same write');
+  check(d['care/p18'].open === false && d['care/p18'].closedWhy === 'declined' && d['care/p18'].consent === 'no', 'someone who has left: no confirmation needed');
+  const closings = Object.keys(d).filter(k => /^audit\//.test(k) && /an entry was closed/.test(d[k].action || ''));
+  check(closings.length >= 3 && closings.every(k => !/p09|p18|Anja|David|member|declined/i.test((d[k].action || '') + ' ' + (d[k].target || ''))),
+    '… the audit log says only that an entry was closed: no person, no reason, nothing about members');
+  await s.close();
+
   // The daily clean-up (Tim, the coordinator): everything past its date goes – the entry last – and what is held stays
   const old = { seconds: (Date.now() - 1900 * 864e5) / 1000 }, oldYm = new Date(Date.now() - 1900 * 864e5).toISOString().slice(0, 7);
   const ymAgo = n => { const x = new Date(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() - n); return x.toISOString().slice(0, 7); };

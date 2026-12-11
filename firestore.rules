@@ -2419,7 +2419,7 @@ service cloud.firestore {
           && d.get('log', []).size() <= 30 && d.get('log', []).join('|').matches('[A-Za-z0-9 :>_|.-]*')
           && d.forGroup == (sh ? d.gid : '') && d.forList == (sh && d.level in [1, 2]) && d.get('hold', false) == o.get('hold', false)
           && (d.open ? getAfter(due()).data.get('due', '') == d.get('due', '')
-            : d.level == 0 && d.visitors.size() == 0 && d.get('closedWhy', '') in ['recovered', 'moved', 'died', 'declined', 'other']
+            : d.level == 0 && d.visitors.size() == 0 && d.get('closedWhy', '') in ['recovered', 'moved', 'died', 'declined', 'other'] && (d.closedWhy != 'declined' || d.consent == 'no')
               && !existsAfter(due()) && (o.get('open', true) == false ? d.closedAt == o.closedAt && (d.closedWhy == 'declined') == (o.closedWhy == 'declined') : d.closedAt == request.time));
       }
       function okG(g) { let c = get(careRef(g)).data; return c.get('type', '') != 'life' && pid in c.get('memberIds', []); }
@@ -2501,7 +2501,7 @@ service cloud.firestore {
         ? pcEntry(resource.data.pid).get('hold', false) != true && (may('privacy') || (signedIn() && pcTeam(pcWho()) && past(pcEntry(resource.data.pid))))
         : may('privacy') || (signedIn() && pcTeam(pcWho()) && request.time > resource.data.createdAt + keep());
     }
-    // A note (id = the visit), a Concern (_c), a concern about a minister (_m: tested first; no pastor reaches it)
+    // Note ids: the visit; _c a Concern; _m about a minister (tested first: no pastor)
     match /visitNotes/{id} {
       function mc(w) { return w.ids.hasAny(w.st.get('careConcernIds', [])) && !('pastor' in w.r); }
       function okNote(d) {

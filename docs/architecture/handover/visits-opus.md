@@ -49,6 +49,31 @@ Everything below was built as written, except these, each for the reason given (
 - **Not built here** (later steps): a referral or a need's tick waiting offline (a visit does wait), a helper's own "the day before"
   reminder in Messages (the robot emails it), and Messages showing `pc_` messages. The menu place is agreed (below); the part stays a placeholder until the screens.
 
+**Also different from this page, found by the Architect's read (11 Dec 2026) and settled in the fixes (0.147.1):**
+- **Notes on the phone** (decision D4): every note a person opens is kept in their phone's offline copy until they sign out, as every
+  other private record is. Not on a computer ticked "shared or public" (nothing is kept there). "Notes fetched without a copy" is on the roadmap.
+- **A visit offline** waits only where changes may wait (`Offline.WAIT.visits`; never on a shared or public computer, nor while viewing as
+  someone else); otherwise it is refused with the usual offline message.
+- **The concern contacts**: the list, `careConcernOk` and every notice are now one write (built first as a write followed by the notices).
+  Nobody with the Pastor role changes them, an Administrator included (decision D2).
+- **`careStats`**: every count is checked to be a number (`okS`), and `people` and `kinds` hold at most 4 and 9 boxes.
+- **The read figures** for a pastor, a named visitor and a leader are in the pull request (they were missing).
+- **`pc_help`** may be sent by anyone who may write the need: the team, its writer, the person's named visitors and the caring group's
+  leaders (it was the team or the writer only).
+- **Needs** are deleted by the team only once the person's entry is closed or gone (the team could delete one at any time).
+- **A visit to someone whose entry is closed, or still waiting for consent:** a closed entry counts as none, and the caring group's leader
+  may record a visit before consent with no group; the app tries each Care Group the person is in, then none.
+- **Deleting:** a deletion request never deletes a held entry, its visits or a held note; nobody can bring a closed entry's date forward
+  (relabel it "declined", or keep an earlier date when closing again). The daily clean-up asks for what may be past its date and deletes
+  an entry with its visits, notes, flags, needs and referrals (the entry last), returns after 12 months, and the monthly summary and
+  round after `visitsKeep` months.
+- **The audit log** names no person, no note and no care level (decision D6); opening a concern about a minister is not logged.
+- **Flags** carry `open` (true when made, false when dealt with); every list of flags asks for `open == true`, and referrals for
+  `state in ['new', 'contacted']`.
+- **Any pastor** may change `carers` (the visitors' list), so naming a visitor on an entry puts them on it.
+- **A writer's own notes** are asked for as two lists, `about == ''` and `about == 'minister'` (with `createdBy` and `pid`): the real rules
+  refuse one list that doesn't say which kind of note it is (found on GitHub's emulator, 11 Dec 2026).
+
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the
   file's size before and after. Add to `tests/access.test.js` (beside the count of top-level functions): the file is at most **243,000
@@ -201,8 +226,9 @@ false) == true`. On the robot's `get` line and its `update` line, choose by the 
 The roster tests in `tests/rules-rostering.mjs` must pass unchanged.
 
 ## 3. Store (`js/store.js`)
-- `COLLECTIONS` and `plan()`: who loads what (plan 7.3). Notes are **never** in the offline data copy, except the writer's own unsent
-  note; nothing of this module is kept on a shared or public computer.
+- `COLLECTIONS` and `plan()`: who loads what (plan 7.3). Nothing of this module is kept on a shared or public computer. **Corrected
+  11 Dec 2026 (decision D4):** a note opened on a phone stays in that phone's offline copy until sign-out, as every other private record
+  does; this page first said notes are never in it.
 - `Store.visitSave(visit, note, concern)`: write 1; then write 2 (`Store.careTouch`) and write 3 (`Store.careCount`), each safe to repeat.
   Offline: add the visit, its note, a need's tick and the entry touch to `Offline.WAIT`; a referral may wait too.
 - `Store.careLeadsSync()`: the leaders of every Care Group into `settings/careLeads`, in the same write as any change to a Care

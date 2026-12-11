@@ -118,3 +118,31 @@ the load warning shows at a sixth person; closing asks for a reason; every scree
 8. **Count again** – for the coordinator, on the month's graph: reads that month's visits once and puts the counts right.
 
 The words, help, What's new, setup tool, brochures, version, changelog and browser tests go in this pull request too.
+
+---
+
+## From the data layer's fixes (11 Dec 2026, 0.147.1; `claude/visits-data-final-read-fable.md`)
+Read these before part 1; each is something a screen must say or do.
+- **Who may read a note** (decision D1): where a pastor chooses a note's privacy, the **Team** line says that Team includes the person's
+  named visitors (and so a Care Group leader who is also their named visitor, or the coordinator).
+- **The second adult** (finding 9): Record a visit shows the reminder from `Visits.secondAdult(entry, person, today)` only – it is true
+  when the entry says so, when the person is under 18, and when this phone doesn't know the person (a member's phone has no birth dates).
+  Never work it out again in the screen. The entry's switch is always on for an under-18 (`Store.careSave` and a pastor's app set it).
+- **Naming a visitor** (finding 12): `Store.careSave` puts a newly named visitor on the visitors' list itself. If it could not, the entry
+  it resolves has `unlisted` (their ids): say so plainly ("… isn't on the visitors' list yet – ask the coordinator or a pastor").
+- **The concern contacts** (decision D2): an Administrator who also has the Pastor role cannot change them or press "This list is right"
+  (`Access.POSITIONS.careConcern.not` is `['pastor']`; the rules refuse it). Don't offer the buttons to them; say that a church whose only
+  Administrator is a minister needs a second Administrator for this list.
+- **Offline** (finding 7): on a computer ticked "shared or public", `Store.visitSave` refuses offline (it rejects with `offline` and the
+  usual notice shows); on one's own phone the visit waits. Say nothing more.
+- **Messages from a deletion request** (finding 4): `Store.purge` may show "Kept for safeguarding: a pastor must release it first." (a
+  pastor who can see the entry) or "Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it." (anyone
+  else – it says nothing about whether this person was on the list). They are shown as Store's other messages are, in English; give them
+  words in the five languages when the screens are built, if Store's messages are translated by then.
+- **Lists** (finding 13): flags come only while open, referrals only while new or contacted. A flag is dealt with by `Store.flagDone`
+  (it closes it); a referral by `Store.referHandle`.
+- **Left for the screens by the Architect's read:** a visit by someone not named on the entry (a Council member, a communion assistant) does
+  not move the entry's next-due date – show it, and let the coordinator decide; `Store.careOpen` does not load a Council member's or staff
+  member's own visits to someone (they see them in their own list); **the reason a visit was voided is seen by everyone who sees the visit**,
+  so say so beside the box.
+

@@ -764,7 +764,10 @@ card, sharing with other churches starts only once Church & Trellis's office exi
     robot doesn't remind them while away – kept as `yyyy-mm-dd~yyyy-mm-dd`, and the database rules refuse anything else. No address and no number is kept here.
   - *The robot's copy of one address* (`remindTo/{person}`): the email on People (unless they switched email off), or – only with no email and their agreement –
     the mobile on People; the name they go by and their language (a language code, letters only). The database rules accept only exactly what People says,
-    so nobody can point a reminder at another address. Deleted when no email or SMS can go to them.
+    so nobody can point a reminder at another address. Deleted when no email or SMS can go to them – and at once when they are marked as left or their death
+    is recorded, after which the rules refuse to keep or open one for them (so no roster or pastoral care email or SMS reaches them or their family).
+    "Left or died" means marked as left or dead (People `active` false), or the category changed to Deceased or Former member by any route (the Category box,
+    Change selected…, the Elvanto import), or a date of death filled in (`Remind.gone`; the rules check the first two, and a date of death sets the category).
   - *Which reminders went* (`turnReminders/{turn}`): which kind (first, last, "you haven't answered", "can you take their place?") went to whom (record numbers)
     by email or by SMS, and any that failed. No address, number, wording or reason: the rules accept only short entries of letters, digits, `:`, `_` and `-`,
     and never the same reminder both ways.

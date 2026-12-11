@@ -372,6 +372,26 @@ console.log('Drafts and team leaders');
   ok(!R.canLeaderEdit(sound, late, months[2], { state: 'published', status: 'pending' }) && !R.canLeaderEdit(sound, {}, months[0], Object.assign({}, dr, { status: 'accepted' })), '…nor one with no team noted, or a draft someone has answered for');
   const size = R.prepareSize([{ id: 'a' }, { id: 'b', state: 'published' }, { id: 'c', state: 'draft' }, { id: 'd' }]);
   ok(size.todo === 2 && size.writes === 2 && size.reads === 8 && size.fits && R.prepareSize([]).todo === 0, 'preparing: counts the turns with no state (one write each) and every turn read twice');
+  // Older turns on services still to come also get their month and team (the reminder robot asks for published turns by month)
+  const more = { today: '2027-03-10', services: [{ id: 'past', date: '2027-03-07' }, { id: 'soon', date: '2027-03-14' }, { id: 'apr', date: '2027-04-04' }], positions: [{ id: 'snd', teamId: 'sound' }, { id: 'loose' }] };
+  const prepOld = [{ id: 'a1', serviceId: 'past', positionId: 'snd', state: 'published' },                                  // past: left as it is
+    { id: 'a2', serviceId: 'soon', positionId: 'snd', state: 'published' },                                             // coming, no month or team
+    { id: 'a3', serviceId: 'apr', positionId: 'snd' },                                                                  // coming, nothing at all
+    { id: 'a4', serviceId: 'soon', positionId: 'snd', state: 'published', periodId: '2027-03', teamId: 'sound' },      // already right
+    { id: 'a5', serviceId: 'past', positionId: 'snd' },                                                                 // past, no state: only the state
+    { id: 'a6', serviceId: 'soon', positionId: 'loose', state: 'draft', periodId: '2027-03' }];                       // a role with no team: nothing to add
+  const sz = R.prepareSize(prepOld, more);
+  ok(sz.todo === 3 && sz.writes === 3 && sz.reads === 12 && R.prepareSize(prepOld).todo === 2, 'preparing also counts coming turns without their month or team (and without services, only those with no state)');
+  ok(JSON.stringify(R.prepareFields(prepOld[1], more.services[1], more.positions[0], more.today)) === '{"periodId":"2027-03","teamId":"sound"}' &&
+    JSON.stringify(R.prepareFields(prepOld[2], more.services[2], more.positions[0], more.today)) === '{"state":"published","periodId":"2027-04","teamId":"sound"}',
+    '…the month of the service’s date and the role’s team, and published only when it has no state');
+  ok(JSON.stringify(R.prepareFields(prepOld[4], more.services[0], more.positions[0], more.today)) === '{"state":"published"}' && JSON.stringify(R.prepareFields(prepOld[0], more.services[0], more.positions[0], more.today)) === '{}',
+    '…a past service: only a missing state');
+  ok(JSON.stringify(R.prepareFields(prepOld[3], more.services[1], more.positions[0], more.today)) === '{}' && JSON.stringify(R.prepareFields(prepOld[5], more.services[1], more.positions[1], more.today)) === '{}' &&
+    JSON.stringify(R.prepareFields(Object.assign({}, prepOld[1], { periodId: '2027-02' }), more.services[1], more.positions[0], more.today)) === '{"teamId":"sound"}',
+    '…never changes what a turn already has (running it again changes nothing), and a draft stays a draft');
+  const big = Array(500).fill(0).map((x, i) => ({ id: 'b' + i, serviceId: 'soon', positionId: 'snd' }));
+  ok(R.prepareSize(big, more).writes === 500 && R.prepareSize(big, more).reads === 1000 && R.prepareSize(big, more).fits, '500 older coming positions: 500 writes and 1,000 reads – well inside a day of the free plan');
   ok(!R.prepareSize(Array(20001).fill({})).fits && R.prepareSize(Array(20000).fill({})).fits && !R.prepareSize(Array(25001).fill({ state: 'published' })).fits, '…and says when that is more than a day of the free plan');
   const twice = [{ id: 'old', personId: 'ann', positionId: 'cup', frequency: 'weekly' }, { id: 'ann_cup', personId: 'ann', positionId: 'cup', frequency: 'monthly', trainee: true }, { id: 'x', personId: 'ann', positionId: 'desk' }];
   ok(R.oneEach(twice).length === 2 && R.oneEach(twice)[0].trainee === true && R.oneEach(twice)[0].frequency === 'weekly' && !R.oneEach(twice)[1].trainee && twice[0].trainee === undefined, 'two skills for one role (from before): listed once, a trainee if either says so');

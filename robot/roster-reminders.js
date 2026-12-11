@@ -14,9 +14,15 @@
  *      (Remind.pickWay: email; SMS only for someone with no email address who agreed, while the church has SMS on and is under its limit);
  *   6. claims before sending: notes the reminder on each turn (turnReminders/{turn}, v one more than before), and with SMS raises this
  *      month's count in the same write – one write per person, so the rules can count every SMS. A refusal means another run claimed it
- *      or the limit is reached: nothing is sent;
- *   7. sends (Gmail with an app password; BulkSMS with an API token, several SMS in one request), and notes a failure on the turn;
+ *      or the limit is reached: nothing is sent. Before the first claim by email it checks the Gmail sign-in (nodemailer verify), and
+ *      before the first claim by SMS the BulkSMS token (GET /profile, which sends nothing); a check that fails claims nothing that way;
+ *   7. sends each email straight after its own claim (Gmail with an app password), and the SMS together in one BulkSMS request at the
+ *      end (with an API token), and notes a failure on the turn. Any other database trouble while opening a copy or claiming (the day's
+ *      allowance used up, a server error, a dropped connection) stops the claiming: what was claimed is still sent, the counts are
+ *      written, and the run ends as failed so GitHub tells the owner; the rest goes at the next run;
  *   8. deletes the notes of services more than 30 days ago, and writes counts only to robotStatus/reminders.
+ * A run started by hand (workflow_dispatch: the trial run of docs/ROSTER-REMINDERS.md step 6) checks the Gmail sign-in and the BulkSMS
+ * token whenever their secrets are there, even while reminders are off or in quiet hours, and says in the log whether each works.
  * The database rules ("Roster reminders" in firestore.rules) allow exactly this and no more: the robot never reads People, blockouts or
  * anyone's reasons, and opens one address at a time.
  *
@@ -28,7 +34,8 @@
  *      name on BulkSMS), MAIL_FROM_NAME (default: the church's name), SITE_URL. Without the Gmail secrets nothing goes by email, without the
  *      BulkSMS ones nothing goes by SMS: the log counts what waited, and nothing breaks.
  *      For tests: AUTH_URL, FS_URL, SMS_URL (stand-in servers), FIREBASE_CONFIG_FILE, FAKE_MAIL=<file>, FAKE_SMS=<file> (write what would be
- *      sent to that file instead of sending), NOW (milliseconds).
+ *      sent to that file instead of sending; with FAKE_MAIL, FAKE_MAIL_SIGNIN=fail stands for a Gmail sign-in that fails), NOW
+ *      (milliseconds). GITHUB_EVENT_NAME (set by GitHub): workflow_dispatch is a run started by hand.
  */
 'use strict';
 const fs = require('fs');
@@ -179,6 +186,33 @@ async function sendMail(to, subject, text, fromName) {
   }
   await transport.sendMail({ from: { name: fromName, address: process.env.GMAIL_USER }, to, subject, text });
 }
+/** What a failed verify() means. Nodemailer's error reference (nodemailer.com/errors) marks "the server rejected the provided
+ *  credentials or authentication method" with err.code 'EAUTH'; every other code (ECONNECTION, ETIMEDOUT, EDNS, ESOCKET, ETLS…) is
+ *  the connection: Gmail didn't answer. */
+function mailCheck(e) { return e && e.code === 'EAUTH' ? 'refused' : 'down'; }
+/** Does Gmail accept the robot's sign-in (GMAIL_USER, GMAIL_APP_PASSWORD)? Sends nothing. 'ok', 'refused' (Gmail said the sign-in is
+ *  wrong) or 'down' (anything else: a time-out, a network fault) – never the error's words. */
+async function mailSignIn() {
+  if (process.env.FAKE_MAIL) return process.env.FAKE_MAIL_SIGNIN === 'fail' ? 'refused' : process.env.FAKE_MAIL_SIGNIN === 'down' ? 'down' : 'ok';
+  try {
+    if (!transport) {
+      const nodemailer = require('nodemailer');
+      transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+    }
+    await transport.verify(); return 'ok';
+  } catch (e) { return mailCheck(e); }
+}
+/** Does BulkSMS accept the API token? GET /profile (BulkSMS JSON REST API v1, "Get profile": the account's details, sends nothing).
+ *  'ok', 'refused' (401 or 403: the token is wrong or deleted) or 'down' (BulkSMS didn't answer). Nothing from the answer is kept. */
+async function smsSignIn() {
+  if (process.env.FAKE_SMS) return 'ok';
+  try {
+    const auth = Buffer.from(process.env.BULKSMS_TOKEN_ID + ':' + process.env.BULKSMS_TOKEN_SECRET).toString('base64');
+    const res = await fetch(SMS_URL + '/profile', { method: 'GET', headers: { Authorization: 'Basic ' + auth } });
+    await res.text().catch(() => '');
+    return res.ok ? 'ok' : res.status === 401 || res.status === 403 ? 'refused' : 'down';
+  } catch (e) { return 'down'; }
+}
 /** A mobile number in international form (+27…), or '' when it can't be one. code: the country's calling code (South Africa 27). */
 function intl(mobile, code) {
   let n = String(mobile || '').replace(/[\s().-]/g, '');
@@ -250,8 +284,21 @@ function noteWith(note, turn, svc, way, items) {
   return out;
 }
 
+/** Database trouble that is not a plain refusal (the day's allowance used up, a server error, a dropped connection): stop claiming. */
+function stopOn(e, c) {
+  c.stopped = e && e.status ? e.status : 1;
+  c.stoppedQuota = !!(e && (e.status === 429 || e.code === 'RESOURCE_EXHAUSTED'));
+}
+/** Can this way be used? Its secrets are there, and the first time it is needed in a run its sign-in is checked (ctx.check). */
+async function wayReady(ctx, way) {
+  const k = way === 'mail' ? 'mail' : 'sms';
+  if (!(way === 'mail' ? ctx.mailOk : ctx.smsOk)) return false;
+  if (ctx.check[k] === undefined) ctx.check[k] = way === 'mail' ? await mailSignIn() : await smsSignIn();
+  return ctx.check[k] === 'ok';
+}
+
 async function remind(ctx, c) {
-  const { now, cfg, st, svcById, turnById, posById, teamById, prefs, notes, smsMonth, mailOk, smsOk } = ctx;
+  const { cfg, st, svcById, turnById, posById, teamById, prefs, notes, smsMonth } = ctx;
   const church = String(st.churchName || ''), fromName = process.env.MAIL_FROM_NAME || church || 'Church & Trellis';
   // Who gets what: one entry per person, one item per turn (the latest reminder due, or "can you take their place?")
   const people = {};
@@ -260,18 +307,19 @@ async function remind(ctx, c) {
     if (p.items.some(x => x.turnId === w.turnId)) return;
     p.items.push(w);
   });
-  const mails = [], smses = [];
+  const smses = [], failed = [];
   for (const p of Object.values(people)) {
     p.items = p.items.filter(it => turnById[it.turnId] && svcById[turnById[it.turnId].serviceId]);
     if (!p.items.length) continue;
     p.items.sort((a, b) => (svcById[turnById[a.turnId].serviceId].date + (svcById[turnById[a.turnId].serviceId].time || '')).localeCompare(svcById[turnById[b.turnId].serviceId].date + (svcById[turnById[b.turnId].serviceId].time || '')));
-    const copy = await openCopy(p.pid, p.items.filter(it => it.kind !== 'ask').concat(p.items.filter(it => it.kind === 'ask')).map(it => it.turnId), c);
+    let copy;
+    try { copy = await openCopy(p.pid, p.items.filter(it => it.kind !== 'ask').concat(p.items.filter(it => it.kind === 'ask')).map(it => it.turnId), c); }
+    catch (e) { stopOn(e, c); break; }   // not a plain refusal: claim no more, but send what was claimed
     if (!copy) continue;
     const left = Remind.smsLeft(cfg, ctx.smsUsed);
     const way = Remind.pickWay(copy, prefs[p.pid], cfg, left);
     if (!way) { if (!copy.email && copy.mobile && left <= 0) c.smsLimit++; else c.noWay++; continue; }
-    if (way === 'mail' && !mailOk) { c.mailWaiting++; continue; }
-    if (way === 'sms' && !smsOk) { c.smsWaiting++; continue; }
+    if (!(await wayReady(ctx, way))) { if (way === 'mail') c.mailWaiting++; else c.smsWaiting++; continue; }   // not set up, or its sign-in failed: not claimed
     const to = way === 'mail' ? copy.email : intl(copy.mobile, ctx.smsCode);
     if (!to) { c.badNumber++; continue; }
     // Claim before sending: every turn's note in one write, and with SMS the month's count up by one (one SMS, one person, one write)
@@ -283,24 +331,34 @@ async function remind(ctx, c) {
       claimed.push({ it, n });
     });
     if (way === 'sms') writes.push(setFields('smsUse/' + smsMonth, { sent: ctx.smsUsed + 1 }));
-    let times;
+    let times, lost = false;
     try { times = await commit(writes); }
-    catch (e) { if (!refused(e)) throw e; c.claimRefused++; continue; }   // another run claimed it, or the limit was reached
+    catch (e) {
+      if (refused(e)) { c.claimRefused++; continue; }   // refused: another run claimed it, or the limit was reached
+      stopOn(e, c);   // not a plain refusal: claim no more. But the write may have been made and only its answer lost – read it back once
+      const first = claimed[0], item = Remind.noteItem(first.it.kind, p.pid);
+      let back;
+      try { back = await getDoc('turnReminders/' + first.it.turnId); }
+      catch (e2) { c.maybeClaimed++; break; }   // nobody can know: counted, not sent
+      // Runs never overlap (the workflow's concurrency group), so this run's v with this item is this run's claim
+      if (!back || back.v !== first.n.v || (back[way] || []).indexOf(item) < 0) break;   // it didn't land: nothing claimed, the next run sends it
+      times = [back._updateTime || ''];
+      lost = true;
+    }
     claimed.forEach((x, i) => { x.n._updateTime = times[i] || ''; notes[x.it.turnId] = x.n; });
     if (way === 'sms') ctx.smsUsed++;
     const items = p.items.map(it => {
       const turn = turnById[it.turnId], pos = posById[turn.positionId] || {}, team = teamById[turn.teamId || pos.teamId] || {};
       return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '' };
     });
-    const msg = texts(items, copy, church, copy.lang);
-    (way === 'mail' ? mails : smses).push({ p, to, msg, claimed, way });
-  }
-  // Send: email one by one, SMS together in one request
-  const failed = [];
-  for (const m of mails) {
+    const msg = texts(items, copy, church, copy.lang), m = { p, to, msg, claimed, way };
+    if (way === 'sms') { smses.push(m); if (lost) break; continue; }
+    // Email: sent straight after its own claim, so a run that stops later never leaves it claimed and unsent
     try { await sendMail(m.to, m.msg.subject, m.msg.text, fromName); c.sentMail++; }
     catch (e) { failed.push(m); }
+    if (lost) break;   // the claim landed though its answer was lost: sent, and the run still stops there
   }
+  // SMS: those already claimed, together in one request
   if (smses.length) {
     let went = [];
     try { went = await sendSms(smses.map(m => ({ to: m.to, body: m.msg.sms }))); } catch (e) { went = smses.map(() => false); c.smsError = e.status || 1; }
@@ -313,7 +371,7 @@ async function remind(ctx, c) {
       const turn = turnById[x.it.turnId], svc = svcById[turn.serviceId], n = noteWith(notes[x.it.turnId], turn, svc, 'fail', [Remind.noteItem(x.it.kind, m.p.pid) + ':' + m.way]);
       return setFields('turnReminders/' + x.it.turnId, n, notes[x.it.turnId]._updateTime || undefined);
     });
-    try { await commit(writes); } catch (e) { if (!refused(e)) throw e; c.failNoteRefused++; }
+    try { await commit(writes); } catch (e) { c.failNoteRefused++; if (!refused(e) && !c.stopped) stopOn(e, c); }   // never lose the other notes or the counts over it
   }
 }
 
@@ -323,7 +381,7 @@ async function tidy(notes, now, c) {
   for (const n of Object.values(notes)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') || n.date >= cut) continue;
     try { await commit([{ delete: docName('turnReminders/' + n.id) }]); c.tidied++; }
-    catch (e) { if (!refused(e)) throw e; }
+    catch (e) { if (!refused(e)) { stopOn(e, c); return; } }   // database trouble: the counts are still written, the rest waits
   }
 }
 
@@ -333,7 +391,8 @@ async function main() {
   const mailOk = !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD));
   const smsOk = !!(process.env.FAKE_SMS || (process.env.BULKSMS_TOKEN_ID && process.env.BULKSMS_TOKEN_SECRET));
   const c = { chainsMoved: 0, chainRefused: 0, chainSkipped: 0, notes: 0, noteSkipped: 0, noteRefused: 0, noteGetRefused: 0, people: 0, sentMail: 0, sentSms: 0, failed: 0,
-    failNoteRefused: 0, noCopy: 0, staleCopy: 0, noWay: 0, smsLimit: 0, badNumber: 0, mailWaiting: 0, smsWaiting: 0, claimRefused: 0, tidied: 0, smsError: 0 };
+    failNoteRefused: 0, maybeClaimed: 0, noCopy: 0, staleCopy: 0, noWay: 0, smsLimit: 0, badNumber: 0, mailWaiting: 0, smsWaiting: 0, claimRefused: 0, tidied: 0, smsError: 0,
+    stopped: 0, stoppedQuota: false };
   await signIn();
   // 1. The church's settings and this month's SMS count
   const st = (await getDoc('settings/church')) || {};
@@ -341,7 +400,11 @@ async function main() {
   const cfg = Remind.settings(rc), smsMonth = Remind.smsMonth(now);
   const use = await getDoc('smsUse/' + smsMonth).catch(e => { if (e.status === 403) return null; throw e; });
   const today = Remind.local(now).date, thisMonth = today.slice(0, 7);
-  const ctx = { now, cfg, st, smsMonth, smsUsed: use && typeof use.sent === 'number' ? use.sent : 0, mailOk, smsOk, smsCode: String(process.env.SMS_COUNTRY_CODE || '27').replace(/\D/g, '') || '27' };
+  const ctx = { now, cfg, st, smsMonth, smsUsed: use && typeof use.sent === 'number' ? use.sent : 0, mailOk, smsOk, check: {},
+    smsCode: String(process.env.SMS_COUNTRY_CODE || '27').replace(/\D/g, '') || '27' };
+  // A run started by hand (the trial run): check the Gmail sign-in and the BulkSMS token now, whatever else happens, when they are set up
+  const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  if (byHand) { await wayReady(ctx, 'mail'); await wayReady(ctx, 'sms'); }
   // 2. Chains whose time ran out (whether reminders are on or not)
   const services = await query('services', [fieldFilter('date', 'GREATER_THAN_OR_EQUAL', { stringValue: today })]);
   ctx.svcById = {}; services.forEach(s => { ctx.svcById[s.id] = s; });
@@ -358,9 +421,20 @@ async function main() {
     log('Chains: ' + c.chainsMoved + ' moved on, ' + c.notes + ' notes in Messages' + (c.chainRefused ? ', ' + c.chainRefused + ' already moved by someone else' : '') +
       (c.noteSkipped ? ', ' + c.noteSkipped + ' notes there already or with nobody to tell' : '') + (c.noteRefused ? ', ' + c.noteRefused + ' notes refused' : '') +
       (c.noteGetRefused ? ', ' + c.noteGetRefused + ' message ids taken by an older message' : '') + (c.chainSkipped ? ', ' + c.chainSkipped + ' for services already past' : '') + '.');
-    const extra = [];
-    if (c.mailWaiting) extra.push(c.mailWaiting + ' waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)');
-    if (c.smsWaiting) extra.push(c.smsWaiting + ' waiting for SMS to be set up (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET)');
+    // The sign-in checks, in plain words that name the secrets to look at (never what Gmail or BulkSMS said)
+    if (ctx.check.mail === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER (the church’s Gmail address) and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
+    else if (ctx.check.mail === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent this run. It is tried again at the next run.');
+    else if (ctx.check.mail === 'ok' && byHand) log('Gmail sign-in: it works.');
+    if (ctx.check.sms === 'refused') log('BulkSMS refused the API token, so no SMS was sent. Check the secrets BULKSMS_TOKEN_ID and BULKSMS_TOKEN_SECRET (an API token, not the BulkSMS password).');
+    else if (ctx.check.sms === 'down') log('BulkSMS didn’t answer the check of the API token, so no SMS was sent. It is tried again at the next run.');
+    else if (ctx.check.sms === 'ok' && byHand) log('BulkSMS token: it works.');
+    if (c.stopped) log('The run stopped early: ' + (c.stoppedQuota ? 'the database’s daily allowance is used up' : 'the database didn’t answer') + ' (HTTP ' + c.stopped + '). ' +
+      'What it had already claimed was sent (or noted as failed); the rest goes at the next run.');
+    const extra = [], mailWhy = ctx.check.mail === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)'
+      : ctx.check.mail === 'down' ? 'waiting for Gmail to answer' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)';
+    const smsWhy = ctx.check.sms === 'refused' || ctx.check.sms === 'down' ? 'waiting for the BulkSMS token to work (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET)' : 'waiting for SMS to be set up (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET)';
+    if (c.mailWaiting) extra.push(c.mailWaiting + ' ' + mailWhy);
+    if (c.smsWaiting) extra.push(c.smsWaiting + ' ' + smsWhy);
     if (!mailOk && !c.mailWaiting) extra.push('email isn’t set up (GMAIL_USER, GMAIL_APP_PASSWORD): skipped');
     if (!smsOk && !c.smsWaiting) extra.push('SMS isn’t set up (BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET): skipped');
     if (c.smsLimit) extra.push(c.smsLimit + ' not sent: this month’s SMS limit is reached');
@@ -369,11 +443,14 @@ async function main() {
     if (c.badNumber) extra.push(c.badNumber + ' with a mobile number that can’t be used');
     if (c.smsError) extra.push('BulkSMS refused the request (HTTP ' + c.smsError + ')');
     if (c.failNoteRefused) extra.push(c.failNoteRefused + ' failures that couldn’t be noted');
+    if (c.maybeClaimed) extra.push(c.maybeClaimed + (c.maybeClaimed === 1 ? ' reminder' : ' reminders') + ' may have been claimed but not sent');
     if (c.tidied) extra.push(c.tidied + ' old notes deleted');
     if (ctx.indexMissing) extra.push('the index for published turns isn’t made yet, so every published turn was read (docs/ROSTER-REMINDERS.md, step 5)');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
     log('Database reads this run: about ' + READS + '.');
-    if (c.failed && !c.sentMail && !c.sentSms) process.exitCode = 1;
+    // A failing run tells the owner (GitHub emails them): nothing went although some failed, the run stopped early, or a sign-in failed.
+    // Gmail not answering fails only a run started by hand (the trial hasn't proved the password); on the timetable it waits for the next run
+    if ((c.failed && !c.sentMail && !c.sentSms) || c.stopped || ctx.check.mail === 'refused' || ctx.check.sms === 'refused' || (byHand && ctx.check.mail === 'down')) process.exitCode = 1;
   };
   // 3. Nothing more while reminders are off, or in quiet hours
   if (!cfg.remindOn) return finish('reminders are off');
@@ -406,12 +483,12 @@ async function main() {
   c.people = new Set(ctx.work.map(w => w.personId)).size;
   // 5–7. Open each person's copy, claim, send
   await remind(ctx, c);
-  // 8. Old notes, then the counts
-  await tidy(ctx.notes, now, c);
-  return finish('reminders are on');
+  // 8. Old notes (not after database trouble: they wait for the next run), then the counts
+  if (!c.stopped) await tidy(ctx.notes, now, c);
+  return finish(c.stopped ? 'stopped early' : 'reminders are on');
 }
 
 /** Nothing from an error that could name a person, a number or an address. */
 const safe = (e) => String((e && e.message) || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/\+?\d[\d\s-]{6,}\d/g, '<number>').slice(0, 200);
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { texts, plain, intl, clock, shortDay, words, safe };
+module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck };

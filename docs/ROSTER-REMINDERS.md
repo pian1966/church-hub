@@ -72,7 +72,7 @@ The robot uses an **API token**, never your BulkSMS password. You can delete the
 `ROBOT_EMAIL` and `ROBOT_PASSWORD` should already be there from the robot's sign-in.
 
 ## Step 4 – Check the security rules are up to date
-The rules the robot needs came in version 0.145.5. If GitHub publishes the rules for you (`docs/RULES-AUTOPUBLISH.md`), this
+The robot needs the latest rules. If GitHub publishes the rules for you (`docs/RULES-AUTOPUBLISH.md`), this
 has happened already. Otherwise copy the rules again as in `docs/FIREBASE-SETUP.md` step 7:
 - the rules file: **https://raw.githubusercontent.com/pian1966/church-hub/main/firestore.rules**
 - paste them here and click **Publish**: **https://console.firebase.google.com/project/church-hub-7ec02/firestore/databases/-default-/security/rules**
@@ -93,9 +93,40 @@ still works and its log says "the index for published turns isn't made yet".
    reminders that are due**. You'll see lines like:
    `Roster reminders (reminders are off): 0 by email, 0 by SMS, 0 failed; ...` and `Chains: 0 moved on, ...`.
    "Reminders are off" is right until the roster team switches them on. The log never shows names, numbers or addresses (this page is public).
-3. If it says email or SMS **isn't set up**, check the secret names in Step 3 – they must be spelt exactly as above.
-4. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building).
-5. Once reminders are switched on, the next reminders that are due show as counts in the same place (and on Administrators' Church health, once that line is built).
+3. A run you start by hand also **tests the Gmail password and the BulkSMS token**, even while reminders are off. Nothing is sent.
+   - All is well when it says **Gmail sign-in: it works.** and **BulkSMS token: it works.**
+   - **Gmail refused the robot's sign-in** (the run shows a **red cross**): the app password is wrong or was removed. Make a new one
+     (Step 1), and in Step 3 click the pencil beside `GMAIL_APP_PASSWORD` and paste it. Check that `GMAIL_USER` is the same Gmail
+     account the app password was made in. Then run it again.
+   - **BulkSMS refused the API token** (a **red cross** too): the token is wrong or was deleted. Make a new one (Step 2) and paste
+     both parts again in Step 3 (`BULKSMS_TOKEN_ID` and `BULKSMS_TOKEN_SECRET`). Then run it again.
+   - **Gmail didn't answer**: wait a few minutes and run it again.
+   - **BulkSMS didn't answer**: BulkSMS was busy. Wait a few minutes and run it again.
+   - Once reminders are on, a wrong password or token works the same way: nothing goes that way, nothing is lost (those reminders
+     wait and go once it is put right), and the run shows a red cross so GitHub emails you.
+4. If it says email or SMS **isn't set up**, check the secret names in Step 3 – they must be spelt exactly as above.
+5. If it says the **index isn't made yet**, check Step 5 (or wait a few minutes for it to finish building).
+6. Once reminders are switched on, the next reminders that are due show as counts in the same place, and on Administrators' **Church health**.
+
+## Step 7 – Prepare the rosters once more (an Administrator)
+Scheduled positions made before about 8 December 2026 need their month written on them, or the robot won't find them once the index
+(Step 5) is made. Doing this once more puts it right. It only fills in what is missing, nobody is told anything, and it is safe to do again.
+1. Open Church & Trellis as an Administrator and go to **Rosters**.
+2. Click **☰** (top right, beside **Print**) → **Roster settings…**.
+3. Under **Prepare existing rosters**, click **Prepare existing rosters**, then **Run it again**.
+4. It says how many scheduled positions it prepared. If it says 0, everything was already up to date.
+
+## Step 8 – Switch reminders on
+1. In Church & Trellis go to **Settings → Reminders** and click **Switch reminders on**. (Do it early in a week, not on a Sunday.)
+2. Do this signed in as an Administrator or a Roster coordinator, and not on a computer where you ticked **shared or public computer**.
+   **Keep Church & Trellis open for a few minutes:** your app makes the robot's copies of people's email addresses straight away.
+3. **What happens next:** at the robot's next run (17 minutes past the hour, between 07:00 and 20:00), every reminder already due
+   for the coming days goes at once. On a Monday, for example, everyone who hasn't answered for the coming Sunday gets
+   "you haven't answered yet".
+4. **The same day, look at two things:** the robot's log (Step 6 shows where: it counts what went by email and SMS, and what failed),
+   and **Church health** on an Administrator's Home page.
+5. **SMS is separate.** Switching reminders on sends no SMS. Later, an Administrator switches SMS on in **Settings → Reminders** and sets
+   the monthly limit; then people with no email address agree to SMS on their Me page, or through the church office.
 
 ## Good to know
 - **Each reminder goes once.** The robot notes each reminder on the scheduled position **before** sending it, so a second run can't send it again.

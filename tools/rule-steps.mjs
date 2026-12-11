@@ -102,6 +102,11 @@ const PATHS = [
   { id: 'F', what: 'the robot opens one address for a care reminder', anchor: "      allow get: if robot() && resource.data.get('forTurn', '') != ''",
     seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { email: 'di@example.com' }), 'remindPrefs/q4': { email: true },
       'remindTo/q4': { email: 'di@example.com', mobile: '', name: 'Di', lang: 'en', forTurn: 'care_x1', forAt: at() } }),
+    run: db => db('robot@example.com').doc('remindTo/q4').get() },
+  { id: 'K', what: 'the robot opens one address for a roster reminder (a turn of theirs coming up)', anchor: "      allow get: if robot() && resource.data.get('forTurn', '') != ''",
+    seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { email: 'di@example.com' }), 'remindPrefs/q4': { email: true },
+      'services/k1': { date: today, time: '23:59', name: 'Evening' }, 'assignments/k1': { serviceId: 'k1', positionId: 'kp', personId: 'q4', status: 'accepted', state: 'published', periodId: ym, teamId: 'kt' },
+      'remindTo/q4': { email: 'di@example.com', mobile: '', name: 'Di', lang: 'en', forTurn: 'k1', forAt: at() } }),
     run: db => db('robot@example.com').doc('remindTo/q4').get() }
 ];
 

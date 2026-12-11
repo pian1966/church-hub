@@ -78,6 +78,11 @@ export default async function (x) {
     await cannot(admin.doc('rosterConfig/main').set({ draftsOn: false }, { merge: true })); await cannot(admin.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
     await cannot(admin.doc('rosterConfig/main').delete()); await cannot(admin.doc('rosterConfig/leaders').delete());
     await cannot(admin.doc('rosterConfig/main').set({ other: 1 }, { merge: true }));
+    // Prepared again with drafts on (0.148.2): an older turn gets its month and team, as the app writes it (patchTurns: the fields, and _at)
+    await seed({ 'assignments/prep52': { serviceId: 'rfeb', positionId: 'rdesk', personId: 'p51', status: 'accepted', state: 'published' } });   // prepared before, no month or team
+    await cannot(vol.doc('assignments/prep52').update({ periodId: '2027-02' })); await cannot(lead.doc('assignments/prep52').update({ teamId: 'rsound' }));
+    await can(admin.doc('assignments/prep52').update({ periodId: '2027-02', teamId: 'rsound', _at: x.at() }));
+    await can(admin.doc('assignments/prep52').delete());
   });
 
   await t('rosters: a month – the roster team opens it and publishes it; nobody deletes it', async () => {
@@ -651,6 +656,35 @@ export default async function (x) {
     await seed({ 'remindTo/p61': { email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en', forTurn: 'rr61', forAt: { seconds: Math.floor(Date.now() / 1000) - 3600 } } });
     await cannot(bot.doc('remindTo/p61').get());                                                                         // a pointer from an hour ago doesn't open it
     await can(rem.doc('remindTo/p61').delete());
+  });
+
+  await t('rosters: reminders – nobody who has left or died: the robot can’t open their copy, nobody can write one, an Administrator can still delete it', async () => {
+    const point = (pid, tid) => bot.doc('remindTo/' + pid).set({ forTurn: tid, forAt: x.at() }, { merge: true });
+    const copy = { email: 'rem@example.org', mobile: '', name: 'Rem', lang: 'en' }, rem0 = person('p61', 'Church Partner', { firstName: 'Rem', email: 'rem@example.org', mobile: '0820000001' });
+    await can(rem.doc('remindTo/p61').set(copy)); await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());   // as it was: it opens
+    for (const [cat, more] of [['Former member', { archivedAt: '2027-01-01' }], ['Deceased', { deceasedAt: '2027-01-01', appRole: 'none' }]]) {
+      // Marked as left, or a death recorded (active false); the copy was written before. The pointer and the scheduled position are
+      // otherwise right (a turn of theirs, published, coming up, not declined) – but the copy no longer opens
+      await seed({ 'people/p61': Object.assign({}, rem0, { category: cat, active: false }, more), 'remindTo/p61': copy });
+      await can(point('p61', 'rr61')); await cannot(bot.doc('remindTo/p61').get());
+      await can(point('p61', 'rr63')); await cannot(bot.doc('remindTo/p61').get());                                     // nor through a chain asking them
+      for (const db of [rem, rosters, admin, pastor]) await cannot(db.doc('remindTo/p61').set(copy));                  // nobody can write one
+      await can(admin.doc('remindTo/p61').delete());                                                                    // and it can still be deleted
+      await cannot(rem.doc('remindTo/p61').set(copy));
+    }
+    await seed({ 'people/p61': rem0 }); await can(rem.doc('remindTo/p61').set(copy));                                 // back (Undo the death record): a copy again
+    await can(rem.doc('remindTo/p61').delete());
+    // Only the category changed (the Category box, Change selected…, the Elvanto import): active is still true (Architect's F1)
+    for (const cat of ['Deceased', 'Former member']) {
+      await seed({ 'people/p61': Object.assign({}, rem0, { category: cat, active: true }), 'remindTo/p61': copy });
+      await can(point('p61', 'rr61')); await cannot(bot.doc('remindTo/p61').get());
+      await can(point('p61', 'rr63')); await cannot(bot.doc('remindTo/p61').get());
+      for (const db of [rem, rosters, admin, pastor]) await cannot(db.doc('remindTo/p61').set(copy));
+      await can(admin.doc('remindTo/p61').delete());
+      await seed({ 'people/p61': rem0 }); await can(rem.doc('remindTo/p61').set(copy));                               // put back: accepted again
+      await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());
+      await can(rem.doc('remindTo/p61').delete());
+    }
   });
 
   await t('rosters: reminders – the note on a turn: written by the robot before it sends, never twice, every SMS counted within the limit', async () => {

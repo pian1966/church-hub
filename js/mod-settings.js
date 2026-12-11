@@ -996,7 +996,7 @@
         S.setSettings({ serviceSlots: sl }, 'Added a regular service: ' + label + (venue ? ' at ' + venue : ''));
         H.render(); H.toast(T('Service added'));
       },
-      remindtoggle: function (el) { remindDone(S.setReminders({ remindOn: el.dataset.v === 'on' })); },
+      remindtoggle: function (el) { var on = el.dataset.v === 'on', p = S.setReminders({ remindOn: on }); remindDone(p); if (on) p.then(function () { try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); } }, function () {}); },   // switched on: the robot's copies are made now, not at the next 15-minute tick
       remindsave: function () { var f = remindRead(); if (remindTry(f, 'rm-err')) remindDone(S.setReminders(f)); },
       smssave: function () {
         var lim = document.getElementById('rm-smsLimit').value, f = { smsOn: document.getElementById('rm-smsOn').checked, smsLimit: lim === '' ? NaN : Number(lim) };

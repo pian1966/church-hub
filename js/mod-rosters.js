@@ -935,7 +935,7 @@
   /** Before preparing: how many turns it changes (counted on this device, nothing is fetched), and what to know first. Too many for a
    *  day of the free plan: it says so, and there is no button. */
   function prepareDialog() {
-    var n = R.prepareSize(S.list('assignments')), again = draftsOn(), older = window.UsageUI ? UsageUI.olderHeld() : null, num = function (x) { return x.toLocaleString(I18n.get()); };
+    var n = R.prepareSize(S.list('assignments'), { services: S.list('services'), positions: S.list('positions'), today: R.churchDay(Date.now()) }), again = draftsOn(), older = window.UsageUI ? UsageUI.olderHeld() : null, num = function (x) { return x.toLocaleString(I18n.get()); };
     var line = function (icon, b, text) { return '<li><span class="prep-ic">' + (H.ICON[icon] ? H.icon(H.ICON[icon], 20) : Polish.svg(icon, 20)) + '</span><span><b>' + b + '</b><small>' + text + '</small></span></li>'; };
     H.modal(H.dialogHead(T('Prepare existing rosters'), again ? T('Done – drafts are on. You can run this again safely.') : T('This turns drafts on for the whole church.')) + '<div class="dlg-body">' +
       '<div class="prep-count">' + Polish.svg(n.todo ? 'cal' : 'check', 26) + '<span id="pp-n">' + (n.todo ? TN('About {n} scheduled position will be updated', 'About {n} scheduled positions will be updated', n.todo, { n: num(n.todo) }) : T('Every scheduled position is already up to date')) + '</span></div>' +

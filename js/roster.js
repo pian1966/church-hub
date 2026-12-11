@@ -669,12 +669,30 @@ var RosterCore = (function () {
   /** Is this turn still a draft? A turn with no state is published. */
   function isDraft(a) { return !!a && a.state === 'draft'; }
   /**
-   * What "Prepare existing rosters" costs, from the turns the Administrator's device already holds: { todo: turns with no state (each
-   * is written once), writes, reads (every turn, twice – see backfillTurns in js/store.js), fits: inside the free plan's day }.
+   * What "Prepare existing rosters" fills in on one turn, and nothing else: state 'published' when it has none (a turn from before
+   * drafts); and, for a turn on a service from today on, its month (periodId, from the service's date) and its team (teamId, the role's
+   * team) when it lacks them – the reminder robot asks for published turns by month, so a turn without one is never found. {} when
+   * nothing is missing (so running it again changes nothing). svc, pos: the turn's service and role, when known; today: 'yyyy-mm-dd'.
+   */
+  function prepareFields(a, svc, pos, today) {
+    var t = a || {}, f = {};
+    if (!t.state) f.state = 'published';
+    if (svc && svc.date && svc.date >= (today || '')) {
+      if (!t.periodId) f.periodId = monthOf(svc.date);
+      if (!t.teamId && pos && pos.teamId) f.teamId = pos.teamId;
+    }
+    return f;
+  }
+  /**
+   * What "Prepare existing rosters" costs, from the turns the Administrator's device already holds: { todo: turns it changes (each is
+   * written once), writes, reads (every turn, twice – see backfillTurns in js/store.js), fits: inside the free plan's day }.
+   * more: { services, positions, today } – with them, turns on services from today on that lack their month or team count too.
    */
   var FREE_DAY = { reads: 50000, writes: 20000 };
-  function prepareSize(assignments) {
-    var all = assignments || [], todo = all.filter(function (a) { return !a.state; }).length, reads = all.length * 2;
+  function prepareSize(assignments, more) {
+    var m = more || {}, sv = {}, po = {}; (m.services || []).forEach(function (s) { sv[s.id] = s; }); (m.positions || []).forEach(function (p) { po[p.id] = p; });
+    var all = assignments || [], reads = all.length * 2;
+    var todo = all.filter(function (a) { return Object.keys(prepareFields(a, sv[a.serviceId], po[a.positionId], m.today || '')).length > 0; }).length;
     return { todo: todo, writes: todo, reads: reads, fits: todo <= FREE_DAY.writes && reads <= FREE_DAY.reads };
   }
   /**
@@ -844,7 +862,7 @@ var RosterCore = (function () {
     return { month: ym, state: periodState(periods, ym), waiting: waiting, twice: twice, empty: empty, ok: !waiting.length && !twice.length && !empty.length };
   }
 
-  return { draftsBetween: draftsBetween, prepareSize: prepareSize, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
+  return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
     monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,

@@ -9,6 +9,7 @@
 #   BULKSMS_TOKEN_ID, BULKSMS_TOKEN_SECRET       – a BulkSMS API token (never the BulkSMS account password)
 #   SMS_SENDER (optional)                        – the church's sender name on BulkSMS
 # Missing email or SMS secrets: that way is skipped and the log says so. This repository is public: the log shows counts only.
+# Run workflow (by hand, the trial run): checks the Gmail password and the BulkSMS token even while reminders are off; a wrong one fails the run.
 name: Roster reminders
 
 on:

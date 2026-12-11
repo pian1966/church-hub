@@ -310,6 +310,7 @@ device last wrote (a fingerprint on the device, never the address; wiped at sign
 but the person and the robot.** The robot may: write `forTurn` (a turn id) and `forAt` (server time) and nothing else, for a turn of theirs that is published,
 not past, not cancelled and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
 it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
+**Nobody who has left or died** (`Remind.gone`: People `active` false – "Mark as left" and "Record a death" both set it – or the category Deceased or Former member, however it was set, or a date of death; the rules check `active` and the category) has a copy: `Remind.copyFor` gives none, `Store` deletes it the moment the record changes to that (reminders on or off), and the rules refuse to write or open one (`okCopy`) – so no roster or pastoral care email or SMS can reach them.
 
 **What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig/main` (not `leaders`), published
 `assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`
@@ -333,8 +334,11 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
    (missing or refused: counted, nothing sent), then `Remind.pickWay`; a way whose secrets are missing is counted as waiting and **not claimed**, so it goes once set up;
 6. claims every turn of the person in **one write**, each note `v + 1` with the item under `mail` or `sms`, and with SMS `smsUse.sent` + 1 (one SMS covers their
    turns; two people by SMS are always two writes); a refusal means it isn't sent;
-7. sends: email one by one (Gmail, the person's language), SMS together in one BulkSMS request (Basic auth with the API token, `+27…`, plain letters, at most 160);
-   a failure adds `<kind>:<person>:<mail|sms>` to `fail` (v + 1);
+7. sends: each email straight after its own claim (Gmail, the person's language), the SMS together in one BulkSMS request at the end (Basic auth with the API token, `+27…`, plain letters, at most 160);
+   a failure adds `<kind>:<person>:<mail|sms>` to `fail` (v + 1). Before the first claim by email it checks the Gmail sign-in (nodemailer `verify`), before the first by SMS the BulkSMS token
+   (`GET /profile`, which sends nothing); a check that fails claims nothing that way (counted as waiting, the log names the secrets, the run fails). Database trouble that isn't a plain refusal
+   (allowance used up, a server error) stops the claiming: what was claimed is still sent, the counts are written, the run fails, and the rest goes at the next run. A run started by hand
+   (the trial run) makes both checks even while reminders are off or in quiet hours. "Prepare existing rosters" gives older turns on coming services their `periodId` and `teamId` (0.148.2), so step 4 finds them;
 8. deletes notes whose service was more than 30 days ago, and writes counts only to `robotStatus/reminders` (`sentMail`, `sentSms`, `failed`, `noCopy`,
    `smsLeft`, `smsOn`, `chainsMoved`, `mailWaiting`, `smsWaiting`, `reads`, `state`, `lastRun`). The log is counts only: never names, numbers, addresses, dates or ids.
 

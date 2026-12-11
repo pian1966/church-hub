@@ -314,13 +314,26 @@ var Remind = (function () {
   /**
    * What remindTo/{personId} should hold, from their People record and their choices: { email, mobile, name, lang }, or null when no
    * email or SMS can go (then the copy is deleted). firestore.rules (okCopy) accepts exactly this: the email on People unless they
-   * switched email off; the mobile on People only when there is no email and they agreed to SMS.
+   * switched email off; the mobile on People only when there is no email and they agreed to SMS; nothing at all for someone who has
+   * left or died (gone).
    */
   function copyFor(person, prefs, lang) {
-    var p = person || {}, c = prefs || {}, email = c.email === false ? '' : p.email || '';
+    var p = person || {}, c = prefs || {};
+    if (gone(p)) return null;
+    var email = c.email === false ? '' : p.email || '';
     var mobile = !p.email && c.sms === true ? p.mobile || '' : '';
     if (!email && !mobile) return null;
     return { email: email, mobile: mobile, name: p.preferredName || p.firstName || '', lang: String(lang || '').slice(0, 10) };
+  }
+  /**
+   * Has this person left or died, for reminders? active false ("Mark as left" and "Record a death" set it), or the category is
+   * Deceased or Former member (the Category box, Change selected… and the Elvanto import can set it without touching active), or a
+   * date of death is filled in. firestore.rules (okCopy) refuses on exactly the same active and category; it can't see the date of
+   * death (kept in details/{id}), but every screen that fills one in also sets the category to Deceased.
+   */
+  function gone(person) {
+    var p = person || {};
+    return p.active === false || p.category === 'Deceased' || p.category === 'Former member' || !!p.deceasedAt;
   }
   /** Is the copy on the database (was) still right? (fields only: name, email, mobile, lang) */
   function sameCopy(was, now) {
@@ -385,7 +398,7 @@ var Remind = (function () {
     switchedOff: switchedOff, comingTurns: comingTurns, offNoteId: offNoteId, offNote: offNote,
     toldAbout: toldAbout, leaderNotices: leaderNotices, noticeId: noticeId, notice: notice,
     noteItem: noteItem, sentBy: sentBy, anyWay: anyWay, robotWork: robotWork, askWork: askWork, pickWay: pickWay, smsLeft: smsLeft,
-    copyFor: copyFor, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway
+    copyFor: copyFor, gone: gone, sameCopy: sameCopy, awayDates: awayDates, awayRanges: awayRanges, sameAway: sameAway
   };
 })();
 if (typeof module !== 'undefined') module.exports = Remind;

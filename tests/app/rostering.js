@@ -19,12 +19,24 @@ module.exports = async function (ctx) {
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/prepare.png' });
   check(!(await s.docsNow())['rosterConfig/main'], '…and nothing has changed yet');
   await s.page.click('#modal .dlg-foot [data-act="hub:close"]');
-  let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length;
+  let docs = await s.docsNow(); const n = Object.keys(docs).filter(k => k.startsWith('assignments/')).length, before = JSON.parse(JSON.stringify(docs));
   check(await s.page.evaluate(() => Store.setRosterMonth('2031-01', 'draft').then(() => false, () => true)), 'a month can’t be a draft before the existing rosters are prepared');
   const first = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
   docs = await s.docsNow();
   check(first.count === n && Object.keys(docs).filter(k => k.startsWith('assignments/')).every(k => docs[k].state === 'published') && docs['rosterConfig/main'].draftsOn === true, 'Prepare existing rosters: every turn is published (' + n + '), and drafts are on');
+  const today = await s.page.evaluate(() => RosterCore.churchDay(Date.now())), turnKeys = Object.keys(docs).filter(k => k.startsWith('assignments/'));
+  const coming = turnKeys.filter(k => (docs['services/' + docs[k].serviceId] || {}).date >= today);
+  check(coming.length > 0 && coming.every(k => docs[k].state === 'published' && docs[k].periodId === docs['services/' + docs[k].serviceId].date.slice(0, 7) && docs[k].teamId === (docs['positions/' + docs[k].positionId] || {}).teamId),
+    '…and every coming one has its month and team as well, so the reminder robot finds it (' + coming.length + ')');
+  check(turnKeys.every(k => Object.keys(docs[k]).every(f => ['state', 'periodId', 'teamId', '_at'].indexOf(f) >= 0 || JSON.stringify(docs[k][f]) === JSON.stringify(before[k][f]))),
+    '…nothing else on a scheduled position changes');
   check((await s.page.evaluate(() => Store.backfillAssignmentState())).count === 0, '…and running it again changes nothing');
+  // Run again with drafts on: an older coming position that has lost its month and team (as before 0.138.2) gets them back
+  const older = coming[0];
+  await s.page.evaluate(k => { const d = window.__fake.docs[k]; delete d.periodId; delete d.teamId; }, older);
+  const again = await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle(); docs = await s.docsNow();
+  check(again.count === 1 && docs[older].periodId === docs['services/' + docs[older].serviceId].date.slice(0, 7) && docs[older].teamId === docs['positions/' + docs[older].positionId].teamId && docs[older].state === 'published',
+    'run again with drafts on (the rules let an Administrator): an older coming position gets its month and team, and only that one is written');
   await s.page.evaluate(() => {
     Store.put('services', { id: 'svJan', date: '2031-01-05', time: '09:30', name: 'Morning service' });
     Store.setTeamLeaders('tech', ['p14'], 'leaders'); Store.setTeamLeaders('welcome', ['p15']);
@@ -712,6 +724,33 @@ module.exports = async function (ctx) {
   const copies = Object.keys(docs).filter(k => k.startsWith('remindTo/'));
   check(copies.includes('remindTo/p14') && copies.every(k => !docs[k].mobile && docs[k].email === docs['people/' + k.slice(9)].email),
     'the roster team’s app keeps the robot’s copies for everyone serving soon: exactly the email on People');
+  // Someone who has left or died: their copy goes at once, and the roster team's app never writes it back (catch-up plan step 8, R1)
+  await s.page.evaluate(() => { const p = Store.get('people', 'p14'); p.active = false; p.category = 'Former member'; p.archivedAt = '2031-01-01'; Store.put('people', p); });   // as Mark as left does it
+  await s.settle(); docs = await s.docsNow();
+  check(docs['people/p14'].active === false && !docs['remindTo/p14'], 'marked as left: the robot’s copy of their address is deleted at once');
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['assignments/rmTim'].personId === 'p14' && Object.keys(docs).some(k => k.startsWith('remindTo/')),
+    '…and though they are still on a published roster, the roster team’s app writes no copy for them (it still does for the others)');
+  await finish(s);
+  const gone = remindSeed(false); gone['remindTo/p14'] = { email: gone['people/p14'].email, mobile: '', name: '', lang: 'en' };
+  s = await session('linda.pillay@example.com', gone);
+  await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.active = false; p.category = 'Deceased'; p.deceasedAt = '2031-01-01'; p.appRole = 'none'; Store.put('people', p); });   // as Record a death does it
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['people/p14'].active === false, 'with reminders switched off too: recording a death deletes their copy');
+  await finish(s);
+  // Only the category changed to Former member (the Category box, Change selected…, the Elvanto import), active still true (Architect's F1)
+  const catOnly = remindSeed(true); catOnly['remindTo/p14'] = { email: catOnly['people/p14'].email, mobile: '', name: '', lang: 'en' };
+  s = await session('linda.pillay@example.com', catOnly);
+  await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.category = 'Former member'; Store.put('people', p); });   // as Edit details → Category does it
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['people/p14'].active !== false && docs['people/p14'].category === 'Former member', 'only the category changed to Former member: their copy is deleted at once');
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'], '…and the roster team’s app writes no copy for them');
+  const w0 = (await s.page.evaluate(() => window.__fake.writes)).length;
+  const newId = await s.page.evaluate(() => Store.put('people', { firstName: 'Made', lastName: 'Up', email: 'made.up@example.org', category: 'Former member', active: true }).id);   // a first import of a former member
+  await s.settle();
+  const after = (await s.page.evaluate(() => window.__fake.writes)).slice(w0);
+  check(!!newId && !after.some(w => w.some(x => x === 'delete remindTo/' + newId)), 'adding someone who is already a Former member: no delete of a copy they never had');
   await finish(s);
 
   /* ---------- the reminder screens (catch-up plan step 7): Me, a leader's list, Settings → Reminders, Messages, Church health ---------- */
@@ -789,13 +828,20 @@ module.exports = async function (ctx) {
   check(!(await s.page.$eval('#rm-err', e => e.hidden)) && /Days before must be a whole number/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].nudgeBefore === 10, 'a bad number of days is refused with a line saying what to fix, and nothing is saved');
   await s.page.fill('#rm-nudgeBefore', '10'); await s.page.fill('#rm-firstAt', ''); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
   check(/hours and minutes/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].firstAt === '09:00', '…and so is a missing time');
+  check(!Object.keys(await s.docsNow()).some(k => k.startsWith('remindTo/')), 'before switching on: no copies of addresses for the robot');
   await s.page.click('[data-act="settings:remindtoggle"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].remindOn === true && /Switch reminders off/.test(await s.page.textContent('#rm-on')), 'Switch reminders on is its own button, and shows On');
+  check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email, '…and straight after switching on, the robot’s copies for people serving soon are there (not up to 15 minutes later)');
   check(!!(await s.page.$('#rm-sms')), 'an Administrator sees the SMS box');
   await s.page.check('#rm-smsOn'); await s.page.fill('#rm-smsLimit', '60'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].smsOn === true && docs['rosterConfig/main'].smsLimit === 60, '…and can switch SMS on with a monthly limit');
-  await s.page.fill('#rm-smsLimit', '-5'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
-  check(!(await s.page.$eval('#rm-sms-err', e => e.hidden)) && docs['rosterConfig/main'].smsLimit === 60, '…a limit that is not allowed is refused');
+  // Typed, saved and read in one step: the page redraws whenever the database confirms the save above, which can come at any moment
+  const refused = await s.page.evaluate(() => {
+    document.getElementById('rm-smsLimit').value = '-5'; document.querySelector('[data-act="settings:smssave"]').click();
+    return !document.getElementById('rm-sms-err').hidden;
+  });
+  await s.settle(); docs = await s.docsNow();
+  check(refused && docs['rosterConfig/main'].smsLimit === 60, '…a limit that is not allowed is refused');
   await finish(s);
   s = await session('sipho.dlamini@example.com', Object.assign(screenSeed(), { 'rosterConfig/main': { draftsOn: true } }));
   await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');

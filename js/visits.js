@@ -92,12 +92,19 @@ var Visits = (function () {
     return /^\d{4}-\d{2}-\d{2}$/.test(b) && /^\d{4}-\d{2}-\d{2}$/.test(t) && b > String(Number(t.slice(0, 4)) - 18) + t.slice(4);
   }
   /** Closing as "declined" deletes the entry, its visits and notes 30 days on (sweep), and needs the consent recorded as "no" (the rules).
-   *  Does closing this person's open entry as declined need the pastor's confirmation first? Only for a current member: a Church Partner
-   *  (an adult, as js/people/core.js counts them) who has not left, died or been marked inactive. A warning, never a refusal: a person's own
-   *  "no" is always honoured (POPIA lets anyone withdraw consent). Screens ask this, never work it out themselves. */
+   *  Does whoever closes it (a pastor, the coordinator or the deputy) confirm first? 'member': an adult Church Partner still at the church.
+   *  'check': staff, a child, or someone this phone cannot tell about (no record, or one from the directory or the names list with no real
+   *  category): as secondAdult, better a question too many, since a phone on Basic access knows few categories. false: the entry is closed,
+   *  or the person is known to have left, died, been merged or binned, or to be an Attender, Visiting Minister or Former member. A warning,
+   *  never a refusal: a person's own "no" is always honoured (POPIA). Screens ask this, never work it out themselves. */
   function declineWarning(person, entry) {
-    if (!person || (entry && entry.open === false)) return false;
-    return person.category === 'Church Partner' && person.active !== false && person.familyRole !== 'child' && !person.deceasedAt && !person.mergedInto && !person.binnedAt;
+    if (entry && entry.open === false) return false;
+    if (!person) return 'check';
+    var c = person.category || '';
+    if (person.active === false || person.deceasedAt || c === 'Deceased' || person.mergedInto || person.binnedAt) return false;
+    if (person.nameOnly || !c) return 'check';
+    if (c !== 'Church Partner' && c !== 'Staff') return false;
+    return c === 'Church Partner' && person.familyRole !== 'child' ? 'member' : 'check';
   }
   /** Should the visitor be reminded that a second adult is advised? The entry says so (two), the person is under 18, or this phone does
    *  not know the person at all (a member's phone holds no birth dates: better a reminder too many). */

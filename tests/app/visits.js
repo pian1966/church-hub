@@ -114,15 +114,15 @@ module.exports = async function (ctx) {
     // Wait for this phone's copy to hold both entries (slower on GitHub)
     for (let i = 0; i < 50 && !(Store.get('care', 'p09') && Store.get('care', 'p18')); i++) await new Promise(x => setTimeout(x, 100));
     let first = 'closed';
-    try { await Store.careClose('p09', 'declined'); } catch (e) { first = e.code || e.message; }
+    try { await Store.careClose('p09', 'declined'); } catch (e) { first = (e.code || e.message) + '/' + e.kind; }
     const still = Store.get('care', 'p09').open;
     await Store.careClose('p09', 'declined', { confirmed: true });
     await Store.careClose('p18', 'declined');
     return first + '|' + still;
   });
   d = await s.docsNow();
-  if (r !== 'needs-confirm|true') console.log('    (closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
-  check(r === 'needs-confirm|true', 'closing a current member’s care as declined is refused until the pastor confirms (needs-confirm), and nothing changes');
+  if (r !== 'needs-confirm/member|true') console.log('    (closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
+  check(r === 'needs-confirm/member|true', 'closing a current member’s care as declined is refused until the pastor confirms (needs-confirm, kind "member"), and nothing changes');
   check(d['care/p09'].open === false && d['care/p09'].closedWhy === 'declined' && d['care/p09'].consent === 'no' && d['care/p09'].consentBy === 'p03' && !d['careDue/p09'],
     '… confirmed, it closes and the consent is recorded as "no" in the same write');
   check(d['care/p18'].open === false && d['care/p18'].closedWhy === 'declined' && d['care/p18'].consent === 'no', 'someone who has left: no confirmation needed');
@@ -143,6 +143,21 @@ module.exports = async function (ctx) {
     'careRefs/sw4': { name: 'Made-up', from: 'p20', at: old, state: 'closed' }, ['careReturns/' + ymAgo(13) + '_p17']: { visits: 1, at: ymAgo(13) + '-01' },
     ['careReturns/' + ymAgo(2) + '_p17']: { visits: 2, at: ymAgo(2) + '-01' }, ['careMonth/' + oldYm]: { ym: oldYm }, ['careRounds/' + oldYm]: { week: oldYm + '-07', rows: {}, done: {} } });
   s = await session('tim.jacobs@example.com', d); await s.go('home');
+  // Closing as declined on the coordinator's phone (Basic access: it holds no categories, so it cannot tell who is a member): it asks too
+  r = await run(s, async () => {
+    await Store.careSave('p20', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'Kavi Govender' } }, 'added');
+    for (let i = 0; i < 50 && !Store.get('care', 'p20'); i++) await new Promise(x => setTimeout(x, 100));
+    let first = 'closed';
+    try { await Store.careClose('p20', 'declined'); } catch (e) { first = (e.code || e.message) + '/' + e.kind; }
+    const still = Store.get('care', 'p20').open;
+    await Store.careClose('p20', 'declined', { confirmed: true });
+    return first + '|' + still;
+  });
+  d = await s.docsNow();
+  if (r !== 'needs-confirm/check|true') console.log('    (the coordinator closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
+  check(r === 'needs-confirm/check|true', 'the coordinator on Basic access is asked to confirm too (needs-confirm, kind "check"), and nothing changes until then');
+  check(d['care/p20'].open === false && d['care/p20'].closedWhy === 'declined' && d['care/p20'].consent === 'no' && d['care/p20'].consentBy === 'p14',
+    '… confirmed, it closes and the consent is recorded as "no"');
   r = await run(s, async () => { await new Promise(x => setTimeout(x, 300)); return Store.careSweep(); });
   d = await s.docsNow();
   check(!d['care/p27'] && !d['visits/sw1'] && !d['visitNotes/sw1'] && !d['careNeeds/sw1'] && !d['careRefs/sw1'] && !d['careFlags/sw1'],

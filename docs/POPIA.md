@@ -855,9 +855,10 @@ The screens come in later steps; this section says what the data layer keeps and
   the referrals about them – is deleted `visitsKeep` months after their care ends (60 by default, the longest allowed; a church may choose
   6 to 60). A visit to someone never on the care list, with its notes, goes `visitsKeep` months after the visit; so does a referral about
   someone never put on the list. A refused consent: 30 days – closing as "declined" records the consent as "no" in the same write, and
-  the rules accept "declined" only with the consent recorded as "no" (a slip cannot delete someone's care history); for a current member
-  (a Church Partner who has not left) the pastor must confirm it first, but a person's own "no" is always honoured (consent can be
-  withdrawn at any time). Returns: 12 months. The monthly summary with names (`careMonth`) and the
+  the rules accept "declined" only with the consent recorded as "no" (a slip cannot delete someone's care history); the person closing
+  the entry (a pastor, the coordinator or the deputy) confirms it first for a current member, for staff, for a child, and whenever their
+  phone cannot tell whether the person is a member (0.148.2); never asked for someone known to have left or died; a person's own "no" is
+  always honoured (consent can be withdrawn at any time). Returns: 12 months. The monthly summary with names (`careMonth`) and the
   communion round (`careRounds`): `visitsKeep` months. A concern about a minister goes with its visit; its flag, once dealt with, is
   deleted by a concern contact's app after `visitsKeep` months. Totals (numbers only, `careStats`) and the running counts (`careTally`:
   visits by kind and by visitor, and each household's last visit date) are kept. **The church's reason:** so that the history of a person's

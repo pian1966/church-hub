@@ -80,29 +80,29 @@ Members see their own family (and give consent for their children), smart lists 
   in, dates that make follow-ups (an operation, a discharge, a death), the **communion round**, each visitor's **monthly return** and
   safeguarding dates, reminders in Messages and by email (initials only, no health details), and reports from totals. The church's paper
   pilot starts 1 March 2027.
-  - ⬜ **Step 1 – the design** (Architect; pull request 524, branch `visits-design-fable`). The owner answered all 24 questions on
-    11 Dec 2026 (the plan's section 14): records kept 5 years, every Care Group leader sees the Seriously ill list, a concern about a
-    minister goes to the churchwardens, Council chair and safeguarding officer. Step 2 merges it.
-  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): built on branch `visits-data-opus`
-    (pull request 525, 0.146.9), waiting for the Architect's read. Rules 23,825 bytes (budget 24,000), 6 top-level functions; the closest
-    paths measured on GitHub by `tools/rule-steps.mjs`: a Council member's visit with its note, Concern and flag 707, a named visitor's
-    visit 407, their entry and timetable 443, the coordinator 347, a leader's list of notes 144, Settings 144–162, the robot 365; an
-    ordinary Messages reply stays at 820. Left for later steps: a referral or a need's tick waiting offline (a
-    visit does), a helper's own "the day before" reminder in Messages (they get the email and the "asked to help" message), and Messages
-    showing the `pc_` reminders (screens, part 1). Pastoral care's place in the menu is agreed with the owner (11 December 2026): under "Church family and
-    serving", right after Care Groups (`Access.MENU`, set with the screens; the part is a placeholder until then).
-  - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published). Read on 11 Dec 2026
-    (project document `claude/visits-data-final-read-fable.md`: fix first, then read again); the owner decided D1–D6 the same day (plan
-    section 14). The fixes are built on the same branch (0.147.1; status: project document `claude/visits-data-fixes-status.md`), rules
-    219,659 bytes (this module 24,675 of the 24,700 allowed), all 243 rule checks green on GitHub's emulator; steps A 820, B 743, C 443, D 347, E 144, F 365, G 150, H 168, I and J 443. **Waiting for the Architect's second read** (the fix commits only). Pull request 525 stays a draft until then.
+  - Steps 1 to 4 are done and on `main` (the design, pull request 524; the data layer and rules, 0.146.9 and 0.147.1, pull request 525;
+    "declined" tied to consent, 0.148.1 and 0.148.2): see `docs/CHANGELOG.md`. Rules 219,683 bytes; this module 24,699 of 24,700.
+  - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" fails at its last step
+    (`409 ... already exists`; the real reason is hidden). The live rules are 0.147.0's. The owner publishes by hand and copies the
+    console's exact message if it refuses (project document `claude/visits-data-second-read-merged-fable.md`). **Pastoral care must
+    not be switched on at a real church until the rules on `main` are live.**
+  - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
+    before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
+    already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
+    with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
+    each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
     record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.
     The module is at 24,699 of 24,700 bytes: before D3, raise the allowance or move the long comments out (owner's decision).
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
-  - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My
-    people, My group, the Care tab, Someone is unwell, the communion round, the Seriously ill list for the secretary, Settings.
+  - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`; prompts in the project document
+    `claude/visits-screens-1-sonnet-prompts.md`), in two pull requests. **5a** (`visits-screens-1a`): the page and its place in the menu
+    (under "Church family and serving", right after Care Groups, agreed 11 December 2026), Record a visit, the Care list with closing,
+    Someone is unwell, the Care tab, Messages showing the `pc_` reminders. **5b** (`visits-screens-1b`): My people, My group, the
+    communion round, Copy for WhatsApp, the Seriously ill list for the secretary and Care Group leaders, the Team tab, Add from the
+    paper list, Settings and the concern contacts card.
   - ⬜ **Step 6 – screens, part 2: the overview and reports** (Sonnet): Pastoral care home, the map (OpenStreetMap), graphs, the monthly
     summary, the Council and yearly reports, the coordinator's weekly checklist, Church health lines.
   - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It

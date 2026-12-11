@@ -99,7 +99,7 @@
       var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
       return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
-        '<div class="msg-who">' + T('From {name}', { name: esc(m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) }) + '</div>' +
+        '<div class="msg-who">' + T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) }) + '</div>' +
         replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
   }
@@ -134,6 +134,9 @@
     if (m.roster === 'joined') return T('Someone has joined your team');
     if (m.roster === 'tomorrow') return T('Serving tomorrow');   // the day-before reminder: its own words say what and when (js/remind.js dayText)
     if (m.roster === 'remindoff') return T('Reminders switched off');
+    if (m.roster === 'soon') return T('Reminder: you’re serving soon');   // reminders from each person's own app (js/remind.js): the turns are in the message
+    if (m.roster === 'answer') return T('Please answer about serving');
+    if (m.roster === 'unanswered') return T('Still to answer');   // to a team's leader: who hasn't said yes after the final reminder
     if (m.roster === 'needed') return T('A place is needed');   // in the reader's language: nobody could take a turn (the message's own words say which)
     if (m.roster === 'cover') { var cs = window.RosterHelpers && RosterHelpers.swapOf((m.turns || [])[0]); if (cs && cs.mode === 'next') return T('Can you take {name}’s place?', { name: cs.fromName || T('Someone') }); }
     if (m.roster === 'cover' || m.roster === 'covered') return m.title || T('Serving');
@@ -149,10 +152,30 @@
     return '<p class="msg-body">' + bodyHtml(m.body) + '</p><p style="margin:8px 0 0">' + (sent ? '<span class="tag ok">' + T('Welcome sent') + '</span>' :
       '<button class="btn small primary" data-act="rosters:welcome" data-id="' + esc(m.turns[0]) + '" data-p="' + esc(po.id) + '" data-to="' + esc(m.fromId) + '">' + T('Send a welcome') + '</button>') + '</p>';
   }
+  /** A reminder to a team's leader: who still hasn't said yes, each with the way to remind them (a message from the leader to that person). */
+  function unansweredPart(m) {
+    var t = H.today(), may = H.can('rosters.manage') || H.can('*'), rows = (m.turns || []).map(function (id) {   // only the roster team may send the reminder (firestore.rules: a leader's note is never a 'remind')
+      var a = S.get('assignments', id), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId), p = a && S.get('people', a.personId);
+      if (!a || !sv || !po || sv.date < t || a.status !== 'pending') return '';
+      return '<div class="item"><span class="grow"><b>' + esc(p ? H.name(p) : T('Someone')) + '</b><small>' + esc(po.name + ' · ' + H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>' +
+        (may ? '<button class="btn small" data-act="rosters:remindone" data-id="' + esc(a.id) + '">' + T('Remind them') + '</button>' : '') + '</div>';
+    }).filter(Boolean);
+    if (!rows.length) return '<p class="msg-body">' + esc(T('Everyone has answered now. Thank you.')) + '</p>';
+    return '<p class="msg-body">' + esc(T('These people have not said yes yet:')) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' + (may ? '' : '<p class="hint">' + esc(T('Please ask them yourself, or ask the roster team to remind them.')) + '</p>');
+  }
+  /** The robot's note to the roster team that nobody could take a scheduled position (the words come from the position and the service). */
+  function neededPart(m) {
+    var a = S.get('assignments', (m.turns || [])[0]), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId);
+    if (!sv || !po) return '';
+    return '<p class="msg-body">' + esc(T('Nobody was free to take this place. Please find someone:')) + '</p><div class="list msg-turns"><div class="item"><span class="grow"><b>' + esc(po.name) + '</b><small>' +
+      esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span></div></div><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>';
+  }
   /** The turns it is about, in the reader's language: the volunteer accepts or says they can't make it right here; the
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
   function rosterPart(m) {
     if (m.roster === 'joined') return joinedPart(m);
+    if (m.roster === 'needed' && m.fromId === 'robot') return neededPart(m);   // from Church & Trellis itself, with no words of its own
+    if (m.roster === 'unanswered') return unansweredPart(m);
     if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed' || m.roster === 'tomorrow') return '';   // the message's own words say it
     if (m.roster === 'remindoff') {   // in the reader's language: who, and which way (from the id: ro_<way>_…) – never a reason
       var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: m.fromName || T('Someone') }) : T('{name} has switched off reminders by email.', { name: m.fromName || T('Someone') });
@@ -175,7 +198,7 @@
       return '<div class="item">' + line + act + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '';
-    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : T('Please answer Yes or I can’t make it for each one:');
+    var lead = team ? T('{name} can’t serve:', { name: m.fromName || T('Someone') }) : m.roster === 'remind' ? T('You haven’t answered yet. Please answer Yes or I can’t make it:') : m.roster === 'soon' ? T('You are serving soon. Please say if you can:') : T('Please answer Yes or I can’t make it for each one:');
     var why = team && S.get('declineNotes', m.id);   // the reason, if they gave one: only the people the message went to can read it
     return '<p class="msg-body">' + esc(lead) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' +
       (why && why.text ? '<p class="msg-body decline-why"><b>' + T('They wrote:') + '</b> ' + esc(why.text) + '</p>' : '') +

@@ -341,11 +341,8 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
 The words of the emails and SMS are in `js/i18n/rosters.js` (English, Afrikaans, isiZulu, isiXhosa; Sesotho to add, `reminders-words.md`). Each says the church's
 name, the role, the day and time, and asks the person to open Church & Trellis to answer or change – never a reason, never anyone else.
 
-**Not built yet.** The screens (step 7: Me page choice, recording an agreement, Settings → Reminders – with these `rosterConfig/main` fields: `remindOn`,
-`nudgeOn`, `nudgeBefore`, `nudgeAt`, `firstOn`, `firstBefore`, `firstAt`, `lastOn`, `lastBefore`, `lastAt`, `dayBeforeOn`, `dayBeforeAt`, `quietFrom`, `quietTo`
-(the roster team, `Store.setReminders`; `Remind.checkSettings` before saving; "days before", never weekdays) and `smsOn`, `smsLimit` (Administrators, `Store.setSms`);
-Church health lines; the words for messages `soon`, `answer`, `unanswered`, and the robot's `cover`/`needed` with no body – `tomorrow` and `remindoff` have theirs);
-a message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a
+**Built 0.148.0 (step 7): the screens** – Me → Serving (the choice), a person's page and a team leader's list (the SMS agreement), Settings → Reminders (the `rosterConfig/main` fields above, "days before", never weekdays; SMS for Administrators), the Messages words, and the Church health lines. Two things they could not do without a rules or store change are in `docs/architecture/handover/reminders-leader-opus.md` (a leader sending Remind them; a leader's list knowing who already agreed).
+**Not built yet.** A message to team leaders on the prompt date (the Home card does it; it would need a rule like `robotNote`). Push notifications and the number on the app icon are a
 separate later step (Fable plans it first).
 Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonnet.md`, `reminders-words.md`.
 

@@ -155,6 +155,31 @@ and lets Church & Trellis read photos of names (visitor cards and sign-up sheets
 church's Firebase project first (the setup guide is linked there: docs/AI-SEARCH-SETUP.md), and the Information Officer
 should agree, because questions go to Google's Gemini. No church records are sent – only the question (or the photo, for names, which isn't kept).
 
+## How do I switch on roster reminders?
+For: Administrators, Roster coordinators
+Also asked: Reminders for people serving. Settings Reminders. Nudge. Final reminder. Quiet hours. How many days before. Good Friday reminders.
+
+Open **Settings → Reminders**. Reminders stay off until you tap **Switch reminders on**. Before you do, the church's setup steps in
+`ROSTER-REMINDERS.md` must be done: the database index, and the Gmail and BulkSMS secrets (the page says so too).
+
+Under **When reminders go** there are four reminders, each with its own tick box: **A nudge** (people who have not answered), **The first reminder**
+(everyone serving), **The final reminder** (people who have not said yes – then their team's leader is told) and **The day before** (a note in
+Messages only). For each you choose **Days before the service** and a time under **At**; the day before has no days to choose. Every reminder counts
+back from the service's own day, so Good Friday and Christmas Day work like a Sunday. **Quiet hours** (**No reminders from … until …**) hold a
+reminder back until they end. Tap **Save**; a number or time Church & Trellis cannot use is refused, with a line saying what to fix.
+
+**What this does** shows, from what is saved, the days and times for a service on the next Sunday and on Good Friday. Someone who never answers can
+get up to four messages for one service.
+
+## How do I allow reminders by SMS?
+For: Administrators
+Also asked: SMS limit. Text message reminders. Monthly SMS limit. BulkSMS.
+
+Only an Administrator sees **Reminders by SMS** on **Settings → Reminders**, because each SMS costs the church money. Tick **Send reminders by SMS**,
+set **Most SMS each month**, and tap **Save SMS settings**. An SMS goes only to someone with no email address on their record who agreed to it (see
+**How should we remind you?** on **Me → Serving**), and never beyond the monthly limit. When the reminder robot has run, the page says how many SMS
+are left this month; the **Church health tests** on your Home also tell you when fewer than 10 are left, or when reminders could not be sent.
+
 ## Who is told when someone can't make a scheduled position?
 For: Administrators
 Also asked: Church secretary roster messages. Someone can't make a roster turn. Who hears about roster replies. Add someone to roster messages.

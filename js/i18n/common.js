@@ -701,5 +701,10 @@ I18n.rows([
     ["the librarians and the children’s ministers", "die bibliotekarisse en die kinderbedienaars", "abagcini bomtapo nabafundisi bezingane", "abagcini-thala nabalungiseleli babantwana"],
     ["the librarians and the church secretary", "die bibliotekarisse en die kerksekretaris", "abagcini bomtapo nonobhala webandla", "abagcini-thala nonobhala wecawa"],
     ["the librarians and the Senior Pastor", "die bibliotekarisse en die Senior Pastoor", "abagcini bomtapo noMfundisi Omkhulu", "abagcini-thala noMfundisi Omkhulu"],
-    ["Please speak to a parent or a leader at church about this.", "Praat asseblief met ’n ouer of ’n leier by die kerk hieroor.", "Sicela ukhulume nomzali noma nomholi esontweni ngalokhu.", "Nceda uthethe nomzali okanye nenkokeli ecaweni ngale nto."]
+    ["Please speak to a parent or a leader at church about this.", "Praat asseblief met ’n ouer of ’n leier by die kerk hieroor.", "Sicela ukhulume nomzali noma nomholi esontweni ngalokhu.", "Nceda uthethe nomzali okanye nenkokeli ecaweni ngale nto."],
+    ["Agreed to SMS reminders", "Het ingestem tot SMS-herinnerings", "Uvumile izikhumbuzo ze-SMS", "Uvumile izikhumbuzo ze-SMS"],
+    ["Ask the office to add their cellphone number", "Vra die kantoor om hul selfoonnommer by te voeg", "Cela ihhovisi ukuba lifake inombolo yabo yeselula", "Cela iofisi ukuba iseke inombolo yabo yeselula"],
+    ["They no longer want SMS reminders", "Hulle wil nie meer SMS-herinnerings hê nie", "Abasafuni izikhumbuzo ze-SMS", "Abasafuni izikhumbuzo ze-SMS"],
+    ["They agreed to SMS reminders", "Hulle het tot SMS-herinnerings ingestem", "Bavumile izikhumbuzo ze-SMS", "Bavumile izikhumbuzo ze-SMS"],
+    ["Reminders by SMS", "Herinnerings per SMS", "Izikhumbuzo nge-SMS", "Izikhumbuzo nge-SMS"],
 ]);

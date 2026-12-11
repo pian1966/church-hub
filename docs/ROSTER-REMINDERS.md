@@ -10,7 +10,7 @@ and a midweek service work just like a Sunday:
 | **2 days before**, 10:00 (a Friday for a Sunday) | people who haven't said yes | Messages, email or SMS |
 | **The day before**, 16:00 – "Tomorrow, Sun 14 Dec, you are serving at 10:00 as Reader." | everyone serving | Messages only |
 
-Each of the four can be switched off on its own, and the days and times changed (Settings → Reminders, coming in the next update).
+Each of the four can be switched off on its own, and the days and times changed (**Settings → Reminders**).
 Someone serving twice on one day (8:00 and 10:00) gets one message listing both. If someone serving switches email or SMS
 reminders off on their Me page, the roster team gets a note in Messages so they can phone them.
 
@@ -23,7 +23,7 @@ A small robot on GitHub sends the emails and SMS every hour (at about 17 minutes
 when somebody doesn't answer in time. This page sets it up. It takes about 30 minutes, once.
 
 Until it is set up, nothing breaks: the reminders in Messages still go, and the robot's log just says what is waiting.
-Nothing goes by email or SMS until the roster team switches reminders on (**Settings → Reminders**, coming in the next update).
+Nothing goes by email or SMS until the roster team switches reminders on (**Settings → Reminders**; an Administrator switches SMS on there and sets the monthly limit).
 
 ## What you need
 - The **robot's Church & Trellis sign-in**. If the Elvanto robot (`docs/ELVANTO-ROBOT.md`) or event emails (`docs/EVENT-EMAILS.md`)

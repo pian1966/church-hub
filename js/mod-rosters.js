@@ -1613,7 +1613,8 @@
         '<div class="btns" style="margin-top:10px"><button class="btn primary small" data-act="rosters:lkeep">' + T('Keep these') + '</button><button class="btn small" data-act="rosters:ldiscard">' + T('Discard') + '</button></div></div>';
     }
     html += lateBar();
-    if (!svcs.length) return html + '<p class="empty">' + T('No services in this month yet.') + '</p>';
+    var smsBox = smsPanel(t);
+    if (!svcs.length) return html + '<p class="empty">' + T('No services in this month yet.') + '</p>' + smsBox;
     html += svcs.map(function (sv) {
       var rows = plist.filter(function (p) { return runsAt(p, sv); }).map(function (p) {
         var here = mine.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; }), extra = preview.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; });
@@ -1630,7 +1631,31 @@
       }).join('') + '</div></details>' : '';
       return '<section class="panel lsvc" style="' + svcStyle(sv) + '"><h2 class="team-h"><span class="grow">' + esc(H.fmt(sv.date, true)) + ' · ' + esc(sv.time) + '</span><small class="muted">' + esc(sv.name) + '</small></h2>' + (rows || '<p class="hint">' + T('Nothing needed here.') + '</p>') + oth + '</section>';
     }).join('');
-    return html;
+    return html + smsBox;
+  }
+  /** Roster reminders by SMS (catch-up plan step 7): the team's leader records that someone on the team, with no email address, agreed to
+   *  reminders by SMS – or no longer wants them. Never a number: only whether one is on their record. Folded until opened. */
+  function smsSet(el, on) {
+    S.setRemindPrefs(el.dataset.id, { sms: on }, { teamId: el.dataset.t, positionId: el.dataset.p }).then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.')); });
+  }
+  function smsPanel(t) {
+    if (!t || !H.can('rosters.recordSms', t.id)) return '';
+    // who is on the team: a leader's app has the team's pool (names and roles only – no email address or number); the office has the skills
+    var pool = S.get('teamPools', t.id), seen = {}, list = [];
+    (pool ? pool.skills || [] : S.list('skills').filter(function (k) { var po = pos(k.positionId); return po && po.teamId === t.id; })).forEach(function (k) {
+      var p = S.get('people', k.personId); if (seen[k.personId] || (p && (p.active === false || p.email))) return;
+      var q = pool && (pool.people || []).filter(function (y) { return y.id === k.personId; })[0];
+      seen[k.personId] = 1; list.push({ id: k.personId, name: q ? q.n : H.name(p), pos: k.positionId, noMobile: !!p && 'mobile' in p && !p.mobile });   // a leader isn't given the number, so can't tell
+    });
+    list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var rows = list.map(function (x) {
+      var on = S.remindPrefs(x.id).sms === true;
+      return '<div class="item"><span class="grow"><b>' + esc(x.name) + '</b>' + (x.noMobile ? '<small>' + esc(T('Ask the office to add their cellphone number')) + '</small>' : on ? '<small>' + esc(T('Agreed to SMS reminders')) + '</small>' : '') + '</span>' +
+        (x.noMobile ? '' : '<button class="btn small" data-act="rosters:' + (on ? 'smsstop' : 'smsagree') + '" data-id="' + esc(x.id) + '" data-t="' + esc(t.id) + '" data-p="' + esc(x.pos) + '">' + (on ? T('They no longer want SMS reminders') : T('They agreed to SMS reminders')) + '</button>') + '</div>';
+    });
+    if (!rows.length) return '';
+    return '<details class="panel sms-rec" id="sms-rec"><summary><b>' + T('SMS reminders for people without email') + '</b></summary><p class="hint">' +
+      T('Reminders by SMS are only for people with no email address who agreed to them. Tell us here when someone on your team has.') + '</p><div class="list">' + rows.join('') + '</div></details>';
   }
   /** Children's ministry: the switch for other teams' drafts. Only when there is something to show; off every time the page opens. */
   function otherDraftsChip(svcs, t) {
@@ -2156,6 +2181,12 @@
         document.getElementById('rs-everyv').value = el.dataset.v;
       },
       awayfree: function (el) { var u = H.user(); if (u) markAsks(u.id, 'free'); H.render(); H.toast(T('Thank you!')); },
+      remindone: function (el) {   // from a "Still to answer" message: a message from the leader to that one person
+        var a = S.get('assignments', el.dataset.id); if (!a || a.status !== 'pending' || lateWaiting(a)) return;
+        var told = toldText(tell([a], 'remind')); H.render(); H.toast(told || T('Messages are switched off (Settings → Apps)'));
+      },
+      smsagree: function (el) { smsSet(el, true); },
+      smsstop: function (el) { smsSet(el, false); },
       remind: function () {
         var ids = inView().map(function (s) { return s.id; });
         var people = R.byPerson(S.find('assignments', function (a) { return a.status === 'pending' && !lateWaiting(a); }), S.list('services').filter(function (x) { return !R.isCancelled(x); }), { waiting: true, today: H.today(), serviceIds: ids });

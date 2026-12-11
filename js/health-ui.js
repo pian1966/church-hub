@@ -28,6 +28,14 @@
       location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts() });
     memo = { v: v, value: value }; return value;
   }
+  /** Roster reminders (js/remind.js; the reminder robot writes robotStatus/reminders – counts only, nothing until it has run once): failed
+   *  email or SMS, copies of an address missing or out of date, and fewer than 10 SMS left this month. Already loaded for Administrators. */
+  function remindChecks() {
+    var rs = S.get('robotStatus', 'reminders'); if (!rs || S.preview()) return [];
+    var n = function (x) { return typeof x === 'number' && x > 0 ? x : 0; }, href = '#/settings/reminders';
+    return [{ id: 'remindFailed', cadence: 'weekly', count: n(rs.failed), href: href }, { id: 'remindCopies', cadence: 'weekly', count: n(rs.noCopy), href: '#/people' },
+      { id: 'remindSms', cadence: 'weekly', count: rs.smsOn === true && typeof rs.smsLeft === 'number' && rs.smsLeft < 10 ? 1 : 0, href: href, left: n(rs.smsLeft) }];
+  }
   /** The words of one check that has something to look at. */
   function line(c) {
     var n = c.count, year = function (words) { return words + ' · ' + T('this financial year'); };   // counts kept to the financial year (Petty.health)
@@ -50,6 +58,9 @@
       pettyNotClosed: function () { return TN("{n} petty cash wallet has a month still to close", "{n} petty cash wallets have a month still to close", n); },
       pettyNotConfirmed: function () { return TN("{n} closed petty cash month is waiting to be confirmed", "{n} closed petty cash months are waiting to be confirmed", n); },
       pettyAdjusted: function () { return year(TN("{n} cash count difference has been approved", "{n} cash count differences have been approved", n)); },
+      remindFailed: function () { return TN('{n} reminder by email or SMS could not be sent at the last run', '{n} reminders by email or SMS could not be sent at the last run', n); },
+      remindCopies: function () { return TN('{n} person’s reminder address is missing or out of date', '{n} people’s reminder addresses are missing or out of date', n); },
+      remindSms: function () { return TN('Only {n} SMS reminder is left this month', 'Only {n} SMS reminders are left this month', c.left); },
       lateDeclines: function () { return TN('{n} scheduled position was given up on the day or the day before', '{n} scheduled positions were given up on the day or the day before', n); },
       thinTeams: function () { return TN('{n} role has few regular volunteers for what it needs', '{n} roles have few regular volunteers for what they need', n); },
       trainees: function () { return TN('{n} person is still learning a role and waiting to be signed off', '{n} people are still learning a role and waiting to be signed off', n); },
@@ -60,7 +71,7 @@
 
   function card() {
     if (!H.can('*') || typeof Health === 'undefined') return '';
-    var list = results(), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
+    var list = results().concat(remindChecks()), look = list.filter(function (c) { return c.count > 0; }), clear = list.length - look.length;
     return '<section class="panel health-card" id="health-card"><h2>' + T('Church health tests') + '</h2>' +
       (look.length ? '<ul class="todo">' + look.map(function (c) {
         return '<li><a href="' + esc(link(c)) + '"><span class="dot" style="--c:' + TINT + '"></span><span class="grow">' + esc(line(c)) + '</span><span class="tag" style="--c:' + TINT + '">' + esc(T(CADENCE[c.cadence])) + '</span></a></li>';

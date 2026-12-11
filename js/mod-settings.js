@@ -73,6 +73,7 @@
     ['application', TX('Membership application'), TX('Declaration, documents to read, loyalty'), 'features', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', 'partner partnership membership member application form declaration constitution statement of faith denomination affiliation loyalty links documents'],
     // Who can see what, attendees and what Pastors can do are one page (asked for 19 Nov 2026): the old addresses still open it
     ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as designated jobs children’s minister childrens minister church secretary under 18'],
+    ['reminders', TX('Reminders'), TX('Roster reminders by Messages, email and SMS'), 'comms', 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', 'reminders reminder roster nudge sms text email gmail bulksms quiet hours days before good friday messages monthly limit'],
     ['emails', TX('Email templates'), TX('Birthday, anniversary and welcome emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template birthday anniversary welcome newcomer gmail signed sign off']
   ];
   /** The Senior Pastor (Rector) without the "settings" tick: only what attendees may do and the membership application. */
@@ -80,7 +81,9 @@
   /** The addresses the three pages had before they became one, and the panel each now opens at. */
   var MERGED = { attendees: 'st-att', pastors: 'pastor-can' };
   function limited() { return !H.can('*') && !H.can('settings.manage'); }
-  function shown() { return limited() ? SECTIONS.filter(function (x) { return RECTOR_SECTIONS.indexOf(x[0]) >= 0; }) : SECTIONS; }
+  /** Reminders (Settings → Reminders): the roster team (Administrators, Roster coordinators), whether or not they may change the rest of Settings. */
+  function remindOk() { return H.isOn('rosters') && H.can('rosters.reminders'); }
+  function shown() { return SECTIONS.filter(function (x) { return x[0] === 'reminders' ? remindOk() : !limited() || (H.isRector() && RECTOR_SECTIONS.indexOf(x[0]) >= 0); }); }
   function sectionOf(id) { var all = shown(); if (MERGED[id]) id = 'access'; return all.filter(function (x) { return x[0] === id; })[0] || all[0]; }
   /** Settings → Attendees: what people on Basic access who aren't Church Partners (or staff) may see and do (settings.attendeeCan). */
   var ATTENDEE_ROWS = Access.ATTENDEE_ROWS;   // js/access.js
@@ -280,11 +283,88 @@
       '<p class="hint"><a href="' + guide + '" target="_blank" rel="noopener">Setup guide (docs/AI-SEARCH-SETUP.md)</a> · Before switching on, the Information Officer should agree and the privacy notice should say questions, and photos of sign-up sheets and visitor cards, go to Google’s Gemini.</p></section>';
   }
 
+  /* ---------- Reminders (roster reminders, catch-up plan step 7; the rules are js/remind.js, saved by Store.setReminders / setSms) ----------
+   * Every time counts back from the service's own day, so there are never weekdays here. Switched off until the roster team switches it on. */
+  var RM_KINDS = [
+    ['nudge', TX('A nudge'), TX('To people who haven’t answered yet, if they were asked before then.'), 'nudgeOn', 'nudgeBefore', 'nudgeAt', 28],
+    ['first', TX('The first reminder'), TX('To everyone serving.'), 'firstOn', 'firstBefore', 'firstAt', 7],
+    ['last', TX('The final reminder'), TX('To people who haven’t said yes. Then their team’s leader is told.'), 'lastOn', 'lastBefore', 'lastAt', 7],
+    ['day', TX('The day before'), TX('To everyone serving, in Messages only (never email or SMS).'), 'dayBeforeOn', '', 'dayBeforeAt', 1]
+  ];
+  /** Good Friday of this year, or next year's once it has passed (Easter by the usual calendar rule, two days back). */
+  function goodFriday(today) {
+    var y = +today.slice(0, 4), g = function (y) {
+      var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), gg = Math.floor((b - f + 1) / 3),
+        h = (19 * a + b - d - gg + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+        month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+      return Remind.addDays(y + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day, -2);
+    };
+    return g(y) >= today ? g(y) : g(y + 1);
+  }
+  function nextSunday(today) { var d = today; while (new Date(d + 'T12:00:00Z').getUTCDay() !== 0) d = Remind.addDays(d, 1); return d; }
+  /** What would happen for a service on this day, from the saved settings: one line for each reminder that is on. */
+  function remindExample(svcDate, cfg) {
+    var s = Remind.settings(cfg), m = Remind.moments({ date: svcDate, time: '10:00' }, cfg), say = {
+      nudge: TX('{day} at {time}: a nudge to anyone who hasn’t answered yet'), first: TX('{day} at {time}: a reminder to everyone serving'),
+      last: TX('{day} at {time}: a reminder to anyone who hasn’t said yes, and their leader is told'), day: TX('{day} at {time}: a note in Messages to everyone serving') };
+    var lines = RM_KINDS.filter(function (k) { return s[k[3]]; }).map(function (k) { return '<li>' + esc(T(say[k[0]], { day: H.fmt(Remind.local(m[k[0]]).date), time: s[k[5]] })) + '</li>'; });
+    return '<p style="margin:10px 0 4px"><b>' + esc(T('A service on {day}', { day: H.fmt(svcDate) })) + '</b></p>' + (lines.length ? '<ul class="rm-eg">' + lines.join('') + '</ul>' : '<p class="muted small">' + T('Every reminder is switched off.') + '</p>');
+  }
+  function renderReminders() {
+    var cfg = S.reminders(), on = cfg.remindOn, today = H.today(), rs = S.get('robotStatus', 'reminders');
+    var html = '<section class="panel" id="rm-on"><h2>' + T('Roster reminders') + '</h2>' +
+      '<p class="hint" style="margin-top:0">' + T('Church & Trellis reminds people who are serving: in Messages always, and by email or SMS when they have chosen it on their Me page.') + '</p>' +
+      '<p style="margin:0 0 8px"><span class="tag ' + (on ? 'ok' : 'grey') + '">' + (on ? T('On') : T('Off')) + '</span> ' +
+      '<button class="btn small" data-act="settings:remindtoggle" data-v="' + (on ? 'off' : 'on') + '">' + (on ? T('Switch reminders off') : T('Switch reminders on')) + '</button></p>' +
+      '<p class="hint">' + T('Before you switch this on, the church’s setup steps in ROSTER-REMINDERS.md must be done: the database index, and the Gmail and BulkSMS secrets.') + '</p></section>';
+    var num = function (id, v, max) { return '<label class="field req">' + T('Days before the service') + '<input id="' + id + '" type="number" inputmode="numeric" min="1" max="' + max + '" value="' + v + '"></label>'; };
+    var tm = function (id, v, lab) { return '<label class="field req">' + lab + '<input id="' + id + '" type="time" value="' + esc(v) + '"></label>'; };
+    html += '<section class="panel" id="rm-when"><h2>' + T('When reminders go') + '</h2><p class="hint" style="margin-top:0">' + T('Every reminder counts back from the service’s own day, so Good Friday and Christmas Day work like a Sunday.') + '</p>' +
+      RM_KINDS.map(function (k) {
+        return '<div class="rm-kind"><label class="check"><input type="checkbox" id="rm-' + k[3] + '"' + (cfg[k[3]] ? ' checked' : '') + '><span><b>' + esc(T(k[1])) + '</b><br><span class="muted small">' + esc(T(k[2])) + '</span></span></label>' +
+          '<div class="two">' + (k[4] ? num('rm-' + k[4], cfg[k[4]], k[6]) : '<p class="muted small" style="align-self:end;margin:0 0 10px">' + T('Always the day before.') + '</p>') + tm('rm-' + k[5], cfg[k[5]], T('At')) + '</div></div>';
+      }).join('') +
+      '<h3 style="margin:14px 0 4px">' + T('Quiet hours') + '</h3><div class="two">' + tm('rm-quietFrom', cfg.quietFrom, T('No reminders from')) + tm('rm-quietTo', cfg.quietTo, T('until')) + '</div>' +
+      '<p class="hint">' + T('A reminder that falls in quiet hours waits until they end.') + ' ' + T('Someone who never answers can get up to four messages for one service.') + '</p>' +
+      '<p id="rm-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn primary" data-act="settings:remindsave">' + T('Save') + '</button></p></section>';
+    html += '<section class="panel" id="rm-eg"><h2>' + T('What this does') + '</h2><p class="hint" style="margin-top:0">' + T('From what is saved, for a service at 10:00.') + '</p>' +
+      remindExample(nextSunday(today), cfg) + remindExample(goodFriday(today), cfg) + '</section>';
+    if (H.can('rosters.sms')) {
+      var left = rs && typeof rs.smsLeft === 'number' ? rs.smsLeft : null;
+      html += '<section class="panel" id="rm-sms"><h2>' + T('Reminders by SMS') + '</h2><p class="hint" style="margin-top:0">' +
+        T('Each SMS costs the church money. SMS goes only to people with no email address who agreed to it, and never more than the limit below each month.') + '</p>' +
+        '<label class="check"><input type="checkbox" id="rm-smsOn"' + (cfg.smsOn ? ' checked' : '') + '><span><b>' + T('Send reminders by SMS') + '</b></span></label>' +
+        '<label class="field req">' + T('Most SMS each month') + '<input id="rm-smsLimit" type="number" inputmode="numeric" min="0" max="' + Remind.SMS_MAX + '" value="' + cfg.smsLimit + '"></label>' +
+        (left !== null ? '<p class="hint">' + esc(TN('{n} SMS left this month, at the robot’s last run.', '{n} SMS left this month, at the robot’s last run.', left)) + '</p>' : '') +
+        '<p id="rm-sms-err" class="note bad" hidden></p><p style="margin:10px 0 0"><button class="btn small" data-act="settings:smssave">' + T('Save SMS settings') + '</button></p></section>';
+    }
+    return html;
+  }
+  function remindRead() {
+    var f = {}, v = function (id) { return document.getElementById(id); };
+    RM_KINDS.forEach(function (k) {
+      f[k[3]] = v('rm-' + k[3]).checked; f[k[5]] = v('rm-' + k[5]).value;
+      if (k[4]) f[k[4]] = v('rm-' + k[4]).value === '' ? NaN : Number(v('rm-' + k[4]).value);
+    });
+    f.quietFrom = v('rm-quietFrom').value; f.quietTo = v('rm-quietTo').value;
+    return f;
+  }
+  function remindTry(f, errId) {
+    var ok = Remind.checkSettings(f), err = document.getElementById(errId);
+    if (!ok.ok) {
+      err.textContent = ok.why === 'days' ? T('Days before must be a whole number: from 1 to 28 for a nudge, and from 1 to 7 for the others.') : ok.why === 'time' ? T('Please give each time as hours and minutes, like 10:00.') : ok.why === 'smsLimit' ? T('Choose a number from 0 to {max}.', { max: Remind.SMS_MAX }) : T('That isn’t a number of days or a time Church & Trellis can use.');
+      err.hidden = false; return false;
+    }
+    err.hidden = true; return true;
+  }
+  function remindDone(p) { p.then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.'), true); }); }
+
   function render(parts) {
     var st = S.settings(), a = sectionOf((parts && parts[0]) || 'general')[0];
     var body;
     if (a === 'terminology') body = renderTerminology(st);
     else if (a === 'emails') body = renderEmailTemplates(st);
+    else if (a === 'reminders') body = renderReminders();
     else if (a === 'colours') body = renderTheme(st) + renderLook(st);
     else if (a === 'apps') body = renderApps(st);
     else if (a === 'application') body = window.PeopleParts && PeopleParts.formSettings ? PeopleParts.formSettings() : '';
@@ -655,7 +735,7 @@
 
   H.register({
     id: 'settings', name: 'Settings', desc: 'Church details, apps and access', icon: H.ICON.settings, tint: '#6B625A', roles: ['admin'], perm: 'settings.manage',
-    also: function () { return H.isRector(); },   // the Senior Pastor (Rector): Attendees and the membership application
+    also: function () { return H.isRector() || remindOk(); },   // the Senior Pastor (Rector): Attendees and the membership application; the roster team: Reminders
     todos: function (u) {
       return dailyEmailTodos();
     },
@@ -664,7 +744,7 @@
         setTimeout(function () { showSendDialog(decodeURIComponent(parts[1])); }, 50);
         return render(['emails']);
       }
-      return H.can('settings.manage') || H.isRector() ? render(parts) : '<p class="empty">' + T('Only Administrators can change settings.') + '</p>';
+      return H.can('settings.manage') || H.isRector() || remindOk() ? render(parts) : '<p class="empty">' + T('Only Administrators can change settings.') + '</p>';
     },
     after: function () {
       var on = document.querySelector('.set-link.on');   // phones: the topic strip shows the open topic
@@ -915,6 +995,12 @@
         sl.push({ id: Serving.newSlotId(time, venue, sl), label: label, day: day, time: time, venue: venue });
         S.setSettings({ serviceSlots: sl }, 'Added a regular service: ' + label + (venue ? ' at ' + venue : ''));
         H.render(); H.toast(T('Service added'));
+      },
+      remindtoggle: function (el) { remindDone(S.setReminders({ remindOn: el.dataset.v === 'on' })); },
+      remindsave: function () { var f = remindRead(); if (remindTry(f, 'rm-err')) remindDone(S.setReminders(f)); },
+      smssave: function () {
+        var lim = document.getElementById('rm-smsLimit').value, f = { smsOn: document.getElementById('rm-smsOn').checked, smsLimit: lim === '' ? NaN : Number(lim) };
+        if (remindTry(f, 'rm-sms-err')) remindDone(S.setSms(f));
       },
       delslot: function (el) {
         var sl = Serving.savedSlots(S.settings()), x = sl.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return;

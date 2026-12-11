@@ -334,8 +334,11 @@ a time, South African time; set up: `docs/ROSTER-REMINDERS.md`; tests `tests/ros
    (missing or refused: counted, nothing sent), then `Remind.pickWay`; a way whose secrets are missing is counted as waiting and **not claimed**, so it goes once set up;
 6. claims every turn of the person in **one write**, each note `v + 1` with the item under `mail` or `sms`, and with SMS `smsUse.sent` + 1 (one SMS covers their
    turns; two people by SMS are always two writes); a refusal means it isn't sent;
-7. sends: email one by one (Gmail, the person's language), SMS together in one BulkSMS request (Basic auth with the API token, `+27…`, plain letters, at most 160);
-   a failure adds `<kind>:<person>:<mail|sms>` to `fail` (v + 1);
+7. sends: each email straight after its own claim (Gmail, the person's language), the SMS together in one BulkSMS request at the end (Basic auth with the API token, `+27…`, plain letters, at most 160);
+   a failure adds `<kind>:<person>:<mail|sms>` to `fail` (v + 1). Before the first claim by email it checks the Gmail sign-in (nodemailer `verify`), before the first by SMS the BulkSMS token
+   (`GET /profile`, which sends nothing); a check that fails claims nothing that way (counted as waiting, the log names the secrets, the run fails). Database trouble that isn't a plain refusal
+   (allowance used up, a server error) stops the claiming: what was claimed is still sent, the counts are written, the run fails, and the rest goes at the next run. A run started by hand
+   (the trial run) makes both checks even while reminders are off or in quiet hours. "Prepare existing rosters" gives older turns on coming services their `periodId` and `teamId` (0.148.1), so step 4 finds them;
 8. deletes notes whose service was more than 30 days ago, and writes counts only to `robotStatus/reminders` (`sentMail`, `sentSms`, `failed`, `noCopy`,
    `smsLeft`, `smsOn`, `chainsMoved`, `mailWaiting`, `smsWaiting`, `reads`, `state`, `lastRun`). The log is counts only: never names, numbers, addresses, dates or ids.
 

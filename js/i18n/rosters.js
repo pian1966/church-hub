@@ -729,6 +729,9 @@ I18n.rows([
     ["Remind leaders {n} days before", "Herinner leiers {n} dae vooraf", "Khumbuza abaholi ngaphambi kwezinsuku ezingu-{n}", "Khumbuza abakhokheli kwiintsuku ezi-{n} ngaphambi"],
     ["Choose a number from 1 to 28.", "Kies ’n getal van 1 tot 28.", "Khetha inombolo kusuka ku-1 kuya ku-28.", "Khetha inani ukusuka kwi-1 ukuya kwi-28."],
     // The reminder robot's emails and SMS (robot/roster-reminders.js; catch-up plan step 6). Never a reason, never anyone else.
+    // The day-before message in Messages (js/remind.js dayText; written by each person's own app, never by email or SMS)
+    ["Tomorrow, {day}, you are serving at {time} as {role}.", "Môre, {day}, dien jy om {time} as {role}.", "Kusasa, {day}, ukhonza ngo-{time}: {role}.", "Ngomso, {day}, ukhonza ngo-{time}: {role}."],
+    ["Tomorrow, {day}, you are serving:", "Môre, {day}, dien jy:", "Kusasa, {day}, ukhonza:", "Ngomso, {day}, ukhonza:"],
     ["You are serving on {role}, {when}.", "Jy dien as {role}, {when}.", "Ukhonza: {role}, {when}.", "Ukhonza: {role}, {when}."],
     ["You haven’t answered yet: you are on the roster for {role}, {when}.", "Jy het nog nie geantwoord nie: jy is op die rooster vir {role}, {when}.", "Awukaphenduli: usohlwini lokukhonza ({role}), {when}.", "Akukaphenduli: ukuludwe lokukhonza ({role}), {when}."],
     ["Can you take a place serving on {role}, {when}?", "Kan jy ’n plek inneem om te dien as {role}, {when}?", "Ungathatha indawo yokukhonza ({role}), {when}?", "Ungathatha indawo yokukhonza ({role}), {when}?"],

@@ -82,7 +82,24 @@ ok(['admin', 'pastor', 'rosters', 'kids', 'partner'].every(k => A.allows('market
 ok(!A.allows('board.view', who('attendee')), 'Community board: not attendees until the church decides');
 ok(A.allows('support.manage', who('admin')) && A.allows('support.manage', who('pastor', 'p', { ticks: ['settings'] })) && !A.allows('support.manage', who('pastor', 'p', { ticks: ['leave'] })) && !A.allows('support.manage', who('partner')),
   'Subscription: Administrators, and Pastors with the “settings” tick (as before)');
-ok(A.PARTS.filter(p => p.soon).length === 0, 'no placeholders left: Petty cash has its screens (js/mod-petty.js)');
+ok(A.PARTS.filter(p => p.soon).map(p => p.id).join() === 'visits', 'one placeholder: Pastoral care (the data layer is built; the screens come next)');
+// Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md section 3): designated jobs, the visitors' job and who opens which screen
+{
+  const st = { careCoordIds: ['co', 'dep'], communionIds: ['ca'], careConcernIds: ['cw', 'pp'], secretaryIds: ['sec'], carers: { visits: ['vis'] }, seniorPastorId: 'rec' };
+  const ppl = people.concat([{ id: 'vis' }]), w = (kind, id, more) => Object.assign(who(kind, id), { settings: st, people: ppl }, more);
+  ok(A.holders('careCoord', st).join() === 'co,dep' && A.POSITIONS.careCoord.max === 2 && A.POSITIONS.careConcern.by.join() === 'admin' && A.POSITIONS.careCoord.by.join() === 'admin,rector',
+    'the coordinator and deputy, communion assistants and concern contacts are designated jobs (the concern contacts: Administrators only)');
+  ok(A.jobHolders('carers', 'visits', st, ppl).join() === 'vis' && A.jobHolders('carers', 'visits', {}, ppl).length === 0, 'pastoral visitors: chosen, nobody by default');
+  ok(A.allows('visits.list', w('partner', 'co')) && A.allows('visits.list', w('pastor', 'x')) && !A.allows('visits.list', w('partner', 'vis')) && !A.allows('visits.list', w('admin', 'a')),
+    'the care list: the coordinator, the deputy and the pastors – not an Administrator who holds no care job');
+  ok(A.allows('visits.mine', w('partner', 'vis')) && !A.allows('visits.mine', w('attendee', 'vis')) && A.allows('visits.group', w('partner', 'l', { leads: true })) && !A.allows('visits.group', w('partner', 'l')),
+    'a named visitor opens My people; a Care Group leader My group');
+  ok(A.allows('visits.ill', w('partner', 'sec')) && A.allows('visits.ill', w('partner', 'l', { leads: true })) && !A.allows('visits.ill', w('partner', 'ca')), 'the Seriously ill list: the secretary and every Care Group leader');
+  ok(A.allows('visits.concerns', w('partner', 'cw')) && !A.allows('visits.concerns', w('pastor', 'pp')) && !A.allows('visits.concerns', w('admin', 'x')), 'a concern about a minister: the concern contacts who are not pastors, never a pastor on the list');
+  ok(A.allows('visits.round', w('partner', 'ca')) && A.allows('visits.settings', w('pastor', 'rec', { rector: true })) && A.allows('visits.settings', w('partner', 'co')) && !A.allows('visits.settings', w('pastor', 'x')),
+    'communion assistants open the round; the Rector and the coordinator Settings → Pastoral care');
+  ok(A.KINDS.every(k => A.allows('visits.refer', w(k, 'z'))), 'anyone signed in may say "Someone is unwell"');
+}
 ok(A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'] }, people).join() === 's' && A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'], keepers: { petty: ['m'] } }, people).join() === 'm'
   && A.jobHolders('pettyKeepers', 'board', { rosterExtra: ['s'] }, people).length === 0, 'petty cash Keepers: the church secretary until the church chooses (not the board’s keepers)');
 ok(A.allows('petty.keep', who('partner', 's')) && !A.allows('petty.keep', who('admin', 'a')) && A.allows('petty.use', who('rosters', 'x')) && !A.allows('petty.use', who('partner', 'm')),
@@ -136,6 +153,11 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   // Firebase refuses to publish rules with too many functions on the database level (178 was accepted, 215 refused on 7 Dec 2026); the emulator doesn't notice
   const top = (rules.match(/^ {4}function \w+/gm) || []).length;
   ok(top > 50 && top <= 150, 'firestore.rules: at most 150 functions on the top level (' + top + ') – put a helper used by one section inside its match block');
+  // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
+  // still need room, and 13,289 bytes are kept back for fixes. Pastoral care's own part is measured between its two markers.
+  const bytes = Buffer.byteLength(rules), pc = (rules.match(/\/\/ ---------- Pastoral care and visits[\s\S]*?\/\/ ---------- end of Pastoral care and visits ----------/) || [''])[0];
+  console.log('  firestore.rules: ' + bytes + ' bytes; Pastoral care and visits: ' + Buffer.byteLength(pc) + ' bytes in its section');
+  ok(bytes <= 243000, 'firestore.rules: at most 243,000 bytes (' + bytes + ')');
 }
 console.log('Team leaders');
 {

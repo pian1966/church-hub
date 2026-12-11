@@ -123,7 +123,10 @@ var Access = (function () {
     // Petty cash Keepers approve spends, top up tins, move cash between tins (stage 3; someone else approves) and pay people back (docs/PETTY-CASH-PLAN.md). Decided 27 Nov 2026: the
     // church secretary (settings.rosterExtra) to begin with; an Administrator changes or adds Keepers (settings.keepers.petty).
     pettyKeepers: { key: 'keepers', label: TX('Petty cash keepers'), one: TX('Petty cash keeper'), parts: ['petty'],
-      defaults: function (st) { return (st.rosterExtra || []).slice(); } }
+      defaults: function (st) { return (st.rosterExtra || []).slice(); } },
+    // Pastoral visitors (docs/PASTORAL-VISITS-PLAN.md section 3): named on a person's care-list entry; this list only tells each
+    // person's app to load their people (settings.carers.visits). Chosen by the coordinator and the pastors; nobody by default.
+    carers: { key: 'carers', label: TX('Pastoral visitors'), one: TX('Pastoral visitor'), parts: ['visits'], defaults: function () { return []; } }
   };
   /* ---------- designated jobs (decided 10 Dec 2026): church-wide positions, not access levels ----------
    * Chosen people, possibly on the staff, possibly not, kept in the settings as plain lists of person ids (settings.<key>) that the
@@ -131,7 +134,12 @@ var Access = (function () {
    * nobody holds one until an Administrator chooses them (Settings → Access and roles → Designated jobs). */
   var POSITIONS = {
     childMinisters: { key: 'childMinisterIds', label: TX('Children’s ministers'), one: TX('Children’s minister') },
-    secretary: { key: 'secretaryIds', label: TX('Church secretary'), one: TX('Church secretary') }
+    secretary: { key: 'secretaryIds', label: TX('Church secretary'), one: TX('Church secretary') },
+    // Pastoral care (docs/PASTORAL-VISITS-PLAN.md section 3, decided 11 Dec 2026). max: how many; by: who may change it (firestore.rules
+    // settings): the coordinator first, then the deputy; the concern contacts hear a concern about a minister (changed with careConcernOk)
+    careCoord: { key: 'careCoordIds', label: TX('Pastoral care coordinator and deputy'), one: TX('Pastoral care coordinator'), max: 2, by: ['admin', 'rector'] },
+    communion: { key: 'communionIds', label: TX('Communion assistants'), one: TX('Communion assistant'), by: ['admin', 'rector', 'careCoord'] },
+    careConcern: { key: 'careConcernIds', label: TX('Concern contacts'), one: TX('Concern contact'), max: 5, by: ['admin'] }
   };
   /** The people (ids) chosen for a designated job: as saved, once each, nothing guessed. */
   function holders(pos, settings) {
@@ -276,6 +284,24 @@ var Access = (function () {
         'serve.view': { kinds: EVERYONE }
       },
       settings: [] },
+    // Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; the data layer is built, the screens come next). These open the screens
+    // only: what each person may read is decided by the database rules, and js/visits.js says the same for one record. pos: a designated
+    // job (POSITIONS); leads: leads a Care Group; not: never these kinds, whatever else.
+    { id: 'visits', name: TX('Pastoral care'), desc: TX('The care list, visits and their notes, needs, and the communion round'), optIn: true, soon: true,
+      perms: {
+        'visits.record': { kinds: STAFF_ROLES.slice(), pos: ['careCoord', 'communion'], job: 'carers', leads: true },
+        'visits.list': { kinds: ['pastor'], pos: ['careCoord'] },
+        'visits.mine': { kinds: [], job: 'carers' },
+        'visits.group': { kinds: [], leads: true },
+        'visits.ill': { kinds: ['pastor'], pos: ['careCoord', 'secretary'], leads: true },
+        'visits.round': { kinds: ['pastor'], pos: ['careCoord', 'communion'] },
+        'visits.overview': { kinds: ['pastor'], pos: ['careCoord'] },
+        'visits.totals': { kinds: ['pastor'], pos: ['careCoord'] },   // and Council (firestore.rules councilMember)
+        'visits.refer': { kinds: EVERYONE },
+        'visits.concerns': { kinds: [], not: ['pastor'], pos: ['careConcern'] },
+        'visits.settings': { kinds: ['admin'], ability: 'settings', pos: ['careCoord'], rector: true }
+      },
+      settings: ['careCoordIds', 'communionIds', 'carers.visits', 'careConcernIds', 'careConcernOk', 'careTimes', 'careLoad', 'careRemindOn', 'carePrayGroup', 'visitsMonths', 'visitsMap', 'visitsKeep'] },
     { id: 'support', name: TX('Subscription'), desc: TX('A coffee a month keeps Church & Trellis going'),
       perms: {
         // As before: Administrators, and Pastors with the "settings" tick
@@ -295,8 +321,12 @@ var Access = (function () {
   function allows(perm, who) {
     var p = partOfPerm(perm); if (!p) return null;
     var rule = p.perms[perm], w = who || {};
+    if (rule.not && rule.not.indexOf(w.kind) >= 0) return false;
     if ((rule.kinds || []).indexOf(w.kind) >= 0) return true;
     if (rule.ability && w.kind === 'pastor' && (w.ticks || []).indexOf(rule.ability) >= 0) return true;
+    if (rule.pos && w.id && rule.pos.some(function (x) { return holders(x, w.settings).indexOf(w.id) >= 0; })) return true;
+    if (rule.leads && w.leads === true) return true;      // leads a Care Group (not a Midweek Group): Hub.can works it out
+    if (rule.rector && w.rector === true) return true;    // the Senior Pastor (settings.seniorPastorId)
     if (rule.job && w.id) {
       if (w.kind === 'attendee') return false;   // a keeper must be a Church Partner or on the staff
       return jobHolders(rule.job, p.id, w.settings, w.people).indexOf(w.id) >= 0;

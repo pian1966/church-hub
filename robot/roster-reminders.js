@@ -326,9 +326,20 @@ async function remind(ctx, c) {
       claimed.push({ it, n });
     });
     if (way === 'sms') writes.push(setFields('smsUse/' + smsMonth, { sent: ctx.smsUsed + 1 }));
-    let times;
+    let times, lost = false;
     try { times = await commit(writes); }
-    catch (e) { if (refused(e)) { c.claimRefused++; continue; } stopOn(e, c); break; }   // refused: another run claimed it, or the limit was reached
+    catch (e) {
+      if (refused(e)) { c.claimRefused++; continue; }   // refused: another run claimed it, or the limit was reached
+      stopOn(e, c);   // not a plain refusal: claim no more. But the write may have been made and only its answer lost – read it back once
+      const first = claimed[0], item = Remind.noteItem(first.it.kind, p.pid);
+      let back;
+      try { back = await getDoc('turnReminders/' + first.it.turnId); }
+      catch (e2) { c.maybeClaimed++; break; }   // nobody can know: counted, not sent
+      // Runs never overlap (the workflow's concurrency group), so this run's v with this item is this run's claim
+      if (!back || back.v !== first.n.v || (back[way] || []).indexOf(item) < 0) break;   // it didn't land: nothing claimed, the next run sends it
+      times = [back._updateTime || ''];
+      lost = true;
+    }
     claimed.forEach((x, i) => { x.n._updateTime = times[i] || ''; notes[x.it.turnId] = x.n; });
     if (way === 'sms') ctx.smsUsed++;
     const items = p.items.map(it => {
@@ -336,10 +347,11 @@ async function remind(ctx, c) {
       return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '' };
     });
     const msg = texts(items, copy, church, copy.lang), m = { p, to, msg, claimed, way };
-    if (way === 'sms') { smses.push(m); continue; }
+    if (way === 'sms') { smses.push(m); if (lost) break; continue; }
     // Email: sent straight after its own claim, so a run that stops later never leaves it claimed and unsent
     try { await sendMail(m.to, m.msg.subject, m.msg.text, fromName); c.sentMail++; }
     catch (e) { failed.push(m); }
+    if (lost) break;   // the claim landed though its answer was lost: sent, and the run still stops there
   }
   // SMS: those already claimed, together in one request
   if (smses.length) {
@@ -374,7 +386,7 @@ async function main() {
   const mailOk = !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD));
   const smsOk = !!(process.env.FAKE_SMS || (process.env.BULKSMS_TOKEN_ID && process.env.BULKSMS_TOKEN_SECRET));
   const c = { chainsMoved: 0, chainRefused: 0, chainSkipped: 0, notes: 0, noteSkipped: 0, noteRefused: 0, noteGetRefused: 0, people: 0, sentMail: 0, sentSms: 0, failed: 0,
-    failNoteRefused: 0, noCopy: 0, staleCopy: 0, noWay: 0, smsLimit: 0, badNumber: 0, mailWaiting: 0, smsWaiting: 0, claimRefused: 0, tidied: 0, smsError: 0,
+    failNoteRefused: 0, maybeClaimed: 0, noCopy: 0, staleCopy: 0, noWay: 0, smsLimit: 0, badNumber: 0, mailWaiting: 0, smsWaiting: 0, claimRefused: 0, tidied: 0, smsError: 0,
     stopped: 0, stoppedQuota: false };
   await signIn();
   // 1. The church's settings and this month's SMS count
@@ -424,6 +436,7 @@ async function main() {
     if (c.badNumber) extra.push(c.badNumber + ' with a mobile number that can’t be used');
     if (c.smsError) extra.push('BulkSMS refused the request (HTTP ' + c.smsError + ')');
     if (c.failNoteRefused) extra.push(c.failNoteRefused + ' failures that couldn’t be noted');
+    if (c.maybeClaimed) extra.push(c.maybeClaimed + (c.maybeClaimed === 1 ? ' reminder' : ' reminders') + ' may have been claimed but not sent');
     if (c.tidied) extra.push(c.tidied + ' old notes deleted');
     if (ctx.indexMissing) extra.push('the index for published turns isn’t made yet, so every published turn was read (docs/ROSTER-REMINDERS.md, step 5)');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');

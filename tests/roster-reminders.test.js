@@ -6,6 +6,7 @@ const http = require('http'), { execFile } = require('child_process'), path = re
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
 const R = require('../robot/robot.js');
+const Remind = require('../js/remind.js');
 const M = require('../robot/roster-reminders.js');
 const HOUR = 36e5;
 // The church's clock is South Africa (UTC+2): sast(2027, 3, 10, 10, 30) is Wednesday 10 March 2027, 10:30
@@ -25,8 +26,9 @@ ok(!/\d{7}|@/.test(M.safe(new Error('x 082 111 0002 anna@example.org'))), 'an er
 // ---- stand-in Google servers, with the rules that matter here ----
 const DB = {}, calls = [], commits = [], queries = [];
 let TIME = WED, stamp = 0, INDEX = true, REFUSE = {}, smsCalls = [], SMS_FAIL = false, SMS_AUTH = 200, smsChecks = [];
-// Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status }
-let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [];
+// Database trouble on the n-th claim (a write of turnReminders) or the n-th pointer (remindTo): { claim | pointer: n, code, status };
+// after: true makes the write and then answers with the error (the answer lost); readBack: true also fails a get of one note
+let TROUBLE = null, claimsSeen = 0, pointersSeen = 0, troubleAt = [], readBacks = [];
 const put = (p, data) => { DB[p] = { data, updateTime: 't' + (++stamp) }; };
 const docJSON = (p) => ({ name: 'projects/demo/databases/(default)/documents/' + p, fields: R.toValue(DB[p].data).mapValue.fields, updateTime: DB[p].updateTime });
 const deny = () => { const e = new Error('denied'); e.code = 403; e.status = 'PERMISSION_DENIED'; return e; };
@@ -91,7 +93,8 @@ const srv = http.createServer((req, res) => {
       const paths = writes.map(w => decodeURIComponent((w.update ? w.update.name : w.delete).split('/documents/')[1]));
       const isClaim = paths.some(x => x.startsWith('turnReminders/')) && writes.every(w => w.update) && !writes.some(w => (w.update.fields.fail || {}).arrayValue && ((w.update.fields.fail.arrayValue.values || []).length > ((DB[decodeURIComponent(w.update.name.split('/documents/')[1])] || { data: {} }).data.fail || []).length));
       const isPointer = paths.length === 1 && paths[0].startsWith('remindTo/');
-      if (TROUBLE && ((isClaim && ++claimsSeen === TROUBLE.claim) || (isPointer && ++pointersSeen === TROUBLE.pointer))) {
+      const trouble = !!TROUBLE && ((isClaim && ++claimsSeen === TROUBLE.claim) || (isPointer && ++pointersSeen === TROUBLE.pointer));
+      if (trouble && !TROUBLE.after) {
         troubleAt.push(paths); return send(TROUBLE.code, { error: { status: TROUBLE.status, message: 'trouble' } });
       }
       try {
@@ -110,6 +113,7 @@ const srv = http.createServer((req, res) => {
       } catch (e) { return send(e.code, { error: { status: e.status, message: e.message } }); }
       commits.push(plan.map(x => x[0]));
       const results = plan.map(([p, next]) => { if (next) put(p, next); else delete DB[p]; return { updateTime: next ? DB[p].updateTime : 'gone' }; });
+      if (trouble) { troubleAt.push(paths); return send(TROUBLE.code, { error: { status: TROUBLE.status, message: 'trouble' } }); }   // written, the answer lost
       return send(200, { writeResults: results });
     }
     const m = u.pathname.match(/\/documents\/?(.*)$/), p = m ? decodeURIComponent(m[1]) : '';
@@ -124,6 +128,8 @@ const srv = http.createServer((req, res) => {
         if (!d.data.forTurn || !(TIME < d.data.forAt + 10 * 6e4) || d.data.stale) return send(403, { error: { status: 'PERMISSION_DENIED' } });
       }
       if (p.startsWith('messages/') && DB[p] && DB[p].data.fromId !== 'robot') return send(403, { error: { status: 'PERMISSION_DENIED' } });
+      if (p.startsWith('turnReminders/') && TROUBLE && TROUBLE.readBack) { readBacks.push(p); return send(503, { error: { status: 'UNAVAILABLE' } }); }
+      if (p.startsWith('turnReminders/')) readBacks.push(p);
       return DB[p] ? send(200, docJSON(p)) : send(404, { error: { status: 'NOT_FOUND' } });
     }
     send(404, {});
@@ -134,7 +140,7 @@ const srv = http.createServer((req, res) => {
 const turn = (pid, o) => Object.assign({ serviceId: 's14', positionId: 'pSound', teamId: 'tSound', personId: pid, status: 'accepted', state: 'published', periodId: '2027-03', askedAt: '2027-02-20 08:00' }, o);
 function reset(o) {
   Object.keys(DB).forEach(k => delete DB[k]); calls.length = 0; commits.length = 0; queries.length = 0; smsCalls = []; REFUSE = {}; SMS_FAIL = false; INDEX = true;
-  SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = [];
+  SMS_AUTH = 200; smsChecks = []; TROUBLE = null; claimsSeen = 0; pointersSeen = 0; troubleAt = []; readBacks = [];
   put('settings/church', { churchName: 'St Example’s', rosterTeam: ['p09'], modules: { messages: true } });
   put('rosterConfig/main', Object.assign({ remindOn: true, smsOn: true, smsLimit: 5 }, (o || {}).cfg));
   put('services/s14', { date: '2027-03-14', time: '10:00', name: 'Morning' });
@@ -340,6 +346,30 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(!later.err && reached(later).sort().join() === '+27821110005,dan@example.org,yan@example.org' && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]',
       'the next run sends Dan’s, and the others not reached');
     ok(reached(r).concat(reached(later)).sort().join() === ALL5.split(',').sort().join() && doc('smsUse/2027-03').sent === 2, 'over the two runs: everyone once, nobody twice');
+    // The claim is written but its answer is lost (Architect's F2): read back once, and sent if it landed
+    reset(); TROUBLE = { claim: 3, code: 503, status: 'UNAVAILABLE', after: true };   // Dan's claim is made, then the server answers 503
+    r = await run(WED);
+    ok(r.err && r.err.code === 1 && JSON.stringify(troubleAt) === '[["turnReminders/tnDan"]]' && JSON.stringify(readBacks) === '["turnReminders/tnDan"]',
+      'a claim written but answered with a server error: the robot reads that note back once, and the run still ends as failed');
+    ok(reached(r).sort().join() === '+27821110002,anna@example.org,dan@example.org' && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]' && !doc('turnReminders/tnEve'),
+      '…the claim had landed, so Dan gets his email in this run; nobody after him is claimed');
+    ok(doc('robotStatus/reminders').sentMail === 2 && doc('robotStatus/reminders').state === 'stopped early' && !/may have been claimed/.test(r.stdout) && !PRIVATE.test(r.stdout), '…counted as sent; the log is counts only');
+    later = await run(WED + 15 * 6e4);
+    ok(!later.err && reached(later).sort().join() === '+27821110005,yan@example.org' && reached(r).concat(reached(later)).sort().join() === ALL5.split(',').sort().join(),
+      '…the next run sends the rest: everyone once, Dan not twice');
+    reset(); TROUBLE = { claim: 2, code: 503, status: 'UNAVAILABLE', after: true };   // Ben's SMS claim (with the month's count) is made, then 503
+    r = await run(WED);
+    ok(r.err && reached(r).sort().join() === '+27821110002,anna@example.org' && doc('smsUse/2027-03').sent === 1 && doc('robotStatus/reminders').sentSms === 1 && doc('robotStatus/reminders').smsLeft === Remind.smsLeft(Remind.settings(cfg()), 1),
+      'the same for an SMS: it goes with the others at the end, and the month’s count is one up (in the database and in the run’s figures)');
+    later = await run(WED + 15 * 6e4);
+    ok(reached(r).concat(reached(later)).sort().join() === ALL5.split(',').sort().join() && doc('smsUse/2027-03').sent === 2, '…and over the two runs everyone once, nobody twice');
+    reset(); TROUBLE = { claim: 3, code: 503, status: 'UNAVAILABLE', after: true, readBack: true };   // and the read back fails too
+    r = await run(WED);
+    ok(r.err && reached(r).sort().join() === '+27821110002,anna@example.org' && JSON.stringify(doc('turnReminders/tnDan').mail) === '["first:p4"]',
+      'if the read back fails too, nobody can know: Dan’s is not sent (his claim is there)');
+    ok(/Also: .*1 reminder may have been claimed but not sent/.test(r.stdout) && !PRIVATE.test(r.stdout), '…and the log says “1 reminder may have been claimed but not sent” – counts only');
+    later = await run(WED + 15 * 6e4);
+    ok(!reached(later).includes('dan@example.org') && reached(later).sort().join() === '+27821110005,yan@example.org', '…the later run does not send it again (never twice), and sends the rest');
     reset(); TROUBLE = { pointer: 4, code: 429, status: 'RESOURCE_EXHAUSTED' };   // the day's allowance runs out while opening Dan's copy
     r = await run(WED);
     ok(r.err && reached(r).sort().join() === '+27821110002,anna@example.org' && JSON.stringify(troubleAt) === '[["remindTo/p4"]]' && !doc('turnReminders/tnDan'),

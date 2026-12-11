@@ -14,7 +14,7 @@ layer and have had the Architect's read. If you find you need one, keep it insid
 ## What the robot may read – and nothing else
 | It reads | What is in it |
 |---|---|
-| `settings/church` | the switch `careRemindOn`, quiet hours, `careCoordIds`, `careDutyId`, `seniorPastorId`, the church's name |
+| `settings/church` | the switch `careRemindOn`, quiet hours, `careCoordIds`, `careConcernIds`, `seniorPastorId`, the church's name |
 | `careDue/*` (a list) | timetables: lines of `code:date:person`, the people named (`to`), and initials (`ini`). No names, places, care levels or reasons |
 | `careFlags/*` (a list) | "a referral is waiting" or "a concern is waiting": an id, a kind, a time |
 | `careSent/{month}` | its own notes of what went |
@@ -44,8 +44,9 @@ writes no message at all. So the app and the robot can never both send the same 
 1. Sign in. Read `settings/church`. Stop if `careRemindOn` is false or the Pastoral care app is switched off.
 2. **Flags, every hour, at any hour** (a concern must not wait for morning; it is an email, not an SMS). List `careFlags`. For each one not
    done and not in `careSent`:
-   - a **concern** → the Rector (`seniorPastorId`) and the minister on duty (`careDutyId`);
-   - a **referral** → the coordinator and deputy (`careCoordIds`) and the minister on duty.
+   - a **concern** → every pastor;
+   - a **concern about a minister** (`minister`) → the concern contacts (`careConcernIds`) who are not pastors – never a pastor;
+   - a **referral** → the coordinator and deputy (`careCoordIds`) and the Rector (`seniorPastorId`).
    The email says only: "A concern is waiting for you in Church & Trellis" or "Someone has let the church know that a person is unwell.
    Please open Church & Trellis." No name, no initials, no detail. The address opens through the church timetable (`care__church`), whose
    `to` always includes these people.
@@ -74,11 +75,11 @@ writes no message at all. So the app and the robot can never both send the same 
 |---|---|---|
 | `visit` | Monday: "Your visits this week: J.M. (Tue), A.K. (Thu)." | each visitor |
 | `late` | "A visit to J.M. was due yesterday." | the visitor |
-| `late3` | "A visit to J.M. is still waiting." | the caring group's leaders or the coordinator; the minister on duty at care levels 1 and 2 |
-| `list` | "The list for this week's review is ready." | the minister on duty |
-| `contact` | "A contact with J.M. is due next week." | the named visitor, the minister on duty |
+| `late3` | "A visit to J.M. is still waiting." | the caring group's leaders or the coordinator; the coordinator and the Rector at care levels 1 and 2 |
+| `list` | Monday: "This week's list is ready." | the coordinator and the Rector |
+| `contact` | "A contact with J.M. is due next week." | the named visitor, the Rector |
 | `round` | "The communion round is next week. The list is ready." | ministers and communion assistants |
-| `pray` | "Please pray for J.M. and make contact tomorrow." | the minister on duty |
+| `pray` | "Please pray for J.M. and make contact tomorrow." | the coordinator and the Rector |
 | `help` | "You offered to help J.M. tomorrow. Thank you." | the helper |
 | `record` | "Did you visit J.M.? Please record it." | the visitor |
 | `return` | "Your monthly return is due by the 5th." | each visitor |
@@ -87,6 +88,7 @@ writes no message at all. So the app and the robot can never both send the same 
 ## Tests that must pass
 - Made-up people with full names, a hospital and a ward in the stand-in data: **none of those words appears** in any email or in the log;
   only initials do.
+- A concern about a minister is never emailed to a pastor, even one on the concern list.
 - Run twice in the same hour and on the same day: nothing goes twice. Two runs racing on the claim: one is refused.
 - A timetable that does not name a person never opens that person's address (the rules; and the robot does not try).
 - A closed entry (its timetable is gone) sends nothing. The switch off sends nothing. Quiet hours hold back the day's reminders but not a flag.

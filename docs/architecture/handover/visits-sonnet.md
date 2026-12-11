@@ -41,6 +41,8 @@ rules, `js/store.js` and `js/visits.js`. If it is not, stop and say so.
    - Visited by (you, plus others). Kind. The note, and who may read it.
    - A follow-up: a date, and needs (meal, lift, errand, a minister, communion, other), each with who is responsible and a done-by date.
    - **Concern**: a quiet button that opens its own short note. Say plainly: "Only the ministers will read this. They are told straight away."
+     A switch **This is about a minister** sends it instead to the concern contacts (both churchwardens, the Council chair unless the chair
+     is a minister, the safeguarding officer), named on the screen; then say: "No minister will see this."
    - For someone under 18, or when the entry says a second adult is advised: "Was a second adult present?" (a prompt, never a block).
    - For someone on the care list, the first visit asks for **consent** if it is "not yet asked": given by the person, by next of kin
      (their name), or they said no – and what the prayer team may be told.
@@ -72,16 +74,18 @@ rules, `js/store.js` and `js/visits.js`. If it is not, stop and say so.
 7. **Communion round** (ministers, coordinator, communion assistants) – the month's list grouped by area, a tick for each person,
    printable. An assistant sees only this page.
 8. **Copy for WhatsApp** – for the coordinator, one text for each visitor's week, from `Visits.sentence`: initials and days only.
-9. **Seriously ill list** (the secretary's door, `visits.office`) – name, where they are, since when, and the date of the last visit.
+9. **Seriously ill list** (the secretary's and every Care Group leader's door, `visits.ill`) – name, where they are, since when, and the date
+   of the last visit.
    Nothing else.
 10. **Messages** – show the `visits` kind: each message carries no words, so make its sentence when it is shown (`Visits.sentence`),
     with a link to the page it is about. If its entry is closed, say it is no longer needed.
 11. **Settings → Pastoral care** – the times for each care level; the visitor load; saved places; communion assistants; the minister on
-    duty and the weekly review's day and time; the prayer team's message group; not visited in N months; the map (on, area only, off);
-    how many months records are kept. The coordinator and deputy are chosen under **Access and roles → Designated jobs**. One line under
+    the prayer team's message group; not visited in N months; the map (on, area only, off);
+    how many months records are kept (up to 60). The coordinator and deputy, and the concern contacts (Administrators only), are chosen under **Access and roles → Designated jobs**. One line under
     each setting says what it does.
 12. **Help** (`docs/help/pastoral-care.md`) – including the Older Persons Act duty to report suspected abuse of an older person (women
-    60 and over, men 65 and over), and what to do about a concern that involves a minister.
+    60 and over, men 65 and over), and what to do about a concern that involves a minister: use **This is about a minister**, or go in
+    person to a churchwarden, the Council chair or the safeguarding officer.
 
 Browser tests (`tests/app/visits.js`), at least: a visit is recorded in a few taps and shows on the Care tab; a Care Group leader does not see a
 pastor's note; a named visitor sees their people and nobody else's; a member sends "Someone is unwell" and finds nothing to open afterwards;

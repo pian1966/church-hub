@@ -351,7 +351,9 @@ export default async function (x) {
     await can(list(pastor, 'careFlags', ['kind', 'in', ['ref', 'concern']], ['open', '==', true])); await can(list(coord, 'careFlags', ['kind', '==', 'ref'], ['open', '==', true]));
     await cannot(list(coord, 'careFlags', ['kind', 'in', ['ref', 'concern']], ['open', '==', true]));
     for (const db of [pastor, coord, vis, lead, comm]) await can(list(db, 'visitPlaces'));
-    await can(list(vis, 'visitNotes', ['createdBy', '==', 'p92'], ['pid', '==', 'p117'])); await can(list(lead, 'visitNotes', ['createdBy', '==', 'p93'], ['pid', '==', 'p117']));
+    // a person's own notes: two lists, each saying which kind of note (found on the real rules, 11 Dec 2026: one list without about is refused)
+    for (const [db, me] of [[vis, 'p92'], [lead, 'p93']]) for (const about of ['', 'minister']) await can(list(db, 'visitNotes', ['createdBy', '==', me], ['pid', '==', 'p117'], ['about', '==', about]));
+    await cannot(list(vis, 'visitNotes', ['createdBy', '==', 'p92'], ['pid', '==', 'p117']));
     await can(list(pastor, 'visits', ['pid', '==', 'p117'], ['ym', 'in', [ym]])); await can(list(vis, 'visits', ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
     await can(list(lead, 'visits', ['gid', '==', 'g9'], ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
     for (const db of [sec, lead8]) await can(list(db, 'visits', ['ill', '==', true], ['pid', '==', 'p117'], ['ym', 'in', [ym]]));

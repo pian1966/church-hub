@@ -737,7 +737,7 @@
         return b.void === undefined && onlyKeys(x, ['by', 'why', 'at']) && isMe(c, x.by) && isTs(x.at) && typeof x.why === 'string' && x.why.length >= 3 && x.why.length <= 300 && (isMe(c, b.createdBy) || pcTeam(c));
       } },
     visitNotes: { read: function (c, id, d) { return !!d && pcReadNote(c, d); },
-      list: function (c, f) { return pcAsks(f, 'about', '==', function (v) { return v === ''; }) || pcAsks(f, 'createdBy', '==', function (v) { return isMe(c, v); }); },   // never a list that could reach a concern about a minister
+      list: function (c, f) { return pcAsks(f, 'about', '==', function (v) { return v === ''; }) || (pcAsks(f, 'about', '==', function (v) { return v === 'minister'; }) && pcAsks(f, 'createdBy', '==', function (v) { return isMe(c, v); })); },   // a list always says which kind of note (firestore.rules can't prove one that doesn't)
       write: function (c, op, id, b, a, after) {
         if (op === 'create') return is(c, ANY) && isMe(c, a.createdBy) && isTs(a.createdAt) && !a.hold && pcOkNote(id, a, after);
         if (op === 'delete') return (b.about === 'minister' ? pcMc(c) : may(c, 'privacy') && b.hold !== true)

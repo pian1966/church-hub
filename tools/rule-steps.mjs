@@ -76,7 +76,7 @@ const PATHS = [
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['v1'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] },
       'archivePreviewMembers/q4': { name: 'Di Four' } }),
     run: db => batch(db('four@example.com'), [['set', 'visits/b1', visit('q4')], ['set', 'visitNotes/b1', note('b1', 1)], ['set', 'visitNotes/b1_c', note('b1', 3)],
-      ['set', 'careFlags/b1', { kind: 'concern', at: at(), by: 'q4' }]]) },
+      ['set', 'careFlags/b1', { kind: 'concern', at: at(), by: 'q4', open: true }]]) },
   { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry and its timetable', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careDue/x1': { items: [], to: ['q4'], ini: 'II', due: '2027-01-05' } }),
     run: db => batch(db('four@example.com'), [['update', 'care/x1', { last: today, lastKind: 'visit', lastBy: 'q4', due: '2027-01-12' }],

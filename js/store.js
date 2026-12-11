@@ -4273,8 +4273,10 @@ var Store = (function () {
     else {
       if (Visits.coord(w) || named) nqs.push([['pid', '==', pid], ['about', '==', ''], ['privacy', '==', 1]]);
       if (leads) nqs.push([['gid', '==', e.forGroup], ['pid', '==', pid], ['about', '==', ''], ['writerRole', '==', 'other'], ['privacy', 'in', [1, 2]]]);
-      nqs.push([['createdBy', '==', me], ['pid', '==', pid]]);
+      nqs.push([['createdBy', '==', me], ['pid', '==', pid], ['about', '==', '']]);
     }
+    // One's own concern about a minister: asked for apart, as the rules can prove only a list that says which kind of note it is
+    nqs.push([['createdBy', '==', me], ['pid', '==', pid], ['about', '==', 'minister']]);
     var safe = function (p) { return p.catch(function () { return []; }); };
     return Promise.all([vq ? safe(Live.careQuery('visits', vq)) : Promise.resolve([]), Promise.all(nqs.map(function (q) { return safe(Live.careQuery('visitNotes', q)); }))]).then(function (r) {
       var seen = {}, notes = [];

@@ -81,7 +81,10 @@ rules, `js/store.js` and `js/visits.js`. If it is not, stop and say so.
     with a link to the page it is about. If its entry is closed, say it is no longer needed.
 11. **Settings → Pastoral care** – the times for each care level; the visitor load; saved places; communion assistants; the minister on
     the prayer team's message group; not visited in N months; the map (on, area only, off);
-    how many months records are kept (up to 60). The coordinator and deputy, and the concern contacts (Administrators only), are chosen under **Access and roles → Designated jobs**. One line under
+    how many months records are kept (up to 60). The coordinator and deputy, and the concern contacts (Administrators only), are chosen under **Access and roles → Designated jobs**. Beside the concern contacts: the date the list was last confirmed and a button
+    **This list is right** (Administrators); a change asks "Everyone on the old and the new list will be told. Go ahead?". On Home, for pastors
+    and Administrators once the list is 12 months old: a card "Is the list of concern contacts still right?" (Administrators: **This list is
+    right** and **Change the list**; pastors: the question and "Please tell an Administrator if it is not"). Church health shows the same as a count. One line under
     each setting says what it does.
 12. **Help** (`docs/help/pastoral-care.md`) – including the Older Persons Act duty to report suspected abuse of an older person (women
     60 and over, men 65 and over), and what to do about a concern that involves a minister: use **This is about a minister**, or go in

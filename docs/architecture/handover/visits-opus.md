@@ -13,8 +13,9 @@ plan wins: stop and say so.
 The owner answered all 24 questions on 11 Dec 2026 (plan section 14, "Decisions"). Changed from the recommendations: **every Care Group
 leader sees the Seriously ill list** (7), **records are kept 60 months** (18), **a concern about a minister goes to the churchwardens, the
 Council chair and the safeguarding officer** (13), and **"the coordinator and the Rector" replace the minister on duty** (20). The owner
-confirmed that a Concern is emailed to every pastor, and gave the reason for 5 years (plan section 10). Who may change the concern contacts
-is still to confirm (end of plan section 14); do not build that rule until it is. Then merge the design (step 2 of the project document).
+confirmed that a Concern is emailed to every pastor, gave the reason for 5 years (plan section 10), and settled the last open question:
+**Administrators change the concern contacts, everyone on the old and new list is told, and ministers and Administrators are asked every
+year to check it** (plan section 9, "Keeping the concern contacts right"). Nothing is left to confirm. Then merge the design (step 2 of the project document).
 
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the
@@ -142,7 +143,9 @@ visit's `ym` is this document; for `last`, exactly one key changes (the visit's 
 
 **Settings** (`match /settings/{doc}`): add one branch – `pcCoord()` or the Rector may change only `carers` (only its `visits` list),
 `communionIds` and `careRemindOn`. `careCoordIds` is changed by Administrators and the Rector only (the Rector needs it added to this
-branch; Administrators have it already). `careConcernIds` is changed by Administrators only. `visitsKeep` 6 to 60.
+branch; Administrators have it already). `careConcernIds` is changed by Administrators only, together with `careConcernOk` (`{at, by}`; `by` must be the writer; a change to the
+list must set `at` to now, so a change always counts as a confirmation; Administrators may also write `careConcernOk` alone for "This list
+is right"). A change to `careConcernIds` is one write with its notices (below); the rules do not look anything up for it. `visitsKeep` 6 to 60.
 **`settings/careLeads`** (`ids`, at most 200): read by `anyone()`; written by Administrators and Pastors. **Care Groups** (`careGroups`
 rule, outside this section but inside its budget): a write that changes a Care Group's `leaderIds` (not a Midweek Group's) must leave every
 new leader in `getAfter(settings/careLeads).data.ids`. `Store` rebuilds the list from all Care Groups in the same write, so someone who stops
@@ -180,6 +183,14 @@ The roster tests in `tests/rules-rostering.mjs` must pass unchanged.
   `careDue/u_<me>` and (for the team) `careDue/_church` right, writing only when a fingerprint on the device differs. The church
   timetable's `to` always includes the coordinator, the deputy, every pastor and the concern contacts, so the robot can reach them about
   a referral or a concern. It carries ids only, never whether a concern exists.
+- `Store.careConcernSave(ids)` (Administrators): writes `careConcernIds` and `careConcernOk`, then, after the database has the change, one
+  notice for each person on the old or the new list: id `pc_clist_<in|out|same>_<time>_<person>` (`in` newly added, `out` removed, `same`
+  still on it). The Messages `pcNote` line allows this one more kind, from an Administrator only. A removed person gets their `out` notice
+  once and no later notice; the notice stores no names. `Store.careConcernOk()` is the "This list is right" button.
+- `Store.careTick()` also writes `pc_ccheck_<year>_<person>` for a pastor or an Administrator when `careConcernOk.at` is 12 months old or
+  more (and again every 14 days until it is renewed). `Visits.concernCheckDue(ok, now)` is a pure function in `js/visits.js` with tests:
+  due on the day, not before; repeats every 14 days; a list change resets it; never due when the list is empty (Church health says so
+  instead).
 - `Store.syncRemindCopy`: also keeps the person's own `remindTo` copy when they have a care job or an open `pc_help`.
 - `Store.careSweep()`: for a pastor or the coordinator, once a day: deletes what is past its date (plan section 10) and writes the
   counts to the audit log.

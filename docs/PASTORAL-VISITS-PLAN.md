@@ -61,7 +61,7 @@ Visitor load: at most 5 people for each visitor, only 1 of them at care level 2;
 | Care Group leaders | `careGroups/{id}.leaderIds`, as today (never Midweek Group leaders) | Care Groups |
 | Church secretary | the designated job `settings.secretaryIds` (10 Dec 2026), no longer `rosterExtra` | Designated jobs |
 | "The coordinator and the Rector" | where the church's plan says "the minister on duty", the app uses the coordinator (`careCoordIds`) and the Rector (`seniorPastorId`) – decided 11 Dec 2026; there is no weekly duty to set | – |
-| **Concern contacts** (who hears a concern about a minister): both churchwardens, the Council chair (unless the chair is a minister) and the safeguarding officer | a new designated job: `settings.careConcernIds` (up to 5) | Settings → Access and roles → Designated jobs, **by Administrators only**. Every change is audit-logged and tells everyone on the old and the new list |
+| **Concern contacts** (who hears a concern about a minister): both churchwardens, the Council chair (unless the chair is a minister) and the safeguarding officer | a new designated job: `settings.careConcernIds` (up to 5) | Settings → Access and roles → Designated jobs, **by Administrators only** (decided 11 Dec 2026). Every change is audit-logged and tells everyone on the old and the new list (see "Keeping the concern contacts right" in section 9) |
 | Every Care Group leader (for the Seriously ill list) | `settings/careLeads` (`ids`): the leaders of every Care Group (never Midweek Groups), kept by `Store` whenever a Care Group's leaders change | Care Groups (Administrators and Pastors, as today) |
 | A helper | whoever is named on a need (any member) | on the need |
 | Council members | Leadership, as today (`councilMember()`) | Leadership |
@@ -309,7 +309,7 @@ settings; `docs/architecture/handover/visits-robot-opus.md`).
   that the timetable names that person, and the address opens for 10 minutes).
 - **What it never reads:** the care list, visits, notes, needs, referrals, returns, visitors' dates, communion lists, counts, reports, People.
 - A timetable holds codes, dates, person ids and initials. The codes are neutral (`visit`, `late`, `late3`, `list`, `contact`, `round`,
-  `pray`, `help`, `record`, `return`, `check`): the robot cannot tell an operation from a birthday.
+  `pray`, `help`, `record`, `return`, `check`; `ccheck` is Messages only): the robot cannot tell an operation from a birthday.
 - Once a day, after 07:00, it sends what is due: **one email for each person**, initials only, no care level, no place, no reason, never to a
   group. Every hour it looks only at the flags (a new referral, a concern, a concern about a minister) and emails the people who must act, saying only that something
   is waiting.
@@ -329,6 +329,21 @@ settings; `docs/architecture/handover/visits-robot-opus.md`).
 | Visit record missing | the visitor | 2 days after the day they planned to go (`plan`), if nothing is recorded | `record` |
 | Monthly return | each visitor | the 1st, and the 4th if it is not in | `return` |
 | Safeguarding check due | the visitor | a month before | `check` |
+| Is the list of concern contacts still right? | every pastor and every Administrator | 12 months after it was last confirmed, then every 2 weeks until an Administrator confirms | `ccheck` |
+
+**Keeping the concern contacts right** (decided 11 Dec 2026). Someone must keep the list (`careConcernIds`) up to date as people change jobs.
+- **Who changes it:** Administrators only. A pastor, the coordinator or the Rector cannot change it, so no minister can quietly take a
+  churchwarden off it.
+- **Who is told of a change, and for how long:** everyone on the old list and everyone on the new list, **at once, by Messages** (no
+  words stored: `pc_clist_<in|out|same>_<change>_<person>`; the screen makes the sentence). A person taken off the list is told **once**,
+  about the change that removed them ("you are no longer on the list"), and **never again**: later changes are not sent to them, and they
+  cannot read the list. Everyone still on the list, and anyone added, is told of every change from then on. The change itself (who, when,
+  which people) is kept in the audit log like other changes to who sees what.
+- **The yearly check:** the list carries the date it was last confirmed (`careConcernOk`: date and Administrator). Twelve months after
+  that, every pastor and every Administrator is asked in Messages "Is the list of concern contacts still right?" (`ccheck`), and the same
+  question shows as a card on Home for them and as a line in Church health (a count, no names). It repeats every 2 weeks until an
+  Administrator presses **This list is right** or changes the list (which also confirms it). Pastors are asked so that a wrong list is
+  noticed; they tell an Administrator, who changes it. Messages only in this build: no email, so the robot reads nothing more.
 
 The coordinator also gets a weekly checklist on Home and a **Copy for WhatsApp** text for each visitor's week (initials only, no health
 details). Both are made on the coordinator's own screen from what they already see; nothing new is stored or sent by the app.
@@ -426,8 +441,11 @@ days, visitors carrying more than 5, a safeguarding check past its date, returns
 
 **Confirmed by the owner, 11 Dec 2026:** a Concern that is not about a minister is emailed to every pastor (the coordinator is not told).
 
-**Still to confirm:** who may change the concern contacts. The Architect's reading: only Administrators, and every change tells everyone on
-the old and the new list, so no minister can quietly remove a churchwarden.
+**Confirmed by the owner, 11 Dec 2026 (the last open question):** Administrators may change the concern contacts, and every change tells
+everyone on the old and the new list (a person taken off is told once, about their own removal, and nothing after that). Ministers and
+Administrators are prompted every year to check the list.
+
+**Still to confirm:** nothing. Every question is answered.
 
 ## 15. Out of scope for now
 Counselling case notes (a separate, more protected system); prayer requests (already in the prayer features); care reminders by SMS; push

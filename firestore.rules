@@ -196,12 +196,30 @@ service cloud.firestore {
       allow read: if admin()
         || (anyone() && !resource.data.keys().hasAny(['brochures']))
         || (robot() && !resource.data.keys().hasAny(['brochures']));
-      allow create: if admin() && !request.resource.data.keys().hasAny(['brochures']);
+      allow create: if admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, {});
       allow delete: if admin();
+      // Pastoral care: concern contacts change with careConcernOk (today, by the writer); an Administrator, not a pastor
+      function pcSet(d, w) {
+        return d.get('visitsKeep', 60) is int && d.get('visitsKeep', 60) >= 6 && d.get('visitsKeep', 60) <= 60 && d.get('careCoordIds', []).size() <= 2
+          && (d.get('careConcernIds', []) == w.get('careConcernIds', []) && d.get('careConcernOk', null) == w.get('careConcernOk', null)
+            || d.get('careConcernIds', []).size() <= 5 && d.careConcernOk.keys().hasOnly(['on', 'by']) && isMe(d.careConcernOk.by) && !isRole(['pastor'])
+              && d.careConcernOk.on == request.time.year() * 10000 + request.time.month() * 100 + request.time.day());
+      }
+      allow create, update: if doc == 'careLeads' && isRole(['admin', 'pastor']) && okAt() && request.resource.data.keys().hasOnly(['ids', 'updatedAt', '_at'])
+        && request.resource.data.ids.size() <= 200;
       // A Pastor with "settings" may change everything except what Pastors can do, what the Senior Pastor can do,
       // and who the Senior Pastor is (only an Administrator sets those)
       // The Senior Pastor may choose the librarians and record the review date, and what attendees may do, and change nothing else here
-      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures'])) || (may('settings')
+      // Pastoral care first: the coordinator, the Rector, any pastor (visitors)
+      function pcBy(d, w) {
+        return (w.st.get('seniorPastorId', '') in w.ids && 'pastor' in w.r || (pcCoord(w) && d.get('careCoordIds', []) == resource.data.get('careCoordIds', []))
+            || ('pastor' in w.r && d.diff(resource.data).affectedKeys().hasOnly(['carers', '_at'])))
+          && d.get('careCoordIds', []).size() <= 2 && d.get('careRemindOn', false) is bool && d.get('carers', {}).diff(resource.data.get('carers', {})).affectedKeys().hasOnly(['visits']);
+      }
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'])
+        && doc == 'church' && pcBy(request.resource.data, pcWho());
+      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, resource.data)) || (may('settings')
+        && pcSet(request.resource.data, resource.data) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careCoordIds', 'careConcernIds', 'careConcernOk'])
         && request.resource.data.get('pastorCan', []) == resource.data.get('pastorCan', [])
         && request.resource.data.get('seniorCan', []) == resource.data.get('seniorCan', [])
         && request.resource.data.get('seniorPastorId', '') == resource.data.get('seniorPastorId', '')
@@ -806,15 +824,18 @@ service cloud.firestore {
           && ((t.personId == pid && t.status != 'declined' && (ms <= now + 691200000 || t.status == 'pending')) || asksNow(tid));
       }
       allow get: if mine(pid);
+      // Pastoral care (care_<careDue id>): named on the timetable, reminders on
+      function careAbout(x) { return pid in get(/databases/$(database)/documents/careDue/$(x)).data.get('to', []) && churchSettings().get('careRemindOn', false) == true; }
+      function about(ft) { return ft.matches('care_.+') ? careAbout(ft[5:ft.size()]) : aboutTurn(ft); }
       allow get: if robot() && resource.data.get('forTurn', '') != '' && request.time < resource.data.forAt + duration.value(10, 'm')
-        && aboutTurn(resource.data.forTurn) && okCopy(resource.data, get(personRef(pid)).data, exists(prefsRef()) ? get(prefsRef()).data : {});
+        && about(resource.data.forTurn) && okCopy(resource.data, get(personRef(pid)).data, exists(prefsRef()) ? get(prefsRef()).data : {});
       allow create, update: if writer() && okAt() && okCopy(request.resource.data, get(personRef(pid)).data, existsAfter(prefsRef()) ? getAfter(prefsRef()).data : {})
         && ((request.resource.data.get('forTurn', '') == '' && request.resource.data.get('forAt', null) == null)
           || (request.resource.data.get('forTurn', '') == (resource == null ? '' : resource.data.get('forTurn', ''))
             && request.resource.data.get('forAt', null) == (resource == null ? null : resource.data.get('forAt', null))));   // the robot's pointer: kept or cleared
       // The robot writes down which turn it is about, and nothing else
       allow update: if robot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['forTurn', 'forAt'])
-        && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && aboutTurn(request.resource.data.forTurn);
+        && request.resource.data.forAt == request.time && request.resource.data.forTurn is string && about(request.resource.data.forTurn);
       allow delete: if writer() || may('people');
     }
     match /turnReminders/{tid} {
@@ -1224,8 +1245,24 @@ service cloud.firestore {
       // them: nobody may take one first with another message (selfNote and offNote tie each to its own id). Checked here, not in okMessage,
       // to stay inside the step limit.
       allow create: if anyone() && okAt()
-        && (!id.matches('^(chain|needed|rr|rl|ro)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff']))
+        && (!id.matches('^(chain|needed|rr|rl|ro|pc)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff']))
         && okMessage(request.resource.data, id);
+      // Pastoral care (pc_): no words; a code, an id or a date, one person; id tested first
+      function pcNote(m, id) {
+        let to0 = m.to[0];
+        return m.keys().hasOnly(['kind', 'care', 'on', 'fromId', 'to', 'title', 'body', 'fromName', 'audience', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && m.kind == 'visits' && m.get('title', '') == '' && m.get('body', '') == '' && m.get('fromName', '') == '' && m.get('audience', '') == ''
+          && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && isMe(m.fromId) && m.to.size() == 1 && m.care is string && m.get('on', '').size() <= 60
+          && m.get('createdAt', '').matches('[0-9T:.Z+-]{0,40}') && m.get('updatedAt', '').matches('[0-9T:.Z+-]{0,40}')
+          && (to0 == m.fromId && id.matches('pc_' + m.care + '_[0-9]{8}_' + to0) && m.care.matches('[a-z0-9]{1,8}')
+            || m.care == 'help' && id == 'pc_help_' + m.on && pcHelp(get(/databases/$(database)/documents/careNeeds/$(m.on)).data, to0, pcWho())
+            || m.care == 'ack' && id == 'pc_ack_' + m.on && to0 == get(/databases/$(database)/documents/careRefs/$(m.on)).data.from
+              && (pcTeam(pcWho()) || meIn(churchSettings().get('secretaryIds', [])))
+            || m.care == 'done' && id == 'pc_done_' + m.on && to0 == get(/databases/$(database)/documents/visits/$(m.on)).data.createdBy && isRole(['pastor'])
+            || m.care == 'clist' && id.matches('pc_clist_(in|out|same)_[0-9]+_' + to0) && admin());
+      }
+      function pcHelp(n, to0, w) { return to0 == n.who && (pcTeam(w) || isMe(n.createdBy) || pcNamed(w, pcEntry(n.pid)) || pcLeads(w, n.gid)); }
+      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(request.resource.data, id);
       allow create: if robot() && okAt() && robotNote(request.resource.data, id);
       allow get: if robot() && (resource == null ? id.matches('^(chain|needed)_.+') : resource.data.get('fromId', '') == 'robot');
       allow update: if stampOnly();
@@ -2358,6 +2395,232 @@ service cloud.firestore {
         && resource.data.by == request.resource.data.by && resource.data.c == request.resource.data.c && resource.data.rid == request.resource.data.rid;
       allow delete: if admin();
     }
+
+    // ---------- Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; js/visits.js) ----------
+    // pcWho: who asks, once a request. Lists: == and in only
+    function pcWho() { let a = access(); return { 'ids': [a.get('personId', '')].concat(a.get('also', [])).removeAll(['']), 'r': a.get('roles', [a.get('role', '')]), 'st': churchSettings() }; }
+    function pcCoord(w) { return w.ids.hasAny(w.st.get('careCoordIds', [])); }
+    function pcTeam(w) { return 'pastor' in w.r || pcCoord(w); }
+    function pcEntry(pid) { return get(/databases/$(database)/documents/care/$(pid)).data; }
+    // in, one id at a time, so an array-contains list can be proved
+    function pcNamed(w, e) { let v = e.get('visitors', []); return w.ids.size() > 0 && w.ids[0] in v || w.ids.size() > 1 && w.ids[1] in v || w.ids.size() > 2 && w.ids[2] in v || w.ids.size() > 3 && w.ids[3] in v; }
+    function pcLeads(w, g) { return g is string && g != '' && w.ids.hasAny(get(careRef(g)).data.get('leaderIds', [])); }
+    match /care/{pid} {
+      function due() { return /databases/$(database)/documents/careDue/$(pid); }
+      function okE(d, o) {
+        let sh = d.open == true && d.consent in ['person', 'kin'];
+        return d.keys().hasOnly(['open', 'level', 'why', 'since', 'levelOn', 'levelEnd', 'where', 'place', 'ward', 'gid', 'visitors', 'forGroup', 'forList', 'card',
+            'consent', 'consentOn', 'consentBy', 'kin', 'pray', 'prayText', 'comm', 'two', 'ref', 'op', 'out', 'loss', 'lossWho', 'first', 'onTime', 'last', 'lastKind',
+            'lastBy', 'lastMin', 'plan', 'due', 'dueKind', 'dueSet', 'minDue', 'done', 'closedAt', 'closedWhy', 'closedBy', 'times', 'hold', 'holdBy', 'log', 'createdAt', 'updatedAt', '_at'])
+          && d.open is bool && d.level is int && d.level >= 0 && d.level <= 4 && d.visitors.size() <= 4 && d.gid is string && d.consent in ['none', 'person', 'kin', 'no']
+          && d.get('ward', '').size() <= 40 && d.get('kin', '').size() <= 60 && d.get('prayText', '').size() <= 300
+          && d.get('log', []).size() <= 30 && d.get('log', []).join('|').matches('[A-Za-z0-9 :>_|.-]*')
+          && d.forGroup == (sh ? d.gid : '') && d.forList == (sh && d.level in [1, 2]) && d.get('hold', false) == o.get('hold', false)
+          && (d.open ? getAfter(due()).data.get('due', '') == d.get('due', '')
+            : d.level == 0 && d.visitors.size() == 0 && d.get('closedWhy', '') in ['recovered', 'moved', 'died', 'declined', 'other']
+              && !existsAfter(due()) && (o.get('open', true) == false ? d.closedAt == o.closedAt && (d.closedWhy == 'declined') == (o.closedWhy == 'declined') : d.closedAt == request.time));
+      }
+      function okG(g) { let c = get(careRef(g)).data; return c.get('type', '') != 'life' && pid in c.get('memberIds', []); }
+      function rd(e, w) {
+        return pcTeam(w) || pcNamed(w, e) || pcLeads(w, e.forGroup) || (e.forList == true
+          && (w.ids.hasAny(w.st.get('secretaryIds', [])) || w.ids.hasAny(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', []))));
+      }
+      // A named visitor or the group's leader: dates, consent, follow-ups
+      function wr(d, o, w) {
+        return (pcTeam(w) ? d.gid in ['', o.get('gid', '')] || okG(d.gid)
+          : (pcNamed(w, o) || pcLeads(w, o.get('forGroup', ''))) && d.diff(o).affectedKeys().hasOnly(['first', 'onTime', 'last', 'lastKind', 'lastBy', 'lastMin', 'plan',
+            'due', 'dueKind', 'minDue', 'done', 'consent', 'consentOn', 'consentBy', 'kin', 'pray', 'prayText', 'forGroup', 'forList', 'log', 'updatedAt', '_at'])
+            && (d.consent == o.consent || d.get('consentBy', '') in w.ids)) && okE(d, o);
+      }
+      allow read: if signedIn() && rd(resource.data, pcWho());
+      allow create, update: if signedIn() && okAt() && wr(request.resource.data, resource == null ? {} : resource.data, pcWho());
+      allow update: if isRole(['pastor']) && onlyChanges(['hold', 'holdBy']) && request.resource.data.hold is bool;
+      // visitsKeep months after care ends (refused: 30 days); never while held
+      allow delete: if resource.data.get('hold', false) != true && (may('privacy') || (signedIn() && pcTeam(pcWho()) && resource.data.open == false
+        && request.time > resource.data.closedAt + duration.value(resource.data.closedWhy == 'declined' ? 30 : 30 * churchSettings().get('visitsKeep', 60), 'd')));
+    }
+    // Timetables, no words: an entry's, a person's (u_<id>), the church's
+    match /careDue/{id} {
+      function own(w) { return id.matches('u_.+') && id[2:id.size()] in w.ids; }
+      function ent() { return getAfter(/databases/$(database)/documents/care/$(id)).data; }
+      function okD(d, w) {
+        return d.keys().hasOnly(['items', 'to', 'ini', 'due', '_at']) && d.items.size() <= 60 && d.items.join(',').size() <= 3000
+          && d.items.join(',').matches('[A-Za-z0-9:_,-]*') && d.to.size() <= 30 && d.get('ini', '').matches('[A-Z]{0,4}')
+          && (id.matches('u_.+') ? own(w) && d.to == [id[2:id.size()]] : pcTeam(w) || (id != '_church'
+            && (pcNamed(w, ent()) || pcLeads(w, ent().get('forGroup', ''))) && ent().get('due', '') == d.get('due', '')));
+      }
+      allow read: if robot() || (signedIn() && (pcTeam(pcWho()) || own(pcWho())));
+      allow create, update: if signedIn() && okAt() && okD(request.resource.data, pcWho());
+      allow delete: if may('privacy') || (signedIn() && (pcTeam(pcWho()) || own(pcWho())));
+    }
+    // A visit, no words; gid and ill from the entry
+    match /visits/{id} {
+      function dayOf(d) { return timestamp.date(int(d.day[0:4]), int(d.day[5:7]), int(d.day[8:10])); }
+      function keep() { return duration.value(30 * churchSettings().get('visitsKeep', 60), 'd'); }
+      function okV(d) {
+        return d.keys().hasOnly(['pid', 'hh', 'gid', 'day', 'time', 'ym', 'kind', 'where', 'place', 'lat', 'lng', 'by', 'createdBy', 'writerRole', 'createdAt',
+            'ill', 'two', 'hasNote', 'notePrivacy', 'paper', 'void', '_at'])
+          && d.gid is string && d.by.size() <= 6 && d.createdBy in d.by && d.ill is bool && d.hasNote is bool && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.get('time', '').size() <= 40 && d.get('place', '').size() <= 40 && d.get('two', '').size() <= 40 && d.get('hh', '').size() <= 40
+          && d.ym == d.day[0:7] && dayOf(d) < request.time + duration.value(2, 'd') && d.where in ['home', 'hospital', 'carehome', 'church', 'phone', 'other']
+          && d.kind in ['visit', 'hospital', 'prayer', 'communion', 'bereavement', 'newcomer', 'welfare', 'call', 'video'];
+      }
+      // Council last (dearest); over 60 days old: the team only
+      function okNew(d, w) {
+        let e = exists(/databases/$(database)/documents/care/$(d.pid)) ? pcEntry(d.pid) : null;
+        let g = d.gid != '' ? get(careRef(d.gid)).data : (e != null && e.get('gid', '') != '' ? get(careRef(e.gid)).data : {});
+        let team = pcTeam(w);
+        return okV(d) && d.createdBy in w.ids && d.createdAt == request.time && d.writerRole == ('pastor' in w.r ? 'pastor' : 'other') && !('void' in d)
+          && (e == null || e.open != true ? !d.ill && (d.gid == '' || (d.pid in g.get('memberIds', []) && g.get('type', '') != 'life'))
+            : d.gid == e.get('forGroup', '') && (!d.ill || e.get('forList', false) == true))
+          && (team || dayOf(d) > request.time - duration.value(60, 'd'))
+          && (team || w.r.hasAny(['admin', 'rosters', 'kids']) || (e != null && w.ids.hasAny(e.get('visitors', [])))
+            || (d.kind == 'communion' && !d.hasNote && w.ids.hasAny(w.st.get('communionIds', []))
+              && d.pid in get(/databases/$(database)/documents/careRounds/$(d.ym)).data.get('rows', {}))
+            || (w.ids.hasAny(g.get('leaderIds', [])) && d.pid in g.get('memberIds', [])) || councilMember());
+      }
+      function rd(v, w) {
+        return pcTeam(w) || pcNamed(w, {'visitors': v.by}) || v.createdBy in w.ids || pcLeads(w, v.gid) || (v.ill == true && (w.ids.hasAny(w.st.get('secretaryIds', []))
+          || w.ids.hasAny(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', [])))) || pcNamed(w, pcEntry(v.pid));
+      }
+      // Voided with a reason, never deleted; a pastor clears it
+      function okVoid(x, w) {
+        return x == null ? 'pastor' in w.r : resource.data.get('void', null) == null && x.keys().hasOnly(['by', 'why', 'at']) && x.by in w.ids
+          && x.at == request.time && x.why.size() >= 3 && x.why.size() <= 300 && (resource.data.createdBy in w.ids || pcTeam(w));
+      }
+      allow read: if signedIn() && rd(resource.data, pcWho());
+      allow create: if signedIn() && okAt() && okNew(request.resource.data, pcWho());
+      allow update: if signedIn() && request.time < resource.data.createdAt + duration.value(24, 'h') && resource.data.createdBy in pcWho().ids && okAt() && okV(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pid', 'createdBy', 'createdAt', 'writerRole', 'gid', 'ill', 'void'])
+        && (request.resource.data.day == resource.data.day || dayOf(request.resource.data) > request.time - duration.value(60, 'd') || pcTeam(pcWho()));
+      allow update: if signedIn() && onlyChanges(['void']) && okVoid(request.resource.data.get('void', null), pcWho());
+      function past(e) { return e.open == false && request.time > e.closedAt + (e.closedWhy == 'declined' ? duration.value(30, 'd') : keep()); }
+      allow delete: if exists(/databases/$(database)/documents/care/$(resource.data.pid))
+        ? pcEntry(resource.data.pid).get('hold', false) != true && (may('privacy') || (signedIn() && pcTeam(pcWho()) && past(pcEntry(resource.data.pid))))
+        : may('privacy') || (signedIn() && pcTeam(pcWho()) && request.time > resource.data.createdAt + keep());
+    }
+    // A note (id = the visit), a Concern (_c), a concern about a minister (_m: tested first; no pastor reaches it)
+    match /visitNotes/{id} {
+      function mc(w) { return w.ids.hasAny(w.st.get('careConcernIds', [])) && !('pastor' in w.r); }
+      function okNote(d) {
+        let v = getAfter(/databases/$(database)/documents/visits/$(d.v)).data;
+        return d.keys().hasOnly(['v', 'pid', 'gid', 'privacy', 'writerRole', 'createdBy', 'createdAt', 'text', 'hold', 'about', '_at'])
+          && (id == d.v ? d.about == '' : (id == d.v + '_c' && d.about == '' || id == d.v + '_m' && d.about == 'minister') && d.privacy == 3)
+          && d.privacy in [1, 2, 3] && d.text.size() > 0 && d.text.size() <= 2000 && request.time < v.createdAt + duration.value(24, 'h')
+          && v.pid == d.pid && v.gid == d.gid && v.createdBy == d.createdBy && v.writerRole == d.writerRole;
+      }
+      function rd(n, w) {
+        return (n.about == 'minister' && (n.createdBy in w.ids || mc(w))) || (n.about != 'minister' && ('pastor' in w.r || n.createdBy in w.ids
+          || (n.privacy in [1, 2] && n.writerRole == 'other' && pcLeads(w, n.gid)) || (n.privacy == 1 && (pcCoord(w) || pcNamed(w, pcEntry(n.pid))))));
+      }
+      allow read: if signedIn() && rd(resource.data, pcWho());
+      allow create: if signedIn() && okAt() && request.resource.data.createdBy in pcWho().ids && request.resource.data.createdAt == request.time
+        && request.resource.data.get('hold', false) == false && okNote(request.resource.data);
+      allow update: if signedIn() && request.time < resource.data.createdAt + duration.value(24, 'h') && resource.data.createdBy in pcWho().ids && onlyChanges(['text', 'privacy'])
+        && okNote(request.resource.data);
+      allow update: if signedIn() && onlyChanges(['hold']) && request.resource.data.hold is bool && (resource.data.about == 'minister' ? mc(pcWho()) : 'pastor' in pcWho().r);
+      allow delete: if (resource.data.about == 'minister' ? signedIn() && mc(pcWho()) : may('privacy') && resource.data.get('hold', false) != true)
+        || (signedIn() && pcTeam(pcWho()) && resource.data.get('hold', false) != true && !existsAfter(/databases/$(database)/documents/visits/$(resource.data.v))
+          && (resource.data.about != 'minister' || request.time > resource.data.createdAt + duration.value(30 * churchSettings().get('visitsKeep', 60), 'd')));
+    }
+    match /careNeeds/{id} {
+      function by(d, w) { return pcTeam(w) || pcLeads(w, d.gid) || pcNamed(w, pcEntry(d.pid)); }
+      function okN(d) {
+        return d.keys().hasOnly(['pid', 'gid', 'kind', 'who', 'by', 'text', 'to', 'done', 'doneBy', 'doneOn', 'fromVisit', 'createdBy', 'createdAt', '_at'])
+          && d.kind in ['meal', 'lift', 'errand', 'minister', 'communion', 'other'] && d.done is bool && d.get('text', '').size() <= 120
+          && d.get('to', {}).keys().hasOnly(['name', 'addr']) && d.gid == pcEntry(d.pid).get('forGroup', '');
+      }
+      function rd(n, w) { return pcTeam(w) || n.who in w.ids || n.createdBy in w.ids || pcLeads(w, n.gid) || pcNamed(w, pcEntry(n.pid)); }
+      allow read: if signedIn() && rd(resource.data, pcWho());
+      allow create: if signedIn() && okAt() && request.resource.data.createdBy in pcWho().ids && okN(request.resource.data) && by(request.resource.data, pcWho());
+      allow update: if signedIn() && okAt() && okN(request.resource.data) && by(resource.data, pcWho())
+        && request.resource.data.pid == resource.data.pid && request.resource.data.createdBy == resource.data.createdBy;
+      allow update: if signedIn() && resource.data.who in pcWho().ids && onlyChanges(['done', 'doneBy', 'doneOn']) && request.resource.data.done is bool
+        && request.resource.data.doneBy in pcWho().ids;
+      allow delete: if may('privacy') || (signedIn() && pcTeam(pcWho()) && (!exists(/databases/$(database)/documents/care/$(resource.data.pid)) || pcEntry(resource.data.pid).open == false));
+    }
+    // Someone is unwell: 5 a day; the sender reads nothing back
+    match /careRefs/{id} {
+      function by(w) { return pcTeam(w) || w.ids.hasAny(w.st.get('secretaryIds', [])); }
+      function okRef(d) {
+        return isMe(d.from) && id.matches(d.from + '_' + string(request.time.year() * 10000 + request.time.month() * 100 + request.time.day()) + '_[0-4]')
+          && d.at == request.time && d.state == 'new' && d.keys().hasOnly(['name', 'pid', 'where', 'since', 'knows', 'wantsVisit', 'pray', 'phone', 'urgent', 'from', 'at', 'state', '_at'])
+          && d.name.size() > 0 && d.name.size() <= 80 && d.get('where', '').size() <= 80 && d.get('phone', '').size() <= 20 && d.get('since', '').size() <= 10
+          && d.get('pid', '').size() <= 40 && [d.get('knows', false), d.get('wantsVisit', false), d.get('pray', false), d.get('urgent', false)].hasOnly([true, false]);
+      }
+      allow create: if anyone() && okAt() && okRef(request.resource.data);
+      allow read: if signedIn() && by(pcWho());
+      allow update: if signedIn() && by(pcWho()) && onlyChanges(['state', 'handledBy', 'handledAt', 'pid']) && request.resource.data.state in ['new', 'contacted', 'added', 'closed'];
+      allow delete: if may('privacy') || (signedIn() && pcTeam(pcWho()));
+    }
+    match /careFlags/{id} {
+      function by(k, w) { return k == 'minister' ? w.ids.hasAny(w.st.get('careConcernIds', [])) && !('pastor' in w.r) : k == 'concern' ? 'pastor' in w.r
+        : pcTeam(w) || w.ids.hasAny(w.st.get('secretaryIds', [])); }
+      function okF(d, w) {
+        return d.at == request.time && d.by in w.ids && d.open == true && d.keys().hasOnly(['kind', 'at', 'by', 'open', '_at']) && (d.kind == 'ref' ? getAfter(/databases/$(database)/documents/careRefs/$(id)).data.from == d.by
+          : d.kind in ['concern', 'minister'] && getAfter(/databases/$(database)/documents/visitNotes/$(id + (d.kind == 'concern' ? '_c' : '_m'))).data.createdBy == d.by);
+      }
+      function rd(f, w) { return (f.kind == 'minister' && (f.by in w.ids || by('minister', w))) || (f.kind != 'minister' && 'pastor' in w.r) || (f.kind == 'ref' && by('ref', w)); }
+      allow create: if signedIn() && okAt() && okF(request.resource.data, pcWho());
+      allow read: if robot() || (signedIn() && rd(resource.data, pcWho()));
+      allow update: if signedIn() && by(resource.data.kind, pcWho()) && onlyChanges(['doneAt', 'doneBy', 'open']) && request.resource.data.doneAt == request.time && isMe(request.resource.data.doneBy)
+        && request.resource.data.open == false;
+      allow delete: if signedIn() && by(resource.data.kind, pcWho());
+    }
+    match /careReturns/{id} {
+      function open() { let y = int(id[0:4]); let m = int(id[5:7]); return request.time < timestamp.date(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 11); }
+      function okR(d) {
+        return d.keys().hasOnly(['visits', 'calls', 'worse', 'off', 'worseText', 'unmet', 'me', 'meText', 'at', '_at']) && d.get('me', 'well') in ['well', 'tired', 'break']
+          && d.get('worseText', '').size() <= 300 && d.get('unmet', '').size() <= 300 && d.get('meText', '').size() <= 300;
+      }
+      allow read: if mine(id[8:id.size()]) || (signedIn() && pcTeam(pcWho()));
+      allow create, update: if id.matches('[0-9]{4}-[0-9]{2}_.+') && mine(id[8:id.size()]) && okAt() && open() && okR(request.resource.data);
+      allow delete: if may('privacy') || (signedIn() && pcTeam(pcWho()));
+    }
+    match /careTeam/{pid} {
+      allow read: if mine(pid) || (signedIn() && pcTeam(pcWho()));
+      allow write: if signedIn() && pcTeam(pcWho()) && (request.resource == null || request.resource.data.keys().hasOnly(['since', 'trained', 'check', 'renew', 'state', '_at']));
+      allow delete: if may('privacy');
+    }
+    match /careRounds/{ym} {
+      function com(w) { return w.ids.hasAny(w.st.get('communionIds', [])); }
+      allow read: if signedIn() && (pcTeam(pcWho()) || com(pcWho()));
+      allow write: if signedIn() && pcTeam(pcWho());
+      allow update: if signedIn() && com(pcWho()) && onlyChanges(['done']) && request.resource.data.done.keys().hasOnly(resource.data.rows.keys());
+    }
+    match /careMonth/{ym} { allow read, write: if signedIn() && pcTeam(pcWho()); }
+    match /careStats/{id} {
+      function okS(d) {
+        return d.keys().hasOnly(['ym', 'from', 'to', 'people', 'joined', 'left', 'visits', 'kinds', 'onTime', 'contacts', 'overdue', 'needs', 'needsMet', 'communions',
+            'housebound', 'bereave', 'bereaveOn', 'help', 'load5', 'visitors', 'fuel', 'well', 'hard', 'ask', '_at'])
+          && d.get('well', '').size() <= 600 && d.get('hard', '').size() <= 600 && d.get('ask', '').size() <= 600
+          && (d.get('visits', 0) + d.get('joined', 0) + d.get('left', 0) + d.get('onTime', 0) + d.get('contacts', 0) + d.get('overdue', 0) + d.get('needs', 0) + d.get('needsMet', 0)
+            + d.get('communions', 0) + d.get('housebound', 0) + d.get('bereave', 0) + d.get('bereaveOn', 0) + d.get('help', 0) + d.get('load5', 0) + d.get('visitors', 0) + d.get('fuel', 0)) is number
+          && d.get('people', {}).size() <= 4 && d.get('kinds', {}).size() <= 9;
+      }
+      allow read: if (signedIn() && pcTeam(pcWho())) || councilMember();
+      allow write: if signedIn() && pcTeam(pcWho()) && (request.resource == null || okS(request.resource.data));
+    }
+    match /visitPlaces/{id} {
+      allow read: if anyone() && !attendee();
+      allow write: if signedIn() && pcTeam(pcWho()) && (request.resource == null || (request.resource.data.keys().hasOnly(['name', 'kind', 'area', 'lat', 'lng', '_at']) && request.resource.data.name.size() <= 80));
+    }
+    match /careSent/{ym} { allow read, write: if robot(); }
+    // Counts, not a source of truth: each write names its writer's visit (v)
+    match /careTally/{id} {
+      function okT(d, o, v, w) {
+        return pcTeam(w) || (v.createdBy in w.ids && d.v != o.get('v', '') && v.hh != '' && (id == 'last'
+          ? d.diff(o).affectedKeys().hasOnly(['v', 'h', '_at']) && d.h.diff(o.get('h', {})).affectedKeys().hasOnly([v.hh]) && d.h[v.hh] == v.day
+            && v.day > o.get('h', {}).get(v.hh, '')
+          : id == v.ym && d.diff(o).affectedKeys().hasOnly(['v', 'n', 'by', '_at'])
+            && d.n.diff(o.get('n', {})).affectedKeys().hasOnly([v.kind]) && d.n[v.kind] == o.get('n', {}).get(v.kind, 0) + 1
+            && d.by.diff(o.get('by', {})).affectedKeys().hasOnly([v.createdBy]) && d.by[v.createdBy] == o.get('by', {}).get(v.createdBy, 0) + 1));
+      }
+      allow read: if signedIn() && pcTeam(pcWho());
+      allow create, update: if signedIn() && okAt()
+        && okT(request.resource.data, resource == null ? {} : resource.data, get(/databases/$(database)/documents/visits/$(request.resource.data.v)).data, pcWho());
+    }
+    // ---------- end of Pastoral care and visits ----------
 
     // ---------- POPIA registers (Administrators, and Pastors with "privacy") ----------
     match /dsr/{id} { allow read, write: if may('privacy'); }

@@ -99,3 +99,14 @@ writes no message at all. So the app and the robot can never both send the same 
 ## Finish by telling the owner, in plain words
 What each person will receive and when; what the robot reads; that there is nothing new to set up; how to switch it on.
 Open a pull request and **do not merge**: the Architect reads it next.
+
+## From the data layer's fixes (11 Dec 2026, 0.147.1; `claude/visits-data-final-read-fable.md`)
+- **Flags carry `open`** (true when made, false when dealt with). List `careFlags` with `open == true` (the robot may list them), so the
+  hourly run never reads every flag ever raised.
+- **A helper's "the day before" reminder can be dropped**: when a named visitor records a visit, their phone rewrites the entry's
+  timetable (`careDue/<person>`) from what it can see, and it can't see the needs' helpers. Before the robot relies on those lines, either let
+  named visitors and the caring group's leaders read `careDue/<person>` and keep those lines when they rewrite it, or keep each helper's
+  reminders in a timetable of their own (`careDue/u_<helper>`). This needs a rule change: write it, and the Architect reads it.
+- The daily clean-up now deletes a flag with its visit or referral, and a concern contact's app deletes concerns about a minister that were
+  dealt with `visitsKeep` months ago. The robot deletes nothing but its own notes (`careSent`, after 2 months).
+

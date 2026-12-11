@@ -1792,7 +1792,12 @@
   // Roster reminders (js/remind.js; Store.remindTick): this person's own reminders into their own Messages, the "still to answer" message
   // for a team's leaders, and the robot's copy of addresses kept in step. Nothing while reminders are off (Settings → Reminders).
   var remindIv = null;
-  function remindTick() { if (!H.isOn('messages') || (S.offline && S.offline())) return; try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); } }
+  function remindTick() {
+    if (!H.isOn('messages') || (S.offline && S.offline())) return;
+    try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); }
+    // Pastoral care (js/visits.js): this person's own care reminders and timetable; for the team, what is past its date (once a day)
+    try { if (S.careTick) { S.careTick(); S.careSweep(); } } catch (e) { console.error('care reminders', e); }
+  }
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',
     signedIn: function () { setTimeout(remindTick, 4000); if (!remindIv) remindIv = setInterval(remindTick, 15 * 60000); },

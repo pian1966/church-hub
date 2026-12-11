@@ -104,7 +104,9 @@ var Hub = (function () {
     if (perm === 'care.view' && !Store.previewCare() && Access.seesCare(Store.settings(), myRole())) return true;
     // A part's own permissions (js/access.js PARTS: e.g. 'board.keep'): by kind of person, a Pastor's tick, or a job
     if (Access.isPartPerm(perm)) return Access.allows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [],
-      id: Store.preview() ? '' : user.id, settings: Store.settings(), people: Store.find('people', function (x) { return x.active !== false && !x.binnedAt && !x.mergedInto; }) });
+      id: Store.preview() ? '' : user.id, settings: Store.settings(), people: Store.find('people', function (x) { return x.active !== false && !x.binnedAt && !x.mergedInto; }),
+      leads: !Store.preview() && Store.list('careGroups').some(function (g) { return g.type !== 'life' && (g.leaderIds || []).some(function (x) { return Store.myIds().indexOf(x) >= 0; }); }),
+      rector: !Store.preview() && !!user.id && (Store.settings() || {}).seniorPastorId === user.id });
     return p.indexOf(perm) >= 0 || (p.indexOf('*') >= 0 && RESTRICTED.indexOf(perm) < 0);
   }
 

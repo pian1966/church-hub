@@ -620,6 +620,31 @@ people marked as staff (including the older Staff category); it is not a second 
   "Not clear" (no address, no group nearby, several groups, household split) with the nearest groups starred. Nothing is
   saved until the Administrator or Pastor ticks and confirms.
 
+## Pastoral care and visits (data layer 0.146.9; `js/visits.js`, `js/store.js`, `firestore.rules` "Pastoral care and visits"; screens to come)
+The design is `docs/PASTORAL-VISITS-PLAN.md`; the handovers are `docs/architecture/handover/visits-*.md`.
+- **One place for the decisions:** `js/visits.js` (pure, `tests/visits.test.js`): who sees what (`canSeeEntry`, `canReadNote`, `mayRecord`…,
+  the same answers as the rules), the care list's dates (`nextDue`, `minDue`, `afterVisit`, `followUps`), a visitor's `load`, the reminder
+  timetables (`schedule`, `churchSchedule`, `ownSchedule`), `remindersFor`, `robotWork`, `sentence`, the concern contacts' yearly check
+  (`concernCheckDue`, `concernNotices`), the seven measures and the totals (`measures`, `statsOf`, `council`, `yearly`), the communion round
+  (`roundWeek`, `roundFor`), `sweep` (what is past its date) and Church health lines. Screens never work any of this out again.
+- **Saving** (`Store.*`): `careSave` / `careClose` / `careHold` (the team); `visitSave` – write 1 (visit, note, Concern or concern about a
+  minister, flag), then `careFollow` – write 2 (the entry and its timetable `careDue`, together) and write 3 (`careTally`), each safe to
+  repeat; offline, write 1 waits whole (`Live.careQueue`) and writes 2 and 3 are done when it is sent. `needSave` / `needDone`, `referSend` /
+  `referHandle`, `flagDone`, `visitVoid` / `visitUnvoid`, `careReturnSave`, `careTeamSave`, `roundMake` / `roundTick`, `careMonthSave`,
+  `placeSave`, `careConcernSave` / `careConcernOk`, `careLeadsSync` (every Care Group leader into `settings/careLeads`). Writes change only the
+  boxes that change (a time read back from the database is plain numbers on the phone). `careOps` applies them (live: one batch).
+- **Loading** (`extras()`): only once Pastoral care is switched on (`settings.modules.visits`), and only for the people with a care job: the
+  team (pastors, coordinator) the open entries, open needs, referrals, flags and visitors' dates; a named visitor their people; a Care Group
+  leader their group and the Seriously ill list; the secretary that list and referrals; communion assistants the month's round; concern
+  contacts the flags about a minister. A person's visits and notes are fetched when opened (`Store.careOpen`, the latest 3 months), each list
+  asked for as the rules can prove it.
+- **Reminders:** with the roster timer, `Store.careTick` writes this person's own `careDue/u_<id>` (and, for the team, `careDue/_church`) when it
+  changed, and today's `pc_<code>_<yyyymmdd>_<person>` messages (no words; Messages shows them with initials – the screens step). The robot
+  is a later step (`visits-robot-opus.md`). `Store.careSweep` (a pastor's or the coordinator's app, once a day) deletes what is past its date.
+- **Not in version history** (POPIA): each entry keeps its own `log` instead.
+- **Rule steps:** `tools/rule-steps.mjs` measures the closest paths on GitHub after the rules tests (limit 1,000; it fails above 900, and if the
+  care line makes an ordinary Messages reply dearer by more than 5).
+
 ## Midweek groups (shown as "Midweek groups" – code and data still say life; the Midweek groups page; `js/mod-life.js`) – plan and next steps in `docs/GROUPS-PLAN.md`
 - Bible studies, life groups and midweek meetings. A life group is a `careGroups/{id}` record with `type: 'life'`; `Store`
   hands the two kinds out separately (`list('careGroups')` / `list('lifeGroups')`, cards `careShare` / `lifeShare`) and

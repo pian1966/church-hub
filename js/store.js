@@ -19,7 +19,8 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs'];
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs',
+    'care', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -172,6 +173,7 @@ var Store = (function () {
     if (keepsHistory(c)) { versioned(c, was, obj); remember(c, obj); }
     save(); changed();
     remindAfter(c, obj, prev);
+    if (c === 'careGroups' && careOn() && (isAdmin() || isPastor()) && JSON.stringify((prev || {}).leaderIds || []) !== JSON.stringify(obj.leaderIds || [])) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
     return obj;
   }
   function remove(c, id, auditText) {
@@ -193,6 +195,7 @@ var Store = (function () {
     if (auditText) audit(auditText, c + '/' + id);
     save(); changed();
     if (c === 'blockouts' && prev && prev.personId) { try { syncAwayDates(prev.personId); } catch (e) { console.error('reminders', e); } }   // their dates away, for reminders
+    if (c === 'careGroups' && careOn() && (isAdmin() || isPastor())) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
   }
   /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
    * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
@@ -1608,6 +1611,7 @@ var Store = (function () {
     }
     function sendOne(x) {
       if (x.petty) return pettySend(x);
+      if (x.care) return careSend(x);
       var fresh = x.before === null && x.mine !== null ? Promise.resolve(null)   // a new record: nothing to compare with
         : doc(x.path).get({ source: 'server' }).then(function (snap) { return snap.exists ? plain('', snap.id, snap.data()) : null; });
       return fresh.then(function (nowDoc) {
@@ -2498,6 +2502,29 @@ var Store = (function () {
         if (pettyAll) { want['pettyTins:all'] = c('pettyTins'); want['pettyEntries:all'] = c('pettyEntries'); want['pettyMonths:all'] = c('pettyMonths'); want['pettyNames:all'] = c('pettyNames'); }
         else { want['pettyTins:mine'] = c('pettyTins').where('users', 'array-contains', me); want['pettyEntries:mine'] = c('pettyEntries').where('by', '==', me); }
       }
+      // Pastoral care and visits (js/visits.js; firestore.rules "Pastoral care and visits"; docs/PASTORAL-VISITS-PLAN.md 7.3): once switched
+      // on, only for the people with a care job – everyone else asks for nothing. Visits and notes are fetched one person at a time
+      // (Store.careOpen), never listened to as a whole.
+      if (me && (st.modules || {}).visits === true && !previewRole) {
+        var ids = myIds(), inL = function (l) { return ids.some(function (x) { return (l || []).indexOf(x) >= 0; }); };
+        var pcPastor = is('pastor'), pcCo = inL(st.careCoordIds), pcLed = Object.keys(cgRaw).filter(function (id) { var g = cgRaw[id] || {}; return g.type !== 'life' && inL(g.leaderIds); });
+        var pcSec = inL(st.secretaryIds), pcVis = inL((st.carers || {}).visits), pcCom = inL(st.communionIds), pcCc = inL(st.careConcernIds) && !pcPastor, ymNow = new Date().toISOString().slice(0, 7);
+        var refsOpen = function () { return c('careRefs').where('state', 'in', ['new', 'contacted']); };   // only those still to be dealt with (not every one ever sent)
+        if (pcPastor || pcCo) {
+          want['care:open'] = c('care').where('open', '==', true); want['careNeeds:open'] = c('careNeeds').where('done', '==', false);
+          want['careRefs:open'] = refsOpen(); want['careTeam:all'] = c('careTeam'); want['careRounds:' + ymNow] = fs.doc('careRounds/' + ymNow);
+          want['careFlags:team'] = (pcPastor ? c('careFlags').where('kind', 'in', ['ref', 'concern']) : c('careFlags').where('kind', '==', 'ref')).where('open', '==', true);
+        } else {
+          if (pcVis) ids.forEach(function (x) { want['care:v:' + x] = c('care').where('visitors', 'array-contains', x); });
+          pcLed.forEach(function (g) { want['care:g:' + g] = c('care').where('forGroup', '==', g); want['careNeeds:g:' + g] = c('careNeeds').where('gid', '==', g); });
+          if (pcLed.length || pcSec) want['care:ill'] = c('care').where('forList', '==', true);
+          if (pcSec) want['careRefs:open'] = refsOpen();
+          if (pcCom) want['careRounds:' + ymNow] = fs.doc('careRounds/' + ymNow);
+        }
+        if (pcVis) { want['careTeam:me'] = fs.doc('careTeam/' + me); want['careReturns:me'] = fs.doc('careReturns/' + ymNow + '_' + me); }
+        if (pcCc) want['careFlags:minister'] = c('careFlags').where('kind', '==', 'minister').where('open', '==', true);
+        if (pcPastor || pcCo || pcVis || pcLed.length || pcCom) want['visitPlaces:all'] = c('visitPlaces');
+      }
       var gone = false;
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
       if (gone && ready) { rebuild(); remoteChanged(); }
@@ -2886,7 +2913,9 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/]].forEach(function (x) {   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/],
+        ['care', /^care:/], ['careNeeds', /^careNeeds:/], ['careRefs', /^careRefs:/], ['careFlags', /^careFlags:/], ['careTeam', /^careTeam:/], ['careRounds', /^careRounds:/],
+        ['careReturns', /^careReturns:/], ['visitPlaces', /^visitPlaces:/]].forEach(function (x) {   // Pastoral care too (extras())   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
@@ -3234,6 +3263,23 @@ var Store = (function () {
       // Roster reminders: the notes of which reminders went to them (POPIA "Roster reminders")
       if (is('admin')) fs.collection('turnReminders').where('personId', '==', pid).get().then(function (snap) { snap.docs.forEach(function (d) { doc('turnReminders/' + d.id).delete().catch(function () {}); }); }, function () {});
       if (is('admin')) historyFor('people', pid).then(function (l) { l.forEach(function (e) { doc('history/' + e.id).delete().catch(function () {}); }); }, function () {});   // their earlier versions
+      // Pastoral care (POPIA "Pastoral care and visits"): a deletion request removes their entry, its timetable and their visitor's
+      // dates (by id, without reading); a pastor's app also finds and removes their visits, notes and needs – except what is held.
+      // A concern about a minister is removed only by the concern contacts (firestore.rules).
+      // Never what a pastor keeps for safeguarding: the rules refuse the held entry, its visits and a held note. The rules refuse an entry
+      // that isn't there too, so an Administrator (who can't see the list) is told in words that say nothing about this person.
+      if (may('privacy')) {
+        ['careDue', 'careTeam'].forEach(function (x) { doc(x + '/' + pid).delete().catch(function () {}); });
+        var held = (get('care', pid) || {}).hold === true;   // only a phone that can see the entry knows
+        doc('care/' + pid).delete().catch(function (e) {
+          if (!(e && e.code === 'permission-denied') || ((settings() || {}).modules || {}).visits !== true) return;
+          tell(held ? 'Kept for safeguarding: a pastor must release it first.' : 'Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it.');
+        });
+      }
+      if (may('privacy') && is('pastor')) {   // a visit first, then its notes: a held entry's visits are refused, so their notes stay too
+        careQuery('visits', [['pid', '==', pid]]).then(function (vs) { vs.forEach(function (v) { doc('visits/' + v.id).delete().then(function () { ['', '_c'].forEach(function (k) { doc('visitNotes/' + v.id + k).delete().catch(function () {}); }); }, function () {}); }); }, function () {});
+        careQuery('careNeeds', [['pid', '==', pid]]).then(function (ns) { ns.forEach(function (n) { doc('careNeeds/' + n.id).delete().catch(function () {}); }); }, function () {});
+      }
     }
     /** How Church & Trellis is used (appUse/{personId}; js/usage.js, js/usage-record.js; POPIA "Usage").
      *  useAll: everyone's records, for the Usage page – Administrators and Pastors only, fetched when the page asks (never kept
@@ -3389,6 +3435,57 @@ var Store = (function () {
       var go = x.mine === null ? pettyDraftDelete(id, x.hadSlip) : pettySave(id, x.mine, !x.before, x.slip, false, x.before ? x.before.status : '');   // made offline: new (reading a record that isn't there yet is refused)
       return go.then(done, function (e) {
         if (e && e.petty) { delete local[x.path]; x.error = 'failed'; x.reason = e.message; x.clash = false; outSave(); return null; }
+        return refused(x, e);
+      });
+    }
+    /* ---------- Pastoral care and visits (js/visits.js; firestore.rules "Pastoral care and visits"; docs/PASTORAL-VISITS-PLAN.md) ----------
+     * Several records in one write, as the rules check them together: ops [{ how: 'set' | 'update' | 'delete', path, data }]. In data,
+     * '__now__' is the server's time and { __inc: n } adds n (update with 'a.b' names a box inside a map). Never a whole record copied
+     * back from this device (a time read from the database would come back as plain numbers): always only what changes. */
+    function careData(x) {
+      if (x === '__now__') return serverTime();
+      if (x && typeof x === 'object' && !Array.isArray(x)) {
+        if (x.__inc !== undefined) return fb.firestore.FieldValue.increment(x.__inc);
+        if (x.__del) return fb.firestore.FieldValue.delete();
+        var o = {}; Object.keys(x).forEach(function (k) { if (x[k] !== undefined) o[k] = careData(x[k]); }); return o;
+      }
+      return Array.isArray(x) ? x.map(careData) : x;
+    }
+    function careBatch(ops) {
+      if (!fs) return Promise.reject(new Error('not signed in'));
+      lastWrite = Date.now(); stats.writes += ops.length;
+      var b = fs.batch();
+      ops.forEach(function (o) {
+        var r = doc(o.path);
+        if (o.how === 'delete') b.delete(r); else if (o.how === 'update') b.update(r, careData(o.data)); else b.set(r, careData(o.data), o.merge ? { merge: true } : undefined);
+      });
+      return b.commit();
+    }
+    /** One record, or a list asked for exactly as the rules can prove it (rules are not filters). wheres: [[field, op, value]…] */
+    function careGet(path) { return doc(path).get().then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
+    function careQuery(c, wheres) {   // a value { __ms } is a time; '__name__' is the record's id
+      var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
+      return q.get().then(function (snap) { took(c, size(snap)); return snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; }); });
+    }
+    /* A visit recorded offline waits on this device whole (the visit, its note, a Concern and its flag) and is sent box by box when
+     * back online; the entry and the counts (writes 2 and 3) are worked out then, from the database as it is. { path, care: true, ops, at } */
+    function careQueue(path, ops, alt) {   // alt: the other Care Groups to try (Visits.visitGroup), in turn, if the rules refuse this one
+      outbox = outbox.filter(function (x) { return x.path !== path; }).concat([{ path: path, care: true, ops: ops, alt: alt || [], at: now(), tries: 0 }]);
+      ops.forEach(function (o) { if (o.how !== 'delete') local[o.path] = o.data; }); outSave();
+      if (ready) rebuildSoon(false);
+      return Promise.resolve();
+    }
+    function careSend(x) {
+      var done = function () { outbox = outbox.filter(function (o) { return o.path !== x.path; }); outSave(); };
+      return careBatch(x.ops).then(function () {
+        done();
+        var v = x.ops.filter(function (o) { return o.path === x.path; })[0];
+        if (v && window.Store && Store.careFollow) Store.careFollow(Object.assign({ id: x.path.split('/')[1] }, v.data));
+      }, function (e) {
+        if (e && e.code === 'permission-denied' && (x.alt || []).length) {   // another of the person's Care Groups, or none
+          var g = x.alt.shift(); x.ops.forEach(function (o) { if (o.data && /^(visits|visitNotes)\//.test(o.path)) o.data.gid = g; }); outSave();
+          return careSend(x);
+        }
         return refused(x, e);
       });
     }
@@ -3905,6 +4002,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
+      careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -3935,9 +4033,349 @@ var Store = (function () {
    *  Not chosen yet (before 0.44): the same as "All groups: see who is in each group", as it was then. */
   function careOnPeople(st) { st = st || {}; return st.careOnPeople === undefined ? (st.seeCare || []).indexOf('member') >= 0 : !!st.careOnPeople; }
   /** Ask in your own words, with AI: switched on in Settings → Apps, set up (a reCAPTCHA key in firebase-config.js), live and online. */
+  /* ---------- Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; the decisions in js/visits.js; firestore.rules "Pastoral care and
+   * visits"; docs/POPIA.md "Pastoral care and visits"). The screens call these; nothing here decides who may see what – the rules do.
+   * Records: care/{person} (the care list), careDue (reminder timetables), visits, visitNotes, careNeeds, careRefs, careFlags,
+   * careReturns, careTeam, careRounds, careMonth, careStats, visitPlaces, careTally. Version history does not keep any of them (POPIA);
+   * each entry keeps its own short log. Writes change only the boxes that change, never a whole record copied back. ---------- */
+  function careToday() { return new Date().toISOString().slice(0, 10); }
+  function careOn() { return ((settings() || {}).modules || {}).visits === true; }
+  function careMe() { return myIds()[0] || ''; }
+  function careWho() {
+    var st = settings() || {}, ids = myIds(), r = LIVE ? (Live.session() || {}).role : (user || {}).appRole;
+    var groups = {}; all('careGroups').forEach(function (g) { groups[g.id] = { leaderIds: g.leaderIds || [], memberIds: g.memberIds || [], type: g.type || '' }; });
+    return { ids: ids, pastor: isPastor(), staff: ['admin', 'pastor', 'rosters', 'kids'].indexOf(r) >= 0, settings: st, groups: groups, careLeads: (db.careLeads || {}).ids || [] };
+  }
+  /** Apply several records' changes as one write (live: one batch the rules check together; demo: this browser's copy). */
+  function careOps(ops) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    if (LIVE) return Live.careBatch(ops);
+    careLocal(ops); save(); changed(); return Promise.resolve();
+  }
+  function careLocal(ops) {
+    var merge = false;   // set with merge: maps are merged box by box, as in Firestore
+    var val = function (x, was) {
+      if (x === '__now__') return new Date().toISOString();
+      if (x && typeof x === 'object' && !Array.isArray(x)) {
+        if (x.__inc !== undefined) return (typeof was === 'number' ? was : 0) + x.__inc;
+        var o = merge && was && typeof was === 'object' && !Array.isArray(was) ? Object.assign({}, was) : {};
+        Object.keys(x).forEach(function (k) { o[k] = val(x[k], (was || {})[k]); }); return o;
+      }
+      return x;
+    };
+    ops.forEach(function (o) {
+      var b = o.path.split('/'), c = b[0], id = b[1];
+      merge = !!o.merge;
+      if (c === 'settings') { if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data); else Object.assign(db.settings, val(o.data, db.settings)); return; }
+      var list = all(c), at = -1; list.forEach(function (r, i) { if (r.id === id) at = i; });
+      if (o.how === 'delete') { if (at >= 0) list.splice(at, 1); db[c] = list; return; }
+      var rec = o.how === 'set' && !o.merge ? {} : at >= 0 ? list[at] : {};
+      Object.keys(o.data).forEach(function (k) {
+        var path = k.split('.'), box = rec;
+        for (var i = 0; i < path.length - 1; i++) { if (!box[path[i]] || typeof box[path[i]] !== 'object') box[path[i]] = {}; box = box[path[i]]; }
+        var last = path[path.length - 1], v = o.data[k];
+        if (v && v.__del) delete box[last]; else box[last] = val(v, box[last]);
+      });
+      rec.id = id;
+      if (at >= 0) list[at] = rec; else list.push(rec);
+      db[c] = list;
+    });
+  }
+  /** A pc_ message: no words of its own – a code, maybe a record's id, one person (firestore.rules pcNote). */
+  function careNote(id, care, to, on) {
+    var t = new Date().toISOString(), m = { kind: 'visits', care: care, fromId: careMe(), to: [to], title: '', body: '', fromName: '', audience: '', deliveredBy: [], readBy: [], createdAt: t, updatedAt: t };
+    if (on) m.on = on;
+    return { how: 'set', path: 'messages/' + id, data: m };
+  }
+  /** What a timetable needs to know about an entry: the coordinator and deputy, the Rector, the caring group's leaders, its open needs. */
+  function careCtx(e) {
+    var st = settings() || {}, g = e && e.gid ? get('careGroups', e.gid) : null;
+    return { coordIds: st.careCoordIds || [], rector: st.seniorPastorId || '', leaderIds: g && g.type !== 'life' ? g.leaderIds || [] : [],
+      needs: all('careNeeds').filter(function (n) { return n.pid === (e && e.id) && !n.done; }) };
+  }
+  function careDueOp(e) { var t = Visits.schedule(e, settings(), careCtx(e)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
+  /** Add or change an entry (the coordinator, the deputy or a pastor): forGroup, forList, the next due date and a log line are worked out
+   *  here, and the timetable is written with it. changes: the boxes that change; what: a few words for the log ("care level 2 to 3"). */
+  function careSave(pid, changes, what) {
+    var was = get('care', pid), st = settings() || {}, me = careMe(), today = careToday();
+    var e = Object.assign({ id: pid, open: true, level: 0, why: 'ill', since: today, levelOn: today, where: 'home', gid: '', visitors: [], consent: 'none', log: [], done: [], createdAt: now() }, was ? copy(was) : {}, copy(changes || {}));
+    if (changes && changes.level !== undefined && (!was || was.level !== changes.level)) e.levelOn = today;
+    if (Visits.under18(get('people', pid), today)) e.two = true;   // a second adult: always for an under-18 (decision 23), never switched off here
+    Object.assign(e, Visits.share(e));
+    if (!e.dueSet) { var nd = Visits.nextDue(e, st); e.due = nd.due; e.dueKind = nd.kind; }
+    e.minDue = Visits.minDue(e, st);
+    e.log = Visits.logAdd(e.log, Visits.logLine(today, me, what || (was ? 'changed' : 'added')));
+    e.updatedAt = now();
+    var data = {}; Object.keys(e).forEach(function (k) { if (k !== 'id' && (!was || JSON.stringify(was[k]) !== JSON.stringify(e[k]))) data[k] = e[k]; });
+    if (was) ['closedAt'].forEach(function (k) { delete data[k]; });
+    return careOps([{ how: was ? 'update' : 'set', path: 'care/' + pid, data: data }, careDueOp(e)]).then(function () {
+      // The audit log names no person and no change (Administrators read it); the entry's own log keeps the detail
+      if (!was || ['level', 'visitors', 'consent'].some(function (k) { return changes && changes[k] !== undefined; })) audit(was ? 'Pastoral care: an entry was changed' : 'Pastoral care: an entry was added', 'care');
+      return careListVisitors(e, was);
+    });
+  }
+  /** A newly named visitor goes on the visitors' list (settings carers.visits), so their phone loads their people. Resolves the entry;
+   *  e.unlisted names whoever could not be added (the screen says so: ask the coordinator or a pastor). */
+  function careListVisitors(e, was) {
+    var st = settings() || {}, have = (st.carers || {}).visits || [];
+    var add = (e.visitors || []).filter(function (x) { return ((was && was.visitors) || []).indexOf(x) < 0 && have.indexOf(x) < 0; });
+    if (!add.length) return Promise.resolve(e);
+    var carers = Object.assign({}, st.carers || {}, { visits: have.concat(add) });
+    return careOps([{ how: 'update', path: 'settings/church', data: { carers: carers } }]).then(function () { return e; }, function () { e.unlisted = add; return e; });
+  }
+  /** Close an entry: its care level ends, its visitors and sharing are emptied, its reminders go (the rules check all of it). */
+  function careClose(pid, why) {
+    var was = get('care', pid); if (!was) return Promise.reject(new Error('not found'));
+    var me = careMe(), data = { open: false, levelEnd: was.level || 0, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: '__now__', closedBy: me,
+      times: (was.times || 0) + 1, log: Visits.logAdd(was.log, Visits.logLine(careToday(), me, 'closed ' + why)), updatedAt: now() };
+    return careOps([{ how: 'update', path: 'care/' + pid, data: data }, { how: 'delete', path: 'careDue/' + pid }]).then(function () { audit('Pastoral care: an entry was closed', 'care'); });
+  }
+  /** Keep for safeguarding (a pastor): nothing about the entry is deleted until a pastor releases it. */
+  function careHold(pid, on) { return careOps([{ how: 'update', path: 'care/' + pid, data: { hold: !!on, holdBy: on ? careMe() : '' } }]).then(function () { audit('Pastoral care: ' + (on ? 'kept for safeguarding' : 'released'), 'care'); }); }
+  /** Record a visit (write 1: the visit, its note, a Concern or a concern about a minister, and its flag), then writes 2 and 3.
+   *  v: { pid, day, time, kind, where, place, by, two, paper }; note: { text, privacy } or null; concern: { text, minister: bool } or null.
+   *  Offline, write 1 waits on this device whole and is sent when back. Resolves with the visit's id. */
+  function visitSave(v, note, concern) {
+    var me = careMe(), id = v.id || uid('vi'), e = get('care', v.pid), grp = Visits.visitGroup(v.pid, e, careWho().groups), hh = (get('people', v.pid) || {}).householdId || v.pid;
+    var by = (v.by || []).slice(0, 6); if (by.indexOf(me) < 0) by.unshift(me);
+    // The caring group: an open entry's; otherwise each Care Group the person is in, then none – the first the rules accept (a closed
+    // entry, or one waiting for consent, that this phone can't see)
+    var tries = v.gid !== undefined && !(e && e.open === true) ? [v.gid].concat(grp.try.filter(function (g) { return g !== v.gid; })) : grp.try;
+    var visit = { pid: v.pid, hh: hh, gid: tries[0], day: v.day, time: v.time || '', ym: v.day.slice(0, 7), kind: v.kind, where: v.where || 'home', place: v.place || '',
+      by: by.slice(0, 6), createdBy: me, writerRole: isPastor() ? 'pastor' : 'other', createdAt: '__now__',
+      ill: grp.ill, two: v.two || '', hasNote: !!(note && note.text), notePrivacy: note && note.text ? note.privacy || 1 : 0, paper: !!v.paper };
+    if (v.lat !== undefined) { visit.lat = v.lat; visit.lng = v.lng; }
+    var build = function (gid) {
+      visit.gid = gid;
+      var ops = [{ how: 'set', path: 'visits/' + id, data: copy(visit) }];
+      var n = function (nid, privacy, text, about) { return { how: 'set', path: 'visitNotes/' + nid, data: { v: id, pid: visit.pid, gid: gid, privacy: privacy, writerRole: visit.writerRole, createdBy: me, createdAt: '__now__', text: text, about: about || '' } }; };
+      if (note && note.text) ops.push(n(id, note.privacy || 1, note.text));
+      if (concern && concern.text) {
+        ops.push(n(id + (concern.minister ? '_m' : '_c'), 3, concern.text, concern.minister ? 'minister' : ''));
+        ops.push({ how: 'set', path: 'careFlags/' + id, data: { kind: concern.minister ? 'minister' : 'concern', at: '__now__', by: me, open: true } });
+      }
+      return ops;
+    };
+    // Offline it waits only where changes may wait: never on a shared or public computer, nor while viewing as someone else
+    if (LIVE && offline()) return blocked('visits', visit) ? Promise.reject(new Error('offline')) : Live.careQueue('visits/' + id, build(tries[0]), tries.slice(1)).then(function () { return id; });
+    var tryAt = function (i) {
+      return careOps(build(tries[i])).catch(function (x) { if (x && x.code === 'permission-denied' && i + 1 < tries.length) return tryAt(i + 1); throw x; });
+    };
+    return tryAt(0).then(function () { var saved = copy(visit); saved.id = id; careFollow(saved); return id; });
+  }
+  /** Writes 2 and 3 of a visit (safe to repeat): the entry and its timetable, then the counts. Quiet: a refusal is left for Count again. */
+  function careFollow(v) {
+    var e = get('care', v.pid), st = settings() || {}, me = careMe(), jobs = [];
+    var minister = isPastor() || (st.ministers || []).indexOf(me) >= 0;
+    if (e && e.open) {
+      var ch = Visits.afterVisit(e, v, st, minister);
+      if (ch) { ch.updatedAt = now(); jobs.push(careOps([{ how: 'update', path: 'care/' + e.id, data: ch }, careDueOp(Object.assign({}, e, ch))]).catch(function () {})); }
+    }
+    // One set with merge each: it makes the record if there is none and only ever adds one – never a whole record that could replace the
+    // month's counts or every household's last visit
+    var month = { v: v.id, n: {}, by: {} }; month.n[v.kind] = { __inc: 1 }; month.by[me] = { __inc: 1 };
+    var lastOp = { v: v.id, h: {} }; lastOp.h[v.hh] = v.day;
+    var tally = careOps([{ how: 'set', merge: true, path: 'careTally/' + v.ym, data: month }]).catch(function () {}).then(function () {
+      return careOps([{ how: 'set', merge: true, path: 'careTally/last', data: lastOp }]).catch(function () {});
+    });
+    jobs.push(tally);
+    return Promise.all(jobs);
+  }
+  /** A mistake is voided with a reason (never deleted from a phone); only a pastor clears a void. */
+  function visitVoid(id, why) { return careOps([{ how: 'update', path: 'visits/' + id, data: { void: { by: careMe(), why: String(why || '').slice(0, 300), at: '__now__' } } }]).then(function () { audit('Pastoral care: a visit voided', 'care'); }); }
+  function visitUnvoid(id) { return careOps([{ how: 'update', path: 'visits/' + id, data: { void: { __del: true } } }]).then(function () { audit('Pastoral care: a void cleared', 'care'); }); }
+  /** A need (a meal, a lift): saved with the entry's timetable again; a newly named helper is told (pc_help) once the database has it. */
+  function needSave(need) {
+    var was = need.id ? get('careNeeds', need.id) : null, id = need.id || uid('nd'), e = get('care', need.pid);
+    var d = Object.assign({ pid: need.pid, gid: e ? e.forGroup || '' : '', kind: need.kind, who: need.who || '', by: need.by || '', text: need.text || '', done: !!need.done, createdBy: was ? was.createdBy : careMe(), createdAt: was ? was.createdAt : now() },
+      need.to ? { to: need.to } : {}, need.fromVisit ? { fromVisit: need.fromVisit } : {});
+    var ops = [{ how: 'set', path: 'careNeeds/' + id, data: d }];
+    return careOps(ops).then(function () {
+      var after = [];
+      if (e && e.open) after.push(careOps([careDueOp(e)]).catch(function () {}));
+      if (d.who && (!was || was.who !== d.who)) after.push(careOps([careNote('pc_help_' + id, 'help', d.who, id)]).catch(function () {}));
+      return Promise.all(after).then(function () { return id; });
+    });
+  }
+  /** The helper ticks a need done (only that). */
+  function needDone(id) { return careOps([{ how: 'update', path: 'careNeeds/' + id, data: { done: true, doneBy: careMe(), doneOn: careToday() } }]); }
+  /** "Someone is unwell": anyone signed in; at most 5 a day (the id says which), the sender reads nothing back. May wait offline. */
+  function referSend(ref) {
+    var me = careMe(), day = careToday().replace(/-/g, ''), n = 0;
+    var r = { name: String(ref.name || '').slice(0, 80), where: String(ref.where || '').slice(0, 80), since: ref.since || '', phone: String(ref.phone || '').slice(0, 20),
+      knows: !!ref.knows, wantsVisit: !!ref.wantsVisit, pray: !!ref.pray, urgent: !!ref.urgent, from: me, at: '__now__', state: 'new' };
+    if (ref.pid) r.pid = ref.pid;
+    var tryOne = function () {
+      if (n > 4) return Promise.reject(new Error('You can send 5 a day. Please ring the church office.'));
+      var id = me + '_' + day + '_' + n;
+      return careOps([{ how: 'set', path: 'careRefs/' + id, data: r }, { how: 'set', path: 'careFlags/' + id, data: { kind: 'ref', at: '__now__', by: me, open: true } }]).then(function () { return id; }, function (e) {
+        if (e && e.code === 'permission-denied') { n++; return tryOne(); } throw e; });
+    };
+    return tryOne();
+  }
+  /** The team or the secretary: a referral's state; "contacted" tells the sender that contact has been made (pc_ack). */
+  function referHandle(id, state, pid) {
+    var ch = { state: state, handledBy: careMe(), handledAt: careToday() }; if (pid) ch.pid = pid;
+    var r = get('careRefs', id);
+    return careOps([{ how: 'update', path: 'careRefs/' + id, data: ch }]).then(function () {
+      if (state === 'contacted' && r && r.from) return careOps([careNote('pc_ack_' + id, 'ack', r.from, id)]).catch(function () {});
+    });
+  }
+  /** A flag dealt with; for a Concern, its visitor is told (pc_done – a pastor; never for a concern about a minister). */
+  function flagDone(id) {
+    var f = get('careFlags', id);
+    return careOps([{ how: 'update', path: 'careFlags/' + id, data: { doneAt: '__now__', doneBy: careMe(), open: false } }]).then(function () {
+      if (f && f.kind === 'concern' && isPastor()) return careOps([careNote('pc_done_' + id, 'done', f.by, id)]).catch(function () {});
+    });
+  }
+  function careReturnSave(data) { var ym = careToday().slice(0, 7), d = copy(data); d.at = careToday(); return careOps([{ how: 'set', path: 'careReturns/' + ym + '_' + careMe(), data: d }]); }
+  function careTeamSave(pid, data) { return careOps([{ how: 'set', path: 'careTeam/' + pid, data: copy(data) }]).then(function () { audit('Pastoral care: a visitor’s dates changed', 'care'); }); }
+  /** The month's communion round: everyone at care level 4 and anyone who asked, from the care list (Visits.roundFor). */
+  function roundMake(ym) { return careOps([{ how: 'set', path: 'careRounds/' + ym, data: { week: Visits.roundWeek(ym), rows: Visits.roundFor(all('care')), done: {} } }]); }
+  function roundTick(ym, pid) { var d = {}; d['done.' + pid] = { on: careToday(), by: careMe() }; return careOps([{ how: 'update', path: 'careRounds/' + ym, data: d }]); }
+  /** The monthly summary: careMonth (with names, the team only) and careStats (numbers only, Council reads them). */
+  function careMonthSave(ym, summary, stats) {
+    var st = {}; Object.keys(stats || {}).forEach(function (k) { if (Visits.STAT_KEYS.indexOf(k) >= 0) st[k] = stats[k]; });
+    return careOps([{ how: 'set', path: 'careMonth/' + ym, data: copy(summary) }, { how: 'set', path: 'careStats/' + ym, data: st }]);
+  }
+  function placeSave(place) { var id = place.id || uid('pl'), d = copy(place); delete d.id; return careOps([{ how: 'set', path: 'visitPlaces/' + id, data: d }]).then(function () { return id; }); }
+  /** Every Care Group leader (settings/careLeads), rebuilt from all Care Groups whenever a Care Group's leaders change (Administrators
+   *  and Pastors). Church health counts anyone on it who leads none. */
+  function careLeadsSync() {
+    var ids = []; all('careGroups').forEach(function (g) { if (g.type !== 'life') (g.leaderIds || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); }); });
+    if (JSON.stringify(((db.careLeads || {}).ids || []).slice().sort()) === JSON.stringify(ids.slice().sort())) return Promise.resolve();
+    return careOps([{ how: 'set', path: 'settings/careLeads', data: { ids: ids.slice(0, 200), updatedAt: now() } }]).catch(function () {});
+  }
+  /** The concern contacts (Administrators): the list and its check date together; then everyone on the old and new lists is told –
+   *  someone taken off once, about their own removal (Visits.concernNotices). */
+  function careConcernSave(ids) {
+    var st = settings() || {}, before = (st.careConcernIds || []).slice(), list = (ids || []).slice(0, 5), on = Number(careToday().replace(/-/g, ''));
+    var t = Date.now(), ops = [{ how: 'update', path: 'settings/church', data: { careConcernIds: list, careConcernOk: { on: on, by: careMe() } } }]
+      .concat(Visits.concernNotices(before, list).map(function (x) { return careNote('pc_clist_' + x.kind + '_' + t + '_' + x.person, 'clist', x.person); }));
+    return careOps(ops).then(function () { audit('Pastoral care: the concern contacts were changed', 'settings'); });   // one write: no notice can be lost
+  }
+  /** "This list is right" (Administrators): the yearly check is done. */
+  function careConcernOk() { return careOps([{ how: 'update', path: 'settings/church', data: { careConcernOk: { on: Number(careToday().replace(/-/g, '')), by: careMe() } } }]).then(function () { audit('Pastoral care: the concern contacts were checked', 'settings'); }); }
+  /** One person's care timeline, when their Care tab is opened: the latest `months` months of visits (3 by default) and the notes this
+   *  person may read – each list asked for as the rules can prove it. Resolves { visits, notes }. Opening it is written to the audit log. */
+  function careOpen(pid, months) {
+    var w = careWho(), e = get('care', pid), me = careMe(), yms = [], d = new Date();
+    for (var i = 0; i < (months || 3); i++) { yms.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7)); }
+    audit('Pastoral care: opened a care record', 'care');
+    if (!LIVE) {
+      var vs = all('visits').filter(function (v) { return v.pid === pid && Visits.canSeeVisit(w, v, e); });
+      return Promise.resolve({ visits: vs, notes: all('visitNotes').filter(function (n) { return n.pid === pid && Visits.canReadNote(w, n, e); }) });
+    }
+    var team = Visits.team(w), named = Visits.named(w, e), leads = e && Visits.leads(w, e.forGroup);
+    var vq = team || named ? [['pid', '==', pid], ['ym', 'in', yms]] : leads ? [['gid', '==', e.forGroup], ['pid', '==', pid], ['ym', 'in', yms]] : e && e.forList ? [['ill', '==', true], ['pid', '==', pid], ['ym', 'in', yms]] : null;
+    var nqs = [];
+    if (w.pastor) nqs.push([['pid', '==', pid], ['about', '==', '']]);
+    else {
+      if (Visits.coord(w) || named) nqs.push([['pid', '==', pid], ['about', '==', ''], ['privacy', '==', 1]]);
+      if (leads) nqs.push([['gid', '==', e.forGroup], ['pid', '==', pid], ['about', '==', ''], ['writerRole', '==', 'other'], ['privacy', 'in', [1, 2]]]);
+      nqs.push([['createdBy', '==', me], ['pid', '==', pid], ['about', '==', '']]);
+    }
+    // One's own concern about a minister: asked for apart, as the rules can prove only a list that says which kind of note it is
+    nqs.push([['createdBy', '==', me], ['pid', '==', pid], ['about', '==', 'minister']]);
+    var safe = function (p) { return p.catch(function () { return []; }); };
+    return Promise.all([vq ? safe(Live.careQuery('visits', vq)) : Promise.resolve([]), Promise.all(nqs.map(function (q) { return safe(Live.careQuery('visitNotes', q)); }))]).then(function (r) {
+      var seen = {}, notes = [];
+      r[1].forEach(function (l) { l.forEach(function (n) { if (!seen[n.id]) { seen[n.id] = 1; notes.push(n); } }); });
+      return { visits: r[0], notes: notes };
+    });
+  }
+  /** One record fetched when opened (a need a helper was told about, a concern about a minister for a concern contact). */
+  function careGet(path) {
+    if (!LIVE) { var b = path.split('/'), r = get(b[0], b[1]); return Promise.resolve(r ? copy(r) : null); }
+    if (/^visitNotes\//.test(path) && !/_m$/.test(path)) audit('Pastoral care: opened a private note', 'care');   // a concern about a minister: its flag's doneAt and doneBy are its record
+    return Live.careGet(path).catch(function () { return null; });
+  }
+  /** With the roster timer (js/mod-rosters.js): this person's own timetable and the church's (the team), kept right – written only when a
+   *  fingerprint on this device differs – and today's reminders to themselves in Messages (no words). Quiet: nothing is shown if refused. */
+  var careTickedFp = {};
+  function careTick() {
+    var st = settings() || {}, me = careMe(), today = careToday();
+    if (!me || (st.modules || {}).visits !== true || previewRole || (LIVE && offline())) return Promise.resolve();
+    var w = careWho(), visitor = ((st.carers || {}).visits || []).some(function (x) { return w.ids.indexOf(x) >= 0; });
+    var own = Visits.ownSchedule(me, { visitor: visitor, team: get('careTeam', me) }, today), jobs = [];
+    var keep = function (path, t) { var fp = JSON.stringify(t); if (careTickedFp[path] === fp) return; careTickedFp[path] = fp; jobs.push(careOps([{ how: 'set', path: path, data: t }]).catch(function () { delete careTickedFp[path]; })); };
+    if (own.items.length) keep('careDue/u_' + me, own);
+    if (w.pastor && !careTickedFp.leads) { careTickedFp.leads = 1; jobs.push(careLeadsSync()); }   // once a session: every Care Group leader, in case it drifted
+    if (w.pastor && !careTickedFp.two) {   // once a session: a second adult for every open entry of an under-18 (decision 23)
+      careTickedFp.two = 1;
+      all('care').filter(function (e) { return e.open && e.two !== true && Visits.under18(get('people', e.id), today); }).forEach(function (e) { jobs.push(careSave(e.id, { two: true }, 'second adult').catch(function () {})); });
+    }
+    if (Visits.team(w)) {
+      var pastors = all('people').filter(function (p) { return p.appRole === 'pastor' && p.active !== false; }).map(function (p) { return p.id; });
+      keep('careDue/_church', Visits.churchSchedule(st, today, { pastorIds: pastors, ministerIds: (st.ministers || pastors) }));
+    }
+    var tables = [own].concat(all('care').filter(function (e) { return e.open; }).map(function (e) { return Visits.schedule(e, st, careCtx(e)); }));
+    var have = {}; all('messages').forEach(function (m) { have[m.id] = 1; });
+    Visits.remindersFor(me, tables, today).forEach(function (r) { if (!have[r.id]) jobs.push(careOps([careNote(r.id, r.care, me)]).catch(function () {})); });
+    var admin = LIVE ? (Live.session() || {}).role === 'admin' : (user || {}).appRole === 'admin';
+    var cc = (w.pastor || admin) ? Visits.concernCheckDue(st.careConcernOk, st.careConcernIds, Date.now()) : '';
+    if (cc && !have['pc_ccheck_' + cc + '_' + me]) jobs.push(careOps([careNote('pc_ccheck_' + cc + '_' + me, 'ccheck', me)]).catch(function () {}));
+    return Promise.all(jobs);
+  }
+  /** Once a day, by a pastor's or the coordinator's app: what is past its date is deleted (plan section 10; POPIA "Pastoral care and
+   *  visits"), and how many goes in the audit log (counts only). Asked for so that each list reads only what may be past its date:
+   *  entries closed before the cut-off and refused ones; visits made in or before the cut-off's month (those of someone never listed);
+   *  referrals sent before it. An entry past its date goes with its visits, their notes and flags, its needs and referrals (asked for by
+   *  person), the entry last; a held one keeps everything. Returns after 12 months; the monthly summary with names (careMonth) and the
+   *  round (careRounds) after visitsKeep months, by month. A concern contact's app does the same for concerns about a minister dealt with. */
+  var careSweptOn = '';
+  function careSweep() {
+    var st = settings() || {}, today = careToday(), w = careWho(), team = Visits.team(w), cc = Visits.concernContact(w);
+    if (careSweptOn === today || !(team || cc) || (st.modules || {}).visits !== true || previewRole || (LIVE && offline())) return Promise.resolve();
+    careSweptOn = today;
+    var keep = Math.min(60, Math.max(6, st.visitsKeep || 60)), cut = Visits.cutoffs(today, keep), cutMs = Date.parse(cut.closed + 'T00:00:00Z');
+    var day = function (x) { var ms = Visits.tsMs(x); return ms ? new Date(ms).toISOString() : x; };   // a database time as text, for js/visits.js
+    var q = function (c, w2) {
+      if (LIVE) return Live.careQuery(c, w2).catch(function () { return []; });
+      var val = function (r, f) { var x = f === '__name__' ? r.id : r[f]; return typeof x === 'string' && /^\d{4}-\d\d-\d\dT/.test(x) ? Date.parse(x) : Visits.tsMs(x) || x; };
+      var lim = function (v) { return v && v.__ms !== undefined ? v.__ms : v; };
+      return Promise.resolve(all(c).filter(function (r) {
+        return w2.every(function (x) { var v = val(r, x[0]), l = lim(x[2]); return x[1] === '==' ? v === l : x[1] === 'in' ? l.indexOf(v) >= 0 : x[1] === '<' ? v !== undefined && v < l : x[1] === '<=' ? v !== undefined && v <= l : true; });
+      }));
+    };
+    var gone = function (path) { return careOps([{ how: 'delete', path: path }]).then(function () { return 1; }, function () { return 0; }); };   // one at a time: a missing record stops nothing else
+    var count = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); };
+    if (!team) {   // a concern contact (not a pastor): concerns about a minister, dealt with and past the cut-off
+      return q('careFlags', [['kind', '==', 'minister'], ['open', '==', false]]).then(function (fl) {
+        return Promise.all(fl.filter(function (f) { return String(day(f.at) || '').slice(0, 10) < cut.closed; }).map(function (f) { return gone('careFlags/' + f.id); }));
+      }).then(count);
+    }
+    return Promise.all([q('care', [['closedAt', '<', { __ms: cutMs }]]), q('care', [['closedWhy', '==', 'declined']]), q('visits', [['ym', '<=', cut.ym]]),
+      q('careRefs', [['at', '<', { __ms: cutMs }]])]).then(function (r) {
+      var known = {}; all('care').concat(r[0], r[1]).forEach(function (e) { var o = copy(e); o.closedAt = day(e.closedAt); known[e.id] = o; });
+      var sw = Visits.sweep(Object.keys(known).map(function (k) { return known[k]; }), r[2].map(function (v) { var o = copy(v); o.createdAt = day(v.createdAt) || v.day; return o; }), today, keep,
+        r[3].map(function (x) { var o = copy(x); o.at = day(x.at); return o; }));
+      // A visit first (the rules keep its notes until it is gone), then its notes and its flag – each on its own, a missing one ignored
+      var visitGone = function (vid) { return gone('visits/' + vid).then(function (ok) { return ok ? Promise.all(['visitNotes/' + vid, 'visitNotes/' + vid + '_c', 'visitNotes/' + vid + '_m', 'careFlags/' + vid].map(gone)).then(function () { return 1; }) : 0; }); };
+      var refGone = function (id) { return gone('careRefs/' + id).then(function (ok) { if (ok) gone('careFlags/' + id); return ok; }); };
+      var person = function (pid) {
+        return Promise.all([q('visits', [['pid', '==', pid]]), q('careNeeds', [['pid', '==', pid]]), q('careRefs', [['pid', '==', pid]])]).then(function (x) {
+          return Promise.all(x[0].map(function (v) { return visitGone(v.id); }).concat(x[1].map(function (n) { return gone('careNeeds/' + n.id); }), x[2].map(function (f) { return refGone(f.id); })));
+        }).then(function (n) { return gone('care/' + pid).then(function (ok) { return { visits: count(n), entry: ok }; }); });   // the entry last
+      };
+      var months = function (c, ym) { return q(c, [['__name__', '<', ym]]).then(function (l) { return Promise.all(l.map(function (x) { return gone(c + '/' + x.id); })); }).then(count); };
+      return Promise.all([Promise.all(sw.care.map(person)), Promise.all(sw.visits.map(visitGone)).then(count), Promise.all(sw.refs.map(refGone)).then(count),
+        months('careReturns', cut.returnsYm), months('careMonth', cut.monthYm), months('careRounds', cut.monthYm)]).then(function (x) {
+        var entries = x[0].filter(function (y) { return y.entry; }).length, visits = count(x[0].map(function (y) { return y.visits; })) + x[1];
+        var n = entries + visits + x[2] + x[3] + x[4] + x[5];
+        if (n) audit('Pastoral care: past their date, deleted: ' + entries + ' entries, ' + visits + ' visits, ' + x[2] + ' referrals, ' + (x[3] + x[4] + x[5]) + ' monthly records', 'care');
+        return n;
+      });
+    });
+  }
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
-  return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
+  return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
+    // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
+    careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
+    needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
+    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, careLeadsSync: careLeadsSync, careConcernSave: careConcernSave,
+    careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,

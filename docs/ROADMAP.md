@@ -83,10 +83,23 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Step 1 – the design** (Architect; pull request 524, branch `visits-design-fable`). The owner answered all 24 questions on
     11 Dec 2026 (the plan's section 14): records kept 5 years, every Care Group leader sees the Seriously ill list, a concern about a
     minister goes to the churchwardens, Council chair and safeguarding officer. Step 2 merges it.
-  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): the collections, `js/visits.js`, the
-    coordinator and communion assistants as designated jobs, the `carers` job, tests, POPIA. Within the plan's budgets: 24,000 bytes of
-    rules at most, 6 top-level functions, the six closest paths measured.
-  - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published).
+  - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): built on branch `visits-data-opus`
+    (pull request 525, 0.146.9), waiting for the Architect's read. Rules 23,825 bytes (budget 24,000), 6 top-level functions; the closest
+    paths measured on GitHub by `tools/rule-steps.mjs`: a Council member's visit with its note, Concern and flag 707, a named visitor's
+    visit 407, their entry and timetable 443, the coordinator 347, a leader's list of notes 144, Settings 144–162, the robot 365; an
+    ordinary Messages reply stays at 820. Left for later steps: a referral or a need's tick waiting offline (a
+    visit does), a helper's own "the day before" reminder in Messages (they get the email and the "asked to help" message), and Messages
+    showing the `pc_` reminders (screens, part 1). Pastoral care's place in the menu is agreed with the owner (11 December 2026): under "Church family and
+    serving", right after Care Groups (`Access.MENU`, set with the screens; the part is a placeholder until then).
+  - ⬜ **Steps 3 and 4 – the Architect's read of the rules, then the fixes** (before the rules are published). Read on 11 Dec 2026
+    (project document `claude/visits-data-final-read-fable.md`: fix first, then read again); the owner decided D1–D6 the same day (plan
+    section 14). The fixes are built on the same branch (0.147.1; status: project document `claude/visits-data-fixes-status.md`), rules
+    219,659 bytes (this module 24,675 of the 24,700 allowed), all 243 rule checks green on GitHub's emulator; steps A 820, B 743, C 443, D 347, E 144, F 365, G 150, H 168, I and J 443. **Waiting for the Architect's second read** (the fix commits only). Pull request 525 stays a draft until then.
+  - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
+    Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
+    record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.
+  - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
+    out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`): Record a visit, the Care list (the Care board), My
     people, My group, the Care tab, Someone is unwell, the communion round, the Seriously ill list for the secretary, Settings.
   - ⬜ **Step 6 – screens, part 2: the overview and reports** (Sonnet): Pastoral care home, the map (OpenStreetMap), graphs, the monthly
@@ -95,9 +108,10 @@ Members see their own family (and give consent for their children), smart lists 
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link
     between the fuel fund and Petty cash; counselling case notes (a separate, more protected system).
-- ⬜ **Security rules: room to grow** (Architect, 10 Dec 2026). `firestore.rules` is 192,711 bytes of Firebase's 256 KB. The budget in
-  `docs/PASTORAL-VISITS-PLAN.md` section 7.1 gives pastoral care 24,000 bytes, the song library 12,000, Bible readers 5,000 and the service
-  outline 9,000, and keeps 13,289 back. Comment lines are 60,627 bytes of the file: if a later part runs short, move the long explanations
+- ⬜ **Security rules: room to grow** (Architect, 10 Dec 2026; figures of 11 Dec 2026). `firestore.rules` is 219,659 bytes of Firebase's
+  256 KB (pastoral care took 24,675, allowed 24,700 by the owner). 23,341 bytes are left under the test's 243,000; the song library
+  (12,000), Bible readers (5,000) and the service outline (9,000) need 26,000 – **they no longer fit: move the long comments out before the
+  song library** (`docs/PASTORAL-VISITS-PLAN.md` section 7.1). Comment lines are 60,627 bytes of the file: if a later part runs short, move the long explanations
   into a document (about 40,000 bytes freed, no rule changed; Opus, with the Architect's read that nothing but comments moved). Add the
   size check to the tests with step 2 (the file may not pass 243,000 bytes).
 

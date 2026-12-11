@@ -17,7 +17,10 @@ import 'firebase/compat/firestore';
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const TERM = 'request.time != null';
-const pad = n => n ? '(' + Array(n).fill(TERM).join(' && ') + ') && ' : '';
+// A balanced tree of "&&" (Firebase refuses a long flat chain as too complex to evaluate safely)
+const tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')';
+const pad = n => n ? tree(n) + ' && ' : '';
+let told = false;
 let runs = 0;
 /** Put the padding after "allow …: if " on the first line that starts with anchor. */
 function padded(rules, anchor, n) {
@@ -26,7 +29,9 @@ function padded(rules, anchor, n) {
   return rules.slice(0, ifAt) + pad(n) + rules.slice(ifAt);
 }
 async function tryOnce(rules, path, n) {
-  const env = await initializeTestEnvironment({ projectId: 'steps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } });
+  let env;
+  try { env = await initializeTestEnvironment({ projectId: 'steps-' + (++runs), firestore: { rules: padded(rules, path.anchor, n) } }); }
+  catch (e) { if (!told) { told = true; console.log('  (the rules with ' + n + ' terms would not load: ' + String(e.message).slice(0, 200) + ')'); } return false; }
   try {
     await env.withSecurityRulesDisabled(async c => { const f = c.firestore(); for (const [p, d] of Object.entries(path.seed())) await f.doc(p).set(d); });
     const db = email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore();

@@ -327,6 +327,25 @@ export default async function (x) {
     await cannot(coord.doc('care/p123').update({ consent: 'person' }));                                         // a declined entry keeps its "no"
   });
 
+  await t('pastoral care: a declined entry reopened and closed again, or created already closed, still needs "no" (and the time now)', async () => {
+    await seed({ 'care/p124': closedE({ consent: 'no', closedWhy: 'declined', closedAt: ago(10) }), 'care/p125': closedE({ consent: 'no', closedWhy: 'declined', closedAt: ago(10) }),
+      'care/p126': null, 'care/p127': null });
+    const back = (pid, more) => write(coord, [['update', 'care/' + pid, Object.assign({ open: true, level: 3, forGroup: '', forList: false, due: '2027-01-05' }, more)], ['set', 'careDue/' + pid, due(['p91'])]]);
+    const closing = (more) => Object.assign({ open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: 'declined', closedBy: 'p91' }, more);
+    const shut = (pid, more) => write(coord, [['update', 'care/' + pid, closing(more)], ['delete', 'careDue/' + pid]]);
+    await can(back('p124'));                                                                                     // someone comes back into care
+    await cannot(shut('p124', { closedAt: ago(10) }));                                                           // closed again: not the old date
+    await cannot(shut('p124', { closedAt: at(), consent: 'person' }));                                           // nor without "no"
+    await can(shut('p124', { closedAt: at() }));                                                                 // "no", and the 30 days start again
+    await can(back('p125', { consent: 'person', forGroup: 'g9' }));                                              // reopened, and the consent is now "person"
+    await cannot(shut('p125', { closedAt: at() }));                                                              // so "declined" is refused
+    const made = (more) => Object.assign({ open: false, level: 0, why: 'ill', where: 'home', gid: '', visitors: [], forGroup: '', forList: false, closedWhy: 'declined',
+      closedAt: at(), closedBy: 'p91', log: ['2026-12-11 p91 added'] }, more);
+    await cannot(coord.doc('care/p126').set(made({ consent: 'person' })));                                       // created already closed as declined, without "no"
+    await cannot(coord.doc('care/p127').set(made({ consent: 'no', closedAt: ago(10) })));                        // … or with an old date
+    await can(coord.doc('care/p127').set(made({ consent: 'no', consentOn: today, consentBy: 'p91' })));
+  });
+
   await t('pastoral care: no pastor changes the concern contacts, an Administrator who is also a pastor included', async () => {
     await cannot(adminPastor.doc('settings/church').update({ careConcernIds: ['p100'], careConcernOk: { on: Number(ymd), by: 'p114' } }));
     await cannot(adminPastor.doc('settings/church').update({ careConcernOk: { on: Number(ymd), by: 'p114' } }));

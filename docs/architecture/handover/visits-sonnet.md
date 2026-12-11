@@ -151,11 +151,16 @@ Read these before part 1; each is something a screen must say or do.
 "Asked not to be listed" (`declined`) deletes the entry, its visits, notes, needs and referrals 30 days later, so it is tied to consent.
 - `Store.careClose(pid, 'declined')` records the consent as "no" (with `consentOn` and `consentBy`) in the same write; the rules accept
   "declined" only then. The screen does not set the consent itself.
-- For a current member (`Visits.declineWarning(person, entry)` is true – never work it out in the screen) it rejects with code
-  `needs-confirm`. Show this, then call `Store.careClose(pid, 'declined', { confirmed: true })` on Confirm:
+- Unless `Visits.declineWarning(person, entry)` is false (never work it out in the screen) it rejects with code `needs-confirm` and
+  `kind` `'member'` or `'check'` (0.148.2). Show the sentence for that `kind`, then call `Store.careClose(pid, 'declined', { confirmed: true })`
+  on Confirm. `'member'` (an adult Church Partner still at the church):
   > This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this.
-  
-  Buttons: **Cancel** and **Confirm** (Confirm is the main button). Nothing is shown for someone who has left, has died or is not a Church
-  Partner: it closes at once.
+
+  `'check'` (staff, a child, or someone this phone cannot tell about – on Basic access that is nearly everyone):
+  > Closing this person's care as declined deletes their records after 30 days. Please check that this is really what they want.
+
+  For a child (`familyRole === 'child'`, when the phone knows it) add "(or their parent or guardian)" after "they want". Buttons for both:
+  **Cancel** and **Confirm** (Confirm is the main button). Whoever closes the entry confirms – a pastor, the coordinator or the deputy.
+  Nothing is shown for someone known to have left or died, or known to be an Attender, Visiting Minister or Former member: it closes at once.
 - It is a warning and a confirmation only: no second person, no reason box, and never a refusal – a person's own "no" is always honoured.
 - Give the sentence and both buttons words in the five languages when the screens are built.

@@ -138,17 +138,23 @@ console.log('Counts and reports');
   const h = V.healthLines({ entries: [entry({ due: '2026-12-01' })], settings: { careConcernIds: [] }, careLeads: ['ld', 'gone'], leaderIds: ['ld'], visitors: ['vis'], returns: {}, team: [{ renew: '2026-11-01' }] }, '2026-12-11');
   ok(['careLate', 'careCheck', 'careReturn', 'careLeads', 'careConcernEmpty'].every(id => h.some(x => x.id === id)) && h.every(x => typeof x.n === 'number'), 'Church health: counts only');
 }
-console.log('Closing as declined: a confirmation for a current member, never a refusal');
+console.log('Closing as declined: a confirmation for a current member, staff, a child or anyone the phone can\'t tell about; never a refusal');
 {
-  const p = more => Object.assign({ id: 'x1', category: 'Church Partner', familyRole: 'adult', active: true }, more), e = entry();
-  ok(V.declineWarning(p(), e) === true, 'a current member (a Church Partner who hasn\'t left): the pastor confirms first');
-  ok(V.declineWarning(p({ active: false, category: 'Former member' }), e) === false && V.declineWarning(p({ active: false }), e) === false, '… not someone who has left or been marked inactive');
-  ok(V.declineWarning(p({ category: 'Deceased', active: false, deceasedAt: '2026-12-01' }), e) === false && V.declineWarning(p({ deceasedAt: '2026-12-01' }), e) === false, '… nor someone who has died');
-  ok(V.declineWarning(p({ category: 'Attender' }), e) === false && V.declineWarning(p({ category: 'Visiting Minister' }), e) === false && V.declineWarning(p({ category: 'Staff' }), e) === false,
-    '… nor someone who isn\'t a Church Partner');
-  ok(V.declineWarning(p({ familyRole: 'child' }), e) === false, '… nor a child (their family\'s answer, as js/people/core.js counts Church Partners)');
-  ok(V.declineWarning(null, e) === false && V.declineWarning(p({ mergedInto: 'x9' }), e) === false && V.declineWarning(p(), entry({ open: false })) === false,
-    '… nor someone this phone doesn\'t know, a merged record, or an entry already closed');
+  const p = more => Object.assign({ id: 'x1', category: 'Church Partner', familyRole: 'adult', active: true }, more), e = entry(), W = (x, en) => V.declineWarning(x, en || e);
+  ok(W(p()) === 'member', 'a current member (an adult Church Partner who hasn\'t left): "member"');
+  ok(W(p({ active: false, category: 'Former member' })) === false && W(p({ active: false })) === false && W(p({ category: 'Former member' })) === false, '… not someone who has left or been marked inactive');
+  ok(W(p({ category: 'Deceased', active: false, deceasedAt: '2026-12-01' })) === false && W(p({ deceasedAt: '2026-12-01' })) === false && W(p({ category: 'Deceased' })) === false, '… nor someone who has died');
+  ok(W(p({ category: 'Attender' })) === false && W(p({ category: 'Visiting Minister' })) === false, '… nor an Attender or a Visiting Minister');
+  ok(W(p({ mergedInto: 'x9' })) === false && W(p({ binnedAt: '2026-12-01' })) === false && W(p(), entry({ open: false })) === false && W(null, entry({ open: false })) === false,
+    '… nor a merged or binned record, or an entry already closed');
+  ok(W(p({ category: 'Staff' })) === 'check' && W(p({ category: 'Staff', active: false })) === false, 'staff still at the church: "check"');
+  ok(W(p({ familyRole: 'child' })) === 'check' && W(p({ familyRole: 'child', category: 'Staff' })) === 'check' && W(p({ familyRole: 'child', category: '' })) === 'check',
+    'a child (Church Partner, Staff or unknown): "check"');
+  ok(W(p({ familyRole: 'child', active: false })) === false && W(p({ familyRole: 'child', deceasedAt: '2026-12-01' })) === false && W(p({ familyRole: 'child', category: 'Attender' })) === false,
+    '… but not a child who has left or died, or is an Attender');
+  ok(W(null) === 'check' && W(undefined) === 'check', 'someone this phone doesn\'t know at all: "check"');
+  ok(W({ id: 'x2', category: '', active: true, inDirectory: true }) === 'check' && W({ id: 'x3', active: true }) === 'check', 'a record from the church directory (no category): "check"');
+  ok(W(p({ nameOnly: true })) === 'check' && W(p({ nameOnly: true, category: 'Attender' })) === 'check', 'a record from the names list, whatever category it filled in: "check"');
 }
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

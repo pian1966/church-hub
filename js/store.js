@@ -4124,14 +4124,13 @@ var Store = (function () {
     return careOps([{ how: 'update', path: 'settings/church', data: { carers: carers } }]).then(function () { return e; }, function () { e.unlisted = add; return e; });
   }
   /** Close an entry: its care level ends, its visitors and sharing are emptied, its reminders go (the rules check all of it).
-   *  "declined" records the consent as "no" in the same write (the rules accept "declined" only then; it is deleted 30 days on). For a current
-   *  member (Visits.declineWarning) it is refused with code 'needs-confirm' until the screen has shown the warning and the pastor confirmed
-   *  ({ confirmed: true }) – a confirmation only: a person's own "no" is never refused. */
+   *  "declined" records the consent as "no" in the same write (the rules accept "declined" only then; it is deleted 30 days on). Unless
+   *  Visits.declineWarning is false it is refused with code 'needs-confirm' and kind 'member' or 'check' (which sentence the screen shows)
+   *  until whoever closes it confirmed ({ confirmed: true }) – a confirmation only: a person's own "no" is never refused. */
   function careClose(pid, why, opts) {
     var was = get('care', pid); if (!was) return Promise.reject(new Error('not found'));
-    if (why === 'declined' && Visits.declineWarning(get('people', pid), was) && !(opts && opts.confirmed === true)) {
-      var ask = new Error('needs-confirm'); ask.code = 'needs-confirm'; return Promise.reject(ask);
-    }
+    var warn = why === 'declined' && Visits.declineWarning(get('people', pid), was);
+    if (warn && !(opts && opts.confirmed === true)) { var ask = new Error('needs-confirm'); ask.code = 'needs-confirm'; ask.kind = warn; return Promise.reject(ask); }
     var me = careMe(), today = careToday(), data = { open: false, levelEnd: was.level || 0, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: '__now__', closedBy: me,
       times: (was.times || 0) + 1, log: Visits.logAdd(was.log, Visits.logLine(today, me, 'closed ' + why)), updatedAt: now() };
     if (why === 'declined' && was.consent !== 'no') Object.assign(data, { consent: 'no', consentOn: today, consentBy: me });

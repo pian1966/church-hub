@@ -2377,7 +2377,8 @@ service cloud.firestore {
     function pcCoord(w) { return w.ids.hasAny(w.st.get('careCoordIds', [])); }
     function pcTeam(w) { return 'pastor' in w.r || pcCoord(w); }
     function pcEntry(pid) { return get(/databases/$(database)/documents/care/$(pid)).data; }
-    function pcNamed(w, e) { return w.ids.hasAny(e.get('visitors', [])); }
+    // "in" one id at a time (not hasAny), so a list asked for with array-contains can be proved
+    function pcNamed(w, e) { let v = e.get('visitors', []); return w.ids.size() > 0 && w.ids[0] in v || w.ids.size() > 1 && w.ids[1] in v || w.ids.size() > 2 && w.ids[2] in v || w.ids.size() > 3 && w.ids[3] in v; }
     function pcLeads(w, g) { return g is string && g != '' && w.ids.hasAny(get(careRef(g)).data.get('leaderIds', [])); }
     match /care/{pid} {
       function due() { return /databases/$(database)/documents/careDue/$(pid); }
@@ -2453,7 +2454,7 @@ service cloud.firestore {
             || (w.ids.hasAny(g.get('leaderIds', [])) && d.pid in g.get('memberIds', [])) || councilMember());
       }
       function rd(v, w) {
-        return pcTeam(w) || v.createdBy in w.ids || w.ids.hasAny(v.by) || pcLeads(w, v.gid) || (v.ill == true && (w.ids.hasAny(w.st.get('secretaryIds', []))
+        return pcTeam(w) || pcNamed(w, {'visitors': v.by}) || v.createdBy in w.ids || pcLeads(w, v.gid) || (v.ill == true && (w.ids.hasAny(w.st.get('secretaryIds', []))
           || w.ids.hasAny(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', [])))) || pcNamed(w, pcEntry(v.pid));
       }
       // Never deleted from a phone: voided with a reason; only a pastor clears it

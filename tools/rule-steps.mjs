@@ -24,7 +24,8 @@ let told = false;
 let runs = 0;
 /** Put the padding after "allow …: if " on the first line that starts with anchor. */
 function padded(rules, anchor, n) {
-  const at = rules.indexOf(anchor); if (at < 0) throw new Error('anchor not found: ' + anchor);
+  const [from, line] = Array.isArray(anchor) ? anchor : ['', anchor];   // [a line before it, the line] when the line itself isn't unique
+  const at = rules.indexOf(line, rules.indexOf(from)); if (at < 0 || rules.indexOf(from) < 0) throw new Error('anchor not found: ' + line);
   const ifAt = rules.indexOf(': if ', at) + 5;
   return rules.slice(0, ifAt) + pad(n) + rules.slice(ifAt);
 }
@@ -71,31 +72,31 @@ const PATHS = [
     seed: () => Object.assign(base(), { 'messages/m1': { kind: 'direct', fromId: 's1', fromName: 'Sam Sender', to: ['q4'], body: 'Hello', title: '', audience: '', deliveredBy: [], readBy: [] } }),
     run: db => db('four@example.com').doc('messages/r1').set({ kind: 'direct', replyTo: 'm1', fromId: 'q4', fromName: 'Di Four', to: ['s1'], body: 'Thank you', title: '', groupId: '', audience: '',
       deliveredBy: ['q4'], readBy: ['q4'] }) },
-  { id: 'B', what: 'write 1 by a Council member (the fourth on one sign-in): the visit, its note, a Concern and its flag', anchor: '      allow create: if anyone() && okAt() && okNew(',
+  { id: 'B', what: 'write 1 by a Council member (the fourth on one sign-in): the visit, its note, a Concern and its flag', anchor: '      allow create: if signedIn() && okAt() && okNew(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['v1'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] },
       'archivePreviewMembers/q4': { name: 'Di Four' } }),
     run: db => batch(db('four@example.com'), [['set', 'visits/b1', visit('q4')], ['set', 'visitNotes/b1', note('b1', 1)], ['set', 'visitNotes/b1_c', note('b1', 3)],
       ['set', 'careFlags/b1', { kind: 'concern', at: at(), by: 'q4' }]]) },
-  { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry and its timetable', anchor: '      allow update: if (pcNamed(resource.data) || pcLeads(resource.data.forGroup)) && okE(',
+  { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry and its timetable', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careDue/x1': { items: [], to: ['q4'], ini: 'II', due: '2027-01-05' } }),
     run: db => batch(db('four@example.com'), [['update', 'care/x1', { last: today, lastKind: 'visit', lastBy: 'q4', due: '2027-01-12' }],
       ['set', 'careDue/x1', { items: ['late:2027-01-13:q4'], to: ['q4'], ini: 'II', due: '2027-01-12' }]]) },
-  { id: 'D', what: 'the coordinator changes an entry (and its timetable)', anchor: '      allow create, update: if pcTeam() && okAt() && okE(',
+  { id: 'D', what: 'the coordinator changes an entry (and its timetable)', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
     seed: () => base(),
     run: db => batch(db('coord@example.com'), [['update', 'care/x1', { level: 3, forList: false, levelOn: today, due: '2027-01-20', log: ['2026-12-11 c1 added', '2026-12-12 c1 level 2>3'] }],
       ['set', 'careDue/x1', { items: ['late:2027-01-21:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-20' }]]) },
-  { id: 'E', what: 'a Care Group leader (the fourth on one sign-in) lists the notes about one person', anchor: "      allow read: if (resource.data.about == 'minister'",
+  { id: 'E', what: 'a Care Group leader (the fourth on one sign-in) lists the notes about one person', anchor: ['match /visitNotes/{id}', '      allow read: if signedIn() && rd('],
     seed: () => Object.assign(base(), { 'visits/e1': visit('v1'), 'visitNotes/e1': note('e1', 1, { createdBy: 'v1' }) }),
     run: db => db('four@example.com').collection('visitNotes').where('gid', '==', 'g1').where('about', '==', '').where('writerRole', '==', 'other').where('privacy', 'in', [1, 2]).get() },
-  { id: 'G', what: 'the Rector chooses the coordinator (settings)', anchor: "      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures'])",
+  { id: 'G', what: 'the Rector chooses the coordinator (settings)', anchor: "      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers'",
     seed: () => Object.assign(base(), { 'roles/rector@example.com': { role: 'pastor', personId: 'r1' }, 'people/r1': P('Rev', 'Rector', { category: 'Staff', appRole: 'pastor' }) }),
     run: db => db('rector@example.com').doc('settings/church').update({ careCoordIds: ['c1', 'q1'] }) },
-  { id: 'H', what: 'the coordinator chooses the visitors (settings)', anchor: "      allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures'])",
+  { id: 'H', what: 'the coordinator chooses the visitors (settings)', anchor: "      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers'",
     seed: () => base(), run: db => db('coord@example.com').doc('settings/church').update({ carers: { visits: ['q4', 'v1'] } }) },
-  { id: 'I', what: 'a named visitor (the fourth on one sign-in) records a visit and its note', anchor: '      allow create: if anyone() && okAt() && okNew(',
+  { id: 'I', what: 'a named visitor (the fourth on one sign-in) records a visit and its note', anchor: '      allow create: if signedIn() && okAt() && okNew(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] } }),
     run: db => batch(db('four@example.com'), [['set', 'visits/i1', visit('q4')], ['set', 'visitNotes/i1', note('i1', 1)]]) },
-  { id: 'J', what: 'the same visit without a note', anchor: '      allow create: if anyone() && okAt() && okNew(',
+  { id: 'J', what: 'the same visit without a note', anchor: '      allow create: if signedIn() && okAt() && okNew(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1'], memberIds: ['l1', 'x1'] } }),
     run: db => db('four@example.com').doc('visits/j1').set(visit('q4', { hasNote: false, notePrivacy: 0 })) },
   { id: 'F', what: 'the robot opens one address for a care reminder', anchor: "      allow get: if robot() && resource.data.get('forTurn', '') != ''",

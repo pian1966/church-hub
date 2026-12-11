@@ -98,9 +98,9 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Step 5 – screens, part 1: the everyday work** (Sonnet; `visits-sonnet.md`; prompts in the project document
-    `claude/visits-screens-1-sonnet-prompts.md`), in two pull requests. **5a** (`visits-screens-1a`): the page and its place in the menu
-    (under "Church family and serving", right after Care Groups, agreed 11 December 2026), Record a visit, the Care list with closing,
-    Someone is unwell, the Care tab, Messages showing the `pc_` reminders. **5b** (`visits-screens-1b`): My people, My group, the
+    `claude/visits-screens-1-sonnet-prompts.md`), in two pull requests. **5a is built (0.149.0)**: see `docs/CHANGELOG.md`; what it
+    left for Opus is in `docs/architecture/handover/visits-screens-opus.md` (an Undo of its own, Work / Video call / Not known as `other`,
+    a draft that survives closing the page, the Administrator's deletion-request sentence). **Still to do, 5b** (`visits-screens-1b`): My people, My group, the
     communion round, Copy for WhatsApp, the Seriously ill list for the secretary and Care Group leaders, the Team tab, Add from the
     paper list, Settings and the concern contacts card.
   - ⬜ **Step 6 – screens, part 2: the overview and reports** (Sonnet): Pastoral care home, the map (OpenStreetMap), graphs, the monthly

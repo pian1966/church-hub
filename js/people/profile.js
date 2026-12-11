@@ -266,6 +266,7 @@
         (notes.length ? notes.map(function (n) { return '<div style="margin-top:12px"><p style="margin:0" data-own-words>' + esc(n.text) + '</p><p class="hint">' + esc(n.by + ', ' + H.fmt(n.at, true)) + '</p></div>'; }).join('') : '<p class="muted">' + T('No notes.') + '</p>') +
         '<label class="field" style="margin-top:12px">' + T('Add a note') + '<textarea id="pn-text" rows="2" placeholder="' + esc(T('Only pastors can see this')) + '"></textarea></label><button class="btn small save" data-act="people:note" data-id="' + p.id + '">' + T('Save note') + '</button></section>';
     }
+    if (window.VisitsUI && !me) html += VisitsUI.personPanel(p);   // Pastoral care: their time on the care list and their visits (when it is switched on, and for those who care for them)
     col.b += html; html = '';
     // Consent (POPIA)
     if (full) {

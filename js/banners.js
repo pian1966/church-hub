@@ -8,7 +8,7 @@ var Banners = (function () {
 
   /* Which colour and picture each part of the app gets (by the first part of the address, #/library/... → library) */
   var TINT = { library: '#2F7A78', archives: '#8A5A2B', borrowed: '#6A4C93', messages: '#3563A8', market: '#C2571A', board: '#B7791F',
-    care: '#BE4560', midweek: '#3F4B94', groups: '#BE4560', people: '#2E7D6B', rosters: '#2F6F9F', leave: '#C98A1B', events: '#B5483A',
+    care: '#BE4560', visits: '#A8496B', midweek: '#3F4B94', groups: '#BE4560', people: '#2E7D6B', rosters: '#2F6F9F', leave: '#C98A1B', events: '#B5483A',
     settings: '#5B6770', import: '#6B8E23', words: '#1F8FA8', privacy: '#2F6B4F', support: '#A5532B', home: '#24584D', me: '#C0527A', about: '#7A5C99', help: '#2B7A9B', serve: '#8B3F72', generic: '#2F7A78' };
   var ALIAS = { life: 'midweek', care: 'care', leaders: 'groups' };
 
@@ -93,6 +93,10 @@ var Banners = (function () {
     care: function () {
       return figure(150, 190, 1.35, 'b') + figure(236, 186, 1.5, 'a') + figure(322, 182, 1.7, 'c') + figure(408, 186, 1.5, 'a') + figure(494, 190, 1.35, 'b') +
         heart(322, 40, 1.6, 'c') + heart(236, 64, .7, 'b') + heart(408, 60, .7, 'b') + heart(180, 100, .45, 'a') + heart(466, 98, .45, 'a') + star(130, 52, 8, 'b') + star(512, 48, 8, 'b');
+    },
+    visits: function () {
+      return hills() + figure(206, 176, 1.5, 'a') + figure(292, 182, 1.2, 'b') + path('M318 150h86a14 14 0 0 1 14 14v6h-114v-6a14 14 0 0 1 14 -14z', 'c') + rect(330, 112, 62, 38, 'w', 8) + path('M342 126h38M342 138h24', 'a') +
+        heart(250, 52, 1.5, 'c') + heart(400, 64, .75, 'b') + heart(180, 90, .5, 'a') + heart(470, 100, .5, 'a') + star(130, 50, 8, 'b') + star(512, 46, 7, 'b') + circ(472, 150, 12, 'w');
     },
     midweek: function () {
       return path('M352 182v-110a56 56 0 0 1 112 0v110z', 'w') + path('M358 182v-108a50 50 0 0 1 100 0v108z', 'b') +

@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.148';
+  var NEWS_FOR = '0.149';
   var NEWS = [
+    { date: '2026-12-11', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care is new (switch it on in Settings → Apps): record a visit in about thirty seconds, keep a quiet care list, and see who is unwell – with every note saying who may read it.') },
     { date: '2026-12-11', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('Me → Serving now asks “How should we remind you?”: reminders in Messages are always on, and you can switch email off – or, if you have no email address, agree to SMS reminders.') },
     { date: '2026-12-11', who: ['admin', 'rosters'], app: 'settings', btn: ['Reminders'], text: TX('Settings → Reminders is new: choose the days and times of roster reminders, see what they do for a Sunday and for Good Friday, and switch them on (Administrators also set SMS).') },
     { date: '2026-12-11', who: ['admin', 'rosters'], app: 'rosters', text: TX('Roster reminders, once switched on, count back from each service’s own day – Good Friday and Christmas Day too – with a note in Messages the day before, and the roster team is told if someone serving switches reminders off.') },
@@ -222,6 +223,7 @@
   ];
 
   var TIPS = [
+    { id: 'pastoral-unwell', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX('Someone unwell? Members can tell the church from Home with Someone is unwell – it appears under Pastoral care → Referrals, and you can add them to the care list there.') },
     { id: 'remind-me', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me/serve', text: TX('Serving soon? Under Me → Serving, How should we remind you? lets you choose email or SMS for your reminders – Messages are always on.') },
     { id: 'remind-sms', btn: ['Reminders'], who: ['admin', 'rosters'], app: 'settings', href: '#/settings/reminders', text: TX('Someone with no email address can get roster reminders by SMS: they agree on their Me page, or you or their team leader record it for them. Administrators set the monthly limit under Settings → Reminders.') },
     // Everyone

@@ -806,6 +806,79 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
+## Pastoral care and visits (step 2: rules and data, 0.146.9, fixed 0.147.1; `js/visits.js`, `firestore.rules` "Pastoral care and visits", `docs/PASTORAL-VISITS-PLAN.md`)
+The screens come in later steps; this section says what the data layer keeps and who may read it. It must stay true to the code.
+- **Purpose:** pastoral care of the sick, the housebound and the bereaved: the care list (`care/{person}`), the facts of visits (`visits`), their
+  notes (`visitNotes`), needs (`careNeeds`), "Someone is unwell" referrals (`careRefs`), the communion round (`careRounds`), each visitor's
+  monthly return and safeguarding dates (`careReturns`, `careTeam`), and counts for reports (`careTally`, `careMonth`, `careStats`).
+- **Basis for health information: consent** (section 27), recorded on the entry: who agreed (the person, or next of kin when they cannot),
+  when, and who asked. Until consent is recorded the entry is seen only by the pastors, the pastoral care coordinator and deputy, and the
+  named visitor who goes to ask; the caring group's leaders, the secretary and every Care Group leader see nothing of it (the rules check
+  `forGroup` and `forList`, which wait for consent). The caring group's leader may still record a visit to the person, without a group.
+  If the person says no, the entry is closed and it, its visits, notes, needs and referrals are deleted 30 days later.
+- **Minimum:** no diagnosis and no medication. The care level (1 Urgent to 4 Long-term housebound), where the person is and dates are the most
+  the list holds; the entry's only free text is the ward (40 letters), the next of kin's name (60) and what the prayer team may be told
+  (300). Other free text: a note (2,000), a need's description (120) and the reason a visit was voided (300). A visit's time, place, second
+  adult and household are 40 letters at most each.
+- **Who sees what** (enforced by the database rules and tested in `tests/rules-visits.mjs` against the real rules and their copy):
+  pastors read everything except a concern about a minister; the coordinator and deputy read the whole care list and Team notes, never
+  Leader-and-pastors or Pastors-only notes or Concerns; a named visitor reads their people's entries and Team notes about them; a Care Group
+  leader reads their own group's people and Team and Leader-and-pastors notes by non-pastors about them, never a note written by a pastor.
+  **A Care Group leader who is also a person's named visitor, or the coordinator, reads the pastors' Team notes in that second job**
+  (decided 11 Dec 2026): "Team" includes the named visitors, and the screen where a pastor chooses a note's privacy says so.
+  Every Care Group leader and the church secretary see the Seriously ill list (care levels 1 and 2, after consent) and the dates of visits
+  to those people, and no notes and no needs. **Today they can open the whole entry of someone on that list**, not only the name, place and
+  date: with a changed app, its address, phone, next of kin, a planned operation date, the prayer wording and whether it is kept for
+  safeguarding (decided 11 Dec 2026; a small "Seriously ill" record of its own is split off before the pilot on 1 March 2027). Communion
+  assistants see only the month's round; Council members read totals only (`careStats`: every count a number, and the coordinator's three
+  short boxes); Administrators read none of it unless they hold a care job, and may delete on a deletion request without reading. Anyone
+  signed in may send "Someone is unwell" and reads nothing back, not even their own (at most 5 a day).
+- **A concern about a minister** is read only by the concern contacts who are not pastors (both churchwardens, the Council chair unless the
+  chair is a minister, the safeguarding officer) and the visitor who wrote it. No pastor can read it or see that it exists: opening it is
+  not written to the audit log (its flag's "dealt with" time and person are its record). Only an Administrator who is not a pastor changes
+  the concern contacts (decided 11 Dec 2026: a church whose only Administrator is a minister appoints a second Administrator to set this
+  list); the list, its check date and a notice to everyone on the old and new lists are one write (a person taken off is told once).
+  Pastors and Administrators are asked every year whether the list is still right.
+- **Reminders:** Messages reminders are written by each person's own app to themselves and carry no words (a code, a date, a record's id);
+  the screen makes the sentence with initials. Reminder timetables (`careDue`) hold codes, dates, person ids and initials only. The email
+  robot (a later step) reads only those timetables, the flags (`careFlags`: a kind, a time, who raised it, whether it is still open) and its
+  own notes (`careSent`), and one person's address at a time (`remindTo`, only while that timetable names them and the church has switched
+  care reminders on). It never reads the care list, visits, notes, needs, referrals, returns or People.
+- **Version history keeps nothing of pastoral care** (it is read by Administrators and Pastors and would carry notes to people who may not
+  read them). Each entry keeps its own short log of changes (date, who, what – letters and digits only). The Undo bar works on the device.
+- **On the phone:** what someone may read is kept in their phone's offline copy, as every other record is. **A note opened on a phone stays
+  in that phone's copy until they sign out** (decided 11 Dec 2026; the roadmap has "notes fetched without a copy on the phone"). Nothing is
+  kept on a computer ticked "shared or public": a visit recorded offline there is refused, not stored; on one's own phone it waits, with its
+  note, and is sent when back online.
+- **Retention (decided 11 Dec 2026):** everything about a person's care – the entry, the facts of visits, their notes and flags, the needs and
+  the referrals about them – is deleted `visitsKeep` months after their care ends (60 by default, the longest allowed; a church may choose
+  6 to 60). A visit to someone never on the care list, with its notes, goes `visitsKeep` months after the visit; so does a referral about
+  someone never put on the list. A refused consent: 30 days. Returns: 12 months. The monthly summary with names (`careMonth`) and the
+  communion round (`careRounds`): `visitsKeep` months. A concern about a minister goes with its visit; its flag, once dealt with, is
+  deleted by a concern contact's app after `visitsKeep` months. Totals (numbers only, `careStats`) and the running counts (`careTally`:
+  visits by kind and by visitor, and each household's last visit date) are kept. **The church's reason:** so that the history of a person's
+  care, and any safeguarding question, can be looked back on. Anything a pastor marks **Keep for safeguarding** stays until a pastor
+  releases it. The rules allow deletion only after the date (nobody can change a closed entry's date or relabel it as refused) and never
+  while held; the first pastor's or coordinator's app opened each day deletes what is past its date (`Store.careSweep`) and writes how
+  many to the audit log.
+- **Rights:** a person may ask through Privacy what is recorded about them and for it to be deleted, except what safeguarding requires; a
+  pastor answers (a note may mention someone else). A deletion request removes their entry, its timetable and their visitor's dates; **a
+  pastor must finish it**: a pastor's app removes their visits, their notes and needs. The rules refuse the deletion of an entry a pastor
+  keeps for safeguarding, of its visits and of a note kept for safeguarding (the app then says what a pastor keeps stays until released);
+  the app deletes a note only once its visit is gone, so a held entry's notes stay too. A concern about a minister is removed only by the
+  concern contacts.
+- **Logged** (the audit log, never the content, and never whose: Administrators read it): that a care record or a private note was opened,
+  that an entry was added, changed (care level, visitors or consent), closed, kept for safeguarding or released, that a visit was voided or a
+  void cleared, and by whom – with no person's or note's id and no care level (decided 11 Dec 2026: no separate care log). Changes to the
+  concern contacts and their yearly check; every clean-up (counts). The detail stays in the entry's own log, which only people who see the
+  entry can read.
+- **Safeguarding:** the second-adult reminder (`Visits.secondAdult`): when the entry says a second adult is advised, when the person is
+  under 18, or when the recording phone does not know the person (a member's phone holds no birth dates). Saving an entry for someone the
+  saving phone knows is under 18 switches it on and never off, and a pastor's app switches it on for every open entry of an under-18 once
+  a session. Each visitor's safeguarding check date and its reminder a month before; the Concern.
+- **Reads:** only people with a care job download anything, and only what they may read (open entries, their people, their group; referrals
+  still to be dealt with; flags still open); visits and notes are fetched one person at a time when opened. Members and attendees: nothing.
+
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the
 kind of list a church normally puts on a notice board. Who sees it: staff all of it; a Church Partner, and an attendee while Settings → Attendees lets

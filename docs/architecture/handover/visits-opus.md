@@ -17,6 +17,63 @@ confirmed that a Concern is emailed to every pastor, gave the reason for 5 years
 **Administrators change the concern contacts, everyone on the old and new list is told, and ministers and Administrators are asked every
 year to check it** (plan section 9, "Keeping the concern contacts right"). Nothing is left to confirm. Then merge the design (step 2 of the project document).
 
+## Built in step 2 (0.146.9, branch `visits-data-opus`) – and where it differs from this page
+Everything below was built as written, except these, each for the reason given (the Architect checks them in step 3):
+- **`careConcernOk` is `{ on, by }`**, `on` today's date as a number (`yyyymmdd`, the server's day: the rules compare it with
+  `request.time`), not a time. The app copies settings as plain data and writes the whole record back; a time read from the database would
+  come back as plain numbers and every later Settings save would be refused.
+- **The Care Groups rule does not check `settings/careLeads`.** `Store.careLeadsSync` keeps it in step (on every change of a Care Group's
+  leaders by an Administrator or Pastor, and once a session on a pastor's app), and Church health counts any difference. A rule would refuse
+  Care Group saves from phones still on the older app while the new rules are live, and imports; the list only ever opens the Seriously
+  ill list (care levels 1 and 2, after consent) to Care Group leaders, so missing someone is the safe way round.
+- **Reminder message ids are `pc_<code>_<yyyymmdd>_<person>`** (one a kind a day), not keyed by the person cared for: Administrators and
+  Pastors can open every message, and an id naming someone would tell an Administrator who is on the care list. The screen lists who it
+  is about from its own data. Person-to-person: `pc_help_<need>`, `pc_ack_<referral>`, `pc_done_<visit>`, `pc_clist_<in|out|same>_<ms>_<person>`.
+  No `pc_done` for a concern about a minister (a pastor could open it).
+- **`careDue.to` may hold 30 people** (not 12): the church's timetable names the coordinator, deputy, Rector, pastors, concern contacts,
+  ministers, communion assistants and the secretary.
+- **A note always has `about`** (`''` or `'minister'`), so a list can say `about == ''` and the rules can prove a list never reaches a
+  concern about a minister. The read rules are written without `? :` so a list can be proved.
+- **A need has `doneOn`** (the day it was done), for "needs met by their done-by date".
+- **A visit's own `hold` is not kept**: a hold on the entry keeps its visits (and a note's own hold keeps the note).
+- **Deleting notes:** a note may be deleted by the team once its visit is gone (the visit's rule holds the dates); a concern about a
+  minister only by the concern contacts, or by the team once its visit is gone and `visitsKeep` months after it was written.
+- **The shared helpers take who is asking** (`pcWho()`: their ids, roles and the church's settings, worked out once a request and handed
+  on as `w`): `pcCoord(w)`, `pcTeam(w)`, `pcNamed(w, e)`, `pcLeads(w, g)`, `pcEntry(pid)`; `pcLeader` is gone (the two places that need
+  every Care Group leader read `settings/careLeads` themselves). The first version called `isMe`/`meIn`/`isRole` again and again and went
+  over 1,000 steps on a shared sign-in (measured: a visit, a leader's list of notes, the Rector's Settings change). `pcNamed` checks one id
+  at a time with `in`, because Firestore cannot prove `hasAny` for a list asked for with array-contains. The pastoral Settings branch
+  is tested first, so other Settings changes pay only its cheap key check. Measured after: B 707, C 443, D 347, E 144, F 365, G 144,
+  H 162, I/J 407; A (an ordinary Messages reply) 820 with or without the care line.
+- **The secretary** is a designated job (`settings.secretaryIds`) everywhere here.
+- **Not built here** (later steps): a referral or a need's tick waiting offline (a visit does wait), a helper's own "the day before"
+  reminder in Messages (the robot emails it), and Messages showing `pc_` messages. The menu place is agreed (below); the part stays a placeholder until the screens.
+
+**Also different from this page, found by the Architect's read (11 Dec 2026) and settled in the fixes (0.147.1):**
+- **Notes on the phone** (decision D4): every note a person opens is kept in their phone's offline copy until they sign out, as every
+  other private record is. Not on a computer ticked "shared or public" (nothing is kept there). "Notes fetched without a copy" is on the roadmap.
+- **A visit offline** waits only where changes may wait (`Offline.WAIT.visits`; never on a shared or public computer, nor while viewing as
+  someone else); otherwise it is refused with the usual offline message.
+- **The concern contacts**: the list, `careConcernOk` and every notice are now one write (built first as a write followed by the notices).
+  Nobody with the Pastor role changes them, an Administrator included (decision D2).
+- **`careStats`**: every count is checked to be a number (`okS`), and `people` and `kinds` hold at most 4 and 9 boxes.
+- **The read figures** for a pastor, a named visitor and a leader are in the pull request (they were missing).
+- **`pc_help`** may be sent by anyone who may write the need: the team, its writer, the person's named visitors and the caring group's
+  leaders (it was the team or the writer only).
+- **Needs** are deleted by the team only once the person's entry is closed or gone (the team could delete one at any time).
+- **A visit to someone whose entry is closed, or still waiting for consent:** a closed entry counts as none, and the caring group's leader
+  may record a visit before consent with no group; the app tries each Care Group the person is in, then none.
+- **Deleting:** a deletion request never deletes a held entry, its visits or a held note; nobody can bring a closed entry's date forward
+  (relabel it "declined", or keep an earlier date when closing again). The daily clean-up asks for what may be past its date and deletes
+  an entry with its visits, notes, flags, needs and referrals (the entry last), returns after 12 months, and the monthly summary and
+  round after `visitsKeep` months.
+- **The audit log** names no person, no note and no care level (decision D6); opening a concern about a minister is not logged.
+- **Flags** carry `open` (true when made, false when dealt with); every list of flags asks for `open == true`, and referrals for
+  `state in ['new', 'contacted']`.
+- **Any pastor** may change `carers` (the visitors' list), so naming a visitor on an entry puts them on it.
+- **A writer's own notes** are asked for as two lists, `about == ''` and `about == 'minister'` (with `createdBy` and `pid`): the real rules
+  refuse one list that doesn't say which kind of note it is (found on GitHub's emulator, 11 Dec 2026).
+
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 22,000**. Report the
   file's size before and after. Add to `tests/access.test.js` (beside the count of top-level functions): the file is at most **243,000
@@ -42,7 +99,7 @@ year to check it** (plan section 9, "Keeping the concern contacts right"). Nothi
   coordinator, deputy, pastors), `visits.mine` (a named visitor), `visits.group` (a Care Group leader), `visits.ill` (the Seriously ill list: the secretary and every Care Group leader),
   `visits.round` (communion assistants), `visits.overview` (pastors and the coordinator), `visits.totals` (Council), `visits.refer`
   (everyone), `visits.settings`. `Hub.can` answers from the settings and groups the app already holds; the screens never work these out.
-- Its place in `Access.MENU`: under "Church family and serving", after Care Groups. **Confirm the place with the owner before coding it**
+- Its place in `Access.MENU`: under "Church family and serving", after Care Groups. **Confirmed by the owner on 11 December 2026**
   (CLAUDE.md, App order).
 
 ## 2. Rules (`firestore.rules`, one section "Pastoral care and visits"; the copy in `tests/fake-firebase.js`; `plan()`)
@@ -169,8 +226,9 @@ false) == true`. On the robot's `get` line and its `update` line, choose by the 
 The roster tests in `tests/rules-rostering.mjs` must pass unchanged.
 
 ## 3. Store (`js/store.js`)
-- `COLLECTIONS` and `plan()`: who loads what (plan 7.3). Notes are **never** in the offline data copy, except the writer's own unsent
-  note; nothing of this module is kept on a shared or public computer.
+- `COLLECTIONS` and `plan()`: who loads what (plan 7.3). Nothing of this module is kept on a shared or public computer. **Corrected
+  11 Dec 2026 (decision D4):** a note opened on a phone stays in that phone's offline copy until sign-out, as every other private record
+  does; this page first said notes are never in it.
 - `Store.visitSave(visit, note, concern)`: write 1; then write 2 (`Store.careTouch`) and write 3 (`Store.careCount`), each safe to repeat.
   Offline: add the visit, its note, a need's tick and the entry touch to `Offline.WAIT`; a referral may wait too.
 - `Store.careLeadsSync()`: the leaders of every Care Group into `settings/careLeads`, in the same write as any change to a Care

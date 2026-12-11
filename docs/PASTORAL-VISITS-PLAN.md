@@ -98,6 +98,14 @@ A visitor's rights come from being **named on a person's entry**, not from a lis
 
 - **"Team" means**: the pastors, the coordinator and deputy, the person's named visitors, and the leaders of the person's caring group
   (but never a pastor's note for those leaders).
+- **A Care Group leader with a second job** (decided 11 Dec 2026): a leader who is also the person's named visitor, or the coordinator,
+  reads the pastors' **Team** notes in that second job (common: the coordinator often names the leader as visitor). A pastor's **Leader and
+  pastors** and **Pastors only** notes stay closed to them. Where a pastor chooses a note's privacy, the screen says that "Team" includes
+  the named visitors.
+- **The Seriously ill list today** (decided 11 Dec 2026): the secretary and every Care Group leader can open the **whole entry** of someone
+  on it, not only the name, where they are and since when – with a changed app, its address, phone, next of kin, a planned operation date,
+  the prayer wording and whether it is kept for safeguarding (no notes, no diagnosis). Merged as it is; **before the pilot on 1 March 2027,
+  a small "Seriously ill" record of its own (name, place, since) is split off, as its own step** (roadmap).
 - **A Concern** is its own note, always **Pastors only**, emailed at once to every pastor (saying only that a concern is waiting). The
   coordinator is not told. The visitor who raised it is told when a minister marks it dealt with. The fact of the visit does not show that a
   concern exists.
@@ -115,6 +123,9 @@ A visitor's rights come from being **named on a person's entry**, not from a lis
 - **Reports**: the monthly summary (with names at care levels 1 and 2) is for the Rector, the ministers and the coordinator. Council
   gets totals. The yearly report to the congregation gives year totals only, never "people by level".
 - Opening a person's Care tab, an entry, or a note at **Leader and pastors** or **Pastors only** is written to the audit log (who and when, never the content).
+  **The audit log names no person and no note** (decided 11 Dec 2026): Administrators read it, so a line says only "opened a care record"
+  or "an entry was changed", with no care level; opening a concern about a minister is not logged at all (its flag says who dealt with it
+  and when). No separate care log. The detail stays in the entry's own log.
 
 ## 5. Data shape
 Fifteen small collections. Each has one job and one short rule, and a request rarely looks up more than four documents.
@@ -220,11 +231,26 @@ carry notes to people who may not read them. Each entry keeps its own short `log
 
 ## 7. Budgets
 ### 7.1 The size of the rules
-`firestore.rules` is **192,711 bytes** (10 Dec 2026). Firebase refuses a file over 256 KB. Planned against 256,000 bytes:
+`firestore.rules` was **192,711 bytes** on 10 Dec 2026, when this plan was made. Firebase refuses a file over 256 KB.
+
+**Today's figures (11 Dec 2026, after the Architect's fixes, 0.147.1):**
 
 | | Bytes | Running total |
 |---|---|---|
-| Today | 192,711 | 192,711 |
+| `main` at 0.147.0 (the roster reminders' timing took 2,273 bytes from the reserve) | 194,984 | 194,984 |
+| **Pastoral care and visits – everything, including the reminders and the fixes** | **24,675 (allowed: 24,700, decided 11 Dec 2026)** | **219,659** |
+| Left under the test's 243,000 | 23,341 | |
+| Song library, Bible readers, Service outline (planned) | 26,000 | 245,659 |
+
+The three modules still planned no longer fit under the test (2,659 bytes short). **Before the song library, move the long comments into a
+document** (as the roadmap says; comments are about 30% of the file) or raise the test with the Architect. The fixes of 11 Dec 2026 also
+shortened this module's own comments by about 700 bytes to stay inside 24,700.
+
+The plan as first made (10 Dec 2026):
+
+| | Bytes | Running total |
+|---|---|---|
+| Then | 192,711 | 192,711 |
 | **Pastoral care and visits – everything, including the reminders** | **24,000 at most (aim for 22,000)** | 216,711 |
 | Song library | 12,000 | 228,711 |
 | Bible readers | 5,000 | 233,711 |
@@ -237,8 +263,9 @@ carry notes to people who may not read them. Each entry keeps its own short `log
   file is under 256 KB, this is why. Step 2 reports whether the first publish after its merge went through.
 - Comment lines are 60,627 bytes of today's file (31%). Moving the long explanations into a document would free about 40,000 bytes without
   changing one rule. It is not needed for this module; it is the way out if a later one runs short (roadmap).
-- **Functions on the top level:** 125 today; the test allows 150 (Firebase took 178 and refused 215). This module may add **6 at most**:
-  `pcCoord`, `pcTeam`, `pcEntry`, `pcNamed`, `pcLeads` and `pcLeader` (leads any Care Group). None spare. Every other helper stands inside its own `match` block.
+- **Functions on the top level:** 131 on 11 Dec 2026 (125 when this plan was made); the test allows 150 (Firebase took 178 and refused 215). This module may add **6 at most**:
+  `pcWho` (who is asking, once a request), `pcCoord`, `pcTeam`, `pcEntry`, `pcNamed` and `pcLeads` (step 2 replaced `pcLeader` with
+  `pcWho` to stay inside the step limit). None spare. Every other helper stands inside its own `match` block.
 - A guide for the builder, in bytes: shared helpers 900 · `care` 3,200 · `visits` 3,300 · `visitNotes` 1,700 · `careNeeds` 1,400 · `careRefs` 1,100 ·
   `careTally` 900 · `careReturns` 800 · `careDue` 700 · `careRounds` 700 · `careStats` 600 · `careFlags` 500 · `careTeam` 400 · `visitPlaces` 350 ·
   `careMonth` 300 · `careSent` 100 · settings 600 · the Messages line 900 · the robot's line on `remindTo` 500 · every Care Group leader's list (`settings/careLeads` and the Care Groups line) 600 ·
@@ -332,8 +359,9 @@ settings; `docs/architecture/handover/visits-robot-opus.md`).
 | Is the list of concern contacts still right? | every pastor and every Administrator | 12 months after it was last confirmed, then every 2 weeks until an Administrator confirms | `ccheck` |
 
 **Keeping the concern contacts right** (decided 11 Dec 2026). Someone must keep the list (`careConcernIds`) up to date as people change jobs.
-- **Who changes it:** Administrators only. A pastor, the coordinator or the Rector cannot change it, so no minister can quietly take a
-  churchwarden off it.
+- **Who changes it:** Administrators only, and **never an Administrator who also has the Pastor role** (decided 11 Dec 2026). A pastor,
+  the coordinator or the Rector cannot change it, so no minister can quietly take a churchwarden off it. **A church whose only
+  Administrator is a minister must appoint a second Administrator to set this list.**
 - **Who is told of a change, and for how long:** everyone on the old list and everyone on the new list, **at once, by Messages** (no
   words stored: `pc_clist_<in|out|same>_<change>_<person>`; the screen makes the sentence). A person taken off the list is told **once**,
   about the change that removed them ("you are no longer on the list"), and **never again**: later changes are not sent to them, and they
@@ -446,6 +474,18 @@ everyone on the old and the new list (a person taken off is told once, about the
 Administrators are prompted every year to check the list.
 
 **Still to confirm:** nothing. Every question is answered.
+
+### Decided by the owner after the Architect's read of the data layer, 11 Dec 2026 (`claude/visits-data-final-read-fable.md`)
+- **D1.** A Care Group leader who is also a person's named visitor, or the coordinator, reads the pastors' Team notes in that second job.
+  Accepted; the screen where a pastor chooses a note's privacy says that "Team" includes the named visitors (section 4).
+- **D2.** Nobody with the Pastor role changes the concern contacts or their yearly check, even an Administrator. A church whose only
+  Administrator is a minister appoints a second Administrator to set this list (section 9).
+- **D3.** The Seriously ill list opens the whole entry to the secretary and every Care Group leader. Merged as it is; a small "Seriously
+  ill" record (name, place, since) is split off before the pilot on 1 March 2027, as its own step (section 4, roadmap).
+- **D4.** A note opened on a phone stays in that phone's offline copy until sign-out; nothing is kept on a shared computer. Accepted;
+  "notes fetched without a copy on the phone" is on the roadmap.
+- **D5.** This module may grow to 24,700 bytes of rules; the whole file stays under 243,000 (section 7.1).
+- **D6.** The audit log names no person and no note; no separate care log (section 4).
 
 ## 15. Out of scope for now
 Counselling case notes (a separate, more protected system); prayer requests (already in the prayer features); care reminders by SMS; push

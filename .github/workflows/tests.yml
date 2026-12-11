@@ -117,6 +117,8 @@ jobs:
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when) and the reminder robot
         run: node tests/remind.test.js && node tests/roster-reminders.test.js
+      - name: Pastoral care and visits (js/visits.js, and the rules' copy)
+        run: node tests/visits.test.js && node tests/rules-visits.test.js
       - name: Keep the database emulator between runs
         uses: actions/cache@v4
         with:
@@ -126,6 +128,9 @@ jobs:
         run: npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
       - name: Database security rules (firestore.rules)
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
+      - name: Rule steps on the closest paths (tools/rule-steps.mjs; limit 1,000, stop above 900)
+        if: ${{ !cancelled() }}
+        run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
       - name: The office's security rules (office/firestore.rules)
         run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"
 
@@ -142,7 +147,7 @@ jobs:
           - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading' }
           - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
           - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,dates' }
-          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty' }
+          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,visits' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

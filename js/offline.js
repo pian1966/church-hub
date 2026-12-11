@@ -28,7 +28,7 @@ var Offline = (function () {
   var PETTY_OWN = ['draft', 'cash-out', 'waiting', 'sent-back'];
   /** What a waiting change is about, for the person to read (translated where shown). */
   var WHAT = { assignments: TX('A scheduled position'), blockouts: TX('Away dates'), messages: TX('A message'), declineNotes: TX('A message'), leaveRequests: TX('A leave request'), away: TX('Away dates'),
-    eventSignups: TX('An event sign-up'), pettyEntries: TX('A petty cash spend'), people: TX('Your details'), details: TX('Your details'), directory: TX('Your details'), contacts: TX('Your details') };
+    eventSignups: TX('An event sign-up'), pettyEntries: TX('A petty cash spend'), visits: TX('A visit'), people: TX('Your details'), details: TX('Your details'), directory: TX('Your details'), contacts: TX('Your details') };
   /** Boxes never shown or compared (worked out again on each phone, or only bookkeeping). */
   var SKIP = ['updatedAt', 'createdAt', 'inDirectory', 'nameOnly', 'deliveredBy', 'readBy'];
 

@@ -683,6 +683,7 @@ I18n.rows([
     ["A leave request", "’n Verlofaansoek", "Isicelo sekhefu", "Isicelo sekhefu"],
     ["An event sign-up", "’n Inskrywing vir ’n geleentheid", "Ukubhalisela umcimbi", "Ukubhalisela umsitho"],
     ["A petty cash spend", "’n Kleinkas-uitgawe", "Isindleko semali encane yezindleko", "Indleko yemali encinci yeendleko"],
+    ["A visit", "’n Besoek", "Ukuvakasha", "Utyelelo"],
     ["Your details", "Jou besonderhede", "Imininingwane yakho", "Iinkcukacha zakho"],
     ["A change", "’n Verandering", "Ushintsho", "Utshintsho"],
     ["A place is needed", "’n Plek moet gevul word", "Indawo idinga umuntu", "Indawo ifuna umntu"],

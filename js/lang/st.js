@@ -584,6 +584,7 @@ I18n.add('st', {
     "A leave request": "Kopo ya phomolo",
     "An event sign-up": "Ho ingodisetsa ketsahalo",
     "A petty cash spend": "Tshenyehelo ya tjhelete e nyane",
+    "A visit": "Ketelo",
     "Your details": "Dintlha tsa hao",
     "A change": "Phetoho",
     "Petty cash": "Tjhelete e nyane ya ditshenyehelo",

@@ -6,8 +6,8 @@
  * node tools/stamp-files.js (the time it runs) – don't type them by hand. About shows them as SAST for everyone. */
 var ChurchHubVersion = {
   version: '0.146.8',
-  date: '2026-12-10',
-  time: '21:53',
+  date: '2026-12-11',
+  time: '06:07',
   developer: 'Stone Table Tech Solutions',
   repo: 'pian1966/church-hub'
 };

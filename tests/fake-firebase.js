@@ -657,7 +657,7 @@
   }
   function pcNeedBy(c, d) { return pcTeam(c) || pcNamed(c, docs['care/' + d.pid]) || pcLeads(c, d.gid); }
   function pcOkN(d) {
-    return onlyKeys(d, ['pid', 'gid', 'kind', 'who', 'by', 'text', 'to', 'done', 'doneBy', 'fromVisit', 'createdBy', 'createdAt', '_at'])
+    return onlyKeys(d, ['pid', 'gid', 'kind', 'who', 'by', 'text', 'to', 'done', 'doneBy', 'doneOn', 'fromVisit', 'createdBy', 'createdAt', '_at'])
       && ['meal', 'lift', 'errand', 'minister', 'communion', 'other'].indexOf(d.kind) >= 0 && typeof d.done === 'boolean' && pcStr(d.text, 120)
       && onlyKeys(d.to || {}, ['name', 'addr']) && d.gid === (pcEntry(d.pid).forGroup || '');
   }
@@ -693,7 +693,7 @@
         if (op === 'delete') return pcTeam(c) || own || may(c, 'privacy');
         var items = a.items || [], e = after['care/' + id];
         if (!onlyKeys(a, ['items', 'to', 'ini', 'due', '_at']) || !Array.isArray(items) || items.length > 60 || !items.every(function (x) { return typeof x === 'string'; })
-          || items.join(',').length > 3000 || !/^[A-Za-z0-9:_,-]*$/.test(items.join(',')) || !Array.isArray(a.to) || a.to.length > 12 || !/^[A-Z]{0,4}$/.test(a.ini || '')) return false;
+          || items.join(',').length > 3000 || !/^[A-Za-z0-9:_,-]*$/.test(items.join(',')) || !Array.isArray(a.to) || a.to.length > 30 || !/^[A-Z]{0,4}$/.test(a.ini || '')) return false;
         return pcTeam(c) || (own && JSON.stringify(a.to) === JSON.stringify([id.slice(2)]))
           || (id !== '_church' && !/^u_/.test(id) && !!e && (pcNamed(c, e) || pcLeads(c, e.forGroup || '')) && (e.due || '') === (a.due || ''));
       } },
@@ -724,7 +724,7 @@
         if (op === 'delete') return pcTeam(c) || may(c, 'privacy');
         if (op === 'create') return isMe(c, a.createdBy) && pcOkN(a) && pcNeedBy(c, a);
         if (pcOkN(a) && pcNeedBy(c, b) && a.pid === b.pid && a.createdBy === b.createdBy) return true;
-        return isMe(c, b.who) && onlyChanges(b, a, ['done', 'doneBy', '_at']) && typeof a.done === 'boolean' && isMe(c, a.doneBy);
+        return isMe(c, b.who) && onlyChanges(b, a, ['done', 'doneBy', 'doneOn', '_at']) && typeof a.done === 'boolean' && isMe(c, a.doneBy);
       } },
     careRefs: { read: function (c) { return pcTeam(c) || pcSec(c); },   // never the sender
       write: function (c, op, id, b, a) {

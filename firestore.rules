@@ -2413,7 +2413,7 @@ service cloud.firestore {
       function ent() { return getAfter(/databases/$(database)/documents/care/$(id)).data; }
       function okD(d) {
         return d.keys().hasOnly(['items', 'to', 'ini', 'due', '_at']) && d.items.size() <= 60 && d.items.join(',').size() <= 3000
-          && d.items.join(',').matches('[A-Za-z0-9:_,-]*') && d.to.size() <= 12 && d.get('ini', '').matches('[A-Z]{0,4}')
+          && d.items.join(',').matches('[A-Za-z0-9:_,-]*') && d.to.size() <= 30 && d.get('ini', '').matches('[A-Z]{0,4}')
           && (pcTeam() || (own() && d.to == [id[2:id.size()]]) || (id != '_church' && !id.matches('u_.+')
             && (pcNamed(ent()) || pcLeads(ent().get('forGroup', ''))) && ent().get('due', '') == d.get('due', '')));
       }
@@ -2491,7 +2491,7 @@ service cloud.firestore {
     match /careNeeds/{id} {
       function by(d) { return pcTeam() || pcNamed(pcEntry(d.pid)) || pcLeads(d.gid); }
       function okN(d) {
-        return d.keys().hasOnly(['pid', 'gid', 'kind', 'who', 'by', 'text', 'to', 'done', 'doneBy', 'fromVisit', 'createdBy', 'createdAt', '_at'])
+        return d.keys().hasOnly(['pid', 'gid', 'kind', 'who', 'by', 'text', 'to', 'done', 'doneBy', 'doneOn', 'fromVisit', 'createdBy', 'createdAt', '_at'])
           && d.kind in ['meal', 'lift', 'errand', 'minister', 'communion', 'other'] && d.done is bool && d.get('text', '').size() <= 120
           && d.get('to', {}).keys().hasOnly(['name', 'addr']) && d.gid == pcEntry(d.pid).get('forGroup', '');
       }
@@ -2499,7 +2499,7 @@ service cloud.firestore {
       allow create: if okAt() && isMe(request.resource.data.createdBy) && okN(request.resource.data) && by(request.resource.data);
       allow update: if okAt() && okN(request.resource.data) && by(resource.data)
         && request.resource.data.pid == resource.data.pid && request.resource.data.createdBy == resource.data.createdBy;
-      allow update: if isMe(resource.data.who) && onlyChanges(['done', 'doneBy']) && request.resource.data.done is bool && isMe(request.resource.data.doneBy);
+      allow update: if isMe(resource.data.who) && onlyChanges(['done', 'doneBy', 'doneOn']) && request.resource.data.done is bool && isMe(request.resource.data.doneBy);
       allow delete: if pcTeam() || may('privacy');
     }
     // "Someone is unwell": anyone signed in, id <sender>_<yyyymmdd>_<0-4> (5 a day); the sender reads nothing back

@@ -1,0 +1,130 @@
+// Run: node tests/visits.test.js – pastoral care and visits: who sees what, the care list, reminders, counts (js/visits.js). Made-up people.
+const V = require('../js/visits.js');
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
+const st = { careCoordIds: ['co', 'dep'], communionIds: ['ca'], careConcernIds: ['cw', 'pp'], secretaryIds: ['sec'], carers: { visits: ['vis'] }, seniorPastorId: 'rec' };
+const groups = { g1: { leaderIds: ['ld'], memberIds: ['ld', 'x1', 'x2'] }, g2: { leaderIds: ['ld2'], memberIds: ['ld2', 'x3', 'x1'] }, l1: { type: 'life', leaderIds: ['ml'], memberIds: ['ml', 'x1'] } };
+const who = (ids, more) => Object.assign({ ids: [].concat(ids), settings: st, groups, careLeads: ['ld', 'ld2'] }, more);
+const entry = more => { const e = Object.assign({ id: 'x1', open: true, level: 2, gid: 'g1', visitors: ['vis'], consent: 'person', since: '2026-12-01', levelOn: '2026-12-01', due: '2026-12-02' }, more); return Object.assign(e, V.share(e)); };
+
+console.log('Who sees what (the same answers as firestore.rules)');
+{
+  const e = entry(), e0 = entry({ consent: 'none' }), e4 = entry({ id: 'x3', level: 4, gid: 'g2' });
+  ok(V.share(e).forGroup === 'g1' && V.share(e).forList === true && V.share(e0).forGroup === '' && !V.share(e0).forList && !V.share(entry({ open: false })).forList,
+    'forGroup and forList wait for consent; closing empties both');
+  ok(V.canSeeEntry(who('p', { pastor: true }), e0) && V.canSeeEntry(who('co'), e0) && V.canSeeEntry(who('vis'), e0) && !V.canSeeEntry(who('ld'), e0),
+    'before consent: the pastors, the coordinator and the named visitor – not the group\'s leaders');
+  ok(V.canSeeEntry(who('ld'), e) && V.canSeeEntry(who('ld2'), e) && !V.canSeeEntry(who('ld'), e4) && V.canSeeEntry(who('sec'), e) && !V.canSeeEntry(who('sec'), e4),
+    'every Care Group leader and the secretary see care levels 1 and 2; not another group\'s level 4');
+  ok(!V.canSeeEntry(who('ml'), e) && !V.canSeeEntry(who('ca'), e) && !V.canSeeEntry(who('m'), e), 'a Midweek Group leader, a communion assistant, a member: nothing');
+  const n = (privacy, more) => Object.assign({ pid: 'x1', gid: 'g1', privacy, writerRole: 'other', createdBy: 'vis', about: '' }, more);
+  ok(V.canReadNote(who('ld'), n(1), e) && V.canReadNote(who('ld'), n(2), e) && !V.canReadNote(who('ld'), n(3), e) && !V.canReadNote(who('ld'), n(1, { writerRole: 'pastor', createdBy: 'p' }), e),
+    'a leader reads Team and Leader and pastors notes by non-pastors – never a pastor\'s note');
+  ok(V.canReadNote(who('co'), n(1), e) && !V.canReadNote(who('co'), n(2), e) && V.canReadNote(who('vis', {}), n(1, { createdBy: 'p' }), e) && !V.canReadNote(who('vis'), n(2, { createdBy: 'p' }), e),
+    'the coordinator and a named visitor: Team notes only');
+  const m = n(3, { about: 'minister' });
+  ok(V.canReadNote(who('cw'), m) && !V.canReadNote(who('pp', { pastor: true }), m) && !V.canReadNote(who('p', { pastor: true }), m) && !V.canReadNote(who('co'), m) && V.canReadNote(who('vis'), m),
+    'a concern about a minister: the concern contacts who are not pastors, and its writer – no pastor, even one on the list');
+  ok(V.mayRecord(who('vis'), 'x1', e) && V.mayRecord(who('ld'), 'x1', e) && !V.mayRecord(who('ld2'), 'x1', e) && V.mayRecord(who('c', { council: true }), 'x1', e) && !V.mayRecord(who('m'), 'x1', e),
+    'who may record a visit: a named visitor, the caring group\'s leader, Council – not another group\'s leader or a member');
+  ok(V.mayRecord(who('ca'), 'x3', e4, { kind: 'communion', round: { rows: { x3: {} } } }) && !V.mayRecord(who('ca'), 'x1', e, { kind: 'communion', round: { rows: { x3: {} } } }),
+    'a communion assistant: only someone on this month\'s round');
+  ok(V.mayTouch(who('vis'), e) && !V.mayTouch(who('vis'), entry({ open: false, visitors: ['vis'] })) && V.mayManage(who('co')) && !V.mayManage(who('vis')), 'touching and managing an entry');
+  ok(V.visitGroup('x1', e).gid === 'g1' && V.visitGroup('x1', e).ill && V.visitGroup('x2', null, groups).gid === 'g1' && V.visitGroup('x1', null, groups).gid === '',
+    'a visit\'s group comes from the entry; without one, the one Care Group they are in (two: none)');
+  ok(V.secondAdult(null, { birthDate: '2010-05-01' }, '2026-12-11') && !V.secondAdult(null, { birthDate: '1990-05-01' }, '2026-12-11') && V.secondAdult({ two: true }, {}, '2026-12-11')
+    && V.secondAdult(null, { familyRole: 'child' }, '2026-12-11'), 'a second adult is advised: under 18, or when the entry says so');
+}
+
+console.log('The care list');
+{
+  const e = entry({ level: 2, first: '', due: '' });
+  ok(V.nextDue(e, {}).due === '2026-12-02' && V.nextDue(e, {}).kind === 'call', 'care level 2: a call within a day of being listed');
+  ok(V.nextDue(entry({ level: 2, first: '2026-12-02', last: '2026-12-05' }), {}).due === '2026-12-12', '…then a visit every week from the last');
+  ok(V.nextDue(entry({ level: 4, first: '' }), {}).due === '2026-12-08' && V.nextDue(entry({ level: 1, first: '' }), {}).due === '2026-12-01', 'care level 4 within a week; care level 1 the same day');
+  ok(V.nextDue(entry({ level: 3, first: '' }), { careTimes: { 3: { first: 5 } } }).due === '2026-12-06', 'a church may change the times');
+  ok(V.nextDue(entry({ dueSet: true, due: '2027-02-01' }), {}).due === '2027-02-01' && V.nextDue(entry({ open: false }), {}).due === '', 'a date set by hand stays; a closed entry has none');
+  ok(V.minDue(entry({ level: 2, lastMin: '2026-12-03' }), {}) === '2026-12-17' && V.minDue(entry({ level: 3 }), {}) === '', 'a minister every 2 weeks at level 2; when asked at level 3');
+  const ch = V.afterVisit(entry({ level: 2, first: '' }), { day: '2026-12-02', kind: 'visit', createdBy: 'vis' }, {}, false);
+  ok(ch.first === '2026-12-02' && ch.onTime === true && ch.due === '2026-12-09' && ch.last === '2026-12-02' && ch.lastMin === undefined, 'a visit sets the first contact (on time: within a day), the next due date');
+  ok(V.afterVisit(entry({ level: 2, first: '' }), { day: '2026-12-04', kind: 'visit', createdBy: 'vis' }, {}, false).onTime === false, '…3 days after being listed is late at care level 2');
+  ok(V.afterVisit(entry({ level: 2, first: '' }), { day: '2026-12-02', kind: 'call', createdBy: 'p' }, {}, true).lastMin === '2026-12-02', 'a minister\'s visit is remembered');
+  ok(V.overdue(entry({ due: '2026-12-01' }), '2026-12-09', 7) && !V.overdue(entry({ due: '2026-12-01' }), '2026-12-08', 7), 'overdue by more than a week');
+  const f = V.followUps({ op: '2027-01-10', out: '2027-01-15', loss: '2026-12-20', done: ['b7'] }).map(x => x.code + '@' + x.day);
+  ok(f.indexOf('op-1@2027-01-09') >= 0 && f.indexOf('op+3@2027-01-13') >= 0 && f.indexOf('out+7@2027-01-22') >= 0 && f.indexOf('meal3@2027-01-17') >= 0,
+    'an operation: prayer the day before and a call 3 days after; a discharge: contact within a week and three meals');
+  ok(f.indexOf('b30@2027-01-20') >= 0 && f.indexOf('b365@2027-12-20') >= 0 && f.indexOf('xmas@2027-12-25') >= 0 && !f.some(x => x.indexOf('b7@') === 0),
+    'a death: 1 week, 1, 3 and 6 months, the first Christmas at least 14 days after, the anniversary; what was done is left out');
+  ok(V.followUps({ loss: '2026-11-01' }).some(x => x.code === 'xmas' && x.day === '2026-12-25'), '…a death in November: that Christmas');
+  const es = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => entry({ id, level: i === 0 ? 2 : i === 1 ? 2 : 4 }));
+  const l = V.load('vis', es, {}, false);
+  ok(l.count === 6 && l.warn.join() === 'many,level2', 'a visitor carrying 6, two at care level 2: warned (never blocked)');
+  ok(V.load('vis', [entry({ level: 1 })], {}, false).warn.join() === 'level1' && V.load('vis', [entry({ level: 1 })], {}, true).warn.length === 0, 'care level 1 is for ministers');
+  ok(V.logLine('2026-12-11T10:00', 'co', 'care level 2 > 3 (Ann’s)') === '2026-12-11 co care level 2 > 3 Anns' && /^[A-Za-z0-9 :>_|.-]*$/.test(V.logAdd(Array(35).fill('x'), 'y').join('|'))
+    && V.logAdd(Array(35).fill('x'), 'y').length === 30, 'the log: plain letters, the last 30 lines');
+  ok(V.initials('Ida Marié van der Berg-Smith') === 'IMVD' && V.initials('') === '' && V.initialsFor(['John May', 'Jane Mills', 'Ann Bo']).join() === 'JM1,JM2,AB', 'initials: at most 4 letters; two alike get a number when shown');
+}
+
+console.log('Reminders');
+{
+  const e = entry({ due: '2026-12-10', plan: '2026-12-12', op: '2026-12-20', card: { name: 'Ida Ill' } });
+  const s = V.schedule(e, {}, { coordIds: ['co'], rector: 'rec', leaderIds: ['ld'], needs: [{ who: 'h1', by: '2026-12-14', done: false }] });
+  ok(s.items.indexOf('late:2026-12-11:vis') >= 0 && s.items.indexOf('late3:2026-12-13:ld') >= 0 && s.items.indexOf('late3:2026-12-13:rec') >= 0 && s.items.indexOf('late3:2026-12-13:co') >= 0,
+    'overdue: the visitor the day after; 3 days after, the leaders, and at care levels 1 and 2 the coordinator and the Rector');
+  ok(s.items.indexOf('record:2026-12-14:vis') >= 0 && s.items.indexOf('pray:2026-12-19:rec') >= 0 && s.items.indexOf('help:2026-12-13:h1') >= 0, 'a missing record, prayer the day before an operation, help booked');
+  ok(s.due === '2026-12-10' && s.ini === 'II' && s.to.indexOf('h1') >= 0 && s.items.every(x => /^[A-Za-z0-9:_-]+$/.test(x)), 'codes, dates and ids only; the same due date as the entry');
+  ok(V.schedule(entry({ open: false }), {}, {}) === null, 'a closed entry has no timetable');
+  const ch = V.churchSchedule(st, '2026-12-11', { pastorIds: ['p1'], ministerIds: ['p1'] });
+  ok(ch.items.indexOf('list:2026-12-14:co') >= 0 && ch.items.indexOf('list:2026-12-14:rec') >= 0 && ch.to.indexOf('cw') >= 0 && ch.to.indexOf('p1') >= 0,
+    'the church\'s: the Monday list to the coordinator and the Rector; the robot may reach the pastors and the concern contacts');
+  ok(ch.items.some(x => /^round:[0-9-]+:ca$/.test(x)), '…the communion round, to the assistants and ministers, the week before');
+  const own = V.ownSchedule('vis', { visitor: true, team: { renew: '2027-03-01' } }, '2026-12-11');
+  ok(own.items.indexOf('visit:2026-12-14:vis') >= 0 && own.items.indexOf('return:2027-01-01:vis') >= 0 && own.items.indexOf('check:2027-01-30:vis') >= 0 && own.to.join() === 'vis',
+    'a visitor\'s own: their week on Monday, the return on the 1st and the 4th, the check a month before');
+  const r = V.remindersFor('vis', [s, own], '2026-12-11');
+  ok(r.length === 1 && r[0].id === 'pc_late_20261211_vis' && r[0].care === 'late', 'their own app writes what is due today, to them: one message a kind a day');
+  const w = V.robotWork([s, own], ['late:2026-12-11:vis'], '2026-12-13');
+  ok(!w.vis && w.ld.indexOf('late3:2026-12-13:ld') >= 0 && w.h1.indexOf('help:2026-12-13:h1') >= 0, 'the robot: what is due, to each person, never twice');
+  ok(V.sentence('late', ['II', 'JM']).text === 'A visit is overdue: {list}' && V.sentence('late', ['II', 'JM']).list === 'II, JM' && !/\b(level|hospital|ill|sick)\b/i.test(Object.values(V.SENTENCES).join(' ').replace('Care levels 1 and 2', '')),
+    'the words: initials only, no care level, place or reason');
+}
+
+console.log('The concern contacts');
+{
+  const D = 864e5, at = Date.UTC(2026, 0, 10);
+  ok(V.concernCheckDue({ at }, ['cw'], at + 364 * D) === '' && V.concernCheckDue({ at }, ['cw'], at + 365 * D) === '20270110', 'asked 12 months after the list was confirmed');
+  ok(V.concernCheckDue({ at }, ['cw'], at + 379 * D) === '20270124' && V.concernCheckDue({ at }, ['cw'], at + 378 * D) === '20270110', '…again every 14 days until it is');
+  ok(V.concernCheckDue({ at }, [], at + 400 * D) === '' && V.concernCheckDue(null, ['cw'], at) !== '', 'never with an empty list (Church health says so); at once if never confirmed');
+  const t = V.concernNotices(['cw', 'old'], ['cw', 'new']);
+  ok(JSON.stringify(t) === JSON.stringify([{ person: 'cw', kind: 'same' }, { person: 'new', kind: 'in' }, { person: 'old', kind: 'out' }]), 'a change: everyone on the old and new lists told; the one taken off once');
+}
+
+console.log('Counts and reports');
+{
+  const es = [entry({ id: 'a', level: 2, first: '2026-11-03', onTime: true, due: '2026-11-10' }), entry({ id: 'b', level: 4, first: '2026-11-20', onTime: false }), entry({ id: 'c', level: 4, comm: true }),
+    entry({ id: 'd', level: 0, loss: '2026-10-25', done: ['b7'] })];
+  const m = V.measures(es, [{ by: '2026-11-15', done: true, doneOn: '2026-11-14' }, { by: '2026-11-20', done: false }], { rows: { b: {} } }, '2026-11', '2026-12-01', {}, () => false);
+  const g = id => m.find(x => x.id === id);
+  ok(m.length === 7 && g('onTime').value === 0.5 && g('onTime').target === 0.9 && g('overdue').value === 1 && g('needsMet').value === 0.5 && g('communion').value === 0.5,
+    'the seven measures: on time, overdue at levels 1 and 2, needs met, communion offered');
+  ok(g('people').value[4] === 2 && g('people').value[2] === 1 && g('load5').value === 0 && g('bereave').of === 2 && g('bereave').value === 0.5, '…people by level, visitors over 5, bereavement contacts');
+  const sx = V.statsOf('2026-11', m, { n: { visit: 5, communion: 2 } }, { fuel: 300, well: 'Good' });
+  ok(Object.keys(sx).every(k => V.STAT_KEYS.indexOf(k) >= 0) && sx.visits === 7 && sx.communions === 2 && sx.onTime === 50 && !JSON.stringify(sx).match(/"[a-d]"/),
+    'careStats: numbers only (and the coordinator\'s boxes), keys the rules allow');
+  const c = V.council([{ visits: 3, kinds: { visit: 3 }, people: { 2: 1 } }, { visits: 4, kinds: { visit: 2, call: 2 }, people: { 2: 2 } }], [{ visits: 1 }]);
+  ok(c.now.visits === 7 && c.now.kinds.call === 2 && c.before.visits === 1 && c.now.people[2] === 2 && V.yearly([{ visits: 1, people: { 1: 1 } }]).people === undefined,
+    'Council: this period and the last; the yearly report never shows people by level');
+  ok(V.notVisited({ h: { h1: '2026-11-01', h2: '2026-01-01' } }, ['h1', 'h2', 'h3'], 3, '2026-12-11').join() === 'h2,h3' && V.coverage({ h: { h1: '2026-11-01' } }, ['h1', 'h2'], 3, '2026-12-11') === 0.5,
+    'not visited in N months, and the coverage ring, from one record');
+  ok(V.roundWeek('2026-12') === '2026-12-07' && V.roundWeek('2027-08') === '2027-08-02', 'the round: the week after the first Sunday');
+  ok(Object.keys(V.roundFor([entry({ id: 'a', level: 4, card: { name: 'A' } }), entry({ id: 'b', level: 2, comm: true }), entry({ id: 'c', level: 4, consent: 'none' }), entry({ id: 'd', level: 2 })])).join() === 'a,b',
+    'the month\'s list: care level 4 and anyone who asked, once they agreed');
+  ok(JSON.stringify(V.fuzz(-29.48731, 30.23109)) === '{"lat":-29.49,"lng":30.23}', 'area-only pins');
+  const sw = V.sweep([{ id: 'a', open: false, closedAt: '2021-01-01' }, { id: 'b', open: false, closedAt: '2021-01-01', hold: true }, { id: 'c', open: false, closedWhy: 'declined', closedAt: '2026-11-01' },
+    { id: 'd', open: true }], [{ id: 'v1', pid: 'a' }, { id: 'v2', pid: 'b' }, { id: 'v3', pid: 'z', createdAt: '2020-01-01' }, { id: 'v4', pid: 'd', createdAt: '2020-01-01' }], '2026-12-11', 60);
+  ok(sw.care.join() === 'a,c' && sw.visits.join() === 'v1,v3', 'past its date: 60 months after care ended (30 days after a refusal); never held; kept while still cared for');
+  const h = V.healthLines({ entries: [entry({ due: '2026-12-01' })], settings: { careConcernIds: [] }, careLeads: ['ld', 'gone'], leaderIds: ['ld'], visitors: ['vis'], returns: {}, team: [{ renew: '2026-11-01' }] }, '2026-12-11');
+  ok(['careLate', 'careCheck', 'careReturn', 'careLeads', 'careConcernEmpty'].every(id => h.some(x => x.id === id)) && h.every(x => typeof x.n === 'number'), 'Church health: counts only');
+}
+console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
+process.exit(fails ? 1 : 0);

@@ -95,6 +95,10 @@ Members see their own family (and give consent for their children), smart lists 
     (project document `claude/visits-data-final-read-fable.md`: fix first, then read again); the owner decided D1–D6 the same day (plan
     section 14). The fixes are built on the same branch (0.147.1; status: project document `claude/visits-data-fixes-status.md`), rules
     219,659 bytes (this module 24,675 of the 24,700 allowed), all 243 rule checks green on GitHub's emulator; steps A 820, B 743, C 443, D 347, E 144, F 365, G 150, H 168, I and J 443. **Waiting for the Architect's second read** (the fix commits only). Pull request 525 stays a draft until then.
+  - ⬜ **"Declined" tied to consent** (note 1 of `claude/visits-data-second-read-merged-fable.md`; branch `declined-consent-opus`, 0.148.1,
+    draft pull request): closing as "declined" only with the consent recorded as "no" (rules and copy), `Store.careClose` records it in
+    the same write and asks the pastor to confirm for a current member (`Visits.declineWarning`; a person's own "no" is never refused).
+    **Waiting for the Architect's read of this change.** The confirmation's screen is part of step 5 (wording in `visits-sonnet.md`).
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
     record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.

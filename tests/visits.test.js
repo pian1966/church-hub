@@ -138,5 +138,17 @@ console.log('Counts and reports');
   const h = V.healthLines({ entries: [entry({ due: '2026-12-01' })], settings: { careConcernIds: [] }, careLeads: ['ld', 'gone'], leaderIds: ['ld'], visitors: ['vis'], returns: {}, team: [{ renew: '2026-11-01' }] }, '2026-12-11');
   ok(['careLate', 'careCheck', 'careReturn', 'careLeads', 'careConcernEmpty'].every(id => h.some(x => x.id === id)) && h.every(x => typeof x.n === 'number'), 'Church health: counts only');
 }
+console.log('Closing as declined: a confirmation for a current member, never a refusal');
+{
+  const p = more => Object.assign({ id: 'x1', category: 'Church Partner', familyRole: 'adult', active: true }, more), e = entry();
+  ok(V.declineWarning(p(), e) === true, 'a current member (a Church Partner who hasn\'t left): the pastor confirms first');
+  ok(V.declineWarning(p({ active: false, category: 'Former member' }), e) === false && V.declineWarning(p({ active: false }), e) === false, '… not someone who has left or been marked inactive');
+  ok(V.declineWarning(p({ category: 'Deceased', active: false, deceasedAt: '2026-12-01' }), e) === false && V.declineWarning(p({ deceasedAt: '2026-12-01' }), e) === false, '… nor someone who has died');
+  ok(V.declineWarning(p({ category: 'Attender' }), e) === false && V.declineWarning(p({ category: 'Visiting Minister' }), e) === false && V.declineWarning(p({ category: 'Staff' }), e) === false,
+    '… nor someone who isn\'t a Church Partner');
+  ok(V.declineWarning(p({ familyRole: 'child' }), e) === false, '… nor a child (their family\'s answer, as js/people/core.js counts Church Partners)');
+  ok(V.declineWarning(null, e) === false && V.declineWarning(p({ mergedInto: 'x9' }), e) === false && V.declineWarning(p(), entry({ open: false })) === false,
+    '… nor someone this phone doesn\'t know, a merged record, or an entry already closed');
+}
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

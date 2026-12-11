@@ -14,7 +14,8 @@ const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'functi
 const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)), batch: () => wrap(email, db.batch()) });
 let fails = 0, here = 0;
 const settled = p => Promise.resolve(p).then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
-const where = () => ((new Error().stack.split('\n').find(l => /rules-visits\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
+// The test's own line: past the can / cannot wrapper in rules-visits.mjs (which asks js/visits.js too)
+const where = () => { const l = new Error().stack.split('\n').filter(x => /rules-visits\.mjs/.test(x)); return ((l[1] || l[0] || '').match(/mjs:(\d+)/) || [])[1]; };
 const expect = want => p => { const at = where(); return settled(p).then(got => { here++; if (got !== want) { fails++; console.log('    ✗ line ' + at + ': ' + (want ? 'refused, but should be allowed' : 'allowed, but should be refused')); } }); };
 (async () => {
   const t = async (name, fn) => { const was = fails; here = 0; try { await fn(); } catch (e) { fails++; console.log('    ✗ ' + e.message); } console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };

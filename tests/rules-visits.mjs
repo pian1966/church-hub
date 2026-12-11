@@ -7,11 +7,13 @@
  *
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules (null: no
  *      such record), peek(path), at() the server's time, ago(days) a time that many days ago, inc(n), del(), keep(name) a sender's name as given }
+ * Every single read of an entry, a visit or a note below is also asked of js/visits.js (canSeeEntry, canSeeVisit, canReadNote): the app's
+ * answer must be the rules' answer.
  */
 import { createRequire } from 'node:module';
 const Visits = createRequire(import.meta.url)('../js/visits.js');
 export default async function (x) {
-  const { t, can, cannot, user, seed, peek, at, ago, inc, del, keep } = x;
+  const { t, user, seed, peek, at, ago, inc, del, keep } = x;
   const today = new Date().toISOString().slice(0, 10), ym = today.slice(0, 7), ymd = today.replace(/-/g, '');
   const P = (first, last, more) => Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: 'Church Partner', active: true }, more);
   const church = { churchName: 'Test church', seniorPastorId: 'p90', careCoordIds: ['p91'], communionIds: ['p99'], careConcernIds: ['p100', 'p101'],
@@ -61,7 +63,22 @@ export default async function (x) {
     lead8 = user('lead8@example.com'), sec = user('sec9@example.com'), admin = user('admin9@example.com'), council = user('council9@example.com'),
     mem = user('mem9@example.com'), comm = user('comm9@example.com'), warden = user('warden9@example.com'), pastorCc = user('pastorcc9@example.com'),
     robot = user('robot9@example.com'), adminPastor = user('adminpastor9@example.com');
-  const get = (db, p) => db.doc(p).get();
+  // Who each person is, as js/visits.js is told (Store.careWho); the church's settings and the groups are read when asked
+  const groups = { g9: { leaderIds: ['p93'], memberIds: ['p93', 'p102', 'p103'] }, g8: { leaderIds: ['p94'], memberIds: ['p94', 'p104', 'p102'] },
+    l9: { type: 'life', leaderIds: ['p98'], memberIds: ['p98', 'p102'] }, g7: { leaderIds: ['p93'], memberIds: ['p93', 'p109', 'p110'] } };
+  const who = new Map([[pastor, ['p90', { pastor: true, staff: true }]], [coord, ['p91']], [vis, ['p92']], [lead, ['p93']], [lead8, ['p94']], [sec, ['p95']],
+    [admin, ['p96', { staff: true }]], [council, ['p97', { council: true }]], [mem, ['p98']], [comm, ['p99']], [warden, ['p100']], [pastorCc, ['p101', { pastor: true, staff: true }]]]);
+  const get = (db, p) => { const pr = db.doc(p).get(); if (who.has(db) && /^(care|visits|visitNotes)\//.test(p)) pr.pc = [db, p]; return pr; };
+  const agree = async (pr, allowed) => {
+    if (!pr || !pr.pc) return;
+    const [db, p] = pr.pc, d = await peek(p); if (!d) return;
+    const [id, more] = who.get(db), st = (await peek('settings/church')) || {};
+    const w = Object.assign({ ids: [id], settings: st, groups, careLeads: ((await peek('settings/careLeads')) || {}).ids || [] }, more);
+    const e = /^care\//.test(p) ? d : await peek('care/' + d.pid);
+    const ans = /^care\//.test(p) ? Visits.canSeeEntry(w, d) : /^visits\//.test(p) ? Visits.canSeeVisit(w, d, e) : Visits.canReadNote(w, d, e);
+    if (ans !== allowed) throw new Error('js/visits.js says ' + (ans ? 'yes' : 'no') + ' where the rules say ' + (allowed ? 'yes' : 'no') + ': ' + id + ' reads ' + p);
+  };
+  const can = async pr => { await x.can(pr); await agree(pr, true); }, cannot = async pr => { await x.cannot(pr); await agree(pr, false); };
   const list = (db, c, ...w) => { let q = db.collection(c); for (const [f, o, v] of w) q = q.where(f, o, v); return q.get(); };
   const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const r = db.doc(p); if (k === 'set') b.set(r, d); else if (k === 'update') b.update(r, d); else b.delete(r); }); return b.commit(); };
 
@@ -312,6 +329,45 @@ export default async function (x) {
     await can(pastor.doc('careStats/2026-12').set({ ym: '2026-12', visits: 3, kinds: { visit: 3 }, people: { 1: 1 }, onTime: 100, well: 'Made-up' }));
   });
 
+  await t('pastoral care: notes – 24 hours to change, never deleted by their writer, a held one kept; a named visitor reads Team notes only', async () => {
+    await seed({ 'care/p117': entry({ visitors: ['p92'] }), 'careDue/p117': due(['p92']), 'visits/n24': Object.assign(visit('p117', 'p92'), { createdAt: ago(2) }),
+      'visitNotes/n24': note('n24', 'p117', 'p92', 1, { createdAt: ago(2) }), 'visits/n0': visit('p117', 'p92'), 'visitNotes/n0': note('n0', 'p117', 'p92', 1),
+      'visitNotes/o1': note('ox', 'p117', 'p90', 1, { writerRole: 'pastor' }), 'visitNotes/o2': note('ox', 'p117', 'p93', 2), 'visitNotes/o3': note('ox', 'p117', 'p90', 3, { writerRole: 'pastor' }),
+      'visitNotes/k1': note('gone1', 'p117', 'p92', 1, { hold: true }), 'visitNotes/k2': note('gone2', 'p117', 'p92', 1) });
+    await can(vis.doc('visitNotes/n0').update({ text: 'Changed the same day' })); await cannot(vis.doc('visitNotes/n24').update({ text: 'Changed too late' }));
+    await cannot(vis.doc('visitNotes/n0').delete());                                                  // never by its writer
+    await cannot(coord.doc('visitNotes/k1').delete()); await can(coord.doc('visitNotes/k2').delete());   // held: refused to the team (its visit is gone)
+    await can(get(vis, 'visitNotes/o1')); await cannot(get(vis, 'visitNotes/o2')); await cannot(get(vis, 'visitNotes/o3'));   // named, not the writer
+    await cannot(list(pastor, 'visitNotes', ['pid', '==', 'p117']));                                  // a pastor's list must say about == ''
+  });
+
+  await t('pastoral care: every list the app asks for, as it asks for it', async () => {
+    await seed({ 'careNeeds/n7': { pid: 'p117', gid: 'g9', kind: 'meal', who: 'p98', by: '2027-01-01', text: 'Soup', done: false, createdBy: 'p90', createdAt: at() },
+      'careNeeds/n8': { pid: 'p117', gid: 'g9', kind: 'lift', who: 'p98', by: '2027-01-01', text: '', done: false, createdBy: 'p90', createdAt: at() },
+      'visitPlaces/pl1': { name: 'Made-up Hospital', kind: 'hospital', area: 'North' } });
+    for (const db of [pastor, coord]) { await can(list(db, 'careNeeds', ['done', '==', false])); await can(list(db, 'careTeam')); await can(list(db, 'careRefs', ['state', 'in', ['new', 'contacted']])); }
+    await can(list(sec, 'careRefs', ['state', 'in', ['new', 'contacted']])); await cannot(list(lead, 'careTeam'));
+    await can(list(lead, 'careNeeds', ['gid', '==', 'g9']));
+    await can(list(pastor, 'careFlags', ['kind', 'in', ['ref', 'concern']], ['open', '==', true])); await can(list(coord, 'careFlags', ['kind', '==', 'ref'], ['open', '==', true]));
+    await cannot(list(coord, 'careFlags', ['kind', 'in', ['ref', 'concern']], ['open', '==', true]));
+    for (const db of [pastor, coord, vis, lead, comm]) await can(list(db, 'visitPlaces'));
+    await can(list(vis, 'visitNotes', ['createdBy', '==', 'p92'], ['pid', '==', 'p117'])); await can(list(lead, 'visitNotes', ['createdBy', '==', 'p93'], ['pid', '==', 'p117']));
+    await can(list(pastor, 'visits', ['pid', '==', 'p117'], ['ym', 'in', [ym]])); await can(list(vis, 'visits', ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
+    await can(list(lead, 'visits', ['gid', '==', 'g9'], ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
+    for (const db of [sec, lead8]) await can(list(db, 'visits', ['ill', '==', true], ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
+    await cannot(list(lead8, 'visits', ['pid', '==', 'p117'], ['ym', 'in', [ym]]));
+    // the daily clean-up's lists (Store.careSweep): the team, and a concern contact for concerns about a minister
+    for (const db of [pastor, coord]) {
+      await can(list(db, 'care', ['closedAt', '<', ago(1800)])); await can(list(db, 'care', ['closedWhy', '==', 'declined']));
+      await can(list(db, 'visits', ['ym', '<=', '2021-12'])); await can(list(db, 'careRefs', ['at', '<', ago(1800)]));
+      for (const c of ['visits', 'careNeeds', 'careRefs']) await can(list(db, c, ['pid', '==', 'p117']));
+      for (const c of ['careReturns', 'careMonth', 'careRounds']) await can(list(db, c, ['__name__', '<', '2025-12']));
+    }
+    await cannot(list(lead, 'care', ['closedWhy', '==', 'declined'])); await cannot(list(vis, 'careReturns', ['__name__', '<', '2025-12']));
+    await can(list(warden, 'careFlags', ['kind', '==', 'minister'], ['open', '==', false]));
+    await cannot(get(vis, 'careDue/p117')); await can(get(vis, 'careTeam/p92')); await cannot(get(lead, 'careTeam/p92'));
+  });
+
   await t('pastoral care: the small limits – settings, a visit\'s day and boxes, a notice\'s record, asking for help, deleting a need', async () => {
     await seed({ 'care/p117': entry({ visitors: ['p92'] }), 'careDue/p117': due(['p92']),
       'careNeeds/n7': { pid: 'p117', gid: 'g9', kind: 'meal', who: 'p98', by: '2027-01-01', text: 'Soup', done: false, createdBy: 'p90', createdAt: at() },
@@ -330,5 +386,7 @@ export default async function (x) {
     await seed({ 'careNeeds/n9': { pid: 'p112', gid: '', kind: 'meal', who: '', by: '', text: '', done: true, createdBy: 'p91', createdAt: at() },
       'careNeeds/n10': { pid: 'p199', gid: '', kind: 'meal', who: '', by: '', text: '', done: true, createdBy: 'p91', createdAt: at() } });
     await can(coord.doc('careNeeds/n9').delete()); await can(coord.doc('careNeeds/n10').delete());           // closed, or no entry at all
+    await cannot(vis.doc('careDue/u_p91').set({ items: [], to: ['p91'], ini: '', due: '' })); await cannot(coord.doc('careDue/u_p92').set({ items: [], to: ['p92'], ini: '', due: '' }));
+    await cannot(pastor.doc('careTally/' + ym).delete());                                                    // counts are never deleted
   });
 }

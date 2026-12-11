@@ -694,9 +694,13 @@
       && (d.h || {})[v.hh] === v.day && v.day > ((w.h || {})[v.hh] || '');
     return id === v.ym && changed(w, d).every(function (k) { return ['v', 'n', 'by', '_at'].indexOf(k) >= 0; }) && grew('n', v.kind) && grew('by', v.createdBy);
   }
-  /** Visits, notes, needs and referrals: what every list asks for (rules are not filters) – the fake checks each record it would return. */
+  /** Visits, notes, needs and referrals: what every list asks for (rules are not filters) – the fake checks each record it would return,
+   *  and, where the rules could not prove a list from what it asks for, refuses it as Firestore does (pcAsks). */
+  function pcAsks(f, field, op, test) { return f.some(function (x) { return x[0] === field && x[1] === op && test(x[2]); }); }
   var PC_POLICY = {
     care: { read: function (c, pid, d) { return pcTeam(c) || pcNamed(c, d) || pcLeads(c, (d || {}).forGroup) || (!!d && d.forList === true && (pcSec(c) || pcLeader(c))); },
+      list: function (c, f) { return pcTeam(c) || pcAsks(f, 'visitors', 'array-contains', function (v) { return isMe(c, v); }) || pcAsks(f, 'forGroup', '==', function (g) { return pcLeads(c, g); })
+        || (pcAsks(f, 'forList', '==', function (v) { return v === true; }) && (pcSec(c) || pcLeader(c))); },
       write: function (c, op, pid, b, a, after) {
         if (op === 'delete') return !!b && b.hold !== true && (may(c, 'privacy') || (pcTeam(c) && b.open === false && nowMs() > tsMs(b.closedAt) + (b.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs())));
         var w = b || {};
@@ -711,10 +715,13 @@
         var items = a.items || [], e = after['care/' + id];
         if (!onlyKeys(a, ['items', 'to', 'ini', 'due', '_at']) || !Array.isArray(items) || items.length > 60 || !items.every(function (x) { return typeof x === 'string'; })
           || items.join(',').length > 3000 || !/^[A-Za-z0-9:_,-]*$/.test(items.join(',')) || !Array.isArray(a.to) || a.to.length > 30 || !/^[A-Z]{0,4}$/.test(a.ini || '')) return false;
-        return pcTeam(c) || (own && JSON.stringify(a.to) === JSON.stringify([id.slice(2)]))
-          || (id !== '_church' && !/^u_/.test(id) && !!e && (pcNamed(c, e) || pcLeads(c, e.forGroup || '')) && (e.due || '') === (a.due || ''));
+        if (/^u_/.test(id)) return own && JSON.stringify(a.to) === JSON.stringify([id.slice(2)]);   // a person's own: never the team's (firestore.rules okD)
+        return pcTeam(c) || (id !== '_church' && !!e && (pcNamed(c, e) || pcLeads(c, e.forGroup || '')) && (e.due || '') === (a.due || ''));
       } },
     visits: { read: function (c, id, d) { return pcTeam(c) || (!!d && (isMe(c, d.createdBy) || meIn(c, d.by || []) || pcLeads(c, d.gid) || (d.ill === true && (pcSec(c) || pcLeader(c))) || pcNamed(c, pcEntry(d.pid)))); },
+      list: function (c, f) { return pcTeam(c) || pcAsks(f, 'createdBy', '==', function (v) { return isMe(c, v); }) || pcAsks(f, 'by', 'array-contains', function (v) { return isMe(c, v); })
+        || pcAsks(f, 'by', 'array-contains-any', function (v) { return v.some(function (x) { return isMe(c, x); }); }) || pcAsks(f, 'gid', '==', function (g) { return pcLeads(c, g); })
+        || (pcAsks(f, 'ill', '==', function (v) { return v === true; }) && (pcSec(c) || pcLeader(c))) || pcAsks(f, 'pid', '==', function (p) { return pcNamed(c, docs['care/' + p]); }); },
       write: function (c, op, id, b, a) {
         if (op === 'create') return is(c, ANY) && pcNewVisit(c, a);
         if (op === 'delete') {
@@ -730,6 +737,7 @@
         return b.void === undefined && onlyKeys(x, ['by', 'why', 'at']) && isMe(c, x.by) && isTs(x.at) && typeof x.why === 'string' && x.why.length >= 3 && x.why.length <= 300 && (isMe(c, b.createdBy) || pcTeam(c));
       } },
     visitNotes: { read: function (c, id, d) { return !!d && pcReadNote(c, d); },
+      list: function (c, f) { return pcAsks(f, 'about', '==', function (v) { return v === ''; }) || pcAsks(f, 'createdBy', '==', function (v) { return isMe(c, v); }); },   // never a list that could reach a concern about a minister
       write: function (c, op, id, b, a, after) {
         if (op === 'create') return is(c, ANY) && isMe(c, a.createdBy) && isTs(a.createdAt) && !a.hold && pcOkNote(id, a, after);
         if (op === 'delete') return (b.about === 'minister' ? pcMc(c) : may(c, 'privacy') && b.hold !== true)
@@ -759,7 +767,7 @@
         if (!pcFlagBy(c, b.kind)) return false;
         return op === 'delete' || (onlyChanges(b, a, ['doneAt', 'doneBy', 'open', '_at']) && isTs(a.doneAt) && isMe(c, a.doneBy) && a.open === false);
       } },
-    careReturns: { read: function (c, id) { return mine(c, id.slice(8)) || pcTeam(c); },
+    careReturns: { read: function (c, id) { return mine(c, id.slice(8)) || pcTeam(c); }, list: function (c) { return pcTeam(c); },   // one's own: one at a time, by id
       write: function (c, op, id, b, a) {
         if (op === 'delete') return pcTeam(c) || may(c, 'privacy');
         return /^[0-9]{4}-[0-9]{2}_.+/.test(id) && mine(c, id.slice(8)) && pcReturnOpen(id) && onlyKeys(a, ['visits', 'calls', 'worse', 'off', 'worseText', 'unmet', 'me', 'meText', 'at', '_at'])
@@ -785,7 +793,7 @@
       write: function (c, op, id, b, a) { return pcTeam(c) && (op === 'delete' || (onlyKeys(a, ['name', 'kind', 'area', 'lat', 'lng', '_at']) && typeof a.name === 'string' && a.name.length <= 80)); } },
     careSent: { read: function (c) { return c.robot; }, write: function (c) { return c.robot; } },
     careTally: { read: function (c) { return pcTeam(c); },
-      write: function (c, op, id, b, a) { return pcTeam(c) || (op !== 'delete' && is(c, ANY) && pcOkT(c, id, a, b || {}, docs['visits/' + a.v])); } }
+      write: function (c, op, id, b, a) { return op !== 'delete' && (pcTeam(c) || (is(c, ANY) && pcOkT(c, id, a, b || {}, docs['visits/' + a.v]))); } }   // never deleted (firestore.rules)
   };
   /** firestore.rules pcSet: the concern contacts only with careConcernOk (today as yyyymmdd, by the writer); records kept 6 to 60 months. */
   function pcSet(c, a, b) {

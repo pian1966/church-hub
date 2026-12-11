@@ -80,7 +80,8 @@ Members see their own family (and give consent for their children), smart lists 
   in, dates that make follow-ups (an operation, a discharge, a death), the **communion round**, each visitor's **monthly return** and
   safeguarding dates, reminders in Messages and by email (initials only, no health details), and reports from totals. The church's paper
   pilot starts 1 March 2027.
-  - ⬜ **Step 1 – the design** (Architect; branch `visits-design-fable`, waiting for the owner's answers to the 24 questions in the plan's section 14).
+  - ⬜ **Step 1 – the design** (Architect; pull request 524, branch `visits-design-fable`). The owner answered 19 of the 24 questions on
+    11 Dec 2026 (records deleted 24 months after care ends); 5 are still open (the plan's section 14).
   - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): the collections, `js/visits.js`, the
     coordinator and communion assistants as designated jobs, the `carers` job, tests, POPIA. Within the plan's budgets: 24,000 bytes of
     rules at most, 6 top-level functions, the six closest paths measured.

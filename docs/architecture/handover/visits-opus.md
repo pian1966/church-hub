@@ -10,13 +10,15 @@ Read `docs/PASTORAL-VISITS-PLAN.md` first, all of it. It is the design; this pag
 plan wins: stop and say so.
 
 ## Before anything else: the owner's answers
-The plan marks 24 recommendations **[Q1] to [Q24]**. The owner's answers arrive with your prompt.
-1. On branch `visits-design-fable`, change the plan and the three handovers to what the owner decided: move each answer from
-   "Recommended" to "Decided" in section 4, take the [Q] marks out, and turn section 14 into a short "Decisions" list with the date.
-2. **An answer that differs from the recommendation in section 4 changes who sees what.** If it is one of [Q1], [Q3], [Q6], [Q7], [Q9],
-   [Q10], [Q11], [Q13], say in your plan exactly which rule line changes. If an answer asks for something the data shape cannot do within
-   the budgets (for example: leaders see the whole Seriously ill list), stop and tell the owner it needs the Architect.
-3. An unanswered question stays unbuilt: build the narrower choice (fewer people see it) and list it in the pull request.
+The owner answered 19 of the 24 questions on 11 Dec 2026 (plan section 14, "Decisions"); question 18 was changed to **24 months**. Five
+are still open: **[Q8]** (someone in two Care Groups), **[Q12]** ("Someone is unwell"), **[Q13]** (a Concern, and who hears a concern about a
+minister), **[Q20]** (the minister on duty, the weekly review's day and time) and **[Q24]** (when a death is recorded).
+1. Do not start until the owner has answered those five, or has told you to build without them. Add the answers to the plan and the three
+   handovers, take the last [Q] marks out, and add them to "Decisions" with the date.
+2. **An answer that differs from the recommendation changes who sees what.** For [Q8], [Q12] or [Q13], say in your plan exactly which rule
+   line changes. If an answer asks for something the data shape cannot do within the budgets (for example: every Care Group a person is
+   in sees them, which makes `forGroup` a list), stop and tell the owner it needs the Architect.
+3. If you are told to build without an answer, build the narrower choice (fewer people see it) and list it in the pull request.
 
 ## Limits (plan section 7) – none of these is a suggestion
 - **Bytes:** everything this module adds to `firestore.rules`, comments included, is **24,000 bytes at most; aim for 21,000**. Report the
@@ -61,7 +63,7 @@ The sketch below is the intent. Write the smallest rules that enforce it. `d` is
 - Create and full update: `pcTeam()`. Check the keys (`hasOnly`), `level` 0 to 4, `visitors` a list of at most 4, `open` a bool, the text
   sizes (`ward` 40, `kin` 60, `prayText` 300), `log` at most 30 lines matching `^[A-Za-z0-9 :>_-]*$` when joined, and:
   - `forGroup == (shared ? gid : '')` and `forOffice == (shared && open && level in [1, 2])`, where `shared` is `open` and `consent in
-    ['person', 'kin']` (with [Q9] as recommended). If `gid != ''`, the group exists, is not a Midweek Group (`type != 'life'`) and has
+    ['person', 'kin']` (decided 11 Dec 2026). If `gid != ''`, the group exists, is not a Midweek Group (`type != 'life'`) and has
     `pid` in `memberIds`.
   - closed (`open == false`): `level == 0`, `visitors == []`, `forGroup == ''`, `closedAt == request.time` when it changes, `closedWhy`
     one of the five, and **`!existsAfter(careDue/pid)`** (closing cancels the reminders).
@@ -71,7 +73,8 @@ The sketch below is the intent. Write the smallest rules that enforce it. `d` is
   – with the same `forGroup`/`forOffice` check, and `consentBy` one of my ids when consent changes. Never `level`, `visitors`, `gid`, `open`, `hold`.
 - `hold` and `holdBy`: a pastor only.
 - Delete: `may('privacy')` (a deletion request, without reading), or `pcTeam()` when `hold != true`, the entry is closed and
-  `request.time > closedAt + duration.value(keep * 30, 'd')` – `keep` is `churchSettings().get('visitsKeep', 12)`; 30 days flat when
+  `request.time > closedAt + duration.value(keep * 30, 'd')` – `keep` is `churchSettings().get('visitsKeep', 24)` (6 to 24, checked on
+  the settings write); 30 days flat when
   `closedWhy == 'declined'`.
 
 **`visits/{id}`**
@@ -87,16 +90,17 @@ The sketch below is the intent. Write the smallest rules that enforce it. `d` is
 - `d.gid` is empty, or the creator's own group (case 3), or the entry's `forGroup`. `d.ill` is true only when the entry's `forOffice` is true.
   (When the person has no entry, `gid` may be any Care Group that has `pid` in `memberIds`, and `ill` is false.)
 - Read: `pcTeam()`; me in `createdBy` or `by`; `pcLeads(resource.data.gid)`; `resource.data.ill == true` and the secretary;
-  `pcNamed(pcEntry(resource.data.pid))` [Q6]. Lists: `pid ==`, `gid ==`, `ill == true`, `by array-contains-any`, each with `ym in […]`.
+  `pcNamed(pcEntry(resource.data.pid))`. Lists: `pid ==`, `gid ==`, `ill == true`, `by array-contains-any`, each with `ym in […]`.
 - Update: the creator within 24 hours (`request.time < resource.data.createdAt + duration.value(24, 'h')`), keeping `pid`, `createdBy`,
   `createdAt`, `writerRole`, `gid`, `ill`; or a void – `onlyChanges(['void'])`, set once, `why` 3 to 300 letters, `by` me, by the
-  creator, `pcCoord()` or a pastor [Q3]. Only a pastor clears a void.
-- Delete: `may('privacy')`, or `pcTeam()` when `createdAt` is more than 730 days ago. Never anyone else, never sooner.
+  creator, `pcCoord()` or a pastor. Only a pastor clears a void.
+- Delete: `may('privacy')`, or `pcTeam()` when `hold != true`, `createdAt` is more than `keep` months ago, and the person has no entry
+  or their entry is closed and past `keep` (one look-up, on this team-only path). Never anyone else, never sooner.
 
 **`visitNotes/{id}`**
 - Create (in the same write as its visit, or within the visit's 24 hours): `id == d.v` or (`id == d.v + '_c'` and `d.privacy == 3`);
   `getAfter(visits/d.v)` has the same `pid`, `gid`, `createdBy`, `writerRole`; `createdBy` is me; `privacy in [1, 2, 3]`; `text` 1 to 2,000.
-- Read: a pastor; the writer; `privacy == 1` and (`pcCoord()` or `pcNamed(pcEntry(pid))`) [Q1] [Q4] [Q6];
+- Read: a pastor; the writer; `privacy == 1` and (`pcCoord()` or `pcNamed(pcEntry(pid))`);
   `privacy in [1, 2]` and `writerRole == 'other'` and `pcLeads(gid)`. **Write the leader's branch so that no rewording can lose
   `writerRole == 'other'`**, and test it both ways. The secretary, Council, communion assistants, Administrators: no branch at all.
 - Update: the writer within 24 hours (not `v`, `pid`, `gid`, `writerRole`, `createdBy`); `hold` by a pastor.
@@ -108,7 +112,7 @@ helper; `gid` as on a visit; `text` at most 120. Update: the same; a helper (`wh
 
 **`careRefs/{id}`** – create: `anyone()`, `d.from` is me, `id == d.from + '_' + <today, yyyymmdd> + '_' + n` with `n` 0 to 4 (a `matches`),
 `d.at == request.time`, `d.state == 'new'`, keys and sizes (`name` 80, `where` 80, `phone` 20, no other free text). **No read for the
-sender.** Read and update (`state`, `handledBy`, `handledAt`, `pid` only): `pcTeam()` or the secretary [Q10] [Q12]. Delete: `pcTeam()`.
+sender.** Read and update (`state`, `handledBy`, `handledAt`, `pid` only): `pcTeam()` or the secretary [Q12]. Delete: `pcTeam()`.
 
 **`careFlags/{id}`** – create: `anyone()`, `d.at == request.time`, `d.by` me, and (`d.kind == 'ref'` and `existsAfter(careRefs/id)` with
 `from` me) or (`d.kind == 'concern'` and `existsAfter(visitNotes/$(id + '_c'))` written by me). Read: the robot (list); a pastor; `pcCoord()`
@@ -122,7 +126,7 @@ matching `^[A-Za-z0-9:_,-]*$` (the `plainItems` idea from `turnReminders`); `to`
 - Read: the robot and `pcTeam()`; a person their own `u_`. Delete: the same writers.
 
 **`careReturns/{id}`** (`<yyyy-mm>_<person>`): create and update by that person (the id says who) until the 10th of the next month; read by
-them and `pcTeam()` [Q14]; delete by `pcTeam()`. **`careTeam/{pid}`**: read `mine(pid) || pcTeam()`; write `pcTeam()`.
+them and `pcTeam()`; delete by `pcTeam()`. **`careTeam/{pid}`**: read `mine(pid) || pcTeam()`; write `pcTeam()`.
 **`careRounds/{ym}`**: read `pcTeam()` or a communion assistant; write `pcTeam()`; an assistant `onlyChanges(['done'])`.
 **`careMonth/{ym}`**: read and write `pcTeam()`. **`careStats/{id}`**: read `pcTeam() || councilMember()`; write `pcTeam()`; every value an
 int or a map of ints, except `well`, `hard`, `ask` (text, 600 each). **`visitPlaces/{id}`**: read by anyone with a care job or `staff()`
@@ -134,7 +138,7 @@ visit's `ym` is this document; for `last`, exactly one key changes (the visit's 
 (Count again, by `pcTeam()`, may write any numbers). It is a count, never a source of truth: say so in a comment.
 
 **Settings** (`match /settings/{doc}`): add one branch – `pcCoord()` or the Rector may change only `carers` (only its `visits` list),
-`careDutyId`, `communionIds` and `careRemindOn` [Q2]. `careCoordIds` is changed by Administrators and the Rector only (the Rector needs
+`careDutyId`, `communionIds` and `careRemindOn`. `careCoordIds` is changed by Administrators and the Rector only (the Rector needs
 it added to this branch; Administrators have it already). Everything else as today.
 
 **Messages** – one new `allow create` line, **after** the existing ones, that tests the id first:
@@ -169,7 +173,7 @@ The roster tests in `tests/rules-rostering.mjs` must pass unchanged.
   referral or a concern.
 - `Store.syncRemindCopy`: also keeps the person's own `remindTo` copy when they have a care job or an open `pc_help`.
 - `Store.careSweep()`: for a pastor or the coordinator, once a day: deletes what is past its date (plan section 10) and writes the
-  counts to the audit log [Q19].
+  counts to the audit log.
 - `purge` of a person: their entry, notes, needs, referrals about them, returns and team record go, except what is held.
 - **Not** `History.COVER`: version history is read by Administrators and Pastors and would carry care records to people who may not read
   them (plan section 6). The Undo bar still works (it is on the device).

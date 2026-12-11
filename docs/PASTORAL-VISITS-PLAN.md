@@ -1,6 +1,7 @@
 # Plan: Pastoral care and visits – the care list, visits, needs, referrals and reports as one system
 
-Status: **design, waiting for the owner's answers** (Architect, 10 Dec 2026, branch `visits-design-fable`). Nothing is built.
+Status: **design; the owner answered 19 of the 24 questions on 11 Dec 2026, and 5 are still open** (Architect, 10 Dec 2026; answers
+added 11 Dec 2026; branch `visits-design-fable`). Nothing is built.
 First planned 27 Nov 2026 (visits, map, graphs). This version folds in the church's visiting plan ("Pastoral visiting plan: the sick
 and housebound") and replaces the 27 Nov text. The build order and prompts are in the project document
 `claude/pastoral-visits-build-prompts.md` (steps 1 to 8; this document is step 1).
@@ -11,8 +12,8 @@ Handovers: `docs/architecture/handover/visits-opus.md` (data layer and rules), `
 A module `visits` (`js/mod-visits.js`, pure rules file `js/visits.js`), off until an Administrator switches it on in **Settings → Apps**.
 Made-up demo data only: the repository is public, so no real people, notes, addresses or places.
 
-**Anything marked [Q1] to [Q24] is a recommendation, not a decision.** The questions are listed at the end. The builder (step 2) adds the
-owner's answers before writing a line of rules.
+**Anything still marked [Q8], [Q12], [Q13], [Q20] or [Q24] is a recommendation, not a decision.** Those five questions are in section 14.
+Every other question was answered on 11 Dec 2026 (section 14, "Decisions"). Step 2 writes no rule that depends on an open question.
 
 ## 1. The idea
 One system, not four. The **Care board**, the **Seriously ill list**, **Visit notes** (roadmap, Phase 2) and **Pastoral visits** are the
@@ -38,7 +39,7 @@ The church's plan and the 27 Nov design both say "level". They are different thi
 - **Care level** (how ill, set on the care list): **1 Urgent**, **2 Seriously ill**, **3 Recovering**, **4 Long-term housebound**. An entry for
   someone bereaved or on the list for another reason has no care level (stored as 0).
 - **Note privacy** (who may read one note, chosen by the writer): **1 Team**, **2 Leader and pastors**, **3 Pastors only**. Screens show the
-  words, never the number [Q22].
+  words, never the number.
 
 Care levels and their times. These are church settings (`careTimes`), with the church's plan as the defaults:
 
@@ -55,16 +56,16 @@ Visitor load: at most 5 people for each visitor, only 1 of them at care level 2;
 | Who | How the app knows | Where it is set |
 |---|---|---|
 | Pastors (the Rector and other ministers) | the Pastor role | access list |
-| **Pastoral care coordinator** and **deputy** | a new designated job: `settings.careCoordIds` (the coordinator first, the deputy second) | Settings → Access and roles → Designated jobs (`Access.POSITIONS.careCoord`) [Q2] |
-| **Pastoral visitors** (the 27 Nov "pastoral care workers") | the job `carers`: `settings.carers.visits` (ids only, so each person's app knows to load their people), with their private dates in `careTeam/{person}` | the coordinator, on the care list's Team tab [Q2] |
-| **Communion assistants** | `settings.communionIds` (`Access.POSITIONS.communion`) | Settings → Pastoral care [Q2] |
+| **Pastoral care coordinator** and **deputy** | a new designated job: `settings.careCoordIds` (the coordinator first, the deputy second) | Settings → Access and roles → Designated jobs (`Access.POSITIONS.careCoord`) |
+| **Pastoral visitors** (the 27 Nov "pastoral care workers") | the job `carers`: `settings.carers.visits` (ids only, so each person's app knows to load their people), with their private dates in `careTeam/{person}` | the coordinator, on the care list's Team tab |
+| **Communion assistants** | `settings.communionIds` (`Access.POSITIONS.communion`) | Settings → Pastoral care |
 | Care Group leaders | `careGroups/{id}.leaderIds`, as today (never Midweek Group leaders) | Care Groups |
 | Church secretary | the designated job `settings.secretaryIds` (10 Dec 2026), no longer `rosterExtra` | Designated jobs |
 | Minister on duty | `settings.careDutyId`; the Rector when it is empty | the coordinator or a pastor, each week [Q20] |
 | A helper | whoever is named on a need (any member) | on the need |
 | Council members | Leadership, as today (`councilMember()`) | Leadership |
 
-A visitor's rights come from being **named on a person's entry**, not from a list of groups or "the whole church" [Q5].
+A visitor's rights come from being **named on a person's entry**, not from a list of groups or "the whole church".
 
 ## 4. Who sees what
 **Decided 27 Nov 2026 (unchanged):**
@@ -77,33 +78,33 @@ A visitor's rights come from being **named on a person's entry**, not from a lis
 - Members and attendees see nothing.
 - A second-adult prompt for visits to children. The map uses OpenStreetMap.
 
-**Recommended, waiting for the owner:**
+**Decided 11 Dec 2026** (only what is marked [Q8], [Q12] or [Q13] is still open):
 
 | Who | The care list (an entry) | A visit's fact (who, when, where, by whom) | Notes | Needs | Other |
 |---|---|---|---|---|---|
 | Pastors | all | all | all | all | concerns, referrals, returns, reports with names |
-| Coordinator and deputy [Q1] | all; they add, set care levels, name visitors, close | all | **Team** notes only | all | referrals, returns, the visitors' dates; **not** concerns [Q13] |
-| Named visitor [Q6] | the people they are named for | their own, and the dates of every visit to their people | their own, and **Team** notes about their people | their people's | their own monthly return and dates |
-| Care Group leader [Q7] [Q8] | their own group's people, once consent is recorded [Q9] | visits to their group's people | **Team** and **Leader and pastors** notes by non-pastors, about their group's people | their group's people's | – |
-| Church secretary [Q10] | care levels 1 and 2 only (the Seriously ill list), once consent is recorded | the dates of visits to people on that list | none | none | new referrals |
-| Communion assistant [Q11] | nothing | their own | their own | none | the month's communion list: name, address, area; they tick it off |
+| Coordinator and deputy | all; they add, set care levels, name visitors, close | all | **Team** notes only | all | referrals, returns, the visitors' dates; **not** concerns [Q13] |
+| Named visitor | the people they are named for | their own, and the dates of every visit to their people | their own, and **Team** notes about their people | their people's | their own monthly return and dates |
+| Care Group leader [Q8] | their own group's people, once consent is recorded | visits to their group's people | **Team** and **Leader and pastors** notes by non-pastors, about their group's people | their group's people's | – |
+| Church secretary | care levels 1 and 2 only (the Seriously ill list), once consent is recorded | the dates of visits to people on that list | none | none | new referrals |
+| Communion assistant | nothing | their own | their own | none | the month's communion list: name, address, area; they tick it off |
 | Helper | nothing | nothing | nothing | the needs they are named on: what, when, the name and address | – |
 | Council member | nothing | their own | their own | none | totals only (`careStats`) |
 | Roster coordinator, Children's ministry | nothing | their own (they may record a visit to anyone – decided) | their own | none | – |
-| Administrator [Q3] | nothing, unless they also hold one of the jobs above | their own | their own | none | Settings; deleting on a privacy request, without reading (as with pastoral notes today) |
+| Administrator | nothing, unless they also hold one of the jobs above | their own | their own | none | Settings; deleting on a privacy request, without reading (as with pastoral notes today) |
 | Anyone signed in [Q12] | nothing | nothing | nothing | nothing | may send "Someone is unwell"; reads nothing back, not even their own |
 
-- **"Team" means** [Q4]: the pastors, the coordinator and deputy, the person's named visitors, and the leaders of the person's caring group
+- **"Team" means**: the pastors, the coordinator and deputy, the person's named visitors, and the leaders of the person's caring group
   (but never a pastor's note for those leaders).
 - **A Concern** [Q13] is its own note, always **Pastors only**. It goes to the Rector and the minister on duty at once. The visitor who raised
   it is told when a minister marks it dealt with. The fact of the visit does not show that a concern exists.
 - **One caring group** [Q8]: an entry names one Care Group (`gid`), chosen by the coordinator when a person is in two.
-- **Before consent** [Q9]: an entry whose consent is "not yet asked" is seen only by the pastors, the coordinator and deputy, and the named
+- **Before consent**: an entry whose consent is "not yet asked" is seen only by the pastors, the coordinator and deputy, and the named
   visitor (who goes to ask). Until then the caring group's leaders do not see visits to that person either, and nothing goes to the
   prayer team. If the person says no, the entry is closed as "asked not to be listed" and deleted 30 days later.
-- **The prayer team** [Q15] hears only the wording agreed with the person (`prayText`), and only when the coordinator or a pastor presses
+- **The prayer team** hears only the wording agreed with the person (`prayText`), and only when the coordinator or a pastor presses
   **Tell the prayer team**. The app never sends it by itself.
-- **Reports** [Q16]: the monthly summary (with names at care levels 1 and 2) is for the Rector, the ministers and the coordinator. Council
+- **Reports**: the monthly summary (with names at care levels 1 and 2) is for the Rector, the ministers and the coordinator. Council
   gets totals. The yearly report to the congregation gives year totals only, never "people by level".
 - Opening a person's Care tab, an entry, or a note at **Leader and pastors** or **Pastors only** is written to the audit log (who and when, never the content).
 
@@ -120,8 +121,8 @@ All dates are `yyyy-mm-dd` text unless it says "server time".
 | `careNeeds/{id}` | one need: what, for whom, who is responsible, done by when | pastors, coordinator, named visitors, leaders, the helper | the same; the helper may only tick it done |
 | `careRefs/{id}` | one "Someone is unwell" referral | pastors, coordinator, secretary | anyone signed in (create only) |
 | `careFlags/{id}` | "something needs a person now": a new referral or a Concern. An id, a kind and a time – no words | the robot; pastors; coordinator (referrals only) | created with the referral or the Concern |
-| `careReturns/{month_person}` | a visitor's monthly return | the visitor, coordinator, pastors [Q14] | the visitor |
-| `careTeam/{person}` | a visitor's private dates: trained, safeguarding check, renewal, taking a break | the visitor, coordinator, pastors [Q14] | coordinator and pastors |
+| `careReturns/{month_person}` | a visitor's monthly return | the visitor, coordinator, pastors | the visitor |
+| `careTeam/{person}` | a visitor's private dates: trained, safeguarding check, renewal, taking a break | the visitor, coordinator, pastors | coordinator and pastors |
 | `careRounds/{month}` | the month's communion list, grouped by area, with ticks | pastors, coordinator, communion assistants | coordinator and pastors; an assistant may only tick |
 | `careTally/{id}` | running counts: `last` (each household's last-visited date) and one for each month (visits by kind and by visitor) | pastors and coordinator | whoever recorded a visit, one count for that visit |
 | `careMonth/{month}` | the coordinator's monthly summary: the seven measures, names at care levels 1 and 2, load, problems | pastors and coordinator | coordinator and pastors |
@@ -140,13 +141,13 @@ Settings (`settings/church`, which everyone signed in already loads, so nothing 
 - **Who cares:** `gid` (the caring Care Group, or empty), `visitors` (up to 4 person ids; the first is the named visitor).
 - **Who else may see it** (worked out by `Store`, checked by the rules on every write, so a list can be asked for without extra look-ups or
   hand-made indexes): `forGroup` (the caring group's id once its leaders may see the entry, otherwise empty) and `forOffice` (true while
-  the entry is open, at care level 1 or 2, and the secretary may see it). With [Q9] as recommended, both wait for consent.
+  the entry is open, at care level 1 or 2, and the secretary may see it). Both wait for consent (decided 11 Dec 2026).
 - **Their card** (`card`: `name`, `ini`, `phone`, `addr`, `hh`, `lat`, `lng`): what a visitor needs to find them, copied from People by the
   coordinator's or a pastor's app and kept in step by `Store`, as Care Group cards are. `ini` is the initials used in every reminder.
 - **Consent** (POPIA section 27): `consent` (`none` = not yet asked, `person`, `kin`, `no`), `consentOn`, `consentBy` (who asked), `kin`
   (the next of kin's name, up to 60 letters).
 - **Prayer team:** `pray` (`no`, `yes`, `ask`), `prayText` (up to 300 letters: what the prayer team may be told).
-- **Switches:** `comm` (on the communion round), `two` (a second adult is advised [Q23]).
+- **Switches:** `comm` (on the communion round), `two` (a second adult is advised).
 - **Referred by:** `ref` (`by`, `on`, `id` of the referral).
 - **Dates that make follow-ups:** `op` (planned operation), `out` (discharged), `loss` (a death in the family) and `lossWho`.
 - **Visits:** `first` (first contact) and `onTime` (was it within the care level's time), `last`, `lastKind`, `lastBy`, `lastMin` (last visit
@@ -303,7 +304,7 @@ settings; `docs/architecture/handover/visits-robot-opus.md`).
   group. Every hour it looks only at the flags (a new referral, a Concern) and emails the people who must act, saying only that something
   is waiting.
 - It notes each reminder before sending, so none goes twice. Its log prints counts only.
-- **No SMS in this build** [Q21]. Nothing goes until **Settings → Reminders → Pastoral care** is switched on (`careRemindOn`).
+- **No SMS in this build**. Nothing goes until **Settings → Reminders → Pastoral care** is switched on (`careRemindOn`).
 
 | Reminder | To | When | Code |
 |---|---|---|---|
@@ -313,7 +314,7 @@ settings; `docs/architecture/handover/visits-robot-opus.md`).
 | Care levels 1 and 2 list | the minister on duty | the morning of the weekly review [Q20] | `list` |
 | Bereavement contact due | the named visitor and the minister on duty | a week before | `contact` |
 | Communion round | ministers and communion assistants | the week before | `round` |
-| Please pray and make contact tomorrow (an operation) | the minister on duty; the prayer team only by a person's hand [Q15] | the day before | `pray` |
+| Please pray and make contact tomorrow (an operation) | the minister on duty; the prayer team only by a person's hand | the day before | `pray` |
 | Help booked | the helper | the day before | `help` |
 | Visit record missing | the visitor | 2 days after the day they planned to go (`plan`), if nothing is recorded | `record` |
 | Monthly return | each visitor | the 1st, and the 4th if it is not in | `return` |
@@ -326,23 +327,25 @@ details). Both are made on the coordinator's own screen from what they already s
 sender is told (`pc_ack`), with no name. With consent, the coordinator tells the prayer team the outcome. Closing an entry deletes its
 timetable in the same write, so its reminders stop.
 
-## 10. How long things are kept (one rule, recommended [Q18])
-The church's plan: notes shredded 12 months after someone leaves the care list, unless safeguarding needs them. The 27 Nov design: kept
-while a member, then archived for a period (`visitsKeep`). They disagree on when the clock starts. **Recommended: the church's plan wins,
-and `visitsKeep` becomes its number of months.**
+## 10. How long things are kept (one rule, decided 11 Dec 2026)
+The church's plan said notes are shredded 12 months after someone leaves the care list, unless safeguarding needs them. The 27 Nov design
+kept them while a member, then for a period (`visitsKeep`). **The owner decided (11 Dec 2026): delete after 24 months.** So `visitsKeep`
+is 24, the clock starts when care ends, and one number covers everything.
 
-> **Everything written about a person's care – their entry, the notes, the needs and the referral – is deleted `visitsKeep` months after
-> their care ends** (12 unless the church chooses another number from 6 to 24). For a visit to someone who was never on the care list, the
-> clock starts on the day of the visit. **The bare fact of a visit** (the date, the kind, who went – no words) **is kept for 24 months**, so
-> coverage and the reports work, and then deleted. **Totals are numbers only and are kept.**
+> **Everything about a person's care – their entry, the facts of their visits, the notes, the needs and the referral – is deleted 24
+> months after their care ends.** A visit to someone who was never on the care list (and its note) is deleted 24 months after the visit.
+> **Totals are numbers only and are kept.**
 > **The exception:** anything a pastor marks **Keep for safeguarding** stays until a pastor releases it, and the pastors are reminded once
 > a year to look at what is held.
 
+- `visitsKeep` is 24 by default and is also the longest allowed. A church may choose a shorter time (6 to 24 months) in Settings → Pastoral
+  care; it may not keep things longer.
+- While a person stays on the care list (someone housebound for years), their visits are kept: their timeline and the reports need them.
 - Leaving the church or dying closes the entry, which starts the same clock. Membership no longer decides anything.
-- A person's own request to see or delete what is recorded goes through Privacy and is answered by a pastor, with the same exception [Q17].
+- A person's own request to see or delete what is recorded goes through Privacy and is answered by a pastor, with the same exception.
 - Returns are kept 12 months. A refused consent: 30 days. The robot's notes: 2 months.
 - **Who deletes:** the rules allow deletion only after the date, only without a hold. The first pastor's or coordinator's app opened after
-  the date does it and writes how many to the audit log [Q19].
+  the date does it and writes how many to the audit log.
 
 ## 11. Privacy and safety (POPIA)
 Step 2 writes the "Pastoral care and visits" section of `docs/POPIA.md`. It must say:
@@ -368,68 +371,58 @@ or off), graphs in plain SVG (visits for each month, the coverage ring, load by 
 and **My group** for Care Group leaders. Church health gains: overdue by more than a week at care levels 1 and 2, consent not asked after 7
 days, visitors carrying more than 5, a safeguarding check past its date, returns missing after the 5th, reminders that failed.
 
-## 14. Questions for the owner
-Each has a recommendation. Until they are answered, nothing in section 4 marked [Q] is settled.
+## 14. Decisions and open questions
+### Decided by the owner, 11 Dec 2026
+Questions 1 to 7, 9 to 11, 14 to 17, 19 and 21 to 23 went with the recommendation; question 18 was changed to 24 months.
+1. **Coordinator and deputy** manage the whole care list, see the fact of every visit and every need, and read **Team** notes only. The
+   deputy has the same rights all the time.
+2. **Who chooses whom:** Administrators and the Rector choose the coordinator, the deputy and the communion assistants. The coordinator
+   and the pastors appoint pastoral visitors. A coordinator need not be on the staff but must be a Church Partner.
+3. **Administrators** do not see the care list or visits unless they also hold a care job. They keep Settings and may delete on a privacy
+   request without reading. A mistaken visit is voided by the visitor, the coordinator or a pastor.
+4. **"Team"** for a Team note: the pastors, the coordinator and deputy, the person's named visitors, and the leaders of their caring group
+   (who never read a pastor's note).
+5. **Dropped:** "pastoral staff the Rector adds" and care workers covering "the whole church or certain groups" (27 Nov plan).
+6. **Named visitors** see, for their people: the entry, the needs, the dates of everyone's visits, and Team notes.
+7. **Care Group leaders** see only their own group's people on the care list, not the whole Seriously ill list (this narrows what was said
+   on 20 Nov 2026). *The owner answered "yes"; read as yes to the recommendation – to be confirmed.*
+9. **Before consent** only the pastors, the coordinator and deputy, and the named visitor see an entry. Leaders and the secretary see it
+   once consent is recorded. A "no" closes the entry, which is deleted after 30 days.
+10. **The secretary** sees the Seriously ill list (name, where they are, since when), the dates of visits to those people, and new
+    referrals. No notes at all. "Secretary" is the designated job set on 10 Dec 2026.
+11. **Communion assistants** see only the month's communion list, tick people off, and may record "Communion at home" without a note.
+14. **Monthly returns and safeguarding dates** are seen by the visitor, the coordinator and deputy, and the pastors.
+15. **The prayer team** is never told by the app by itself; the coordinator or a pastor presses **Tell the prayer team**, which sends only
+    the agreed wording to one message group chosen in Settings.
+16. **Reports:** the monthly summary with names is for the Rector, the ministers and the coordinator; Council sees exact totals; the yearly
+    report to the congregation gives totals for the year only, never "people by level".
+17. **A person asking what is recorded about them** asks through Privacy, and a pastor answers.
+18. **Retention: delete after 24 months** (section 10).
+19. **Deleting** happens by itself, the first time a pastor or the coordinator opens the app after the date; the count goes to the audit log.
+21. **Messages and email now, SMS later.** A visitor who has switched email off gets no care emails either; Messages always go.
+22. **Wording:** "Care level 1 to 4"; for a note, "Who may read this?" – Team, Leader and pastors, Pastors only.
+23. **A vulnerable adult:** a switch "A second adult is advised" on the entry, set by the coordinator or a pastor; always on for under-18s.
 
-**Who sees what**
-1. **The coordinator and deputy.** May they manage the whole care list, see the fact of every visit and every need, and read **Team** notes but
-   not **Leader and pastors** or **Pastors only** notes? And does the deputy have the same rights all the time, or only when standing in?
-   *Recommended: yes to the first; the deputy the same, all the time.*
-2. **Who chooses whom?** *Recommended: Administrators and the Rector choose the coordinator, the deputy and the communion assistants. The
-   coordinator and the pastors appoint pastoral visitors. A coordinator need not be on the staff, but must be a Church Partner.*
-3. **Administrators.** Today they see everything except pastoral and medical notes. Should they see the care list and visits?
-   *Recommended: no, unless they also hold a care job. They keep Settings, and can delete on a privacy request without reading. A mistaken
-   visit is then voided by the visitor, the coordinator or a pastor.*
-4. **Who is "the team" for a Team note?** *Recommended: the pastors, the coordinator and deputy, the person's named visitors, and the leaders
-   of their caring group (who never read a pastor's note).*
-5. **Two older ideas.** The 27 Nov plan had "pastoral staff the Rector adds", who saw everything, and pastoral care workers who could cover
-   "the whole church or certain Care Groups". *Recommended: drop both. The coordinator and named visitors do the same work with clearer limits.*
-6. **Named visitors.** May a visitor see, for the people they are named for: the entry, the needs, the dates of everyone's visits to that
-   person, and Team notes about them? *Recommended: yes.*
-7. **Care Group leaders.** On 20 Nov you said leaders could see everyone on the Seriously ill list. Should a leader see everyone, or only the
-   people in their own group? *Recommended: their own group only, because the person agreed to be cared for, not to be listed for all leaders.*
-8. **Someone in two Care Groups.** *Recommended: the coordinator chooses one caring group for the entry. The other group's leaders see nothing
-   unless one of them is named as a visitor.*
-9. **Before consent is recorded.** Who may see an entry marked "not yet asked"? *Recommended: the pastors, the coordinator and deputy, and the
-   named visitor who goes to ask. The Care Group leaders and the secretary see it once consent is recorded. If the person says no, the entry
-   is closed and deleted after 30 days.*
-10. **The church secretary.** *Recommended: sees the Seriously ill list (care levels 1 and 2: the name, where they are, since when), the dates
-    of visits to those people, and new referrals. Reads no notes at all. "Secretary" means the designated job set on 10 December.*
-11. **Communion assistants.** *Recommended: they see only the month's communion list (name, address, area), tick each person off, and may record
-    "Communion at home" without a note. Nothing else.*
-12. **"Someone is unwell".** *Recommended: everyone who can sign in may send one, attendees and under-18s too, at most 5 a day each. They read
-    nothing back, not even their own. Later they are told only "contact has been made". It goes to the coordinator, the deputy, the pastors
-    and the secretary.*
-13. **A Concern.** *Recommended: always Pastors only (and the visitor who wrote it). It is emailed at once to the Rector and the minister on
-    duty, saying only that a concern is waiting. The coordinator is not told. A concern about a minister is raised outside the app; the help
-    page says with whom.* **Who should that be?**
-14. **A visitor's monthly return and safeguarding dates.** The return says how the visitor is doing. *Recommended: both are seen by the visitor,
-    the coordinator and deputy, and the pastors. Nobody else.*
-15. **The prayer team.** *Recommended: the app never tells the prayer team by itself. The coordinator or a pastor presses "Tell the prayer
-    team", which sends only the wording agreed with the person, to one message group chosen in Settings. The outcome is told the same way.*
-16. **Reports.** *Recommended: the monthly summary with names is for the Rector, the ministers and the coordinator. Council sees exact totals.
-    The yearly report to the congregation gives totals for the year only, never "people by level", so nobody can be worked out.*
-17. **A person asking what is recorded about them.** *Recommended: they ask through Privacy and a pastor answers, because a note may mention
-    someone else or be held for safeguarding. It is not something they open themselves.*
-
-**How long things are kept**
-18. **One rule.** *Recommended: section 10 – everything about a person's care goes 12 months after their care ends (the church may choose 6 to
-    24), the bare fact of a visit after 24 months, totals stay, and "Keep for safeguarding" holds a record until a pastor releases it.*
-19. **Deleting.** *Recommended: by itself, the first time a pastor or the coordinator opens the app after the date, with the number written to
-    the audit log. The other choice is a line on Church health that a person must press each month.*
-
-**Reminders**
-20. **The minister on duty and the weekly review.** *Recommended: the coordinator or a pastor sets the minister on duty each week; when nobody
-    is set, it is the Rector.* **Which day and time is the weekly review?** (The care levels 1 and 2 list goes that morning.)
-21. **Email and SMS.** *Recommended: Messages and email now; SMS later, with the roster's monthly limit. A visitor who has switched email off
-    on their Me page gets no care emails either; Messages always go.*
-
-**Wording and safety**
-22. **Two kinds of level.** *Recommended: screens say "Care level 1 to 4" for how ill someone is, and for a note ask "Who may read this?":
-    Team, Leader and pastors, Pastors only – words, never numbers.*
-23. **A vulnerable adult.** The second-adult prompt needs to know who is vulnerable. *Recommended: a switch "A second adult is advised" on the
-    person's entry, set by the coordinator or a pastor; always on for under-18s.*
-24. **When a death is recorded in People.** *Recommended: the pastors' Home suggests adding the family to the care list. Nothing is added by itself.*
+### Still open (the owner asked for a fuller explanation, 11 Dec 2026)
+8. **Someone in two Care Groups.** A person can be in more than one Care Group. When they go on the care list, the app must know whose
+   leaders look after them: who sees the entry, who gets "still overdue", whose leaders see the visits. *Recommended: the coordinator picks
+   one caring group; the other group's leaders see nothing unless one of them is named as a visitor.* The other choice is that every group
+   they are in sees them: more people learn that the person is ill, and the rules need a list of groups instead of one.
+12. **"Someone is unwell".** A button anyone signed in can press to tell the church that someone is ill. Three choices inside it:
+    *who may send one* (recommended: everyone who can sign in, attendees and under-18s too); *whether the sender sees it again*
+    (recommended: no, only a later "contact has been made", because once a minister works on it the record may hold things the sender should
+    not see); *a limit* (recommended: 5 a day each, against misuse). It goes to the coordinator, the deputy, the pastors and the secretary.
+13. **A Concern.** A visitor sees something worrying: possible abuse or neglect, someone at risk. **Concern** writes a note only the ministers
+    read and emails the Rector and the minister on duty at once, with no details. *Recommended: the coordinator is not told.* **Also needed:**
+    who does a visitor go to when the concern is about a minister? The help page will name that person or office.
+20. **The minister on duty and the weekly review.** Several reminders go to "the minister on duty" (care levels 1 and 2 still overdue, an
+    operation tomorrow, a concern, a referral). *Recommended: the coordinator or a pastor sets the minister on duty each week; when nobody is
+    set, it is the Rector.* **Also needed:** the day and time of the weekly review, when the ministers look at the seriously ill. The care
+    levels 1 and 2 list goes that morning.
+24. **When a death is recorded in People.** The family will need bereavement contacts (1 week, 1 month, 3 months, 6 months, the first
+    Christmas, the first anniversary). *Recommended: the pastors' Home shows "… has died. Add the family to the care list?" and a pastor
+    decides who and whether; nothing is added by itself,* because the family must agree (POPIA), may not want visits, or may not be part
+    of the church.
 
 ## 15. Out of scope for now
 Counselling case notes (a separate, more protected system); prayer requests (already in the prayer features); care reminders by SMS; push

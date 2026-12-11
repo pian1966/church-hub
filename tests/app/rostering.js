@@ -738,6 +738,20 @@ module.exports = async function (ctx) {
   await s.settle(); docs = await s.docsNow();
   check(!docs['remindTo/p14'] && docs['people/p14'].active === false, 'with reminders switched off too: recording a death deletes their copy');
   await finish(s);
+  // Only the category changed to Former member (the Category box, Change selected…, the Elvanto import), active still true (Architect's F1)
+  const catOnly = remindSeed(true); catOnly['remindTo/p14'] = { email: catOnly['people/p14'].email, mobile: '', name: '', lang: 'en' };
+  s = await session('linda.pillay@example.com', catOnly);
+  await s.page.evaluate(() => { const p = JSON.parse(JSON.stringify(Store.get('people', 'p14'))); p.category = 'Former member'; Store.put('people', p); });   // as Edit details → Category does it
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'] && docs['people/p14'].active !== false && docs['people/p14'].category === 'Former member', 'only the category changed to Former member: their copy is deleted at once');
+  await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
+  check(!docs['remindTo/p14'], '…and the roster team’s app writes no copy for them');
+  const w0 = (await s.page.evaluate(() => window.__fake.writes)).length;
+  const newId = await s.page.evaluate(() => Store.put('people', { firstName: 'Made', lastName: 'Up', email: 'made.up@example.org', category: 'Former member', active: true }).id);   // a first import of a former member
+  await s.settle();
+  const after = (await s.page.evaluate(() => window.__fake.writes)).slice(w0);
+  check(!!newId && !after.some(w => w.some(x => x === 'delete remindTo/' + newId)), 'adding someone who is already a Former member: no delete of a copy they never had');
+  await finish(s);
 
   /* ---------- the reminder screens (catch-up plan step 7): Me, a leader's list, Settings → Reminders, Messages, Church health ---------- */
   console.log('Roster reminder screens:');

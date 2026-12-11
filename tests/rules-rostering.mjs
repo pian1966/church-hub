@@ -674,6 +674,17 @@ export default async function (x) {
     }
     await seed({ 'people/p61': rem0 }); await can(rem.doc('remindTo/p61').set(copy));                                 // back (Undo the death record): a copy again
     await can(rem.doc('remindTo/p61').delete());
+    // Only the category changed (the Category box, Change selected…, the Elvanto import): active is still true (Architect's F1)
+    for (const cat of ['Deceased', 'Former member']) {
+      await seed({ 'people/p61': Object.assign({}, rem0, { category: cat, active: true }), 'remindTo/p61': copy });
+      await can(point('p61', 'rr61')); await cannot(bot.doc('remindTo/p61').get());
+      await can(point('p61', 'rr63')); await cannot(bot.doc('remindTo/p61').get());
+      for (const db of [rem, rosters, admin, pastor]) await cannot(db.doc('remindTo/p61').set(copy));
+      await can(admin.doc('remindTo/p61').delete());
+      await seed({ 'people/p61': rem0 }); await can(rem.doc('remindTo/p61').set(copy));                               // put back: accepted again
+      await can(point('p61', 'rr61')); await can(bot.doc('remindTo/p61').get());
+      await can(rem.doc('remindTo/p61').delete());
+    }
   });
 
   await t('rosters: reminders – the note on a turn: written by the robot before it sends, never twice, every SMS counted within the limit', async () => {

@@ -144,9 +144,10 @@
       || (remindOffice(c) && (smsSame(d, was) || smsOnNow(c, d, was, 'office') || smsOffNow(c, d, was)))
       || (changed(was, d).every(function (k) { return SMS_KEYS.concat(['updatedAt', '_at']).indexOf(k) >= 0; }) && (smsOnNow(c, d, was, 'leader') || smsOffNow(c, d, was)) && smsLeader(c, pid, d)));
   }
-  /** remindTo: exactly what js/remind.js copyFor makes from People (p) and the choices (k); never for someone who has left or died */
+  /** remindTo: exactly what js/remind.js copyFor makes from People (p) and the choices (k); never for someone who has left or died
+   *  (as the rule: active false, or the category Deceased or Former member) */
   function okCopy(d, p, k) {
-    if (!p || p.active === false) return false; k = k || {};
+    if (!p || p.active === false || p.category === 'Deceased' || p.category === 'Former member') return false; k = k || {};
     return onlyKeys(d, ['email', 'mobile', 'name', 'lang', 'forTurn', 'forAt', 'createdAt', 'updatedAt', '_at']) && typeof d.email === 'string' && typeof d.mobile === 'string' && !!(d.email || d.mobile)
       && (d.email === '' || (d.email === (p.email || '') && k.email !== false))
       && (d.mobile === '' || (d.mobile === (p.mobile || '') && !(p.email || '') && k.sms === true))

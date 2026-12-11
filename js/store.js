@@ -480,7 +480,8 @@ var Store = (function () {
     return true;
   }
   /**
-   * Someone has left or died (People active false – "Mark as left" and "Record a death" both set it): their copy is deleted at once,
+   * Someone has left or died (Remind.gone: active false – "Mark as left" and "Record a death" both set it – or the category Deceased or
+   * Former member, or a date of death): their copy is deleted at once,
    * whether reminders are on or not, so the robot can never email or text them (roster or pastoral care reminders). Not held back by
    * what this device remembers writing (copyMemo): the delete always goes, and the memory then says "nothing", so this device writes a
    * copy again only if they come back (Undo the death record sets active true). The rules refuse a copy for them too (okCopy).
@@ -532,8 +533,8 @@ var Store = (function () {
   function remindAfter(c, obj, prev, was) {
     if (!obj || previewRole) return;
     try {
-      if (c === 'people' && obj.active === false) {   // left or died: deleted when it changes to that (an import of former members writes nothing)
-        var before = was || prev; if (!before || before.active !== false) dropRemindCopy(obj.id);
+      if (c === 'people' && Remind.gone(obj)) {   // left or died: deleted when it changes to that (an import of former members writes nothing)
+        var before = was || prev; if (before && !Remind.gone(before)) dropRemindCopy(obj.id);
         return;
       }
       if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);

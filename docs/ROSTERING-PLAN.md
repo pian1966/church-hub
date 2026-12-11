@@ -310,7 +310,7 @@ device last wrote (a fingerprint on the device, never the address; wiped at sign
 but the person and the robot.** The robot may: write `forTurn` (a turn id) and `forAt` (server time) and nothing else, for a turn of theirs that is published,
 not past, not cancelled and not declined – within 8 days, or still unanswered – or one a chain is asking them to take now; then `get` it (never list) within 10 minutes, while
 it still matches People and their choices. A stale copy simply doesn't open (the robot counts it; the next app to sync fixes it).
-**Nobody who has left or died** (People `active` false – "Mark as left" and "Record a death" both set it) has a copy: `Remind.copyFor` gives none, `Store` deletes it the moment the record changes to that (reminders on or off), and the rules refuse to write or open one (`okCopy`) – so no roster or pastoral care email or SMS can reach them.
+**Nobody who has left or died** (`Remind.gone`: People `active` false – "Mark as left" and "Record a death" both set it – or the category Deceased or Former member, however it was set, or a date of death; the rules check `active` and the category) has a copy: `Remind.copyFor` gives none, `Store` deletes it the moment the record changes to that (reminders on or off), and the rules refuse to write or open one (`okCopy`) – so no roster or pastoral care email or SMS can reach them.
 
 **What the robot reads and writes** (`firestore.rules`, checked in `tests/rules-rostering.mjs` "what the robot reads"): reads settings, `rosterConfig/main` (not `leaders`), published
 `assignments` (asked for with `state == published`), `services`, `teams`, `positions`, `rosterPeriods`, `away` (dates only), `remindPrefs`, `serveSwaps`

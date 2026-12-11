@@ -223,6 +223,19 @@ console.log('Switching reminders off: the roster team is told');
   ok(R.offNoteId('sms', 'p1', Date.parse('2027-01-05T23:30:00Z')) === 'ro_sms_p1_2027-01-05', 'the day is the server’s (UTC), as the database rules check it');
 }
 
+console.log('Who has left or died, for reminders (Remind.gone)');
+{
+  // The rules (okCopy) refuse on exactly the same active and category; this checks every value the boxes can hold
+  const rule = p => p.active !== false && ['Deceased', 'Former member'].indexOf(p.category === undefined ? '' : p.category) < 0;   // as firestore.rules: p.get('active', true) != false && !(p.get('category', '') in [...])
+  const actives = [undefined, true, false, null, '', 'false', 0], cats = [undefined, '', null, 'Deceased', 'Former member', 'Church Partner', 'Attender', 'Staff', 'deceased', 'Former Member'];
+  let agree = true;
+  actives.forEach(a => cats.forEach(c => { const p = {}; if (a !== undefined) p.active = a; if (c !== undefined) p.category = c; if (R.gone(p) === rule(p)) agree = false; }));
+  ok(agree, 'Remind.gone and the rule agree on every value of active and category (a missing or empty box included): gone exactly when the rule refuses');
+  ok(R.gone({ active: false }) && R.gone({ category: 'Deceased' }) && R.gone({ category: 'Former member' }) && R.gone({ deceasedAt: '2031-01-01' }),
+    'marked as left or dead, the category Deceased or Former member, or a date of death: gone');
+  ok(!R.gone({}) && !R.gone(null) && !R.gone({ active: true, category: 'Church Partner' }) && !R.gone({ deceasedAt: '' }), 'anyone else (or nothing said): not gone');
+}
+
 console.log('The robot’s copy of an address');
 {
   const person = { firstName: 'Thandi', lastName: 'M', email: 'thandi@example.org', mobile: '0821234567' };
@@ -234,6 +247,12 @@ console.log('The robot’s copy of an address');
   ok(R.copyFor(Object.assign({}, person, { active: false, category: 'Former member' }), {}) === null && R.copyFor(Object.assign({}, person, { email: '', active: false, category: 'Deceased' }), { sms: true }) === null,
     'someone who has left or died: no copy at all (by email or SMS), so the next app to sync deletes it');
   ok(R.copyFor(Object.assign({}, person, { active: true }), {}).email === 'thandi@example.org', 'active (or not said): as before');
+  // Left or died by another route: the Category box, Change selected… or the Elvanto import set only the category (Architect's F1)
+  ok(R.copyFor(Object.assign({}, person, { category: 'Deceased' }), {}) === null && R.copyFor(Object.assign({}, person, { category: 'Former member', active: true }), {}) === null,
+    'the category alone says Deceased or Former member (active still true): no copy');
+  ok(R.copyFor(Object.assign({}, person, { deceasedAt: '2031-01-01' }), {}) === null, 'a date of death on its own: no copy');
+  ok(R.copyFor(Object.assign({}, person, { category: 'Church Partner', active: true }), {}).email === 'thandi@example.org' && R.copyFor(Object.assign({}, person, { category: '' }), {}).email === 'thandi@example.org',
+    'any other category, or an empty one: a copy as before');
   ok(R.copyFor(Object.assign({}, person, { preferredName: 'Tee' }), {}, 'zu').name === 'Tee' && R.copyFor(person, {}, 'zu').lang === 'zu', 'the name they go by and their language');
   ok(R.sameCopy({ email: 'a', mobile: '', name: 'A', lang: '', forTurn: 'x' }, { email: 'a', mobile: '', name: 'A', lang: '' }) && !R.sameCopy(null, { email: 'a' }), 'a copy is only rewritten when it changed');
   const a = R.awayDates([{ personId: 'p1', from: '2027-01-05', to: '2027-01-07', reason: 'Away: wedding' }, { from: '2027-01-08' }, { from: '2026-12-01', to: '2026-12-02' }, { from: '2027-02-01', to: '2027-02-03' }], '2027-01-01');

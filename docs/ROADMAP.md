@@ -84,8 +84,10 @@ Members see their own family (and give consent for their children), smart lists 
     11 Dec 2026 (the plan's section 14): records kept 5 years, every Care Group leader sees the Seriously ill list, a concern about a
     minister goes to the churchwardens, Council chair and safeguarding officer. Step 2 merges it.
   - ⬜ **Step 2 – the data layer and rules** (Opus; `docs/architecture/handover/visits-opus.md`): built on branch `visits-data-opus`
-    (pull request 525, 0.146.9), waiting for the Architect's read. Rules 23,634 bytes (budget 24,000), 6 top-level functions, the six
-    closest paths measured on GitHub by `tools/rule-steps.mjs`. Left for later steps: a referral or a need's tick waiting offline (a
+    (pull request 525, 0.146.9), waiting for the Architect's read. Rules 23,825 bytes (budget 24,000), 6 top-level functions; the closest
+    paths measured on GitHub by `tools/rule-steps.mjs`: a Council member's visit with its note, Concern and flag 707, a named visitor's
+    visit 407, their entry and timetable 443, the coordinator 347, a leader's list of notes 144, Settings 144–162, the robot 365; an
+    ordinary Messages reply stays at 820. Left for later steps: a referral or a need's tick waiting offline (a
     visit does), a helper's own "the day before" reminder in Messages (they get the email and the "asked to help" message), and Messages
     showing the `pc_` reminders (screens, part 1). Where to put Pastoral care in the menu: to be confirmed with the owner before the
     screens (`Access.MENU`; the part is a placeholder until then).

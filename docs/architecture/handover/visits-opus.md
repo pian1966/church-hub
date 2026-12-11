@@ -38,6 +38,13 @@ Everything below was built as written, except these, each for the reason given (
 - **A visit's own `hold` is not kept**: a hold on the entry keeps its visits (and a note's own hold keeps the note).
 - **Deleting notes:** a note may be deleted by the team once its visit is gone (the visit's rule holds the dates); a concern about a
   minister only by the concern contacts, or by the team once its visit is gone and `visitsKeep` months after it was written.
+- **The shared helpers take who is asking** (`pcWho()`: their ids, roles and the church's settings, worked out once a request and handed
+  on as `w`): `pcCoord(w)`, `pcTeam(w)`, `pcNamed(w, e)`, `pcLeads(w, g)`, `pcEntry(pid)`; `pcLeader` is gone (the two places that need
+  every Care Group leader read `settings/careLeads` themselves). The first version called `isMe`/`meIn`/`isRole` again and again and went
+  over 1,000 steps on a shared sign-in (measured: a visit, a leader's list of notes, the Rector's Settings change). `pcNamed` checks one id
+  at a time with `in`, because Firestore cannot prove `hasAny` for a list asked for with array-contains. The pastoral Settings branch
+  is tested first, so other Settings changes pay only its cheap key check. Measured after: B 707, C 443, D 347, E 144, F 365, G 144,
+  H 162, I/J 407; A (an ordinary Messages reply) 820 with or without the care line.
 - **The secretary** is a designated job (`settings.secretaryIds`) everywhere here.
 - **Not built here** (later steps): a referral or a need's tick waiting offline (a visit does wait), a helper's own "the day before"
   reminder in Messages (the robot emails it), Messages showing `pc_` messages, and the menu place (to confirm with the owner; the part is

@@ -238,7 +238,8 @@ carry notes to people who may not read them. Each entry keeps its own short `log
 - Comment lines are 60,627 bytes of today's file (31%). Moving the long explanations into a document would free about 40,000 bytes without
   changing one rule. It is not needed for this module; it is the way out if a later one runs short (roadmap).
 - **Functions on the top level:** 125 today; the test allows 150 (Firebase took 178 and refused 215). This module may add **6 at most**:
-  `pcCoord`, `pcTeam`, `pcEntry`, `pcNamed`, `pcLeads` and `pcLeader` (leads any Care Group). None spare. Every other helper stands inside its own `match` block.
+  `pcWho` (who is asking, once a request), `pcCoord`, `pcTeam`, `pcEntry`, `pcNamed` and `pcLeads` (step 2 replaced `pcLeader` with
+  `pcWho` to stay inside the step limit). None spare. Every other helper stands inside its own `match` block.
 - A guide for the builder, in bytes: shared helpers 900 · `care` 3,200 · `visits` 3,300 · `visitNotes` 1,700 · `careNeeds` 1,400 · `careRefs` 1,100 ·
   `careTally` 900 · `careReturns` 800 · `careDue` 700 · `careRounds` 700 · `careStats` 600 · `careFlags` 500 · `careTeam` 400 · `visitPlaces` 350 ·
   `careMonth` 300 · `careSent` 100 · settings 600 · the Messages line 900 · the robot's line on `remindTo` 500 · every Care Group leader's list (`settings/careLeads` and the Care Groups line) 600 ·

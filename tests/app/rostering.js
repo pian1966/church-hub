@@ -828,8 +828,10 @@ module.exports = async function (ctx) {
   check(!(await s.page.$eval('#rm-err', e => e.hidden)) && /Days before must be a whole number/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].nudgeBefore === 10, 'a bad number of days is refused with a line saying what to fix, and nothing is saved');
   await s.page.fill('#rm-nudgeBefore', '10'); await s.page.fill('#rm-firstAt', ''); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
   check(/hours and minutes/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].firstAt === '09:00', '…and so is a missing time');
+  check(!Object.keys(await s.docsNow()).some(k => k.startsWith('remindTo/')), 'before switching on: no copies of addresses for the robot');
   await s.page.click('[data-act="settings:remindtoggle"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].remindOn === true && /Switch reminders off/.test(await s.page.textContent('#rm-on')), 'Switch reminders on is its own button, and shows On');
+  check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email, '…and straight after switching on, the robot’s copies for people serving soon are there (not up to 15 minutes later)');
   check(!!(await s.page.$('#rm-sms')), 'an Administrator sees the SMS box');
   await s.page.check('#rm-smsOn'); await s.page.fill('#rm-smsLimit', '60'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
   check(docs['rosterConfig/main'].smsOn === true && docs['rosterConfig/main'].smsLimit === 60, '…and can switch SMS on with a monthly limit');

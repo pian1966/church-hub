@@ -118,7 +118,8 @@ Scheduled positions made before about 8 December 2026 need their month written o
 
 ## Step 8 – Switch reminders on
 1. In Church & Trellis go to **Settings → Reminders** and click **Switch reminders on**. (Do it early in a week, not on a Sunday.)
-2. **Keep Church & Trellis open for a few minutes.** Your app makes the robot's copies of people's email addresses while it is open.
+2. Do this signed in as an Administrator or a Roster coordinator, and not on a computer where you ticked **shared or public computer**.
+   **Keep Church & Trellis open for a few minutes:** your app makes the robot's copies of people's email addresses straight away.
 3. **What happens next:** at the robot's next run (17 minutes past the hour, between 07:00 and 20:00), every reminder already due
    for the coming days goes at once. On a Monday, for example, everyone who hasn't answered for the coming Sunday gets
    "you haven't answered yet".

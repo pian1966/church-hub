@@ -175,6 +175,8 @@ Settings (`settings/church`, which everyone signed in already loads, so nothing 
 - **Closed:** `closedAt` (server time), `closedWhy` (`recovered`, `moved`, `died`, `declined`, `other`), `closedBy`. Closing sets `level` to
   0 (the level it ended at is kept in `levelEnd`), empties `visitors`, `forGroup` and `forList`, and deletes the entry's timetable: a
   closed entry is seen only by the pastors and the coordinator. `times` counts how often the person has been on the list.
+  `declined` (0.148.1) needs `consent` "no" (`Store.careClose` records it in the same write; the rules check it); for a current member
+  (`Visits.declineWarning`) the pastor confirms first – a warning only, a person's own "no" is always honoured.
 - **Kept for safeguarding:** `hold`, `holdBy` (section 10).
 - **What changed:** `log`, the last 30 changes as short lines (date, who, what – "care level 2 to 3"), letters and digits only.
 

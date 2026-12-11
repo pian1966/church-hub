@@ -146,3 +146,16 @@ Read these before part 1; each is something a screen must say or do.
   member's own visits to someone (they see them in their own list); **the reason a visit was voided is seen by everyone who sees the visit**,
   so say so beside the box.
 
+
+## Closing as "declined" (11 Dec 2026, 0.148.1; `claude/declined-consent-opus-prompt.md`)
+"Asked not to be listed" (`declined`) deletes the entry, its visits, notes, needs and referrals 30 days later, so it is tied to consent.
+- `Store.careClose(pid, 'declined')` records the consent as "no" (with `consentOn` and `consentBy`) in the same write; the rules accept
+  "declined" only then. The screen does not set the consent itself.
+- For a current member (`Visits.declineWarning(person, entry)` is true – never work it out in the screen) it rejects with code
+  `needs-confirm`. Show this, then call `Store.careClose(pid, 'declined', { confirmed: true })` on Confirm:
+  > This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this.
+  
+  Buttons: **Cancel** and **Confirm** (Confirm is the main button). Nothing is shown for someone who has left, has died or is not a Church
+  Partner: it closes at once.
+- It is a warning and a confirmation only: no second person, no reason box, and never a refusal – a person's own "no" is always honoured.
+- Give the sentence and both buttons words in the five languages when the screens are built.

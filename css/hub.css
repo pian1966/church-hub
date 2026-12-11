@@ -1974,3 +1974,10 @@ details.menu > summary.burger { min-width: 44px; padding: 0 13px; list-style: no
 details.menu > summary::-webkit-details-marker { display: none; }
 @media (max-width: 700px) { .page-head .btns:has(.ro-print) details.menu > summary.burger { padding: 0 12px; } }
 .date-row.cx > .grow b, .date-row.cx > .grow small { opacity: .65; }
+
+/* Roster reminders (Settings → Reminders, Me → Serving) */
+.rm-kind { padding: 12px 0; border-top: 1px solid var(--line); }
+.rm-kind:first-of-type { border-top: 0; }
+.rm-eg { margin: 0 0 6px; padding-left: 20px; font-size: 14px; }
+.rm-eg li { margin: 3px 0; }
+#sms-rec > summary { cursor: pointer; }

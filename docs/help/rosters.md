@@ -204,6 +204,18 @@ new person is asked, and the first person's "You're on the roster" message is ta
 they get a short "No longer needed" note). You can also **Mark accepted** or **Mark "can't make it"** for someone who told
 you in person.
 
+## Someone has no email address. How do I record that they agreed to SMS reminders?
+For: Administrators, Pastors, Roster coordinators, Team leaders
+Also asked: Reminders for someone without the app. SMS agreement. They don't want SMS reminders any more.
+
+Roster reminders by SMS go only to someone with no email address who agreed to them. If they cannot do it on their own **Me** page:
+- **The church office** (Administrators, Pastors and Roster coordinators): open the person's page, find **Reminders by SMS** under **Volunteering** and tap
+  **They agreed to SMS reminders** (or **They no longer want SMS reminders**). If there is no cellphone number yet, add it first under **Edit details**.
+- **A team leader**: open your team's roster and the **SMS reminders for people without email** list under it, and tap **They agreed to SMS reminders** beside their name.
+  You never see their number; if the church has none, it says **Ask the office to add their cellphone number**.
+
+The church's roster team switches reminders on and chooses the days under **Settings → Reminders**.
+
 ## Some people haven't replied. How do I remind them?
 For: Roster coordinators, Administrators
 Also asked: Chase up volunteers. Nobody answered.

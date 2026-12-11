@@ -301,9 +301,22 @@
       (sk.length ? '<dt>' + F('Services') + '</dt><dd>' + esc(serveTimes(sk).map(slotName).join(', ')) + '</dd>' +
         teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + esc(byTeam[t.id].join(', ')) + '</dd>'; }).join('') : '') + '</dl>' +
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
+      (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
       (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteer() ? '<a class="btn small" href="#/rosters/teams">' + T('Teams') + '</a>' : '') + '</div></section>';
   }
+  /** Roster reminders by SMS (catch-up plan step 7): for someone with no email address, the office records that they agreed – or no longer
+   *  want it. Administrators, Pastors and Roster coordinators only (the store checks too); the number is never shown here. */
+  function smsRecord(p) {
+    if (!(H.can('*') || H.can('rosters.appoint'))) return '';
+    var pr = S.remindPrefs(p.id), how = pr.smsHow === 'leader' ? T('through their team leader') : pr.smsHow === 'office' ? T('through the church office') : T('by themselves'), line, btn = '';
+    if (p.email) line = T('They have an email address, so reminders go by email.');
+    else if (!p.mobile) line = T('Add their cellphone number first (Edit details), then record their agreement.');
+    else if (pr.sms === true) { line = T('They agreed to SMS reminders on {date}, {how}.', { date: H.fmt(String(pr.smsAt || '').slice(0, 10), true), how: how }); btn = '<button class="btn small" data-act="people:smsstop" data-id="' + esc(p.id) + '">' + T('They no longer want SMS reminders') + '</button>'; }
+    else { line = T('Not set up for SMS reminders.'); btn = '<button class="btn small" data-act="people:smsagree" data-id="' + esc(p.id) + '">' + T('They agreed to SMS reminders') + '</button>'; }
+    return '<p class="hint" style="margin-top:10px"><b>' + T('Reminders by SMS') + '</b> · ' + esc(line) + '</p>' + (btn ? '<p style="margin:6px 0 0">' + btn + '</p>' : '');
+  }
+  function smsSave(id, on) { S.setRemindPrefs(id, { sms: on }).then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.')); }); }
   function volunteerDialog(p) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), mine = {}; sk.forEach(function (k) { mine[k.positionId] = k; });
     var teams = S.list('teams'), times = serveTimes(sk);
@@ -674,6 +687,8 @@
         H.render(); H.toast(T('Note saved'));
       },
     volunteer: function (el) { volunteerDialog(S.get('people', el.dataset.id)); },
+    smsagree: function (el) { smsSave(el.dataset.id, true); },
+    smsstop: function (el) { smsSave(el.dataset.id, false); },
     savevolunteer: function (el) { saveVolunteer(el, false); },
     autovolunteer: function (el) { saveVolunteer(el, true); }
   });

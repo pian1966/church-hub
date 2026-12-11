@@ -254,9 +254,34 @@
     if (asked.length) html += '<section class="block"><h2>' + T('Waiting for an answer') + '</h2><div class="list">' + asked.map(function (o) {
       return '<div class="item"><span class="grow"><b>' + esc(posName(o.positionId)) + '</b>' + offerLine(o) + '</span><button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>';
     }).join('') + '</div></section>';
+    // How should we remind you? (roster reminders; only for someone who serves)
+    if (sk.length || turns.length) html += remindCard();
     // When I can serve: days away and serving with family or friends, side by side
     html += availability();
     if (H.can('serve.view')) html += '<section class="panel serve-link"><p style="margin-top:0">' + T('Would you like to help somewhere new?') + '</p><a class="btn" href="#/serve">' + T('See where you could help') + '</a></section>';
+    return html;
+  }
+  /* ---------- how should we remind you? (roster reminders, catch-up plan step 7; the choices are Store.setRemindPrefs) ----------
+   * Messages are always on. Email: on unless they switch it off (the roster team is told, by the store, so they can phone). SMS: only for someone
+   * with no email address on People, once they agree; the number is the one on their record and is never shown to anyone else. */
+  function smsHowText(how) { return how === 'leader' ? T('through your team leader') : how === 'office' ? T('through the church office') : T('on this page'); }
+  function remindCard() {
+    var u = me(), per = S.get('people', u.id) || {}, pr = S.remindPrefs(u.id), mail = !!per.email, mailOn = pr.email !== false, sms = pr.sms === true;
+    var row = function (title, line, tail) { return '<div class="item"><span class="grow"><b>' + esc(title) + '</b><small>' + line + '</small></span>' + (tail || '') + '</div>'; };
+    var html = '<section class="panel" id="me-remind"><h2>' + T('How should we remind you?') + '</h2>' +
+      '<p class="hint" style="margin-top:0">' + T('When you are serving soon, Church & Trellis reminds you. Choose how.') + '</p><div class="list">' +
+      row(T('In Messages'), esc(T('Always on, so you never miss a reminder.')), '<span class="tag ok">' + T('Always on') + '</span>');
+    if (mail) html += row(T('By email'), esc(mailOn ? T('Sent to {email}.', { email: per.email }) : T('Switched off. We won’t email you reminders.')),
+      '<button class="btn small" data-act="me:remindemail" data-v="' + (mailOn ? 'off' : 'on') + '">' + (mailOn ? T('Switch off') : T('Switch on')) + '</button>');
+    else html += row(T('By email'), esc(T('We don’t have an email address for you. Ask the office to add it.')));
+    if (mail) html += row(T('By SMS'), esc(T('SMS reminders are only for people without an email address.')));
+    else if (!per.mobile) html += row(T('By SMS'), esc(T('Ask the office to add your cellphone number, then you can choose SMS reminders.')));
+    else if (sms) html += row(T('By SMS'), esc(T('You agreed on {date}, {how}.', { date: H.fmt(String(pr.smsAt || '').slice(0, 10), true), how: smsHowText(pr.smsHow) }) + ' ' +
+      T('It goes to the cellphone number the church has for you. The church pays for each one, and you can stop at any time here.')),
+      '<button class="btn small" data-act="me:remindsms" data-v="off">' + T('Stop SMS reminders') + '</button>');
+    else html += row(T('By SMS'), esc(T('An SMS goes to the cellphone number the church has for you. The church pays for each one, and you can stop at any time here.')),
+      '<button class="btn small" data-act="me:remindsms" data-v="on">' + T('Send me an SMS reminder') + '</button>');
+    html += '</div>' + (mail && mailOn ? '<p class="hint">' + T('If you switch email off, the roster team will know, so they can phone you.') + '</p>' : '') + '</section>';
     return html;
   }
   /** Under a turn I can't make: whom I asked to take my place, and – if they said no – a way to ask someone else. */
@@ -285,6 +310,11 @@
     if (!o) return '';
     var asked = o.kind === 'stop' ? T('You asked to stop serving here.') : o.frequency === 'break' ? T('You asked for a break here.') : o.kind === 'change' ? T('You asked to serve: {how}.', { how: freqText(o.frequency).toLowerCase() }) : T('You offered to help: {how}.', { how: freqText(o.frequency).toLowerCase() });
     return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>';
+  }
+
+  function remindSave(change) {
+    var u = me(); if (!u) return;
+    S.setRemindPrefs(u.id, change).then(function () { H.render(); H.toast(T('Saved')); }, function (e) { H.toast(e && e.message || T('Couldn’t save it. Please try again.')); });
   }
 
   /** The services this position runs at (all the church's regular services when it isn't narrowed down). */
@@ -373,7 +403,9 @@
         H.closeModal(); H.render();
         H.toast(T('Sent – the church office will be in touch'));
       },
-      withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); }
+      withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.closeModal(); H.render(); },
+      remindemail: function (el) { remindSave({ email: el.dataset.v === 'on' }); },
+      remindsms: function (el) { remindSave({ sms: el.dataset.v === 'on' }); }
     }
   });
 })();

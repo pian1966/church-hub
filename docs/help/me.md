@@ -135,6 +135,20 @@ in from **My details** – correct anything there first. The church office gets 
 application is waiting for a reply. You need to be 18 or older. Becoming a Church Partner means agreeing to be in the
 church directory.
 
+## How do I choose how I am reminded about serving?
+For: Everyone who serves
+Also asked: Stop the emails about serving. I don't want reminder emails. SMS reminders. Text message reminders. Switch off reminders.
+
+When the roster team has switched reminders on, you are reminded before you serve, counting back from each service's own day. Open **Me → Serving**
+and find **How should we remind you?**:
+- **In Messages** is **Always on**, so you never miss a reminder.
+- **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The roster team is told when you switch it off, so they can phone you.
+- **By SMS** is only for people with no email address on their record. Tap **Send me an SMS reminder** to agree: it goes to the cellphone number the
+  church has for you, the church pays for each one, and you can tap **Stop SMS reminders** at any time. If the church has no cellphone number for
+  you, ask the office to add it first.
+
+If the roster team or your team leader recorded your agreement for you, you will see who and when under **By SMS**.
+
 ## Where do I see the books I've borrowed?
 For: Everyone
 

@@ -96,3 +96,13 @@ For: Administrators, Pastors
 
 Open **Messages → Message groups** and tap **Add a message group**. Name it, add people, and mark who leads it (**Leader**) – leaders
 can send messages to the group. You can **Rename** or **Delete the group** later.
+
+## What are the roster reminders in my Messages?
+For: Everyone who serves, Team leaders, Roster coordinators
+Also asked: Reminder you're serving soon. Please answer about serving. Still to answer. Church & Trellis sent me a message.
+
+Once the roster team has switched reminders on, Church & Trellis puts these in **Messages**: **Reminder: you're serving soon** and **Please answer
+about serving**, each with **Yes** and **I can't make it** beside every position you have not answered; **Serving tomorrow** the day before; and, for a
+team's leader, **Still to answer** – who has not said yes after the final reminder, with a **Remind them** button. When someone is asked to take a
+place, or nobody can be found, the message is **From Church & Trellis** (**Can you take [name]'s place?** and **A place is needed**). See
+[rosters.md](rosters.md) and **How should we remind you?** in [me.md](me.md).

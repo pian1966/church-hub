@@ -14,7 +14,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | Page | Covers |
 | --- | --- |
 | [getting-started.md](getting-started.md) | Signing in, shared email addresses, the phone app, offline, language, light/dark, updates, using Help (and its privacy), the Home page, why something isn't visible, what the words mean, birthdays and anniversaries |
-| [me.md](me.md) | The Me page: my details, consent, days away, my serving, taking someone's place, offers to serve, becoming a Church Partner |
+| [me.md](me.md) | The Me page: my details, consent, days away, my serving, taking someone's place, offers to serve, how I am reminded about serving, becoming a Church Partner |
 | [serve.md](serve.md) | Serve: a card per role, joining or asking to join, the child-protection check, the welcome; for coordinators and team leaders: how people join, answering requests |
 | [rosters.md](rosters.md) | Replying to requests; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
 | [leave.md](leave.md) | Staff leave: requesting, changing, cancelling; for Administrators: approving, settings, reports |
@@ -24,7 +24,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [archive.md](archive.md) | Library → Archives: minutes, plans, contracts and other church records, and who can see them |
 | [library.md](library.md) | The church Library: finding, borrowing and returning books; for librarians |
 | [petty-cash.md](petty-cash.md) | Petty cash wallets: recording a spend with a slip photo, cash taken with the slip to follow, approvals and the second approver, paying back, topping up, wallets and the settings |
-| [messages.md](messages.md) | Reading and sending messages inside Church & Trellis |
+| [messages.md](messages.md) | Reading and sending messages inside Church & Trellis, and the roster reminders in them |
 | [people.md](people.md) | For staff: adding and editing people, households, children, duplicates, searching, a death |
 | [bible-reading.md](bible-reading.md) | Bible reading: starting M'Cheyne's plan, ticking the day's readings, how it's going and catching up, changing the start date or stopping, who can see it |
 | [events.md](events.md) | Events: signing up, guests, reminders; for organisers: putting up an event, who's coming, the sign-up report, adding people, a photo of a sheet, cancelling |

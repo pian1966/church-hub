@@ -156,4 +156,10 @@ I18n.rows([
     ["Click again to switch off", "Klik weer om af te skakel", "Chofoza futhi ukuze ucishe", "Cofa kwakhona ukuze ucime"],
     ["PIN sign-in switched off", "PIN-aanmelding afgeskakel", "Ukungena nge-PIN kucishiwe", "Ukungena nge-PIN kucinyiwe"],
     ["Couldn’t switch it off.", "Kon dit nie afskakel nie.", "Ayikwazanga ukukucisha.", "Ayikwazanga ukukucima."],
+    ["through their team leader", "deur hul spanleier", "ngomholi wethimba labo", "ngokhokho weqela labo"],
+    ["by themselves", "self", "ngokwabo", "ngokwabo"],
+    ["They have an email address, so reminders go by email.", "Hulle het ’n e-posadres, so herinnerings gaan per e-pos.", "Banekheli le-imeyili, ngakho izikhumbuzo ziya nge-imeyili.", "Banekheli le-imeyile, ngoko izikhumbuzo ziya nge-imeyile."],
+    ["Add their cellphone number first (Edit details), then record their agreement.", "Voeg eers hul selfoonnommer by (Wysig besonderhede), teken dan hul instemming aan.", "Qala ngokufaka inombolo yabo yeselula (Hlela imininingwane), bese urekhoda ukuvuma kwabo.", "Qala ngokuseka inombolo yabo yeselula (Hlela iinkcukacha), uze urekhode ukuvuma kwabo."],
+    ["They agreed to SMS reminders on {date}, {how}.", "Hulle het op {date} tot SMS-herinnerings ingestem, {how}.", "Bavumile izikhumbuzo ze-SMS ngomhla ka-{date}, {how}.", "Bavumile izikhumbuzo ze-SMS ngomhla ka-{date}, {how}."],
+    ["Not set up for SMS reminders.", "Nie vir SMS-herinnerings opgestel nie.", "Akuhlelelwe izikhumbuzo ze-SMS.", "Akulungiselelwanga izikhumbuzo ze-SMS."],
 ]);

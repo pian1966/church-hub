@@ -713,4 +713,131 @@ module.exports = async function (ctx) {
   check(copies.includes('remindTo/p14') && copies.every(k => !docs[k].mobile && docs[k].email === docs['people/' + k.slice(9)].email),
     'the roster team’s app keeps the robot’s copies for everyone serving soon: exactly the email on People');
   await finish(s);
+
+  /* ---------- the reminder screens (catch-up plan step 7): Me, a leader's list, Settings → Reminders, Messages, Church health ---------- */
+  console.log('Roster reminder screens:');
+  const screenSeed = (o) => {
+    const d = remindSeed(true); o = o || {};
+    d['skills/p14_door'] = { personId: 'p14', positionId: 'door', frequency: 'monthly' };
+    d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { leaderIds: ['p15'], rosteredBy: 'leaders' });
+    d['rosterConfig/leaders'] = { by: { welcome: 'p15' } };
+    d['teamPools/welcome'] = { people: [{ id: 'p14', n: 'Tim J' }], ids: ['p14'], skills: [{ personId: 'p14', positionId: 'door', frequency: 'monthly', times: [] }], away: [], groups: [] };
+    d['rosterPeriods/' + pick.svc.date.slice(0, 7)] = { state: 'published', teams: {} };
+    if (o.noEmail) d['people/p14'] = Object.assign({}, d['people/p14'], { email: '' });
+    if (o.noMobile) d['people/p14'] = Object.assign({}, d['people/p14'], { email: '', mobile: '' });
+    return d;
+  };
+  const narrow = async s => (await s.page.evaluate(() => document.documentElement.scrollWidth)) <= 391;
+  const phone = { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
+
+  // Me → Serving: How should we remind you? (at phone width)
+  s = await session('tim.jacobs@example.com', screenSeed(), phone);
+  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  let txt = await s.page.textContent('#me-remind');
+  check(/How should we remind you\?/.test(txt) && /In Messages/.test(txt) && /Always on/.test(txt) && /By email/.test(txt) && /Sent to tim\.jacobs@example\.com/.test(txt) && /SMS reminders are only for people without an email address/.test(txt)
+    && !(await s.page.$('#me-remind [data-act="me:remindsms"]')), 'Me → Serving: Messages always on; email on, with its address; SMS only for someone without an email address');
+  check(/the roster team will know/.test(txt) && await narrow(s), '…says the roster team will know if email is switched off, and fits at 390px');
+  await s.page.click('#me-remind [data-act="me:remindemail"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].email === false && /Switched off/.test(await s.page.textContent('#me-remind')) && !!(await s.page.$('#me-remind [data-act="me:remindemail"][data-v="on"]')), '…switching email off is saved, and the button becomes Switch on');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', screenSeed({ noEmail: true }), phone);
+  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  txt = await s.page.textContent('#me-remind');
+  check(/Send me an SMS reminder/.test(txt) && /The church pays for each one/.test(txt) && /stop at any time/.test(txt) && !/082 000/.test(txt) && /We don’t have an email address for you/.test(txt), 'no email address: Send me an SMS reminder, with plain words about cost and stopping (and never the number)');
+  await s.page.click('#me-remind [data-act="me:remindsms"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'me' && docs['remindTo/p14'] && docs['remindTo/p14'].mobile === docs['people/p14'].mobile && /Stop SMS reminders/.test(await s.page.textContent('#me-remind')), '…agreeing is saved (on their own page), and the button becomes Stop SMS reminders');
+  await s.page.click('#me-remind [data-act="me:remindsms"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].sms === false && !!docs['remindPrefs/p14'].smsOffAt && !docs['remindTo/p14'], '…and stopping them removes the robot’s copy of the number');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', screenSeed({ noMobile: true }), phone);
+  await s.go('me/serve'); await s.page.waitForSelector('#me-remind');
+  check(/Ask the office to add your cellphone number/.test(await s.page.textContent('#me-remind')) && !(await s.page.$('#me-remind [data-act="me:remindsms"]')), 'no email address and no cellphone number: Ask the office to add your cellphone number');
+  await finish(s);
+
+  // A team leader records an agreement – never a number; then the office does the same from the person's page
+  s = await session('clare.jacobs@example.com', screenSeed({ noEmail: true }), phone);
+  await s.go('rosters/team'); await s.page.waitForSelector('#sms-rec');
+  await s.page.click('#sms-rec > summary');
+  txt = await s.page.textContent('#sms-rec');
+  check(/Tim J/.test(txt) && /They agreed to SMS reminders/.test(txt) && !/082 000/.test(await s.page.textContent('main')) && await narrow(s), 'a team leader’s list: each person without email, with They agreed to SMS reminders; no number is shown; fits at 390px');
+  await s.page.click('#sms-rec [data-act="rosters:smsagree"][data-id="p14"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'] && docs['remindPrefs/p14'].sms === true && docs['remindPrefs/p14'].smsHow === 'leader' && docs['remindPrefs/p14'].smsTeam === 'welcome' && docs['remindPrefs/p14'].smsPos === 'door' && docs['remindPrefs/p14'].smsBy === 'p15',
+    '…recorded by the leader: kept with who, how, and the team and position');
+  await finish(s);
+  s = await session('linda.pillay@example.com', Object.assign(screenSeed({ noEmail: true }), { 'remindPrefs/p14': { sms: true, smsAt: '2026-12-01 09:00', smsBy: 'p14', smsHow: 'me' } }));
+  await s.go('people/p/p14'); await s.page.waitForSelector('main h1');
+  txt = await s.page.textContent('main');
+  check(/Reminders by SMS/.test(txt) && /agreed to SMS reminders on/.test(txt) && !!(await s.page.$('[data-act="people:smsstop"]')), 'the office sees on a person’s page that they agreed, and can record that they no longer want SMS reminders');
+  await s.page.click('[data-act="people:smsstop"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['remindPrefs/p14'].sms === false && docs['remindPrefs/p14'].smsOffBy === 'p01', '…recorded, with who did it');
+  await finish(s);
+
+  // Settings → Reminders (roster team), with SMS only for Administrators
+  s = await session('linda.pillay@example.com', Object.assign(screenSeed(), { 'rosterConfig/main': { draftsOn: true } }), phone);
+  await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');
+  txt = await s.page.textContent('main');
+  check(/Roster reminders/.test(txt) && /Switch reminders on/.test(txt) && /ROSTER-REMINDERS\.md/.test(txt) && /database index/.test(txt) && /Gmail and BulkSMS secrets/.test(txt) && /up to four messages for one service/.test(txt)
+    && (txt.match(/A service on /g) || []).length === 2 && !/Monday|Tuesday|Wednesday|Thursday/.test(await s.page.evaluate(() => [].map.call(document.querySelectorAll('#rm-when select, #rm-when label'), x => x.textContent).join(' '))), 'Settings → Reminders: on/off with the setup line, the four kinds, quiet hours, an example for a Sunday and for Good Friday, the four-messages line – no weekdays to choose');
+  check(await narrow(s), '…fits at 390px');
+  const eg = await s.page.textContent('#rm-eg'), sun = /A service on Sun/.test(eg), fri = /A service on Fri/.test(eg);
+  check(sun && fri && /7 days|Sun/.test(eg) && /at 10:00/.test(eg) && /at 16:00/.test(eg), '…the example is for a Sunday and for a Good Friday, from the saved times');
+  await s.page.fill('#rm-nudgeBefore', '10'); await s.page.fill('#rm-firstAt', '09:00'); await s.page.uncheck('#rm-lastOn');
+  await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
+  const c1 = docs['rosterConfig/main'];
+  check(c1.nudgeBefore === 10 && c1.firstAt === '09:00' && c1.lastOn === false && c1.remindOn !== true && c1.draftsOn === true && c1.firstDay === undefined, 'saving: days before, a time and a kind switched off are kept – and reminders are still off');
+  await s.page.waitForTimeout(300); await s.page.fill('#rm-nudgeBefore', '99'); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
+  check(!(await s.page.$eval('#rm-err', e => e.hidden)) && /Days before must be a whole number/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].nudgeBefore === 10, 'a bad number of days is refused with a line saying what to fix, and nothing is saved');
+  await s.page.fill('#rm-nudgeBefore', '10'); await s.page.fill('#rm-firstAt', ''); await s.page.click('[data-act="settings:remindsave"]'); await s.settle(); docs = await s.docsNow();
+  check(/hours and minutes/.test(await s.page.textContent('#rm-err')) && docs['rosterConfig/main'].firstAt === '09:00', '…and so is a missing time');
+  await s.page.click('[data-act="settings:remindtoggle"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].remindOn === true && /Switch reminders off/.test(await s.page.textContent('#rm-on')), 'Switch reminders on is its own button, and shows On');
+  check(!!(await s.page.$('#rm-sms')), 'an Administrator sees the SMS box');
+  await s.page.check('#rm-smsOn'); await s.page.fill('#rm-smsLimit', '60'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['rosterConfig/main'].smsOn === true && docs['rosterConfig/main'].smsLimit === 60, '…and can switch SMS on with a monthly limit');
+  await s.page.fill('#rm-smsLimit', '-5'); await s.page.click('[data-act="settings:smssave"]'); await s.settle(); docs = await s.docsNow();
+  check(!(await s.page.$eval('#rm-sms-err', e => e.hidden)) && docs['rosterConfig/main'].smsLimit === 60, '…a limit that is not allowed is refused');
+  await finish(s);
+  s = await session('sipho.dlamini@example.com', Object.assign(screenSeed(), { 'rosterConfig/main': { draftsOn: true } }));
+  await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');
+  check(!!(await s.page.$('#rm-when')) && !(await s.page.$('#rm-sms')) && !/Reminders by SMS/.test(await s.page.textContent('main')) && !(await s.page.$('.set-link[href="#/settings/apps"]')), 'a Roster coordinator reaches Settings → Reminders (and nothing else in Settings) but has no SMS box');
+  await finish(s);
+
+  // Messages: the new kinds, and Church & Trellis as the sender
+  const mk = (id, roster, from, fromName, to, extra) => Object.assign({ kind: 'roster', roster, turns: ['rmTim'], fromId: from, fromName, to, title: '', audience: '', body: roster === 'needed' || roster === 'cover' ? '' : '-', readBy: [], deliveredBy: [], createdAt: '2026-12-11 08:00' }, extra || {});
+  const msgSeed = Object.assign(screenSeed(), {
+    ['messages/rr_first_' + pick.svc.date + '_p14']: mk('', 'soon', 'p14', 'Tim Jacobs', ['p14']),
+    ['messages/rr_last_' + pick.svc.date + '_p14']: mk('', 'answer', 'p14', 'Tim Jacobs', ['p14']),
+    'messages/rl_x_p15': mk('', 'unanswered', 'p15', 'Clare Jacobs', ['p15']), 'messages/rl_y_p01': mk('', 'unanswered', 'p01', 'Linda Pillay', ['p01']),
+    'messages/needed_rmTim': mk('', 'needed', 'robot', '', ['p01', 'p05'])
+  });
+  s = await session('tim.jacobs@example.com', msgSeed, phone);
+  await s.go('messages'); await s.page.waitForSelector('.msg');
+  txt = await s.page.textContent('main');
+  check(/Reminder: you’re serving soon/.test(txt) && /Please answer about serving/.test(txt) && (await s.page.$$('.msg [data-act="rosters:reply"][data-s="accepted"]')).length >= 1 && await narrow(s), 'Messages: soon and answer show their words and the Yes / I can’t make it buttons (at 390px)');
+  await finish(s);
+  s = await session('clare.jacobs@example.com', msgSeed);
+  await s.go('messages'); await s.page.waitForSelector('.msg');
+  txt = await s.page.textContent('main');
+  check(/Still to answer/.test(txt) && /These people have not said yes yet/.test(txt) && /Tim Jacobs/.test(txt) && !(await s.page.$('.msg [data-act="rosters:remindone"]')) && /ask the roster team to remind them/.test(txt), 'Messages: a leader’s Still to answer lists who – a leader cannot send the reminder (the rules allow only the roster team), so it says to ask the roster team');
+  await finish(s);
+  s = await session('linda.pillay@example.com', msgSeed);
+  await s.go('messages'); await s.page.waitForSelector('.msg');
+  txt = await s.page.textContent('main');
+  check(/Still to answer/.test(txt) && !!(await s.page.$('.msg [data-act="rosters:remindone"]')), 'Messages: the roster team’s Still to answer has Remind them');
+  await s.page.click('.msg [data-act="rosters:remindone"]'); await s.settle(); docs = await s.docsNow();
+  check(Object.values(docs).some(m => m && m.kind === 'roster' && m.roster === 'remind' && (m.to || []).join() === 'p14' && m.fromId === 'p01'), '…Remind them sends that one person a message');
+  check(/A place is needed/.test(txt) && /From Church & Trellis/.test(txt) && /Nobody was free to take this place/.test(txt) && !/From Someone/.test(txt), 'Messages: the robot’s notes are From Church & Trellis, with the position and service');
+  await finish(s);
+
+  // Church health: nothing until the robot has written robotStatus/reminders
+  s = await session('linda.pillay@example.com', screenSeed());
+  await s.go('home'); await s.page.waitForSelector('#health-card');
+  check(!/reminder|SMS/i.test(await s.page.textContent('#health-card')), 'Church health: no reminder lines until robotStatus/reminders exists');
+  await finish(s);
+  s = await session('linda.pillay@example.com', Object.assign(screenSeed(), { 'robotStatus/reminders': { lastRun: new Date().toISOString(), sentMail: 3, sentSms: 1, failed: 2, noCopy: 1, smsLeft: 4, smsOn: true, chainsMoved: 0, mailWaiting: 0, smsWaiting: 0, reads: 10, state: 'ran' } }));
+  await s.go('home'); await s.page.waitForSelector('#health-card');
+  txt = await s.page.textContent('#health-card');
+  check(/2 reminders by email or SMS could not be sent/.test(txt) && /1 person’s reminder address is missing or out of date/.test(txt) && /Only 4 SMS reminders are left this month/.test(txt) && !!(await s.page.$('#health-card a[href="#/settings/reminders"]')),
+    'Church health: failed reminders, a missing address copy and fewer than 10 SMS left each get a line, opening Settings → Reminders');
+  await finish(s);
 };

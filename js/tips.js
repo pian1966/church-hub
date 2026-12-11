@@ -17,8 +17,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.147';
+  var NEWS_FOR = '0.148';
   var NEWS = [
+    { date: '2026-12-11', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('Me → Serving now asks “How should we remind you?”: reminders in Messages are always on, and you can switch email off – or, if you have no email address, agree to SMS reminders.') },
+    { date: '2026-12-11', who: ['admin', 'rosters'], app: 'settings', btn: ['Reminders'], text: TX('Settings → Reminders is new: choose the days and times of roster reminders, see what they do for a Sunday and for Good Friday, and switch them on (Administrators also set SMS).') },
     { date: '2026-12-11', who: ['admin', 'rosters'], app: 'rosters', text: TX('Roster reminders, once switched on, count back from each service’s own day – Good Friday and Christmas Day too – with a note in Messages the day before, and the roster team is told if someone serving switches reminders off.') },
     { date: '2026-12-10', who: ['everyone'], app: 'me', text: TX('Wording: your list on Me → Serving is now your “schedule”, and something waiting for your answer is a “request” (it used to be called a “turn”).') },
     { date: '2026-12-10', who: ['admin'], app: 'library', text: TX("Under-18s who write to the librarians: the message now also goes to the children’s ministers (or, if there are none, the church secretary, then the Senior Pastor). Choose them in Settings → Access and roles → Designated jobs.") },
@@ -220,6 +222,8 @@
   ];
 
   var TIPS = [
+    { id: 'remind-me', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me/serve', text: TX('Serving soon? Under Me → Serving, How should we remind you? lets you choose email or SMS for your reminders – Messages are always on.') },
+    { id: 'remind-sms', btn: ['Reminders'], who: ['admin', 'rosters'], app: 'settings', href: '#/settings/reminders', text: TX('Someone with no email address can get roster reminders by SMS: they agree on their Me page, or you or their team leader record it for them. Administrators set the monthly limit under Settings → Reminders.') },
     // Everyone
     { id: 'serve-join', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Would you like to help? Open Serve to see each role and who leads it – you can learn alongside someone.') },
     { id: 'roster-draft', btn: ['Check and publish'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters', text: TX('Making next month’s roster? Start it as a draft: nobody is asked until you tap Check and publish.') },

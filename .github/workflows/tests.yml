@@ -79,6 +79,8 @@ jobs:
         run: node tests/banners.test.js
       - name: Version numbers (every file fetched again after an update)
         run: node tests/versions.test.js
+      - name: Why Firebase refused the rules (what the publish workflow may print)
+        run: node tests/rules-release-reason.test.js
       - name: Generic brochure branding
         run: node tests/brochure.test.js
       - name: Languages

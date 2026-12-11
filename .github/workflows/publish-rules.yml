@@ -61,6 +61,19 @@ jobs:
           if [ -z "$PROJECT" ]; then echo "::error title=No Firebase project::js/firebase-config.js has no projectId."; exit 1; fi
           KEY="$RUNNER_TEMP/rules-key.json"
           printf '%s' "$FIREBASE_RULES_KEY" > "$KEY"
-          trap 'rm -f "$KEY"' EXIT
-          GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive
-          echo "::notice title=Rules published::The database rules are live in Firebase project $PROJECT."
+          DBG="$RUNNER_TEMP/rules-debug.log"
+          trap 'rm -f "$KEY" "$DBG" firebase-debug.log' EXIT
+          if GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive; then
+            echo "::notice title=Rules published::The database rules are live in Firebase project $PROJECT."
+            exit 0
+          fi
+          # firebase-tools shows only its second try ("409 ... already exists"), never why the release update itself was refused.
+          # Deploy once more with --debug into a file (never the log - it is public) and print only Firebase's own answers for the
+          # rules service, cut short and masked (tools/rules-release-reason.mjs; tests/rules-release-reason.test.js).
+          echo "Deploying once more with firebase-tools' debug output kept in a file, to see Firebase's own reason..."
+          if GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive --debug > "$DBG" 2>&1; then
+            echo "::notice title=Rules published::The database rules are live in Firebase project $PROJECT (on the second try)."
+            exit 0
+          fi
+          node tools/rules-release-reason.mjs "$DBG"
+          exit 1

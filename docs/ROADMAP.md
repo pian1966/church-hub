@@ -83,15 +83,16 @@ Members see their own family (and give consent for their children), smart lists 
   - Steps 1 to 4 are done and on `main` (the design, pull request 524; the data layer and rules, 0.146.9 and 0.147.1, pull request 525;
     "declined" tied to consent, 0.148.1 and 0.148.2): see `docs/CHANGELOG.md`. Rules 219,683 bytes; this module 24,699 of 24,700.
   - ⬜ **The rules do not publish themselves** (owner, then the Architect): since 0.147.1 "Publish database rules" has failed (the live
-    rules are 0.147.0's). The `409 ... already exists` was firebase-tools hiding the real refusal (after any failed release update it
-    tries "create"). With the nulls gone (0.149.1), Firebase said it on 11 Dec 2026 (run 48819281980): `Ruleset is too complex to
-    compile. Reduce the number of functions declared in the same scope (for example, at the service or database level), or move helper
-    functions into the match blocks that use them.` On the database level: 0.147.0 had 125 functions and 91 match blocks (published);
-    0.147.1 to 0.149.1 had 131 and 106 (refused). **0.149.2** moves the 44 helpers that only one block uses into that block (nothing
-    else changed), leaving 87; `tests/access.test.js` now allows at most 92 there and 45 in any one block (messages has 45). The test is
-    the "Publish database rules" run after the merge: it must print "released rules firestore.rules to cloud.firestore". If Firebase
-    still refuses: the fullest blocks next (messages 45, pettyEntries 28), then the size of the file (a second task, planned by the
-    Architect). **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
+    rules are 0.147.0's). The `409 ... already exists` is firebase-tools hiding the real refusal (after any failed release update it
+    tries "create"). 0.149.1 removed the console's null type errors; Firebase then said "Ruleset is too complex to compile. Reduce the
+    number of functions declared in the same scope". **0.149.2** moved 44 one-block helpers off the database level (131 to 87): the
+    rules now **compile every time** (no warnings), but the **release is still refused** (twice on 11 Dec 2026), and the Firebase
+    console also only says "Error saving rules - An unknown error occurred". The publish workflow now (branch `rules-release-reason`)
+    deploys once more with `--debug` when it fails and prints Firebase's own answer to the release request (`tools/rules-release-reason.mjs`,
+    masked and cut short), with the reason on the run's summary page. What to do about the rules waits for that reason (the Architect
+    plans it): a limit on the whole ruleset (Firebase documents 250 KB for the compiled ruleset when it is made active; 0.147.0 was 195 KB
+    of text, 0.149.2 is 221 KB) would mean making the file smaller without changing a decision. **Pastoral care must not be switched on
+    at a real church until the rules on `main` are live.**
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

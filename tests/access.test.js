@@ -159,6 +159,27 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   console.log('  firestore.rules: ' + bytes + ' bytes; Pastoral care and visits: ' + Buffer.byteLength(pc) + ' bytes in its section');
   ok(bytes <= 243000, 'firestore.rules: at most 243,000 bytes (' + bytes + ')');
 }
+{
+  // The Firebase console type-checks stricter than the emulator: a bare null passed to a function (or put in a let) whose parameter is
+  // then used as a map is refused ("Invalid type. Received one of [null]. Expected one of [map]") - and the file does not publish
+  // (0.147.1 to 0.149.0). Pass {} with a true/false argument instead (firestore.rules startsChain, moved, rateMove, pettyCash,
+  // pettyTransferCash, okNew). Allowed: comparing the request's own values with null, a .get(key, null) default, and these known ones:
+  const FINE = [
+    "return x == null ? 'pastor' in w.r :",               // okVoid: x is only ever .get('void', null); the console accepts it (0.149.0)
+    'function histClean(v) { return v == null ||',        // v is only ever .get('before' / 'after', null), and is checked "is map" before use
+    '(resource == null ? null : resource.data.get(\'forAt\', null))'   // a value compared with ==, never passed on or read with .field
+  ];
+  const bad = [];
+  rules.split('\n').forEach((line, i) => {
+    let s = line.replace(/\/\/.*$/, '');
+    FINE.forEach(f => { s = s.split(f).join(''); });
+    s = s.replace(/\.get\('[^']*', null\) [!=]= null/g, '').replace(/\.get\('[^']*', null\)/g, '')
+      .replace(/\b(request\.auth\.token\.email|request\.auth|request\.resource|resource) [!=]= null/g, '');
+    if (/\bnull\b/.test(s)) bad.push(i + 1);
+  });
+  ok(bad.length === 0, 'firestore.rules: no bare null passed to a function, kept in a let or compared with a parameter (the console refuses it)' + (bad.length ? ' – line ' + bad.join(', ') : ''));
+  ok(FINE.every(f => rules.includes(f)), '…and each known-fine null is still where the list says (remove it from the list when it goes)');
+}
 console.log('Team leaders');
 {
   const sound = { id: 'sound', leaderIds: ['kavi'], rosteredBy: 'leaders' }, wel = { id: 'wel', leaderIds: ['anja'] }, all = [sound, wel], kavi = { kind: 'partner', ids: ['kavi'] }, anja = { kind: 'partner', ids: ['anja'] };

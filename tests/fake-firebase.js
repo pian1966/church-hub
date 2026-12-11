@@ -173,7 +173,8 @@
     return (d.v || 0) === (was.v || 0) + 1 && shownTurn(t) && (d.personId || '') === t.personId && (d.teamId || '') === (t.teamId || '') && (d.date || '') === sv.date
       && (k === 0 || (!!after[u] && (after[u].sent || 0) === ((docs[u] || {}).sent || 0) + k));
   }
-  /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext) */
+  /* "Ask the next free person" (firestore.rules serveSwaps: startsChain, movesChain; js/roster.js chainStart, chainNext).
+   * Where this copy has was null (a create), the rules pass {} and fresh true - the console refuses a bare null; the same decision. */
   function nowMs() { return Date.now() + (F.clock || 0); }
   function okUntil(ms) { return Number.isInteger(ms) && ms > nowMs() && ms <= nowMs() + 86700000; }
   function chainAsking(d) { return d.mode === 'next' && d.status === 'asked'; }
@@ -491,6 +492,7 @@
       && s(d.keeperOk, 1000) && s(d.secondOk, 1000) && s(d.slipAt, 40) && s(d.note, 300) && s(d.backNote, 300) && s(d.voidReason, 300)
       && (d.slipLost === undefined || (onlyKeys(d.slipLost, ['by', 'reason', 'at']) && typeof d.slipLost.reason === 'string' && d.slipLost.reason.length > 0 && d.slipLost.reason.length <= 300));
   }
+  // b null for a new entry here; the rules pass {} with fresh true (pettyCash, pettyTransferCash) - the console refuses a bare null
   function pettyCash(c, id, b, a, after) {   // the entry moves the tin's running total by exactly what it does (js/petty.js effect)
     var delta = Petty.effect(a) - Petty.effect(b), t0 = docs['pettyTins/' + a.tin], t1 = after['pettyTins/' + a.tin];
     if (!delta) return a.step === (b ? b.step : 0);
@@ -656,7 +658,7 @@
       || is(c, STAFF) || pcCoord(c) || (!!e && pcNamed(c, e)) || (!!g && leadsCare(c, gid) && (g.memberIds || []).indexOf(d.pid) >= 0) || councilMember(c);
   }
   function pcNewVisit(c, d) {
-    var e = docs['care/' + d.pid];
+    var e = docs['care/' + d.pid];   // undefined when there is no entry; the rules (okNew) use {} and hasEntry false - the same decision
     return pcOkV(d) && isMe(c, d.createdBy) && isTs(d.createdAt) && d.writerRole === (is(c, ['pastor']) ? 'pastor' : 'other') && d.void === undefined
       && (pcDayMs(d.day) > nowMs() - 60 * 864e5 || pcTeam(c))
       && (e && e.open === true ? d.gid === (e.forGroup || '') && (!d.ill || e.forList === true) : !d.ill && (d.gid === '' || pcOkG(d.pid, d.gid))) && pcWho(c, d);
@@ -1380,7 +1382,8 @@
       write: function (c, op, id, b, a) { return (librarian(c) || keeper(c)) && (op === 'delete' || (id === 'policy' && onlyKeys(a, ['text', 'name', 'type', 'data', 'updatedAt', 'by']) && typeof (a.text || '') === 'string' && (a.text || '').length <= 20000 && typeof (a.data || '') === 'string' && (a.data || '').length <= 900000)); } },
     // The Library's reviews and scores (firestore.rules bookReviews, libraryStats): a review and its item's score move together,
     // checked from both sides – the review's change must move the score by exactly what it is worth (moved), and the score moves only
-    // with the one review named in `last` (rateMove)
+    // with the one review named in `last` (rateMove). A review that isn't there is null here; the rules pass {} with a false
+    // hasBefore / hasAfter beside it (the console refuses a bare null) - the same decision.
     bookReviews: {
       read: function (c, id, d) {
         if (d === undefined) return is(c, ANY) && isMe(c, String(id).split('~')[0]);   // "have I reviewed this yet?" before it exists

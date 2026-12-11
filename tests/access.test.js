@@ -82,7 +82,7 @@ ok(['admin', 'pastor', 'rosters', 'kids', 'partner'].every(k => A.allows('market
 ok(!A.allows('board.view', who('attendee')), 'Community board: not attendees until the church decides');
 ok(A.allows('support.manage', who('admin')) && A.allows('support.manage', who('pastor', 'p', { ticks: ['settings'] })) && !A.allows('support.manage', who('pastor', 'p', { ticks: ['leave'] })) && !A.allows('support.manage', who('partner')),
   'Subscription: Administrators, and Pastors with the “settings” tick (as before)');
-ok(A.PARTS.filter(p => p.soon).map(p => p.id).join() === 'visits', 'one placeholder: Pastoral care (the data layer is built; the screens come next)');
+ok(!A.PARTS.some(p => p.soon), 'no placeholders left: Pastoral care has its screens');
 // Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md section 3): designated jobs, the visitors' job and who opens which screen
 {
   const st = { careCoordIds: ['co', 'dep'], communionIds: ['ca'], careConcernIds: ['cw', 'pp'], secretaryIds: ['sec'], carers: { visits: ['vis'] }, seniorPastorId: 'rec' };
@@ -105,7 +105,7 @@ ok(A.jobHolders('pettyKeepers', 'petty', { rosterExtra: ['s'] }, people).join() 
 ok(A.allows('petty.keep', who('partner', 's')) && !A.allows('petty.keep', who('admin', 'a')) && A.allows('petty.use', who('rosters', 'x')) && !A.allows('petty.use', who('partner', 'm')),
   'petty cash: the Keeper keeps; staff use it; other Church Partners don’t');
 ok(A.apps().some(a => a[0] === 'petty') && A.PARTS.find(p => p.id === 'petty').optIn, 'Petty cash is offered in Settings → Apps (off until switched on)');
-ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 6, 'Settings → Apps offers the Community board, the Marketplace and Events (off until switched on)');
+ok(A.apps().some(a => a[0] === 'board') && A.apps().some(a => a[0] === 'market') && A.apps().some(a => a[0] === 'events') && A.apps().length === A.APPS.length + 7, 'Settings → Apps offers the Community board, the Marketplace, Events and Pastoral care (off until switched on)');
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner', 'attendee'].every(k => A.allows('events.view', who(k))) && !A.allows('events.organise', who('partner', 'x')) && !A.allows('events.organise', who('attendee', 's')),
   'Events: everyone sees them (attendees only those for everyone); organising is a job');
 ok(A.jobHolders('organisers', 'events', { rosterExtra: ['s'] }, [{ id: 'a', appRole: 'admin' }, { id: 'p', appRole: 'pastor' }, { id: 's' }, { id: 'm', appRole: 'member' }]).join() === 'a,p,s'

@@ -23,7 +23,7 @@ var Help = (function () {
   'use strict';
   var TX = function (x) { return x; };   // marks a text that is translated where it is shown (tests/i18n.test.js looks for these)
   /** The help pages (docs/help/<file>.md) and the short name each is shown under. */
-  var PAGES = [['getting-started', TX('Finding your way around'), ''], ['me', TX('Me'), 'me'], ['serve', TX('Serve'), 'serve'], ['rosters', TX('Rosters'), 'rosters'], ['leave', TX('Leave'), 'leave'], ['care-groups', TX('Care Groups'), 'care'],
+  var PAGES = [['getting-started', TX('Finding your way around'), ''], ['me', TX('Me'), 'me'], ['serve', TX('Serve'), 'serve'], ['rosters', TX('Rosters'), 'rosters'], ['leave', TX('Leave'), 'leave'], ['care-groups', TX('Care Groups'), 'care'], ['pastoral-care', TX('Pastoral care'), 'visits'],
     ['midweek-groups', TX('Midweek Groups'), 'life'], ['leadership', TX('Leadership'), 'leaders'], ['archive', TX('Archives'), 'archive'], ['library', TX('Library'), 'library'], ['petty-cash', TX('Petty cash'), 'petty'], ['messages', TX('Messages'), 'messages'],
     ['people', TX('People'), 'people'], ['events', TX('Events'), 'events'], ['bible-reading', TX('Bible reading'), 'reading'], ['community-board', TX('Community board'), 'board'], ['marketplace', TX('Marketplace'), 'market'],
     ['subscription', TX('Subscription'), 'support'], ['privacy', TX('Privacy'), 'privacy'], ['settings', TX('Settings'), 'settings'], ['translations', TX('Translations'), 'words'], ['usage', TX('Usage'), 'usage'], ['undo', TX('Undo and Version history'), '']];

@@ -21,9 +21,10 @@ check(!badTags.length, 'no translation adds or loses markup');
 
 console.log('Texts used in the app');
 const dir = path.join(__dirname, '..', 'js'), used = new Set();
-// js/*.js and the parts in js/people/ (not the word files themselves: js/i18n.js, js/i18n/, js/lang/)
+// js/*.js and the parts in js/people/ and js/visits/ (not the word files themselves: js/i18n.js, js/i18n/, js/lang/)
 const appFiles = fs.readdirSync(dir).filter(f => /\.js$/.test(f) && f !== 'i18n.js')
-  .concat(fs.readdirSync(path.join(dir, 'people')).filter(f => /\.js$/.test(f)).map(f => 'people/' + f));
+  .concat(fs.readdirSync(path.join(dir, 'people')).filter(f => /\.js$/.test(f)).map(f => 'people/' + f))
+  .concat(fs.readdirSync(path.join(dir, 'visits')).filter(f => /\.js$/.test(f)).map(f => 'visits/' + f));
 for (const f of appFiles) {
   const src = fs.readFileSync(path.join(dir, f), 'utf8');
   // T('…') and TN('…', '…') are shown at once; TX('…') marks a text kept in a list and translated where it is shown

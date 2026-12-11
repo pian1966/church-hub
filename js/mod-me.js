@@ -84,6 +84,7 @@
     html += window.PeopleParts && PeopleParts.applyMePanel ? PeopleParts.applyMePanel() : '';   // apply to become a Church Partner
     if (window.LeaveUI && !H.attendee()) html += LeaveUI.meCard();   // staff: what they have left this leave year
     if (window.BoardUI) html += BoardUI.card();   // the latest 3 notices on the Community board (js/mod-board.js)
+    if (window.VisitsUI) html += VisitsUI.mePanel();   // "Someone is unwell" (Pastoral care, when it is switched on)
     // Signing out and the language are in the menu (left on a computer, ☰ on a phone); here only notes about this device
     var device = (I18n.isDraft() ? '<p class="hint">' + T('This language was translated by computer and is still being checked. If something reads oddly, please tell the church office.') + '</p>' : '') +
       (window.ChurchHubApp ? '<p class="hint">' + T('Church & Trellis app, version {v}', { v: esc(appVersion()) }) + '</p>' :

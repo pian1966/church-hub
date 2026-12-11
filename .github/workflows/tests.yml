@@ -147,7 +147,7 @@ jobs:
           - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading' }
           - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
           - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,dates' }
-          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,visits' }
+          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,visits,visits-screens' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

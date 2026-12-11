@@ -1,0 +1,289 @@
+/* Church & Trellis – Pastoral care: the care list (the board, one person's entry, adding, naming visitors, dates, needs, the prayer team,
+ * keeping for safeguarding, closing) and the Referrals tab. Every change goes through Store.careSave / careClose / careHold / needSave /
+ * referHandle (js/store.js); who may do what is Hub.can('visits.…') for a page and Visits.* for a record (js/visits.js). The Team tab and
+ * Add from the paper list are for the next step. */
+(function () {
+  'use strict';
+  var H = Hub, S = Store, T = I18n.t, TN = I18n.tn, esc = H.esc, P = VisitsParts, V = P.V;
+  var LEVELS = [[1, 'Urgent'], [2, 'Seriously ill'], [3, 'Recovering'], [4, 'Long-term housebound']];
+
+  function isMinister(id) { return (S.ministers() || []).some(function (m) { return (m.id || m) === id; }); }
+  function load(id, entries) { return Visits.load(id, entries || P.openEntries(), S.settings() || {}, isMinister(id)); }
+  /** The board's groups: care levels 1 to 4, then Bereaved, then Other. */
+  function groupOf(e) { return e.level >= 1 && e.level <= 4 ? 'l' + e.level : e.why === 'bereaved' ? 'bereaved' : 'other'; }
+  function sorted(list) { return list.slice().sort(function (a, b) { return (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : P.nameOf(a.id, a).localeCompare(P.nameOf(b.id, b)); }); }
+  function needsOf(pid) { return (S.list('careNeeds') || []).filter(function (n) { return n.pid === pid; }); }
+  function openNeeds(pid) { return needsOf(pid).filter(function (n) { return !n.done; }); }
+
+  /* ---------- the board ---------- */
+  function card(e) {
+    var vis = (e.visitors || []).map(function (id) { return P.nameOf(id); });
+    var needs = openNeeds(e.id), lateNeed = needs.some(function (n) { return n.by && n.by < P.day(); });
+    return '<button type="button" class="v-card" data-act="visits:entry" data-id="' + esc(e.id) + '" aria-label="' + esc(P.nameOf(e.id, e)) + '">' +
+      '<span class="v-card-top">' + H.avatar(P.person(e.id) || { firstName: P.nameOf(e.id, e) }, 40) + '<span class="grow"><b>' + esc(P.nameOf(e.id, e)) + '</b><small>' + P.ico(e.where === 'hospital' ? 'hospital' : e.where === 'carehome' ? 'home' : 'home', 14) + esc(P.whereWord(e.where || 'home')) + (e.ward ? ' · ' + esc(e.ward) : '') + '</small></span>' + (e.hold ? '<span class="v-hold" title="' + esc(T('Kept for safeguarding')) + '">' + P.ico('lock', 16) + '</span>' : '') + '</span>' +
+      '<span class="v-card-line">' + P.ico('user', 14) + '<span>' + (vis.length ? esc(vis.join(', ')) : '<i>' + esc(T('No visitor named yet')) + '</i>') + '</span></span>' +
+      '<span class="v-card-line v-consent-' + esc(e.consent || 'none') + '">' + P.ico(P.consentIcon(e.consent), 14) + '<span>' + esc(P.consentWord(e.consent)) + '</span></span>' +
+      '<span class="v-card-line">' + (P.dueBit(e) || '') + '</span>' +
+      (needs.length ? '<span class="v-card-line' + (lateNeed ? ' late' : '') + '">' + P.ico(lateNeed ? 'alert' : 'plus', 14) + '<span>' + esc(TN('{n} thing they need', '{n} things they need', needs.length)) + '</span></span>' : '') + '</button>';
+  }
+  function board(es) {
+    var groups = [['l1', T('Care level 1 · Urgent')], ['l2', T('Care level 2 · Seriously ill')], ['l3', T('Care level 3 · Recovering')], ['l4', T('Care level 4 · Long-term housebound')], ['bereaved', T('Bereaved')], ['other', T('Other')]];
+    return groups.map(function (g) {
+      var l = sorted(es.filter(function (e) { return groupOf(e) === g[0]; })); if (!l.length) return '';
+      return '<section class="v-group"><h2>' + esc(g[1]) + ' <span class="v-count">' + l.length + '</span></h2><div class="v-cards">' + l.map(card).join('') + '</div></section>';
+    }).join('');
+  }
+  function listPage() {
+    var es = P.openEntries();
+    if (!es.length) return P.empty(T('Nobody is on the care list yet'), T('When someone is unwell, housebound or bereaved, add them here so their visitors, their next visit and what they need are all in one calm place.'),
+      '<button type="button" class="btn primary" data-act="visits:add">' + P.ico('plus', 18) + T('Add someone') + '</button>');
+    return board(es);
+  }
+
+  /* ---------- adding someone ---------- */
+  function addDialog() {
+    var a = V.add || (V.add = { pid: '', level: 3 }), on = {}; P.openEntries().forEach(function (e) { on[e.id] = 1; });
+    var inner = !a.pid ? P.field(T('Who is unwell or in need of care?'), '', 'req') + CareUI.finder('vadd', P.people().filter(function (p) { return !on[p.id]; }), 'visits:addpick', {}, null, T('Type part of their name'), { keep: false }) :
+      '<div class="v-person">' + H.avatar(P.person(a.pid) || {}, 36) + '<b>' + esc(P.nameOf(a.pid)) + '</b><button type="button" class="link" data-act="visits:addother">' + T('Someone else') + '</button></div>' +
+      '<div class="field"><span>' + T('How are they?') + '</span>' + P.chips('addlevel', LEVELS.map(function (l) { return [String(l[0]), T(l[1])]; }).concat([['b', T('Bereaved')], ['o', T('Other')]]), String(a.level), 'visits:addset') + '</div>' +
+      '<p class="hint">' + T('You can add where they are, who visits and everything else on the next page.') + '</p>';
+    H.modal(H.dialogHead(T('Add someone to the care list')) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo">' + T('Add to the care list') + '</button>' : '') + '</div>', T('Add someone to the care list'));
+  }
+  function addGo() {
+    var a = V.add; if (!a || !a.pid) return; var p = P.person(a.pid), lv = a.level;
+    var data = { level: typeof lv === 'number' ? lv : 0, why: typeof lv === 'number' ? (lv === 4 ? 'housebound' : 'ill') : lv === 'b' ? 'bereaved' : 'other', card: P.cardOf(p || { firstName: P.nameOf(a.pid) }), where: 'home' };
+    if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20);
+    S.careSave(a.pid, data, 'added').then(function () {
+      V.add = null; H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(a.pid) }));
+      return P.whenHeld(function () { return !!P.entry(a.pid); }, 4000);
+    }).then(function () { H.render(); openEntry(a.pid); }, P.fail);
+  }
+
+  /* ---------- one person's entry ---------- */
+  function section(title, inner, cls) { return '<section class="v-sec' + (cls ? ' ' + cls : '') + '"><h3>' + esc(title) + '</h3>' + inner + '</section>'; }
+  function levelPart(e) {
+    var cur = e.level >= 1 ? String(e.level) : e.why === 'bereaved' ? 'b' : 'o';
+    return section(T('How are they?'), '<p class="hint">' + T('Care level 1 to 4 is how unwell someone is. It is not the same as who may read a note.') + '</p>' + P.chips('level', LEVELS.map(function (l) { return [String(l[0]), T(l[1])]; }).concat([['b', T('Bereaved')], ['o', T('Other')]]), cur, 'visits:level'));
+  }
+  function wherePart(e) {
+    var pl = (S.list('visitPlaces') || []).filter(function (x) { return !x.kind || x.kind === e.where; });
+    return section(T('Where are they?'), P.chips('where', [['home', T('Home'), 'home'], ['hospital', T('Hospital'), 'hospital'], ['carehome', T('Care home'), 'home'], ['other', T('Other'), 'pin']], e.where || 'home', 'visits:where') +
+      ((e.where === 'hospital' || e.where === 'carehome') ? (pl.length ? P.field(T('Which one'), '<select data-ve="place"><option value="">' + T('Not listed') + '</option>' + pl.map(function (x) { return '<option value="' + esc(x.id) + '"' + (e.place === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>') : '') +
+        P.field(T('Ward or room'), '<input type="text" data-ve="ward" maxlength="40" value="' + esc(e.ward || '') + '">') : ''));
+  }
+  function visitorsPart(e) {
+    var ids = e.visitors || [], warns = V.warn && V.warn[e.id] || [];
+    var tags = ids.map(function (id) {
+      var l = load(id), w = l.warn.length;
+      return '<span class="v-visitor' + (w ? ' warn' : '') + '"><b>' + esc(P.nameOf(id)) + '</b>' + (w ? '<span title="' + esc(T('{name} has {n} people on their list', { name: P.nameOf(id), n: l.count })) + '">' + P.ico('alert', 14) + '</span>' : '') +
+        '<button type="button" class="icon-btn ghost" data-act="visits:unvisitor" data-id="' + esc(e.id) + '" data-who="' + esc(id) + '" aria-label="' + esc(T('Take {name} off', { name: P.nameOf(id) })) + '">' + H.icon(H.ICON.x, 14) + '</button></span>';
+    }).join('');
+    var notes = warns.map(function (w) {
+      var nm = P.nameOf(w.id), s = Visits.LOAD;
+      return '<p class="note warn">' + P.ico('alert', 16) + ' ' + esc(w.warn.indexOf('many') >= 0 ? T('{name} would now visit {n} people. That is more than most visitors can manage, but it is up to you.', { name: nm, n: w.count }) :
+        w.warn.indexOf('level2') >= 0 ? T('{name} already has someone who is seriously ill. Two is a lot for one visitor, but it is up to you.', { name: nm }) : T('Someone at care level 1 usually needs a minister, and {name} is not one. It is up to you.', { name: nm })) + '</p>';
+    }).join('');
+    return section(T('Who visits?'), '<div class="v-visitors">' + (tags || '<i class="muted">' + esc(T('No visitor named yet')) + '</i>') + '</div>' + notes +
+      (ids.length < 4 ? CareUI.finder('vvis', P.people().filter(function (p) { return p.familyRole !== 'child' && ids.indexOf(p.id) < 0; }), 'visits:visitor', { pid: e.id }, null, T('Name a visitor'), { keep: false }) : '<p class="hint">' + T('Four visitors is the most.') + '</p>') +
+      '');
+  }
+  function groupPart(e) {
+    var gs = (S.list('careGroups') || []).filter(function (g) { return g.type !== 'life' && (g.memberIds || []).indexOf(e.id) >= 0; });
+    if (!gs.length && !e.gid) return '';
+    return section(T('Care Group'), '<select data-ve="gid" aria-label="' + esc(T('The Care Group that cares for them')) + '"><option value="">' + T('None') + '</option>' + gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (e.gid === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>' +
+      '<p class="hint">' + T('Their leader may see this entry once the person, or their next of kin, has agreed.') + '</p>');
+  }
+  function switchesPart(e) {
+    var kid = Visits.under18(P.person(e.id), P.day());
+    return section(T('Good to know'), '<label class="check"><input type="checkbox" data-act="visits:switch" data-k="comm"' + (e.comm ? ' checked' : '') + '><span><b>' + T('Include in the communion round') + '</b><small>' + T('Care level 4 people are always on it.') + '</small></span></label>' +
+      '<label class="check"><input type="checkbox" data-act="visits:switch" data-k="two"' + (e.two || kid ? ' checked' : '') + (kid ? ' disabled' : '') + '><span><b>' + T('A second adult is advised') + '</b><small>' + esc(kid ? T('Always on for someone under 18.') : T('Visitors are reminded to take someone with them.')) + '</small></span></label>');
+  }
+  function datesPart(e) {
+    var fu = Visits.followUps(e), word = function (c) { return { 'op-1': T('Pray and make contact the day before'), 'op+3': T('Call three days after'), 'out+7': T('Contact a week after they came home'), meal1: T('A meal on the day they came home'), meal2: T('A meal the next day'), meal3: T('A meal the day after'), b7: T('Contact after a week'), b30: T('Contact after a month'), b90: T('Contact after three months'), b180: T('Contact after six months'), b365: T('Contact at the first anniversary'), xmas: T('Contact at the first Christmas') }[c] || c; };
+    var row = function (k, label) {
+      var own = fu.filter(function (f) { return k === 'op' ? /^op/.test(f.code) : k === 'out' ? /^(out|meal)/.test(f.code) : /^(b|xmas)/.test(f.code); }), done = e.done || [];
+      var past = (k === 'op' && done.filter(function (c) { return /^op/.test(c); })) || [];
+      return '<div class="v-date">' + P.field(label, '<input type="date" data-ve="' + k + '" value="' + esc(e[k] || '') + '">') + (e[k] ? '<ul class="v-follow">' + own.concat(Visits.followUps(Object.assign({}, e, { done: [] })).filter(function (f) { return done.indexOf(f.code) >= 0 && (k === 'op' ? /^op/.test(f.code) : k === 'out' ? /^(out|meal)/.test(f.code) : /^(b|xmas)/.test(f.code)); })).filter(function (f, i, a) { return a.findIndex(function (x) { return x.code === f.code; }) === i; })
+        .map(function (f) { var d = done.indexOf(f.code) >= 0; return '<li><label class="check"><input type="checkbox" data-act="visits:followdone" data-id="' + esc(e.id) + '" data-code="' + esc(f.code) + '"' + (d ? ' checked' : '') + '><span>' + esc(word(f.code)) + ' · <small>' + esc(H.fmt(f.day, true)) + '</small></span></label></li>'; }).join('') + '</ul>' : '') + '</div>';
+    };
+    return section(T('Dates'), '<p class="hint">' + T('Each date makes reminders. Tick them off as they are done.') + '</p>' + row('op', T('Planned operation')) + row('out', T('Came home from hospital')) + row('loss', T('A death in the family')) +
+      (e.out && !(V.meals || {})[e.id] && openNeeds(e.id).filter(function (n) { return n.kind === 'meal'; }).length < 3 ? '<button type="button" class="btn small" data-act="visits:meals" data-id="' + esc(e.id) + '">' + P.ico('plus', 16) + T('Ask for three meals, one each day') + '</button>' : ''));
+  }
+  function needsPart(e) {
+    var ns = needsOf(e.id).sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.by || '9') < (b.by || '9') ? -1 : 1; });
+    var rows = ns.map(function (n) {
+      var late = !n.done && n.by && n.by < P.day();
+      return '<li class="v-needrow' + (n.done ? ' done' : '') + (late ? ' late' : '') + '"><span class="grow"><b>' + esc(P.needWord(n.kind)) + '</b>' + (n.text ? ' · ' + esc(n.text) : '') + '<small>' + (late ? P.ico('alert', 13) + ' ' : '') + esc(n.who ? P.nameOf(n.who) : T('Nobody yet')) + (n.by ? ' · ' + esc(T('by {date}', { date: H.fmt(n.by, true) })) : '') + '</small></span>' +
+        (n.done ? '<span class="tag ok">' + T('Done') + '</span>' : '<select class="findable" data-ve-need="' + esc(n.id) + '" aria-label="' + esc(T('Give it to a helper')) + '"><option value="">' + (n.who ? T('Change helper') : T('Give it to a helper')) + '</option>' + P.people().map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(H.name(p)) + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="btn small" data-act="visits:needdone" data-id="' + esc(n.id) + '">' + P.ico('check', 16) + T('Done') + '</button>') + '</li>';
+    }).join('');
+    return section(T('What they need'), (rows ? '<ul class="v-needs">' + rows + '</ul>' : '<p class="hint">' + T('Nothing needed right now.') + '</p>') +
+      '<div class="v-need v-need-add"><select id="vn-kind" aria-label="' + esc(T('What is needed')) + '">' + Visits.NEEDS.map(function (k) { return '<option value="' + k + '">' + esc(P.needWord(k)) + '</option>'; }).join('') + '</select>' +
+      '<input type="date" id="vn-by" min="' + esc(P.day()) + '" aria-label="' + esc(T('Done by')) + '"><input type="text" id="vn-text" maxlength="120" placeholder="' + esc(T('A few words, no health details')) + '"><button type="button" class="btn small" data-act="visits:entryneedadd" data-id="' + esc(e.id) + '">' + P.ico('plus', 16) + T('Add') + '</button></div>');
+  }
+  function consentPart(e) {
+    var name = P.nameOf(e.id, e), yes = e.consent === 'person' || e.consent === 'kin', said = P.consentWord(e.consent) + (e.consentOn ? ' · ' + H.fmt(e.consentOn, true) : '') + (e.kin ? ' · ' + e.kin : '');
+    return section(T('Is it all right for a few people to know?'), '<p class="v-consent-line v-consent-' + esc(e.consent || 'none') + '">' + P.ico(P.consentIcon(e.consent), 18) + '<b>' + esc(said) + '</b></p>' +
+      '<p class="hint">' + T('The leader of their Care Group, and the secretary for care levels 1 and 2, may only know once {name} or their next of kin has agreed.', { name: name }) + '</p>' +
+      P.chips('consent', [['person', T('{name} agreed', { name: name }), 'ok'], ['kin', T('Their next of kin agreed'), 'user'], ['no', T('They said no'), 'lock'], ['none', T('Not asked yet'), 'quiet']], e.consent || 'none', 'visits:consent') +
+      (e.consent === 'kin' ? P.field(T('Next of kin’s name'), '<input type="text" data-ve="kin" maxlength="60" value="' + esc(e.kin || '') + '">') : '') +
+      (yes ? '<div class="field"><span>' + T('May the prayer team be told?') + '</span>' + P.chips('pray', [['yes', T('Yes'), 'heart'], ['ask', T('Ask me first')], ['no', T('No')]], e.pray || '', 'visits:pray') +
+        (e.pray === 'yes' ? P.field(T('What may they be told?'), '<input type="text" data-ve="prayText" maxlength="300" value="' + esc(e.prayText || '') + '">', '', T('No health details.')) +
+          '<button type="button" class="btn" data-act="visits:tell" data-id="' + esc(e.id) + '"' + (e.prayText ? '' : ' disabled') + '>' + P.ico('heart', 18) + T('Tell the prayer team') + '</button>' : '') + '</div>' : ''));
+  }
+  function holdPart(e) {
+    if (!S.careWho().pastor) return '';
+    return section(T('Keep for safeguarding'), '<label class="check"><input type="checkbox" data-act="visits:hold" data-id="' + esc(e.id) + '"' + (e.hold ? ' checked' : '') + '><span><b>' + T('Keep everything about this person') + '</b><small>' + T('Nothing about them is deleted until a pastor lets it go.') + '</small></span></label>');
+  }
+  function entryBody(pid) {
+    var e = P.entry(pid); if (!e) return '<p class="muted">' + T('This person is no longer on the care list.') + '</p>';
+    if (e.open === false) return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>';
+    return '<div class="v-entry">' + levelPart(e) + wherePart(e) + visitorsPart(e) + groupPart(e) + switchesPart(e) + datesPart(e) + needsPart(e) + consentPart(e) + holdPart(e) +
+      '<div class="v-entry-foot"><button type="button" class="btn" data-act="visits:record" data-id="' + esc(pid) + '">' + P.ico('plus', 18) + T('Record a visit') + '</button><span class="grow"></span><button type="button" class="btn quiet" data-act="visits:closeask" data-id="' + esc(pid) + '">' + T('Close their care') + '</button></div></div>';
+  }
+  function openEntry(pid) {
+    var e = P.entry(pid);
+    H.modal(H.dialogHead(P.nameOf(pid, e), e ? P.levelName(e.level) : '') + '<div class="dlg-body" id="v-entry" data-pid="' + esc(pid) + '">' + entryBody(pid) + '</div>', P.nameOf(pid, e), true);
+  }
+  function redrawEntry(pid) { var el = document.getElementById('v-entry'); if (!el || el.dataset.pid !== pid) return; var sc = el.parentNode.scrollTop; el.innerHTML = entryBody(pid); el.parentNode.scrollTop = sc; }
+  /** Save a change to the entry, wait for the phone's copy, then redraw it (and the page behind). */
+  function commit(pid, changes, what, said) {
+    return P.change(pid, changes, what, said).then(function () {
+      return P.whenHeld(function () { var x = P.entry(pid); return !!x && Object.keys(changes).every(function (k) { return JSON.stringify(x[k]) === JSON.stringify(changes[k]) || k === 'visitors' || k === 'done'; }); }, 3000);
+    }).then(function () { redrawEntry(pid); H.render(); }, function () { redrawEntry(pid); });
+  }
+
+  /* ---------- closing ---------- */
+  function closeAsk(pid) {
+    var cur = V.closeWhy || '';
+    H.modal(H.dialogHead(T('Close their care'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + T('Why is their care ending?') + '</p>' + P.chips('why', Visits.CLOSED_WHY.map(function (w) { return [w, P.closedWord(w)]; }), cur, 'visits:closewhy') +
+      '<p class="hint">' + T('Closing stops the reminders. Their visitors will no longer see this entry, and the notes are deleted after the time chosen in Settings.') + '</p></div>' +
+      '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button><button type="button" class="btn primary" data-act="visits:closego" data-id="' + esc(pid) + '"' + (cur ? '' : ' disabled') + '>' + T('Close their care') + '</button></div>', T('Close their care'));
+  }
+  function confirmDeclined(pid, kind) {
+    var child = (P.person(pid) || {}).familyRole === 'child';
+    var text = kind === 'member' ? (child ? T('This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this (or their parent or guardian).') : T('This person is a current member. Closing their care as declined deletes their records after 30 days. Please check that they really want this.'))
+      : (child ? T('Closing this person’s care as declined deletes their records after 30 days. Please check that this is really what they want (or their parent or guardian).') : T('Closing this person’s care as declined deletes their records after 30 days. Please check that this is really what they want.'));
+    H.modal(H.dialogHead(T('Please check first'), P.nameOf(pid)) + '<div class="dlg-body"><p>' + esc(text) + '</p></div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      '<button type="button" class="btn primary" data-act="visits:declinego" data-id="' + esc(pid) + '">' + T('Confirm') + '</button></div>', T('Please check first'));
+  }
+  function closeGo(pid, why, confirmed) {
+    return S.careClose(pid, why, confirmed ? { confirmed: true } : undefined).then(function () {
+      V.closeWhy = ''; H.closeModal(); H.toast(T('Their care is closed.'));
+      return P.whenHeld(function () { var x = P.entry(pid); return !x || x.open === false; }, 3000);
+    }).then(function () { H.render(); }, function (e) { if (e && e.code === 'needs-confirm') { confirmDeclined(pid, e.kind); return; } P.fail(e); });
+  }
+
+  /* ---------- the prayer team ---------- */
+  function tell(pid) {
+    var e = P.entry(pid), st = S.settings() || {}, g = (S.list('msgGroups') || []).filter(function (x) { return x.id === st.carePrayGroup; })[0];
+    if (!e || !(e.consent === 'person' || e.consent === 'kin') || e.pray !== 'yes' || !e.prayText) { H.toast(T('The prayer team may only be told once the person or their next of kin has agreed, and what to say is written.'), true); return; }
+    H.modal(H.dialogHead(T('Tell the prayer team'), g ? g.name : '') + '<div class="dlg-body"><p>' + T('This is the wording that was agreed:') + '</p><blockquote class="v-quote">' + esc(e.prayText) + '</blockquote>' +
+      (g ? '' : '<p class="note bad">' + T('No prayer group has been chosen in Settings yet, so you can copy the words and pass them on yourself.') + '</p>') + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      '<button type="button" class="btn" data-act="visits:copyprayer" data-id="' + esc(pid) + '">' + T('Copy the words') + '</button>' + (g ? '<button type="button" class="btn primary" data-act="visits:tellgo" data-id="' + esc(pid) + '">' + P.ico('heart', 18) + T('Send to the prayer team') + '</button>' : '') + '</div>', T('Tell the prayer team'));
+  }
+  function tellGo(pid) {
+    var e = P.entry(pid), st = S.settings() || {}, g = (S.list('msgGroups') || []).filter(function (x) { return x.id === st.carePrayGroup; })[0], u = H.user();
+    var d = { ministers: S.ministers(), people: S.list('people'), careGroups: [], lifeGroups: [], msgGroups: S.list('msgGroups'), leaderBodies: [] };
+    var w = { id: u.id, ids: S.myIds(), manager: H.can('*') || H.can('people.edit') || u.appRole === 'pastor', attendee: H.attendee(), can: Msg.attendeeCan(st) };
+    var m = Msg.make({ kind: 'group', groupId: g.id, name: g.name }, T('Please pray'), e.prayText, S.get('people', u.id) || u, d, null);
+    if (m.error) { H.toast(T('The prayer team could not be told from here. Please ask a pastor to pass it on.'), true); return; }
+    S.put('messages', m, 'Sent a message to ' + g.name + ' (' + m.to.length + ' people)'); H.closeModal(); H.toast(T('The prayer team has been told.'));
+  }
+
+  /* ---------- referrals ---------- */
+  function refsOf() { return (S.list('careRefs') || []).filter(function (r) { return r.state === 'new' || r.state === 'contacted'; }).sort(function (a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.at && a.at.seconds || a.at || '') < String(b.at && b.at.seconds || b.at || '') ? 1 : -1; }); }
+  function refCard(r) {
+    var by = P.nameOf(r.from), when = Visits.tsMs(r.at) ? new Date(Visits.tsMs(r.at)).toISOString().slice(0, 10) : '';
+    return '<article class="v-ref' + (r.urgent ? ' urgent' : '') + '"><header><b>' + esc(r.name || T('Someone')) + '</b>' + (r.urgent ? '<span class="tag bad">' + P.ico('alert', 13) + T('Urgent') + '</span>' : '') + (r.state === 'contacted' ? '<span class="tag ok">' + T('Contact made') + '</span>' : '') + '</header>' +
+      '<p class="v-ref-line">' + (r.where ? esc(T('Where: {w}', { w: r.where })) + ' · ' : '') + (r.since ? esc(T('since {d}', { d: H.fmt(r.since, true) })) + ' · ' : '') + esc(r.knows ? T('They know we were told') : T('They do not know we were told')) + ' · ' + esc(r.wantsVisit ? T('Would like a visit') : T('Has not asked for a visit')) + (r.pray ? ' · ' + esc(T('The prayer team may be told')) : '') + '</p>' +
+      '<p class="hint">' + esc(T('Told to us by {name}', { name: by })) + (when ? ' · ' + esc(P.ago(when)) : '') + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + '</p>' +
+      '<div class="btns">' + (r.state === 'new' ? '<button type="button" class="btn" data-act="visits:refcontact" data-id="' + esc(r.id) + '" title="' + esc(T('This tells the person who sent it.')) + '">' + P.ico('ok', 16) + T('Contact made') + '</button>' : '') +
+      '<button type="button" class="btn primary" data-act="visits:refadd" data-id="' + esc(r.id) + '">' + P.ico('plus', 16) + T('Add to the care list') + '</button><button type="button" class="btn quiet" data-act="visits:refclose" data-id="' + esc(r.id) + '">' + T('Close') + '</button></div></article>';
+  }
+  function refsPage() {
+    var l = refsOf();
+    return l.length ? '<div class="v-refs">' + l.map(refCard).join('') + '</div>' : P.empty(T('Nobody has told us about someone unwell'), T('When a member sends “Someone is unwell”, it appears here.'), '');
+  }
+  function refAddDialog(id) {
+    var r = S.get('careRefs', id); if (!r) return;
+    if (r.pid) { return refAddGo(id, r.pid); }
+    var guess = P.people().filter(function (p) { return H.matches(H.name(p), r.name || ''); });
+    H.modal(H.dialogHead(T('Who is this?'), r.name) + '<div class="dlg-body"><p>' + T('Find them in the church’s list so they can be put on the care list.') + '</p>' + CareUI.finder('vref', guess.length && guess.length < 12 ? guess : P.people(), 'visits:refpick', { rid: id }, null, T('Type part of their name'), { keep: false }) + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Who is this?'));
+  }
+  function refAddGo(id, pid) {
+    var r = S.get('careRefs', id), p = P.person(pid); if (!r) return;
+    var data = { level: 3, why: 'ill', where: /hospital/i.test(r.where || '') ? 'hospital' : 'home', card: P.cardOf(p || { firstName: P.nameOf(pid) }), ref: { by: r.from, on: P.day(), id: id } };
+    if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20);
+    S.careSave(pid, data, 'added from a referral').then(function () { return S.referHandle(id, 'added', pid); }).then(function () { H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(pid) })); return P.whenHeld(function () { return !!P.entry(pid); }, 4000); })
+      .then(function () { H.render(); openEntry(pid); }, P.fail);
+  }
+
+  /* ---------- the actions ---------- */
+  var lvl = function (v) { return v === 'b' ? { level: 0, why: 'bereaved' } : v === 'o' ? { level: 0, why: 'other' } : { level: Number(v), why: v === '4' ? 'housebound' : 'ill' }; };
+  var actions = {
+    add: function () { V.add = null; addDialog(); },
+    addpick: function (el) { V.add = { pid: el.dataset.id, level: 3 }; addDialog(); },
+    addother: function () { V.add = null; addDialog(); },
+    addset: function (el) { V.add.level = el.dataset.v === 'b' || el.dataset.v === 'o' ? el.dataset.v : Number(el.dataset.v); addDialog(); },
+    addgo: addGo,
+    entry: function (el) { openEntry(el.dataset.id); },
+    level: function (el) { var pid = el.closest('#v-entry').dataset.pid; commit(pid, lvl(el.dataset.v), 'care level changed'); },
+    where: function (el) { var pid = el.closest('#v-entry').dataset.pid; commit(pid, { where: el.dataset.v, place: '', ward: el.dataset.v === 'home' || el.dataset.v === 'other' ? '' : (P.entry(pid) || {}).ward || '' }, 'place changed'); },
+    unvisitor: function (el) { var pid = el.dataset.id, e = P.entry(pid); if (e) commit(pid, { visitors: (e.visitors || []).filter(function (x) { return x !== el.dataset.who; }) }, 'visitor taken off'); },
+    switch: function (el) { var pid = el.closest('#v-entry').dataset.pid, k = el.dataset.k, c = {}; c[k] = el.checked; commit(pid, c, k === 'comm' ? 'communion round' : 'second adult'); },
+    consent: function (el) {
+      var pid = el.closest('#v-entry').dataset.pid, v = el.dataset.v, c = { consent: v }; if (v === 'person' || v === 'kin' || v === 'no') { c.consentOn = P.day(); c.consentBy = P.me().id; }
+      commit(pid, c, 'consent ' + v);
+    },
+    pray: function (el) { var pid = el.closest('#v-entry').dataset.pid; commit(pid, { pray: el.dataset.v }, 'prayer team ' + el.dataset.v); },
+    followdone: function (el) {
+      var e = P.entry(el.dataset.id); if (!e) return; var done = (e.done || []).filter(function (c) { return c !== el.dataset.code; }); if (el.checked) done.push(el.dataset.code);
+      commit(e.id, { done: done }, 'follow-up ' + (el.checked ? 'done' : 'undone'));
+    },
+    meals: function (el) {
+      var e = P.entry(el.dataset.id); if (!e || !e.out) return; V.meals = V.meals || {}; V.meals[e.id] = 1;
+      Promise.all([0, 1, 2].map(function (i) { return S.needSave({ pid: e.id, kind: 'meal', who: '', by: Visits.add(e.out, i), text: '' }); })).then(function () { H.toast(T('Three meals asked for.')); redrawEntry(e.id); }, P.fail);
+    },
+    entryneedadd: function (el) {
+      var pid = el.dataset.id, kind = document.getElementById('vn-kind').value, by = document.getElementById('vn-by').value, text = document.getElementById('vn-text').value.trim();
+      S.needSave({ pid: pid, kind: kind, who: '', by: by, text: text }).then(function () { P.say(T('Added.')); return P.whenHeld(function () { return needsOf(pid).length > 0; }, 2500); }).then(function () { redrawEntry(pid); H.render(); }, P.fail);
+    },
+    needdone: function (el) { var n = S.get('careNeeds', el.dataset.id); if (!n) return; S.needDone(n.id).then(function () { return P.whenHeld(function () { var x = S.get('careNeeds', n.id); return !x || x.done; }, 2500); }).then(function () { redrawEntry(n.pid); H.render(); }, P.fail); },
+    hold: function (el) { var on = el.checked, id = el.dataset.id; S.careHold(id, on).then(function () { P.say(on ? T('Kept for safeguarding.') : T('Let go.'), function () { return S.careHold(id, !on); }); return P.whenHeld(function () { return !!P.entry(id).hold === on; }, 2500); }).then(function () { redrawEntry(id); H.render(); }, P.fail); },
+    tell: function (el) { tell(el.dataset.id); },
+    copyprayer: function (el) { var e = P.entry(el.dataset.id); if (e && navigator.clipboard) navigator.clipboard.writeText(e.prayText || '').then(function () { H.toast(T('Copied.')); }); },
+    tellgo: function (el) { tellGo(el.dataset.id); },
+    closeask: function (el) { V.closeWhy = ''; closeAsk(el.dataset.id); },
+    closewhy: function (el) { V.closeWhy = el.dataset.v; var id = (document.querySelector('[data-act="visits:closego"]') || {}).dataset; closeAsk(id && id.id); },
+    closego: function (el) { if (!V.closeWhy) return; closeGo(el.dataset.id, V.closeWhy, false); },
+    declinego: function (el) { closeGo(el.dataset.id, 'declined', true); },
+    refcontact: function (el) { S.referHandle(el.dataset.id, 'contacted').then(function () { P.say(T('Saved. They have been told.')); }, P.fail); },
+    refadd: function (el) { refAddDialog(el.dataset.id); },
+    refclose: function (el) { S.referHandle(el.dataset.id, 'closed').then(function () { P.say(T('Closed.')); }, P.fail); }
+  };
+  // The finders' picks: the button's data-id is the person; data-pid / data-rid say what it is for
+  actions.visitor = function (el) {
+    var pid = el.dataset.pid, who = el.dataset.id, e = P.entry(pid); if (!e) return;
+    if ((e.visitors || []).indexOf(who) >= 0 || (e.visitors || []).length >= 4) return;
+    var next = (e.visitors || []).concat([who]), after = P.openEntries().map(function (x) { return x.id === pid ? Object.assign({}, x, { visitors: next }) : x; });
+    var l = load(who, after); V.warn = V.warn || {}; V.warn[pid] = l.warn.length ? [{ id: who, warn: l.warn, count: l.count }] : [];
+    commit(pid, { visitors: next }, 'visitor named');
+  };
+  actions.refpick = function (el) { refAddGo(el.dataset.rid, el.dataset.id); };
+  // A box in an entry saves itself when it changes (no Save button; the Undo bar follows)
+  if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
+    var t = ev.target, box = t && t.closest && t.closest('#v-entry'); if (!box) return;
+    var pid = box.dataset.pid, k = t.getAttribute('data-ve');
+    if (t.hasAttribute('data-ve-need')) {
+      var n = S.get('careNeeds', t.getAttribute('data-ve-need')); if (!n || !t.value) return;
+      S.needSave({ id: n.id, pid: n.pid, kind: n.kind, who: t.value, by: n.by, text: n.text, done: n.done }).then(function () { P.say(T('{name} has been asked to help.', { name: P.nameOf(t.value) })); return P.whenHeld(function () { return (S.get('careNeeds', n.id) || {}).who === t.value; }, 2500); }).then(function () { redrawEntry(pid); }, P.fail);
+      return;
+    }
+    if (!k) return; var c = {}, v = t.value;
+    if ((k === 'op' || k === 'out' || k === 'loss') && !v) return;
+    c[k] = v; commit(pid, c, k + ' changed');
+  });
+  window.VisitsList = { listPage: listPage, refsPage: refsPage, openEntry: openEntry, actions: actions, refCount: function () { return (S.list('careRefs') || []).filter(function (r) { return r.state === 'new'; }).length; }, redrawEntry: redrawEntry, load: load };
+})();

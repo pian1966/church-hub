@@ -284,10 +284,10 @@ var Access = (function () {
         'serve.view': { kinds: EVERYONE }
       },
       settings: [] },
-    // Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; the data layer is built, the screens come next). These open the screens
+    // Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; the data layer and the everyday screens are built). These open the screens
     // only: what each person may read is decided by the database rules, and js/visits.js says the same for one record. pos: a designated
     // job (POSITIONS); leads: leads a Care Group; not: never these kinds, whatever else.
-    { id: 'visits', name: TX('Pastoral care'), desc: TX('The care list, visits and their notes, needs, and the communion round'), optIn: true, soon: true,
+    { id: 'visits', name: TX('Pastoral care'), desc: TX('The care list, visits and their notes, needs, and the communion round'), optIn: true,
       perms: {
         'visits.record': { kinds: STAFF_ROLES.slice(), pos: ['careCoord', 'communion'], job: 'carers', leads: true },
         'visits.list': { kinds: ['pastor'], pos: ['careCoord'] },
@@ -408,7 +408,7 @@ var Access = (function () {
     { id: 'me', name: '', apps: ['me'] },
     { id: 'touch', name: TX('Keeping in touch'), apps: ['messages', 'events', 'board', 'market'] },
     { id: 'faith', name: TX('Growing in faith'), apps: ['reading', 'prayer', 'library', 'archive'] },
-    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters'] },
+    { id: 'family', name: TX('Church family and serving'), apps: ['people', 'groups', 'care', 'visits', 'life', 'leaders', 'customgroups', 'staffgroup', 'serve', 'rosters'] },
     { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
     { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
   ];

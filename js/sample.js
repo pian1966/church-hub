@@ -217,6 +217,14 @@ function makeSampleData() {
       { id: 'pe5', tin: 'pt1', type: 'spend', kind: 'paid', taken: 0, amount: 85000, what: 'New projector lamp', category: 'Cleaning and maintenance', date: off(-4), by: 'p02', status: 'waiting', keeperOk: 'p05', secondOk: '', slipAt: off(-4) + ' 12:00', note: 'Over the level: needs a second approver', step: 0, createdAt: off(-4) + ' 12:00' },
       { id: 'pe6', tin: 'pt2', type: 'topup', amount: 50000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: '', step: 1, createdAt: off(-20) + ' 09:00' }
     ],
+    // Pastoral care (js/visits.js; off until switched on in Settings → Apps): two made-up people on the care list, one visit and one need
+    care: [
+      { id: 'p19', open: true, level: 2, why: 'ill', where: 'hospital', place: '', ward: 'Ward 4', visitors: ['p17'], consent: 'person', forList: true, forGroup: '', gid: '', comm: false, two: false, last: off(-3), lastBy: 'p17', due: off(4), card: { name: 'Sam Peters', ini: 'SP' }, log: [] },
+      { id: 'p24', open: true, level: 4, why: 'housebound', where: 'home', place: '', ward: '', visitors: ['p17'], consent: 'kin', forList: true, forGroup: '', gid: '', comm: true, two: false, last: off(-20), lastBy: 'p17', due: off(-2), card: { name: 'Elsa van der Merwe', ini: 'EV' }, log: [] }
+    ],
+    visits: [{ id: 'sv1', pid: 'p19', day: off(-3), kind: 'visit', where: 'hospital', createdBy: 'p17', by: [], privacy: 1, ill: true, gid: '', writerRole: 'other', voided: false }],
+    visitNotes: [{ id: 'sv1', pid: 'p19', text: 'A made-up note: we prayed together.', privacy: 1, createdBy: 'p17', writerRole: 'other', gid: '', about: '' }],
+    careNeeds: [{ id: 'sn1', pid: 'p24', kind: 'meal', text: 'A meal on Thursday', who: 'p17', by: off(3), done: false, createdBy: 'p02', gid: '' }],
     eventSignups: [{ id: 'ev1_p14', eventId: 'ev1', by: 'p14', people: ['p14', 'p15'], names: ['Tim Jacobs', 'Clare Jacobs'], guests: 1, email: '', lang: 'en', mailed: [], createdAt: off(-2) + ' 10:00', updatedAt: off(-2) + ' 10:00' }]
   };
   function communitySample(part) {

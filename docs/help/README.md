@@ -19,6 +19,7 @@ church (not for developers), in plain English, and are meant to be used two ways
 | [rosters.md](rosters.md) | Replying to requests; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
 | [leave.md](leave.md) | Staff leave: requesting, changing, cancelling; for Administrators: approving, settings, reports |
 | [care-groups.md](care-groups.md) | Care groups for members, carers and staff |
+| [pastoral-care.md](pastoral-care.md) | Pastoral care: telling the church about someone unwell, recording a visit, who may read a note, the care list, closing care, mistakes and concerns |
 | [midweek-groups.md](midweek-groups.md) | Midweek groups (Bible studies, life groups) for members, leaders and staff |
 | [leadership.md](leadership.md) | Leadership groups (the Council, elders, leaders): roles, titles and portfolios |
 | [archive.md](archive.md) | Library → Archives: minutes, plans, contracts and other church records, and who can see them |

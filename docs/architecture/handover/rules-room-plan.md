@@ -30,6 +30,7 @@ The text was never what Firebase refused.
 
 | Limit | Today | Allowed | Used | Binds? |
 |---|---|---|---|---|
+| **Compiled size, true** (first reading, 12 Dec 2026) | **247,075 bytes** (form V1; 5.359 for each token) | Firebase 256,000 | 96.5% | **Yes, first.** 8,925 bytes of real room |
 | **Compiled size** (estimate) | 247,749 bytes (46,101 tokens) | test 250,000; Firebase 256,000 | 99.1% of the test, 96.8% of Firebase's | **Yes, first** |
 | Rule steps, path A (an ordinary reply in Messages) | 820 | 1,000 (the tool fails at 900) | 82% | Second, and only for work inside `match /messages` |
 | Rule steps, path B (a Council member's visit, note and Concern) | 743 | 1,000 | 74% | No |
@@ -52,7 +53,12 @@ The estimate is 5.374 bytes for each token, from the one refusal (48,450 tokens,
 - The helpers of 0.149.3 saved **at least 4,374 real bytes** for 2,356 tokens. So writing a repeated check once does make the compiled
   rules smaller; it is not undone by the compiler.
 
-What is not known: the true figure for any version that published. Reasons the estimate can be wrong:
+**The first true reading (12 Dec 2026, after pull request 545; publish run 48983978622):** form V1 is **247,075 bytes** for the
+46,101 tokens live (ruleset `606edf73-0b69-4fda-8214-2bb11859e999`, released 14:13 UTC). The estimate, 247,749, is 674 bytes
+(0.27%) too high: inside 1%, so the 5.374 bytes for each token stays (the true figure is 5.359). Form V2 does not exist for these
+rules (Firebase answered 404, not found), so there is no second form and no sum: **the limit counts V1.**
+
+What was not known when this plan was written: the true figure for any version that published. Reasons the estimate can be wrong:
 
 - 43% of the tokens are brackets, commas, dots and semicolons (19,837 of 46,101). A compiled rule is a tree, which most likely stores
   none of them as such.
@@ -78,6 +84,8 @@ clients", or `..._V2`, "CEL-based executable for use with C++ clients"). The len
   (a missing permission), nothing is lost and step 3 gives the same figure another way.
 - **What it cannot settle alone:** which of the two forms, or their sum, Firebase counts against 256,000. The first reading will
   very likely show it (one of them should sit near 247,700). A refusal in the lab (step 3) proves it.
+- **Settled by the first reading (12 Dec 2026):** V1 is 247,075 bytes, beside the estimate of 247,749. V2 was not found (404), so
+  V1 is the form Firebase counts. A refusal in the lab (step 3) will still prove the edge itself.
 
 **For measuring before a merge: a lab project.** A second, empty Firebase project that holds no church data
 (section 4, option E). A pull request's rules are released there for real. If Firebase accepts them, the true size is read back; if it

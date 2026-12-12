@@ -95,11 +95,13 @@ Members see their own family (and give consent for their children), smart lists 
     text it replaced. The test is the publish run after the merge ("released rules firestore.rules to cloud.firestore"); if refused,
     it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
   - ⬜ **The rules are at Firebase's ceiling** (the Architect's plan: `docs/architecture/handover/rules-room-plan.md`; every later rules
-    change reads its sections 5 and 6 first). Estimated at 247,749 of Firebase's 256,000 compiled bytes (the test stops at 250,000). The steps:
+    change reads its sections 5 and 6 first). **True size, first reading (12 Dec 2026): 247,075** of Firebase's
+    256,000 compiled bytes (form V1; there is no V2), so 8,925 bytes of real room. The estimate says 247,749 (0.27% high; the test stops at 250,000). The steps:
     1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
        changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
        `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board
-       notice). Part B: write repeated checks once (aim 5,000 bytes freed).
+       notice). **Part A is done** (pull request 545). Part B: write repeated checks once (aim 5,000 bytes freed); A to K must come out exactly as on main;
+       L (611) and M (617) are in the open parts and may rise a little (a shared check costs one to three steps a call): neither may pass 660.
     2. **D3**, the Seriously ill list's own small record (Opus, high; the Architect reads it; Sonnet for the screens).
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
@@ -123,6 +125,7 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
+  - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
   - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link
@@ -491,6 +494,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   the Council** sees Finances to begin with (a setting to widen later); financial year a setting – May–April at Christ Church
   Howick. Steps 5.1–5.5
 - ⬜ **Petty cash – what is left** (built and finished up to 0.134.0: `docs/PETTY-CASH-PLAN.md`; history in `docs/CHANGELOG.md`):
+  - ⬜ **A second person on a shared sign-in can't record a spend** (Sonnet, medium; no rule change; the Architect's read of rules-room step 1a): the rules act as the sign-in's main person only (`docs/PETTY-CASH-PLAN.md`, "Shared sign-ins"), but `js/mod-petty.js` sends `by` = the person chosen after signing in, so a tin user who is not the main person is refused. Either record as the main person, or say kindly on the Petty cash page that it works for the sign-in's main person.
   - the **Finance line** (petty cash in budget vs actual) – waits for the Finances part above; `Petty.spentBetween` is ready
   - **keeping records five years and no longer:** nothing yet removes petty cash records (or the names kept with them, `pettyNames`)
     once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years

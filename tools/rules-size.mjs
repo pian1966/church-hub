@@ -12,6 +12,8 @@
  *   node tools/rules-size.mjs --same a b             do a and b have the same tokens (comments, blank lines and spacing ignored)?
  *   node tools/rules-size.mjs --check old [new]      expand both (EXPAND helpers back to their bodies, their definitions out) and
  *                                                    compare: the same tokens means new decides exactly as old
+ *   node tools/rules-size.mjs --parts [file]         tokens and the estimate for each part between its "// ---------- name ----------"
+ *                                                    markers (match /messages on its own line), largest first, and the total
  * The proof for 0.149.3: node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +37,28 @@ export function uncomment(text) {
 }
 export const tokens = text => uncomment(text).match(/[A-Za-z_]\w*|\d+|'[^']*'|"[^"]*"|\S/g) || [];
 export const estimate = text => Math.round(tokens(text).length * BYTES_PER_TOKEN);
+
+/** Each part of the rules, largest first: [{ name, tokens, bytes }]. A part runs from its "// ---------- name ----------" marker to the
+ * next one; "match /messages" is a part of its own up to its closing brace (the rest of its section goes on after it); the lines
+ * before the first marker, and after an "end of ..." marker until the next one, are "outside the parts". */
+export function parts(text) {
+  const count = {}, order = [];
+  const add = (name, line) => { if (!(name in count)) { count[name] = 0; order.push(name); } count[name] += tokens(line).length; };
+  const OUT = 'outside the parts (first and last lines)';
+  let current = OUT, inMessages = false;
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*\/\/ -{10} (.+?) -{10}\s*$/);
+    if (!inMessages && m) {
+      current = /^end of /.test(m[1]) ? OUT : m[1].replace(/ \(.*$/, '').slice(0, 70);
+      continue;
+    }
+    if (!inMessages && /^ {4}match \/messages\/\{id\} \{\s*$/.test(line)) inMessages = true;
+    add(inMessages ? 'Messages (match /messages)' : current, line);
+    if (inMessages && /^ {4}\}\s*$/.test(line)) inMessages = false;
+  }
+  return order.map(name => ({ name, tokens: count[name], bytes: Math.round(count[name] * BYTES_PER_TOKEN) }))
+    .filter(p => p.tokens).sort((a, b) => b.tokens - a.tokens);
+}
 
 /** Every top-level argument of the call whose '(' is at open; returns [args (token lists), index after ')']. */
 function callArgs(t, open) {
@@ -101,6 +125,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(same ? 'expanded, the same tokens (' + x.length + '): every call of ' + EXPAND.join(', ') + ' stands for exactly what was there'
       : 'DIFFERENT at token ' + (i < 0 ? Math.min(x.length, y.length) : i) + ': ' + x.slice(Math.max(0, i - 10), i + 10).join(' ') + '  |  ' + y.slice(Math.max(0, i - 10), i + 10).join(' '));
     process.exit(same ? 0 : 1);
+  } else if (a[0] === '--parts') {
+    const text = readFileSync(a[1] || 'firestore.rules', 'utf8'), list = parts(text), n = tokens(text).length;
+    const w = Math.max(...list.map(p => p.name.length));
+    console.log((a[1] || 'firestore.rules') + ', each part (tokens, estimated compiled bytes, share), largest first:');
+    for (const p of list) console.log('  ' + p.name.padEnd(w) + String(p.tokens).padStart(7) + String(p.bytes.toLocaleString('en')).padStart(9) + (100 * p.tokens / n).toFixed(1).padStart(6) + '%');
+    console.log('  ' + 'All'.padEnd(w) + String(n).padStart(7) + String(Math.round(n * BYTES_PER_TOKEN).toLocaleString('en')).padStart(9) + '   (Firebase allows under 256,000)');
   } else if (a[0] === '--expand') {
     const t = expand(readFileSync(a[1] || 'firestore.rules', 'utf8'));
     if (a[2]) writeFileSync(a[2], t.join(' ') + '\n');

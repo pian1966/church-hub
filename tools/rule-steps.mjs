@@ -9,6 +9,7 @@
  *   npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
  * It fails (exit 1) when a path takes more than 900 steps, or when the pastoral care line makes an ordinary reply in Messages dearer by
  * more than 5 (docs/PASTORAL-VISITS-PLAN.md section 7.2). Made-up people only. Add a path to PATHS for a new closest path.
+ * L (a petty cash spend) and M (a Community board notice) were added by rules-room step 1a (docs/architecture/handover/rules-room-plan.md).
  */
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -107,7 +108,21 @@ const PATHS = [
     seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { email: 'di@example.com' }), 'remindPrefs/q4': { email: true },
       'services/k1': { date: today, time: '23:59', name: 'Evening' }, 'assignments/k1': { serviceId: 'k1', positionId: 'kp', personId: 'q4', status: 'accepted', state: 'published', periodId: ym, teamId: 'kt' },
       'remindTo/q4': { email: 'di@example.com', mobile: '', name: 'Di', lang: 'en', forTurn: 'k1', forAt: at() } }),
-    run: db => db('robot@example.com').doc('remindTo/q4').get() }
+    run: db => db('robot@example.com').doc('remindTo/q4').get() },
+  // L: petty cash keeps "who spent it" to the sign-in's own person (me(); rules review P2), so the spend is recorded by q1, on the
+  // sign-in shared by four (also: q2, q3, q4). Saved as Store.pettySave saves it: the entry and the tin's new total in one write.
+  { id: 'L', what: 'a petty cash spend ("I took cash") on a sign-in shared by four: the entry and the tin\'s total in one write', anchor: '      allow create: if anyone() && pettyCreate(id,',
+    seed: () => Object.assign(base(), { 'pettyTins/lt': { name: 'Office tin', kind: 'shared', users: ['q1', 'q4'], float: 200000, low: 50000, colour: 'sage', active: true,
+      cash: 200000, steps: 1, lastEntry: 'ltop' } }),
+    run: db => batch(db('four@example.com'), [
+      ['set', 'pettyEntries/pcl1', { tin: 'lt', type: 'spend', kind: 'cash', taken: 3000, amount: 3000, what: 'Tea and milk', category: 'Refreshments', date: today, by: 'q1',
+        status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 2, createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }],
+      ['update', 'pettyTins/lt', { cash: 197000, steps: 2, lastEntry: 'pcl1', updatedAt: today + ' 10:00' }]]) },
+  { id: 'M', what: 'a Community board notice posted by the fourth person on one sign-in', anchor: "      allow create: if newItem('board',",
+    seed: () => base(),
+    run: db => db('four@example.com').doc('board/m1').set({ kind: 'need', title: 'Looking for a plumber', body: 'A dripping tap, made-up notice', phone: '',
+      personId: 'q4', name: 'Di', status: 'waiting', endsAt: Date.now() + 30 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [],
+      createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

@@ -1,0 +1,48 @@
+# Reads back the TRUE compiled size of the database rules that are live in the church's Firebase project, on demand
+# (Actions → Rules size → Run workflow). docs/architecture/handover/rules-room-plan.md section 2; tools/rules-true-size.mjs.
+#
+# It only reads: two GET requests with a read-only token (scope firebase.readonly). It publishes nothing and changes nothing.
+# The log is public: it shows only the two sizes, the ruleset's id and the release time (or Firebase's refusal, masked).
+# It uses the same secret as "Publish database rules" (FIREBASE_RULES_KEY, docs/RULES-AUTOPUBLISH.md); the key is written to the
+# runner's temporary folder and removed on every way out.
+name: Rules size
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+
+      - name: Install what the reading needs (google-auth-library comes with firebase-tools)
+        run: npm i --no-save firebase-tools@15
+
+      - name: Read the true compiled size
+        env:
+          FIREBASE_RULES_KEY: ${{ secrets.FIREBASE_RULES_KEY }}
+        run: |
+          if [ -z "$FIREBASE_RULES_KEY" ]; then
+            echo "::notice title=Rules size not read::There is no FIREBASE_RULES_KEY secret (docs/RULES-AUTOPUBLISH.md), so there is nothing to read with."
+            exit 0
+          fi
+          PROJECT=$(node -e "global.window={};require('./js/firebase-config.js');process.stdout.write((window.CHURCH_HUB_FIREBASE||{}).projectId||'')")
+          if [ -z "$PROJECT" ]; then echo "::warning title=No Firebase project::js/firebase-config.js has no projectId."; exit 0; fi
+          KEY="$RUNNER_TEMP/rules-key.json"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$FIREBASE_RULES_KEY" > "$KEY"
+          OUT=$(GOOGLE_APPLICATION_CREDENTIALS="$KEY" timeout 120 node tools/rules-true-size.mjs "$PROJECT" 2>/dev/null) || true
+          OUT=$(printf '%s' "$OUT" | head -n 1 | sed -e 's/%/%25/g')
+          echo "Estimate of the checked-out file: $(node tools/rules-size.mjs)"
+          case "$OUT" in
+            "true compiled size:"*) echo "::notice title=Compiled size::$OUT" ;;
+            *) echo "::warning title=Compiled size not read::${OUT:-the reading gave no answer}" ;;
+          esac

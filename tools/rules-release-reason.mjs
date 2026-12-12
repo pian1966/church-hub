@@ -8,6 +8,7 @@
  * Run: node tools/rules-release-reason.mjs <debug-log-file>       (tests/rules-release-reason.test.js)
  */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const MAX = 600;
 const RULES = /https:\/\/firebaserules\.googleapis\.com\/\S*(\/releases|\/rulesets|:test)\S*/;
@@ -50,7 +51,8 @@ export function firstRefusal(list) {
   return { status: s.status, method: s.method, url: s.url, message: mask(message).slice(0, MAX) };
 }
 
-if (process.argv[2]) {
+// Only when run as a command (tools/rules-true-size.mjs imports mask from here)
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2]) {
   const list = reasons(readFileSync(process.argv[2], 'utf8'));
   console.log('Firebase rules service, every answer (status and body, each cut to ' + MAX + ' characters):');
   list.forEach(x => console.log('  ' + x.text));

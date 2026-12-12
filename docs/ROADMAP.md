@@ -95,15 +95,15 @@ Members see their own family (and give consent for their children), smart lists 
     text it replaced. The test is the publish run after the merge ("released rules firestore.rules to cloud.firestore"); if refused,
     it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
   - ⬜ **The rules are at Firebase's ceiling** (the Architect's plan: `docs/architecture/handover/rules-room-plan.md`; every later rules
-    change reads its sections 5 and 6 first). **True size, first reading (12 Dec 2026): 247,075** of Firebase's
-    256,000 compiled bytes (form V1; there is no V2), so 8,925 bytes of real room. The estimate says 247,749 (0.27% high; the test stops at 250,000). The steps:
+    change reads its sections 5 and 6 first). **True size, second reading (12 Dec 2026, after step 1 part B): 242,282** of Firebase's
+    256,000 compiled bytes (form V1; there is no V2), so 13,718 bytes of real room (the first reading was 247,075). The estimate says 242,789 (0.21% high; the test stops at 250,000, so 7,211 of room under the test). The steps:
     1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
        changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
        `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board
-       notice). **Part A is done** (pull request 545). **Part B is built** (`rules-room-1b`, 0.152.1; waiting for the Architect's read):
-       46,101 tokens to 45,178 (about 4,950 bytes by the estimate), 86 functions on the database level (was 92); proof
-       `node tools/rules-size.mjs --check <(git show 4d30a43:firestore.rules) firestore.rules`. After the merge the publish run prints the
-       new true size; the Architect writes down the bytes saved for each token removed and whether D3 may start.
+       notice). **Part A is done** (pull request 545). **Part B is done** (`rules-room-1b`, 0.152.1, pull request 547; the Architect's read: project document
+       `claude/rules-room-1b-read-fable.md`): 46,101 tokens to 45,178, 86 functions on the database level (was 92). The publish run
+       released it (ruleset `f561264f-db79-4705-a8ed-db1088624404`): **4,793 true bytes saved for 923 tokens, 5.19 for each token
+       removed** (the whole file is 5.363 a token). **Step 1 is finished, and D3 may start** (allowed 1,300 bytes).
     2. **D3**, the Seriously ill list's own small record (Opus, high; the Architect reads it; Sonnet for the screens).
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document

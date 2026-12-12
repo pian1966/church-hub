@@ -491,6 +491,11 @@ Administrators are prompted every year to check the list.
 - **D5.** This module may grow to 24,700 bytes of rules; the whole file stays under 243,000 (section 7.1).
 - **D6.** The audit log names no person and no note; no separate care log (section 4).
 
+### Decided by the owner, 12 Dec 2026 (step 5c)
+- Care records stay out of Version history; the screens keep their own Undo bar (handover item 1).
+- Work, Video call and Not known stay saved as `other`; the rules are not changed for them (handover item 2).
+- A closed care can be reopened (`Store.careSave` with `open: true`, `Visits.reopen`): a new time on the list, its history kept.
+
 ## 15. Out of scope for now
 Counselling case notes (a separate, more protected system); prayer requests (already in the prayer features); care reminders by SMS; push
 notifications; a link between the fuel fund and Petty cash; anything with real names or addresses in the repository.

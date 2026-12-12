@@ -104,13 +104,16 @@ Members see their own family (and give consent for their children), smart lists 
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
     with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
     each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
+  - ⬜ **The monthly return counts only the visits a visitor recorded themselves** (0.150.1, `Store.careMyCounts`): a visit someone else
+    recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
+    church makes by hand: look at it with the Architect if visitors often go in pairs.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
     record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.
     The module is at 24,699 of 24,700 bytes: before D3, raise the allowance or move the long comments out (owner's decision).
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
-  - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 11–15): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
+  - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
   - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link

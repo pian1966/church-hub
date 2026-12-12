@@ -53,3 +53,23 @@
 .u-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .u-who b { font-weight: 600; }
 .u-who small { overflow-wrap: anywhere; line-height: 1.35; }
+
+/* Which version people have: each version is a tappable row; tapping opens the people on it (js/mod-usage.js, versionsCard) */
+.u-vers li { display: block; }
+.u-vrow { display: grid; grid-template-columns: minmax(84px, 36%) 1fr auto; align-items: center; gap: 4px 10px; width: 100%; box-sizing: border-box; padding: 8px 10px; margin: 0 -10px; max-width: calc(100% + 20px); font: inherit; font-size: 14px; color: var(--ink); text-align: left; background: none; border: 1px solid transparent; border-radius: 12px; cursor: pointer; min-height: 44px; }
+.u-vrow:hover, .u-vrow:focus-visible { background: var(--surface-2); border-color: var(--line); }
+.u-vrow.open { background: var(--surface-2); border-color: var(--u-on); }
+.u-vrow.old { color: var(--muted); }                       /* older versions are quieter, but still easy to find and tap */
+.u-vrow.old .u-name { font-weight: 400; } .u-vrow:not(.old):not(.unk) .u-name { font-weight: 600; }
+.u-vrow .tag { margin-left: 6px; vertical-align: 1px; }
+.u-track i.unk { background: var(--u-off); }
+.u-vpanel { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.u-vhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .u-vhead .u-sub { margin: 0; }
+.u-vlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.u-vp { display: flex; align-items: center; gap: 8px; }
+.u-vp > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-decoration: none; }
+.u-vp > a:hover { border-color: var(--u-on); }
+.u-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 44px; cursor: pointer; } .u-pick input { width: 20px; height: 20px; accent-color: var(--u-on); }
+.u-seen { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: 12.5px; }
+.u-vsend { margin: 14px 0 0; }
+@media (max-width: 480px) { .u-vrow { grid-template-columns: minmax(70px, 40%) 1fr auto; } .u-seen small { max-width: 11ch; } }

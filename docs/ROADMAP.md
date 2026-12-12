@@ -113,8 +113,7 @@ Members see their own family (and give consent for their children), smart lists 
     The module is at 24,699 of 24,700 bytes: before D3, raise the allowance or move the long comments out (owner's decision).
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
-  - ⬜ **Step 6 – screens, part 2: the overview and reports** (Sonnet): Pastoral care home, the map (OpenStreetMap), graphs, the monthly
-    summary, the Council and yearly reports, the coordinator's weekly checklist, Church health lines.
+  - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
   - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link

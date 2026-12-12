@@ -116,6 +116,8 @@ var Health = (function () {
     put('addresses', 'weekly', +d.addressMismatches || 0, '#/people/families/spouse-addresses');
     put('location', 'weekly', d.location === 'missing' || d.location === 'review' ? 1 : 0, '#/settings/general'); out[out.length - 1].kind = d.location || '';
     if (d.careConcern) { put('careConcern', 'monthly', 1, '#/settings/visits'); out[out.length - 1].kind = d.careConcern; }
+    // Pastoral care (Visits.healthLines: counts only): overdue visits, visitors over the limit, safeguarding checks, monthly returns, Care Group leaders' lists
+    (d.careLines || []).forEach(function (l) { put(l.id, l.every === 'week' ? 'weekly' : 'monthly', +l.n || 0, '#/visits/overview'); });
     var petty = function (cadence, rows) { if (d.petty) rows.forEach(function (r) { put(r[0], cadence, +d.petty[r[1]] || 0, r[2]); }); };
     petty('weekly', [['pettyWaiting', 'waitingLong', '#/petty/waiting'], ['pettyOwed', 'owedLong', '#/petty/spends'],
       ['pettySlips', 'slipToAdd', '#/petty/spends'], ['pettyMismatch', 'mismatched', '#/petty']]);

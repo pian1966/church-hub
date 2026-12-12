@@ -25,13 +25,18 @@
     var ls = Visits.healthLines({ settings: S.settings() }, H.today()).filter(function (l) { return l.id === 'careConcernEmpty' || l.id === 'careConcernCheck'; });
     return ls.length ? (ls[0].id === 'careConcernEmpty' ? 'empty' : 'check') : '';
   }
+  /** Pastoral care counts from the entries this phone holds (an Administrator who is also a Pastor holds them; others see none). Counts only. */
+  function careLines() {
+    if (!H.isOn('visits') || !H.can('*') || S.preview() || !window.VisitsOverview || !S.list('care').length) return [];
+    return VisitsOverview.healthLines().filter(function (l) { return l.id !== 'careConcernEmpty' && l.id !== 'careConcernCheck'; });
+  }
   function results() {
     var v = S.version ? S.version() : '';
     if (memo.value && memo.v === v) return memo.value;
     var adr = 0; try { adr = window.PeopleParts ? PeopleParts.addressMismatches().length : 0; } catch (e) { adr = 0; }
     var value = Health.run({ today: H.today(), people: S.list('people'), services: S.list('services'), assignments: S.list('assignments'), positions: S.list('positions'), skills: S.list('skills'),
       careGroups: S.list('careGroups'), retentionMonths: (S.settings() || {}).retentionMonths, addressMismatches: adr,
-      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts(), careConcern: concernLine() });
+      location: ChurchPlace.missing(S.settings()) ? 'missing' : ChurchPlace.reviewDue(S.settings(), H.today()) ? 'review' : '', petty: pettyCounts(), careConcern: concernLine(), careLines: careLines() });
     memo = { v: v, value: value }; return value;
   }
   /** Roster reminders (js/remind.js; the reminder robot writes robotStatus/reminders – counts only, nothing until it has run once): failed
@@ -50,6 +55,9 @@
       addresses: function () { return TN('{n} couple with different home addresses', '{n} couples with different home addresses', n); },
       location: function () { return T(c.kind === 'review' ? 'Is your church’s location still hidden for a good reason? Look at it again (Settings → General)' : 'Your church has not given where it is yet (Settings → General)'); },
       careConcern: function () { return T(c.kind === 'empty' ? 'Pastoral care has no concern contacts yet (Settings → Pastoral care)' : 'Is the list of concern contacts in Pastoral care still right? Please confirm it (Settings → Pastoral care)'); },
+      careLate: function () { return VisitsOverview.healthWords({ id: 'careLate', n: n }); }, careLoad: function () { return VisitsOverview.healthWords({ id: 'careLoad', n: n }); },
+      careCheck: function () { return VisitsOverview.healthWords({ id: 'careCheck', n: n }); }, careReturn: function () { return VisitsOverview.healthWords({ id: 'careReturn', n: n }); },
+      careLeads: function () { return VisitsOverview.healthWords({ id: 'careLeads', n: n }); },
       marriage: function () { return TN('{n} person has marriage records that don’t agree', '{n} people have marriage records that don’t agree', n); },
       unreachable: function () { return TN('{n} adult has no email address or mobile number', '{n} adults have no email address or mobile number', n); },
       noLeader: function () { return TN('{n} group has no leader', '{n} groups have no leader', n); },

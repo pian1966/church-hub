@@ -14,7 +14,8 @@
 'use strict';
 var CACHE = 'church-hub-files';
 var SLOW_MS = 7000;   // a weak signal: after this long, use the copy (if there is one) and let the download finish in the background
-var OUTSIDE = [/^https:\/\/www\.gstatic\.com\/firebasejs\//, /^https:\/\/fonts\.googleapis\.com\//, /^https:\/\/fonts\.gstatic\.com\//];
+var OUTSIDE = [/^https:\/\/www\.gstatic\.com\/firebasejs\//, /^https:\/\/fonts\.googleapis\.com\//, /^https:\/\/fonts\.gstatic\.com\//,
+  /^https:\/\/tile\.openstreetmap\.org\//];   // the pastoral care map's tiles (kept for offline, the newest 400)
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
@@ -38,8 +39,14 @@ function ours(url) { return new URL(url).origin === self.location.origin; }
 function wanted(url) { return ours(url) || OUTSIDE.some(function (r) { return r.test(url); }); }
 /** Keep a downloaded file. Our own files are read to the end first and only then swapped in: putting a file that is still
  *  downloading takes the old copy away at once, and if the connection drops halfway the file would be lost for offline use. */
+function trimTiles(c) {
+  return c.keys().then(function (ks) {
+    var t = ks.filter(function (q) { return /^https:\/\/tile\.openstreetmap\.org\//.test(q.url); });
+    return Promise.all(t.slice(0, Math.max(0, t.length - 400)).map(function (q) { return c.delete(q); }));
+  }).catch(function () {});
+}
 function store(c, k, r) {
-  if (r.type === 'opaque') return c.put(k, r).catch(function () {});
+  if (r.type === 'opaque') return c.put(k, r).then(function () { return /^https:\/\/tile\.openstreetmap\.org\//.test(k) ? trimTiles(c) : null; }).catch(function () {});
   if (!r.ok || r.redirected) return Promise.resolve();
   return r.blob().then(function (b) {
     return c.put(k, new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers }));

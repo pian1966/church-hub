@@ -104,7 +104,10 @@ Members see their own family (and give consent for their children), smart lists 
        `claude/rules-room-1b-read-fable.md`): 46,101 tokens to 45,178, 86 functions on the database level (was 92). The publish run
        released it (ruleset `f561264f-db79-4705-a8ed-db1088624404`): **4,793 true bytes saved for 923 tokens, 5.19 for each token
        removed** (the whole file is 5.363 a token). **Step 1 is finished, and D3 may start** (allowed 1,300 bytes).
-    2. **D3**, the Seriously ill list's own small record (Opus, high; the Architect reads it; Sonnet for the screens).
+    2. **D3**, the Seriously ill list's own small record. **Designed 12 Dec 2026** (step 2a, `rules-room-2-design`):
+       `docs/architecture/handover/d3-ill-list-design.md`. Next: 2b Opus, high, rules and data (project document
+       `claude/rules-room-2-d3-opus-prompt.md`); 2c the Architect reads and merges it; 2d Sonnet, medium, the list's screen
+       (`claude/rules-room-2-d3-screens-sonnet-prompt.md`, only after 2c). Expected cost: +156 tokens, about +838 compiled bytes of the 1,300 allowed.
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
        `claude/rules-lab-setup-guide.md`).
@@ -121,9 +124,16 @@ Members see their own family (and give consent for their children), smart lists 
     recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
     church makes by hand: look at it with the Architect if visitors often go in pairs.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
-    Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
-    record (name, where they are, since when) that they read instead, and close the entry to them. Its allowance is 1,300 compiled
-    bytes (`rules-room-plan.md` sections 5 to 7); no decision about bytes of text is needed. Step 2 of the plan, after step 1.
+    Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list, and every visit
+    to them. **Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md`.** A small record `careIll/{person}` (name, where
+    they are, since when, the date of the last visit), written only in the same save as the entry and checked against it; the entry and
+    the visits are closed to them. Its allowance is 1,300 compiled bytes (`rules-room-plan.md` sections 5 to 7); the design needs about
+    838. Step 2 of the plan: Opus builds (2b), the Architect reads (2c), Sonnet does the screen (2d). The owner's three answers are in
+    the design's section 11.
+  - ⬜ **Someone who has died or left stays on the care list until their care is closed** (found by the D3 design, 12 Dec 2026; a later
+    small step if the owner agrees: design section 11, question 3): nothing closes an entry by itself, and an Administrator who records
+    a death cannot see the care list. The pastors' and the coordinator's Home could say how many people on the care list are marked as
+    having died or left, and offer to close their care.
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.

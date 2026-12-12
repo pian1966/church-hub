@@ -87,6 +87,8 @@
 
   /** Delete someone's personal information, keeping only anonymous numbers (e.g. how many served). */
   window.PrivacyErase = function (p) { erase(p); };   // also used by People → Bin
+  /** For an Administrator, when Pastoral care is on: what a deletion leaves alone. Said every time, whether or not the person was on the care list, so that its absence tells nothing (js/visits.js). */
+  window.PrivacyCareNote = function () { return H.can('privacy.manage') && ((S.settings() || {}).modules || {}).visits === true ? ' ' + T('Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it.') : ''; };
   // forget: the person asked for their information to be deleted (this page's own button) – their library reviews go too. From the
   // Bin (someone who served or took leave) they stay, without the name.
   function erase(p, forget) {
@@ -161,7 +163,7 @@
       export: function (el) { PeopleHelpers.exportPerson(S.get('people', el.dataset.id)); },
       erase: function (el) {
         if (!H.confirmBtn(el, T('Click again: delete permanently'))) return;
-        var p = S.get('people', el.dataset.id); erase(p, true); H.render(); H.toast(T('Their personal information has been deleted'));
+        var p = S.get('people', el.dataset.id); erase(p, true); H.render(); H.toast(T('Their personal information has been deleted') + window.PrivacyCareNote());
       },
       newbreach: function () {
         H.modal(H.dialogHead(T('Record an incident'), T('What happened to whose information.')) + '<div class="dlg-body"><label class="field req">' + T('Date') + '<input type="date" id="br-d" value="' + H.today() + '"></label><label class="field req">' + T('What happened') + '<textarea id="br-w" rows="3" placeholder="' + esc(T('e.g. A printed roster with phone numbers was left at the coffee shop')) + '"></textarea></label>' +

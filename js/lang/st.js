@@ -5916,6 +5916,7 @@ I18n.add('st', {
     "This phone cannot tell where it is.": "Mohala ona o ke ke wa bolela hore o hokae.",
     "Could not find where you are. You can leave this out.": "Ha ke a fumana hore o hokae. O ka e tlohela.",
     "Kept for safeguarding": "E boloketswe tshireletso",
+    "Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it.": "Eng kapa eng e bolokiloeng ke moruti bakeng sa tshireletso ho “Tlhokomelo ya boruti” e lula ho fihlela moruti a e lokolla.",
     "No visitor named yet": "Ha ho moeti ya bitsitsweng",
     "{n} thing they need": "{n} ntho eo ba e hlokang",
     "{n} things they need": "{n} dintho tseo ba di hlokang",

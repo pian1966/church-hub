@@ -15,7 +15,6 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
 4. **Not built in 5a** (handover items 3, 4, 7, 8, 9, 11, and the Team tab and Add from the paper list of 5b): My people, My group,
    the communion round, Copy for WhatsApp, the Seriously ill list, Settings → Pastoral care. Someone whose only job is
    `visits.ill` (the secretary) therefore does not yet see the Pastoral care page: its `show()` needs `record`, `list` or `concerns`.
-5. **Deletion requests.** The sentence "records kept for safeguarding" for an Administrator who deletes a person was not added in 5a:
-   it needs a look at `Store.purge` and the Privacy screens (`js/mod-privacy.js`), which this part did not touch.
+5. **Deletion requests.** Done in 0.149.4: an Administrator is told, every time and whether or not the person was on the care list, what a pastor's safeguarding keeps (`PrivacyCareNote`, Privacy and the Bin).
 6. **Messages.** `pc_` reminders are shown with their words from `Visits.sentence` (`VisitsUI.note`), derived from the person's entry
    on the reader's phone; a person who cannot see the entry any more gets "This is no longer needed."

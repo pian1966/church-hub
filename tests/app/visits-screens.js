@@ -114,4 +114,10 @@ module.exports = async function (ctx) {
   check(d['care/p19'].open === false, '… and confirming closes it');
   check(!s.errs.length, 'no errors on any screen' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
+  s = await session('linda.pillay@example.com', seed); await s.go('privacy/retention');
+  await s.page.evaluate(() => { const p = Store.get('people', 'p10'); p.active = false; Store.put('people', p); }); await s.go('privacy/retention');
+  await s.page.click('[data-act="privacy:erase"][data-id="p10"]'); await s.page.click('[data-act="privacy:erase"][data-id="p10"]'); await s.page.waitForTimeout(150);
+  t = await s.page.textContent('#toast');
+  check(/stays until a pastor releases it/.test(t), 'a deletion request tells an Administrator what is kept for safeguarding, for someone never on the care list too');
+  await s.close();
 };

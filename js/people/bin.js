@@ -95,7 +95,7 @@
     },
     binforever: function (el) {
       var p = S.get('people', el.dataset.id); if (!p || !H.confirmBtn(el, T('Click again: delete forever'))) return;
-      deleteForever(p, 'by hand'); H.render(); H.toast(T('Deleted forever'));
+      deleteForever(p, 'by hand'); H.render(); H.toast(T('Deleted forever') + (window.PrivacyCareNote ? window.PrivacyCareNote() : ''));
     }
   });
 

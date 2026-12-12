@@ -100,8 +100,8 @@ Members see their own family (and give consent for their children), smart lists 
     1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
        changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
        `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board
-       notice). **Part A is done** (pull request 545). Part B: write repeated checks once (aim 5,000 bytes freed); paths L (611) and M (617)
-       must come out the same or lower, as A to K.
+       notice). **Part A is done** (pull request 545). Part B: write repeated checks once (aim 5,000 bytes freed); A to K must come out exactly as on main;
+       L (611) and M (617) are in the open parts and may rise a little (a shared check costs one to three steps a call): neither may pass 660.
     2. **D3**, the Seriously ill list's own small record (Opus, high; the Architect reads it; Sonnet for the screens).
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document

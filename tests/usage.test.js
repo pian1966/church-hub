@@ -123,4 +123,21 @@ console.log('The record each app keeps');
   ok(Usage.merge({ firstSeen: '2027-01-01' }, {}, c).firstSeen === today, 'a first day in the future is put right');
 }
 
+console.log('Who is on which version');
+{
+  const people = [P('a'), P('b'), P('c'), P('d'), P('e', { appFirstSeen: '2026-11-02' }), P('f'), P('kid', { familyRole: 'child' }), P('left', { active: false })];
+  const records = [R('a', { version: '0.151.0', lastSeen: '2026-12-10T08:00:00Z' }), R('b', { version: '0.149.2', lastSeen: '2026-12-01T08:00:00Z' }), R('c', { version: '0.9.0', lastSeen: '2026-11-20T08:00:00Z' }),
+    R('d', { version: '0.149.2', lastSeen: '2026-11-15T08:00:00Z' }), R('kid', { version: '0.9.0' }), R('left', { version: '0.9.0' })];
+  const w = Usage.whoOnVersions(people, records, '0.151.0');
+  ok(w.groups.map(g => g.version).join() === '0.151.0,0.149.2,0.9.0', 'versions listed newest first (0.9.0 is older than 0.149.2)');
+  ok(w.groups[0].latest === true && w.groups[1].latest === false && w.groups[2].latest === false, 'the newest version is marked Latest, the others are not');
+  ok(w.groups[1].people.map(x => x.id).sort().join() === 'b,d', 'a person on an old version shows under it');
+  ok(!JSON.stringify(w).includes('kid') && !JSON.stringify(w).includes('left'), 'children and people who left are not listed');
+  ok(w.notLatest.map(x => x.id).join() === 'c,d,b', 'not on the latest: oldest version first, then the longest unseen first');
+  ok(w.unknown.join() === 'e' && !w.notLatest.some(x => x.id === 'e'), 'on the app but no version recorded: "not known yet", and not counted as old');
+  ok(w.unknown.indexOf('f') < 0, 'someone never on the app is not listed at all');
+  ok(Usage.whoOnVersions([], [], '0.151.0').groups.length === 0 && Usage.whoOnVersions(people, [], '0.151.0').unknown.join() === 'e', 'no records: nobody is old; only the person who signed in is "not known yet"');
+  ok(Usage.whoOnVersions(people, [R('a', { version: '0.152.0' })], '0.151.0').groups[0].latest === true, 'a version newer than the website still counts as the latest');
+}
+
 if (fails) { console.log('\n' + fails + ' failed'); process.exit(1); } else console.log('\nAll passed');

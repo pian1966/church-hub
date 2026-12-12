@@ -199,7 +199,7 @@ module.exports = async function (ctx) {
 
   // the pastor reopens the care of someone whose care was closed (the phone holds only open entries, so it is fetched when picked)
   s = await session('thandi.mokoena@example.com', d); await s.go('home');
-  await s.page.evaluate(async () => { await Store.careClose('p20', 'recovered'); await new Promise(x => setTimeout(x, 400)); }); await s.settle();
+  await s.page.evaluate(async () => { for (let i = 0; i < 20; i++) { try { await Store.careClose('p20', 'recovered'); break; } catch (e) { if (!/not found/.test(String(e && e.message)) || i === 19) throw e; await new Promise(x => setTimeout(x, 300)); } } await new Promise(x => setTimeout(x, 400)); }); await s.settle();   // on a slow machine the phone's copy of the care list is not there yet at the first try
   d = await s.docsNow(); check(d['care/p20'] && d['care/p20'].open === false && d['care/p20'].closedWhy === 'recovered', 'a pastor closes someone\'s care' + JSON.stringify(await s.denied()));
   await s.go('people/p/p20'); await s.page.waitForTimeout(700);
   await s.page.click('#v-care-p20 [data-act="visits:addthis"], #v-care-p20 [data-act="visits:reopen"]'); await s.page.waitForTimeout(800);

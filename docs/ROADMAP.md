@@ -495,7 +495,6 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   30 days right? The overspend thresholds; should staff pay show as one total even to the Council?
 - ⬜ Keep `docs/help/` up to date: when a screen or button changes, change its answer in the same pull request – Help now reads these pages
   and answers from them Church to read through the help pages and correct anything that doesn't match how they work.
-- ⬜ **Usage: see who is on which app version** (noted 5 Dec 2026; the Usage page is built): in the usage view, an Administrator clicks an app version to see who is using it, and the people on older versions are listed so they can be followed up. Check first what version information the app records per person, and who may see it.
 
 ## Phase 7 – Church & Trellis for every church ⬜
 **Decided (11 Nov 2026):** every church keeps its own database in its **own Google account**, and Church & Trellis creates it

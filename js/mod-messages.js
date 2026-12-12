@@ -252,9 +252,10 @@
     var ids = draft.only.split(','), ps = ids.map(function (id) { return S.get('people', id); }).filter(function (p) { return p && !p.binnedAt; });
     return ps.length === ids.length ? ps : [];
   }
-  function folksName(ps, full) { var n = ps.map(function (p) { return full && ps.length === 1 ? H.name(p) : p.preferredName || p.firstName || H.name(p); }); return n.length === 2 ? T('{a} and {b}', { a: n[0], b: n[1] }) : n.join(', '); }
+  function folksName(ps, full) { if (ps.length > 3) return TN('{n} person', '{n} people', ps.length); var n = ps.map(function (p) { return full && ps.length === 1 ? H.name(p) : p.preferredName || p.firstName || H.name(p); }); return n.length === 2 ? T('{a} and {b}', { a: n[0], b: n[1] }) : n.join(', '); }
   /** The ready-made words for a birthday or a wedding anniversary, in the language of the person writing. */
   function template(kind, ps) {
+    if (kind === 'update') return { title: T('A new version of Church & Trellis is ready'), body: T('A new version of Church & Trellis is ready. Please close the app and open it again.') };   // from Usage → Show everyone not on the latest version
     var name = folksName(ps), u = me(), sp = u && S.get('people', u.id), from = sp ? (sp.preferredName || sp.firstName || '') : '';
     var hello = kind === 'birthday' ? T('We are so thankful for you, and we are praying that God will bless you richly in the year ahead.') : T('We are thankful for your marriage, and we are praying that God will keep on blessing it.');
     return {
@@ -282,7 +283,7 @@
     var as = audiences();
     if (!as.length) return head(T('Messages from the church to you and the groups you are in.'), 'send') + '<p class="empty">' + T('You can read the messages the church sends you here.') + '</p>';
     // #/messages/send/people/<personId>[/birthday|/anniversary]: a message straight to that one person, with ready-made words for a birthday or an anniversary
-    var pp = /^people\/([^\/]+)(?:\/(birthday|anniversary))?$/.exec(pre || '');
+    var pp = /^people\/([^\/]+)(?:\/(birthday|anniversary|update))?$/.exec(pre || '');
     if (pp && as.some(function (a) { return a.kind === 'people'; })) {
       draft.to = 'people'; draft.chosen = {}; pp[1].split(',').forEach(function (id) { draft.chosen[id] = true; }); draft.some = false; draft.only = pp[1];
       var who1 = folks({ kind: 'people' });

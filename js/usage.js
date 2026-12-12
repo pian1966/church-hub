@@ -112,6 +112,24 @@ var Usage = (function () {
     (records || []).forEach(function (r) { if (r.version) c[r.version] = (c[r.version] || 0) + 1; });
     return Object.keys(c).sort(function (a, b) { return compare(b, a); }).map(function (v) { return { version: v, n: c[v], latest: compare(v, latest) >= 0 }; });
   }
+  /** Who is on which version, for the clickable version list on Usage (Administrators and Pastors only; made from records the page already holds).
+   *  Returns { groups: [{ version, latest, people: [{ id, lastSeen }] }] newest first (only people still at the church),
+   *            unknown: [id] – on the app but no version recorded yet (not counted as old),
+   *            notLatest: [{ id, version, lastSeen }] – everyone on an older version, oldest version first, then the longest unseen first }. */
+  function whoOnVersions(people, records, latest) {
+    var by = index(records), groups = {}, unknown = [], notLatest = [];
+    (people || []).forEach(function (p) {
+      if (!eligible(p)) return;
+      var r = by[p.id];
+      if (!r || !r.version) { if (r || p.appFirstSeen) unknown.push(p.id); return; }
+      var g = groups[r.version] || (groups[r.version] = { version: r.version, latest: compare(r.version, latest) >= 0, people: [] });
+      g.people.push({ id: p.id, lastSeen: r.lastSeen || '' });
+      if (!g.latest) notLatest.push({ id: p.id, version: r.version, lastSeen: r.lastSeen || '' });
+    });
+    var list = Object.keys(groups).sort(function (a, b) { return compare(b, a); }).map(function (v) { return groups[v]; });
+    notLatest.sort(function (a, b) { return compare(a.version, b.version) || (a.lastSeen < b.lastSeen ? -1 : a.lastSeen > b.lastSeen ? 1 : 0); });
+    return { groups: list, unknown: unknown, notLatest: notLatest };
+  }
   var PLATFORMS = ['android', 'app', 'browser'];
   /** [{ id, n }] for the Android app, the web app added to the home screen, and a web browser (in that order, all three always there). */
   function platforms(records) {
@@ -252,6 +270,6 @@ var Usage = (function () {
   }
 
   return { PART_IDS: PART_IDS, partOf: partOf, platformOf: platformOf, merge: merge, LEVELS: LEVELS, WINDOW: WINDOW, level: level, levels: levels, spread: spread, eligible: eligible, adoption: adoption, notOn: notOn, onNow: onNow, active: active, daily: daily, weekdays: weekdays, growth: growth,
-    compare: compare, versions: versions, platforms: platforms, sections: sections, summary: summary, demo: demo, ONLINE_MS: ONLINE_MS, KEEP: KEEP };
+    compare: compare, versions: versions, whoOnVersions: whoOnVersions, platforms: platforms, sections: sections, summary: summary, demo: demo, ONLINE_MS: ONLINE_MS, KEEP: KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = Usage;

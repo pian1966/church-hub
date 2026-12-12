@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.150';
+  var NEWS_FOR = '0.151';
   var NEWS = [
+    { date: '2026-12-12', who: ['admin', 'pastor'], app: 'usage', btn: ['Usage'], text: TX('On Usage, tap a version to see who is on it, or use “Show everyone not on the latest version” to follow up with the people on an older one – and send them a message in one tap.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: the monthly return now counts your visits and calls for you, someone’s care can be reopened from their page, and saved places can be removed in Settings → Pastoral care.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now has a team page, My people with one-tap “I visited”, a monthly return, My group for Care Group leaders, the communion round, a Seriously ill list for the secretary and Settings → Pastoral care.") },
     { date: '2026-12-11', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care is new (switch it on in Settings → Apps): record a visit in about thirty seconds, keep a quiet care list, and see who is unwell – with every note saying who may read it.') },

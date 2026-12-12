@@ -34,7 +34,8 @@
   function data(ask) {
     var v = S.version ? S.version() : '';
     if (memo.out && memo.v === v && Date.now() - memo.at < 60000 && (!S.isLive() || memo.list === live.list)) return memo.out;
-    var rec = records(ask), out = { rec: rec, sum: Usage.summary({ people: S.list('people'), records: rec, today: H.today(), now: Date.now(), latest: ChurchHubVersion.version }) };
+    var rec = records(ask), out = { rec: rec, sum: Usage.summary({ people: S.list('people'), records: rec, today: H.today(), now: Date.now(), latest: ChurchHubVersion.version }),
+      who: Usage.whoOnVersions(S.list('people'), rec, ChurchHubVersion.version) };   // who is on which version – from the records already held, nothing more is read
     memo = { v: v, at: Date.now(), out: out, list: live.list }; return out;
   }
 
@@ -138,12 +139,52 @@
     var dow = (I18n.dow && I18n.dow()) || H.DOW || [], cols = s.weekdays.map(function (n, i) { return { label: String(dow[i] || i).slice(0, 3), title: String(dow[i] || i), n: n, hi: i === 0 }; });
     return card(T('Busiest days'), T('Sessions on each day of the week, the last 4 weeks.'), columns(cols, T('Sessions on each day of the week')));
   }
-  function versionsCard(s) {
-    if (!s.versions.length) return card(T('Which version people have'), '', waiting());
-    var old = s.versions.filter(function (v) { return !v.latest; }).reduce(function (a, v) { return a + v.n; }, 0);
-    return card(T('Which version people have'), T('The newest version is {v}.', { v: ChurchHubVersion.version }),
-      bars(s.versions.slice(0, 8).map(function (v) { return { label: v.version, n: v.n, cls: v.latest ? '' : 'old', note: v.latest ? T('Up to date') : '' }; })) +
-      '<p class="hint">' + esc(old ? TN('{n} person is on an older version. Opening the app, or About → Check for updates, brings it up to date.', '{n} people are on an older version. Opening the app, or About → Check for updates, brings them up to date.', old) : T('Everyone is on the newest version.')) + '</p>');
+  /* ---------- which version people have; tap a version to see who is on it (Administrators and Pastors only) ---------- */
+  var verView = '', verSkip = {};   // what is open: '' (none), a version, '*old' (everyone not on the latest) or '*unknown'; people un-ticked for a message
+  var USERS = 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 7M18 15c3 1 4 3 4 6';
+  /** The sign-in email, or else the cell number, as People holds it (never a "not known" word). */
+  function signInOf(p) {
+    var bad = function (v) { return !v || (window.PeopleParts && PeopleParts.isUnknownWord && PeopleParts.isUnknownWord(v)); };
+    return !bad(p.email) ? p.email : !bad(p.mobile) ? p.mobile : '';
+  }
+  function seen(iso) { return iso ? T('Last seen {d}', { d: H.fmt(String(iso).slice(0, 10), true) }) : T('Not seen yet'); }
+  function versionRow(label, n, max, cls, tag, key, tip) {
+    return '<li><button type="button" class="u-vrow' + (cls ? ' ' + cls : '') + (verView === key ? ' open' : '') + '" data-act="usage:version" data-v="' + esc(key) + '" aria-pressed="' + (verView === key) + '" title="' + esc(tip) + '">' +
+      '<span class="u-name">' + esc(label) + (tag ? ' <span class="tag ' + (cls === 'unk' ? 'grey' : 'ok') + '">' + esc(tag) + '</span>' : '') + '</span>' +
+      '<span class="u-track"><i class="' + (cls === 'old' ? 'old' : cls === 'unk' ? 'unk' : '') + '" style="width:' + Math.max(n ? 2 : 0, Math.round(100 * n / max)) + '%"></i></span><b>' + n + '</b></button></li>';
+  }
+  /** One person in a version list: their name with the sign-in under it, when they were last seen, and (on the combined list) a tick and their version. */
+  function whoRow(x, by, combined) {
+    var p = by[x.id], line = signInOf(p), on = !verSkip[x.id];
+    return '<li class="u-vp">' + (combined ? '<label class="u-pick" title="' + esc(T('Include {name} in the message', { name: H.name(p) })) + '"><input type="checkbox" data-act="usage:pick" data-id="' + esc(x.id) + '"' + (on ? ' checked' : '') + '><span class="sr">' + esc(H.name(p)) + '</span></label>' : '') +
+      '<a href="#/people/p/' + esc(x.id) + '">' + H.avatar(p, 36) + '<span class="u-who"><b>' + esc(H.name(p)) + '</b>' + (line ? '<small class="muted">' + esc(line) + '</small>' : '') + '</span>' +
+      '<span class="u-seen">' + (combined ? '<span class="tag warn">' + esc(x.version) + '</span>' : '') + '<small class="muted">' + esc(x.lastSeen === undefined ? '' : seen(x.lastSeen)) + '</small></span></a></li>';
+  }
+  function whoPanel(who) {
+    var by = peopleById(), items = [], title = '', lead = '', combined = false;
+    if (verView === '*old') { items = who.notLatest; title = T('Not on the latest version'); lead = T('Oldest version first. Tick the people to follow up with, then send them a message.'); combined = true; }
+    else if (verView === '*unknown') { items = who.unknown.map(function (id) { return { id: id }; }); title = T('Version not known yet'); lead = T('They are on the app but have not opened it since versions were recorded. They are not counted as old.'); }
+    else { var g = who.groups.filter(function (x) { return x.version === verView; })[0]; if (!g) return ''; items = g.people.slice().sort(function (a, b) { return a.lastSeen < b.lastSeen ? -1 : 1; }); title = T('On version {v}', { v: verView }); lead = g.latest ? T('Up to date.') : T('Still on an older version. Ask them to close the app and open it again.'); }
+    items = items.filter(function (x) { return by[x.id]; });
+    if (!items.length) return '';
+    var pickedIds = combined ? items.filter(function (x) { return !verSkip[x.id]; }).map(function (x) { return x.id; }) : [], me = H.user && H.user(), mine = me && me.id;
+    var sendTo = pickedIds.filter(function (id) { return id !== mine; });
+    return '<div class="u-vpanel" id="u-vpanel"><div class="u-vhead"><h3 class="u-sub">' + esc(title) + ' · ' + items.length + '</h3><button type="button" class="btn small" data-act="usage:vclose" title="' + esc(T('Close this list')) + '">' + esc(T('Close')) + '</button></div>' +
+      '<p class="hint">' + esc(lead) + '</p><ul class="u-vlist">' + items.map(function (x) { return whoRow(x, by, combined); }).join('') + '</ul>' +
+      (combined ? '<p class="u-vsend">' + (sendTo.length ? '<a class="btn primary" id="u-vsend" href="#/messages/send/people/' + sendTo.map(esc).join(',') + '/update" title="' + esc(T('Open Messages with a ready-made note for the people ticked')) + '">' + esc(TN('Send a message to {n} person', 'Send a message to {n} people', sendTo.length)) + '</a>'
+        : '<span class="hint">' + esc(T('Tick at least one person to send a message.')) + '</span>') + '</p>' : '') + '</div>';
+  }
+  function versionsCard(s, who) {
+    who = who || data().who;
+    if (!who.groups.length && !who.unknown.length) return card(T('Which version people have'), '', waiting());
+    var max = Math.max.apply(null, who.groups.map(function (g) { return g.people.length; }).concat([who.unknown.length, 1])), old = who.notLatest.length;
+    var rows = who.groups.slice(0, 12).map(function (g) { return versionRow(g.version, g.people.length, max, g.latest ? '' : 'old', g.latest ? T('Latest') : '', g.version, T('See who is on {v}', { v: g.version })); }).join('') +
+      (who.unknown.length ? versionRow(T('Version not known yet'), who.unknown.length, max, 'unk', '', '*unknown', T('People on the app with no version recorded yet')) : '');
+    return card(T('Which version people have'), T('The newest version is {v}. Tap a version to see who is on it.', { v: ChurchHubVersion.version }),
+      '<ul class="u-bars u-vers">' + rows + '</ul>' +
+      '<p class="hint">' + esc(old ? TN('{n} person is on an older version. Opening the app, or About → Check for updates, brings it up to date.', '{n} people are on an older version. Opening the app, or About → Check for updates, brings them up to date.', old) : T('Everyone is on the newest version.')) + '</p>' +
+      (old ? '<p><button type="button" class="btn' + (verView === '*old' ? ' primary' : '') + '" data-act="usage:vold" aria-pressed="' + (verView === '*old') + '" title="' + esc(T('One list of everyone on an older version, oldest first')) + '">' + H.icon(USERS, 16) + esc(T('Show everyone not on the latest version')) + '</button></p>' : '') +
+      whoPanel(who));
   }
   function platformCard(s) {
     if (!s.recorded) return '';
@@ -209,7 +250,7 @@
     return '<div class="page-head"><div><h1>' + T('Usage') + '</h1><p class="lead">' + T('How many people use Church & Trellis, who is on right now, and what they use most.') + '</p></div>' +
       '<div class="btns"><button class="btn" data-act="usage:refresh">' + T('Refresh') + '</button></div></div>' +
       (S.isLive() ? '' : '<p class="note info">' + T('This is made-up usage, to show what the page looks like. A real church sees its own numbers.') + '</p>') +
-      '<div class="u-grid">' + adoptionCard(s.adoption) + nowCard(s) + activeCard(s) + levelsCard(s) + growthCard(s) + partsCard(s) + versionsCard(s) + daysCard(s) + platformCard(s) + notOnCard(s) + '</div>' +
+      '<div class="u-grid">' + adoptionCard(s.adoption) + nowCard(s) + activeCard(s) + levelsCard(s) + growthCard(s) + partsCard(s) + versionsCard(s, d.who) + daysCard(s) + platformCard(s) + notOnCard(s) + '</div>' +
       '<p class="hint">' + T('Only counts are kept for each part. Names appear only here, for Administrators and Pastors, to help the church care for people and invite them.') + '</p>';
   }
 
@@ -241,6 +282,11 @@
     },
     // Each person's own app notes which parts they open (js/usage-record.js) – everyone, not only those who may see this page
     signedIn: function (u) { if (window.UsageRecord) UsageRecord.start(u); },
-    actions: { who: function (el) { whoView = el.dataset.v; if (whoView === 'names' && S.audit) S.audit('Looked at the names on Usage', 'people'); H.render(); }, refresh: function () { memo = { v: null, out: null }; if (S.isLive()) fetch(true); else H.render(); } }
+    actions: {
+      version: function (el) { if (!allowed()) return; verView = verView === el.dataset.v ? '' : el.dataset.v; verSkip = {}; H.render(); },
+      vold: function () { if (!allowed()) return; verView = verView === '*old' ? '' : '*old'; verSkip = {}; H.render(); },
+      vclose: function () { verView = ''; verSkip = {}; H.render(); },
+      pick: function (el) { if (el.checked) delete verSkip[el.dataset.id]; else verSkip[el.dataset.id] = true; var d = data(), pn = document.getElementById('u-vpanel'); if (pn && d) { var t = document.createElement('div'); t.innerHTML = whoPanel(d.who); if (t.firstChild) pn.replaceWith(t.firstChild); } },
+      who: function (el) { whoView = el.dataset.v; if (whoView === 'names' && S.audit) S.audit('Looked at the names on Usage', 'people'); H.render(); }, refresh: function () { memo = { v: null, out: null }; if (S.isLive()) fetch(true); else H.render(); } }
   });
 })();

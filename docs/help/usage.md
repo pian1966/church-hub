@@ -13,7 +13,8 @@ Also asked: How many people are on the app. Who is using the app. Who hasn't sig
 - **How often it is used** – today, this week and this month, and how many people opened it each day for two weeks.
 - **Growth** – how many people have started using the app, week by week, for 12 weeks.
 - **Most used parts** – how often each part was opened in the last 30 days and by how many different people.
-- **Which version people have**, **Busiest days** and **How people open it** (the Android app, added to the home screen, or a web browser).
+- **Which version people have** – tap a version to see the people on it, with their sign-in email or cell number under the name and when they were last seen. The newest version is marked **Latest**. **Show everyone not on the latest version** gives one list, oldest version first, where you can tick people and choose **Send a message** to ask them to close and open the app again. People on the app who have not opened it since versions were recorded are listed as **Version not known yet** (they are not counted as old).
+- **Busiest days** and **How people open it** (the Android app, added to the home screen, or a web browser).
 - **How much people use it** – each adult at the church is placed on a five-step scale: **Not on the app yet**, **Just started**,
   **Getting going**, **Regular**, **Keen** and **Power user**, shown as five dots and a word. It comes from how many of the last 28 days
   the person opened the app and how many different parts they use (a part used by only one person doesn't make a Power user). Someone who was
@@ -26,7 +27,7 @@ Every chart has **See the numbers** under it, which shows the same figures as a 
 ## Who can see people's names on the Usage page?
 For: Administrators, Pastors
 
-Names appear only under **On right now**, **How much people use it** and **Church Partners not on the app yet**; the level on a person's page is shown only to Administrators and Pastors, never to the person themself. The counts for each part never say who used what.
+Names appear only under **On right now**, **Which version people have** (when you tap a version), **How much people use it** and **Church Partners not on the app yet**; the level on a person's page is shown only to Administrators and Pastors, never to the person themself. The counts for each part never say who used what.
 Members, Roster coordinators and Children's ministry cannot open Usage.
 
 ## Why does Usage say "Nothing recorded yet"?

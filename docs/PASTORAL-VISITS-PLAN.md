@@ -487,8 +487,8 @@ Administrators are prompted every year to check the list.
 - **D2.** Nobody with the Pastor role changes the concern contacts or their yearly check, even an Administrator. A church whose only
   Administrator is a minister appoints a second Administrator to set this list (section 9).
 - **D3.** The Seriously ill list opens the whole entry to the secretary and every Care Group leader. Merged as it is; a small "Seriously
-  ill" record (name, place, since) is split off before the pilot on 1 March 2027, as its own step (section 4, roadmap).
-  Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md` (not built yet).
+  ill" record (name, care level, place, since, last visit) is split off before the pilot on 1 March 2027, as its own step (section 4, roadmap).
+  Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md` The entry is closed to them; visits stay as today (owner, 12 Dec 2026). Not built yet.
 - **D4.** A note opened on a phone stays in that phone's offline copy until sign-out; nothing is kept on a shared computer. Accepted;
   "notes fetched without a copy on the phone" is on the roadmap.
 - **D5.** This module may grow to 24,700 bytes of rules; the whole file stays under 243,000 (section 7.1).

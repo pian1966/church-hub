@@ -6,10 +6,12 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
 1. **Undo for pastoral care.** Care records are deliberately not in Version history (`History.COVER`), so the shared Undo bar cannot
    cover them. The screens carry a small Undo bar of their own (`#v-undo`, `VisitsParts.say` / `change`): it puts back the old values
    of an entry by calling `Store.careSave` again. Closing someone's care and recording a visit have no Undo (a visit can be marked
-   "This was a mistake" instead). Decision wanted: keep it like this, or give the care data a short Undo in `Store`.
+   "This was a mistake" instead). **Decided 12 Dec 2026: kept like this.** Care records stay out of Version
+   history; the screens keep their own Undo bar. Closing has no Undo; a closed care can be reopened (item 11).
 2. **Where someone is.** The rules allow only `home`, `hospital`, `carehome`, `church`, `phone`, `other`. The Record a visit screen also
    offers Work, Video call and Not known; they are stored as `other` (Video call also sets the kind to `video`). A real Work / Not known
    value would need the rules and `Visits` to know them.
+   **Decided 12 Dec 2026: they stay saved as `other`;** the rules are not changed for them.
 3. **A draft of a visit that survives closing the page.** CLAUDE.md says data goes through `Store`, so the draft lives in memory only
    (`VisitsParts.V.draft`). A draft kept on the phone (without the note, which can be sensitive) would need a Store function.
 4. **Not built in 5a** (handover items 3, 4, 7, 8, 9, 11, and the Team tab and Add from the paper list of 5b): My people, My group,
@@ -20,10 +22,28 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
    on the reader's phone; a person who cannot see the entry any more gets "This is no longer needed."
 
 ## From 5b (0.150.0)
-7. **The monthly return's counts.** A visitor's phone does not list visits, so the visits and calls boxes of the monthly return start empty
-   (or from what is on the phone) and the visitor types them. A `Store` function that counts a visitor's own visits for the month would fill them in.
-8. **Saved places** (Settings → Pastoral care) can be added and renamed but not removed: no `Store` function deletes a `visitPlaces` record.
+7. ✅ **The monthly return's counts** (done 0.150.1). `Store.careMyCounts(ym)` asks for the visitor's own visits of the month
+   (`createdBy` is them, `ym` is the month – a list the rules already allowed; nothing is kept on the phone), adds any visit still waiting
+   on the phone, leaves out mistakes, and counts phone and video calls apart. `js/visits/mine.js` fills in a new return's two boxes (never
+   one the visitor has typed in), shows how they were counted, and offers **Count again**; **Done** now sends a new return even if nothing
+   was typed. A visit recorded by someone else that names the visitor in `by` is not counted (it is asked for by `createdBy` only, so no
+   index is needed).
+8. ✅ **Saved places** (done 0.150.1). `Store.placeRemove(id)` deletes a `visitPlaces` record and resolves its boxes, so the Undo bar puts it
+   back with the same id (`Store.placeSave`); entries and visits that named it find it again. A remove button (bin, on the row) in Settings →
+   Pastoral care, which says how many open entries named the place. The rules let only the pastors and the coordinator write places, though
+   Settings → Pastoral care opens for Administrators: `visitPlaces` now also allows `admin()` (the one rule change, in the rules and their
+   copy), and an Administrator's phone now loads the saved places (`plan()`), which it did not, so the list was empty for them.
 9. **Seriously ill list.** It shows only the four things, but the phone of a secretary or Care Group leader still holds whole entries (`care:ill`)
    until the design's D3 trims what that list carries. The screen never shows more than the four things.
 10. **Settings writes.** Settings → Pastoral care opens for Administrators (`visits.settings`). The coordinator reaches the same lists only through the Team tab.
 
+## From 5c (0.150.1)
+11. **Reopening a closed care.** `Store.careOpen` does not reopen anything: it fetches a person's visits and notes (the timeline). Before
+   0.150.1 a closed care could not be reopened: "Add to the care list" saved over a closed entry the team's phone did not hold (it loads
+   open entries only), losing its log and count, and refused if a pastor was keeping it. Now `Store.careSave(pid, { open: true, … })` on a
+   closed entry reopens it (`Visits.reopen`: the level asked for, else the one it ended at; since and levelOn today; first, onTime, plan and
+   the closing deleted; the last visit, follow-ups, consent, times and log kept; audit line "an entry was reopened"), and `Store.careFind(pid)`
+   fetches a closed entry once when someone is picked, so the dialog becomes **Reopen their care** (with a second look when they had died or
+   asked not to be listed – `Visits.reopenWarning`). On a person's page and in a closed entry: **Reopen their care**. No rule change.
+12. **The Seriously ill list's own record (D3)** is still to do as its own step, after the rules' size allowance is raised (the compiled
+   estimate was 247,749 of 250,000 after 5c).

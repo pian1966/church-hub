@@ -114,6 +114,20 @@ var Visits = (function () {
     return under18(person, today);
   }
 
+  /** Reopening a closed entry (Store.careSave with open: true): a new time on the care list. What it starts again – { set: boxes,
+   *  drop: boxes to delete }. The care level is the one asked for, else the one it ended at; the first contact is measured again (first,
+   *  onTime) and the next date worked out afresh (dueSet, plan go); the closing (closedAt, closedWhy, closedBy) goes. Kept: the last visit,
+   *  the dates that make follow-ups and those already made, consent (a "no" stays "no" until someone asks again), times, the log.
+   *  null when the entry is not closed. */
+  function reopen(was, today, level) {
+    if (!was || was.open !== false) return null;
+    var lv = typeof level === 'number' ? level : was.levelEnd || 0;
+    return { set: { open: true, level: lv, since: today, levelOn: today, dueSet: false },
+      drop: ['first', 'onTime', 'plan', 'closedAt', 'closedWhy', 'closedBy'].filter(function (k) { return was[k] !== undefined; }) };
+  }
+  /** What the screen says before reopening: 'died' or 'declined' (asked not to be listed) need a second look; otherwise ''. */
+  function reopenWarning(was) { return was && was.open === false && (was.closedWhy === 'died' || was.closedWhy === 'declined') ? was.closedWhy : ''; }
+
   /* ---------- the care list ---------- */
   function times(settings, level) { var t = ((settings || {}).careTimes || {})[level]; return Object.assign({}, TIMES[level] || {}, t || {}); }
   /** When the next contact is due, and how: from the first contact's time until someone has been, then from the last contact. */
@@ -417,7 +431,7 @@ var Visits = (function () {
     add: add, addMonths: addMonths, mondayOf: mondayOf, nextMonday: nextMonday, tsMs: tsMs,
     coord: coord, team: team, named: named, leads: leads, leader: leader, secretary: secretary, concernContact: concernContact, communion: communion,
     share: share, canSeeEntry: canSeeEntry, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
-    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning,
+    mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning, reopen: reopen, reopenWarning: reopenWarning,
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,

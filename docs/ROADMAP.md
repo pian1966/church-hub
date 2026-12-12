@@ -104,6 +104,9 @@ Members see their own family (and give consent for their children), smart lists 
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
     with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
     each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
+  - ⬜ **The monthly return counts only the visits a visitor recorded themselves** (0.150.1, `Store.careMyCounts`): a visit someone else
+    recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
+    church makes by hand: look at it with the Architect if visitors often go in pairs.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
     record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.

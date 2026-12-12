@@ -56,11 +56,35 @@
   }
 
   /* ---------- the monthly return ---------- */
+  /** The return as saved, or a new one. A new one's visits and calls start from Store.careMyCounts (fillCounts): the phone holds no list of visits. */
   function returnOf() {
-    var ym = P.day().slice(0, 7), me = P.me().id, was = S.get('careReturns', ym + '_' + me), vs = (S.list('visits') || []).filter(function (v) { return v.createdBy === me && v.ym === ym && !v.void; });
-    var d = was ? Object.assign({}, was) : { visits: vs.filter(function (v) { return v.kind !== 'call' && v.kind !== 'video'; }).length, calls: vs.filter(function (v) { return v.kind === 'call' || v.kind === 'video'; }).length, worse: [], off: [], unmet: '', worseText: '', me: 'well', meText: '' };
+    var ym = P.day().slice(0, 7), was = S.get('careReturns', ym + '_' + P.me().id);
+    var d = was ? Object.assign({}, was) : { visits: 0, calls: 0, worse: [], off: [], unmet: '', worseText: '', me: 'well', meText: '' };
     delete d.id; delete d.at; return d;
   }
+  /** Fill in the two counts from the visits this person recorded this month (they stay editable). force: the visitor asked ("Count again"),
+   *  so both are replaced; otherwise only a new return's boxes the visitor has not typed in. Changes the boxes in place (no redraw). */
+  function fillCounts(force) {
+    var ym = P.day().slice(0, 7), saved = !!S.get('careReturns', ym + '_' + P.me().id);
+    if (!force && saved) { V.retCount = 'saved'; return Promise.resolve(); }
+    V.retCount = 'counting'; countLine();
+    return S.careMyCounts(ym).then(function (c) {
+      if (!V.ret) return;
+      var moved = false;
+      ['visits', 'calls'].forEach(function (k) {
+        if (!force && (V.retTyped || {})[k]) return;
+        if (Number(V.ret[k]) !== c[k]) moved = true;
+        V.ret[k] = c[k]; var box = document.querySelector('[data-vr="' + k + '"]'); if (box) box.value = c[k];
+      });
+      V.retCount = 'done'; countLine();
+      if (force && moved) retSave();
+    }, function () { V.retCount = 'failed'; countLine(); });
+  }
+  function countWords() {
+    return { counting: T('Counting your visits…'), done: T('Counted from the visits you recorded this month. Change them if they are not right.'),
+      failed: T('Your visits could not be counted just now. Please type them in.'), saved: T('As you sent them. Count again if you have recorded more visits since.') }[V.retCount] || '';
+  }
+  function countLine() { var el = document.getElementById('v-ret-count'); if (el) el.textContent = countWords(); }
   function pickPeople(key, cur) {
     var es = mine(); if (!es.length) return '<p class="hint">' + esc(T('Nobody on your list.')) + '</p>';
     return '<div class="v-chips">' + es.map(function (e) {
@@ -72,20 +96,21 @@
     var d = V.ret || (V.ret = returnOf()), ym = P.day().slice(0, 7);
     H.modal(H.dialogHead(T('Your monthly return for {month}', { month: monthName(ym) }), T('It saves by itself. Please leave out names and medical details.')) + '<div class="dlg-body v-return">' +
       '<div class="two">' + P.field(T('Visits this month'), '<input type="number" min="0" max="999" data-vr="visits" value="' + esc(d.visits) + '">') + P.field(T('Phone and video calls'), '<input type="number" min="0" max="999" data-vr="calls" value="' + esc(d.calls) + '">') + '</div>' +
+      '<p class="v-ret-count"><small class="hint" id="v-ret-count" aria-live="polite">' + esc(countWords()) + '</small> <button type="button" class="link" data-act="visits:retcount">' + esc(T('Count again')) + '</button></p>' +
       '<div class="field"><span>' + esc(T('Is anyone getting worse?')) + '</span>' + pickPeople('worse', d.worse) + '</div>' +
       '<div class="field"><span>' + esc(T('Is anyone ready to come off the list?')) + '</span>' + pickPeople('off', d.off) + '</div>' +
       P.field(T('Is any need not being met?'), '<textarea rows="2" maxlength="300" data-vr="unmet">' + esc(d.unmet || '') + '</textarea>') +
       '<div class="field"><span>' + esc(T('How are you doing?')) + '</span>' + P.chips('me', [['well', T('Well'), 'ok'], ['tired', T('Tired'), 'quiet'], ['break', T('I need a break'), 'clock']], d.me || 'well', 'visits:retme') + '</div>' +
       P.field(T('Anything you would like to say'), '<textarea rows="2" maxlength="300" data-vr="meText">' + esc(d.meText || '') + '</textarea>') +
-      '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + esc(T('Done')) + '</button></div>', T('Your monthly return'));
+      '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="visits:retdone">' + esc(T('Done')) + '</button></div>', T('Your monthly return'));
   }
   var retTimer = 0;
-  function retSave() {
-    clearTimeout(retTimer); retTimer = setTimeout(function () {
-      var d = Object.assign({}, V.ret); d.visits = Math.max(0, Math.min(999, Number(d.visits) || 0)); d.calls = Math.max(0, Math.min(999, Number(d.calls) || 0));
-      S.careReturnSave(d).then(function () { P.say(T('Saved.')); }, P.fail);
-    }, 500);
+  function retNow() {
+    clearTimeout(retTimer); retTimer = 0;
+    var d = Object.assign({}, V.ret); d.visits = Math.max(0, Math.min(999, Number(d.visits) || 0)); d.calls = Math.max(0, Math.min(999, Number(d.calls) || 0));
+    return S.careReturnSave(d).then(function () { P.say(T('Saved.')); }, function (e) { P.fail(e); throw e; });
   }
+  function retSave() { clearTimeout(retTimer); retTimer = setTimeout(function () { retNow().catch(function () {}); }, 500); }
 
   /* ---------- My group ---------- */
   function groupsLed() { var ids = myIds(); return (S.list('careGroups') || []).filter(function (g) { return g.type !== 'life' && (g.leaderIds || []).some(function (l) { return ids.indexOf(l) >= 0; }); }); }
@@ -112,7 +137,14 @@
   var actions = {
     visited: function (el) { visited(el.dataset.id); },
     recordfor: function (el) { VisitsRecord.open(el.dataset.id); },
-    return: function () { V.ret = returnOf(); returnDialog(); },
+    return: function () { V.ret = returnOf(); V.retTyped = {}; V.retCount = ''; returnDialog(); fillCounts(false); },
+    retcount: function () { V.retTyped = {}; fillCounts(true); },
+    // Done sends it: a new return whose counts were filled in for the visitor is saved even if nothing was typed
+    retdone: function () {
+      var ym = P.day().slice(0, 7), saved = !!S.get('careReturns', ym + '_' + P.me().id), wait = !!retTimer;
+      if (!V.ret || (saved && !wait)) { H.closeModal(); return; }
+      retNow().then(function () { H.closeModal(); return P.whenHeld(function () { return !!S.get('careReturns', ym + '_' + P.me().id); }, 2500); }).then(function () { H.render(); }, function () {});
+    },
     retpick: function (el) {
       var k = el.dataset.k, id = el.dataset.id, l = (V.ret[k] || []).slice(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id);
       V.ret[k] = l.slice(0, 20); returnDialog(); retSave();
@@ -120,7 +152,9 @@
     retme: function (el) { V.ret.me = el.dataset.v; returnDialog(); retSave(); }
   };
   if (typeof document !== 'undefined') document.addEventListener('input', function (ev) {
-    var t = ev.target; if (t && t.getAttribute && t.tagName === 'TEXTAREA' && t.hasAttribute('data-vr') && V.ret) { V.ret[t.getAttribute('data-vr')] = t.value; retSave(); }
+    var t = ev.target; if (!t || !t.getAttribute || !t.hasAttribute('data-vr') || !V.ret) return;
+    if (t.tagName === 'TEXTAREA') { V.ret[t.getAttribute('data-vr')] = t.value; retSave(); }
+    else { V.retTyped = V.retTyped || {}; V.retTyped[t.getAttribute('data-vr')] = true; }   // a count typed by hand is never replaced by itself
   });
   if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t || !t.getAttribute) return;

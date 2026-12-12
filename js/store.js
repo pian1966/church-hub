@@ -2559,7 +2559,8 @@ var Store = (function () {
         }
         if (pcVis) { want['careTeam:me'] = fs.doc('careTeam/' + me); want['careReturns:me'] = fs.doc('careReturns/' + ymNow + '_' + me); }
         if (pcCc) want['careFlags:minister'] = c('careFlags').where('kind', '==', 'minister').where('open', '==', true);
-        if (pcPastor || pcCo || pcVis || pcLed.length || pcCom) want['visitPlaces:all'] = c('visitPlaces');
+        // Saved places: everyone who records a visit, and Administrators (Settings → Pastoral care lists them to add, rename and remove)
+        if (pcPastor || pcCo || pcVis || pcLed.length || pcCom || is('admin')) want['visitPlaces:all'] = c('visitPlaces');
       }
       var gone = false;
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
@@ -4132,21 +4133,36 @@ var Store = (function () {
   function careDueOp(e) { var t = Visits.schedule(e, settings(), careCtx(e)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
   /** Add or change an entry (the coordinator, the deputy or a pastor): forGroup, forList, the next due date and a log line are worked out
    *  here, and the timetable is written with it. changes: the boxes that change; what: a few words for the log ("care level 2 to 3"). */
+  /** A person's entry for the team, when the phone holds only the open ones: the phone's copy, else (live) the one record, fetched once
+   *  (the team may read any entry). A closed one is remembered until it is saved, so careSave reopens it instead of writing a new one
+   *  over it. Resolves the entry or null. */
+  var careSeen = {};
+  function careFind(pid) {
+    var e = get('care', pid); if (e) return Promise.resolve(e);
+    if (!LIVE) return Promise.resolve(null);
+    return Live.careGet('care/' + pid).then(function (x) { if (x) careSeen[pid] = x; else delete careSeen[pid]; return x; }, function () { return null; });
+  }
   function careSave(pid, changes, what) {
-    var was = get('care', pid), st = settings() || {}, me = careMe(), today = careToday();
-    var e = Object.assign({ id: pid, open: true, level: 0, why: 'ill', since: today, levelOn: today, where: 'home', gid: '', visitors: [], consent: 'none', log: [], done: [], createdAt: now() }, was ? copy(was) : {}, copy(changes || {}));
+    var was = get('care', pid) || careSeen[pid] || null, st = settings() || {}, me = careMe(), today = careToday();
+    // open: true on a closed entry reopens it: a new time on the care list (Visits.reopen says what starts again)
+    var re = changes && changes.open === true ? Visits.reopen(was, today, changes.level) : null;
+    var e = Object.assign({ id: pid, open: true, level: 0, why: 'ill', since: today, levelOn: today, where: 'home', gid: '', visitors: [], consent: 'none', log: [], done: [], createdAt: now() }, was ? copy(was) : {}, re ? re.set : {}, copy(changes || {}));
+    if (re) re.drop.forEach(function (k) { delete e[k]; });
     if (changes && changes.level !== undefined && (!was || was.level !== changes.level)) e.levelOn = today;
     if (Visits.under18(get('people', pid), today)) e.two = true;   // a second adult: always for an under-18 (decision 23), never switched off here
     Object.assign(e, Visits.share(e));
     if (!e.dueSet) { var nd = Visits.nextDue(e, st); e.due = nd.due; e.dueKind = nd.kind; }
     e.minDue = Visits.minDue(e, st);
-    e.log = Visits.logAdd(e.log, Visits.logLine(today, me, what || (was ? 'changed' : 'added')));
+    e.log = Visits.logAdd(e.log, Visits.logLine(today, me, what || (re ? 'reopened' : was ? 'changed' : 'added')));
     e.updatedAt = now();
     var data = {}; Object.keys(e).forEach(function (k) { if (k !== 'id' && (!was || JSON.stringify(was[k]) !== JSON.stringify(e[k]))) data[k] = e[k]; });
     if (was) ['closedAt'].forEach(function (k) { delete data[k]; });
+    if (re) re.drop.forEach(function (k) { data[k] = { __del: true }; });
     return careOps([{ how: was ? 'update' : 'set', path: 'care/' + pid, data: data }, careDueOp(e)]).then(function () {
+      delete careSeen[pid];   // from now on the phone's own copy (the open entries' list) is the one
       // The audit log names no person and no change (Administrators read it); the entry's own log keeps the detail
-      if (!was || ['level', 'visitors', 'consent'].some(function (k) { return changes && changes[k] !== undefined; })) audit(was ? 'Pastoral care: an entry was changed' : 'Pastoral care: an entry was added', 'care');
+      if (re) audit('Pastoral care: an entry was reopened', 'care');
+      else if (!was || ['level', 'visitors', 'consent'].some(function (k) { return changes && changes[k] !== undefined; })) audit(was ? 'Pastoral care: an entry was changed' : 'Pastoral care: an entry was added', 'care');
       return careListVisitors(e, was);
     });
   }
@@ -4165,6 +4181,7 @@ var Store = (function () {
    *  until whoever closes it confirmed ({ confirmed: true }) – a confirmation only: a person's own "no" is never refused. */
   function careClose(pid, why, opts) {
     var was = get('care', pid); if (!was) return Promise.reject(new Error('not found'));
+    delete careSeen[pid];
     var warn = why === 'declined' && Visits.declineWarning(get('people', pid), was);
     if (warn && !(opts && opts.confirmed === true)) { var ask = new Error('needs-confirm'); ask.code = 'needs-confirm'; ask.kind = warn; return Promise.reject(ask); }
     var me = careMe(), today = careToday(), data = { open: false, levelEnd: was.level || 0, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: '__now__', closedBy: me,
@@ -4281,6 +4298,30 @@ var Store = (function () {
     return careOps([{ how: 'set', path: 'careMonth/' + ym, data: copy(summary) }, { how: 'set', path: 'careStats/' + ym, data: st }]);
   }
   function placeSave(place) { var id = place.id || uid('pl'), d = copy(place); delete d.id; return careOps([{ how: 'set', path: 'visitPlaces/' + id, data: d }]).then(function () { return id; }); }
+  /** Remove a saved place (Settings → Pastoral care). Resolves the place as it was, so Undo can put it back with the same id
+   *  (placeSave): an entry or a visit that named it keeps the id. */
+  function placeRemove(id) {
+    var was = get('visitPlaces', id), keep = null;
+    if (was) { keep = { id: id }; ['name', 'kind', 'area', 'lat', 'lng'].forEach(function (k) { if (was[k] !== undefined) keep[k] = was[k]; }); }
+    return careOps([{ how: 'delete', path: 'visitPlaces/' + id }]).then(function () { return keep; });
+  }
+  /** The monthly return's two counts: the visits and the calls (a phone or video call) this person recorded themselves in the month
+   *  (yyyy-mm, this month by default), mistakes left out. Live it asks for exactly what the rules already let them read (createdBy is
+   *  them, that month) and keeps nothing; a visit still waiting on this phone counts too. Resolves { visits, calls }. */
+  function careMyCounts(ym) {
+    var me = careMe(); ym = ym || careToday().slice(0, 7);
+    var count = function (lists) {
+      var seen = {}, c = { visits: 0, calls: 0 };
+      lists.forEach(function (l) { (l || []).forEach(function (v) {
+        if (!v || seen[v.id] || v.void || v.createdBy !== me || v.ym !== ym) return; seen[v.id] = 1;
+        if (v.kind === 'call' || v.kind === 'video') c.calls++; else c.visits++;
+      }); });
+      return c;
+    };
+    if (!me) return Promise.resolve({ visits: 0, calls: 0 });
+    if (!LIVE) return Promise.resolve(count([all('visits')]));
+    return Live.careQuery('visits', [['createdBy', '==', me], ['ym', '==', ym]]).then(function (vs) { return count([vs, all('visits')]); });
+  }
   /** Every Care Group leader (settings/careLeads), rebuilt from all Care Groups whenever a Care Group's leaders change (Administrators
    *  and Pastors). Church health counts anyone on it who leads none. */
   function careLeadsSync() {
@@ -4416,7 +4457,7 @@ var Store = (function () {
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
-    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, careLeadsSync: careLeadsSync, careConcernSave: careConcernSave,
+    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders

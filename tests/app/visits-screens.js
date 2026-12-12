@@ -160,10 +160,17 @@ module.exports = async function (ctx) {
   check(d['care/p19'] && d['care/p19'].plan === today, '"I plan to go on…" saves by itself');
   await s.page.click('[data-act="visits:visited"][data-id="p19"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
   check(Object.keys(d).filter(k => /^visits\//.test(k) && d[k].pid === 'p19' && d[k].createdBy === 'p17').length === 1, '"I visited" records a visit in one tap' + JSON.stringify(await s.denied()));
-  await s.page.click('[data-act="visits:return"]'); await s.page.waitForSelector('.v-return'); await shot(s, 'return');
+  await s.page.click('[data-act="visits:return"]'); await s.page.waitForSelector('.v-return'); await s.page.waitForTimeout(700); await shot(s, 'return');
   check(await wide(s), 'the monthly return fits at 390 px');
+  const counts = await s.page.evaluate(() => [document.querySelector('[data-vr="visits"]').value, document.querySelector('[data-vr="calls"]').value, (document.getElementById('v-ret-count') || {}).textContent || '']);
+  check(counts[0] === '1' && counts[1] === '0' && /Counted from the visits you recorded/.test(counts[2]), 'the monthly return\'s visits and calls are filled in from the visits she recorded' + JSON.stringify(counts));
   await s.page.fill('[data-vr="unmet"]', 'A made-up need'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
-  check(d['careReturns/' + ym + '_p17'] && d['careReturns/' + ym + '_p17'].unmet === 'A made-up need', 'the monthly return saves by itself' + JSON.stringify(await s.denied()));
+  const ret = () => d['careReturns/' + ym + '_p17'] || {};
+  check(ret().unmet === 'A made-up need' && ret().visits === 1 && ret().calls === 0, 'the monthly return saves by itself, with the counts' + JSON.stringify(await s.denied()));
+  await s.page.fill('[data-vr="visits"]', '3'); await s.page.press('[data-vr="visits"]', 'Tab'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
+  check(ret().visits === 3, '… the counts stay editable');
+  await s.page.click('[data-act="visits:retcount"]'); await s.settle(); await s.page.waitForTimeout(1200); d = await s.docsNow();
+  check(ret().visits === 1 && await s.page.inputValue('[data-vr="visits"]') === '1', '… and Count again counts them afresh');
   await s.close();
 
   // a Care Group leader: My group and the Seriously ill list (name, where, since when, last visit – and nothing to open)
@@ -190,6 +197,21 @@ module.exports = async function (ctx) {
   check(d['careRounds/' + ym] && d['careRounds/' + ym].done && d['careRounds/' + ym].done.p24, 'ticking the round saves who was visited' + JSON.stringify(await s.denied()));
   await s.close();
 
+  // the pastor reopens the care of someone whose care was closed (the phone holds only open entries, so it is fetched when picked)
+  s = await session('thandi.mokoena@example.com', d); await s.go('home');
+  await s.page.evaluate(async () => { await Store.careClose('p20', 'recovered'); await new Promise(x => setTimeout(x, 400)); }); await s.settle();
+  d = await s.docsNow(); check(d['care/p20'] && d['care/p20'].open === false && d['care/p20'].closedWhy === 'recovered', 'a pastor closes someone\'s care' + JSON.stringify(await s.denied()));
+  await s.go('people/p/p20'); await s.page.waitForTimeout(700);
+  await s.page.click('#v-care-p20 [data-act="visits:addthis"], #v-care-p20 [data-act="visits:reopen"]'); await s.page.waitForTimeout(800);
+  t = await s.page.textContent('#modal') || ''; await shot(s, 'reopen');
+  check(/Reopen their care/.test(t) && /Their care was closed: Recovered/.test(t), 'on their page, the pastor reopens their care: the dialog says it was closed and why');
+  await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(800); d = await s.docsNow();
+  const re = d['care/p20'] || {};
+  check(re.open === true && !re.closedWhy && !re.closedAt && !re.closedBy && re.times === 1 && re.level === 3 && !!d['careDue/p20'],
+    '… and they are back on the care list, at the level it ended at, with the closing taken off and its count kept' + JSON.stringify(await s.denied()));
+  check(!s.errs.length, 'no errors while reopening' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
   // the coordinator: Copy for WhatsApp has initials and days only; Settings → Pastoral care
   s = await session('tim.jacobs@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700);
   await s.page.evaluate(() => window.Hub && 0); const txt = await s.page.evaluate(() => VisitsRound.textFor('p17'));
@@ -197,6 +219,16 @@ module.exports = async function (ctx) {
   await s.close(); s = await session('linda.pillay@example.com', d, phone); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700); t = await s.text(); await shot(s, 'settings');
   check(/How often people are visited/.test(t) && /The concern contacts/.test(t) && /This list is right/.test(t) || /cannot change this list|Only an Administrator/.test(t), 'Settings → Pastoral care opens for an Administrator');
   check(await wide(s), 'Settings → Pastoral care fits at 390 px');
+  // a saved place: added, removed, and put back with Undo (the Administrator opens these settings, so the rules let her)
+  await s.page.fill('#vs-place', 'Made-up Clinic'); await s.page.click('[data-act="visits:placeadd"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  const plId = Object.keys(d).find(k => /^visitPlaces\//.test(k) && d[k].name === 'Made-up Clinic');
+  check(!!plId, 'an Administrator adds a saved place' + JSON.stringify(await s.denied()));
+  const off = '.v-place [data-act="visits:placeoff"]';
+  if (!(await s.page.locator(off).first().isVisible().catch(() => false))) await s.page.click('.v-place details > summary');
+  await s.page.click(off); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow(); await shot(s, 'place-removed');
+  check(!!plId && !d[plId], '… removes it' + JSON.stringify(await s.denied()));
+  await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  check(!!plId && d[plId] && d[plId].name === 'Made-up Clinic' && d[plId].kind === 'hospital', '… and Undo puts it back' + JSON.stringify(await s.denied()));
   await s.close();
   // the Administrator: "This list is right", and the Home card once the list is a year old
   s = await session('linda.pillay@example.com', d); await s.page.waitForTimeout(300); await s.go('home'); await s.page.waitForTimeout(700); t = await s.text();

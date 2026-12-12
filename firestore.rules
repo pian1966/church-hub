@@ -2626,7 +2626,7 @@ service cloud.firestore {
     }
     match /visitPlaces/{id} {
       allow read: if anyone() && !attendee();
-      allow write: if signedIn() && pcTeam(pcWho()) && (request.resource == null || (request.resource.data.keys().hasOnly(['name', 'kind', 'area', 'lat', 'lng', '_at']) && request.resource.data.name.size() <= 80));
+      allow write: if signedIn() && (pcTeam(pcWho()) || admin()) && (request.resource == null || (request.resource.data.keys().hasOnly(['name', 'kind', 'area', 'lat', 'lng', '_at']) && request.resource.data.name.size() <= 80));
     }
     match /careSent/{ym} { allow read, write: if robot(); }
     // Counts, not a source of truth: each write names its writer's visit (v)

@@ -43,7 +43,8 @@
     var l = (S.list('visitPlaces') || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     return section(T('Saved places'), T('Hospitals and care homes you visit often, so Record a visit can offer them.'),
       (l.length ? '<div class="v-places">' + l.map(function (x) {
-        return '<div class="v-place"><input type="text" maxlength="60" data-vs="place" data-id="' + esc(x.id) + '" value="' + esc(x.name) + '" aria-label="' + esc(T('Name of the place')) + '"><span class="tag">' + esc(x.kind === 'carehome' ? T('Care home') : T('Hospital')) + '</span></div>';
+        return '<div class="v-place"><input type="text" maxlength="60" data-vs="place" data-id="' + esc(x.id) + '" value="' + esc(x.name) + '" aria-label="' + esc(T('Name of the place')) + '"><span class="tag">' + esc(x.kind === 'carehome' ? T('Care home') : T('Hospital')) + '</span>' +
+          H.menu('⋯', ['<button class="menu-danger" data-act="visits:placeoff" data-id="' + esc(x.id) + '">' + H.icon(H.ICON.trash, 16) + esc(T('Remove this place')) + '</button>'], 'row-menu', T('Remove {name}', { name: x.name })) + '</div>';
       }).join('') + '</div>' : '') +
       '<div class="v-place-add"><input type="text" id="vs-place" maxlength="60" placeholder="' + esc(T('Name of a hospital or care home')) + '"><select id="vs-placekind" data-plain><option value="hospital">' + esc(T('Hospital')) + '</option><option value="carehome">' + esc(T('Care home')) + '</option></select>' +
       '<button type="button" class="btn" data-act="visits:placeadd">' + P.ico('plus', 16) + esc(T('Add')) + '</button></div>');
@@ -111,6 +112,15 @@
 
   var actions = {
     setmap: function (el) { put('visitsMap', el.dataset.v, st().visitsMap || 'on'); },
+    // Removed at once, with Undo (the same id comes back, so entries and visits that named it find it again)
+    placeoff: function (el) {
+      var id = el.dataset.id, using = P.openEntries().filter(function (e) { return e.place === id; }).length;
+      S.placeRemove(id).then(function (was) {
+        P.say(using ? TN('Removed. {n} person on the care list was there: their entry now says Not listed.', 'Removed. {n} people on the care list were there: their entries now say Not listed.', using) : T('Removed.'),
+          was ? function () { return S.placeSave(Object.assign({}, was, { id: id })); } : null);
+        return P.whenHeld(function () { return !S.get('visitPlaces', id); }, 2500);
+      }).then(function () { H.render(); }, P.fail);
+    },
     placeadd: function () {
       var n = document.getElementById('vs-place'), k = document.getElementById('vs-placekind'); if (!n || !n.value.trim()) return;
       S.placeSave({ name: n.value.trim().slice(0, 60), kind: k.value }).then(function () { P.say(T('Added.')); return P.whenHeld(function () { return (S.list('visitPlaces') || []).some(function (x) { return x.name === n.value.trim().slice(0, 60); }); }, 2500); }).then(function () { H.render(); }, P.fail);

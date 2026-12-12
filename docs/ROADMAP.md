@@ -107,7 +107,7 @@ Members see their own family (and give consent for their children), smart lists 
     2. **D3**, the Seriously ill list's own small record. **Designed 12 Dec 2026** (step 2a, `rules-room-2-design`):
        `docs/architecture/handover/d3-ill-list-design.md`. Next: 2b Opus, high, rules and data (project document
        `claude/rules-room-2-d3-opus-prompt.md`); 2c the Architect reads and merges it; 2d Sonnet, medium, the list's screen
-       (`claude/rules-room-2-d3-screens-sonnet-prompt.md`, only after 2c). Expected cost: +156 tokens, about +838 compiled bytes of the 1,300 allowed.
+       (`claude/rules-room-2-d3-screens-sonnet-prompt.md`, only after 2c). Owner's answers 12 Dec 2026: visits kept as today, the list shows the care level with Urgent first, a reminder for people who have died or left comes later. Expected cost: +229 tokens, about +1,231 compiled bytes of the 1,300 allowed.
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
        `claude/rules-lab-setup-guide.md`).
@@ -125,10 +125,10 @@ Members see their own family (and give consent for their children), smart lists 
     church makes by hand: look at it with the Architect if visitors often go in pairs.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list, and every visit
-    to them. **Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md`.** A small record `careIll/{person}` (name, where
-    they are, since when, the date of the last visit), written only in the same save as the entry and checked against it; the entry and
-    the visits are closed to them. Its allowance is 1,300 compiled bytes (`rules-room-plan.md` sections 5 to 7); the design needs about
-    838. Step 2 of the plan: Opus builds (2b), the Architect reads (2c), Sonnet does the screen (2d). The owner's three answers are in
+    to them. **Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md`.** A small record `careIll/{person}` (name, care level, where
+    they are, since when, the date of the last visit), written only in the same save as the entry and checked against it; the entry
+    is closed to them, the visits stay as today. Its allowance is 1,300 compiled bytes (`rules-room-plan.md` sections 5 to 7); the design needs about
+    1,231. Step 2 of the plan: Opus builds (2b), the Architect reads (2c), Sonnet does the screen (2d). The owner's three answers are in
     the design's section 11.
   - ⬜ **Someone who has died or left stays on the care list until their care is closed** (found by the D3 design, 12 Dec 2026; a later
     small step if the owner agrees: design section 11, question 3): nothing closes an entry by itself, and an Administrator who records

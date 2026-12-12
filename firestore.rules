@@ -30,7 +30,19 @@ service cloud.firestore {
 
     // Helpers used by one section stand inside that section (match block), not here: Firebase refuses to publish a file with too
     // many functions on this level (it took 178 and refused 215), and only says so when publishing - the emulator doesn't.
-    // tests/access.test.js counts them.
+    // tests/access.test.js counts them. Firebase also refuses rules whose compiled size is 256,000 bytes or more ("Total size of
+    // compiled executables", seen 11 Dec 2026 at 260,373): code counts, comments don't. tools/rules-size.mjs estimates it.
+    // ---------- shared checks, written once to keep the compiled size down (tools/rules-size.mjs --expand puts them back) ----------
+    // m.k, if there, is text of at most n characters
+    function okStr(m, k, n) { return m.get(k, '') is string && m.get(k, '').size() <= n; }
+    // The record as it becomes has only these fields
+    function onlyKeys(list) { return request.resource.data.keys().hasOnly(list); }
+    // Map m has only these fields
+    function keysOnly(m, list) { return m.keys().hasOnly(list); }
+    // v is text, not empty, of at most n characters
+    function okReqStr(v, n) { return v is string && v.size() > 0 && v.size() <= n; }
+    // v is text of at most n characters
+    function okLen(v, n) { return v is string && v.size() <= n; }
     // ---------- who is asking ----------
     // A member signed in with their number and PIN (no email address of their own): see the top of this file. Their access
     // entry is roles/{that made-up address}, so everyone is looked up the same way, in as few steps as possible.
@@ -129,7 +141,7 @@ service cloud.firestore {
         let d = request.resource.data;
         let inv = get(/databases/$(database)/documents/invites/$(d.invite)).data;
         return pinUser() && email == request.auth.token.email
-          && d.keys().hasOnly(['role', 'roles', 'personId', 'also', 'people', 'invite', 'name', 'linkedAt', 'login', 'pinV', 'uid'])
+          && keysOnly(d, ['role', 'roles', 'personId', 'also', 'people', 'invite', 'name', 'linkedAt', 'login', 'pinV', 'uid'])
           && d.role == 'member' && d.roles == ['member'] && d.also == [] && d.people == {} && d.uid == request.auth.uid
           && d.invite is string && d.login is string && d.pinV is int
           && email == d.login + '-' + string(d.pinV) + '@pin.church-hub.invalid'
@@ -139,11 +151,11 @@ service cloud.firestore {
       }
       allow read: if signedIn() && (email == request.auth.token.email.lower() || may('access'));
       allow create: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
-        || (may('access') && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+        || (may('access') && smallRoles(request.resource.data) && okRoles(request.resource.data) && onlyKeys(['role', 'personId', 'name', 'roles', 'also', 'people'])
           && linksOk(request.resource.data))
         || pinClaim(email);
       allow update: if (admin() && request.resource.data.role in ['admin', 'pastor', 'rosters', 'kids', 'member', 'robot'] && okRoles(request.resource.data))
-        || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && request.resource.data.keys().hasOnly(['role', 'personId', 'name', 'roles', 'also', 'people'])
+        || (may('access') && smallRoles(resource.data) && smallRoles(request.resource.data) && okRoles(request.resource.data) && onlyKeys(['role', 'personId', 'name', 'roles', 'also', 'people'])
           && linksOk(request.resource.data))
         || (leaveMay() && onlyChanges(['standInFrom', 'standInTo']) && request.resource.data.standInFrom is int && request.resource.data.standInTo is int);
       allow delete: if admin() || (may('access') && smallRoles(resource.data));
@@ -174,9 +186,9 @@ service cloud.firestore {
       allow get: if request.auth != null;
       allow list: if false;
       allow delete: if admin();
-      allow create, update: if (admin() && login == 'dial' && request.resource.data.keys().hasOnly(['dial']) && request.resource.data.dial is string)
+      allow create, update: if (admin() && login == 'dial' && onlyKeys(['dial']) && request.resource.data.dial is string)
         || (pinUser() && login != 'dial'
-          && request.resource.data.keys().hasOnly(['v', 'uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.v is int
+          && onlyKeys(['v', 'uid']) && request.resource.data.uid == request.auth.uid && request.resource.data.v is int
           // only for this account's own address, in the write that makes its access entry
           && request.auth.token.email == login + '-' + string(request.resource.data.v) + '@pin.church-hub.invalid'
           && !exists(/databases/$(database)/documents/roles/$(request.auth.token.email))
@@ -254,8 +266,8 @@ service cloud.firestore {
     // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis).
     match /people/{id} {
       allow read: if staff() || mine(id);
-      allow create: if isRole(['admin', 'pastor']) && okAt();
-      allow update: if (isRole(['admin', 'pastor'])
+      allow create: if manager() && okAt();
+      allow update: if (manager()
         || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'noCelebrate', 'updatedAt'])
             && request.resource.data.get('noCelebrate', false) is bool)
         || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
@@ -264,10 +276,10 @@ service cloud.firestore {
     }
     // Birthday, key dates, staff details. Children's ministry sees children's details only.
     match /details/{id} {
-      allow read: if isRole(['admin', 'pastor']) || mine(id)
+      allow read: if manager() || mine(id)
         || (isRole(['kids']) && resource.data.familyRole == 'child');
-      allow create, update: if isRole(['admin', 'pastor']) && okAt();
-      allow delete: if isRole(['admin', 'pastor']);
+      allow create, update: if manager() && okAt();
+      allow delete: if manager();
     }
     // Children's medical notes and allergies (special personal information): Children's ministry only.
     match /medical/{id} {
@@ -299,38 +311,38 @@ service cloud.firestore {
       // A day and month (MM-DD) - never a year, so a birthday in the directory can't give away anyone's age.
       function dayOnly(v) { return v is string && v.matches('^[0-1][0-9]-[0-3][0-9]$'); }
       allow read: if staff() || attendeeMay('directory');
-      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'mobile', 'email', 'shareAddress', 'shareSpouse', 'photo', 'care', 'birthDay', 'weddingDay', '_at']) && okAt()
+      allow create, update: if (manager() || mine(id))
+        && onlyKeys(['firstName', 'lastName', 'preferredName', 'mobile', 'email', 'shareAddress', 'shareSpouse', 'photo', 'care', 'birthDay', 'weddingDay', '_at']) && okAt()
         && dayOnly(request.resource.data.get('birthDay', '01-01')) && dayOnly(request.resource.data.get('weddingDay', '01-01'));
-      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+      allow delete: if manager() || mine(id);
     }
     // names: the names of Church Partners in the directory - all an attendee sees of other people (when Settings allows).
     match /names/{id} {
       allow read: if staff() || attendeeMay('names') || attendeeMay('directory');
-      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
-      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+      allow create, update: if (manager() || mine(id))
+        && onlyKeys(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
+      allow delete: if manager() || mine(id);
     }
     // pickNames: the name of every adult in the church (first, last and preferred name - nothing else), so a Midweek Group's
     // leaders can add anyone to their group, attendees too. Read by Administrators, Pastors and anyone who leads a Midweek
     // Group; lifeLeaders/all lists who that is. Administrators and Pastors keep both in step with People and the groups.
     match /pickNames/{id} {
       function leadsLife() { return anyone() && meIn(get(/databases/$(database)/documents/lifeLeaders/all).data.get('ids', [])); }
-      allow read: if isRole(['admin', 'pastor']) || leadsLife();
-      allow create, update: if isRole(['admin', 'pastor'])
-        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
-      allow delete: if isRole(['admin', 'pastor']);
+      allow read: if manager() || leadsLife();
+      allow create, update: if manager()
+        && onlyKeys(['firstName', 'lastName', 'preferredName', '_at']) && okAt();
+      allow delete: if manager();
     }
     match /lifeLeaders/{doc} {
-      allow read, delete: if isRole(['admin', 'pastor']);
-      allow create, update: if isRole(['admin', 'pastor']) && doc == 'all'
-        && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is list;
+      allow read, delete: if manager();
+      allow create, update: if manager() && doc == 'all'
+        && onlyKeys(['ids']) && request.resource.data.ids is list;
     }
     match /contacts/{id} {
       allow read: if staff();
-      allow create, update: if (isRole(['admin', 'pastor']) || mine(id))
-        && request.resource.data.keys().hasOnly(['shareAddress', 'shareSpouse', '_at']) && okAt();
-      allow delete: if isRole(['admin', 'pastor']) || mine(id);
+      allow create, update: if (manager() || mine(id))
+        && onlyKeys(['shareAddress', 'shareSpouse', '_at']) && okAt();
+      allow delete: if manager() || mine(id);
     }
     // Photos, one small picture per person. Adults: staff, the person, and members when the adult is in the directory.
     // Children: Administrators, Pastors and Children's ministry only. Administrators and Pastors add photos; Children's
@@ -339,38 +351,38 @@ service cloud.firestore {
       function isChild(id) { return get(/databases/$(database)/documents/people/$(id)).data.get('familyRole', '') == 'child'; }
       allow read: if isChild(id) ? isRole(['admin', 'pastor', 'kids'])
         : (staff() || mine(id) || (attendeeMay('directory') && exists(/databases/$(database)/documents/directory/$(id))));
-      allow create, update: if request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+      allow create, update: if onlyKeys(['data', 'updatedAt'])
         && request.resource.data.data is string && request.resource.data.data.size() < 200000
-        && (isRole(['admin', 'pastor']) || (isChild(id) ? isRole(['kids']) : mine(id)));
-      allow delete: if isRole(['admin', 'pastor']) || (isChild(id) ? isRole(['kids']) : mine(id));
+        && (manager() || (isChild(id) ? isRole(['kids']) : mine(id)));
+      allow delete: if manager() || (isChild(id) ? isRole(['kids']) : mine(id));
     }
     // Church office notes (e.g. brought across from Elvanto): Administrators and Pastors. Pastoral notes stay Pastors only.
     match /officeNotes/{personId} {
-      allow read, delete: if isRole(['admin', 'pastor']);
-      allow create, update: if isRole(['admin', 'pastor']) && okAt();
+      allow read, delete: if manager();
+      allow create, update: if manager() && okAt();
     }
     // ID numbers: Administrators only (and the person may see their own). Kept apart; every view is logged by the app.
     match /idNumbers/{personId} {
       allow read: if may('idnumbers') || mine(personId);
-      allow create, update: if may('idnumbers') && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
-        && request.resource.data.value is string && request.resource.data.value.size() <= 20;
+      allow create, update: if may('idnumbers') && onlyKeys(['value', 'updatedAt'])
+        && okLen(request.resource.data.value, 20);
       // Someone applying to become a Church Partner may give their own ID number once (never change one already kept)
-      allow create: if mine(personId) && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
-        && request.resource.data.value is string && request.resource.data.value.size() <= 20;
+      allow create: if mine(personId) && onlyKeys(['value', 'updatedAt'])
+        && okLen(request.resource.data.value, 20);
       allow delete: if may('idnumbers') || may('people');
     }
     match /families/{id} {
       allow read: if staff();
-      allow create, update: if isRole(['admin', 'pastor']) && okAt();
-      allow delete: if isRole(['admin', 'pastor']);
+      allow create, update: if manager() && okAt();
+      allow delete: if manager();
     }
     // Consent register. Members record their own choices; Children's ministry sees medical and photo consent.
     match /consents/{id} {
-      allow read: if isRole(['admin', 'pastor']) || mine(resource.data.personId)
+      allow read: if manager() || mine(resource.data.personId)
         || (isRole(['kids']) && resource.data.purpose.matches('Children.s medical notes|Photos'));
-      allow create: if (isRole(['admin', 'pastor'])
+      allow create: if (manager()
         || (mine(request.resource.data.personId) && request.resource.data.method == 'Changed in the app')) && okAt();
-      allow update: if (isRole(['admin', 'pastor'])
+      allow update: if (manager()
         || (mine(resource.data.personId) && onlyChanges(['withdrawnAt', 'updatedAt']))) && okAt();
       allow delete: if may('people');
     }
@@ -426,7 +438,7 @@ service cloud.firestore {
           && d.get('smsOn', false) is bool && d.get('smsLimit', 100) is int && d.get('smsLimit', 100) >= 0 && d.get('smsLimit', 100) <= 5000 && okKinds(d);
       }
       function okRosterMain(d, was) {
-        return d.keys().hasOnly(['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
+        return keysOnly(d, ['allowLeaderPostPublishEdits', 'draftsOn', 'rosterEvery', 'dueDay', 'promptDays', 'remindOn', 'firstDay', 'firstAt', 'lastDay', 'lastAt',
             'nudgeDays', 'quietFrom', 'quietTo', 'smsOn', 'smsLimit', 'nudgeOn', 'nudgeBefore', 'nudgeAt', 'firstOn', 'firstBefore', 'lastOn', 'lastBefore',
             'dayBeforeOn', 'dayBeforeAt', 'createdAt', 'updatedAt'])
           && d.get('allowLeaderPostPublishEdits', false) is bool && d.get('draftsOn', false) is bool
@@ -438,7 +450,7 @@ service cloud.firestore {
       // one team (lastTeam), changes only that team's line, and the line is that team's leaders as they are after the write.
       function okLeaders(d, was) {
         let t = d.lastTeam;
-        return d.keys().hasOnly(['by', 'lastTeam']) && t is string && t != '' && d.by is map && d.by.values().join(' ').size() <= 20000
+        return keysOnly(d, ['by', 'lastTeam']) && t is string && t != '' && d.by is map && d.by.values().join(' ').size() <= 20000
           && d.by.diff(was).affectedKeys().hasOnly([t])
           && sameLeaders(d.by.get(t, ''), existsAfter(/databases/$(database)/documents/teams/$(t)) ? getAfter(/databases/$(database)/documents/teams/$(t)).data.get('leaderIds', []) : []);
       }
@@ -452,7 +464,7 @@ service cloud.firestore {
     match /rosterPeriods/{ym} {
       function okPeriod(ym, d) {
         return ym.matches('^20[0-9][0-9]-(0[1-9]|1[0-2])$')
-          && d.keys().hasOnly(['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
+          && keysOnly(d, ['state', 'teams', 'lastTeam', 'publishedAt', 'publishedBy', 'createdAt', 'updatedAt'])
           && d.state in ['draft', 'ready', 'published'] && d.get('teams', {}) is map
           && (d.state == 'published' || draftsOn());
       }
@@ -522,7 +534,7 @@ service cloud.firestore {
       // ever one per person and role: a second would be a change, which is the roster team's.
       function joinsTeam(id, d) {
         let pos = positionData(d.positionId);
-        return d.keys().hasOnly(['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt', '_at'])
           && d.personId is string && d.personId != '' && id == d.personId + '_' + d.positionId
           && d.get('frequency', '') is string && d.get('times', []) is list && d.get('trainee', false) is bool
           && ((pos.get('signup', 'approval') == 'open' && d.personId in myIds()) || (leadsTeam(pos.teamId) && offered(d, pos.teamId)));
@@ -584,7 +596,7 @@ service cloud.firestore {
       }
       function answersTurn(was, now) {
         return shownTurn(was) && onlyChanges(['status', 'declinedAt', 'updatedAt']) && now.status in ['accepted', 'declined']
-          && now.get('declinedAt', '') is string && now.get('declinedAt', '').size() <= 40;
+          && okStr(now, 'declinedAt', 40);
       }
       // A leader changes who serves, never which role or service the turn is for - and never answers for them: someone new on a turn
       // is always asked (pending), and an answer already given stays as it is or is asked for again
@@ -596,10 +608,10 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return d.keys().hasOnly(['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
           && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
-          && d.get('reason', '') is string && d.get('reason', '').size() <= 300;
+          && okStr(d, 'reason', 300);
       }
       // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else must ask
       // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
@@ -624,8 +636,8 @@ service cloud.firestore {
         let turn = turnData(id);
         let team = d.get('toIds', []);
         return d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
-          && d.keys().hasOnly(['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && keysOnly(d, ['fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && okStr(d, 'fromName', 120) && okStr(d, 'toName', 120)
           && d.get('nos', []) == [] && (team.size() > 0 ? d.toId == '' && team.hasOnly(turn.get('cover', [])) : d.toId in turn.get('cover', []));
       }
       // The person asked says yes (taken) or no (declined). When the whole team was asked, the one who took the turn is named
@@ -636,7 +648,7 @@ service cloud.firestore {
           ? was.toId != '' && was.toId in ids && onlyChanges(['status', 'updatedAt']) && (now.status == 'taken' || (now.status == 'declined' && was.get('mode', '') != 'next'))
           : weAreIn(was.toIds)
             && ((now.status == 'taken' && now.toId != '' && now.toId in ids && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
-                && turnData(id).personId == now.toId && now.get('toName', '') is string && now.get('toName', '').size() <= 120)
+                && turnData(id).personId == now.toId && okStr(now, 'toName', 120))
               || (onlyChanges(['nos', 'updatedAt']) && now.nos is list && now.nos.hasAll(was.get('nos', []))
                 && now.nos.removeAll(was.get('nos', [])).hasOnly(ids))));
       }
@@ -657,8 +669,8 @@ service cloud.firestore {
         let ch = d.get('chain', []);
         let bf = d.get('before', []);
         return d.get('mode', '') == 'next' && d.status == 'asked' && d.fromId != '' && d.fromId in myIds() && turn.personId == d.fromId && shownTurn(turn)
-          && d.keys().hasOnly(['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
-          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120 && d.get('toName', '') is string && d.get('toName', '').size() <= 120
+          && keysOnly(d, ['mode', 'fromId', 'fromName', 'toId', 'toName', 'toIds', 'nos', 'chain', 'asked', 'before', 'untilMs', 'teamId', 'serviceId', 'positionId', 'status', 'turn', 'createdAt', 'updatedAt'])
+          && okStr(d, 'fromName', 120) && okStr(d, 'toName', 120)
           && tid is string && tid != '' && d.get('teamId', '') == tid && teamData(tid).get('onDecline', 'leader') == 'next'
           && ch is list && ch.size() > 0 && ch.size() <= 8 && ch.hasOnly(turn.get('cover', [])) && !(d.fromId in ch)
           && bf is list && bf.size() <= 60 && !ch.hasAny(bf)
@@ -681,7 +693,7 @@ service cloud.firestore {
         return (n >= 3 || n >= was.chain.size())
           ? now.status == 'needed' && now.toId == '' && now.get('toName', '') == '' && onlyChanges(['status', 'toId', 'toName', 'updatedAt'])
           : now.status == 'asked' && now.toId == was.chain[n] && now.get('asked', []) == was.asked.concat([was.chain[n]]) && okUntil(now.get('untilMs', 0))
-            && now.get('toName', '') is string && now.get('toName', '').size() <= 120 && onlyChanges(['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
+            && okStr(now, 'toName', 120) && onlyChanges(['toId', 'toName', 'asked', 'untilMs', 'updatedAt']);
       }
       function chainAsking(d) { return d.get('mode', '') == 'next' && d.status == 'asked'; }
       function late(d) { return request.time.toMillis() > d.get('untilMs', 0); }
@@ -718,9 +730,9 @@ service cloud.firestore {
       function okDate(x) { return x is string && x.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$'); }
       function leadsAsk(d) { return anyone() && d.get('teamId', '') is string && d.get('teamId', '') != '' && rostersTeam(d.teamId); }
       function okTeamAsk(d) {
-        return leadsAsk(d) && d.keys().hasOnly(['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
+        return leadsAsk(d) && keysOnly(d, ['from', 'to', 'people', 'free', 'away', 'fromId', 'fromName', 'teamId', 'createdAt', 'updatedAt'])
           && okDate(d.from) && okDate(d.to) && d.from <= d.to && d.get('free', []) == [] && d.get('away', []) == []
-          && d.fromId is string && weAreIn([d.fromId]) && d.get('fromName', '') is string && d.get('fromName', '').size() <= 120
+          && d.fromId is string && weAreIn([d.fromId]) && okStr(d, 'fromName', 120)
           && d.people is list && d.people.size() > 0 && d.people.size() <= 300
           && d.people.hasOnly(get(/databases/$(database)/documents/teamPools/$(d.teamId)).data.get('ids', []));
       }
@@ -761,7 +773,7 @@ service cloud.firestore {
       function office() { return isRole(['admin', 'pastor', 'rosters']); }
       function smsKeys() { return ['sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy']; }
       function okPrefs(d) {
-        return d.keys().hasOnly(['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['email', 'sms', 'smsAt', 'smsBy', 'smsHow', 'smsTeam', 'smsPos', 'smsOffAt', 'smsOffBy', 'away', 'createdAt', 'updatedAt', '_at'])
           && d.get('email', true) is bool && d.get('sms', false) is bool && d.get('smsHow', '') in ['', 'me', 'leader', 'office']
           && d.get('smsBy', '') is string && d.get('smsTeam', '') is string && d.get('smsPos', '') is string && d.get('smsOffBy', '') is string
           && d.get('away', []) is list && d.get('away', []).size() <= 40
@@ -874,7 +886,7 @@ service cloud.firestore {
       function useMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
       function smsLimit() { return exists(rosterRef('main')) ? get(rosterRef('main')).data.get('smsLimit', 100) : 100; }
       allow read: if isRole(['admin', 'rosters']) || may('rosters') || robot();
-      allow create, update: if robot() && ym == useMonth() && rosterSwitch('smsOn') && request.resource.data.keys().hasOnly(['sent', '_at'])
+      allow create, update: if robot() && ym == useMonth() && rosterSwitch('smsOn') && onlyKeys(['sent', '_at'])
         && request.resource.data.sent is int && request.resource.data.sent > (resource == null ? 0 : resource.data.get('sent', 0))
         && request.resource.data.sent <= smsLimit();
       allow delete: if admin();
@@ -890,9 +902,9 @@ service cloud.firestore {
     // Administrator-managed groups contain membership IDs only, never contact details.
     match /customGroups/{id} {
       allow read: if admin() || (anyone() && (resource.data.visibility == 'church' || meIn(resource.data.memberIds)));
-      allow create, update: if admin() && request.resource.data.keys().hasOnly(['name', 'description', 'memberIds', 'visibility', 'createdAt', 'updatedAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
-        && request.resource.data.description is string && request.resource.data.description.size() <= 500
+      allow create, update: if admin() && onlyKeys(['name', 'description', 'memberIds', 'visibility', 'createdAt', 'updatedAt'])
+        && okReqStr(request.resource.data.name, 80)
+        && okLen(request.resource.data.description, 500)
         && request.resource.data.memberIds is list && request.resource.data.memberIds.size() <= 5000
         && request.resource.data.visibility in ['church', 'members']
         && (!request.resource.data.keys().hasAny(['createdAt']) || request.resource.data.createdAt is string)
@@ -908,27 +920,27 @@ service cloud.firestore {
       function leadsCare(gid) { return anyone() && meIn(get(careRef(gid)).data.get('leaderIds', [])); }
       // Settings -> Who can see what: Roster coordinators and Children's ministry may see every group and who is in it
       // (settings seeCare), but not the members' cards
-      function seeCare() { return get(/databases/$(database)/documents/settings/church).data.get('seeCare', []); }
+      function seeCare() { return churchSettings().get('seeCare', []); }
       // Settings -> Who can see what: may members see everyone in their own group (seeCareOwn, on unless switched off)?
       // When off they see their carers' cards and their own; the carers still see everyone in their group.
-      function careOwn() { return get(/databases/$(database)/documents/settings/church).data.get('seeCareOwn', true) != false; }
+      function careOwn() { return churchSettings().get('seeCareOwn', true) != false; }
       function careCarer(gid, pid) { return pid in get(careRef(gid)).data.get('leaderIds', []); }
       function seesCare() { return (isRole(['rosters']) && 'rosters' in seeCare()) || (isRole(['kids']) && 'kids' in seeCare()); }
-      allow read: if isRole(['admin', 'pastor']) || seesCare() || (anyone() && meIn(resource.data.get('memberIds', [])));
-      allow create, delete: if isRole(['admin', 'pastor']);
-      allow update: if isRole(['admin', 'pastor'])
+      allow read: if manager() || seesCare() || (anyone() && meIn(resource.data.get('memberIds', [])));
+      allow create, delete: if manager();
+      allow update: if manager()
         || (anyone() && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['memberIds', 'names', 'updatedAt'])
             && meIn(request.resource.data.memberIds) && request.resource.data.memberIds.hasAll(resource.data.get('leaderIds', [])))
         // a life group's leaders (type life: Bible studies, midweek groups) may also name their group and say when and where it meets
         || (anyone() && resource.data.get('type', '') == 'life' && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['name', 'memberIds', 'names', 'when', 'venue', 'roles', 'updatedAt'])
-            && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+            && okReqStr(request.resource.data.name, 80)
             && meIn(request.resource.data.memberIds) && request.resource.data.memberIds.hasAll(resource.data.get('leaderIds', [])));
       match /share/{pid} {
-        allow read: if isRole(['admin', 'pastor']) || (inCare(gid) && (careOwn() || mine(pid) || leadsCare(gid) || careCarer(gid, pid)));
-        allow create, update: if (isRole(['admin', 'pastor']) || (mine(pid) && inCare(gid)))
-          && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'preferredName', 'ok', 'mobile', 'email', 'address', 'birthday', 'quiet', 'photo', 'leader', 'updatedAt', 'createdAt'])
+        allow read: if manager() || (inCare(gid) && (careOwn() || mine(pid) || leadsCare(gid) || careCarer(gid, pid)));
+        allow create, update: if (manager() || (mine(pid) && inCare(gid)))
+          && onlyKeys(['firstName', 'lastName', 'preferredName', 'ok', 'mobile', 'email', 'address', 'birthday', 'quiet', 'photo', 'leader', 'updatedAt', 'createdAt'])
           && (request.resource.data.get('photo', '') is string) && request.resource.data.get('photo', '').size() < 40000;
-        allow delete: if isRole(['admin', 'pastor']) || mine(pid) || leadsCare(gid);
+        allow delete: if manager() || mine(pid) || leadsCare(gid);
       }
     }
     function manager() { return isRole(['admin', 'pastor']); }
@@ -1286,9 +1298,9 @@ service cloud.firestore {
     // the people that message went to, the person themselves and Administrators. Deleted with the message, and after 90 days.
     match /declineNotes/{id} {
       function okDeclineNote(d, m) {
-        return d.keys().hasOnly(['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(d.fromId)
+        return keysOnly(d, ['fromId', 'to', 'text', 'createdAt', 'updatedAt']) && isMe(d.fromId)
           && m.kind == 'roster' && m.roster == 'declined' && m.fromId == d.fromId && m.to == d.to
-          && d.text is string && d.text.size() > 0 && d.text.size() <= 300 && d.createdAt is string && d.createdAt.size() <= 40;
+          && okReqStr(d.text, 300) && okLen(d.createdAt, 40);
       }
       allow read: if admin() || (anyone() && (meIn(resource.data.to) || isMe(resource.data.fromId)));
       allow create: if anyone() && okDeclineNote(request.resource.data, getAfter(/databases/$(database)/documents/messages/$(id)).data);
@@ -1304,12 +1316,12 @@ service cloud.firestore {
     match /studies/{id} {
       function okLink(u) { return u is string && u.size() <= 500 && (u == '' || u.matches('https?://[^ ]+')); }
       function okStudy(d) {
-        return d.keys().hasOnly(['groupId', 'groupName', 'date', 'time', 'meet', 'notes', 'topic', 'open', 'showFrom', 'to', 'fromId', 'fromName', 'createdAt', 'updatedAt'])
+        return keysOnly(d, ['groupId', 'groupName', 'date', 'time', 'meet', 'notes', 'topic', 'open', 'showFrom', 'to', 'fromId', 'fromName', 'createdAt', 'updatedAt'])
           && d.groupId is string && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.time is string && d.time.matches('[0-2][0-9]:[0-5][0-9]')
           && okLink(d.get('meet', '')) && okLink(d.get('notes', '')) && d.get('meet', '') + d.get('notes', '') != ''
-          && d.get('topic', '') is string && d.get('topic', '').size() <= 120 && d.get('groupName', '') is string && d.get('groupName', '').size() <= 80
+          && okStr(d, 'topic', 120) && okStr(d, 'groupName', 80)
           && d.get('open', false) is bool && d.get('showFrom', 0) is int && d.to is list && d.to.size() <= 3000
-          && d.get('fromName', '') is string && d.get('fromName', '').size() <= 100 && d.get('fromId', '') is string;
+          && okStr(d, 'fromName', 100) && d.get('fromId', '') is string;
       }
       function mayPostStudy(d) { let g = careOf(d.groupId); return (manager() || postsLife(g)) && d.to.hasOnly(g.get('memberIds', [])); }
       allow read: if manager() || (anyone() && (resource.data.get('open', false) == true || meIn(resource.data.get('to', []))));
@@ -1330,12 +1342,12 @@ service cloud.firestore {
       allow create: if rosterer()
         || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
             && request.resource.data.kind in ['join', 'change', 'stop']
-            && request.resource.data.keys().hasOnly(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
+            && onlyKeys(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
             && (request.resource.data.get('teamId', '') == ''
               || (request.resource.data.kind == 'join' && request.resource.data.teamId == positionData(request.resource.data.positionId).teamId)));
       allow update: if rosterer()
         || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId) && onlyChanges(['status', 'reply', 'updatedAt'])
-            && request.resource.data.status == 'declined' && request.resource.data.get('reply', '') is string && request.resource.data.get('reply', '').size() <= 500);
+            && request.resource.data.status == 'declined' && okStr(request.resource.data, 'reply', 500));
       allow delete: if rosterer() || mine(resource.data.personId) || (resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId));
     }
     // Family details people ask the church office to change (marital status, wedding anniversary, spouse, children).
@@ -1344,20 +1356,20 @@ service cloud.firestore {
       allow read: if may('people') || mine(resource.data.personId);
       allow create: if may('people')
         || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
-            && request.resource.data.keys().hasOnly(['personId', 'maritalStatus', 'anniversary', 'spouse', 'children', 'note', 'status', 'createdAt', 'updatedAt']));
+            && onlyKeys(['personId', 'maritalStatus', 'anniversary', 'spouse', 'children', 'note', 'status', 'createdAt', 'updatedAt']));
       allow update: if may('people');
       allow delete: if may('people') || mine(resource.data.personId);
     }
     // Applications to become a Church Partner, sent from the person's own page. Administrators and Pastors read and answer
     // them (how someone came to faith is religious information: special personal information, kept for the church's members).
     match /partnerApps/{id} {
-      allow read: if isRole(['admin', 'pastor']) || mine(resource.data.personId);
-      allow create: if isRole(['admin', 'pastor'])
+      allow read: if manager() || mine(resource.data.personId);
+      allow create: if manager()
         || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
-            && request.resource.data.keys().hasOnly(['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich',
+            && onlyKeys(['personId', 'spouse', 'anniversary', 'children', 'since', 'faith', 'story', 'otherChurch', 'otherWhich',
               'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']));
-      allow update: if isRole(['admin', 'pastor']);
-      allow delete: if isRole(['admin', 'pastor']) || mine(resource.data.personId);
+      allow update: if manager();
+      allow delete: if manager() || mine(resource.data.personId);
     }
     // Away dates people enter themselves.
     match /blockouts/{id} {
@@ -1374,7 +1386,7 @@ service cloud.firestore {
     match /away/{id} {
       allow read: if leaveAll() || rosterer() || isRole(['kids']) || standIn() || mine(resource.data.personId) || robot();
       allow create, update: if (leaveMay()
-        || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.keys().hasOnly(['personId', 'from', 'to', '_at']))) && okAt();
+        || ((mine(request.resource.data.personId) || standIn()) && onlyKeys(['personId', 'from', 'to', '_at']))) && okAt();
       allow delete: if leaveMay() || mine(resource.data.personId);
     }
 
@@ -1393,7 +1405,7 @@ service cloud.firestore {
     // delete that record, and nobody can fill the place with made-up notes.
     function goneNote(gid, lists) {
       let d = request.resource.data;
-      return anyone() && d.keys().hasOnly(['c', 'id', '_at']) && d._at == request.time && d.id is string && d.c in lists
+      return anyone() && keysOnly(d, ['c', 'id', '_at']) && d._at == request.time && d.id is string && d.c in lists
         && gid == d.c + '~' + d.id
         && exists(/databases/$(database)/documents/$(d.c)/$(d.id))
         && !existsAfter(/databases/$(database)/documents/$(d.c)/$(d.id));
@@ -1409,7 +1421,7 @@ service cloud.firestore {
       // deletes it; never for a draft, or for someone who had already said no. Only the staff may read it, as they read every turn.
       function takenOff(gid, d) {
         let was = get(/databases/$(database)/documents/assignments/$(d.id)).data;
-        return d.keys().hasOnly(['c', 'id', '_at', 'personId', 'teamId', 'by']) && d._at == request.time && d.c == 'assignments' && gid == 'assignments~' + d.id
+        return keysOnly(d, ['c', 'id', '_at', 'personId', 'teamId', 'by']) && d._at == request.time && d.c == 'assignments' && gid == 'assignments~' + d.id
           && d.get('by', '') != '' && d.by in myIds()
           && !existsAfter(/databases/$(database)/documents/assignments/$(d.id))
           && shownTurn(was) && was.status != 'declined' && d.personId != '' && d.personId == was.personId && d.teamId != '' && d.teamId == was.teamId;
@@ -1420,7 +1432,7 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /goneOffice/{gid} {
-      allow read: if isRole(['admin', 'pastor']);
+      allow read: if manager();
       allow create, update: if goneNote(gid, ['details', 'officeNotes']);
       allow delete: if admin();
     }
@@ -1457,7 +1469,7 @@ service cloud.firestore {
       allow read: if may('import') || robot() || mine(resource.data.personId);
       allow create: if may('import')
         || ((mine(request.resource.data.personId) || standIn()) && request.resource.data.status == 'Waiting'
-            && request.resource.data.keys().hasOnly(['personId', 'name', 'start', 'end', 'want', 'have', 'haveNote', 'status', 'note', 'createdAt', 'updatedAt']));
+            && onlyKeys(['personId', 'name', 'start', 'end', 'want', 'have', 'haveNote', 'status', 'note', 'createdAt', 'updatedAt']));
       allow update: if may('import')
         || ((mine(resource.data.personId) || standIn()) && request.resource.data.personId == resource.data.personId && request.resource.data.status == 'Waiting'
             && onlyChanges(['name', 'start', 'end', 'want', 'status', 'note', 'updatedAt']))
@@ -1468,7 +1480,7 @@ service cloud.firestore {
     // Administrator to check and apply in Church & Trellis (Import). The robot writes it; only Administrators read or delete it.
     match /elvantoFound/{id} {
       allow read, delete: if may('import');
-      allow create, update: if robot() && request.resource.data.keys().hasOnly(['readAt', 'entries', 'rows', 'unread', 'pages', 'applied']);
+      allow create, update: if robot() && onlyKeys(['readAt', 'entries', 'rows', 'unread', 'pages', 'applied']);
     }
     match /robotStatus/{id} {
       allow read: if may('import');
@@ -1482,17 +1494,17 @@ service cloud.firestore {
     function checks(lang) { return anyone() && lang in access().get('langs', []); }
     match /words/{lang} {
       allow read: if anyone();
-      allow create, update: if (may('words') || checks(lang)) && request.resource.data.keys().hasOnly(['words', 'updatedAt', 'createdAt', 'by'])
+      allow create, update: if (may('words') || checks(lang)) && onlyKeys(['words', 'updatedAt', 'createdAt', 'by'])
         && request.resource.data.words is map;
       allow delete: if may('words') || checks(lang);
     }
     match /wordIdeas/{id} {
       allow read: if may('words') || mine(resource.data.personId) || checks(resource.data.lang);
       allow create: if mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
-        && request.resource.data.keys().hasOnly(['lang', 'en', 'text', 'note', 'personId', 'name', 'status', 'createdAt', 'updatedAt'])
+        && onlyKeys(['lang', 'en', 'text', 'note', 'personId', 'name', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.lang is string && request.resource.data.en is string
-        && request.resource.data.text is string && request.resource.data.text.size() <= 3000
-        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 500;
+        && okLen(request.resource.data.text, 3000)
+        && okStr(request.resource.data, 'note', 500);
       allow update: if (may('words') || checks(resource.data.lang))
         && onlyChanges(['status', 'reply', 'reviewedBy', 'reviewedAt', 'updatedAt'])
         && request.resource.data.status in ['used', 'declined'];
@@ -1506,7 +1518,7 @@ service cloud.firestore {
     function inBody(id) { return anyone() && meIn(get(bodyRef(id)).data.get('memberIds', [])); }
     match /leaderBodies/{id} {
       allow read: if manager() || (anyone() && (resource.data.get('open', false) == true || meIn(resource.data.get('memberIds', []))));
-      allow create, update: if manager() && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+      allow create, update: if manager() && okReqStr(request.resource.data.name, 80)
         && request.resource.data.open is bool && request.resource.data.memberIds is list;
       allow delete: if manager();
     }
@@ -1514,7 +1526,7 @@ service cloud.firestore {
     // ---------- the Archive (js/archive.js): minutes, plans, staff contracts, appraisals ----------
     // Archive access is limited to Administrators and Council members. The record's own access rule remains an
     // additional limit for Council members; Administrators see and manage every record. Files follow the same rule.
-    function seniorId() { return get(/databases/$(database)/documents/settings/church).data.get('seniorPastorId', ''); }
+    function seniorId() { return churchSettings().get('seniorPastorId', ''); }
     function keeper() { return admin() || (isRole(['pastor']) && isMe(seniorId())); }
     function archivePreviewMember(id) {
       return id != '' && exists(/databases/$(database)/documents/archivePreviewMembers/$(id));
@@ -1540,7 +1552,7 @@ service cloud.firestore {
     function archiveRef(id) { return /databases/$(database)/documents/archive/$(id); }
     match /archive/{id} {
       function okRecord(d) {
-        return d.title is string && d.title.size() > 0 && d.title.size() <= 150
+        return okReqStr(d.title, 150)
           && d.access in ['all', 'body', 'office', 'private']
           && d.get('bodyId', '') is string && (d.access == 'body') == (d.get('bodyId', '') != '')
           && d.get('shownTo', '') is string && (d.get('shownTo', '') == '' || d.shownTo == d.get('aboutId', ''))
@@ -1562,8 +1574,8 @@ service cloud.firestore {
       // Parts are written before a new record, so a part of a record that doesn't exist yet may be written too.
       match /parts/{n} {
         allow read: if seesRecord(get(archiveRef(id)).data);
-        allow create, update: if changesFile(id) && request.resource.data.keys().hasOnly(['data'])
-          && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+        allow create, update: if changesFile(id) && onlyKeys(['data'])
+          && okLen(request.resource.data.data, 950000);
         allow delete: if changesFile(id);
       }
     }
@@ -1571,22 +1583,22 @@ service cloud.firestore {
     // Private archive notes, access rules, staff details and source files are never copied here.
     match /applicationDocuments/{id} {
       allow read: if anyone();
-      allow create, update: if admin() && request.resource.data.keys().hasOnly(['title', 'date', 'link', 'fileName', 'fileType', 'parts', 'fileVersion'])
+      allow create, update: if admin() && onlyKeys(['title', 'date', 'link', 'fileName', 'fileType', 'parts', 'fileVersion'])
         && request.resource.data.keys().hasAll(['title', 'date', 'link', 'fileName', 'fileType', 'parts', 'fileVersion'])
-        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150
-        && request.resource.data.date is string && request.resource.data.date.size() <= 10
-        && request.resource.data.link is string && request.resource.data.link.size() <= 500
-        && request.resource.data.fileName is string && request.resource.data.fileName.size() <= 150
-        && request.resource.data.fileType is string && request.resource.data.fileType.size() <= 150
+        && okReqStr(request.resource.data.title, 150)
+        && okLen(request.resource.data.date, 10)
+        && okLen(request.resource.data.link, 500)
+        && okLen(request.resource.data.fileName, 150)
+        && okLen(request.resource.data.fileType, 150)
         && request.resource.data.parts is int && request.resource.data.parts >= 0 && request.resource.data.parts <= 24
-        && request.resource.data.fileVersion is string && request.resource.data.fileVersion.size() <= 80
+        && okLen(request.resource.data.fileVersion, 80)
         && ((request.resource.data.parts == 0 && request.resource.data.fileVersion == '') || (request.resource.data.parts > 0 && request.resource.data.fileVersion.size() > 0));
       allow delete: if admin();
       match /files/{version}/parts/{n} {
         allow read: if anyone() && exists(/databases/$(database)/documents/applicationDocuments/$(id))
           && get(/databases/$(database)/documents/applicationDocuments/$(id)).data.fileVersion == version;
-        allow create, update: if admin() && request.resource.data.keys().hasOnly(['data'])
-          && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+        allow create, update: if admin() && onlyKeys(['data'])
+          && okLen(request.resource.data.data, 950000);
         allow delete: if admin();
       }
     }
@@ -1594,7 +1606,7 @@ service cloud.firestore {
     // Council (a leadership group with "council" in its name) and is only allowed if the person really is in it.
     match /archivePreviewMembers/{id} {
       allow read: if manager() || isMe(id);
-      allow create, update: if manager() && request.resource.data.keys().hasOnly(['personId', 'bodyId']) && request.resource.data.personId == id
+      allow create, update: if manager() && onlyKeys(['personId', 'bodyId']) && request.resource.data.personId == id
         && request.resource.data.bodyId is string && request.resource.data.bodyId.size() > 0
         && exists(bodyRef(request.resource.data.bodyId))
         && get(bodyRef(request.resource.data.bodyId)).data.name.lower().matches('.*council.*')
@@ -1605,7 +1617,7 @@ service cloud.firestore {
     match /archivePreviews/{id}/parts/{n} {
       function managesRecord(id) { return admin() || (councilMember() && (!exists(archiveRef(id)) || recordAllows(get(archiveRef(id)).data))); }
       function okArchivePreviewPart(d) {
-        return d.keys().hasOnly(['data']) && d.data is string && d.data.size() <= 950000;
+        return keysOnly(d, ['data']) && okLen(d.data, 950000);
       }
       allow read: if seesRecord(get(archiveRef(id)).data);
       allow create, update: if okArchivePreviewPart(request.resource.data)
@@ -1621,7 +1633,7 @@ service cloud.firestore {
     // write the policy and record loans and returns. A loan is seen by the librarians and by the person who borrowed it.
     // A new loan needs the borrower's name and mobile number (a visitor not on the church's list has no personId).
     function librarian() {
-      return admin() || (anyone() && meIn(get(/databases/$(database)/documents/settings/church).data.get('librarianIds', [])));
+      return admin() || (anyone() && meIn(churchSettings().get('librarianIds', [])));
     }
     match /books/{id} {
       function validLibraryClaim(id) {
@@ -1636,24 +1648,24 @@ service cloud.firestore {
           && resource.data.get('removed', '') == '' && resource.data.get('repairing', false) == false;
       }
       allow read: if anyone();
-      allow create: if librarian() && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150;
-      allow update: if (librarian() && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 150)
+      allow create: if librarian() && okReqStr(request.resource.data.title, 150);
+      allow update: if (librarian() && okReqStr(request.resource.data.title, 150))
         || (anyone() && onlyChanges(['out', 'lastClaimId']) && validLibraryClaim(id));
       allow delete: if librarian();
     }
     match /loans/{id} {
       function okLoan(d) {
-        return d.bookId is string && d.personId is string && d.get('mobile', '') is string && d.get('mobile', '').size() <= 30
-          && (d.personId != '' || (d.get('visitor', false) == true && d.get('name', '') is string && d.get('name', '').size() > 0 && d.get('name', '').size() <= 100));
+        return d.bookId is string && d.personId is string && okStr(d, 'mobile', 30)
+          && (d.personId != '' || (d.get('visitor', false) == true && okReqStr(d.get('name', ''), 100)));
       }
       function pendingLibraryLoan(d) {
         return d.status == 'pending' && d.get('back', '') == '' && d.get('visitor', false) == false
           && d.personId is string && isMe(d.personId) && d.get('name', '') is string && d.get('name', '').size() > 0
           && d.get('name', '').size() <= 100 && d.get('mobile', '') is string && d.get('mobile', '').size() >= 7
           && d.get('mobile', '').size() <= 30
-          && d.get('note', '') is string && d.get('note', '').size() <= 300 && d.get('title', '') is string && d.get('title', '').size() <= 300
-          && d.get('out', '') is string && d.get('out', '').size() <= 40 && d.get('due', '') is string && d.get('due', '').size() <= 40
-          && d.keys().hasOnly(['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt']);
+          && okStr(d, 'note', 300) && okStr(d, 'title', 300)
+          && okStr(d, 'out', 40) && okStr(d, 'due', 40)
+          && keysOnly(d, ['bookId', 'title', 'personId', 'name', 'mobile', 'visitor', 'out', 'due', 'back', 'note', 'status', 'requestedAt', 'createdAt', 'updatedAt']);
       }
       function validClaimedBook(id) {
         let bookPath = /databases/$(database)/documents/books/$(request.resource.data.bookId);
@@ -1670,7 +1682,7 @@ service cloud.firestore {
     }
     match /libraryDuplicateIgnores/{id} {
       allow read: if librarian();
-      allow create, update: if librarian() && request.resource.data.keys().hasOnly(['pair', 'createdAt', 'updatedAt'])
+      allow create, update: if librarian() && onlyKeys(['pair', 'createdAt', 'updatedAt'])
         && request.resource.data.pair == id && id.size() <= 200;
       allow delete: if librarian();
     }
@@ -1685,14 +1697,14 @@ service cloud.firestore {
           && okCheckLine(l, 5) && okCheckLine(l, 6) && okCheckLine(l, 7) && okCheckLine(l, 8) && okCheckLine(l, 9);
       }
       function okLibraryChecks(d) {
-        return d.keys().hasOnly(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt'])
+        return keysOnly(d, ['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors', 'createdAt', 'updatedAt'])
           && d.keys().hasAll(['checkedAt', 'duplicateCount', 'authorCount', 'duplicates', 'authors'])
           && d.checkedAt is string && d.checkedAt.size() >= 10 && d.checkedAt.size() <= 40
           && d.duplicateCount is int && d.duplicateCount >= 0 && d.duplicateCount <= 999
           && d.authorCount is int && d.authorCount >= 0 && d.authorCount <= 999
           && okCheckLines(d.duplicates) && okCheckLines(d.authors)
-          && (!('createdAt' in d) || (d.createdAt is string && d.createdAt.size() <= 40))
-          && (!('updatedAt' in d) || (d.updatedAt is string && d.updatedAt.size() <= 40));
+          && (!('createdAt' in d) || (okLen(d.createdAt, 40)))
+          && (!('updatedAt' in d) || (okLen(d.updatedAt, 40)));
       }
       allow read: if librarian();
       allow create, update: if librarian() && id == 'summary' && okLibraryChecks(request.resource.data);
@@ -1700,16 +1712,16 @@ service cloud.firestore {
     }
     match /covers/{id} {
       allow read: if anyone();
-      allow create, update: if librarian() && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+      allow create, update: if librarian() && onlyKeys(['data', 'updatedAt'])
         && request.resource.data.data is string && request.resource.data.data.size() < 200000;
       allow delete: if librarian();
     }
     match /libraryPolicy/{doc} {
       allow read: if anyone();
       allow create, update: if doc == 'policy' && (librarian() || keeper())
-        && request.resource.data.keys().hasOnly(['text', 'name', 'type', 'data', 'updatedAt', 'by'])
-        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 20000
-        && request.resource.data.get('data', '') is string && request.resource.data.get('data', '').size() <= 900000;
+        && onlyKeys(['text', 'name', 'type', 'data', 'updatedAt', 'by'])
+        && okStr(request.resource.data, 'text', 20000)
+        && okStr(request.resource.data, 'data', 900000);
       allow delete: if librarian() || keeper();
     }
 
@@ -1719,7 +1731,7 @@ service cloud.firestore {
     match /libraryCatalogue/{page} {
       allow read: if anyone();
       allow create, update: if librarian() && page.matches('^p[0-9]{4}$')
-        && request.resource.data.keys().hasOnly(['v', 'b', 'off', '_at'])
+        && onlyKeys(['v', 'b', 'off', '_at'])
         && request.resource.data.v == 1
         && request.resource.data.b is map && request.resource.data.b.size() <= 250
         && request.resource.data.get('off', false) is bool
@@ -1758,12 +1770,12 @@ service cloud.firestore {
           && name == (first + ' ' + p.get('lastName', '')).trim();
       }
       function okReview(d) {
-        return d.keys().hasOnly(['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at',
+        return keysOnly(d, ['bookId', 'personId', 'name', 'stars', 'text', 'agreed', 'notice', 'at',
                                  'hidden', 'hiddenBy', 'hiddenAt', 'hiddenWhy', 'former'])
           && d.bookId is string && d.personId is string && rid == d.personId + '~' + d.bookId
           && d.stars is int && d.stars >= 1 && d.stars <= 5
           && d.text is string && d.text.size() >= 2 && d.text.size() <= 1000
-          && d.name is string && d.name.size() <= 100 && (d.name.size() > 0 || d.get('former', false) == true)
+          && okLen(d.name, 100) && (d.name.size() > 0 || d.get('former', false) == true)
           && d.agreed == true && d.notice is int && d.hidden is bool;
       }
       // The owner's answer 2: attendees see the reviews only where the church lets them see names
@@ -1801,7 +1813,7 @@ service cloud.firestore {
         && request.resource.data.hidden is bool
         && (request.resource.data.hidden
           ? (isMe(request.resource.data.get('hiddenBy', '')) && request.resource.data.get('hiddenAt', null) == request.time
-            && request.resource.data.get('hiddenWhy', '') is string && request.resource.data.get('hiddenWhy', '').size() <= 200)
+            && okStr(request.resource.data, 'hiddenWhy', 200))
           : !request.resource.data.keys().hasAny(['hiddenBy', 'hiddenAt', 'hiddenWhy']))
         && moved(resource.data.bookId, resource.data, true, request.resource.data, true);
 
@@ -1854,24 +1866,24 @@ service cloud.firestore {
       allow read: if anyone();
       allow delete: if false;
       allow create, update: if doc == 'ratings' && anyone()
-        && request.resource.data.keys().hasOnly(['b', 'last', 'at']) && request.resource.data.get('last', null) is string
+        && onlyKeys(['b', 'last', 'at']) && request.resource.data.get('last', null) is string
         && request.resource.data.get('at', null) == request.time && request.resource.data.get('b', null) is map
         && rateMove();
 
       // borrows: librarians only
       allow create, update: if doc == 'borrows' && librarian()
-        && request.resource.data.keys().hasOnly(['n', 'since', 'updatedAt'])
+        && onlyKeys(['n', 'since', 'updatedAt'])
         && request.resource.data.get('n', {}) is map
-        && request.resource.data.get('since', '') is string && request.resource.data.get('since', '').size() <= 10
-        && request.resource.data.get('updatedAt', '') is string && request.resource.data.get('updatedAt', '').size() <= 40;
+        && okStr(request.resource.data, 'since', 10)
+        && okStr(request.resource.data, 'updatedAt', 40);
 
       // out (see above): a librarian keeps it; anyone else only with their own valid request, to the true number
       allow create, update: if doc == 'out'
-        && request.resource.data.keys().hasOnly(['o', 'last', 'at', 'checked', 'full'])
+        && onlyKeys(['o', 'last', 'at', 'checked', 'full'])
         && request.resource.data.get('o', null) is map && request.resource.data.get('last', null) is string
         && request.resource.data.get('at', null) == request.time
-        && request.resource.data.get('checked', '') is string && request.resource.data.get('checked', '').size() <= 40
-        && request.resource.data.get('full', '') is string && request.resource.data.get('full', '').size() <= 40
+        && okStr(request.resource.data, 'checked', 40)
+        && okStr(request.resource.data, 'full', 40)
         && (librarian()
           || (anyone() && resource != null
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['o', 'last', 'at'])
@@ -1884,10 +1896,10 @@ service cloud.firestore {
     match /partnerInfo/{doc} {
       allow read: if anyone();
       allow create, update: if doc == 'requirements' && (may('settings') || rector())
-        && request.resource.data.keys().hasOnly(['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by'])
-        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 20000
-        && request.resource.data.get('link', '') is string && request.resource.data.get('link', '').size() <= 500
-        && request.resource.data.get('data', '') is string && request.resource.data.get('data', '').size() <= 900000;
+        && onlyKeys(['text', 'link', 'name', 'type', 'data', 'updatedAt', 'by'])
+        && okStr(request.resource.data, 'text', 20000)
+        && okStr(request.resource.data, 'link', 500)
+        && okStr(request.resource.data, 'data', 900000);
       allow delete: if may('settings') || rector();
     }
 
@@ -1909,21 +1921,21 @@ service cloud.firestore {
     }
     function in31Days(ms) { return ms is int && ms <= request.time.toMillis() + 31 * 86400000; }
     function okCommunity(p, d) {
-      return d.title is string && d.title.size() > 0 && d.title.size() <= 80
+      return okReqStr(d.title, 80)
         && d.get('body', '') is string && d.get('body', '').size() <= (p == 'market' ? 1000 : 600)
-        && d.personId is string && d.get('name', '') is string && d.get('name', '').size() <= 60
+        && d.personId is string && okStr(d, 'name', 60)
         && d.status in ['waiting', 'live', 'change', 'declined', 'done'] && d.endsAt is int
         && d.get('renews', 0) is int && d.get('renews', 0) <= 2
-        && d.get('note', '') is string && d.get('note', '').size() <= 300 && d.get('by', '') is string && d.get('by', '').size() <= 60
+        && okStr(d, 'note', 300) && okStr(d, 'by', 60)
         && d.get('reports', []) is list && d.get('reports', []).size() <= 50
         && (p == 'board'
-          ? d.keys().hasOnly(['kind', 'title', 'body', 'phone', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt'])
-            && d.kind in ['need', 'offer', 'notice', 'thanks'] && d.get('phone', '') is string && d.get('phone', '').size() <= 30
-          : d.keys().hasOnly(['kind', 'title', 'body', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt', 'price', 'offer', 'condition', 'category', 'area', 'photos', 'thumb'])
+          ? keysOnly(d, ['kind', 'title', 'body', 'phone', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt'])
+            && d.kind in ['need', 'offer', 'notice', 'thanks'] && okStr(d, 'phone', 30)
+          : keysOnly(d, ['kind', 'title', 'body', 'personId', 'name', 'status', 'endsAt', 'renews', 'note', 'by', 'decidedAt', 'doneAt', 'reports', 'createdAt', 'updatedAt', 'price', 'offer', 'condition', 'category', 'area', 'photos', 'thumb'])
             && d.kind in ['sale', 'wanted', 'free'] && d.get('price', 0) is number && d.get('price', 0) >= 0
-            && d.get('condition', '') is string && d.get('condition', '').size() <= 20 && d.get('category', '') is string && d.get('category', '').size() <= 20
-            && d.get('area', '') is string && d.get('area', '').size() <= 60
-            && d.get('photos', 0) is int && d.get('photos', 0) <= 3 && d.get('thumb', '') is string && d.get('thumb', '').size() <= 60000);
+            && okStr(d, 'condition', 20) && okStr(d, 'category', 20)
+            && okStr(d, 'area', 60)
+            && d.get('photos', 0) is int && d.get('photos', 0) <= 3 && okStr(d, 'thumb', 60000));
     }
     function seesItem(p, d) { return communityPerson() && (d.status in ['live', 'done'] || isMe(d.personId) || keepsPart(p)); }
     // Cheap checks first, and the long one (okCommunity) last: Firestore allows 1000 steps per request.
@@ -1966,7 +1978,7 @@ service cloud.firestore {
       function listingRef(id) { return /databases/$(database)/documents/market/$(id); }
       allow read: if seesItem('market', get(listingRef(id)).data);
       allow create, update: if anyone() && isMe(getAfter(listingRef(id)).data.personId) && getAfter(listingRef(id)).data.status == 'waiting'
-        && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'createdAt']) && request.resource.data.data is list && request.resource.data.data.size() <= 3;
+        && onlyKeys(['data', 'updatedAt', 'createdAt']) && request.resource.data.data is list && request.resource.data.data.size() <= 3;
       allow delete: if keepsPart('market') || (anyone() && exists(listingRef(id)) && isMe(get(listingRef(id)).data.personId));
     }
     // ---------- Events (js/events.js; docs/COMMUNITY-PLAN.md part 1) ----------
@@ -1987,13 +1999,13 @@ service cloud.firestore {
     match /events/{id} {
       function okClock(s) { return s is string && (s == '' || s.matches('[0-2][0-9]:[0-5][0-9]')); }
       function okEvent(d) {
-        return d.keys().hasOnly(['title', 'about', 'date', 'time', 'end', 'place', 'address', 'who', 'signup', 'closes', 'guests', 'email', 'status', 'byId', 'byName', 'createdAt', 'updatedAt'])
-          && d.title is string && d.title.size() > 0 && d.title.size() <= 80 && d.get('about', '') is string && d.get('about', '').size() <= 1500
+        return keysOnly(d, ['title', 'about', 'date', 'time', 'end', 'place', 'address', 'who', 'signup', 'closes', 'guests', 'email', 'status', 'byId', 'byName', 'createdAt', 'updatedAt'])
+          && okReqStr(d.title, 80) && okStr(d, 'about', 1500)
           && okDay(d.date) && okClock(d.time) && d.time != '' && okClock(d.get('end', ''))
-          && d.get('place', '') is string && d.get('place', '').size() <= 80 && d.get('address', '') is string && d.get('address', '').size() <= 160
+          && okStr(d, 'place', 80) && okStr(d, 'address', 160)
           && d.who in ['all', 'partners'] && d.signup is bool && (d.get('closes', '') == '' || okDay(d.get('closes', '')))
           && d.get('guests', 0) is int && d.get('guests', 0) >= 0 && d.get('guests', 0) <= 10 && d.get('email', false) is bool
-          && d.status in ['live', 'cancelled'] && d.get('byId', '') is string && d.get('byName', '') is string && d.get('byName', '').size() <= 100;
+          && d.status in ['live', 'cancelled'] && d.get('byId', '') is string && okStr(d, 'byName', 100);
       }
       allow read: if robot() || seesEvent(resource.data);
       allow create, update: if organises() && okEvent(request.resource.data);
@@ -2001,11 +2013,11 @@ service cloud.firestore {
     }
     match /eventSignups/{id} {
       function okSignup(id, d) {
-        return d.keys().hasOnly(['eventId', 'by', 'people', 'names', 'guests', 'email', 'lang', 'mailed', 'addedBy', 'createdAt', 'updatedAt'])
+        return keysOnly(d, ['eventId', 'by', 'people', 'names', 'guests', 'email', 'lang', 'mailed', 'addedBy', 'createdAt', 'updatedAt'])
           && d.eventId is string && d.by is string && id == d.eventId + '_' + d.by
           && d.people is list && d.people.size() > 0 && d.people.size() <= 12 && d.get('names', []) is list && d.get('names', []).size() <= 12
           && d.get('guests', 0) is int && d.get('guests', 0) >= 0 && d.get('guests', 0) <= 10
-          && d.get('email', '') is string && d.get('email', '').size() <= 200 && d.get('lang', '') is string && d.get('lang', '').size() <= 10
+          && okStr(d, 'email', 200) && okStr(d, 'lang', 10)
           && d.get('mailed', []) is list && d.get('mailed', []).size() <= 2 && d.get('addedBy', '') is string;
       }
       // Signing up (or changing it): only while the event is on and takes sign-ups, and never changing what the robot noted
@@ -2076,12 +2088,12 @@ service cloud.firestore {
     function pettyCouncilPerson(pid) { return exists(/databases/$(database)/documents/archivePreviewMembers/$(pid)); }
     match /pettyTins/{id} {
       function okTin(d) {
-        return d.keys().hasOnly(['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
+        return keysOnly(d, ['name', 'kind', 'users', 'float', 'low', 'selfApprove', 'colour', 'active', 'cash', 'steps', 'lastEntry', 'closedTo', 'by', 'createdAt', 'updatedAt'])
           && d.get('closedTo', '') is string
-          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && okReqStr(d.name, 60)
           && d.kind in ['shared', 'personal'] && d.users is list && d.users.size() <= 50 && (d.kind == 'shared' || d.users.size() == 1)
           && d.float is int && d.float >= 0 && d.get('low', 0) is int && d.get('low', 0) >= 0 && d.get('selfApprove', false) is bool && d.active is bool
-          && d.get('colour', '') is string && d.get('colour', '').size() <= 20 && d.cash is int && d.steps is int;
+          && okStr(d, 'colour', 20) && d.cash is int && d.steps is int;
       }
       // The cash moves only with the entry that moves it (the entry's own rule checks by how much); a transfer moves two tins.
       function pettyCashMove(id) {
@@ -2132,24 +2144,26 @@ service cloud.firestore {
           && (t1.cash >= 0 || (d.get('belowZero', false) == true && pettyBossOf(m)));
       }
       function okEntry(d) {
-        return d.keys().hasOnly(['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
+        return keysOnly(d, ['tin', 'type', 'kind', 'taken', 'amount', 'what', 'category', 'date', 'by', 'status', 'keeperOk', 'secondOk', 'slipAt', 'slipLost',
             'note', 'backNote', 'voidBy', 'voidReason', 'paidBy', 'belowZero', 'step', 'month', 'decidedAt', 'createdAt', 'updatedAt', 'toTin', 'toStep'])
           && d.tin is string && d.type in ['spend', 'topup', 'adjust', 'transfer'] && (d.type != 'adjust' || d.get('kind', '') in ['short', 'over'])
           && (d.type == 'transfer' ? d.toTin is string && d.toTin != d.tin && d.toStep is int && !d.keys().hasAny(['kind', 'taken', 'slipAt'])
             : !d.keys().hasAny(['toTin', 'toStep'])) && d.status in ['draft', 'cash-out', 'waiting', 'sent-back', 'approved', 'reimbursed', 'voided']
           && (d.type != 'spend' || d.get('kind', '') in ['cash', 'paid'])
           && d.amount is int && d.amount >= 0 && d.amount <= 100000000 && d.get('taken', 0) is int && d.get('taken', 0) >= 0 && d.get('taken', 0) <= 100000000
-          && d.get('category', '') is string && d.get('category', '').size() <= 40
+          && okStr(d, 'category', 40)
           && (d.get('kind', '') != 'cash' || d.status == 'draft' || d.amount <= d.get('taken', 0))
-          && okDay(d.date) && d.by is string && d.step is int && d.get('what', '') is string && d.get('what', '').size() <= 200;
+          && okDay(d.date) && d.by is string && d.step is int && okStr(d, 'what', 200);
       }
       function pettyHasSlip(id) { return existsAfter(pettyRef('pettySlips', id)); }
       function pettyDone(d) { return d.get('keeperOk', '') != '' && (d.amount <= pettyLevel() || d.get('secondOk', '') != ''); }
+      // Neither approval given yet
+      function pettyNoOks(d) { return d.get('keeperOk', '') == '' && d.get('secondOk', '') == ''; }
       function pettyNoExtras(d) { return !d.keys().hasAny(['slipLost', 'voidBy', 'voidReason', 'paidBy', 'belowZero']); }
       // A new spend, by the person who spent it, on a tin they use: a draft, cash out, or sent with its slip
       function pettyTinUser(tin, m) { let t = get(pettyRef('pettyTins', tin)).data; return m in t.users && t.active == true; }
       function newPettySpend(id, d, m) {
-        return d.by == m && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
+        return d.by == m && pettyNoOks(d) && pettyNoExtras(d)
           && (d.status == 'draft' || (d.status == 'cash-out' && d.kind == 'cash' && d.taken > 0) || (d.status == 'waiting' && d.amount > 0 && pettyHasSlip(id)))
           && pettyTinUser(d.tin, m);
       }
@@ -2161,16 +2175,16 @@ service cloud.firestore {
       // An adjustment: made only together with the month's record that counted a different amount (pettyCloseOk), by its Keeper
       function newPettyAdjust(id, d, m) {
         let mo = pettyRef('pettyMonths', d.tin + '_' + d.get('month', ''));
-        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
-          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && pettyNoOks(d) && pettyNoExtras(d)
+          && okReqStr(d.get('note', ''), 300)
           && pettyKeeperOf(m) && !exists(mo) && existsAfter(mo) && getAfter(mo).data.get('adjust', '') == id;
       }
       // A transfer between tins (stage 3), recorded by a Keeper or Administrator with a reason; it waits, moving nothing yet. The tin it
       // goes to must be in use and open for its date (the tin it comes from is checked with every entry).
       function newPettyTransfer(d, m) {
         let to = get(pettyRef('pettyTins', d.toTin)).data;
-        return d.by == m && d.status == 'waiting' && d.amount > 0 && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && pettyNoExtras(d)
-          && d.get('note', '') is string && d.get('note', '').size() > 0 && d.get('note', '').size() <= 300
+        return d.by == m && d.status == 'waiting' && d.amount > 0 && pettyNoOks(d) && pettyNoExtras(d)
+          && okReqStr(d.get('note', ''), 300)
           && pettyBossOf(m) && to.active == true && pettyOpen(to, d.date);
       }
       // A transfer's cash: only on approval, both tins at once, one step each, the tin it comes from never below zero. Otherwise
@@ -2197,7 +2211,7 @@ service cloud.firestore {
       // The person who spent it, while it is theirs: fill it in, record cash out, send it (with its slip)
       function pettyOwnerEdits(id, b, d, m) {
         return b.type == 'spend' && b.by == m && b.status in ['draft', 'cash-out', 'sent-back'] && d.by == m && d.type == b.type && d.get('kind', '') == b.get('kind', '')
-          && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('slipLost', null) == b.get('slipLost', null)
+          && pettyNoOks(d) && d.get('slipLost', null) == b.get('slipLost', null)
           && !d.keys().hasAny(['voidBy', 'voidReason', 'paidBy', 'belowZero'])
           && (b.status == 'draft' || d.get('taken', 0) == b.get('taken', 0))
           && (d.status == b.status || d.status == 'waiting' || (b.status == 'draft' && d.status == 'cash-out'))
@@ -2234,7 +2248,7 @@ service cloud.firestore {
       // A lost slip: an Administrator (not the spender) gives the first approval with a reason
       function pettyLostSlip(b, d, m) {
         return b.type == 'spend' && b.by != m && b.status in ['draft', 'cash-out', 'sent-back', 'waiting']
-          && d.slipLost.keys().hasOnly(['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
+          && keysOnly(d.slipLost, ['by', 'reason', 'at']) && d.slipLost.get('by', '') == m && d.slipLost.reason is string
           && d.slipLost.reason.size() > 0 && d.slipLost.reason.size() <= 300
           && d.get('keeperOk', '') == m && d.get('secondOk', '') == b.get('secondOk', '') && d.get('secondOk', '') != m
           && d.amount > 0 && d.status in ['waiting', 'approved'] && (d.status == 'approved') == pettyDone(d)
@@ -2243,7 +2257,7 @@ service cloud.firestore {
       }
       // Back to the person with a note (approvals so far cleared)
       function pettySendsBack(b, d, m) {
-        return b.type == 'spend' && d.get('keeperOk', '') == '' && d.get('secondOk', '') == '' && d.get('backNote', '') is string
+        return b.type == 'spend' && pettyNoOks(d) && d.get('backNote', '') is string
           && d.get('backNote', '').size() > 0 && d.get('backNote', '').size() <= 300
           && onlyChanges(['status', 'keeperOk', 'secondOk', 'backNote', 'decidedAt', 'updatedAt']) && pettySeesAllOf(m);
       }
@@ -2289,10 +2303,10 @@ service cloud.firestore {
     match /pettyMonths/{id} {
       // A month closed (stage 2): the Keeper's count, read by those who see every entry; confirmed once by a second person.
       function okMonth(id, d) {
-        return d.keys().hasOnly(['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
+        return keysOnly(d, ['tin', 'month', 'expected', 'counted', 'difference', 'closedBy', 'closedAt', 'note', 'adjust', 'confirmedBy', 'createdAt', 'updatedAt'])
           && d.tin is string && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$') && id == d.tin + '_' + d.month
           && d.expected is int && d.counted is int && d.counted >= 0 && d.difference == d.counted - d.expected
-          && d.get('note', '') is string && d.get('note', '').size() <= 300;
+          && okStr(d, 'note', 300);
       }
       // expected is the tin's running total as it is (the total doesn't move in this write); a difference comes with its adjustment
       function pettyCloseOk(d, m) {
@@ -2307,7 +2321,7 @@ service cloud.firestore {
           && a.kind == (d.difference < 0 ? 'short' : 'over') && a.date > d.month + '-31';
       }
       function pettyConfirms(b, d, m) {
-        return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && d.confirmedBy.keys().hasOnly(['by', 'at'])
+        return !('confirmedBy' in b) && onlyChanges(['confirmedBy', 'updatedAt']) && keysOnly(d.confirmedBy, ['by', 'at'])
           && d.confirmedBy.get('by', '') == m && b.closedBy != m && (admin() || pettyCouncilPerson(m));
       }
       allow read: if anyone() && pettySeesAllOf(me());
@@ -2321,8 +2335,8 @@ service cloud.firestore {
     match /pettyNames/{pid} {
       allow read: if anyone() && (isMe(pid) || pettySeesAllOf(me()));
       allow create, update: if anyone() && (isMe(pid) || pettyBossOf(me()))
-        && request.resource.data.keys().hasOnly(['name', 'createdAt', 'updatedAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
+        && onlyKeys(['name', 'createdAt', 'updatedAt'])
+        && okReqStr(request.resource.data.name, 100);
       allow delete: if admin();
     }
     match /pettySlips/{id} {
@@ -2336,7 +2350,7 @@ service cloud.firestore {
       }
       function pettySlipDraft(id, m) { let e = get(pettyEntryRef(id)).data; return e.by == m && e.status == 'draft'; }
       allow read: if anyone() && pettySlipReader(id, me());
-      allow create, update: if anyone() && request.resource.data.keys().hasOnly(['data', 'at']) && request.resource.data.data is string
+      allow create, update: if anyone() && onlyKeys(['data', 'at']) && request.resource.data.data is string
         && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 400000 && pettySlipWriter(id, me());
       allow delete: if anyone() && pettySlipDraft(id, me());
     }
@@ -2352,7 +2366,7 @@ service cloud.firestore {
     // it with the person (purge). The day-by-day counts can't be checked one by one here: js/usage.js keeps them tidy.
     match /appUse/{pid} {
       function okUse(pid, d) {
-        return d.keys().hasOnly(['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'])
+        return keysOnly(d, ['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'])
           && d.keys().hasAll(['id', 'firstSeen', 'lastSeen', 'version', 'platform', 'days'])
           && d.id == pid
           && d.firstSeen is string && d.firstSeen.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$')
@@ -2361,7 +2375,7 @@ service cloud.firestore {
           && d.platform in ['android', 'app', 'browser']
           && d.days is map && d.days.size() <= 35;
       }
-      allow read: if mine(pid) || isRole(['admin', 'pastor']);
+      allow read: if mine(pid) || manager();
       allow create, update: if mine(pid) && okUse(pid, request.resource.data);
       allow delete: if admin();
     }
@@ -2379,25 +2393,25 @@ service cloud.firestore {
       function histPrivate() { return ['medical', 'photo', 'idNumber', 'pin', 'pinHash']; }
       function histClean(v) { return v == null || (v is map && !v.keys().hasAny(histPrivate())); }
       function histMayWrite(d) {
-        return isRole(['admin', 'pastor'])
+        return manager()
           || (d.c in histRosters() && rosterer())
           || (d.c == 'people' && mine(d.rid) && d.kind == 'edit'
               && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate']));
       }
       function okHist(id, d) {
-        return d.keys().hasOnly(['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
+        return keysOnly(d, ['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])
           && d.keys().hasAll(['id', 'c', 'rid', 'at', 'by', 'kind', 'fields'])
           && d.id == id
           && (d.c in histStaff() || d.c in histRosters())
-          && d.rid is string && d.rid.size() > 0 && d.rid.size() <= 100
+          && okReqStr(d.rid, 100)
           && d.at is string && d.at.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9] [0-2][0-9]:[0-5][0-9]$')
           && d.kind in histKinds()
           && d.fields is list && d.fields.size() <= 200
-          && d.get('byName', '') is string && d.get('byName', '').size() <= 120
+          && okStr(d, 'byName', 120)
           && histClean(d.get('before', null)) && histClean(d.get('after', null))
           && isMe(d.by);
       }
-      allow read: if isRole(['admin', 'pastor']);
+      allow read: if manager();
       allow create: if anyone() && okHist(id, request.resource.data) && histMayWrite(request.resource.data);
       allow update: if anyone() && okHist(id, request.resource.data) && histMayWrite(request.resource.data)
         && resource.data.by == request.resource.data.by && resource.data.c == request.resource.data.c && resource.data.rid == request.resource.data.rid;
@@ -2642,12 +2656,12 @@ service cloud.firestore {
       allow create: if anyone()
         && request.resource.data.byEmail == request.auth.token.email.lower()
         && request.resource.data.ts == request.time
-        && request.resource.data.keys().hasOnly(['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts'])
-        && request.resource.data.get('action', '') is string && request.resource.data.get('action', '').size() <= 4000
-        && request.resource.data.get('who', '') is string && request.resource.data.get('who', '').size() <= 200
-        && request.resource.data.get('target', '') is string && request.resource.data.get('target', '').size() <= 500
-        && request.resource.data.get('at', '') is string && request.resource.data.get('at', '').size() <= 40
-        && request.resource.data.get('id', '') is string && request.resource.data.get('id', '').size() <= 100;
+        && onlyKeys(['id', 'at', 'who', 'action', 'target', 'byEmail', 'ts'])
+        && okStr(request.resource.data, 'action', 4000)
+        && okStr(request.resource.data, 'who', 200)
+        && okStr(request.resource.data, 'target', 500)
+        && okStr(request.resource.data, 'at', 40)
+        && okStr(request.resource.data, 'id', 100);
       allow update, delete: if false;
     }
   }

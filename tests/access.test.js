@@ -167,6 +167,21 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   });
   const fullest = Object.keys(perBlock).sort((a, b) => perBlock[b] - perBlock[a])[0];
   ok(Object.keys(perBlock).length > 90 && perBlock[fullest] <= 45, 'firestore.rules: at most 45 functions in any one match block (' + fullest + ': ' + perBlock[fullest] + ')');
+  // Firebase also refuses rules whose compiled size is 256,000 bytes or more ("Total size of compiled executables", 11 Dec 2026:
+  // 260,373). Comments don't count, code does: estimated as tools/rules-size.mjs does (5.374 bytes a token, from that one real
+  // figure). Kept at or under 250,000 to leave a little room.
+  let code = '';
+  for (let i = 0; i < rules.length;) {
+    const ch = rules[i];
+    if (ch === "'" || ch === '"') { const j = rules.indexOf(ch, i + 1); code += rules.slice(i, j + 1); i = j + 1; }
+    else if (ch === '/' && rules[i + 1] === '/') { const j = rules.indexOf('\n', i); i = j < 0 ? rules.length : j; }
+    else { code += ch; i++; }
+  }
+  const ruleTokens = (code.match(/[A-Za-z_]\w*|\d+|'[^']*'|"[^"]*"|\S/g) || []).length, compiled = Math.round(ruleTokens * 260373 / 48450);
+  console.log('  firestore.rules: ' + ruleTokens + ' tokens, about ' + compiled + ' bytes once compiled (node tools/rules-size.mjs)');
+  ok(compiled <= 250000, 'firestore.rules: about ' + compiled + ' bytes once compiled, at most 250,000 (Firebase refuses 256,000) – write a check that is'
+    + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okLen, okReqStr, onlyKeys, keysOnly, manager, churchSettings);'
+    + ' never inside match /messages (its steps); a module with rules of its own needs the Architect\'s plan for room first');
   // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
   // still need room, and 13,289 bytes are kept back for fixes. Pastoral care's own part is measured between its two markers.
   const bytes = Buffer.byteLength(rules), pc = (rules.match(/\/\/ ---------- Pastoral care and visits[\s\S]*?\/\/ ---------- end of Pastoral care and visits ----------/) || [''])[0];

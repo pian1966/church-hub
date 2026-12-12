@@ -146,3 +146,42 @@ Choose how often people at each care level are visited, how many people one visi
 rename it in its box, or remove it with the bin button – **Undo** puts it back), the prayer team’s message group, the communion assistants and how long records are kept. The **Who does what** lines show the designated jobs; they are
 chosen under Access and roles. The **concern contacts** are the only people who read a concern about a minister. Once a year Home asks whether the list is still
 right: choose **This list is right**, or **Change the list**. An Administrator who is also a minister cannot change it; a second Administrator is needed.
+
+## Where do I see how pastoral care is going?
+For: Pastors, Coordinators
+Also asked: Visited this month. Who has not been visited. Pastoral care overview. Follow-ups due.
+
+Open **Pastoral care** and choose **Overview**. Four cards show **Visited this month**, **Follow-ups due**, **Seriously ill** and
+**Not visited in a while**. Under them, plain graphs show visits month by month, how many households have been visited lately, and how
+the visits are shared between visitors. Each graph has its numbers written under **See the numbers**. How long counts as "a while" is set in Settings → Pastoral care.
+
+## How does the map work?
+For: Pastors, Coordinators
+Also asked: Map of visits. Who lives near me. Plan a round. Gaps on the map.
+
+Choose **Map** on **Pastoral care**. Each household with an address has a pin; its colour and icon say how recently it was visited. Filter by
+Care Group or by who has been visited, switch on **Gaps** to light up the households not visited in a while, or use **Plan a round** to pick households and open the
+route in Google Maps or Apple Maps. The map is only loaded when you open it. The church chooses in Settings → Pastoral care whether it shows exact places, only
+the area, or no map at all. When it shows the area only, there is no route.
+
+## How do I prepare this month's summary?
+For: Pastors, Coordinators
+Also asked: Monthly summary. Print the pastoral care summary. Seven measures.
+
+Choose **Reports**, pick the month and tap **Prepare this month's summary**. It works out the seven measures, keeps the numbers for Council
+(never names) and shows the summary. Names of people at care levels 1 and 2 appear only for the Rector, the ministers and the coordinator. Choose **Print** to print it.
+
+## How do I get the report for Council?
+For: Pastors, Coordinators
+Also asked: Yearly report. Report every six months. Download as PDF.
+
+On **Reports**, the **Council report** (every six months) and the **Yearly report** show totals only, each beside the period before, and never a name. In the Council report you can type what went well,
+what was hard and what you ask of Council, and the fuel figure. Choose **Print** or **Download as PDF**. What you type is not kept: print or download it before you leave the page.
+
+## What is the coordinator's weekly checklist?
+For: Pastors, Coordinators
+Also asked: What needs doing this week. Pastoral care to do.
+
+On **Home** the coordinator sees a short list of what needs doing this week: overdue visits, people whose consent has not been asked, needs with nobody responsible, monthly returns still
+to come, the communion list to prepare, and prayer requests to pass on (initials only). When all is well, it says so.
+

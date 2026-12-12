@@ -178,7 +178,7 @@ Compiled bytes (estimate). "Allowance" is the most the change may add; a design 
 
 | Change | Likely cost | Allowance | Notes |
 |---|---|---|---|
-| **D3: the Seriously ill list's own small record** | 0 to 1,300 | **1,300** | Section 7. It can take lines out of `care` and `visits` as well as add a block |
+| **D3: the Seriously ill list's own small record** | 0 to 1,300 | **1,300** | Section 7. It takes a branch out of `care` as well as adding a block |
 | Every church: task 012 rules versions | 150 to 250 | **300** | Write the number inside `match /rulesAtLeast`, not as `rulesVersion()` on the database level: no place is spare there |
 | Every church: task 011 the public card | 250 to 400 | **400** | Use `onlyKeys` |
 | Tasks 013 and 061 | 0 | 0 | No rules |
@@ -257,8 +257,9 @@ Yes. What has to happen, in order:
 2. D3's own short design by the Architect (half a session). The shape I expect: a record for each person on the list, written **in
    the same save** as the entry by whoever may change the entry, and checked against the entry (`getAfter`) so it can only say what
    the entry says: name, where they are, since when, and the date of the last visit. The secretary and every Care Group leader read
-   that record. The `forList` branch then comes **out** of the read rule of `care`, and the matching one out of `visits`. Lines go
-   as well as come, so the net cost may be near nothing.
+   that record. The `forList` branch then comes **out** of the read rule of `care`. Lines go as well as come, so the net cost may
+   be near nothing. Whether the dates of visits to people on the list can move to the small record too (so that `visits` loses its
+   own `ill` branch) is for that design to settle.
 3. Opus builds it; the Architect reads it; Sonnet changes the Seriously ill list's screen to read the small record.
 4. The rules publish themselves. Pastoral care is not switched on at the church yet, so no phone is left behind with an old app.
 

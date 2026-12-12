@@ -18,3 +18,12 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
 5. **Deletion requests.** Done in 0.149.4: an Administrator is told, every time and whether or not the person was on the care list, what a pastor's safeguarding keeps (`PrivacyCareNote`, Privacy and the Bin).
 6. **Messages.** `pc_` reminders are shown with their words from `Visits.sentence` (`VisitsUI.note`), derived from the person's entry
    on the reader's phone; a person who cannot see the entry any more gets "This is no longer needed."
+
+## From 5b (0.150.0)
+7. **The monthly return's counts.** A visitor's phone does not list visits, so the visits and calls boxes of the monthly return start empty
+   (or from what is on the phone) and the visitor types them. A `Store` function that counts a visitor's own visits for the month would fill them in.
+8. **Saved places** (Settings → Pastoral care) can be added and renamed but not removed: no `Store` function deletes a `visitPlaces` record.
+9. **Seriously ill list.** It shows only the four things, but the phone of a secretary or Care Group leader still holds whole entries (`care:ill`)
+   until the design's D3 trims what that list carries. The screen never shows more than the four things.
+10. **Settings writes.** Settings → Pastoral care opens for Administrators (`visits.settings`). The coordinator reaches the same lists only through the Team tab.
+

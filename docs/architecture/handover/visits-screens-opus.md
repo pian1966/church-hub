@@ -47,3 +47,15 @@ Written by the Sonnet-tier session that built Part 1 (0.149.0). Nothing in `fire
    asked not to be listed – `Visits.reopenWarning`). On a person's page and in a closed entry: **Reopen their care**. No rule change.
 12. **The Seriously ill list's own record (D3)** is still to do as its own step, after the rules' size allowance is raised (the compiled
    estimate was 247,749 of 250,000 after 5c).
+
+## From 6 (0.151.0)
+13. **Count again (the coordinator's recount) is not built.** No `Store` function reads one month's visits for the whole church (only `careOpen`, one person at a time) or writes `careTally`. A function that
+    recounts a month from the visits and writes `careTally/<ym>` is needed; then the Reports tab can offer **Count again** (show the difference first, then an Undo bar).
+14. **The Council report's three boxes and the fuel figure are not stored.** `Store.careMonthSave` writes `careMonth` and `careStats` for the same month only. They live on the page and go into the print or PDF, and the screen says "Nothing here is stored". A `Store` function (and a rule) for a small report document would let them be kept.
+15. **`careTally/last` is keyed by person, not household.** `Store.visitSave` uses `people.householdId || pid`, but real people carry `familyId`. The screens fold by `familyId` (`VisitsOverview.lastDays`); the data layer should write `familyId` first.
+16. **Church health lines** (`careLate`, `careLoad`, `careCheck`, `careReturn`, `careLeads`) are worked out only on an Administrator's phone that holds care entries. An Administrator who is not on the care team sees none of them. Counts come from `Visits.healthLines`.
+17. **Council members cannot open the reports.** `show()` in `js/mod-visits.js` offers Reports to `visits.totals` only through the Pastoral care page; a Council member who is neither pastor nor coordinator has no way in. The Council report is a printout today.
+18. **The PDF** is a small writer of our own (Latin-1, plain text blocks, no fonts to embed). Names in other scripts would be lost; it is meant for totals only.
+19. **The map** uses OpenStreetMap tiles (attribution shown, newest 400 kept for offline). Households with no `address.lat`/`lng` are not on the map; there is no geocoding. Area-only mode uses `Visits.fuzz`.
+20. **Translations** of the new words in isiZulu, isiXhosa and Sesotho were written by Claude and need a native reader. Demo data has no `careMonth` sample.
+

@@ -10,7 +10,11 @@
   /** The tabs this person may open, in order; the first one is the page's own address (#/visits). */
   function tabs() {
     var t = [];
-    if (can('list')) { t.push(['list', T('Care list')]); t.push(['referrals', T('Referrals'), VisitsList.refCount()]); t.push(['team', T('Team')]); }
+    if (can('list')) { t.push(['list', T('Care list')]);
+      if (can('overview')) { t.push(['overview', T('Overview')]); if (VisitsMap.available()) t.push(['map', T('Map')]); }
+      if (can('totals')) t.push(['reports', T('Reports')]);
+      t.push(['referrals', T('Referrals'), VisitsList.refCount()]); t.push(['team', T('Team')]); }
+    else if (can('overview')) { t.push(['overview', T('Overview')]); if (VisitsMap.available()) t.push(['map', T('Map')]); if (can('totals')) t.push(['reports', T('Reports')]); }
     if (can('mine')) t.push(['mine', T('My people')]);
     if (can('group')) t.push(['group', T('My group')]);
     if (can('ill') && !can('list')) t.push(['ill', T('Seriously ill')]);
@@ -18,7 +22,7 @@
     if (can('concerns') || can('list')) t.push(['concerns', T('Concerns'), VisitsUI.flagsOf().length]);
     return t;
   }
-  function show() { return ['record', 'list', 'concerns', 'mine', 'group', 'ill', 'round'].some(can); }
+  function show() { return ['record', 'list', 'concerns', 'mine', 'group', 'ill', 'round', 'overview', 'totals'].some(can); }
   /** A communion assistant, or the secretary: the page is only what their tab shows – no Record a visit, no board. */
   function onlyOne() { return !can('list') && !can('mine') && !can('group'); }
   function render(p) {
@@ -34,17 +38,17 @@
     if (VisitsRecord.started() && !document.getElementById('v-rec')) html += '<div class="note info v-draftnote">' + T('You have a visit you started.') + ' <button type="button" class="link" data-act="visits:record">' + T('Carry on') + '</button></div>';
     if (ts.length > 1) html += '<nav class="seg">' + ts.map(function (x, i) { return '<a href="#/visits' + (i ? '/' + x[0] : '') + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + (x[2] ? ' <span class="badge">' + x[2] + '</span>' : '') + '</a>'; }).join('') + '</nav>';
     var body = !ts.length ? P.empty(T('Record a visit in about thirty seconds'), T('Who you visited, where, and a short note on who may read it. If you are offline it waits and is sent when you are back.'), '') :
-      tab === 'referrals' ? VisitsList.refsPage() : tab === 'team' ? VisitsTeam.teamPage() : tab === 'mine' ? VisitsMine.myPage() : tab === 'group' ? VisitsMine.groupPage() :
+      tab === 'overview' ? VisitsOverview.page() : tab === 'map' ? VisitsMap.page() : tab === 'reports' ? VisitsReports.page() : tab === 'referrals' ? VisitsList.refsPage() : tab === 'team' ? VisitsTeam.teamPage() : tab === 'mine' ? VisitsMine.myPage() : tab === 'group' ? VisitsMine.groupPage() :
       tab === 'ill' ? VisitsRound.illPage() : tab === 'round' ? VisitsRound.roundPage() : tab === 'concerns' ? VisitsUI.concernsPage() : VisitsList.listPage();
     return html + '<div class="v-page">' + body + '</div>';
   }
   var actions = {};
-  [VisitsRecord.actions, VisitsList.actions, VisitsUI.actions, VisitsTeam.actions, VisitsMine.actions, VisitsRound.actions, VisitsSettings.actions].forEach(function (a) { Object.keys(a).forEach(function (k) { actions[k] = a[k]; }); });
+  [VisitsRecord.actions, VisitsList.actions, VisitsUI.actions, VisitsTeam.actions, VisitsMine.actions, VisitsRound.actions, VisitsSettings.actions, VisitsMap.actions, VisitsReports.actions].forEach(function (a) { Object.keys(a).forEach(function (k) { actions[k] = a[k]; }); });
   H.register({
     id: 'visits', name: 'Pastoral care', desc: 'The care list, visits and their notes, needs, and the communion round', icon: HEART, tint: '#A8496B', optIn: true, show: show,
-    render: render, actions: actions,
+    render: render, actions: actions, after: function (p) { VisitsMap.after(p); },
     // Everyone signed in may say "Someone is unwell"; the card is on Home and on Me
-    homeCard: function () { return VisitsUI.homeCard() + VisitsSettings.homeCard(); },
+    homeCard: function () { return VisitsOverview.homeCard() + VisitsUI.homeCard() + VisitsSettings.homeCard(); },
     stat: function () { var n = P.openEntries().length; return can('list') ? (n ? TN('{n} person on the care list', '{n} people on the care list', n) : T('Nobody on the care list yet')) : onlyOne() && can('round') ? T('Communion round') : onlyOne() && can('ill') ? T('Seriously ill') : T('Record a visit'); }
   });
 })();

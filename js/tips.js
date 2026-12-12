@@ -17,9 +17,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.151';
+  var NEWS_FOR = '0.152';
   var NEWS = [
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'usage', btn: ['Usage'], text: TX('On Usage, tap a version to see who is on it, or use “Show everyone not on the latest version” to follow up with the people on an older one – and send them a message in one tap.') },
+    { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now has an Overview with graphs, a map of who has been visited and who has not, a monthly summary, reports for Council, and a weekly checklist on Home for the coordinator.") },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: the monthly return now counts your visits and calls for you, someone’s care can be reopened from their page, and saved places can be removed in Settings → Pastoral care.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now has a team page, My people with one-tap “I visited”, a monthly return, My group for Care Group leaders, the communion round, a Seriously ill list for the secretary and Settings → Pastoral care.") },
     { date: '2026-12-11', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care is new (switch it on in Settings → Apps): record a visit in about thirty seconds, keep a quiet care list, and see who is unwell – with every note saying who may read it.') },
@@ -226,6 +227,7 @@
   ];
 
   var TIPS = [
+    { id: 'pastoral-overview', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits/map', text: TX("Wondering who has not been visited in a while? Under Pastoral care \u2192 Map, the Gaps button shines a light on those households, and Reports prepares the monthly summary and the Council report.") },
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },
     { id: 'pastoral-unwell', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX('Someone unwell? Members can tell the church from Home with Someone is unwell – it appears under Pastoral care → Referrals, and you can add them to the care list there.') },
     { id: 'remind-me', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me/serve', text: TX('Serving soon? Under Me → Serving, How should we remind you? lets you choose email or SMS for your reminders – Messages are always on.') },

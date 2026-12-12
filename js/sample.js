@@ -45,6 +45,7 @@ function makeSampleData() {
     ['p28', 'Noah', 'Mokoena', 'f7', 'child', 'member', 2016],
     ['p29', 'Musa', 'Mokoena', 'f8', 'adult', 'member']          // Noah's father: separated, Noah lives in both homes
   ];
+  var ymAgo = function (k) { var d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k, 1)).toISOString().slice(0, 7); };
   var people = P.map(function (r, i) {
     var staff = r[5] === 'staff';
     var p = {
@@ -59,6 +60,11 @@ function makeSampleData() {
     if (r[0] === 'p10') p.keyDates = [{ label: 'First visit', date: off(-20) }];
     if (r[0] === 'p14') p.keyDates = [{ label: 'Baptised', date: '2015-04-05' }, { label: 'Wedding anniversary', date: '2008-11-22' }];
     return p;
+  });
+  // Made-up places near Howick for the pastoral care map (couples share one address; nothing here is a real address)
+  [['p10', 'p11'], ['p23', 'p24'], ['p25'], ['p26']].forEach(function (pair, i) {
+    var at = { street: (10 + i * 7) + ' Fern Street', city: 'Howick', lat: Math.round((-29.47 + ((i * 7) % 5 - 2) * 0.012) * 1e4) / 1e4, lng: Math.round((30.23 + ((i * 3) % 5 - 2) * 0.014) * 1e4) / 1e4 };
+    pair.forEach(function (id) { people.filter(function (p) { return p.id === id; })[0].address = Object.assign({}, at); });
   });
   people.filter(function (p) { return p.id === 'p12'; })[0].medical = { allergies: 'Nuts (carries an EpiPen)', notes: '' };
   people.filter(function (p) { return p.id === 'p13'; })[0].medical = { allergies: '', notes: 'Asthma pump in bag' };
@@ -227,6 +233,13 @@ function makeSampleData() {
     careTeam: [{ id: 'p17', since: off(-120), trained: off(-110), check: off(-100), renew: off(260), state: 'active' }],
     careRounds: [{ id: off(0).slice(0, 7), week: off(7), rows: { p24: { name: 'Elsa van der Merwe', addr: '', area: 'Hilltop', place: '' } }, done: {} }],
     visitPlaces: [{ id: 'sp1', name: 'Mercy Hospital (made up)', kind: 'hospital' }],
+    // The counts the overview, the graphs and the map read (js/visits.js; each is one small record): each household's last visit, and a month's visits by kind
+    careTally: [{ id: 'last', v: 'sv1', h: { p19: off(-3), p24: off(-20), p10: off(-45), p14: off(-300) } }].concat([0, 1, 2, 3, 4, 5].map(function (k) {
+      return { id: ymAgo(k), v: 'sv1', n: { visit: 9 - k, hospital: 3, call: 4 + (k % 3), prayer: 2, communion: k % 2 ? 0 : 3 }, by: { p17: 12 - k, p02: 3 } };
+    })),
+    careStats: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (k) {
+      return { id: ymAgo(k), ym: ymAgo(k), people: { 1: 0, 2: 2, 3: 1, 4: 2 }, visits: 18 - (k % 4), kinds: { visit: 9, hospital: 3, call: 4, prayer: 2 }, onTime: 90, contacts: 2, overdue: 0, needs: 3, needsMet: 100, communions: 3, bereave: 1, bereaveOn: 100, load5: 0, joined: 1, left: k % 3 === 0 ? 1 : 0, help: 3 };
+    }),
     careNeeds: [{ id: 'sn1', pid: 'p24', kind: 'meal', text: 'A meal on Thursday', who: 'p17', by: off(3), done: false, createdBy: 'p02', gid: '' }],
     eventSignups: [{ id: 'ev1_p14', eventId: 'ev1', by: 'p14', people: ['p14', 'p15'], names: ['Tim Jacobs', 'Clare Jacobs'], guests: 1, email: '', lang: 'en', mailed: [], createdAt: off(-2) + ' 10:00', updatedAt: off(-2) + ' 10:00' }]
   };

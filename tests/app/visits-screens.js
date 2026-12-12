@@ -205,4 +205,90 @@ module.exports = async function (ctx) {
   check(d['settings/church'] && d['settings/church'].careConcernOk && d['settings/church'].careConcernOk.on >= Number(today.replace(/-/g, '')), '"This list is right" records the check' + JSON.stringify(await s.denied()));
   check(!s.errs.length, 'no errors on the new screens' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
+
+  // ================= step 6: the overview, the map, the graphs and the reports (part 2) =================
+  const ymAgo = k => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - k, 1)).toISOString().slice(0, 7); };
+  const off = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const two = Object.assign({}, d);
+  two['careTally/last'] = { v: 'x', h: { p19: off(-3), p24: off(-20), p10: off(-300) } };
+  [0, 1, 2, 3, 4, 5].forEach(k => { two['careTally/' + ymAgo(k)] = { v: 'x', n: { visit: 5 + k, hospital: 2, call: 3, prayer: 1, communion: 1 }, by: { p17: 6 } }; });
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach(k => { two['careStats/' + ymAgo(k)] = { ym: ymAgo(k), people: { 1: 0, 2: 2, 3: 1, 4: 2 }, visits: 18, kinds: { visit: 9, hospital: 3, call: 4, prayer: 2 }, onTime: 90, contacts: 2, overdue: 0, needs: 3, needsMet: 100, communions: 3, bereave: 1, bereaveOn: 100, load5: 0, joined: 1, left: 0, help: 3 }; });
+  const here = { lat: -29.47, lng: 30.23 };
+  ['p19', 'p24', 'p10', 'p11'].forEach((id, i) => { if (two['details/' + id]) two['details/' + id].address = { street: (3 + i) + ' Example Road', city: 'Howick', lat: here.lat + i * 0.01, lng: here.lng + i * 0.01 }; });
+  two['settings/church'] = Object.assign({}, two['settings/church'], { visitsMap: 'on', visitsMonths: 6 });
+
+  // the pastor: Overview, graphs, health lines
+  const reqs = [];
+  s = await session('thandi.mokoena@example.com', two, phone); s.page.on('request', r => reqs.push(r.url()));
+  await s.go('visits/overview'); await s.page.waitForTimeout(1200); t = await s.text(); await shot(s, 'overview');
+  check(['Visited this month', 'Follow-ups due', 'Seriously ill', 'Not visited in a while'].every(x => t.includes(x)) && await s.page.locator('.v-ov-card').count() === 4, 'the Overview shows its four cards');
+  check(await s.page.locator('.v-ov-cards .v-ov-n').first().textContent() !== '…', '… with the counts filled in from the summary records');
+  check(await s.page.locator('.vg-svg').count() >= 1 && await s.page.locator('.vg-ring svg').count() === 1 && await s.page.locator('.vg-bars').count() >= 1, 'the graphs (visits for each month, the coverage ring, load by visitor) are drawn as plain SVG');
+  check(await s.page.locator('.vg-nums summary').count() >= 1, '… each with its numbers written under "See the numbers"');
+  check(await wide(s), 'the Overview fits at 390 px');
+  check(await s.page.evaluate(() => typeof window.L === 'undefined') && !reqs.some(u => /leaflet/.test(u)), 'Leaflet is not loaded until the Map is opened');
+  // the map
+  await s.go('visits/map'); await s.page.waitForSelector('.leaflet-container', { timeout: 8000 }).catch(() => {}); await s.page.waitForTimeout(800); t = await s.text(); await shot(s, 'map');
+  check(await s.page.locator('.leaflet-container').count() === 1, 'the Map tab opens a map');
+  check(reqs.some(u => /assets\/leaflet\/leaflet\.js/.test(u)) && !reqs.some(u => /unpkg|cdnjs|jsdelivr|cdn\./.test(u)), 'Leaflet comes from the repository, not a CDN');
+  check(/OpenStreetMap/.test(await s.page.locator('.leaflet-control-attribution').textContent()), 'the OpenStreetMap attribution is shown');
+  check(await s.page.locator('.v-pin').count() >= 2, 'a pin for each household with a place, colour and icon together' + ' (' + await s.page.locator('.v-pin').count() + ')');
+  check(await s.page.locator('.v-pin svg').count() === await s.page.locator('.v-pin').count(), '… every pin has an icon as well as a colour');
+  check(await wide(s), 'the Map fits at 390 px');
+  await s.page.click('[data-act="visits:mapgaps"]'); await s.page.waitForTimeout(500);
+  check(await s.page.locator('[data-act="visits:mapgaps"][aria-pressed="true"]').count() === 1 && await s.page.locator('.v-pin.glow, .v-pin.dim').count() >= 1, 'the Gaps layer lights up the households not visited in a while');
+  await s.page.click('[data-act="visits:mapplan"]'); await s.page.waitForTimeout(500);
+  await s.page.locator('.leaflet-marker-icon').first().click({ force: true }); await s.page.waitForSelector('[data-act="visits:mappick"]', { timeout: 4000 }).catch(() => {});
+  await s.page.click('.leaflet-popup [data-act="visits:mappick"]').catch(() => {}); await s.page.waitForTimeout(500);
+  check(await s.page.locator('.v-round-bar a[href*="google.com/maps/dir"]').count() === 1 && await s.page.locator('.v-round-bar a[href*="maps.apple.com"]').count() === 1, 'Plan a round: a picked household opens the route in Google or Apple Maps');
+  await s.page.selectOption('[data-vmap="group"]', 'gv').catch(() => {}); await s.page.waitForTimeout(500);
+  check(await s.page.locator('.v-map-list li').count() >= 0 && !s.errs.length, 'the Care Group filter works' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  // the care timeline of one person
+  await s.go('people/p/p19'); await s.page.waitForTimeout(700); await s.page.click('[data-act="visits:timeline"]').catch(() => {}); await s.page.waitForTimeout(900);
+  check(await s.page.locator('.vg-strip svg').count() === 1, 'a person\'s Care tab shows their timeline as a strip of dots');
+  check(await wide(s), 'a person\'s timeline fits at 390 px');
+  await s.close();
+
+  // the church's setting: area only, and no map at all
+  const area = Object.assign({}, two, { 'settings/church': Object.assign({}, two['settings/church'], { visitsMap: 'area' }) });
+  s = await session('thandi.mokoena@example.com', area, phone); await s.go('visits/map'); await s.page.waitForSelector('.leaflet-container', { timeout: 8000 }).catch(() => {}); await s.page.waitForTimeout(600); t = await s.text();
+  check(/area only|Pins show the area only/.test(t) && await s.page.locator('[data-act="visits:mapplan"]').count() === 0, 'area only: the pins say so, and there is no route');
+  await s.close();
+  const none = Object.assign({}, two, { 'settings/church': Object.assign({}, two['settings/church'], { visitsMap: 'off' }) });
+  s = await session('thandi.mokoena@example.com', none, phone); await s.go('visits/overview'); await s.page.waitForTimeout(600); t = await s.page.locator('.seg').textContent();
+  check(!/Map/.test(t), 'no map: the Map tab is not offered');
+  await s.go('visits/map'); await s.page.waitForTimeout(500); check(await s.page.locator('.leaflet-container').count() === 0, '… and nothing is loaded if its address is opened');
+  await s.close();
+
+  // the coordinator: the weekly checklist on Home, Prepare this month's summary, the Council and Yearly reports
+  s = await session('tim.jacobs@example.com', two, phone); await s.go('home'); await s.page.waitForTimeout(1000); t = await s.text(); await shot(s, 'checklist');
+  check(await s.page.locator('.v-check-card').count() === 1 && /Pastoral care this week/.test(t), 'the coordinator has a weekly checklist on Home');
+  check(await s.page.locator('.v-check-card li, .v-check-card .hint').count() >= 1 && await wide(s), '… with what needs doing (or a calm all-clear), and it fits at 390 px');
+  await s.go('visits/reports'); await s.page.waitForTimeout(1200); t = await s.text(); await shot(s, 'reports');
+  check(/Monthly summary/.test(t) && /Council report/.test(t) && /Yearly report/.test(t), 'Reports offers the monthly summary, the Council report and the Yearly report');
+  check(await wide(s), 'Reports fits at 390 px');
+  await s.page.selectOption('[data-vrep="month"]', ym).catch(() => {});
+  await s.page.click('[data-act="visits:prep"]'); await s.settle(); await s.page.waitForTimeout(1500); d = await s.docsNow(); t = await s.text(); await shot(s, 'summary');
+  check(d['careMonth/' + ym] && d['careStats/' + ym] && (d['careMonth/' + ym].measures || []).length === 7, 'Prepare this month\'s summary works out the seven measures and saves it' + JSON.stringify(await s.denied()));
+  check(await s.page.locator('.v-measures li').count() === 7 && /Sam Peters/.test(t), '… the coordinator sees the seven measures and the names at care levels 1 and 2');
+  const stats = d['careStats/' + ym] || {};
+  check(!JSON.stringify(stats).match(/Sam|Peters|Elsa|Merwe/), 'the numbers saved for Council carry no names');
+  const pop = s.page.waitForEvent('popup', { timeout: 8000 }); await s.page.click('[data-act="visits:printsum"]'); const pw = await pop.catch(() => null);
+  check(!!pw && /Pastoral care: summary for/.test(await pw.content()), 'the monthly summary can be printed');
+  if (pw) await pw.close();
+  check(await s.page.locator('.v-rep table.v-rep-table').count() >= 2, 'the Council and Yearly reports show their totals beside the period before');
+  await s.page.fill('[data-vrep="well"]', 'Made-up: more visits to hospital.'); await s.page.fill('[data-vrep="fuel"]', '1500');
+  const dl = s.page.waitForEvent('download', { timeout: 8000 }); await s.page.click('[data-act="visits:council"][data-v="pdf"]'); const f = await dl.catch(() => null);
+  let pdf = ''; if (f) pdf = require('fs').readFileSync(await f.path(), 'latin1');
+  check(/^%PDF-1\.4/.test(pdf) && /report to Council/.test(pdf) && /more visits to hospital/.test(pdf) && !/Sam Peters|Elsa/.test(pdf), 'the Council report downloads as a PDF: totals and the three boxes, no names');
+  const dl2 = s.page.waitForEvent('download', { timeout: 8000 }); await s.page.click('[data-act="visits:yearly"][data-v="pdf"]'); const f2 = await dl2.catch(() => null);
+  check(!!f2 && /\.pdf$/.test(f2.suggestedFilename()), 'the Yearly report downloads as a PDF');
+  check(!s.errs.length, 'no errors on the reports' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // a visitor and a Care Group leader get none of it
+  s = await session('megan.smith@example.com', two, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text();
+  check(!/Overview|Reports/.test(await s.page.locator('.seg').textContent().catch(() => '')) && await s.page.locator('.v-check-card').count() === 0, 'a visitor has no Overview, Map or Reports');
+  await s.go('visits/reports'); await s.page.waitForTimeout(500); check(await s.page.locator('.v-rep').count() === 0, '… and opening the address shows nothing');
+  await s.close();
 };

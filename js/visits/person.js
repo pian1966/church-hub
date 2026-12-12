@@ -26,7 +26,7 @@
     var w = S.careWho(), e = P.entry(pid), notes = {}; (st.notes || []).forEach(function (n) { notes[n.id] = n; });
     var vs = (st.visits || []).slice().sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : String(b.time || '') < String(a.time || '') ? -1 : 1; });
     if (!vs.length) return '<p class="hint">' + T('No visits to show.') + '</p>' + more(pid, st);
-    return '<ol class="v-time">' + vs.map(function (v) { return visitRow(v, notes, e, w); }).join('') + '</ol>' + more(pid, st);
+    return (window.VisitsGraphs ? VisitsGraphs.strip(vs, P.day()) : '') + '<ol class="v-time">' + vs.map(function (v) { return visitRow(v, notes, e, w); }).join('') + '</ol>' + more(pid, st);
   }
   function more(pid, st) { return st.months < 36 ? '<p><button type="button" class="link" data-act="visits:earlier" data-id="' + esc(pid) + '">' + T('Show earlier') + '</button></p>' : ''; }
   function visitRow(v, notes, e, w) {

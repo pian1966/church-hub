@@ -235,6 +235,8 @@ carry notes to people who may not read them. Each entry keeps its own short `log
 
 ## 7. Budgets
 ### 7.1 The size of the rules
+**Now replaced (12 Dec 2026):** the allowances, in compiled bytes, are in `docs/architecture/handover/rules-room-plan.md` (sections 5 and 6); the figures below counted bytes of text.
+
 `firestore.rules` was **192,711 bytes** on 10 Dec 2026, when this plan was made. Firebase refuses a file over 256 KB.
 
 **Today's figures (11 Dec 2026, after the Architect's fixes, 0.147.1):**
@@ -489,6 +491,7 @@ Administrators are prompted every year to check the list.
 - **D4.** A note opened on a phone stays in that phone's offline copy until sign-out; nothing is kept on a shared computer. Accepted;
   "notes fetched without a copy on the phone" is on the roadmap.
 - **D5.** This module may grow to 24,700 bytes of rules; the whole file stays under 243,000 (section 7.1).
+  Now replaced: the module's allowance (37,200 compiled bytes) is in `docs/architecture/handover/rules-room-plan.md` section 6.
 - **D6.** The audit log names no person and no note; no separate care log (section 4).
 
 ### Decided by the owner, 12 Dec 2026 (step 5c)

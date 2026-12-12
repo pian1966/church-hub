@@ -47,6 +47,10 @@ Allow about 10 minutes. Use the Google account that owns the Firebase project.
 
 From now on you don't need to re-publish the rules after a merge. (Copying them by hand, step 7, still works if ever needed.)
 
+After each publish the robot also reads back the **true compiled size** of the rules now live and shows it as a note,
+**Compiled size** (two figures, the ruleset's id and the time; Firebase refuses rules of 256,000 bytes or more); **Actions → Rules size → Run workflow** reads it at any time.
+It only reads, with a read-only permission, and changes nothing; if it can't read the size it shows a yellow warning and the publish still counts as done.
+
 ## If something goes wrong
 | What you see in the run | What to do |
 | --- | --- |

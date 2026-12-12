@@ -183,9 +183,13 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
     + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okLen, okReqStr, onlyKeys, keysOnly, manager, churchSettings);'
     + ' never inside match /messages (its steps); a module with rules of its own needs the Architect\'s plan for room first');
   // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
-  // still need room, and 13,289 bytes are kept back for fixes. Pastoral care's own part is measured between its two markers.
-  const bytes = Buffer.byteLength(rules), pc = (rules.match(/\/\/ ---------- Pastoral care and visits[\s\S]*?\/\/ ---------- end of Pastoral care and visits ----------/) || [''])[0];
-  console.log('  firestore.rules: ' + bytes + ' bytes; Pastoral care and visits: ' + Buffer.byteLength(pc) + ' bytes in its section');
+  // still need room, and 13,289 bytes are kept back for fixes. (Each part's allowance is now in compiled bytes: rules-room-plan.md section 6.)
+  const bytes = Buffer.byteLength(rules);
+  // The size of each part, as compiled bytes (docs/architecture/handover/rules-room-plan.md sections 3 and 6; node tools/rules-size.mjs --parts)
+  const ruleParts = require('../tools/rules-size.mjs').parts(rules), part = name => ruleParts.find(p => p.name.startsWith(name)) || { tokens: 0, bytes: 0 };
+  console.log('  firestore.rules: ' + bytes + ' bytes of text; Pastoral care and visits: ' + part('Pastoral care and visits').tokens + ' tokens, about '
+    + part('Pastoral care and visits').bytes + ' bytes compiled (allowance 37,200); Messages: ' + part('Messages').tokens + ' tokens, about ' + part('Messages').bytes
+    + ' bytes compiled (allowance 34,800)');
   ok(bytes <= 243000, 'firestore.rules: at most 243,000 bytes (' + bytes + ')');
 }
 {

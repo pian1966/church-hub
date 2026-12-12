@@ -63,8 +63,19 @@ jobs:
           printf '%s' "$FIREBASE_RULES_KEY" > "$KEY"
           DBG="$RUNNER_TEMP/rules-debug.log"
           trap 'rm -f "$KEY" "$DBG" firebase-debug.log' EXIT
+          # After a publish, read back the true compiled size of what is now live (tools/rules-true-size.mjs: two GETs, read-only;
+          # prints two sizes, the ruleset id and the time). A reading that fails only warns: it never fails the publish.
+          trueSize() {
+            OUT=$(GOOGLE_APPLICATION_CREDENTIALS="$KEY" timeout 120 node tools/rules-true-size.mjs "$PROJECT" 2>/dev/null) || true
+            OUT=$(printf '%s' "$OUT" | head -n 1 | sed -e 's/%/%25/g')
+            case "$OUT" in
+              "true compiled size:"*) echo "::notice title=Compiled size::$OUT" ;;
+              *) echo "::warning title=Compiled size not read::${OUT:-the reading gave no answer}" ;;
+            esac
+          }
           if GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive; then
             echo "::notice title=Rules published::The database rules are live in Firebase project $PROJECT."
+            trueSize || true
             exit 0
           fi
           # firebase-tools shows only its second try ("409 ... already exists"), never why the release update itself was refused.
@@ -73,6 +84,7 @@ jobs:
           echo "Deploying once more with firebase-tools' debug output kept in a file, to see Firebase's own reason..."
           if GOOGLE_APPLICATION_CREDENTIALS="$KEY" npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive --debug > "$DBG" 2>&1; then
             echo "::notice title=Rules published::The database rules are live in Firebase project $PROJECT (on the second try)."
+            trueSize || true
             exit 0
           fi
           node tools/rules-release-reason.mjs "$DBG"

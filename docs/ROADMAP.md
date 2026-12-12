@@ -94,11 +94,20 @@ Members see their own family (and give consent for their children), smart lists 
     `node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules` proves every helper stands for exactly the
     text it replaced. The test is the publish run after the merge ("released rules firestore.rules to cloud.firestore"); if refused,
     it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
-  - ⬜ **The rules are at Firebase's ceiling** (the Architect, before any further rules change): after 0.149.3 they are at about 97% of
-    the 256,000-byte compiled limit (`tests/access.test.js` stops them above 250,000), the last three days of features added about
-    65,000 bytes, and the database level is at its guard of 92 functions. The next module with rules of its own (the every-church data
-    chain, service planning) will not fit by trimming: every later rules change needs the Architect's plan for room first (a deeper
-    tidy of the largest sections, Messages 13% and petty cash 8%; fewer, shared validators; or a second database with its own rules).
+  - ⬜ **The rules are at Firebase's ceiling** (the Architect's plan: `docs/architecture/handover/rules-room-plan.md`; every later rules
+    change reads its sections 5 and 6 first). Estimated at 247,749 of Firebase's 256,000 compiled bytes (the test stops at 250,000). The steps:
+    1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
+       changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
+       `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board
+       notice). Part B: write repeated checks once (aim 5,000 bytes freed).
+    2. **D3**, the Seriously ill list's own small record (Opus, high; the Architect reads it; Sonnet for the screens).
+    3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
+       The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
+       `claude/rules-lab-setup-guide.md`).
+    4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
+       reminders by email (Opus; the Architect reads each).
+    5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high).
+    6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
@@ -109,8 +118,8 @@ Members see their own family (and give consent for their children), smart lists 
     church makes by hand: look at it with the Architect if visitors often go in pairs.
   - ⬜ **The Seriously ill list's own small record** (decision D3, its own step, **before the pilot on 1 March 2027**; Opus, then the
     Architect's read): today the secretary and every Care Group leader can open the whole entry of someone on the list. Split off a small
-    record (name, where they are, since when; about 500 bytes of rules) that they read instead, and close the entry to them.
-    The module is at 24,699 of 24,700 bytes: before D3, raise the allowance or move the long comments out (owner's decision).
+    record (name, where they are, since when) that they read instead, and close the entry to them. Its allowance is 1,300 compiled
+    bytes (`rules-room-plan.md` sections 5 to 7); no decision about bytes of text is needed. Step 2 of the plan, after step 1.
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
@@ -118,12 +127,8 @@ Members see their own family (and give consent for their children), smart lists 
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link
     between the fuel fund and Petty cash; counselling case notes (a separate, more protected system).
-- ⬜ **Security rules: room to grow** (Architect, 10 Dec 2026; figures of 11 Dec 2026). `firestore.rules` is 219,659 bytes of Firebase's
-  256 KB (pastoral care took 24,675, allowed 24,700 by the owner). 23,341 bytes are left under the test's 243,000; the song library
-  (12,000), Bible readers (5,000) and the service outline (9,000) need 26,000 – **they no longer fit: move the long comments out before the
-  song library** (`docs/PASTORAL-VISITS-PLAN.md` section 7.1). Comment lines are 60,627 bytes of the file: if a later part runs short, move the long explanations
-  into a document (about 40,000 bytes freed, no rule changed; Opus, with the Architect's read that nothing but comments moved). Add the
-  size check to the tests with step 2 (the file may not pass 243,000 bytes).
+- ⬜ **Security rules: room to grow**: the room each part may use, in compiled bytes, is in `docs/architecture/handover/rules-room-plan.md`
+  sections 5 and 6 (they replace the old allowances in bytes of text).
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).

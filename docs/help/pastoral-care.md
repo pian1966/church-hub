@@ -57,6 +57,15 @@ the notes are deleted after the time set in Settings. If you close it as **Asked
 to confirm first, because their records are deleted after 30 days. For someone under 18, check with their parent or guardian.
 Pastors can instead choose **Keep for safeguarding**, so that nothing about the person is deleted until a pastor lets it go.
 
+## Can someone's care be reopened?
+For: Pastors, Coordinators
+Also asked: Reopen their care. Put someone back on the care list. They are unwell again.
+
+Yes. On the person's page under **Care**, choose **Add to the care list** (or **Reopen their care**), or find them with **More → Add someone**.
+Church & Trellis says that their care was closed and why, and the button becomes **Reopen their care**. Choose **How are they?** (it starts at
+the care level their care ended at) and tap **Reopen their care**. Their visits and notes are as they were; name their visitors again on the
+next page. If they had asked not to be on the care list, reopen it only if they now want care, and record their consent again.
+
 ## What if I made a mistake in a visit?
 For: Pastors, Visitors, Coordinators
 Also asked: Wrong visit. Delete a visit.
@@ -90,7 +99,8 @@ Also asked: My people. I visited. Plan a visit. Monthly return.
 
 Open **Pastoral care → My people**. Each card shows when to go and what the person needs. Tap **I visited** to record a visit in one tap, or
 **Add a note** to say more. Set **I plan to go on…** to choose the day of your next visit. Near the start of the month, **Your monthly
-return** asks a few quick questions about your visits; it saves by itself and you can change it all month.
+return** asks a few quick questions about your visits; it saves by itself and you can change it all month. The visits and the phone and
+video calls you recorded this month are counted and filled in for you. You can change the numbers, and **Count again** counts them afresh.
 
 ## What does a Care Group leader see?
 For: Care Group leaders
@@ -132,7 +142,7 @@ else. There is nothing on it to open.
 For: Administrators
 Also asked: Concern contacts. How often people are visited. Communion assistants.
 
-Choose how often people at each care level are visited, how many people one visitor should have, saved places such as hospitals, the prayer
-team’s message group, the communion assistants and how long records are kept. The **Who does what** lines show the designated jobs; they are
+Choose how often people at each care level are visited, how many people one visitor should have, saved places such as hospitals (add one,
+rename it in its box, or remove it with the bin button – **Undo** puts it back), the prayer team’s message group, the communion assistants and how long records are kept. The **Who does what** lines show the designated jobs; they are
 chosen under Access and roles. The **concern contacts** are the only people who read a concern about a minister. Once a year Home asks whether the list is still
 right: choose **This list is right**, or **Change the list**. An Administrator who is also a minister cannot change it; a second Administrator is needed.

@@ -156,5 +156,24 @@ console.log('Closing as declined: a confirmation for a current member, staff, a 
   ok(W({ id: 'x2', category: '', active: true, inDirectory: true }) === 'check' && W({ id: 'x3', active: true }) === 'check', 'a record from the church directory (no category): "check"');
   ok(W(p({ nameOnly: true })) === 'check' && W(p({ nameOnly: true, category: 'Attender' })) === 'check', 'a record from the names list, whatever category it filled in: "check"');
 }
+console.log('Reopening a closed entry (0.150.1)');
+{
+  const closed = entry({ open: false, level: 0, levelEnd: 2, visitors: [], first: '2026-10-01', onTime: true, plan: '2026-10-09', last: '2026-11-20', closedWhy: 'recovered',
+    closedAt: '2026-11-25T10:00:00Z', closedBy: 'co', done: ['op+3'], op: '2026-10-05', consent: 'person', times: 1, log: ['2026-11-25 co closed recovered'] });
+  const r = V.reopen(closed, '2026-12-12');
+  ok(r && r.set.open === true && r.set.level === 2 && r.set.since === '2026-12-12' && r.set.levelOn === '2026-12-12' && r.set.dueSet === false,
+    'open again from today, at the care level it ended at');
+  ok(V.reopen(closed, '2026-12-12', 4).set.level === 4 && V.reopen(entry({ open: false, levelEnd: 0, why: 'bereaved' }), '2026-12-12').set.level === 0, '… or the level asked for (0 for Bereaved or Other)');
+  ok(['first', 'onTime', 'plan', 'closedAt', 'closedWhy', 'closedBy'].every(k => r.drop.indexOf(k) >= 0) && r.drop.length === 6,
+    'the first contact is measured again; the closing and an old plan go');
+  ok(['last', 'done', 'op', 'consent', 'times', 'log'].every(k => r.drop.indexOf(k) < 0 && !(k in r.set)), 'kept: the last visit, the follow-ups and their dates, consent, times, the log');
+  ok(V.reopen(entry({ open: false }), '2026-12-12').drop.length === 0, 'only boxes it has are dropped');
+  ok(V.reopen(entry(), '2026-12-12') === null && V.reopen(null, '2026-12-12') === null, 'an open entry, or none: nothing to reopen');
+  const e2 = Object.assign({}, closed, r.set); r.drop.forEach(k => delete e2[k]);
+  ok(V.nextDue(e2, {}).due === V.add('2026-12-12', V.TIMES[2].first), 'its next date counts from today, as for someone new at that level');
+  ok(V.share(e2).forGroup === 'g1' && V.share(e2).forList === true && V.share(Object.assign({}, e2, { consent: 'no' })).forGroup === '', 'shared again only with consent (a "no" stays "no")');
+  ok(V.reopenWarning(Object.assign({}, closed, { closedWhy: 'died' })) === 'died' && V.reopenWarning(Object.assign({}, closed, { closedWhy: 'declined' })) === 'declined'
+    && V.reopenWarning(closed) === '' && V.reopenWarning(entry({ closedWhy: 'died' })) === '', 'a second look for someone who died or asked not to be listed');
+}
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

@@ -793,7 +793,7 @@
           && Object.keys(a.people || {}).length <= 4 && Object.keys(a.kinds || {}).length <= 9));
       } },
     visitPlaces: { read: function (c) { return is(c, ANY) && !attendee(c); },
-      write: function (c, op, id, b, a) { return pcTeam(c) && (op === 'delete' || (onlyKeys(a, ['name', 'kind', 'area', 'lat', 'lng', '_at']) && typeof a.name === 'string' && a.name.length <= 80)); } },
+      write: function (c, op, id, b, a) { return (pcTeam(c) || is(c, ['admin'])) && (op === 'delete' || (onlyKeys(a, ['name', 'kind', 'area', 'lat', 'lng', '_at']) && typeof a.name === 'string' && a.name.length <= 80)); } },
     careSent: { read: function (c) { return c.robot; }, write: function (c) { return c.robot; } },
     careTally: { read: function (c) { return pcTeam(c); },
       write: function (c, op, id, b, a) { return op !== 'delete' && (pcTeam(c) || (is(c, ANY) && pcOkT(c, id, a, b || {}, docs['visits/' + a.v]))); } }   // never deleted (firestore.rules)

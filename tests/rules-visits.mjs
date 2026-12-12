@@ -426,4 +426,24 @@ export default async function (x) {
     await cannot(vis.doc('careDue/u_p91').set({ items: [], to: ['p91'], ini: '', due: '' })); await cannot(coord.doc('careDue/u_p92').set({ items: [], to: ['p92'], ini: '', due: '' }));
     await cannot(pastor.doc('careTally/' + ym).delete());                                                    // counts are never deleted
   });
+
+  await t('pastoral care (0.150.1): reopening as Store.careSave does it; a visitor counts their own month; saved places removed', async () => {
+    await seed({ 'care/p128': closedE({ levelEnd: 2, first: '2026-10-01', onTime: true, closedBy: 'p91' }), 'care/p129': closedE({ levelEnd: 3, closedBy: 'p91' }),
+      'visitPlaces/pl2': { name: 'Made-up Clinic', kind: 'hospital' }, 'visitPlaces/pl3': { name: 'Made-up Home', kind: 'carehome' } });
+    // Visits.reopen: a new time on the list – the care level it ended at, the first contact measured again, the closing taken off
+    const back = (db, pid, level) => write(db, [['update', 'care/' + pid, { open: true, level, since: today, levelOn: today, dueSet: false, forGroup: 'g9', forList: level <= 2, due: '2027-01-05',
+      first: del(), onTime: del(), closedAt: del(), closedWhy: del(), closedBy: del() }], ['set', 'careDue/' + pid, due(['p91'])]]);
+    await cannot(back(vis, 'p128', 2)); await cannot(back(lead, 'p128', 2)); await cannot(back(admin, 'p128', 2));   // only the team
+    await can(back(coord, 'p128', 2)); await can(back(pastor, 'p129', 3));
+    const re = await peek('care/p128');
+    if (!re || re.open !== true || re.closedWhy !== undefined || re.closedAt !== undefined || re.first !== undefined) throw new Error('the reopened entry still carries its closing');
+    // The monthly return's counts (Store.careMyCounts): one's own visits for one month, nothing wider
+    await can(list(vis, 'visits', ['createdBy', '==', 'p92'], ['ym', '==', ym]));
+    await cannot(list(vis, 'visits', ['createdBy', '==', 'p90'], ['ym', '==', ym])); await cannot(list(vis, 'visits', ['ym', '==', ym]));
+    // Settings → Pastoral care: an Administrator (who opens it) adds and removes a saved place, as the team may; nobody else
+    for (const db of [vis, lead, sec, mem, council]) await cannot(db.doc('visitPlaces/pl2').delete());
+    await cannot(admin.doc('visitPlaces/pl4').set({ name: 'Made-up Hospice', kind: 'carehome', note: 'no other boxes' }));
+    await can(admin.doc('visitPlaces/pl4').set({ name: 'Made-up Hospice', kind: 'carehome' })); await can(admin.doc('visitPlaces/pl2').delete());
+    await can(coord.doc('visitPlaces/pl3').delete()); await can(admin.doc('visitPlaces/pl3').set({ name: 'Made-up Home', kind: 'carehome' }));   // and Undo puts it back
+  });
 }

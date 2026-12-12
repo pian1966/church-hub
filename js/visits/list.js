@@ -40,23 +40,41 @@
     return board(es);
   }
 
-  /* ---------- adding someone ---------- */
+  /* ---------- adding someone (or reopening the care of someone whose care was closed: Store.careSave with open: true) ---------- */
+  /** A closed entry for this person: on the phone, or fetched once the person is picked (Store.careFind: the phone holds only open ones). */
+  function closedEntry(pid) { var e = pid && (P.entry(pid) || (V.add && V.add.pid === pid ? V.add.found : null)); return e && e.open === false ? e : null; }
+  /** Pick someone: the dialog opens at once, and turns into "Reopen their care" if their care was closed before. */
+  function pick(pid) {
+    V.add = { pid: pid, level: startLevel(pid), looking: !P.entry(pid) }; addDialog();
+    if (!V.add.looking) return;
+    S.careFind(pid).then(function (e) {
+      var a = V.add; if (!a || a.pid !== pid) return;
+      a.looking = false; a.found = e || null; if (!a.chose) a.level = startLevel(pid);
+      if (document.querySelector('[data-act="visits:addgo"],[data-v-add]')) addDialog();
+    });
+  }
+  /** Where the level chips start: 3, or for a closed entry the level it ended at (Bereaved or Other when it had none). */
+  function startLevel(pid) { var e = closedEntry(pid); return !e ? 3 : e.levelEnd >= 1 && e.levelEnd <= 4 ? e.levelEnd : e.why === 'bereaved' ? 'b' : e.why === 'other' ? 'o' : 3; }
   function addDialog() {
-    var a = V.add || (V.add = { pid: '', level: 3 }), on = {}; P.openEntries().forEach(function (e) { on[e.id] = 1; });
+    var a = V.add || (V.add = { pid: '', level: 3 }), on = {}, was = closedEntry(a.pid), warn = Visits.reopenWarning(was); P.openEntries().forEach(function (e) { on[e.id] = 1; });
+    var title = was ? T('Reopen their care') : T('Add someone to the care list');
     var inner = !a.pid ? P.field(T('Who is unwell or in need of care?'), '', 'req') + CareUI.finder('vadd', P.people().filter(function (p) { return !on[p.id]; }), 'visits:addpick', {}, null, T('Type part of their name'), { keep: false }) :
-      '<div class="v-person">' + H.avatar(P.person(a.pid) || {}, 36) + '<b>' + esc(P.nameOf(a.pid)) + '</b><button type="button" class="link" data-act="visits:addother">' + T('Someone else') + '</button></div>' +
+      '<div class="v-person">' + H.avatar(P.person(a.pid) || {}, 36) + '<b>' + esc(P.nameOf(a.pid, was)) + '</b><button type="button" class="link" data-act="visits:addother">' + T('Someone else') + '</button></div>' +
+      (was ? '<p class="hint">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(was.closedWhy) })) + ' ' + esc(T('Reopening puts them back on the care list, with their visits and notes as they were. Name their visitors again on the next page.')) + '</p>' : '') +
+      (warn === 'declined' ? '<p class="note bad">' + P.ico('lock', 16) + ' ' + esc(T('They asked not to be on the care list. Reopen only if they have said they would now like care, and record their consent again.')) + '</p>' : '') +
+      (warn === 'died' ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(T('Their care was closed because they died. Reopen only if that was a mistake.')) + '</p>' : '') +
       '<div class="field"><span>' + T('How are they?') + '</span>' + P.chips('addlevel', LEVELS.map(function (l) { return [String(l[0]), T(l[1])]; }).concat([['b', T('Bereaved')], ['o', T('Other')]]), String(a.level), 'visits:addset') + '</div>' +
       '<p class="hint">' + T('You can add where they are, who visits and everything else on the next page.') + '</p>';
-    H.modal(H.dialogHead(T('Add someone to the care list')) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo">' + T('Add to the care list') + '</button>' : '') + '</div>', T('Add someone to the care list'));
+    H.modal(H.dialogHead(title) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking ? ' disabled' : '') + '>' + (was ? T('Reopen their care') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
   }
   function addGo() {
-    var a = V.add; if (!a || !a.pid) return; var p = P.person(a.pid), lv = a.level;
-    var data = { level: typeof lv === 'number' ? lv : 0, why: typeof lv === 'number' ? (lv === 4 ? 'housebound' : 'ill') : lv === 'b' ? 'bereaved' : 'other', card: P.cardOf(p || { firstName: P.nameOf(a.pid) }), where: 'home' };
-    if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20);
-    S.careSave(a.pid, data, 'added').then(function () {
-      V.add = null; H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(a.pid) }));
-      return P.whenHeld(function () { return !!P.entry(a.pid); }, 4000);
+    var a = V.add; if (!a || !a.pid || a.looking) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid);
+    var data = { open: true, level: typeof lv === 'number' ? lv : 0, why: typeof lv === 'number' ? (lv === 4 ? 'housebound' : 'ill') : lv === 'b' ? 'bereaved' : 'other', where: was ? was.where || 'home' : 'home' };
+    if (p || !was) { data.card = Object.assign({}, was && was.card || {}, P.cardOf(p || { firstName: P.nameOf(a.pid) })); if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20); }
+    S.careSave(a.pid, data, was ? 'reopened' : 'added').then(function () {
+      V.add = null; H.closeModal(); H.toast(was ? T('{name} is back on the care list.', { name: P.nameOf(a.pid, was) }) : T('{name} is on the care list.', { name: P.nameOf(a.pid) }));
+      return P.whenHeld(function () { var x = P.entry(a.pid); return !!x && x.open === true; }, 4000);
     }).then(function () { H.render(); openEntry(a.pid); }, P.fail);
   }
 
@@ -138,7 +156,8 @@
   }
   function entryBody(pid) {
     var e = P.entry(pid); if (!e) return '<p class="muted">' + T('This person is no longer on the care list.') + '</p>';
-    if (e.open === false) return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>';
+    if (e.open === false) return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' +
+      (Visits.team(S.careWho()) && H.can('visits.list') ? '<div class="btns"><button type="button" class="btn" data-act="visits:reopen" data-id="' + esc(pid) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button></div>' : '');
     return '<div class="v-entry">' + levelPart(e) + wherePart(e) + visitorsPart(e) + groupPart(e) + switchesPart(e) + datesPart(e) + needsPart(e) + consentPart(e) + holdPart(e) +
       '<div class="v-entry-foot"><button type="button" class="btn" data-act="visits:record" data-id="' + esc(pid) + '">' + P.ico('plus', 18) + T('Record a visit') + '</button><span class="grow"></span><button type="button" class="btn quiet" data-act="visits:closeask" data-id="' + esc(pid) + '">' + T('Close their care') + '</button></div></div>';
   }
@@ -224,9 +243,10 @@
   var lvl = function (v) { return v === 'b' ? { level: 0, why: 'bereaved' } : v === 'o' ? { level: 0, why: 'other' } : { level: Number(v), why: v === '4' ? 'housebound' : 'ill' }; };
   var actions = {
     add: function () { V.add = null; addDialog(); },
-    addpick: function (el) { V.add = { pid: el.dataset.id, level: 3 }; addDialog(); },
+    addpick: function (el) { pick(el.dataset.id); },
+    reopen: function (el) { pick(el.dataset.id); },
     addother: function () { V.add = null; addDialog(); },
-    addset: function (el) { V.add.level = el.dataset.v === 'b' || el.dataset.v === 'o' ? el.dataset.v : Number(el.dataset.v); addDialog(); },
+    addset: function (el) { V.add.level = el.dataset.v === 'b' || el.dataset.v === 'o' ? el.dataset.v : Number(el.dataset.v); V.add.chose = true; addDialog(); },
     addgo: addGo,
     entry: function (el) { openEntry(el.dataset.id); },
     level: function (el) { var pid = el.closest('#v-entry').dataset.pid; commit(pid, lvl(el.dataset.v), 'care level changed'); },

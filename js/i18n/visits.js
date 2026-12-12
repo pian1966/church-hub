@@ -107,6 +107,7 @@ I18n.rows([
   ["The visit was not recorded. Nothing has been lost: it is still here as a draft.", "Die besoek is nie aangeteken nie. Niks is verlore nie: dit is nog hier as 'n konsep.", "Ukuvakasha akuqoshiwe. Akukho okulahlekile: kusalapha njengomqulu.", "Utyelelo alurekhodwanga. Akukho nto ilahlekileyo: lusese apha njengomzobo."],
   ["This phone cannot tell where it is.", "Hierdie foon kan nie sê waar dit is nie.", "Le foni ayikwazi ukusho ukuthi ikuphi.", "Le fowuni ayikwazi ukuthi ikuphi."],
   ["Could not find where you are. You can leave this out.", "Kon nie vind waar jy is nie. Jy kan dit uitlaat.", "Asikwazanga ukuthola lapho ukhona. Ungakushiya.", "Asikwazanga ukufumana apho ukhoyo. Ungakushiya."],
+  ["Anything a pastor has kept for safeguarding in Pastoral care stays until a pastor releases it.", "Alles wat 'n pastoor vir veiligheid in Pastorale sorg bewaar het, bly totdat 'n pastoor dit vrystel.", "Noma yini umfundisi ayigcinele ukuvikeleka ngaphansi kwe-“Ukwelusa” ihlala kuze kube umfundisi ayikhulule.", "Nantoni na eyigcinelwe ukhuseleko ngumfundisi ngaphantsi kwe-“Ukwalusa” ihleli kude umfundisi ayikhulule."],
   ["Kept for safeguarding", "Vir veiligheid bewaar", "Kugcinelwe ukuvikeleka", "Kugcinelwe ukhuseleko"],
   ["No visitor named yet", "Nog geen besoeker aangewys nie", "Akukabikho mvakashi ochaziwe", "Akukabikho mtyeleli uchongiweyo"],
   ["{n} thing they need", "{n} ding wat hulle nodig het", "{n} into abayidingayo", "{n} into abayidingayo"],

@@ -15,6 +15,10 @@
  *   node tools/rules-size.mjs --parts [file]         tokens and the estimate for each part between its "// ---------- name ----------"
  *                                                    markers (match /messages on its own line), largest first, and the total
  * The proof for 0.149.3: node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules
+ * The proof for 0.152.1 (rules-room-1b): node tools/rules-size.mjs --check <(git show 4d30a43:firestore.rules) firestore.rules
+ *   --check also reads a path segment written as $('name') as the plain segment name (the same address: pettyRef('books', id) is
+ *   /databases/$(database)/documents/books/$(id)). A helper folded into its one caller is in EXPAND too: in the old file its calls are
+ *   put back as its body, which is what the new file has written in.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +26,18 @@ import { fileURLToPath } from 'node:url';
 export const BYTES_PER_TOKEN = 260373 / 48450;
 // The shared helpers that save size (0.149.3: the first six are new; manager() and churchSettings() are older and now used where their bodies were
 // written out). Each stands for its body, word for word.
-export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pettyNoOks', 'manager', 'churchSettings'];
+export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pettyNoOks', 'manager', 'churchSettings',
+  // 0.152.1 (rules-room-1b). Folded into their one caller (they are in the old file only): inBody, seniorId, posterChanges,
+  // othersChange. One-collection addresses replaced by pettyRef (old file only): bodyRef, archiveRef, listingRef, periodRef, bookPath,
+  // bookRef, ratingsPath, pettyEntryRef. pettyRef, the address of any record (unchanged; Messages uses it too). personRef and turnData
+  // (unchanged) now also where their bodies were written out, as are mine, rosterer, leaveAll and rector (keeper() calls rector()).
+  // And the helpers written inside one block: offerLead (serveOffers), adminWrites and smallWrite (roles), keepsLeaders (careGroups),
+  // noteOurs (declineNotes), pettyOkState and pettyNewAsk (pettyEntries), writtenNow (bookReviews), mailedOk (eventSignups); okSignup
+  // (eventSignups) now reads the block's own id instead of being passed it.
+  'inBody', 'seniorId', 'posterChanges', 'othersChange', 'bodyRef', 'archiveRef', 'listingRef', 'periodRef', 'bookPath', 'bookRef',
+  'ratingsPath', 'pettyEntryRef', 'pettyRef', 'personRef', 'turnData', 'mine', 'rosterer', 'leaveAll', 'rector',
+  'offerLead', 'adminWrites', 'smallWrite', 'keepsLeaders', 'noteOurs', 'pettyOkState', 'pettyNewAsk', 'okSignup',
+  'writtenNow', 'mailedOk'];
 
 /** The text with // comments (outside quotes) taken out. */
 export function uncomment(text) {
@@ -74,6 +89,16 @@ function callArgs(t, open) {
   return [args, i + 1];
 }
 
+/** A path segment written as $('name') (a quoted plain name) read as the segment name itself: the same address. */
+export function samePath(t) {
+  const out = [];
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '$' && t[i + 1] === '(' && /^'\w+'$/.test(t[i + 2] || '') && t[i + 3] === ')') { out.push(t[i + 2].slice(1, -1)); i += 3; }
+    else out.push(t[i]);
+  }
+  return out;
+}
+
 /** Tokens with the helpers in names put back as their bodies, and their definitions removed. */
 export function expand(text, names = EXPAND) {
   let t = tokens(text);
@@ -119,7 +144,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(same ? 'same tokens (' + x.length + ')' : 'DIFFERENT at token ' + (i < 0 ? Math.min(x.length, y.length) : i) + ': ' + x.slice(Math.max(0, i - 8), i + 8).join(' ') + '  |  ' + y.slice(Math.max(0, i - 8), i + 8).join(' '));
     process.exit(same ? 0 : 1);
   } else if (a[0] === '--check') {
-    const x = expand(readFileSync(a[1], 'utf8')), y = expand(readFileSync(a[2] || 'firestore.rules', 'utf8'));
+    const x = samePath(expand(readFileSync(a[1], 'utf8'))), y = samePath(expand(readFileSync(a[2] || 'firestore.rules', 'utf8')));
     const i = x.findIndex((v, k) => v !== y[k]);
     const same = x.length === y.length && i < 0;
     console.log(same ? 'expanded, the same tokens (' + x.length + '): every call of ' + EXPAND.join(', ') + ' stands for exactly what was there'

@@ -100,5 +100,10 @@ console.log('Petty cash lines');
   ok(Petty.yearStart({}, '2026-12-02') === '2026-05-01' && Petty.yearStart({}, '2027-04-30') === '2026-05-01' && Petty.yearStart({ financeYearStart: 1 }, '2026-12-02') === '2026-01-01', 'the financial year starts in May unless set');
 }
 
+{
+  const l = Health.run({ today: '2026-12-12', people: [], careConcern: 'empty' }).filter(x => x.id === 'careConcern');
+  ok(l.length === 1 && l[0].count === 1 && l[0].cadence === 'monthly' && l[0].href === '#/settings/visits', 'the concern contacts line is a monthly count that opens Settings → Pastoral care');
+  ok(!Health.run({ today: '2026-12-12', people: [] }).some(x => x.id === 'careConcern' && x.count), 'no concern line when the list is right');
+}
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll health tests passed');
 process.exit(fails ? 1 : 0);

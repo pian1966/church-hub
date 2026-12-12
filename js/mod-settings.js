@@ -74,6 +74,7 @@
     // Who can see what, attendees and what Pastors can do are one page (asked for 19 Nov 2026): the old addresses still open it
     ['access', TX('Access and roles'), TX('Who can see what, and what each kind of person can do'), 'access', 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'who can see what access roles see contact details directory care groups consent level basic church partner roster children attendee attendees attender visitor newcomer names reply write messages office pastor pastors senior rector assistant minister abilities permissions keepers librarians leaders view as designated jobs children’s minister childrens minister church secretary under 18'],
     ['reminders', TX('Reminders'), TX('Roster reminders by Messages, email and SMS'), 'comms', 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0', 'reminders reminder roster nudge sms text email gmail bulksms quiet hours days before good friday messages monthly limit'],
+    ['visits', TX('Pastoral care'), TX('How often people are visited, the team and the concern contacts'), 'features', 'M12 20S3 14 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 14 12 20 12 20z', 'pastoral care visits visiting care list concern contacts communion safeguarding prayer team load'],
     ['emails', TX('Email templates'), TX('Birthday, anniversary and welcome emails'), 'comms', 'M3 5h18v14H3zM3 6l9 7 9-7', 'email emails template birthday anniversary welcome newcomer gmail signed sign off']
   ];
   /** The Senior Pastor (Rector) without the "settings" tick: only what attendees may do and the membership application. */
@@ -83,7 +84,8 @@
   function limited() { return !H.can('*') && !H.can('settings.manage'); }
   /** Reminders (Settings → Reminders): the roster team (Administrators, Roster coordinators), whether or not they may change the rest of Settings. */
   function remindOk() { return H.isOn('rosters') && H.can('rosters.reminders'); }
-  function shown() { return SECTIONS.filter(function (x) { return x[0] === 'reminders' ? remindOk() : !limited() || (H.isRector() && RECTOR_SECTIONS.indexOf(x[0]) >= 0); }); }
+  function visitsOk() { return H.isOn('visits') && H.can('visits.settings') && window.VisitsSettings; }
+  function shown() { return SECTIONS.filter(function (x) { return x[0] === 'reminders' ? remindOk() : x[0] === 'visits' ? visitsOk() : !limited() || (H.isRector() && RECTOR_SECTIONS.indexOf(x[0]) >= 0); }); }
   function sectionOf(id) { var all = shown(); if (MERGED[id]) id = 'access'; return all.filter(function (x) { return x[0] === id; })[0] || all[0]; }
   /** Settings → Attendees: what people on Basic access who aren't Church Partners (or staff) may see and do (settings.attendeeCan). */
   var ATTENDEE_ROWS = Access.ATTENDEE_ROWS;   // js/access.js
@@ -365,6 +367,7 @@
     if (a === 'terminology') body = renderTerminology(st);
     else if (a === 'emails') body = renderEmailTemplates(st);
     else if (a === 'reminders') body = renderReminders();
+    else if (a === 'visits') body = VisitsSettings.page();
     else if (a === 'colours') body = renderTheme(st) + renderLook(st);
     else if (a === 'apps') body = renderApps(st);
     else if (a === 'application') body = window.PeopleParts && PeopleParts.formSettings ? PeopleParts.formSettings() : '';
@@ -735,7 +738,7 @@
 
   H.register({
     id: 'settings', name: 'Settings', desc: 'Church details, apps and access', icon: H.ICON.settings, tint: '#6B625A', roles: ['admin'], perm: 'settings.manage',
-    also: function () { return H.isRector() || remindOk(); },   // the Senior Pastor (Rector): Attendees and the membership application; the roster team: Reminders
+    also: function () { return H.isRector() || remindOk() || visitsOk(); },   // the Senior Pastor (Rector): Attendees and the membership application; the roster team: Reminders
     todos: function (u) {
       return dailyEmailTodos();
     },

@@ -224,6 +224,9 @@ function makeSampleData() {
     ],
     visits: [{ id: 'sv1', pid: 'p19', day: off(-3), kind: 'visit', where: 'hospital', createdBy: 'p17', by: [], privacy: 1, ill: true, gid: '', writerRole: 'other', voided: false }],
     visitNotes: [{ id: 'sv1', pid: 'p19', text: 'A made-up note: we prayed together.', privacy: 1, createdBy: 'p17', writerRole: 'other', gid: '', about: '' }],
+    careTeam: [{ id: 'p17', since: off(-120), trained: off(-110), check: off(-100), renew: off(260), state: 'active' }],
+    careRounds: [{ id: off(0).slice(0, 7), week: off(7), rows: { p24: { name: 'Elsa van der Merwe', addr: '', area: 'Hilltop', place: '' } }, done: {} }],
+    visitPlaces: [{ id: 'sp1', name: 'Mercy Hospital (made up)', kind: 'hospital' }],
     careNeeds: [{ id: 'sn1', pid: 'p24', kind: 'meal', text: 'A meal on Thursday', who: 'p17', by: off(3), done: false, createdBy: 'p02', gid: '' }],
     eventSignups: [{ id: 'ev1_p14', eventId: 'ev1', by: 'p14', people: ['p14', 'p15'], names: ['Tim Jacobs', 'Clare Jacobs'], guests: 1, email: '', lang: 'en', mailed: [], createdAt: off(-2) + ' 10:00', updatedAt: off(-2) + ' 10:00' }]
   };

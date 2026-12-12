@@ -85,7 +85,7 @@ module.exports = async function (ctx) {
   s = await session('thandi.mokoena@example.com', d, phone); await s.go('home');
   await s.page.evaluate(async () => { for (const id of ['p10', 'p11', 'p12', 'p13', 'p15']) await Store.careSave(id, { level: 3, why: 'ill', consent: 'none', visitors: ['p17'], card: { name: 'Made Up ' + id } }, 'added'); });
   await s.settle(); await s.go('visits'); await s.page.waitForTimeout(500);
-  await s.page.click('[data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
   await s.page.click('[data-act="visits:addgo"]'); await s.page.waitForSelector('#v-entry');
   await pick(s, 'vvis', 'megan'); await s.settle(); await s.page.waitForTimeout(400); await shot(s, 'load');
   t = await s.page.textContent('#v-entry');
@@ -119,5 +119,90 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="privacy:erase"][data-id="p10"]'); await s.page.click('[data-act="privacy:erase"][data-id="p10"]'); await s.page.waitForTimeout(150);
   t = await s.page.textContent('#toast');
   check(/stays until a pastor releases it/.test(t), 'a deletion request tells an Administrator what is kept for safeguarding, for someone never on the care list too');
+  await s.close();
+
+  // ================= step 5b: Team, Add from the paper list, My people, My group, the communion round, the Seriously ill list, Settings =================
+  const today = new Date().toISOString().slice(0, 10), ym = today.slice(0, 7);
+  const seed2 = JSON.parse(JSON.stringify(seed));
+  seed2['settings/church'] = Object.assign({}, seed2['settings/church'], { communionIds: ['p15'], secretaryIds: ['p06'], careConcernIds: ['p21'], careConcernOk: { on: 20240101, by: 'p01' } });
+  seed2['careTeam/p17'] = { since: '2026-01-01', state: 'active' };
+  // the pastor: the Team tab, Add from the paper list, the communion round list
+  s = await session('thandi.mokoena@example.com', seed2); await s.go('visits/team'); await s.page.waitForTimeout(600);
+  t = await s.text(); await shot(s, 'team');
+  check(/Megan/.test(t) && /Trained on/.test(t) && /Safeguarding check done/.test(t), 'the Team tab lists the pastoral visitor with her dates');
+  check(await wide(s), 'the Team tab fits at 390 px');
+  await s.page.fill('[data-vt="renew"]', '2026-01-15'); await s.settle(); await s.page.waitForTimeout(400); d = await s.docsNow();
+  check(d['careTeam/p17'] && d['careTeam/p17'].renew === '2026-01-15', 'a date on the Team tab saves by itself' + JSON.stringify(await s.denied()));
+  t = await s.text(); check(/past its renewal date/.test(t), '… and a renewal date in the past shows with words as well as colour');
+  await s.page.evaluate(async () => {
+    await Store.careSave('p19', { level: 2, why: 'ill', where: 'hospital', visitors: ['p17'], gid: 'gv', consent: 'person', consentOn: new Date().toISOString().slice(0, 10), consentBy: 'p02', card: { name: 'Sam Peters', ini: 'SP', phone: '0820000001' }, ward: 'Ward 4' }, 'added');
+    await Store.careSave('p24', { level: 4, why: 'housebound', where: 'home', visitors: [], comm: true, consent: 'kin', consentOn: new Date().toISOString().slice(0, 10), consentBy: 'p02', card: { name: 'Elsa van der Merwe', ini: 'EV' } }, 'added');
+    await new Promise(x => setTimeout(x, 400));
+  }); await s.settle();
+  await s.go('visits'); await s.page.waitForTimeout(500);
+  await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:paper"]'); await s.page.waitForSelector('.cg-q[data-for="vpaper"]'); await pick(s, 'vpaper', 'kavi');
+  await s.page.selectOption('[data-vp="level"]', '3'); await s.page.fill('[data-vp="last"]', today); await shot(s, 'paper');
+  check(await wide(s), 'Add from the paper list fits at 390 px');
+  await s.page.click('[data-act="visits:papergo"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  check(d['care/p20'] && d['care/p20'].open !== false && Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p20' && d[k].paper === true), 'Add from the paper list puts the person on the care list, with their last visit marked as from paper' + JSON.stringify(await s.denied()));
+  await s.go('visits/round'); await s.page.waitForTimeout(500);
+  await s.page.click('[data-act="visits:roundmake"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  check(d['careRounds/' + ym] && d['careRounds/' + ym].rows && d['careRounds/' + ym].rows.p24, 'the pastor makes the month\'s communion round from the care list' + JSON.stringify(await s.denied()));
+  t = await s.text(); check(/Elsa van der Merwe/.test(t), '… and it lists the person at care level 4');
+  await s.close();
+
+  // a named visitor sees their people and nobody else's, says "I visited", plans a visit and fills in the monthly return
+  s = await session('megan.smith@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700);
+  t = await s.text(); await shot(s, 'mine');
+  check(/Sam Peters/.test(t) && !/Kavi/.test(t) && !/Elsa/.test(t), 'a named visitor sees their people on My people, and nobody else\'s');
+  check(await wide(s), 'My people fits at 390 px');
+  await s.page.fill('.v-mine[data-id="p19"] [data-vm="plan"]', today); await s.settle(); await s.page.waitForTimeout(500); d = await s.docsNow();
+  check(d['care/p19'] && d['care/p19'].plan === today, '"I plan to go on…" saves by itself');
+  await s.page.click('[data-act="visits:visited"][data-id="p19"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  check(Object.keys(d).filter(k => /^visits\//.test(k) && d[k].pid === 'p19' && d[k].createdBy === 'p17').length === 1, '"I visited" records a visit in one tap' + JSON.stringify(await s.denied()));
+  await s.page.click('[data-act="visits:return"]'); await s.page.waitForSelector('.v-return'); await shot(s, 'return');
+  check(await wide(s), 'the monthly return fits at 390 px');
+  await s.page.fill('[data-vr="unmet"]', 'A made-up need'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
+  check(d['careReturns/' + ym + '_p17'] && d['careReturns/' + ym + '_p17'].unmet === 'A made-up need', 'the monthly return saves by itself' + JSON.stringify(await s.denied()));
+  await s.close();
+
+  // a Care Group leader: My group and the Seriously ill list (name, where, since when, last visit – and nothing to open)
+  s = await session('johan.vandermerwe@example.com', d, phone); await s.page.waitForTimeout(300); await s.go('visits/group'); await s.page.waitForTimeout(700);
+  t = await s.text(); await shot(s, 'group');
+  check(/Hilltop/.test(t) && /I visited/.test(t), 'a Care Group leader sees My group, with a one-tap I visited');
+  check(await wide(s), 'My group fits at 390 px');
+  await s.go('visits/ill'); await s.page.waitForTimeout(600); t = await s.text(); await shot(s, 'ill');
+  check(/Sam Peters/.test(t) && /Hospital/.test(t) && !/Ward 4/.test(t) && !/0820000001/.test(t), 'the Seriously ill list shows the name and where, and nothing more (no ward, no phone)');
+  check(await s.page.locator('.v-ill-row [data-act], .v-ill-row a').count() === 0, '… and there is nothing on it to open');
+  check(await wide(s), 'the Seriously ill list fits at 390 px');
+  await s.close();
+
+  // the secretary: the Seriously ill list is the whole page
+  s = await session('lerato.khumalo@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text();
+  check(/Sam Peters/.test(t) && /Since/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('[data-act="visits:entry"]').count() === 0, 'the secretary sees the Seriously ill list and can open nothing more');
+  await s.close();
+
+  // a communion assistant sees only the round, and can tick someone off
+  s = await session('clare.jacobs@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text(); await shot(s, 'round');
+  check(/Elsa van der Merwe/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('.seg').count() === 0 && !/Sam Peters/.test(t), 'a communion assistant sees only the round');
+  check(await wide(s), 'the communion round fits at 390 px');
+  await s.page.click('[data-act="visits:roundtick"][data-id="p24"]'); await s.settle(); await s.page.waitForTimeout(600); d = await s.docsNow();
+  check(d['careRounds/' + ym] && d['careRounds/' + ym].done && d['careRounds/' + ym].done.p24, 'ticking the round saves who was visited' + JSON.stringify(await s.denied()));
+  await s.close();
+
+  // the coordinator: Copy for WhatsApp has initials and days only; Settings → Pastoral care
+  s = await session('tim.jacobs@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700);
+  await s.page.evaluate(() => window.Hub && 0); const txt = await s.page.evaluate(() => VisitsRound.textFor('p17'));
+  check(/^Your visits this week: /.test(txt) && /SP/.test(txt) && !/Sam|Peters|Hospital|Ward/.test(txt), 'the WhatsApp text has initials and days only');
+  await s.close(); s = await session('linda.pillay@example.com', d, phone); await s.page.waitForTimeout(300); await s.go('settings/visits'); await s.page.waitForTimeout(700); t = await s.text(); await shot(s, 'settings');
+  check(/How often people are visited/.test(t) && /The concern contacts/.test(t) && /This list is right/.test(t) || /cannot change this list|Only an Administrator/.test(t), 'Settings → Pastoral care opens for an Administrator');
+  check(await wide(s), 'Settings → Pastoral care fits at 390 px');
+  await s.close();
+  // the Administrator: "This list is right", and the Home card once the list is a year old
+  s = await session('linda.pillay@example.com', d); await s.page.waitForTimeout(300); await s.go('home'); await s.page.waitForTimeout(700); t = await s.text();
+  check(/Is the list of concern contacts still right/.test(t), 'on Home, the Administrator is asked whether the list of concern contacts is still right once it is 12 months old');
+  await s.page.click('.v-concern-card [data-act="visits:ccok"]'); await s.settle(); await s.page.waitForTimeout(600); d = await s.docsNow();
+  check(d['settings/church'] && d['settings/church'].careConcernOk && d['settings/church'].careConcernOk.on >= Number(today.replace(/-/g, '')), '"This list is right" records the check' + JSON.stringify(await s.denied()));
+  check(!s.errs.length, 'no errors on the new screens' + (s.errs.length ? ': ' + s.errs[0] : ''));
   await s.close();
 };

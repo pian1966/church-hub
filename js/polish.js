@@ -51,10 +51,15 @@ var Polish = (function () {
     rosters: 'cal', dates: 'cal', teams: 'users', services: 'clock', together: 'heart', away: 'ban', mine: 'person', past: 'clock', waiting: 'clock',
     events: 'cal', archives: 'folder', borrowed: 'book', library: 'book', month: 'cal', reports: 'chart', tins: 'gear', petty: 'list',
     serve: 'heart', me: 'person', reading: 'book', progress: 'chart', plans: 'list', care: 'heart', life: 'book', leaders: 'users',
-    groups: 'users', referrals: 'chat', concerns: 'shield', visits: 'heart', board: 'list', market: 'grid', messages: 'chat', sent: 'go', settings: 'gear', people: 'users', invitations: 'chat', help: 'info'
+    groups: 'users', referrals: 'chat', concerns: 'shield', visits: 'heart', team: 'users', group: 'users', ill: 'heart', round: 'cal', board: 'list', market: 'grid', messages: 'chat', sent: 'go', settings: 'gear', people: 'users', invitations: 'chat', help: 'info'
   };
   // A line saying what a button does, for the ones whose short name doesn't say it all
   var HINTS = {
+    'visits:visited': TX('Records a visit today, without a note. Use Add a note to say more.'),
+    'visits:roundtick': TX('Tick when they have taken communion'),
+    'visits:whats': TX('A short text for each visitor: initials and days only'),
+    'visits:paper': TX('Type in your paper list of people once'),
+    'visits:ccok': TX('Confirms that the concern contacts are still the right people'),
     'rosters:autofill': TX('Suggests people for the empty places. You check them before they are saved.'),
     'rosters:print': TX('Print or download the roster'),
     'rosters:newteam': TX('A team holds the positions people serve in, such as Welcome or Music.'),

@@ -84,9 +84,55 @@ Also asked: Someone is unwell messages. Where do the concerns go.
 The **Referrals** tab shows what members have told the church about someone who is unwell. Choose **Contact made** when you have
 spoken to them, or **Add to the care list**. The **Concerns** tab shows concerns waiting for the people who may read them. Open one with **Read it**, then mark it dealt with.
 
-## What has not been built yet?
-For: Pastors, Coordinators
-Also asked: Communion round. Seriously ill list. My people.
+## How do I see and look after my people?
+For: Visitors, Pastors, Coordinators
+Also asked: My people. I visited. Plan a visit. Monthly return.
 
-This first part covers recording visits, the care list, the Care tab, **Someone is unwell** and the reminders in Messages. The team
-page, adding people from the paper list, the communion round, the seriously ill list and the Settings for Pastoral care come later.
+Open **Pastoral care → My people**. Each card shows when to go and what the person needs. Tap **I visited** to record a visit in one tap, or
+**Add a note** to say more. Set **I plan to go on…** to choose the day of your next visit. Near the start of the month, **Your monthly
+return** asks a few quick questions about your visits; it saves by itself and you can change it all month.
+
+## What does a Care Group leader see?
+For: Care Group leaders
+Also asked: My group. People in my group who are unwell.
+
+**Pastoral care → My group** shows the people in your Care Group who are on the care list, with when each was last visited. You can tap
+**I visited**. You do not see a pastor’s notes, and you only see someone whose person or next of kin agreed.
+
+## How do I manage the visitors?
+For: Pastors, Coordinators
+Also asked: Team page. Training. Safeguarding check. Take a break. Paper list.
+
+On **Pastoral care → Team** choose **Add a pastoral visitor**. Each visitor shows how many people they have and three dates: **Trained on**,
+**Safeguarding check done** and **Check to be renewed by**. They save by themselves. A check past its renewal date is marked in words as well
+as colour. To bring in the list you keep on paper, choose **More → Add from the paper list**.
+
+## How does the communion round work?
+For: Pastors, Coordinators, Communion assistants
+Also asked: Take communion to the housebound. Tick off communion. Print the round.
+
+**Pastoral care → Communion round** is the month’s list, grouped by area: people at care level 4 and anyone who asked, once they have agreed
+to be on the care list. The coordinator or a minister chooses **Make this month’s list**. Tick each person when they have taken communion, or choose
+**Print** for a paper copy. A communion assistant, named in Settings → Pastoral care, sees only this page.
+
+## What is Copy for WhatsApp?
+For: Pastors, Coordinators
+Also asked: Send visitors their list. WhatsApp text.
+
+Under **More → Copy for WhatsApp** you get one short text for each visitor, with initials and days only: no names, places or reasons.
+
+## What is the Seriously ill list?
+For: Secretaries, Care Group leaders
+Also asked: Who is in hospital. Prayer list for the church office.
+
+For the church secretary and every Care Group leader. It shows the name, where they are, since when and the date of the last visit, and nothing
+else. There is nothing on it to open.
+
+## What can I change in Settings → Pastoral care?
+For: Administrators
+Also asked: Concern contacts. How often people are visited. Communion assistants.
+
+Choose how often people at each care level are visited, how many people one visitor should have, saved places such as hospitals, the prayer
+team’s message group, the communion assistants and how long records are kept. The **Who does what** lines show the designated jobs; they are
+chosen under Access and roles. The **concern contacts** are the only people who read a concern about a minister. Once a year Home asks whether the list is still
+right: choose **This list is right**, or **Change the list**. An Administrator who is also a minister cannot change it; a second Administrator is needed.

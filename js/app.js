@@ -1133,7 +1133,7 @@ var Hub = (function () {
     var f = m.querySelector('input:not([type=hidden]), select, textarea, button:not(.x)'); if (f) f.focus();
   }
   /** Boxes that must be filled in are shaded (class "field req"); a short key explains the shading. */
-  function reqKey() { return '<p class="req-key"><span class="req-swatch" aria-hidden="true"></span>' + T('Shaded boxes must be filled in.') + '</p>'; }
+  function reqKey() { return '<p class="req-key"><span class="req-swatch" aria-hidden="true">*</span>' + T('Boxes marked * must be filled in.') + '</p>'; }
   function markRequired() {
     document.querySelectorAll('.field input, .field select, .field textarea').forEach(function (x) {
       if (x.closest('.field.req')) x.setAttribute('aria-required', 'true'); else x.removeAttribute('aria-required');

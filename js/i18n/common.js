@@ -54,6 +54,7 @@ I18n.rows([
     ['Edit', 'Wysig', 'Hlela', 'Hlela'],
     ['Delete', 'Skrap', 'Susa', 'Cima'],
     ['Choose…', 'Kies…', 'Khetha…', 'Khetha…'],
+    ['Boxes marked * must be filled in.', 'Blokkies met * moet ingevul word.', 'Amabhokisi anophawu * kufanele agcwaliswe.', 'Iibhokisi ezinophawu * kufuneka zigcwaliswe.'],
     ['Shaded boxes must be filled in.', 'Geskakeerde blokkies moet ingevul word.', 'Amabhokisi anombala kufanele agcwaliswe.', 'Iibhokisi ezinombala kufuneka zigcwaliswe.'],
     ['Click again to confirm', 'Klik weer om te bevestig', 'Chofoza futhi ukuze uqinisekise', 'Cofa kwakhona ukuqinisekisa'],
     ['Click again to delete', 'Klik weer om te skrap', 'Chofoza futhi ukuze ususe', 'Cofa kwakhona ukucima'],

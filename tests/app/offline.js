@@ -43,7 +43,7 @@ module.exports = async function (ctx) {
   docs = await s.docsNow();
   check(Object.keys(docs).length === before, 'offline: nothing reaches the database yet');
   check(await shows(() => /1 change waiting to send/.test((document.querySelector('.offline-bar') || {}).textContent || '')), 'offline: the bar says 1 change is waiting to send');
-  check(await s.page.evaluate(() => (JSON.parse(localStorage.getItem('church_hub_waiting:tim.jacobs@example.com') || '[]')).length === 1), 'offline: kept on the device (it survives closing the app)');
+  check(await s.page.evaluate(() => (JSON.parse(localStorage.getItem('church_hub_waiting:demo-church-hub|tim.jacobs@example.com') || '[]')).length === 1), 'offline: kept on the device (it survives closing the app)');
   // Something that can't wait yet: refused, and says why
   await s.page.evaluate(() => Store.put('families', { name: 'Offline household' }));
   check(await shows(() => ((document.querySelector('#toast') || {}).textContent || '').includes('only be changed once you’re back online')), 'offline: something that can’t wait says so');
@@ -66,7 +66,20 @@ module.exports = async function (ctx) {
   check(Object.values(docs).some(d => d && d.note === 'offline'), 'back online: the away date reached the database');
   const p14 = docs['people/p14'] || {};
   check(p14.mobile === '083 000 0001' && p14.preferredName === 'Timmy' && p14.lastName === 'Jacobs-Smith', 'box by box: his choice, his other change and the other person’s change all kept');
-  check(await s.page.evaluate(() => !localStorage.getItem('church_hub_waiting:tim.jacobs@example.com')), 'nothing left waiting on the device');
+  check(await s.page.evaluate(() => !localStorage.getItem('church_hub_waiting:demo-church-hub|tim.jacobs@example.com')), 'nothing left waiting on the device');
+  // Waiting changes belong to one church: another church's are never sent to this one, and those saved before the key named the church are taken over
+  await s.page.evaluate(() => {
+    const item = (path, note) => ({ path, before: null, mine: { personId: 'p14', from: '2031-01-01', to: '2031-01-02', note }, at: '2026-12-01 08:00', tries: 0 });
+    localStorage.setItem('church_hub_waiting:another-church-id|tim.jacobs@example.com', JSON.stringify([item('blockouts/zforeign', 'another church')]));
+    localStorage.setItem('church_hub_waiting:tim.jacobs@example.com', JSON.stringify([item('blockouts/zolder', 'older key')]));
+  });
+  await s.page.reload(); await s.settle();
+  await shows(() => Object.values(window.__fake.docs).some(d => d && d.note === 'older key'));
+  docs = await s.docsNow();
+  check(Object.values(docs).some(d => d && d.note === 'older key'), 'a change waiting under the older, unscoped key is sent once to the built-in church');
+  check(!Object.values(docs).some(d => d && d.note === 'another church'), 'a change waiting for another church is never sent to this one');
+  check(await s.page.evaluate(() => !localStorage.getItem('church_hub_waiting:tim.jacobs@example.com') && !!localStorage.getItem('church_hub_waiting:another-church-id|tim.jacobs@example.com')),
+    'the older key is cleared; the other church’s change stays for that church');
   await s.page.evaluate(() => Store.put('blockouts', { personId: 'p14', from: '2030-01-01', to: '2030-01-02', note: 'online' })); await s.settle();
   docs = await s.docsNow(); check(Object.values(docs).some(d => d && d.note === 'online'), 'back online: changes are saved straight away again');
   // A shared or public computer: no copy kept, so it stays view-only offline

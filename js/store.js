@@ -1591,6 +1591,12 @@ var Store = (function () {
     // clash, which the person settles (onClash). Kept per sign-in in this browser's storage; wiped at sign-out and never kept on
     // a shared or public computer (no copy at all there, so it stays view-only offline).
     var OUT_KEY = 'church_hub_waiting:', SHARED_KEY = 'church_hub_shared_computer';
+    // What waits on a device, and the device's copy of the lists, belong to one church: the same person can open two churches on one
+    // device (?c=<projectId>, js/church.js), and changes waiting for one church's database must never be sent to another's.
+    // Before this, the keys had only the email address: they are taken over once, only where the church is the built-in one.
+    var SCOPE = (cfg.projectId || '') + '|';
+    function outKey(email) { return OUT_KEY + SCOPE + email; }
+    function builtInChurch() { var c = (typeof window !== 'undefined' && window.CHURCH_HUB_CHURCH) || null; return !c || (c.from !== 'link' && c.from !== 'device'); }   // js/church.js: a saved church says 'link' or 'device'; the built-in one is never saved, so it says nothing
     var outbox = [], keyColl = {}, sending = false, clashFn = null, outListeners = [];
     function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
     function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
@@ -1598,18 +1604,25 @@ var Store = (function () {
     function waits(c, obj) { return outboxOn() && Offline.mayWait(c, obj, myIds()); }
     function outLoad() {
       outbox = [];
-      if (session && !sharedComputer()) try { outbox = JSON.parse(localStorage.getItem(OUT_KEY + session.email) || '[]') || []; } catch (x) { outbox = []; }
+      if (session && !sharedComputer()) try {
+        var kept = localStorage.getItem(outKey(session.email));
+        if (kept === null && builtInChurch()) kept = localStorage.getItem(OUT_KEY + session.email);   // saved before the keys named the church
+        outbox = JSON.parse(kept || '[]') || [];
+      } catch (x) { outbox = []; }
       outTell();
     }
     function outSave() {
       if (!session) return;
-      try { if (outbox.length) localStorage.setItem(OUT_KEY + session.email, JSON.stringify(outbox)); else localStorage.removeItem(OUT_KEY + session.email); }
+      try {
+        if (outbox.length) localStorage.setItem(outKey(session.email), JSON.stringify(outbox)); else localStorage.removeItem(outKey(session.email));
+        if (builtInChurch()) localStorage.removeItem(OUT_KEY + session.email);   // taken over by the key above
+      }
       catch (x) { err({}, 'keep this change on the device (it is full)'); }
       outTell();
     }
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
     function outClear(email) {
-      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === outKey(email) || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
       lateWipe(email);
       outbox = []; outTell();
     }
@@ -2199,7 +2212,7 @@ var Store = (function () {
       else if (snap.exists) m[snap.id] = plain(key, snap.id, snap.data());
       return m;
     }
-    function syncKey() { return SYNC_KEY + session.email + ':' + session.personId + ':' + session.role + ':' + (session.can || []).slice().sort().join(','); }
+    function syncKey() { return SYNC_KEY + SCOPE + session.email + ':' + session.personId + ':' + session.role + ':' + (session.can || []).slice().sort().join(','); }
     function syncLoad() {
       syncRecs = {};
       if (!session || sharedComputer()) return;
@@ -2208,7 +2221,7 @@ var Store = (function () {
     function syncSave() {
       if (!session || !syncReal || sharedComputer() || !stampOn) return;   // never what was loaded while viewing as another role
       try {
-        Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SYNC_KEY + session.email + ':') === 0 && k !== syncKey()) localStorage.removeItem(k); });   // another person or access: not reused
+        Object.keys(localStorage).forEach(function (k) { if ((k.indexOf(SYNC_KEY + SCOPE + session.email + ':') === 0 || k.indexOf(SYNC_KEY + session.email + ':') === 0) && k !== syncKey()) localStorage.removeItem(k); });   // another person or access: not reused
         localStorage.setItem(syncKey(), JSON.stringify(syncRecs));
       } catch (x) { /* full: the next opening is a full load */ }
     }

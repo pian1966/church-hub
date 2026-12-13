@@ -57,6 +57,7 @@ module.exports = async function (ctx) {
   // ---- a Care Group leader does not see a pastor's note ----
   s = await session('thandi.mokoena@example.com', d); await s.go('home');
   await s.page.evaluate(async () => {
+    for (let i = 0; i < 40 && !((Store.get('care', 'p19') || {}).visitors || []).length; i++) await new Promise(x => setTimeout(x, 250));   // save onto Sam's entry only once the phone holds it, or the save starts from an empty copy and wipes the visitor
     await Store.careSave('p19', { gid: 'gv', consent: 'person', consentOn: new Date().toISOString().slice(0, 10), consentBy: 'p02' }, 'care group and consent');
     await Store.visitSave({ pid: 'p19', day: new Date().toISOString().slice(0, 10), kind: 'visit', where: 'hospital' }, { text: 'PASTORONLY-NOTE', privacy: 3 }, null);
     await Store.visitSave({ pid: 'p19', day: new Date().toISOString().slice(0, 10), kind: 'prayer', where: 'hospital' }, { text: 'LEADER-MAY-READ', privacy: 2 }, null);   // even "leader and pastors": a pastor's note is the pastors' own
@@ -86,7 +87,7 @@ module.exports = async function (ctx) {
   await s.page.evaluate(async () => { for (const id of ['p10', 'p11', 'p12', 'p13', 'p15']) await Store.careSave(id, { level: 3, why: 'ill', consent: 'none', visitors: ['p17'], card: { name: 'Made Up ' + id } }, 'added'); });
   await s.settle(); await s.go('visits'); await s.page.waitForTimeout(500);
   // the screen works the warning out once, when the visitor is named, from the phone's copy of the care list: so wait until the phone holds the six people Megan already visits (Sam and the five just added)
-  await s.page.waitForFunction(() => Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 }).catch(async err => { console.log('DIAG phone:', JSON.stringify(await s.page.evaluate(() => Store.list('care').map(e => [e.id, e.open, e.visitors]))), 'database:', JSON.stringify(await s.page.evaluate(() => Object.keys(window.__fake.docs).filter(k => /^care\//.test(k)).map(k => [k, window.__fake.docs[k].open, window.__fake.docs[k].visitors]))), 'pending:', await s.page.evaluate(() => window.__fake.pending)); throw err; });
+  await s.page.waitForFunction(() => Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 })
   await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
   await s.page.click('[data-act="visits:addgo"]'); await s.page.waitForSelector('#v-entry');
   await pick(s, 'vvis', 'megan'); await s.settle();

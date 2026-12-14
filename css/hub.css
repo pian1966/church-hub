@@ -315,6 +315,19 @@ button.item { width: 100%; border: 0; background: transparent; text-align: left;
 html[data-mode=dark] .svc-chip, html[data-mode=dark] .ro-chip.svc.on, html[data-mode=dark] .item.turn .me-cal { background: color-mix(in srgb, var(--svc-line) 22%, var(--surface)); color: color-mix(in srgb, var(--svc-line) 50%, #fff); }
 .matrix .team-row th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 14px; }
 .matrix .team-row td.tm { background: var(--surface-2); padding: 0; }
+/* Each team's rows get a faint tint of their own, so one team's rows don't run into the next (tb-0 … tb-5, set in mod-rosters.js) */
+.matrix tr.tb-0 > th, .matrix tr.tb-0 > td { background-color: color-mix(in srgb, #6aa88f 7%, var(--surface)); }
+.matrix tr.tb-1 > th, .matrix tr.tb-1 > td { background-color: color-mix(in srgb, #d9a25f 8%, var(--surface)); }
+.matrix tr.tb-2 > th, .matrix tr.tb-2 > td { background-color: color-mix(in srgb, #6b8fc4 7%, var(--surface)); }
+.matrix tr.tb-3 > th, .matrix tr.tb-3 > td { background-color: color-mix(in srgb, #c77d8e 7%, var(--surface)); }
+.matrix tr.tb-4 > th, .matrix tr.tb-4 > td { background-color: color-mix(in srgb, #8f7cc4 7%, var(--surface)); }
+.matrix tr.tb-5 > th, .matrix tr.tb-5 > td { background-color: color-mix(in srgb, #4fa3a5 7%, var(--surface)); }
+.matrix .team-row.tb-0 > th, .matrix .team-row.tb-0 > td { background-color: color-mix(in srgb, #6aa88f 18%, var(--surface-2)); }
+.matrix .team-row.tb-1 > th, .matrix .team-row.tb-1 > td { background-color: color-mix(in srgb, #d9a25f 20%, var(--surface-2)); }
+.matrix .team-row.tb-2 > th, .matrix .team-row.tb-2 > td { background-color: color-mix(in srgb, #6b8fc4 18%, var(--surface-2)); }
+.matrix .team-row.tb-3 > th, .matrix .team-row.tb-3 > td { background-color: color-mix(in srgb, #c77d8e 18%, var(--surface-2)); }
+.matrix .team-row.tb-4 > th, .matrix .team-row.tb-4 > td { background-color: color-mix(in srgb, #8f7cc4 18%, var(--surface-2)); }
+.matrix .team-row.tb-5 > th, .matrix .team-row.tb-5 > td { background-color: color-mix(in srgb, #4fa3a5 18%, var(--surface-2)); }
 /* A cancelled service: one narrow hatched column, its note written up the side */
 .matrix thead th.svc-col.cx { min-width: 0; width: 76px; max-width: 76px; padding: 12px 6px; }
 .matrix thead th.svc-col.cx .tag { display: block; width: fit-content; margin-top: 6px; }

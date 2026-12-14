@@ -1027,7 +1027,7 @@
       if (R.isCancelled(s)) return '<th scope="col" class="svc-col cx" style="' + svcStyle(s) + '" title="' + esc(s.time + ' · ' + s.name) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time) + '</span><span class="tag grey">' + T('Cancelled') + '</span>' + more + '</th>';
       return '<th scope="col" class="svc-col" style="' + svcStyle(s) + '">' + eye + esc(H.fmt(s.date)) + '<br><span class="muted small">' + esc(s.time + ' · ' + s.name) + '</span>' + communionChip(s, st) + more + '</th>';
     }).join('') + '</tr></thead><tbody>';
-    var lastTeam = '';
+    var lastTeam = '', teamNo = -1;   // each team gets its own background band (tb-0 … tb-5, cycling), so one team's rows don't run into the next
     // A department or position that isn't at any of these services (e.g. Creche at 8:00, communion roles without communion)
     // is left out, so the roster shows only what is needed. Someone already rostered there keeps the row.
     var plist = orderedPositions().filter(function (p) {
@@ -1042,11 +1042,12 @@
     plist.forEach(function (p) {
       if (p.teamId !== lastTeam) {
         lastTeam = p.teamId;
-        html += '<tr class="team-row">' + (anyCx ? '<th scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? cxCell(s) : '<td class="tm"></td>'; }).join('')
+        teamNo++;
+        html += '<tr class="team-row tb-' + (teamNo % 6) + '">' + (anyCx ? '<th scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>' + svcs.map(function (s) { return R.isCancelled(s) ? cxCell(s) : '<td class="tm"></td>'; }).join('')
           : '<th colspan="' + (svcs.length + 1) + '" scope="rowgroup">' + esc((team(p.teamId) || {}).name) + '</th>') + '</tr>';
         firstRow = false;
       }
-      html += '<tr><th scope="row">' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '<small>' + neededLabel(p, svcs) + '</small></th>' + svcs.map(function (s) {
+      html += '<tr class="tb-' + (teamNo % 6) + '"><th scope="row">' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '<small>' + neededLabel(p, svcs) + '</small></th>' + svcs.map(function (s) {
         if (R.isCancelled(s)) return cxCell(s);
         var here = all.filter(function (a) { return a.serviceId === s.id && a.positionId === p.id; });
         var live = here.filter(function (a) { return a.status !== 'declined' && !a.trainee; }).length;   // a trainee never fills a place

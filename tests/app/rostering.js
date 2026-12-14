@@ -150,8 +150,8 @@ module.exports = async function (ctx) {
   const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
   s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   let card = await s.page.textContent('.away-home');
-  check(/Ask your team for dates they are away/.test(card) && /Ask my team/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
-    'a team leader sees “Ask your team for dates they are away” on Home, with the roster’s due date and one main button');
+  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves on these teams is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my team/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+    'a team leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button');
   check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
   if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
   await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"], #at-none');
@@ -162,7 +162,7 @@ module.exports = async function (ctx) {
   const aq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].teamId === 'tech' && docs[k].fromId === 'p14'), amsg = Object.values(docs).filter(m => m.roster === 'awayask');
   check(!!aq && docs[aq].people.join() === 'p20' && amsg.length === 1 && amsg[0].turns[0] === aq.slice(9) && amsg[0].to.join() === 'p20', 'Ask my team: the ask is saved for the team, then the “Are you away soon?” message goes to the people asked');
   await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
-  check(/0 of 1 have answered/.test(card) && /Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'the same card now shows how many have answered, and who hasn’t');
+  check(/0 of 1 have replied/.test(card) && /Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), 'the same card now shows how many have answered, and who hasn’t');
   await s.page.click('.away-home [data-act="rosters:awayremind"]'); await s.settle(); docs = await s.docsNow();
   const rem = Object.values(docs).filter(m => m.roster === 'awayask' && /Reminder/.test(m.subject || m.title || ''));
   check(Object.values(docs).filter(m => m.roster === 'awayask').length === 2 && (!rem.length || rem.every(m => m.to.join() === 'p20')), 'Remind the others: a second message, only to the person who hasn’t answered');
@@ -171,7 +171,7 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qHalf'] = Object.assign({}, away1, { free: ['p20'], away: ['p21'] }); }));
   await s.go('home'); await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]'); card = await s.page.textContent('.away-home');
   if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-answered.png' }); }
-  check(/2 of 3 have answered/.test(card) && /1 hasn’t answered yet/.test(card) && /Sam Peters/.test(card) && !/Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), '“2 of 3 have answered”, with the name of the one who hasn’t (and only that one)');
+  check(/2 of 3 have replied/.test(card) && /1 person hasn’t replied yet/.test(card) && /Sam Peters/.test(card) && !/Kavi/.test(card) && !(await s.page.$('.away-home [data-act="rosters:askteam"]')), '“2 of 3 have replied”, with the name of the one who hasn’t (and only that one)');
   await finish(s);
   s = await session('tim.jacobs@example.com', homeAsk(d => { d['awayAsks/qAll'] = Object.assign({}, away1, { free: ['p19', 'p20'], away: ['p21'] }); }));
   await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
@@ -195,7 +195,7 @@ module.exports = async function (ctx) {
   // The roster team asks for the teams the office makes the roster for
   s = await session('linda.pillay@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   card = await s.page.textContent('.away-home');
-  check(/The teams the office rosters/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
+  check((/Teams: .+\. Everyone who serves/.test(card) || /Teams: the teams the church office rosters/.test(card)) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
   await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"]');
   const nOffice = await s.page.evaluate(() => Store.awayAskWho('').length), shown = await s.page.textContent('#at-n');
   check(shown.includes(String(nOffice)) || /volunteers? will be asked/.test(shown), 'the confirm window counts the people it would ask (' + nOffice + ' on the office’s teams)');
@@ -203,7 +203,7 @@ module.exports = async function (ctx) {
   const oq = Object.keys(docs).find(k => k.startsWith('awayAsks/') && docs[k].fromId === 'p01' && !docs[k].teamId);
   check(!!oq && docs[oq].from === dueNow.from && docs[oq].to === dueNow.to && Object.values(docs).some(m => m.roster === 'awayask' && m.turns[0] === oq.slice(9)), '…and the ask is saved for the roster’s dates, then the message is sent');
   await s.page.waitForSelector('.away-home [data-act="rosters:awayremind"]');
-  check(/of \d+ have answered/.test(await s.page.textContent('.away-home')), '…and the card then follows who has answered');
+  check(/of \d+ have replied/.test(await s.page.textContent('.away-home')), '…and the card then follows who has answered');
   await finish(s);
   // On a phone (390px wide)
   s = await session('tim.jacobs@example.com', homeAsk(), { ua: 'Mozilla/5.0 (Linux; Android 14) Mobile' }); await s.go('home'); await s.page.waitForSelector('.away-home');

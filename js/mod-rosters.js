@@ -458,17 +458,19 @@
   function awayCard() {
     return prompts().map(function (p) {
       var d = p.due, t = p.teamId ? team(p.teamId) : null, c = p.ask ? R.askCount(p.ask) : null, months = blockName(d.months), date = H.fmt(d.due, true);
-      var who = p.teamId ? '<b>' + esc(t ? t.name : '') + '</b> · ' : '<b>' + esc(T('The teams the office rosters')) + '</b> · ';
-      var line = d.late ? T('The roster for {months} was due on {date}. It’s not too late to ask.', { months: months, date: date }) : T('The roster for {months} is due on {date}.', { months: months, date: date });
+      // Team names: the leader's own team; for the office, the teams it rosters (R.asksAway) – never guessed, so with none we say so in general words
+      var teamNames = p.teamId ? (t && t.name ? [t.name] : []) : S.find('teams', function (x) { return R.asksAway(x) === 'office' && x.name; }).map(function (x) { return x.name; }).sort();
+      var who = '<b>' + esc(T('Teams: {names}. Everyone who serves on these teams is asked for their dates away.', { names: teamNames.length ? teamNames.join(', ') : T('the teams the church office rosters') })) + '</b> · ';
+      var line = d.late ? T('The roster for {months} was due on {date}. It’s not too late to ask.', { months: months, date: date }) : T('The roster for {months} is due on {date}. The church office needs replies by then.', { months: months, date: date });
       var body;
       if (!c) body = '<button class="btn primary" data-act="rosters:askteam" data-t="' + esc(p.teamId) + '">' + H.icon(CAL_OFF, 18) + T('Ask my team') + '</button>';
       else if (c.waiting.length) {
         var names = c.waiting.map(function (id) { var x = person(id); return x ? H.name(x) : ''; }).filter(Boolean).sort();
-        body = '<p class="away-count"><b>' + esc(T('{n} of {all} have answered', { n: c.answered, all: c.asked })) + '</b></p>' +
-          '<button class="btn primary" data-act="rosters:awayremind" data-id="' + esc(p.ask.id) + '">' + H.icon(BELL, 16) + T('Remind the others') + '</button>' +
-          (names.length ? '<details class="pos-names"><summary>' + esc(TN('{n} hasn’t answered yet', '{n} haven’t answered yet', c.waiting.length)) + '</summary><p class="small">' + names.map(esc).join(', ') + '</p></details>' : '');
-      } else body = '<p class="away-count"><b>' + esc(T('Everyone has answered')) + '</b> · ' + esc(T('{n} of {all} have answered', { n: c.answered, all: c.asked })) + '</p>';
-      return '<section class="panel away-panel away-home" data-t="' + esc(p.teamId) + '" style="margin-bottom:14px"><h2>' + H.icon(CAL_OFF, 18) + ' ' + esc(T('Ask your team for dates they are away')) + '</h2>' +
+        body = '<p class="away-count"><b>' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</b></p>' +
+          '<button class="btn primary" data-act="rosters:awayremind" data-id="' + esc(p.ask.id) + '">' + H.icon(BELL, 16) + T('Remind those who haven’t replied') + '</button>' +
+          (names.length ? '<details class="pos-names"><summary>' + esc(TN('{n} person hasn’t replied yet', '{n} people haven’t replied yet', c.waiting.length)) + '</summary><p class="small">' + names.map(esc).join(', ') + '</p></details>' : '');
+      } else body = '<p class="away-count"><b>' + esc(T('Everyone has answered')) + '</b> · ' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</p>';
+      return '<section class="panel away-panel away-home" data-t="' + esc(p.teamId) + '" style="margin-bottom:14px"><h2>' + H.icon(CAL_OFF, 18) + ' ' + esc(T('Ask volunteers when they’ll be away')) + '</h2>' +
         '<p class="muted">' + who + esc(line) + '</p>' + body + '</section>';
     }).join('');
   }

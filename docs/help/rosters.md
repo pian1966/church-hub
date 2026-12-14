@@ -73,9 +73,9 @@ phone you see one service at a time. To leave a service out for now, tap the
 
 ## Before I make the roster, how do I find out who is away?
 For: Roster coordinators, Administrators, team leaders
-Also asked: Ask who's away. Ask everyone for their days away. Ask my team. Ask your team for dates they are away. Term planning. Who's free?
+Also asked: Ask who's away. Ask everyone for their days away. Ask my team. Ask your team for dates they are away. Ask volunteers when they'll be away. Term planning. Who's free?
 
-When a roster is due, a card on **Home** called **Ask your team for dates they are away** appears for team leaders and the roster team. It says **The roster for {months} is due on {date}.** Tap **Ask my team** and everyone on the team is asked, as described below. The card then shows **{n} of {all} have answered**, with the names of those still to answer, and **Remind the others** nudges them. It never shows anyone's dates. The card appears in the days before the due date that **Roster settings** sets.
+When a roster is due, a card on **Home** called **Ask volunteers when they'll be away** appears for team leaders and the roster team. It lists the teams and says **The roster for {months} is due on {date}. The church office needs replies by then.** Tap **Ask my team** and everyone on the team is asked, as described below. The card then shows **{n} of {all} have replied**, with the names of those still to reply, and **Remind those who haven't replied** nudges them. It never shows anyone's dates. The card appears in the days before the due date that **Roster settings** sets.
 
 On **Rosters**, open **☰ → Ask who's away…**. Choose the term (or type the **From** and **To** days) and tap **Ask them**. Everyone on a
 team who uses Church & Trellis (and isn't taking a break) gets a message, **Are you away soon?**, and a card on **Me → Serving**. Each

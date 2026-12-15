@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.152';
+  var NEWS_FOR = '0.153';
   var NEWS = [
+    { date: '2026-12-15', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('New: lock Church & Trellis with your fingerprint or face on your phone. Switch it on under Me → Keep it private on this phone.') },
     { date: '2026-12-13', who: ['everyone'], text: TX('Boxes you must fill in are now easier to see, especially in dark mode: each has a small * and a clear edge.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'usage', btn: ['Usage'], text: TX('On Usage, tap a version to see who is on it, or use “Show everyone not on the latest version” to follow up with the people on an older one – and send them a message in one tap.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now has an Overview with graphs, a map of who has been visited and who has not, a monthly summary, reports for Council, and a weekly checklist on Home for the coordinator.") },
@@ -228,6 +229,7 @@
   ];
 
   var TIPS = [
+    { id: 'bio-lock', btn: ['Me'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Worried about someone picking up your phone? Under Me, Keep it private on this phone asks for your fingerprint or face when you open Church & Trellis.') },
     { id: 'pastoral-overview', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits/map', text: TX("Wondering who has not been visited in a while? Under Pastoral care \u2192 Map, the Gaps button shines a light on those households, and Reports prepares the monthly summary and the Council report.") },
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },
     { id: 'pastoral-unwell', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX('Someone unwell? Members can tell the church from Home with Someone is unwell – it appears under Pastoral care → Referrals, and you can add them to the care list there.') },

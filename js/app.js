@@ -332,8 +332,137 @@ var Hub = (function () {
       out += '<section class="panel prompt" id="android-ask"><h2 style="margin:0 0 4px">' + T('Church & Trellis app for Android') + '</h2>' +
         '<p class="small" style="margin:0">' + T('Get the app: it opens full screen with its own icon. It isn’t in the Play Store yet, so your phone may ask you to allow installing it.') + '</p>' +
         '<div class="btns" style="margin-top:10px"><a class="btn primary" href="' + APK + '" target="_blank" rel="noopener">' + T('Get the app') + '</a><button class="btn" data-act="hub:later" data-k="android">' + T('Not now') + '</button></div></section>';
+    if (parts()[0] === 'home') out += bioOffer();
     return out;
   }
+  /* ---------- the fingerprint and face lock (js/biolock.js; docs/help/private-on-this-phone.md; POPIA "Fingerprint and face unlock") ----------
+   * An optional lock on this phone or computer, no server. A calm full-screen layer (#biolock) over the app – not instead of it, so
+   * something half typed is still there after unlocking. Shown on a cold start and when the app comes back after the time away the
+   * person chose, only while it is on and only for someone signed in (never the sign-in screen, the demo or "View as"). The phone does
+   * the checking; nothing about it goes to the database or a log. Nobody is ever locked out of the church's records: "Use another
+   * way to sign in" is always there and signs out as usual. */
+  var bioCold = true, bioShown = false, bioBusy = false, bioTries = 0, bioHidden = null;
+  function bioEnv() { return BioLock.device.env(Store.isLive(), Store.sharedComputer(), Store.preview()); }
+  function bioCtx(extra) {
+    var c = { signedIn: !!user, live: Store.isLive(), preview: !!Store.preview(), shared: Store.sharedComputer(), cold: false, hiddenAt: null, now: Date.now() };
+    for (var k in extra) c[k] = extra[k];
+    return c;
+  }
+  function bioSay(id, text) { var el = document.getElementById(id); if (!el) return; el.textContent = text || ''; el.hidden = !text; }
+  /** What to tell someone when the phone's own prompt didn't open or didn't say yes: kind, never red. */
+  function bioWords(f, set) {
+    if (f.kind === 'gone') return set ? T('Your phone doesn’t have a fingerprint, face or screen lock set up for this. Set one up in your phone’s settings, then try again.')
+      : T('Your phone doesn’t seem to have a fingerprint, face or screen lock set up for this any more. Use another way to sign in – nothing is lost – and switch the lock on again afterwards if you like.');
+    if (f.kind === 'busy') return T('One moment – your phone is still busy. Try again in a few seconds.');
+    return set ? T('That didn’t work, so it’s still off. Try again when you’re ready, and follow your phone’s prompt.')
+      : f.tooMany ? T('Still not working? That’s alright. Use another way to sign in – nothing is lost.') : T('That didn’t work. Try again when you’re ready.');
+  }
+  function bioLockHtml() {
+    var name = esc((Store.settings() || {}).churchName || 'Church & Trellis');
+    return '<div class="biolock-top"><details class="menu biolock-menu"><summary class="icon-btn ghost" aria-label="' + esc(T('More')) + '" title="' + esc(T('More')) + '">' + icon(BURGER, 20) + '</summary>' +
+      '<div class="menu-list" role="menu"><button class="btn" data-act="hub:biolockout">' + icon(ICON.out, 18) + T('Use another way to sign in') + '</button></div></details></div>' +
+      '<div class="biolock-main"><div class="biolock-card"><div class="biolock-cross" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v18M6 9h12"/></svg></div>' +
+      '<h1>' + name + '</h1><p class="lead">' + T('Church & Trellis is locked to keep your church’s information private.') + '</p>' +
+      '<button class="btn primary big-btn" id="bio-unlock" data-act="hub:biounlock">' + icon(ICON.lock, 20) + T('Unlock') + '</button>' +
+      '<p class="biolock-msg" id="bio-msg" role="status" aria-live="polite" hidden></p>' +
+      '<p class="biolock-other" id="bio-other" hidden><button class="link" data-act="hub:biolockout">' + T('Use another way to sign in') + '</button></p></div></div>';
+  }
+  /** Lock now: close any dialog, cover the app, and open the phone's own prompt straight away (once). */
+  function bioLock(auto) {
+    if (bioShown || !user) return;
+    bioShown = true; bioTries = 0; closeModal();
+    var el = document.createElement('div'); el.id = 'biolock'; el.className = 'biolock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('Church & Trellis is locked'));
+    el.innerHTML = bioLockHtml(); document.body.appendChild(el); document.body.classList.add('bio-locked');
+    root.setAttribute('aria-hidden', 'true'); root.inert = true;
+    var b = document.getElementById('bio-unlock'); if (b) b.focus({ preventScroll: true });
+    if (auto) setTimeout(function () { bioUnlock(true); }, 60);
+  }
+  function bioHide() {
+    var el = document.getElementById('biolock'); if (el) el.remove();
+    bioShown = false; bioTries = 0; document.body.classList.remove('bio-locked');
+    if (root) { root.removeAttribute('aria-hidden'); root.inert = false; }
+  }
+  /** Ask the phone for the owner's fingerprint, face or screen lock. `auto`: the one that opens by itself with the lock. */
+  function bioUnlock(auto) {
+    var st = BioLock.read(localStorage);
+    if (!bioShown) return;
+    if (!st) { bioHide(); render(); return; }   // switched off meanwhile (another tab, or signing out)
+    if (bioBusy) return;
+    var btn = document.getElementById('bio-unlock'); bioBusy = true; if (btn) btn.disabled = true; bioSay('bio-msg', '');
+    BioLock.device.verify(st.id).then(function () {
+      bioBusy = false; bioHidden = null; BioLock.markUnlocked(localStorage); bioHide(); render();
+    }, function (e) {
+      bioBusy = false; bioHidden = null;
+      var b2 = document.getElementById('bio-unlock'); if (b2) { b2.disabled = false; b2.focus({ preventScroll: true }); }
+      // The browser won't say whether it was cancelled, a wrong finger or face, or needs a tap first (an iPhone only opens its prompt
+      // from a tap): the one that opened by itself is met with a plain "Tap Unlock", and doesn't count as a try.
+      if (auto && BioLock.failure(e, 0).kind === 'again') { bioSay('bio-msg', T('Tap Unlock when you’re ready.')); return; }
+      var f = BioLock.failure(e, ++bioTries);
+      bioSay('bio-msg', bioWords(f, false));
+      var other = document.getElementById('bio-other'); if (other) other.hidden = false;   // "Use another way to sign in" is always in sight once something didn't work
+    });
+  }
+  /** Switch it on: the phone's own set-up prompt, straight away. From the switch on Me, or the card on Home. If it fails it stays off. */
+  function bioEnable(el) {
+    var sw = el && el.type === 'checkbox', msg = sw ? 'bio-msg-me' : 'bio-ask-msg';
+    if (bioBusy) { if (sw) el.checked = false; return; }
+    bioBusy = true; el.disabled = true; bioSay(msg, '');
+    BioLock.device.create('Church & Trellis').then(function (id) {
+      bioBusy = false;
+      if (!BioLock.turnOn(localStorage, id, Store.sharedComputer())) throw { name: 'NotAllowedError' };
+      BioLock.say(localStorage, 'yes', Store.sharedComputer());
+      render(); toast(T('Fingerprint and face unlock is on'));
+    }).catch(function (e) {
+      bioBusy = false; el.disabled = false; if (sw) el.checked = false;
+      bioSay(msg, bioWords(BioLock.failure(e, 0), true));
+    });
+  }
+  /** Me → Keep it private on this phone. Nothing at all where the device can't do it (or on a shared or public computer); one line in today's Android app. */
+  function bioCard() {
+    if (!user || Store.preview()) return '';
+    var av = BioLock.availability(bioEnv());
+    if (av.why === 'checking') { BioLock.device.ready(function () { if (user) render(); }); return ''; }
+    if (!av.ok && av.why !== 'webview') return '';
+    var head = '<h2>' + T('Keep it private on this phone') + ' ' + tip(T('A lock for this phone only. When it is on, Church & Trellis asks for your fingerprint or face (or your phone’s screen lock) when you open it, or come back after a while. Your phone does the checking: Church & Trellis never sees your fingerprint or face.')) + '</h2>';
+    if (av.why === 'webview') return '<section class="panel" id="me-private">' + head + '<p class="hint" style="margin:0">' + T('Fingerprint and face unlock isn’t in this version of the Android app yet.') + '</p></section>';
+    var st = BioLock.read(localStorage);
+    return '<section class="panel" id="me-private">' + head + '<div class="set-rows">' +
+      '<div class="set-row"><label class="set-l" for="bio-on"><b>' + T('Unlock with fingerprint or face') + '</b><small>' + T('Church & Trellis asks for it when you open it, and when you come back after being away.') + '</small></label>' +
+      '<span class="set-c sw"><input type="checkbox" role="switch" id="bio-on" data-act="hub:bioon"' + (st ? ' checked' : '') + '></span></div>' +
+      (st ? '<div class="set-row"><label class="set-l" for="bio-away"><b>' + T('Ask me again') + '</b></label><span class="set-c"><select id="bio-away" data-plain>' +
+        BioLock.AWAY.map(function (a) { return '<option value="' + a.id + '"' + (a.id === st.away ? ' selected' : '') + '>' + esc(T(a.label)) + '</option>'; }).join('') + '</select></span></div>' : '') +
+      '</div><p class="biolock-msg" id="bio-msg-me" role="status" aria-live="polite" hidden></p>' +
+      '<p class="hint" style="margin:10px 0 0">' + T('This stays on this phone. Nothing about it is sent to the church or kept anywhere else.') + '</p></section>';
+  }
+  /** Home: after a first sign-in on a device that can do it, one gentle card (never a pop-up). "No thanks" means never again. */
+  function bioOffer() {
+    if (!user || !BioLock.offerOnHome(bioEnv(), localStorage)) { if (user && !Store.preview() && BioLock.availability(bioEnv()).why === 'checking') BioLock.device.ready(function () { if (user) render(); }); return ''; }
+    return '<section class="panel prompt" id="bio-ask"><h2 style="margin:0 0 4px">' + T('Lock Church & Trellis with your fingerprint or face') + '</h2>' +
+      '<p class="small" style="margin:0">' + T('Only you can open it, even if someone else picks up your phone. Your phone does the checking: Church & Trellis never sees your fingerprint or face.') + '</p>' +
+      '<p class="biolock-msg" id="bio-ask-msg" role="status" aria-live="polite" hidden></p>' +
+      '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="hub:bioon">' + icon(ICON.lock, 18) + T('Switch it on') + '</button><button class="btn" data-act="hub:biono">' + T('No thanks') + '</button></div></section>';
+  }
+  /** Signed in and ready: lock at once if it was on when the app was opened (a cold start), and find out what this device can do. */
+  function bioStart() {
+    if (!Store.isLive()) return;
+    BioLock.device.ready(function () { if (user && !bioShown) render(); });
+    if (!bioCold) return; bioCold = false;
+    if (BioLock.shouldLock(BioLock.read(localStorage), bioCtx({ cold: true }))) bioLock(true);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (!user || !Store.isLive()) return;
+      if (document.hidden) { if (!bioBusy && !bioShown) bioHidden = Date.now(); return; }   // the phone's own prompt may hide the page for a moment: that isn't being away
+      var was = bioHidden; bioHidden = null;
+      if (bioBusy || bioShown || was === null) return;
+      if (BioLock.shouldLock(BioLock.read(localStorage), bioCtx({ hiddenAt: was }))) bioLock(true);
+    });
+    document.addEventListener('change', function (ev) {
+      var sel = ev.target; if (!sel || sel.id !== 'bio-away') return;
+      BioLock.setAway(localStorage, sel.value); toast(T('Saved'));
+    });
+  }
+
   /* Administrators: the extra languages (all but Sesotho) are translated in one go before Church & Trellis is released (docs/RELEASE.md),
    * so Home reminds them every few days how many texts are still in English there. Japanese stands for all of them (it was added
    * last, so has the most waiting); the count is kept on this device for each version, so its file is fetched once per version. */
@@ -896,11 +1025,12 @@ var Hub = (function () {
       if (location.hash === '#/start') location.hash = '#/home';   // the invitation's link (People → Invitations): Home, with its app prompts
       if (!location.hash || location.hash === '#') location.hash = phoneApp() && !can('people.basic') && !can('people.view') && !can('*') && enabled().indexOf(moduleById('me')) >= 0 ? '#/me' : '#/home';
       render();
+      bioStart();   // locked at once if the fingerprint and face lock is on (a cold start)
     } else if (st.stage === 'loading') {
       updateSplash(st);
     } else {
       clearTimeout(splashTimer); splashTimer = null;
-      user = null; Store.setUser(null);
+      user = null; Store.setUser(null); bioHide();
       if (st.stage === 'signedOut' && linkCode) { var c = linkCode; linkCode = ''; return useCode(c); }   // opened from a code's link
       renderLive();
     }
@@ -1245,10 +1375,17 @@ var Hub = (function () {
       if (user) Store.audit('Switched to someone else sharing this sign-in', 'people/' + user.id);
       closeModal(); Store.live.choose(el.dataset.id);
     },
+    bioon: function (el) { if (el && el.type === 'checkbox' && !el.checked) return hubActions.biooff(); bioEnable(el); },
+    biooff: function () { BioLock.forget(localStorage, 'off'); toast(T('Fingerprint and face unlock is off')); render(); },
+    biono: function () { BioLock.say(localStorage, 'no', Store.sharedComputer()); render(); },
+    biounlock: function () { bioUnlock(false); },
+    /** "Use another way to sign in": signs out as the normal sign-out does (it asks first, over the lock). */
+    biolockout: function () { hubActions.signout(); },
     signoutyes: function () {
       if (Store.preview() && !Store.isLive()) Store.preview('');
       if (user) Store.audit('Signed out', 'people/' + user.id);
       user = null; Store.setUser(null); try { sessionStorage.removeItem('hub_user'); } catch (e) {}
+      BioLock.forget(localStorage, 'sign-out'); bioHide();   // the lock belongs to this sign-in: gone with it
       if (Store.isLive()) { closeModal(); Store.live.signOut(); history.replaceState(null, '', location.pathname + location.search); return; }
       location.hash = ''; render();
     },
@@ -1703,7 +1840,7 @@ var Hub = (function () {
 
   /** The name of a screen this person may open (by the id of its part of the app), or '' if there is none for them – Help's "Open …" buttons. */
   function openName(id) { if (id === 'home') return T('Home'); var m = moduleById(id); return m && opens(m) ? T(m.name) : ''; }
-  return { nameChip: nameChip, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
+  return { bioCard: bioCard, nameChip: nameChip, openName: openName, groupMods: groupMods, tip: tip, speed: function () { return speed; }, register: register, isOn: isOn, start: start, render: render, go: go, can: can, user: function () { return user; }, ROLES: ROLES,
     menu: menu, esc: esc, fmt: fmt, today: today, name: name, byName: byName, names: names, familyName: familyName, avatar: avatar, shrinkPhoto: shrinkPhoto, cropPhoto: cropPhoto, icon: icon, brandMark: brandMark, ICON: ICON, mapLink: mapLink, pause: pause, modal: modal, closeModal: closeModal, autoForget: autoForget,
     THEMES: THEMES, themeOf: themeOf, themeFrom: themeFrom, themeFor: themeFor, myColor: myColor, myLook: myLook, applyTheme: applyTheme,
     dialogHead: dialogHead, noConnection: noConnection, toast: toast, busy: busy, matches: matches, markRequired: markRequired, reqKey: reqKey, download: download, confirmBtn: confirmBtn, MON: MON, DOW: DOW, roleLabel: roleLabel, personRole: personRole, tags: function () { return user ? homeTags() : ['everyone']; }, myLabel: myLabel, attendee: attendee, attendeeCan: attendeeCan, partnerAccess: partnerAccess, isRector: function () { return realRector() && !Store.preview(); }, canViewAs: function () { return canViewAs() && !Store.preview(); }, viewChoices: function () { return canViewAs() ? viewChoices() : []; }, isSenior: isSenior, PASTOR_CAN: PASTOR_CAN, T: T, mon: function () { return I18n.mon(); } };

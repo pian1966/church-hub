@@ -310,15 +310,15 @@ async function icon(Comp, color, px = 256) {
   s = content('Trust', 'Safe, private and yours');
   shot(s, 'd-privacy.jpg', 6.0, 1.55, 6.7, 6.7 * 900 / 1440, 'Privacy tools');
   {
-    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuWifiOff, 'Works offline', 'Changes wait and send later; easy on data']];
+    const rows = [[Lu.LuUserCheck, 'Access by role', 'Each person sees only what their job needs'], [Lu.LuShieldCheck, 'Your country’s privacy law', 'From POPIA to GDPR, with a record of who looked'], [Lu.LuDatabase, 'Your data stays yours', 'Kept in your church’s own Google account'], [Lu.LuFingerprint, 'Locks on your phone', 'Open with your fingerprint or face'], [Lu.LuWifiOff, 'Works offline', 'Changes wait and send later; easy on data']];
     for (let i = 0; i < rows.length; i++) {
-      const y = 1.6 + i * 1.2;
+      const y = 1.5 + i * 1.04;
       await badge(s, rows[i][0], 0.6, y, 0.75);
       T(s, rows[i][1], { x: 1.6, y: y, w: 4.1, h: 0.4, fontSize: 18, bold: true });
       T(s, rows[i][2], { x: 1.6, y: y + 0.42, w: 4.1, h: 0.5, fontSize: 15, color: HEX.muted });
     }
   }
-  s.addNotes('Privacy is built in, not added on. Access follows each person’s role. Consent is recorded, there are privacy pages for your country’s law, and sensitive views are logged. Your records live in your own church’s Google account – not ours. And it keeps working when the signal drops.');
+  s.addNotes('Privacy is built in, not added on. Access follows each person’s role. Consent is recorded, there are privacy pages for your country’s law, and sensitive views are logged. Your records live in your own church’s Google account – not ours. Each person can lock the app on their own phone with a fingerprint or face: the phone does the checking, and nothing about it is kept at the church. It is a lock on the app, not a vault. And it keeps working when the signal drops.');
 
   // ========== 15. Price (dark, impact) ==========
   s = pres.addSlide({ masterName: 'Dark', sectionTitle: 'Trust' });

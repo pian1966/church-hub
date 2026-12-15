@@ -124,7 +124,8 @@ function serve() {
     const context = await browser.newContext(Object.assign({ serviceWorkers: 'block' }, opts && opts.ua ? { userAgent: opts.ua, viewport: { width: 390, height: 844 } } : {})), page = await context.newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
-    await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());       // no internet: fonts, Firebase CDN
+    const HOME = opts && opts.localhost ? BASE.replace('127.0.0.1', 'localhost') : BASE;   // Chrome's pretend fingerprint (tests/app/biolock.js) only works on a name, not an IP address
+    await page.route(u => !u.href.startsWith(HOME.slice(0, HOME.indexOf('/index.html'))) && !u.href.startsWith('http://127.0.0.1'), r => r.abort());       // no internet: fonts, Firebase CDN
     await page.addInitScript(([fakeSrc, seed, mail, app, standalone, older]) => {
       window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: app && app.clientId || '' };
       // Stand-in for the Android app's bridge (android/…/MainActivity.java): Android's account picker returns a Google ID token
@@ -135,11 +136,11 @@ function serve() {
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });
       if (standalone) Object.defineProperty(window.navigator, 'standalone', { get: () => true });   // opened from an iPhone's home screen
     }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older)]);
-    await page.goto(BASE);
+    await page.goto(HOME);
     const ready = await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
     const docsNow = () => page.evaluate(() => window.__fake.docs);
     const denied = () => page.evaluate(() => window.__fake.denied);
-    const go = async r => { await page.goto(BASE + '#/' + r); await page.waitForTimeout(40); };
+    const go = async r => { await page.goto(HOME + '#/' + r); await page.waitForTimeout(40); };
     // Wait until every save has reached the (stand-in) database – robust on slow computers
     const settle = async () => { await page.waitForTimeout(60); await page.waitForFunction(() => window.__fake.pending === 0 && !document.querySelector('#busy:not([hidden])'), null, { timeout: 15000 }); await page.waitForTimeout(60); };
     const text = async () => (await page.textContent('main')) || '';
@@ -170,7 +171,7 @@ function serve() {
   const TESTS = __dirname;
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'changes', 'rostering', 'dates', 'library-pages', 'visits', 'visits-screens'])) await require('./app/' + part + '.js')(ctx);
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'changes', 'rostering', 'dates', 'library-pages', 'visits', 'visits-screens', 'biolock'])) await require('./app/' + part + '.js')(ctx);
 
   await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nLive mode: all checks passed');

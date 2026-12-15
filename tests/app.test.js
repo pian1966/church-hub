@@ -131,6 +131,10 @@ function serve() {
       // Stand-in for the Android app's bridge (android/…/MainActivity.java): Android's account picker returns a Google ID token
       if (app) window.ChurchHubApp = Object.assign({ version: () => '1.0.7', retry: () => {}, googleSignIn: id => { window.__appGoogle = id; setTimeout(() => window.churchHubGoogle('id-token-for-' + id), 0); } },
         app.saveFile ? { saveFile: (n, m, t) => { window.__saved = { n, m, t }; } } : {});
+      // …and, in the Android app from the one that has the lock, Android's own fingerprint / face / screen-lock window (android/…/AppLock.java):
+      // it answers the page's question later by its token. window.__lockAnswer is what the owner does ('ok' by default), window.__unlocks what was asked.
+      if (app && app.lock) Object.assign(window.ChurchHubApp, { unlockAvailable: () => app.lock !== 'unavailable',
+        unlock: (token, title, subtitle) => { (window.__unlocks = window.__unlocks || []).push({ title, subtitle }); const a = window.__lockAnswer || localStorage.getItem('__lockAnswer') || 'ok'; setTimeout(() => window.churchHubUnlocked && window.churchHubUnlocked(token, a), 30); } });
       (0, eval)(fakeSrc);
       window.__fake.seed(seed); window.__fake.olderRules = older;
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });

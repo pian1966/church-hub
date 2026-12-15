@@ -72,6 +72,9 @@ public class MainActivity extends Activity {
     /** Where the camera puts a photo just taken (in the app's own cache), until the page has read it. */
     private File cameraFile;
     private Uri cameraUri;
+    /** The page's question to Android's fingerprint / face / screen-lock window that has not been answered yet, and what cancels it (AppLock). */
+    private String unlockToken;
+    private CancellationSignal unlockSignal;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -110,6 +113,9 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         pausedAt = SystemClock.elapsedRealtime();
+        // Tell the page it is being left, before it is paused, so the lock's cover is up at once (the page also notices
+        // by itself; asking twice does no harm). Without the lock nothing happens.
+        web.evaluateJavascript("window.churchHubAway && window.churchHubAway()", null);
         web.onPause();
     }
 
@@ -117,6 +123,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.churchHubReturn && window.churchHubReturn()", null);   // the page decides: just uncover, or ask (js/app.js, bioBack)
         if (pausedAt > 0 && SystemClock.elapsedRealtime() - pausedAt > REFRESH_AFTER_MS) {
             if (showingOffline) web.loadUrl(APP_URL); else web.reload();
         }
@@ -157,6 +164,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (unlockSignal != null) { unlockSignal.cancel(); unlockSignal = null; }
+        unlockToken = null;
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -359,10 +368,40 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> startListening(lang));
         }
 
+        /** "Keep it private on this phone" (js/biolock.js): can this phone check the owner's fingerprint, face or screen lock, and is
+         *  one set up? Android 10 and newer. An older app doesn't have this function at all, which is how the page knows. */
+        @JavascriptInterface
+        public boolean unlockAvailable() {
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && AppLock.available(MainActivity.this);
+        }
+
+        /** Shows Android's own fingerprint / face / screen-lock window. The answer ("ok", "cancel", "none", "busy" or "error") goes
+         *  back to the page with the same token (window.churchHubUnlocked). The app never sees a fingerprint or a face and keeps nothing. */
+        @JavascriptInterface
+        public void unlock(String token, String title, String subtitle) {
+            runOnUiThread(() -> startUnlock(token, title, subtitle));
+        }
+
         @JavascriptInterface
         public void retry() {
             runOnUiThread(() -> web.loadUrl(APP_URL));
         }
+    }
+
+    private void startUnlock(String token, String title, String subtitle) {
+        if (token == null || token.isEmpty()) return;
+        if (unlockSignal != null) { unlockSignal.cancel(); unlockSignal = null; }   // a new question replaces an old one that never got its answer
+        unlockToken = token;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isFinishing()) { answerUnlock(token, "none"); return; }
+        CancellationSignal signal = AppLock.ask(this, title, subtitle, result -> answerUnlock(token, result));
+        if (token.equals(unlockToken)) unlockSignal = signal;   // not when it was answered already, or replaced
+    }
+
+    /** Sends the answer to the page, once per question: an answer for an old or answered question is dropped. */
+    private void answerUnlock(String token, String result) {
+        if (token == null || !token.equals(unlockToken)) return;
+        unlockToken = null; unlockSignal = null;
+        web.evaluateJavascript("window.churchHubUnlocked && window.churchHubUnlocked(" + JSONObject.quote(token) + "," + JSONObject.quote(result) + ")", null);
     }
 
     private void startGoogleSignIn(String webClientId) {

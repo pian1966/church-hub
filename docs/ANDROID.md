@@ -106,12 +106,15 @@ Church & Trellis reminds iPhone users in Safari how to do this. **Add photo** of
   **29 Oct 2026** – downloads work (Advanced search CSV, a person's data export: saved in the phone's **Downloads**, with
   an **Open** button; phones older than Android 10 get the share menu), and **Add photo** offers the **camera** as well as
   the gallery. Older versions say "Please update the Church & Trellis app to download files" instead of doing nothing.
+  **15 Dec 2026** – **Keep it private on this phone** (the fingerprint, face and screen lock) works in the app, on Android 10 and newer
+  with a fingerprint, face or screen lock set up. Older versions show one line, "Fingerprint and face unlock isn’t in this version of the
+  Android app yet.", until the newest app is installed (installing it over the old one keeps people signed in).
 - **Is the key restricted to the website (FIREBASE-SETUP step 8) a problem?** No – the app opens the church's
   website address, so the restriction still matches.
 - **Can we put it in the Google Play Store later?** Yes: the same app can be uploaded with a Google Play developer
   account (once-off USD 25). Then Play Protect warnings go away and updates install automatically.
 - **For developers:** `android/` is a small WebView app (`MainActivity.java`) with a bridge `window.ChurchHubApp`
-  (`version()`, `googleSignIn(webClientId)`, `retry()`, `saveFile(name, type, text)`, and `saveFileBase64(name, type, base64)` for Archive files such as PDFs). Picking a picture offers the camera
+  (`version()`, `googleSignIn(webClientId)`, `retry()`, `saveFile(name, type, text)`, and `saveFileBase64(name, type, base64)` for Archive files such as PDFs; `unlockAvailable()` and `unlock(token, title, subtitle)` for the fingerprint, face and screen lock – Android's own window, in `AppLock.java`, answering through `window.churchHubUnlocked(token, result)`; the app also calls `window.churchHubAway()` and `churchHubReturn()` when it is left and come back to). Picking a picture offers the camera
   too (FileProvider `${applicationId}.files`, the app's cache only). The page answers through `window.churchHubGoogle(idToken)`,
   `churchHubGoogleError(message)` and `churchHubGoogleCancel()` (`js/store.js`), and `window.churchHubBack()` closes an
   open window before the back button goes back a page (`js/app.js`). Built by `.github/workflows/build-android.yml`.

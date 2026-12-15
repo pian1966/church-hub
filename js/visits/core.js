@@ -85,21 +85,29 @@ var VisitsParts = (function () {
   if (typeof document !== 'undefined') document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-v-undo],[data-v-undo-x]'); if (!t) return;
     var b = bar(); b.hidden = true; clearTimeout(V.undoTimer);
-    if (t.hasAttribute('data-v-undo') && V.undo) { var u = V.undo; V.undo = null; u().then(function () { H.toast(T('Undone.')); H.render(); }, function (e) { fail(e); }); }
+    if (t.hasAttribute('data-v-undo') && V.undo) { var u = V.undo; V.undo = null; u().then(function () { H.toast(T('Undone.')); H.render(); }, function (e) { fail(e); if (e && e.code === 'closed') { H.render(); if (window.VisitsList && e.pid) VisitsList.closedNow(e.pid, e); } }); }
   });
-  /** A friendly pop-up for anything that went wrong. */
-  function fail(e) {
+  /** The plain sentence for anything that went wrong (a toast; the Add dialog shows the same words inside itself). The store's refusals
+   *  that every care screen can meet are here, so the communion round and the monthly return get them without being touched:
+   *  'closed' (their care was closed by someone else), 'look-failed' (the store could not look the entry up: e.cause.code says why –
+   *  permission-denied is what a visitor meets when their person's care has been closed) and permission-denied. */
+  function failText(e) {
     var m = e && e.message || '', code = e && e.code || '';
-    if (m === 'offline') { H.toast(T('This computer is shared or public, so nothing is kept on it while you are offline. Please try again when you are back online.'), true); return; }
-    if (code === 'permission-denied') { H.toast(T('Church & Trellis could not save that. Ask the coordinator or a pastor.'), true); return; }
-    H.toast(m && !/^[a-z-]+$/.test(m) && m.length < 120 ? m : T('That did not work. Please try again.'), true);
+    if (m === 'offline') return T('This computer is shared or public, so nothing is kept on it while you are offline. Please try again when you are back online.');
+    if (code === 'closed') return T('Their care was closed: {why}.', { why: closedWord(e.closedWhy || 'other') });
+    if (code === 'look-failed') return e.cause && e.cause.code === 'permission-denied' ? T('Church & Trellis could not save that. Ask the coordinator or a pastor.') :
+      T('Church & Trellis could not check the care list just now. Nothing was saved. Please try again when you are back online.');
+    if (code === 'permission-denied') return T('Church & Trellis could not save that. Ask the coordinator or a pastor.');
+    return m && !/^[a-z-]+$/.test(m) && m.length < 120 ? m : T('That did not work. Please try again.');
   }
+  /** A friendly pop-up for anything that went wrong. */
+  function fail(e) { H.toast(failText(e), true); }
   /** Change an entry's boxes, then offer Undo: puts the same boxes back as they were. */
   function change(pid, changes, what, said) {
     var was = entry(pid), back = {};
     if (was) Object.keys(changes).forEach(function (k) { back[k] = was[k] === undefined ? (k === 'visitors' ? [] : k === 'gid' ? '' : was[k]) : was[k]; });
     return S.careSave(pid, changes, what).then(function (e) {
-      say(said || T('Saved.'), was ? function () { return S.careSave(pid, back, 'undone'); } : null);
+      say(said || T('Saved.'), was ? function () { return S.careSave(pid, back, 'undone').catch(function (x) { if (x && x.code === 'closed') x.pid = pid; throw x; }); } : null);   // a closed refusal says whose entry, so the screen can show it
       if (e && e.unlisted && e.unlisted.length) H.toast(T('{name} isn’t on the visitors’ list yet – ask the coordinator or a pastor.', { name: e.unlisted.map(function (x) { return nameOf(x); }).join(', ') }), true);
       return e;
     }, function (e) { fail(e); throw e; });
@@ -121,5 +129,5 @@ var VisitsParts = (function () {
   function cardOf(p) { var c = { name: H.name(p) }; c.ini = Visits.initials(c.name); return c; }
   return { IC: IC, V: V, me: me, day: day, ico: ico, who: who, person: person, nameOf: nameOf, entry: entry, openEntries: openEntries, levelName: levelName, levelWord: levelWord, whyWord: whyWord,
     kindWord: kindWord, whereWord: whereWord, needWord: needWord, closedWord: closedWord, consentWord: consentWord, consentIcon: consentIcon, ago: ago, dueBit: dueBit, empty: empty, field: field,
-    chips: chips, privacyPick: privacyPick, say: say, fail: fail, change: change, whenHeld: whenHeld, people: people, household: household, cardOf: cardOf };
+    chips: chips, privacyPick: privacyPick, say: say, fail: fail, failText: failText, change: change, whenHeld: whenHeld, people: people, household: household, cardOf: cardOf };
 })();

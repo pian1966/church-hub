@@ -18,8 +18,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.155';
+  var NEWS_FOR = '0.156';
   var NEWS = [
+    { date: '2026-12-15', who: ['admin'], app: 'settings', btn: ['Settings'], text: TX('Settings → General now has Currency: Church & Trellis suggests one from your country, you confirm it, and amounts on Petty cash, the Subscription page and reports show the right symbol.') },
     { date: '2026-12-15', who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', btn: ['Petty cash'], text: TX('Change this wallet now has an “i” beside each box explaining what it is for, and a note that only ticked people may spend from a wallet.') },
     { date: '2026-12-15', who: ['rosters', 'admin'], app: 'rosters', text: TX('You can now rename a department or a position: on Rosters → Departments, use Rename… beside it. Everything that uses it shows the new name; messages already sent keep the old one.') },
     { date: '2026-12-15', who: ['everyone'], text: TX("Teams are now called Departments (Welcome, Music, Operational and the others), and a team leader is now a department leader.") },

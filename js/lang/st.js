@@ -4,6 +4,7 @@ I18n.add('st', {
   mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Jan", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
   dow: ["Son", "Mma", "Bed", "Rar", "Ne", "Hla", "Moq"],
   words: {
+    "Settings → General now has Currency: Church & Trellis suggests one from your country, you confirm it, and amounts on Petty cash, the Subscription page and reports show the right symbol.": "Ditlhophiso → Kakaretso jwale e na le Mofuta wa tjhelete: Church & Trellis e fana ka o mong ho latela naha ya hao, o a o netefatsa, mme tjhelete ho Tjhelete e nyane ya ditshenyehelo, leqephe la Peeletso le ditlaleho di bonahatsa letshwao le nepahetseng.",
     "Change this wallet now has an “i” beside each box explaining what it is for, and a note that only ticked people may spend from a wallet.": "Tshintsha tini ena jwale e na le “i” pela lebokose le leng le le leng e hlalosang hore na ke sa eng, le ntlha ya hore ke batho ba tjhekwang feela ba ka sebedisang tjhelete ho tswa thining.",
     "Teams are now called Departments (Welcome, Music, Operational and the others), and a team leader is now a department leader.": "Dihlopha di bitswa jwale Mafapha (Kamohelo, Mmino, Tshebetso le a mang), mme moetapele wa sehlopha jwale ke moetapele wa lefapha.",
     "Use another way to sign in": "Sebelisa tsela e nngwe ya ho kena",
@@ -4342,6 +4343,10 @@ I18n.add('st', {
     "Church details, which apps are switched on, who can see what, and service times.": "Dintlha tsa kereke, diapo tse butsweng, ke mang ya ka bonang eng, le dinako tsa ditshebeletso.",
     "Church": "Kereke",
     "Sets the usual country for addresses (with its provinces, states or counties) and which privacy law the Privacy pages follow.": "E hlophisa naha ya kamehla bakeng sa diaterese (le diprovense, dinaha kapa dibaka tsa yona) le hore ke molao ofe wa lekunutu oo maqephe a Lekunutu a o latelang.",
+    "Currency": "Mofuta wa tjhelete",
+    "Shows before every amount in Church & Trellis – Petty cash, the Subscription page and reports.": "E bonahala pele ho tjhelete e nngwe le e nngwe ho Church & Trellis – Tjhelete e nyane ya ditshenyehelo, leqephe la Peeletso le ditlaleho.",
+    "We suggest {symbol} ({code}) for {country}, based on the country above. Choose it below to confirm, or pick a different one.": "Re fana ka {symbol} ({code}) bakeng sa {country}, ho latela naha e kaholimo. E kgethe ka tlase ho netefatsa, kapa o kgethe e nngwe.",
+    "Choose a currency…": "Kgetha mofuta wa tjhelete…",
     "Switch off what you don’t use – its card disappears for everyone. Nothing is deleted.": "Tima seo o sa se sebediseng – karete ya sona e a nyamela ho bohle. Ha ho letho le hlakolwang.",
     "More apps (groups, check-in, messages, calendar) arrive in later phases.": "Diapo tse ding (dihlopha, ho ngodisa ho fihla, melaetsa, khalendara) di tla tla mehatong e latelang.",
     "Who can see what": "Ke mang ya ka bonang eng",

@@ -11,6 +11,10 @@ check(C.currencyFor('ZA') === 'ZAR' && C.currencyFor('IN') === 'INR' && C.curren
 const missingMoney = Countries.all().filter(c => !C.COUNTRY_CURRENCY[c.code]);
 check(!missingMoney.length, 'every country Church & Trellis knows has its own currency' + (missingMoney.length ? ': ' + missingMoney.map(c => c.code).join() : ''));
 check(Object.values(C.COUNTRY_CURRENCY).every(code => C.currency(code).code === code), '…and every currency has its symbol');
+const everyCurrency = Object.values(C.COUNTRY_CURRENCY).filter((v, i, a) => a.indexOf(v) === i);
+check(everyCurrency.every(code => C.allCurrencies().some(x => x.code === code)), 'allCurrencies lists every currency a country pays in');
+check(C.allCurrencies().map(x => x.code).join() === C.allCurrencies().map(x => x.code).slice().sort().join(), 'allCurrencies is sorted, A–Z by code');
+check(C.confirmed({ currency: 'ZAR' }) === 'ZAR' && C.confirmed({ currency: 'XXX' }) === null && C.confirmed({}) === null && C.confirmed(null) === null, 'confirmed is the church’s own currency, once it is one Church & Trellis knows – otherwise null, so a screen falls back to what it showed before');
 check(C.money(50, 'ZAR') === 'R50' && C.money(1250, 'ZAR') === 'R1 250' && C.money(15, 'INR') === '₹15' && C.money(4000, 'KHR') === '៛4 000' && C.money(3.5, 'EUR') === '€3.50' && C.money(4.95, 'USD') === 'US$4.95', 'money is written the local way');
 check(C.example('ZA', 'chain') === 50 && C.example('IN', 'street') === 15 && C.example('MW', 'cafe') === 0, 'looked-up prices where we have them, none where we don’t');
 let c = C.cupOf({}, 'ZA');

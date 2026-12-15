@@ -121,7 +121,7 @@ var RosterCore = (function () {
     function blocker(svc, personId, positionId) {
       var p = people[personId];
       if (!p || p.active === false) return T('not active');
-      if (!skillFor(personId, positionId)) return T('not on this team');
+      if (!skillFor(personId, positionId)) return T('not in this position');
       if (skillFor(personId, positionId).frequency === 'break') return T('taking a break');
       if (skillFor(personId, positionId).frequency === 'emergency' && !opts.emergency) return T('only available in emergencies');
       var kt = skillFor(personId, positionId).times;

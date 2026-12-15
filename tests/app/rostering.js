@@ -150,8 +150,8 @@ module.exports = async function (ctx) {
   const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
   s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   let card = await s.page.textContent('.away-home');
-  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves on these teams is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my team/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
-    'a team leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button');
+  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves in these departments is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my department/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+    'a department leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button');
   check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
   if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
   await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"], #at-none');
@@ -195,7 +195,7 @@ module.exports = async function (ctx) {
   // The roster team asks for the teams the office makes the roster for
   s = await session('linda.pillay@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   card = await s.page.textContent('.away-home');
-  check((/Teams: .+\. Everyone who serves/.test(card) || /Teams: the teams the church office rosters/.test(card)) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
+  check((/Departments: .+\. Everyone who serves/.test(card) || /Departments: the departments the church office rosters/.test(card)) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t=""]')), 'the roster team gets the card for the teams it rosters');
   await s.page.click('.away-home [data-act="rosters:askteam"]'); await s.page.waitForSelector('#modal [data-act="rosters:askteamgo"]');
   const nOffice = await s.page.evaluate(() => Store.awayAskWho('').length), shown = await s.page.textContent('#at-n');
   check(shown.includes(String(nOffice)) || /volunteers? will be asked/.test(shown), 'the confirm window counts the people it would ask (' + nOffice + ' on the office’s teams)');
@@ -409,7 +409,7 @@ module.exports = async function (ctx) {
   // Per-team switch and roster settings
   s = await session('linda.pillay@example.com', drafts());
   await s.go('rosters/teams'); await s.page.waitForSelector('.team-who');
-  check((await s.page.textContent('.team-who')).includes('Who rosters this team?'), 'Teams: “Who rosters this team?” on each team');
+  check((await s.page.textContent('.team-who')).includes('Who rosters this department?'), 'Departments: “Who rosters this department?” on each department');
   await s.page.click('.team-who [data-act="rosters:teamby"][data-id="welcome"][data-v="leaders"]'); await s.settle(); docs = await s.docsNow();
   check(docs['teams/welcome'].rosteredBy === 'leaders', 'a team can be switched to Team leaders');
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
@@ -423,7 +423,7 @@ module.exports = async function (ctx) {
   await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]');
   await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal input[name=cv-who]');
   t2 = await s.page.textContent('#modal');
-  check(t2.includes('Just tell my leader') && t2.includes('Ask a person') && t2.includes('Ask the whole team') && !/decline|slot/i.test(t2), 'the sheet offers three choices, in plain words');
+  check(t2.includes('Just tell my leader') && t2.includes('Ask a person') && t2.includes('Ask everyone in this position') && !/decline|slot/i.test(t2), 'the sheet offers three choices, in plain words');
   await s.page.check('#modal input[name=cv-who][value="*"]'); await s.page.fill('#cv-note', 'Away at a wedding'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   const dm = Object.keys(docs).find(k => /^messages\//.test(k) && docs[k].roster === 'declined');
   check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === '' && docs['serveSwaps/kTim'].toIds.join() === 'p15,p20', 'Ask the whole team: everyone free is asked at once');
@@ -467,7 +467,7 @@ module.exports = async function (ctx) {
   const wish = Object.values(docs).filter(d => d.roster === 'lead'), hears = docs['settings/church'].rosterTeam;
   check(wish.length === hears.length && wish.every(m => m.to.length === 1 && hears.includes(m.to[0]) && /Jason Naidoo/.test(m.body) && /last church/.test(m.body)) && !Object.values(docs).some(d => d.personId === 'p10' && d.positionId === 'sound'), 'Ask for someone to join: the roster team hears, and nobody is added');
   await finish(s);
-  s = await session('sipho.dlamini@example.com', docs); await s.go('messages'); await s.page.click('text=Someone for a team');
+  s = await session('sipho.dlamini@example.com', docs); await s.go('messages'); await s.page.click('text=Someone for a department');
   check(/Jason Naidoo/.test(await s.text()), '…and the coordinator reads it in Messages'); await finish(s);
 
   // A team leader's own roster
@@ -542,7 +542,7 @@ module.exports = async function (ctx) {
   s = await session('grace.ndlovu@example.com', drafts(kidsLead)); await myTeam(s);
   check(!(await s.page.$('.lsvc .lother')) && (await s.page.getAttribute('#ro-others', 'aria-pressed')) === 'false', 'Children’s ministry: other teams’ drafts are hidden when Rosters opens, and the switch is off');
   const sw = await s.page.$eval('#ro-others', e => ({ t: e.textContent, title: e.title, svg: !!e.querySelector('svg'), more: /More|▾/.test(e.textContent) }));
-  check(/Show other teams’ drafts/.test(sw.t) && sw.svg && !sw.more && /hidden to keep this page tidy/.test(sw.title), '…a switch with an icon and a tooltip, not a “More” menu');
+  check(/Show other departments’ drafts/.test(sw.t) && sw.svg && !sw.more && /hidden to keep this page tidy/.test(sw.title), '…a switch with an icon and a tooltip, not a “More” menu');
   await s.page.click('.lsvc .chip.gap[data-s="svJan"][data-p="ss"]'); await s.page.waitForSelector('#modal .cand');   // the 9:30 service
   let cand = n => s.page.$$eval('#modal .cand', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, cls: e.className, tag: !!e.querySelector('.tag.warn'), add: !!e.querySelector('[data-act="rosters:lpickgo"]') }))[0], n);
   let tim = await cand('Tim J.'), kavi = await cand('Kavi G.'), free = await cand('Free F.');
@@ -592,7 +592,7 @@ module.exports = async function (ctx) {
   // The team setting: the office and the Pastors see it; a volunteer doesn't; choosing writes it on the team
   s = await session('linda.pillay@example.com', chainSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
   let chips = await s.page.$$eval('.team-panel[data-sort="welcome"] .team-when .pchip', els => els.map(e => e.textContent + (e.classList.contains('on') ? '*' : '')));
-  check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask the whole team', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
+  check(chips.join('|') === 'Tell my leader*|Ask the next free person|Ask everyone in this position', 'a team’s roster settings: “When someone can’t make it” – Tell my leader (the default), Ask the next free person, Ask the whole team');
   await s.page.click('.team-panel[data-sort="welcome"] [data-act="rosters:teamwhen"][data-v="next"]'); await s.settle();
   let docs2 = await s.docsNow();
   check(docs2['teams/welcome'].onDecline === 'next' && await s.page.$eval('.team-panel[data-sort="welcome"] [data-v="next"]', e => e.classList.contains('on')), '…choosing “Ask the next free person” is saved on the team');
@@ -775,7 +775,7 @@ module.exports = async function (ctx) {
   let txt = await s.page.textContent('#me-remind');
   check(/How should we remind you\?/.test(txt) && /In Messages/.test(txt) && /Always on/.test(txt) && /By email/.test(txt) && /Sent to tim\.jacobs@example\.com/.test(txt) && /SMS reminders are only for people without an email address/.test(txt)
     && !(await s.page.$('#me-remind [data-act="me:remindsms"]')), 'Me → Serving: Messages always on; email on, with its address; SMS only for someone without an email address');
-  check(/the roster team will know/.test(txt) && await narrow(s), '…says the roster team will know if email is switched off, and fits at 390px');
+  check(/the church office will know/.test(txt) && await narrow(s), '…says the church office will know if email is switched off, and fits at 390px');
   await s.page.click('#me-remind [data-act="me:remindemail"]'); await s.settle(); docs = await s.docsNow();
   check(docs['remindPrefs/p14'].email === false && /Switched off/.test(await s.page.textContent('#me-remind')) && !!(await s.page.$('#me-remind [data-act="me:remindemail"][data-v="on"]')), '…switching email off is saved, and the button becomes Switch on');
   await finish(s);
@@ -864,7 +864,7 @@ module.exports = async function (ctx) {
   s = await session('clare.jacobs@example.com', msgSeed);
   await s.go('messages'); await s.page.waitForSelector('.msg');
   txt = await s.page.textContent('main');
-  check(/Still to answer/.test(txt) && /These people have not said yes yet/.test(txt) && /Tim Jacobs/.test(txt) && !(await s.page.$('.msg [data-act="rosters:remindone"]')) && /ask the roster team to remind them/.test(txt), 'Messages: a leader’s Still to answer lists who – a leader cannot send the reminder (the rules allow only the roster team), so it says to ask the roster team');
+  check(/Still to answer/.test(txt) && /These people have not said yes yet/.test(txt) && /Tim Jacobs/.test(txt) && !(await s.page.$('.msg [data-act="rosters:remindone"]')) && /ask the church office to remind them/.test(txt), 'Messages: a leader’s Still to answer lists who – a leader cannot send the reminder (the rules allow only the roster team), so it says to ask the church office');
   await finish(s);
   s = await session('linda.pillay@example.com', msgSeed);
   await s.go('messages'); await s.page.waitForSelector('.msg');

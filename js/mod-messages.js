@@ -35,7 +35,7 @@
     if (m.kind === 'event') { var w = me(); return w && (m.to || []).indexOf(w.id) >= 0 ? T('you') : esc(TN('Everyone coming ({n})', 'Everyone coming ({n})', n)); }
     if (m.kind === 'roster') {
       var v = me(); if (v && (m.to || []).indexOf(v.id) >= 0) return T('you');
-      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed' || m.roster === 'remindoff') return T('the roster team');
+      if (m.roster === 'declined' || m.roster === 'covered' || m.roster === 'needed' || m.roster === 'remindoff') return T('the church office');
       var p = S.get('people', (m.to || [])[0]); return p ? esc(H.name(p)) : esc(TN('{n} person', '{n} people', n));
     }
     var base = m.kind === 'care' ? T('Care Group') + ' · ' + esc(m.audience) : m.kind === 'life' ? T('Midweek Group') + ' · ' + esc(m.audience) : m.kind === 'leaders' ? T('Leadership') + ' · ' + esc(m.audience) : m.kind === 'group' ? esc(m.audience) : esc(audName(m.kind));
@@ -128,10 +128,10 @@
   /** The heading, in the reader's language. */
   function rosterTitle(m) {
     if (m.roster === 'awayask') return T('Are you away soon?');
-    if (m.roster === 'lead') return S.get('positions', (m.turns || [])[0]) ? T('Someone for a team') : T('Could you serve?');   // about a role: a leader asks the roster team to add someone
+    if (m.roster === 'lead') return S.get('positions', (m.turns || [])[0]) ? T('Someone for a department') : T('Could you serve?');   // about a role: a leader asks the roster team to add someone
     if (m.roster === 'offer') return T('About your offer to serve');
-    if (m.roster === 'welcome') return T('Welcome to the team');
-    if (m.roster === 'joined') return T('Someone has joined your team');
+    if (m.roster === 'welcome') return T('Welcome to the department');
+    if (m.roster === 'joined') return T('Someone has joined your department');
     if (m.roster === 'tomorrow') return T('Serving tomorrow');   // the day-before reminder: its own words say what and when (js/remind.js dayText)
     if (m.roster === 'remindoff') return T('Reminders switched off');
     if (m.roster === 'soon') return T('Reminder: you’re serving soon');   // reminders from each person's own app (js/remind.js): the turns are in the message
@@ -161,7 +161,7 @@
         (may ? '<button class="btn small" data-act="rosters:remindone" data-id="' + esc(a.id) + '">' + T('Remind them') + '</button>' : '') + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '<p class="msg-body">' + esc(T('Everyone has answered now. Thank you.')) + '</p>';
-    return '<p class="msg-body">' + esc(T('These people have not said yes yet:')) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' + (may ? '' : '<p class="hint">' + esc(T('Please ask them yourself, or ask the roster team to remind them.')) + '</p>');
+    return '<p class="msg-body">' + esc(T('These people have not said yes yet:')) + '</p><div class="list msg-turns">' + rows.join('') + '</div>' + (may ? '' : '<p class="hint">' + esc(T('Please ask them yourself, or ask the church office to remind them.')) + '</p>');
   }
   /** The robot's note to the roster team that nobody could take a scheduled position (the words come from the position and the service). */
   function neededPart(m) {

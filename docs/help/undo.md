@@ -13,7 +13,7 @@ Also asked: Undo. I made a mistake. I changed the wrong person. I deleted someth
   **this** device.
 - If someone else has changed the same record since, Church & Trellis says **Someone has changed this since. Undo anyway?** – tap
   **Undo** again only if you are sure.
-- Undo works for people, households, groups, services, positions, teams, Leadership groups, events, library books and Midweek studies.
+- Undo works for people, households, groups, services, positions, departments, Leadership groups, events, library books and Midweek studies.
 
 ## How do I go back to an earlier version of someone's details?
 For: Administrators, Pastors

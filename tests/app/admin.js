@@ -167,9 +167,9 @@ module.exports = async function (ctx) {
   await s.go('rosters/teams'); await s.page.click('[data-act="rosters:setupdepts"]'); await s.settle(); docs = await s.docsNow();
   const posDocs = Object.keys(docs).filter(k => k.startsWith('positions/pos-'));
   check(docs['teams/dept-operational'] && docs['teams/dept-music'] && docs['teams/dept-creche'] && posDocs.length === 30 && docs['positions/pos-verger'] && docs['positions/pos-collection'] && docs['positions/pos-ushers'] && docs['positions/pos-recorded'] && docs['teams/dept-memorial'] && JSON.stringify(docs['positions/pos-creche'].times) === '["08:00"]' && docs['positions/pos-host'].times.length === 0,
-    'Rosters → Teams adds the church’s 8 departments and 30 positions, with Verger, Ushers, Collection Servers and Recorded Music (Creche Duty only at 8:00): ' + posDocs.length);
+    'Rosters → Departments adds the church’s 8 departments and 30 positions, with Verger, Ushers, Collection Servers and Recorded Music (Creche Duty only at 8:00): ' + posDocs.length);
   await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-d="1"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['positions/pos-sound'].needed === 2 && /2 needed at each service/.test(await s.text()), 'Teams: + makes it 2 on the Sound Desk');
+  check(docs['positions/pos-sound'].needed === 2 && /2 needed at each service/.test(await s.text()), 'Departments: + makes it 2 on the Sound Desk');
   await s.page.click('[data-act="rosters:needed"][data-p="pos-sound"][data-d="-1"]'); await s.settle(); docs = await s.docsNow();
   check(docs['positions/pos-sound'].needed === 1 && await s.page.isDisabled('[data-act="rosters:needed"][data-p="pos-sound"][data-d="-1"]'), '… − takes it back to 1, and no fewer');
   await s.page.click('[data-act="rosters:teamslot"][data-s="10:00"]'); await s.settle();
@@ -190,7 +190,7 @@ module.exports = async function (ctx) {
   const worshipPos = Object.keys(docs).filter(k => k.startsWith('positions/') && docs[k].teamId === 'worship');
   await s.page.click('[data-act="rosters:teammerge"][data-id="worship"]');
   await s.page.selectOption('#tm-to', 'dept-music'); await s.page.click('[data-act="rosters:teammergego"]'); await s.settle(); await s.page.waitForTimeout(300); docs = await s.docsNow();
-  check(worshipPos.length && !docs['teams/worship'] && !Object.keys(docs).some(k => k.startsWith('positions/') && docs[k].teamId === 'worship'), 'Join with another team: Worship’s positions move into Music and Worship goes');
+  check(worshipPos.length && !docs['teams/worship'] && !Object.keys(docs).some(k => k.startsWith('positions/') && docs[k].teamId === 'worship'), 'Join with another department: Worship’s positions move into Music and Worship goes');
   await s.go('rosters');
   const fitN = (await s.page.$$('.svc-col')).length, fitOn = await s.page.getAttribute('[data-act="rosters:view"][data-v="fit"]', 'aria-pressed') === 'true';
   for (let i = 0; i < 20; i++) { const minus = await s.page.$('[data-act="rosters:step"][data-d="-1"]:not([disabled])'); if (!minus) break; await minus.click(); await s.page.waitForTimeout(80); }

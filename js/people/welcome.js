@@ -119,7 +119,7 @@
     var html = back + '<div class="page-head"><div><h1>' + T('Invitations to Church & Trellis') + '</h1><p class="lead">' + T('Who has been invited, and who has started using it.') + '</p></div>' +
       '<div class="btns">' + (list.length ? '<button class="btn primary" data-act="people:welremindall">' + TN('Remind {n} person', 'Remind all {n}', list.length) + '</button>' : '') +
       '<a class="btn' + (list.length ? '' : ' primary') + '" href="#/people/search">' + T('Invite people') + '</a></div></div>';
-    if (!list.length && !recent.length) return html + '<p class="empty">' + T('Nobody has been invited yet. Invite someone from their page, or tick people in Advanced search (for example everyone in a Care Group, a Midweek Group or a serving team) and choose Invite to Church & Trellis.') + '</p>';
+    if (!list.length && !recent.length) return html + '<p class="empty">' + T('Nobody has been invited yet. Invite someone from their page, or tick people in Advanced search (for example everyone in a Care Group, a Midweek Group or a serving department) and choose Invite to Church & Trellis.') + '</p>';
     if (list.length) html += '<section class="panel"><h2>' + T('Not signed in yet') + '</h2><div class="list">' + list.map(function (p) {
       return '<div class="item"><span class="grow"><a href="#/people/p/' + p.id + '"><b>' + esc(H.name(p)) + '</b></a><small>' + esc(T('Invited {date}', { date: H.fmt(p.appInvited, true) })) +
         (p.email ? '' : ' · ' + esc(T('No email address'))) + '</small></span><button class="btn small" data-act="people:welinvite" data-id="' + p.id + '">' + T('Remind') + '</button></div>';

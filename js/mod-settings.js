@@ -99,7 +99,7 @@
         return '<label class="set-row"><span class="set-l"><b>' + esc(T(r[1])) + '</b><small>' + esc(T(r[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-att" value="' + r[0] + '"' + (on.indexOf(r[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(T(r[1])) + '"></span></label>';
       }).join('') + '</div>' +
       '<p class="hint">' + T('Everyone always sees their own details, the rosters they are on and the messages sent to them.') + '</p>' +
-      '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the roster team when they can’t make a service they are scheduled for, and apply to become a Church Partner.') + '</p>' +
+      '<p class="hint">' + T('Whatever is ticked here, attendees can always write to the librarians, tell the church office when they can’t make a service they are scheduled for, and apply to become a Church Partner.') + '</p>' +
       '<button class="btn save" data-act="settings:attendees">' + T('Save') + '</button></section>';
   }
   /** The list of topics: grouped, with a search box that narrows it as you type (Enter opens the first one). */
@@ -290,7 +290,7 @@
   var RM_KINDS = [
     ['nudge', TX('A nudge'), TX('To people who haven’t answered yet, if they were asked before then.'), 'nudgeOn', 'nudgeBefore', 'nudgeAt', 28],
     ['first', TX('The first reminder'), TX('To everyone serving.'), 'firstOn', 'firstBefore', 'firstAt', 7],
-    ['last', TX('The final reminder'), TX('To people who haven’t said yes. Then their team’s leader is told.'), 'lastOn', 'lastBefore', 'lastAt', 7],
+    ['last', TX('The final reminder'), TX('To people who haven’t said yes. Then their department’s leader is told.'), 'lastOn', 'lastBefore', 'lastAt', 7],
     ['day', TX('The day before'), TX('To everyone serving, in Messages only (never email or SMS).'), 'dayBeforeOn', '', 'dayBeforeAt', 1]
   ];
   /** Good Friday of this year, or next year's once it has passed (Easter by the usual calendar rule, two days back). */

@@ -78,7 +78,7 @@
     add(all, TX('Personal'), 'marital', TX('Marital status'), 'choice', function (p) { return p.familyRole === 'child' ? '' : p.maritalStatus; }, MARITAL);
     add(all, TX('Personal'), 'wedding', TX('Wedding anniversary'), 'anniv', function (p) { return keyDate(p, /wedding/i); });
     add(roster, TX('Serving'), 'positions', TX('Serving position'), 'list', function (p) { return sv(p).pos; }, uniq(S.list('positions').map(function (x) { return x.name; })));
-    add(roster, TX('Serving'), 'teams', TX('Serving team'), 'list', function (p) { return sv(p).teams; }, uniq(S.list('teams').map(function (x) { return x.name; })));
+    add(roster, TX('Serving'), 'teams', TX('Serving department'), 'list', function (p) { return sv(p).teams; }, uniq(S.list('teams').map(function (x) { return x.name; })));
     add(roster, TX('Serving'), 'lastServed', TX('Last served'), 'date', function (p) { return sv(p).last; });
     add(roster, TX('Serving'), 'nextServing', TX('Next serving'), 'date', function (p) { return sv(p).next; });
     add(kids, TX('Children'), 'guardians', TX('Parents and guardians'), 'list', function (p) { return links(p.id).map(linkName); });

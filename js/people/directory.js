@@ -63,7 +63,7 @@
     // serving
     var onTeam = {}; S.list('skills').forEach(function (k) { onTeam[k.personId] = 1; });
     var served = {}; S.list('assignments').forEach(function (a) { var sv = S.get('services', a.serviceId); if (sv && sv.date >= weeks8 && sv.date <= t && a.status !== 'declined') served[a.personId] = 1; });
-    var serving = [[TX('On a serving team'), count(adults, function (p) { return onTeam[p.id]; })], [TX('Served in the last 8 weeks'), count(adults, function (p) { return served[p.id]; })], [TX('Not on a team'), count(adults, function (p) { return !onTeam[p.id]; })]];
+    var serving = [[TX('In a serving department'), count(adults, function (p) { return onTeam[p.id]; })], [TX('Served in the last 8 weeks'), count(adults, function (p) { return served[p.id]; })], [TX('Not in a department'), count(adults, function (p) { return !onTeam[p.id]; })]];
 
     var tile = function (label, n, sub) { return '<div class="stat"><span>' + esc(T(label)) + '</span><b>' + n + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>'; };
     return '<details class="glance-wrap" id="pp-stats"' + (state.statsOpen ? ' open' : '') + '><summary><b>' + T('Church at a glance') + '</b> <span class="muted small">' + T('· Administrators only · numbers, no names') + '</span></summary>' +

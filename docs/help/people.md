@@ -107,7 +107,7 @@ For: Administrators, Pastors
 Also asked: Send the app to the church. Invite a Care Group. Get people signed in. Who hasn't started yet? Remind them.
 
 - **One person:** open their page → **Invite to Church & Trellis**.
-- **A group** (a Care Group, a Midweek Group, a serving team, all the Attenders…): **People → Advanced search**, find them
+- **A group** (a Care Group, a Midweek Group, a serving department, all the Attenders…): **People → Advanced search**, find them
   (e.g. **Care Group** is …), then **Invite everyone found to Church & Trellis** (or tick some first). On the People list,
   **Select** people and choose **Invite to Church & Trellis**.
 
@@ -207,7 +207,7 @@ For: Administrators, Pastors
 
 Open the person → **Record a death**: the date, the funeral or memorial (if known), an optional pastoral note, and whether
 to change their spouse to Widowed. They stay on the records as *Deceased* and leave the directory; the blocks of information on their page turn grey. Then **Finish: take off
-rosters, teams, leave and sign-in** (Administrators; it's on the To do list). Pastors get "Care for the family of …" on
+rosters, departments, leave and sign-in** (Administrators; it's on the To do list). Pastors get "Care for the family of …" on
 their to-do list for 8 weeks. Made a mistake? **Recorded by mistake?** undoes it.
 
 ## Someone has left the church.

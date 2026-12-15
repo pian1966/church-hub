@@ -23,7 +23,7 @@ I18n.rows([
     ['group', 'groep', 'iqembu', 'iqela'],
     ['service', 'diens', 'inkonzo', 'inkonzo'],
     ['position', 'posisie', 'isikhundla', 'isikhundla'],
-    ['team', 'span', 'ithimba', 'iqela'],
+    ['department', 'departement', 'umnyango', 'isebe'],
     ['leadership group', 'leierskapgroep', 'iqembu lobuholi', 'iqela lobunkokeli'],
     ['event', 'geleentheid', 'umcimbi', 'isiganeko'],
     ['book', 'boek', 'incwadi', 'incwadi'],

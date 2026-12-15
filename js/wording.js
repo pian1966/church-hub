@@ -25,7 +25,7 @@ var Wording = (function () {
     ['groups', ['Groups', 'Groups'], 'The menu entry that holds Care Groups, Midweek Groups and Leadership', 'menu'],
     ['lifeLeader', ['Group leader', 'Group leaders'], 'Someone who leads a Midweek Group'],
     ['service', ['Service', 'Services'], 'A Sunday service or other regular time the church meets (Settings → Church Services)'],
-    ['worship', ['Worship', 'Worship'], 'Music in services (also teams and positions named after it)'],
+    ['worship', ['Worship', 'Worship'], 'Music in services (also departments and positions named after it)'],
     ['worshipTeam', ['Worship team', 'Worship teams'], 'The team that leads music in services'],
     ['worshipLeader', ['Worship leader', 'Worship leaders'], 'Who leads the music in a service'],
     ['verger', ['Verger', 'Vergers'], 'Who gets the church ready and helps the service run (a position under Service Leading)'],

@@ -92,7 +92,7 @@ I18n.rows([
     ['Date of birth', 'Geboortedatum', 'Usuku lokuzalwa', 'Umhla wokuzalwa'],
     ['Age', 'Ouderdom', 'Iminyaka', 'Ubudala'],
     ['Serving position', 'Dienposisie', 'Isikhundla sokukhonza', 'Isikhundla sokukhonza'],
-    ['Serving team', 'Dienspan', 'Ithimba lokukhonza', 'Iqela lokukhonza'],
+    ['Serving department', 'Diensdepartement', 'Umnyango wokukhonza', 'Isebe lokukhonza'],
     ['Last served', 'Laas gedien', 'Ukukhonza kokugcina', 'Ukukhonza kokugqibela'],
     ['Next serving', 'Volgende diens', 'Ukukhonza okulandelayo', 'Ukukhonza okulandelayo'],
     ['Parents and guardians', 'Ouers en voogde', 'Abazali nabanakekeli', 'Abazali nabakhathaleli'],

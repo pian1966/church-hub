@@ -68,7 +68,7 @@
   /** The three things to do after joining a team (also sent as the leader's welcome: js/mod-rosters.js). */
   function checklist() { return '<ol class="welcome-list">' + Serving.WELCOME.map(function (x) { return '<li>' + esc(T(x)) + '</li>'; }).join('') + '</ol>'; }
   function welcome(c) {
-    var title = T('Welcome to the team');
+    var title = T('Welcome to the department');
     H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body">' + checklist() + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Close') + '</button><button class="btn primary" data-act="rosters:addaway">' + T('Add days away') + '</button></div>', title);
   }
@@ -84,7 +84,7 @@
       // Its id is the person and the role: the rules allow only one for each (firestore.rules joinsTeam)
       var k = S.put('skills', { id: u.id + '_' + positionId, personId: u.id, positionId: positionId, frequency: f, times: times }, 'Joined a team: ' + role);
       if (H.isOn('messages')) {
-        var m = Msg.rosterNote('joined', (c.team.leaderIds || []).concat(S.rosterTeam()), [k.id, positionId], u, T('Someone has joined your team'), T('{name} has joined {role}.', { name: Msg.nameOf(u), role: role }));
+        var m = Msg.rosterNote('joined', (c.team.leaderIds || []).concat(S.rosterTeam()), [k.id, positionId], u, T('Someone has joined your department'), T('{name} has joined {role}.', { name: Msg.nameOf(u), role: role }));
         if (!m.error) S.put('messages', m, 'Told the leaders someone joined their team');
       }
       H.closeModal(); H.render(); welcome(c);

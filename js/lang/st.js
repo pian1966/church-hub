@@ -6241,7 +6241,7 @@ I18n.add('st', {
     "Everyone who can see this visit can read this reason. Please don’t put anything private in it.": "Bohle ba ka bonang ketelo ena ba ka bala lebaka lena. Ka kopo se ke wa kenya letho la lekunutu ho lona.",
     "Mark as a mistake": "Tshwaya e le phoso",
     "Someone is unwell": "Ho na le motho ya kulang",
-    "Do you know of someone who is unwell?": "Na o tseba motho ya kulang?",
+    "Know someone who is unwell?": "Na o tseba motho ya kulang?",
     "Tell the church about someone who needs care. It takes a minute.": "Bolella kereke ka motho ya hlokang tlhokomelo. Se nka motsotso.",
     "Tell us": "Re bolelle",
     "Or find them in the church’s list:": "Kapa ba batle lethathamong la kereke:",

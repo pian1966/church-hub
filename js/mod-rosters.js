@@ -1438,10 +1438,40 @@
     m.id = 'welcome_' + skillId;
     return S.noteOnce(m, 'Sent a welcome to someone new on a team');
   }
+  /** Rename a department or a position (only those who can add one): a small window, never the browser's own box. The rules are
+   *  Serving.rename; a refused name says why beside the box and saves nothing. Everything else points at the id, so nothing else changes. */
+  function renameDialog(kind, rec, name, err) {
+    var isPos = kind === 'position', ttl = isPos ? T('Rename position') : T('Rename department');
+    H.modal(H.dialogHead(ttl, rec.name) + '<div class="dlg-body">' +
+      '<label class="field req" id="rn-f"><span>' + esc(isPos ? T('New name of the position') : T('New name of the department')) + '</span><input id="rn-name" maxlength="' + Serving.NAME_MAX + '" value="' + esc(name == null ? rec.name : name) + '" autocomplete="off"' + (err ? ' aria-invalid="true"' : '') + '>' +
+      '<small class="field-err" id="rn-err" role="alert"' + (err ? '' : ' hidden') + '><span class="fe-t">' + esc(err ? T(err) : '') + '</span></small></label>' +
+      '<p class="hint">' + esc(T('Everything that uses {old} will show {new}. Messages already sent keep the old name.', { old: rec.name, new: '\u0001' })).replace('\u0001', '<b id="rn-new">' + esc(name == null ? rec.name : (String(name).trim() || '…')) + '</b>') + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:renamego" data-kind="' + esc(kind) + '" data-id="' + esc(rec.id) + '">' + T('Rename') + '</button></div>', ttl);
+    var b = document.getElementById('rn-name');
+    if (b) {
+      b.focus(); b.select();
+      b.addEventListener('input', function () {   // the line follows what is typed, and a refusal goes away once the name changes
+        var n = document.getElementById('rn-new'), e = document.getElementById('rn-err');
+        if (n) n.textContent = b.value.trim() || '…';
+        if (e) e.hidden = true; b.removeAttribute('aria-invalid');
+      });
+      b.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var go = document.querySelector('[data-act="rosters:renamego"]'); if (go) go.click(); } });
+    }
+  }
+  /** The refusal beside the New position box (a comma in the name); it goes away once the name is changed. */
+  function newPosError(msg) {
+    var b = document.getElementById('np-name'), lab = b && b.closest('.field'); if (!lab) return;
+    var old = lab.querySelector('.field-err'); if (old) old.remove();
+    var note = document.createElement('small'); note.className = 'field-err'; note.setAttribute('role', 'alert');
+    var t = document.createElement('span'); t.className = 'fe-t'; t.textContent = msg; note.appendChild(t); lab.appendChild(note);
+    b.setAttribute('aria-invalid', 'true'); b.focus();
+    b.addEventListener('input', function () { note.remove(); b.removeAttribute('aria-invalid'); }, { once: true });
+  }
   /** The ⋯ on a position: its tooltip, how people join and deleting it (for those who plan the roster, and the Rector for tooltips). */
   function posMenu(p) {
     var items = [];
     if (canTooltip()) items.push('<button data-act="rosters:settooltip" data-p="' + esc(p.id) + '">' + (p.tooltip ? T('Edit the tooltip…') : T('Add a tooltip…')) + '</button>');
+    if (manager()) items.push('<button data-act="rosters:rename" data-kind="position" data-id="' + esc(p.id) + '">' + T('Rename…') + '</button>');
     if (manager()) items.push('<button data-act="rosters:joinhow" data-p="' + esc(p.id) + '">' + T('How people join…') + '</button>');
     if (manager()) items.push('<button class="menu-danger" data-act="rosters:posdel" data-p="' + esc(p.id) + '">' + T('Delete this position…') + '</button>');
     return items.length ? H.menu('⋯', items, 'row-menu', T('More for {position}', { position: p.name })) : '';
@@ -1504,7 +1534,8 @@
       var t = x.t, ps = x.ps;
       var grip = manager() && tl.length > 1 ? '<button type="button" class="icon-btn ghost drag-grip" data-id="' + esc(t.id) + '" aria-label="' + esc(T('Move {team}', { team: t.name })) + '" title="' + esc(T('Drag to move, or use the arrow keys')) + '">' + Polish.svg('grip', 18) + '</button>' : '';
       var tools = manager() ? '<span class="team-tools">' +
-        H.menu('⋯', [tl.length > 1 ? '<button data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another department…') + '</button>' : '',
+        H.menu('⋯', ['<button data-act="rosters:rename" data-kind="department" data-id="' + esc(t.id) + '">' + T('Rename…') + '</button>',
+          tl.length > 1 ? '<button data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another department…') + '</button>' : '',
           ps.length ? '' : '<button class="menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete department') + '</button>'].filter(Boolean), 'row-menu', T('More for {team}', { team: t.name })) + '</span>' : '';
       return '<section class="panel team-panel" data-sort="' + esc(t.id) + '"><h2 class="team-h">' + grip + '<span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + teamWho(t) + teamWhen(t) + ps.map(function (p) {
         var ks = skills.filter(function (k) { return k.positionId === p.id && (!slot || Serving.servesAt(k, p, slot)); }).sort(function (a, b) { return byName(person(a.personId), person(b.personId)); });
@@ -1987,6 +2018,20 @@
         if (!H.confirmBtn(el, T('Click again to delete'))) return;
         S.remove('teams', t.id, 'Deleted the department ' + t.name); H.render();
       },
+      rename: function (el) {
+        if (!manager()) return;
+        var kind = el.dataset.kind === 'position' ? 'position' : 'department', rec = kind === 'position' ? pos(el.dataset.id) : team(el.dataset.id);
+        if (rec) renameDialog(kind, rec);
+      },
+      renamego: function (el) {
+        if (!manager()) return;
+        var kind = el.dataset.kind === 'position' ? 'position' : 'department', rec = kind === 'position' ? pos(el.dataset.id) : team(el.dataset.id), box = document.getElementById('rn-name');
+        if (!rec || !box) return;
+        var r = Serving.rename(kind, rec, box.value, kind === 'position' ? S.list('positions') : S.list('teams'));
+        if (r.error) { renameDialog(kind, rec, box.value, r.error); var b = document.getElementById('rn-name'); if (b) b.focus(); return; }   // nothing is saved
+        S.put(kind === 'position' ? 'positions' : 'teams', r.record, 'Renamed the ' + kind + ' ' + rec.name + ' to ' + r.record.name);
+        H.closeModal(); H.render(); H.toast(T('Renamed to {name}', { name: r.record.name }));
+      },
       autofill: function () {
         var ids = inView().filter(function (s) { return s.date >= H.today() && !R.isCancelled(s); }).map(function (s) { return s.id; });
         state.preview = R.autoFill(engineData(), ids); state.preview.emergency = false;
@@ -2285,7 +2330,7 @@
       },
       newpos: function (el) {
         H.modal(H.dialogHead(T('New position')) + '<div class="dlg-body">' +
-          '<label class="field">' + T('Name of the position (e.g. Camera)') + '<input id="np-name" maxlength="60"></label>' +
+          '<label class="field req">' + T('Name of the position (e.g. Camera)') + '<input id="np-name" maxlength="60"></label>' +
           '<label class="field">' + T('How many people are needed per service?') + '<input id="np-n" type="number" min="1" max="20" value="1"></label>' +
           '<label class="field">' + T('Tooltip') + ' <span class="hint">(' + T('optional') + ')</span><textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newposgo" data-t="' + esc(el.dataset.t) + '">' + T('Add') + '</button></div>', T('New position'));
@@ -2294,6 +2339,7 @@
       newposgo: function (el) {
         var n = (document.getElementById('np-name') || {}).value || '', k = Math.max(1, Math.min(20, parseInt((document.getElementById('np-n') || {}).value, 10) || 1)), t = ((document.getElementById('np-tip') || {}).value || '').trim();
         n = n.trim(); if (!n) { var b = document.getElementById('np-name'); if (b) b.focus(); return; }
+        if (n.indexOf(',') >= 0) { newPosError(T('Use / or & instead of a comma.')); return; }   // Elvanto's position lists are split at commas
         S.put('positions', { teamId: el.dataset.t, name: n, needed: k, tooltip: t }, 'Added position ' + n); H.closeModal(); H.render();
       },
       /** A small box for a position's tooltip (the words people see when they point at the position on the roster). */

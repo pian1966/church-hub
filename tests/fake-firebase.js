@@ -1532,6 +1532,7 @@
     var who = currentUser, cache = opts && opts.source === 'cache';
     if (!cache) F.serverGets[p] = (F.serverGets[p] || 0) + 1;   // what the database was asked for (a cover from the device's copy isn't)
     if (cache && F.noCache && F.noCache.test(p)) { var miss = new Error('Failed to get document from cache.'); miss.code = 'unavailable'; return Promise.reject(miss); }
+    if (!cache && F.failGet && F.failGet.test(p)) { var gone = new Error('Failed to get document because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: the database can't be reached
     return new Promise(function (res, rej) { setTimeout(function () { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
   };
   DocRef.prototype.set = function (data, opts) { return apply([opts && opts.merge ? { path: this.path, merge: data } : { path: this.path, data: data }]); };
@@ -1580,6 +1581,10 @@
     return { docs: out.map(function (k) { return { id: lastId(k), data: (function (d) { return function () { return JSON.parse(JSON.stringify(d)); }; })(docs[k]) }; }), metadata: { hasPendingWrites: false } };
   }
   function deliver(l) {
+    // A test can hold some answers back (F.hold, a RegExp of collection or document names; F.release() sends them): a phone whose list
+    // has not arrived yet
+    var name = l.doc || (l.query && l.query.coll) || '';
+    if (F.hold && F.hold.test(name)) { l.held = true; return; }
     try {
       if (l.doc) { if (!canRead(l.doc, docs[l.doc])) throw denied('listen ' + l.doc); l.cb(new DocSnap(l.doc)); }
       else {
@@ -1592,6 +1597,7 @@
       }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
+  F.release = function () { F.hold = null; listeners.forEach(function (l) { if (l.held && !l.off) { l.held = false; deliver(l); } }); };
   function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
     return function () { l.off = true; }; }
   function apply(ops) {

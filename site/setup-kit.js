@@ -547,7 +547,7 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('settings/general'), 'Open Settings → General') + ' and find ' + ui('Where your church is') + '.',
         'Copy the latitude and longitude from Google Maps or Apple Maps (the little “i” shows how) and tap ' + ui('Check and save') + '.',
         'Only if being found could put people in danger: switch on ' + ui('Keep our location from other churches') + ' and say why.']); } },
-    { id: 'currency', group: 'extras', title: 'Confirm your currency', mods: [], since: '0.155',
+    { id: 'currency', group: 'extras', title: 'Confirm your currency', mods: [], since: '0.156',
       what: 'Church & Trellis shows the right currency symbol before every amount – Petty cash, the Subscription page and reports. It suggests one from your country; you confirm it, or choose another.',
       how: function (c) { return ol([open(c.app('settings/general'), 'Open Settings → General') + ' and find ' + ui('Currency') + ', under Country.',
         'Choose the suggested currency to confirm it, or choose the right one for your church – it saves as you choose.']); } },

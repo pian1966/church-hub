@@ -886,4 +886,72 @@ module.exports = async function (ctx) {
   check(/2 reminders by email or SMS could not be sent/.test(txt) && /1 person’s reminder address is missing or out of date/.test(txt) && /Only 4 SMS reminders are left this month/.test(txt) && !!(await s.page.$('#health-card a[href="#/settings/reminders"]')),
     'Church health: failed reminders, a missing address copy and fewer than 10 SMS left each get a line, opening Settings → Reminders');
   await finish(s);
+
+  /* ---------- Rename… a department or a position (departments-rename; docs/architecture/handover/departments-design.md section 9, items 12–20) ---------- */
+  console.log('Rename a department or a position:');
+  const Serving = ctx.Serving, rnTap = (sess, sel) => sess.page.evaluate(q => document.querySelector(q).click(), sel);
+  const starterSeed = more => drafts(d => {   // the starter departments are all there, with a draft month, a published month and a waiting request on Piano
+    const tl = Object.keys(d).filter(k => k.startsWith('teams/')).map(k => Object.assign({ id: k.slice(6) }, d[k])), pl = Object.keys(d).filter(k => k.startsWith('positions/')).map(k => Object.assign({ id: k.slice(10) }, d[k]));
+    const add = Serving.missing(tl, pl);
+    add.teams.forEach(t => { d['teams/' + t.id] = { name: t.name }; });
+    add.positions.forEach(x => { const c = Object.assign({}, x); delete c.id; d['positions/' + x.id] = c; });
+    Object.assign(d['positions/pos-piano'], { tooltip: 'Keys', needed: 2 });
+    d['services/svDec'] = { date: '2030-12-01', time: '09:30', name: 'Morning service' };
+    Object.assign(d, { 'rosterPeriods/2030-12': { state: 'published', teams: {} },
+      'assignments/pPiano': { serviceId: 'svDec', positionId: 'pos-piano', personId: 'p14', status: 'pending', state: 'published', teamId: 'dept-music', periodId: '2030-12' },
+      'assignments/dPiano': { serviceId: 'svJan', positionId: 'pos-piano', personId: 'p14', status: 'pending', state: 'draft', teamId: 'dept-music', periodId: '2031-01' },
+      'serveOffers/oPiano': { personId: 'p20', positionId: 'pos-piano', teamId: 'dept-music', kind: 'join', status: 'waiting', frequency: 'monthly', createdAt: 'x' } });
+    d['teams/dept-music'].leaderIds = ['p14'];
+    if (more) more(d);
+  });
+  s = await session('linda.pillay@example.com', starterSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  check(!!(await s.page.$('[data-act="rosters:rename"][data-kind="department"][data-id="dept-music"]')) && !!(await s.page.$('[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]')) && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'Rename… is in the ⋯ of every department and position (an Administrator); the starter note is not shown');
+  const rnWas = await s.docsNow(), pianoBefore = JSON.parse(JSON.stringify(rnWas['positions/pos-piano']));
+  await rnTap(s, '[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]'); await s.page.waitForSelector('#rn-name');
+  const rnWin = await s.page.textContent('#modal');
+  check(/Rename position/.test(rnWin) && /Everything that uses Piano will show/.test(rnWin) && /Messages already sent keep the old name/.test(rnWin) && (await s.page.getAttribute('#rn-name', 'maxlength')) === '60' && !!(await s.page.$('#modal .field.req #rn-name')) && !/Save/.test(await s.page.textContent('#modal .dlg-foot')), 'the window: the name in a required box (60 characters), what will happen, Cancel and Rename, no Save');
+  // refused names say why beside the box, and nothing is saved
+  const rnRefuse = async (text, want) => { await s.page.fill('#rn-name', text); await s.page.click('[data-act="rosters:renamego"]'); await s.page.waitForSelector('#rn-err:not([hidden])'); const t = await s.page.textContent('#rn-err'); return want.test(t) && !!(await s.page.$('#modal #rn-name[aria-invalid="true"]')); };
+  const rnRefusals = [await rnRefuse('', /Type a name/), await rnRefuse('Piano, Keys', /^\s*Use \/ or & instead of a comma\.\s*$/), await rnRefuse('Piano', /already its name/), await rnRefuse('Guitar', /already has a position with that name/)];
+  check(rnRefusals.length === 4 && rnRefusals.every(Boolean), 'a refused name (empty, a comma, no change, a name already used in the department) says why beside the box: ' + rnRefusals.join());
+  await s.settle(); check(JSON.stringify((await s.docsNow())['positions/pos-piano']) === JSON.stringify(pianoBefore), '…and nothing is saved');
+  await s.page.fill('#rn-name', 'Piano/Keyboard'); await s.page.click('[data-act="rosters:renamego"]'); await s.settle(); docs = await s.docsNow();
+  const rnPos = docs['positions/pos-piano'];
+  check(rnPos.name === 'Piano/Keyboard' && rnPos.aka.join() === 'Piano' && rnPos.needed === 2 && rnPos.tooltip === 'Keys' && rnPos.teamId === 'dept-music' && rnPos.communion === false, 'Piano/Keyboard: the name, the old name in aka, and the number needed, tooltip and department as they were');
+  check(Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].action === 'Renamed the position Piano to Piano/Keyboard') && Object.keys(docs).some(k => k.startsWith('history/') && JSON.stringify(docs[k]).includes('pos-piano')), '…the history log says “Renamed the position Piano to Piano/Keyboard”, and Version history has a copy');
+  check(['assignments/pPiano', 'assignments/dPiano', 'serveOffers/oPiano', 'rosterPeriods/2030-12', 'rosterPeriods/2031-01'].every(k => JSON.stringify(docs[k]) === JSON.stringify(rnWas[k])), 'a draft month, a published month and a waiting request are exactly as they were');
+  await s.page.waitForSelector('#undo-bar:not([hidden]) [data-undo]', { timeout: 6000 });
+  check(/Piano\/Keyboard/.test(await s.page.textContent('.team-panel[data-id="dept-music"], main')) && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'the page shows the new name, and the “Set up the church’s departments” note does not come back');
+  check(await s.page.evaluate(() => { const m = Serving.missing(Store.list('teams'), Store.list('positions')); return !m.teams.length && !m.positions.length && !m.renames.length; }), 'the starter set finds nothing missing');
+  await s.page.click('#undo-bar [data-undo]'); await s.settle(); docs = await s.docsNow();
+  check(docs['positions/pos-piano'].name === 'Piano' && !docs['positions/pos-piano'].aka, 'Undo straight after puts the old name back');
+  // a department
+  await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+  await rnTap(s, '[data-act="rosters:rename"][data-kind="department"][data-id="dept-music"]'); await s.page.waitForSelector('#rn-name');
+  check(/Rename department/.test(await s.page.textContent('#modal')) && await rnRefuse('worship', /already a department/), 'a department can’t take the name of another department (any capitals)');
+  await s.page.fill('#rn-name', 'Praise, Worship & Band'); await s.page.click('[data-act="rosters:renamego"]'); await s.settle(); docs = await s.docsNow();
+  const rnDept = docs['teams/dept-music'];
+  check(rnDept.name === 'Praise, Worship & Band' && rnDept.aka.join() === 'Music' && rnDept.leaderIds.join() === 'p14' && Object.keys(docs).some(k => k.startsWith('audit/') && docs[k].action === 'Renamed the department Music to Praise, Worship & Band'), 'a department: the new name (a comma is allowed), the old name in aka, the leaders as they were, and the history line');
+  check(['assignments/pPiano', 'assignments/dPiano', 'serveOffers/oPiano', 'rosterPeriods/2031-01'].every(k => JSON.stringify(docs[k]) === JSON.stringify(rnWas[k])) && !(await s.page.$('[data-act="rosters:setupdepts"]')), '…its draft and published months and waiting request are untouched, and the starter note stays away');
+  // the New position box has the same comma check
+  await rnTap(s, '[data-act="rosters:newpos"][data-t="dept-music"]'); await s.page.waitForSelector('#np-name');
+  await s.page.fill('#np-name', 'Pad, Strings'); await s.page.click('[data-act="rosters:newposgo"]'); await s.page.waitForSelector('#modal .field-err');
+  check(/Use \/ or & instead of a comma/.test(await s.page.textContent('#modal')) && !Object.values(await s.docsNow()).some(x => x && x.name === 'Pad, Strings'), 'New position: a comma is refused with the same words, and nothing is saved');
+  await finish(s);
+  // 390px in the longest languages
+  for (const [lang, word] of [['xh', 'Thiya ngokutsha'], ['st', 'Fetola lebitso']]) {
+    s = await session('linda.pillay@example.com', starterSeed()); await s.page.setViewportSize({ width: 390, height: 844 });
+    await s.page.evaluate(l => I18n.set(l), lang); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
+    await rnTap(s, '[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]'); await s.page.waitForSelector('#rn-name');
+    await s.page.fill('#rn-name', 'Piano, Keys'); await s.page.click('[data-act="rosters:renamego"]'); await s.page.waitForSelector('#rn-err:not([hidden])');
+    const rnFit = await s.page.evaluate(() => { const m = document.getElementById('modal'), r = m.querySelector('.dlg-foot').getBoundingClientRect(), e = document.getElementById('rn-err').getBoundingClientRect(); return { page: document.documentElement.scrollWidth <= window.innerWidth + 1, modal: m.scrollWidth <= m.clientWidth + 1, foot: r.left >= 0 && r.right <= window.innerWidth, err: e.left >= 0 && e.right <= window.innerWidth, text: m.textContent }; });
+    check(rnFit.page && rnFit.modal && rnFit.foot && rnFit.err && rnFit.text.includes(word) && !/Rename position|Everything that uses/.test(rnFit.text), 'Rename at 390px in ' + (lang === 'xh' ? 'isiXhosa' : 'Sesotho') + ': fits, in its own words (' + word + '), with the refusal beside the box');
+    await finish(s);
+  }
+  // who doesn't see it
+  for (const [who, mail, where] of [['a volunteer', 'tim.jacobs@example.com', 'rosters/team'], ['a Pastor without the Manage rosters tick', 'thandi.mokoena@example.com', 'rosters/teams'], ['a department’s leader', 'tim.jacobs@example.com', 'rosters/team/tech']]) {
+    s = await session(mail, starterSeed()); await s.go(where); await s.page.waitForTimeout(400);
+    check(!(await s.page.$('[data-act="rosters:rename"]')) && !(await s.page.$('[data-act="rosters:renamego"]')), 'Rename… is not offered to ' + who);
+    await finish(s);
+  }
 };

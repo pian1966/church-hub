@@ -120,7 +120,7 @@ module.exports = async function (ctx) {
     await Store.careClose('p18', 'declined');
     return first + '|' + still;
   });
-  d = await s.docsNow();
+  await s.settle(); d = await s.docsNow();   // the audit line follows each close: wait until it has landed
   if (r !== 'needs-confirm/member|true') console.log('    (closing as declined said: ' + r + '; refused: ' + JSON.stringify(await s.denied()) + ')');
   check(r === 'needs-confirm/member|true', 'closing a current member’s care as declined is refused until the pastor confirms (needs-confirm, kind "member"), and nothing changes');
   check(d['care/p09'].open === false && d['care/p09'].closedWhy === 'declined' && d['care/p09'].consent === 'no' && d['care/p09'].consentBy === 'p03' && !d['careDue/p09'],
@@ -184,4 +184,98 @@ module.exports = async function (ctx) {
   const reads = { pastor: await firstLoad('thandi.mokoena@example.com'), visitor: await firstLoad('faith.adams@example.com'), leader: await firstLoad('johan.vandermerwe@example.com') };
   console.log('    (pastoral care, records read on a first load in this made-up church: pastor ' + reads.pastor + ', named visitor ' + reads.visitor + ', Care Group leader ' + reads.leader + ')');
   check(reads.pastor > 0 && reads.visitor > 0 && reads.leader > 0 && reads.visitor < reads.pastor, 'each care job loads its own lists, a visitor less than a pastor');
+
+  // ---------- Looking before writing (claude/care-save-unloaded-entry-fable.md; step care-save-look-first) ----------
+  // A phone that holds no copy of a record (its list has not arrived, or the entry is closed) never writes a whole one over it
+  console.log('  Looking before writing:');
+  let L = seedDocs();
+  L['settings/church'] = Object.assign({}, L['settings/church'], { modules: Object.assign({}, (L['settings/church'] || {}).modules || {}, { visits: true, messages: true }), seniorPastorId: 'p02',
+    careCoordIds: ['p14'], carers: { visits: ['p17', 'p25'] }, secretaryIds: ['p06'] });
+  L['careGroups/gv'] = { name: 'Hilltop', leaderIds: ['p23'], memberIds: ['p23', 'p19', 'p24', 'p16'] }; L['settings/careLeads'] = { ids: ['p23'] };
+  L['careRefs/rf1'] = { name: 'Anja Botha', pid: 'p09', from: 'p20', at: { seconds: Date.now() / 1000 }, state: 'new' };
+  const ym = today.slice(0, 7), BLANK = { visits: 0, calls: 0, worse: [], off: [], unmet: '', worseText: '', me: 'well', meText: '' };
+  // Thandi (a pastor) sets it up with every list on her phone
+  s = await session('thandi.mokoena@example.com', L); await s.go('home');
+  r = await run(s, async (day) => {
+    const wait = async t => { for (let i = 0; i < 60 && !t(); i++) await new Promise(x => setTimeout(x, 100)); };
+    await Store.careSave('p19', { level: 2, why: 'ill', where: 'hospital', consent: 'none', visitors: ['p17'], card: { name: 'Sam Peters' } }, 'added');
+    await Store.careSave('p24', { level: 3, why: 'ill', consent: 'person', visitors: [], card: { name: 'Elsa van der Merwe' } }, 'added');
+    await Store.careSave('p09', { level: 1, why: 'ill', consent: 'person', visitors: ['p25'], card: { name: 'Anja Botha' } }, 'added');
+    await Store.careSave('p11', { level: 4, why: 'housebound', consent: 'person', visitors: [], card: { name: 'Made Up' } }, 'added');
+    await wait(() => Store.get('care', 'p24') && Store.get('care', 'p11'));
+    await Store.careClose('p24', 'recovered');
+    await Store.careTeamSave('p17', { since: '2026-01-05', state: 'active', trained: '2026-01-10', check: '2026-02-01', renew: '2027-02-01' });
+    await Store.roundMake(day.slice(0, 7)); await wait(() => Store.get('careRounds', day.slice(0, 7)));
+    await Store.roundTick(day.slice(0, 7), 'p11');
+    const nid = await Store.needSave({ pid: 'p19', kind: 'meal', who: '', by: day, text: '', fromVisit: 'vx1' });
+    const plid = await Store.placeSave({ name: 'Made-up Hospital', kind: 'hospital', area: 'North', lat: -29.5, lng: 30.9 });
+    return nid + ',' + plid;
+  }, today);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  const [nid, plid] = String(r).split(',');
+  if (!d['care/p19'] || !d['careNeeds/' + nid] || !d['visitPlaces/' + plid] || !((d['careRounds/' + ym] || {}).done || {}).p11) console.log('    (set-up said: ' + r + ')');
+  const p24was = JSON.stringify(d['care/p24']);
+
+  // Megan (a visitor) sends this month's return
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  await run(s, async () => { await Store.careReturnSave({ visits: 4, calls: 1, worse: [], off: [], unmet: 'A made-up need', worseText: '', me: 'tired', meText: '' }); return 'ok'; });
+  await s.settle(); d = await s.docsNow(); await s.close();
+
+  // Thandi again, on a phone whose care list, Team list and round have not arrived yet
+  s = await session('thandi.mokoena@example.com', d, { hold: '^(care|careTeam)$|^careRounds/' }); await s.go('home');
+  r = await run(s, async (day) => {
+    const out = {}, code = async f => { try { await f(); return 'saved'; } catch (e) { return e.code || e.message; } };
+    out.held = !Store.get('care', 'p19') && !Store.get('careTeam', 'p17') && !Store.get('careRounds', day.slice(0, 7));
+    out.box = await code(() => Store.careSave('p19', { gid: 'gv', consent: 'person', consentOn: day, consentBy: 'p02' }, 'care group and consent'));
+    let e1 = null; try { await Store.careSave('p24', { level: 3, why: 'ill', where: 'home', card: { name: 'Elsa van der Merwe' }, ref: { by: 'p20', on: day, id: 'rf2' } }, 'added from a referral', { add: true }); } catch (e) { e1 = e; }
+    out.ref = e1 ? e1.code + '/' + e1.closedWhy : 'saved';
+    out.paper = await code(() => Store.careSave('p24', { level: 2, why: 'ill', where: 'home', visitors: ['p17'], card: { name: 'Elsa van der Merwe' } }, 'added from the paper list', { add: true }));
+    const a = await Store.careSave('p09', { level: 3, why: 'ill', where: 'home', card: { name: 'Anja Botha' }, ref: { by: 'p20', on: day, id: 'rf1' } }, 'added from a referral', { add: true });
+    out.already = !!a.already + '/' + a.level;
+    out.fresh = await code(() => Store.careSave('p26', { level: 3, why: 'ill', where: 'home', card: { name: 'Made Up' } }, 'added', { add: true }));
+    await Store.careTeamSave('p17', { since: day, state: 'active' });   // put back on the team
+    out.round = String(await Store.roundMake(day.slice(0, 7))) + String(await Store.roundMake(day.slice(0, 7)));
+    window.__fake.failGet = /^care\//;   // the database can't be reached
+    out.failed = await code(() => Store.careSave('p27', { level: 3, why: 'ill', where: 'home', card: { name: 'Made Up' } }, 'added', { add: true }));
+    out.find = await code(() => Store.careFind('p27'));
+    window.__fake.failGet = null;
+    window.__fake.release();
+    return out;
+  }, today);
+  await s.settle();
+  r = await run(s, async (x) => {   // with every list here: renaming a need's helper and a place
+    for (let i = 0; i < 60 && !(Store.get('careNeeds', x.nid) && Store.get('visitPlaces', x.plid)); i++) await new Promise(y => setTimeout(y, 100));
+    const n = Store.get('careNeeds', x.nid);
+    await Store.needSave({ id: n.id, pid: n.pid, kind: n.kind, who: 'p25', by: n.by, text: n.text, done: n.done });
+    await Store.placeSave({ id: x.plid, name: 'Made-up Hospital (renamed)', kind: 'hospital' });
+    return x.out;
+  }, { out: r, nid, plid });
+  await s.settle(); d = await s.docsNow(); await s.close();
+  if (typeof r !== 'object' || !r) console.log('    (the held phone said: ' + r + ')');
+  r = r || {};
+  const e19 = d['care/p19'] || {};
+  check(r.held === true && r.box === 'saved' && (e19.visitors || []).join() === 'p17' && e19.level === 2 && e19.where === 'hospital' && e19.gid === 'gv' && e19.consent === 'person'
+    && /added/.test((e19.log || []).join(' ')) && /care group and consent/.test((e19.log || []).join(' ')),
+    'saving onto an entry before the care list arrives changes only the boxes asked for: visitors, care level, where and the log are kept' + (r.box !== 'saved' ? ' (' + r.box + ')' : ''));
+  check(r.ref === 'closed/recovered' && r.paper === 'closed' && JSON.stringify(d['care/p24']) === p24was,
+    'a referral or a paper-list row for someone whose care was closed is refused (closed, with why) and the closed entry is untouched' + (r.ref !== 'closed/recovered' ? ' (' + r.ref + ', ' + r.paper + ')' : ''));
+  check(r.already === 'true/1' && d['care/p09'].level === 1 && (d['care/p09'].visitors || []).join() === 'p25' && d['care/p09'].consent === 'person' && (d['care/p09'].ref || {}).id === 'rf1',
+    'a referral for someone already on the care list leaves their care, visitors and consent alone, links the referral, and says already' + (r.already !== 'true/1' ? ' (' + r.already + ')' : ''));
+  check(r.fresh === 'saved' && !!d['care/p26'] && d['care/p26'].open === true && d['care/p26'].level === 3, 'adding someone new still works when the list has not arrived (looked up, not there)');
+  check(r.failed === 'look-failed' && r.find === 'look-failed' && !d['care/p27'], 'when it cannot look (no connection), saving and finding are refused – never taken as "not there"');
+  const tm = d['careTeam/p17'] || {};
+  check(tm.trained === '2026-01-10' && tm.check === '2026-02-01' && tm.renew === '2027-02-01' && tm.since === today && tm.state === 'active',
+    'putting a visitor back on the team keeps their training and safeguarding dates' + (tm.trained ? '' : ' (' + JSON.stringify(tm) + ')'));
+  check(r.round === 'falsefalse' && !!((d['careRounds/' + ym] || {}).done || {}).p11, 'making this month\'s round again (it had not reached the phone) keeps the ticks already made');
+  const nd = d['careNeeds/' + nid] || {}, pl = d['visitPlaces/' + plid] || {};
+  check(nd.who === 'p25' && nd.fromVisit === 'vx1', 'naming a helper for a need keeps which visit the need came from');
+  check(pl.name === 'Made-up Hospital (renamed)' && pl.area === 'North' && pl.lat === -29.5 && pl.lng === 30.9, 'renaming a saved place keeps its area and map position');
+
+  // Megan opens her return before last time's answers reach her phone, and changes one box
+  s = await session('megan.smith@example.com', d, { hold: '^careReturns/' }); await s.go('home');
+  r = await run(s, async (b) => { await Store.careReturnSave(Object.assign({}, b, { meText: 'A made-up word' }), b); return 'ok'; }, BLANK);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  const ret = d['careReturns/' + ym + '_p17'] || {};
+  check(r === 'ok' && ret.visits === 4 && ret.unmet === 'A made-up need' && ret.me === 'tired' && ret.meText === 'A made-up word',
+    'a monthly return opened before last time\'s answers arrived saves only the box changed, and the earlier answers stay' + (ret.visits === 4 ? '' : ' (' + JSON.stringify(ret) + ')'));
 };

@@ -120,6 +120,10 @@ Members see their own family (and give consent for their children), smart lists 
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
     with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
     each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
+  - ⬜ **The screens after "look before writing"** (Sonnet, medium; project document `claude/care-save-screens-sonnet-prompt.md`, after
+    0.154.5 is merged and read): a referral or paper-list row for someone whose care was closed opens Reopen their care; "already on the
+    care list" and "their care has just been closed by someone else" in words; a failed look-up says so. What the store now returns:
+    `docs/architecture/handover/care-save-screens-sonnet.md`.
   - ⬜ **The monthly return counts only the visits a visitor recorded themselves** (0.150.1, `Store.careMyCounts`): a visit someone else
     recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
     church makes by hand: look at it with the Architect if visitors often go in pairs.
@@ -147,9 +151,9 @@ Members see their own family (and give consent for their children), smart lists 
 
 ## Phase 3 – Rostering and services (built; follow-ups below)
 Accept/decline by email, swap requests, automatic reminders before a turn, sign-up sheets, run sheets / order of service, matrix across several services, Leave Manager switch-over (import sheet data).
-- ⬜ Church: Rosters → Services – check each service's look, mood and positions (Teens/Children/Creche are 8am only, as in Elvanto); rename "Operational" to Service Leading if it was added before 0.29.0 (teams can't be renamed yet)
+- ⬜ Church: Rosters → Services – check each service's look, mood and positions (Teens/Children/Creche are 8am only, as in Elvanto); rename "Operational" to Service Leading if it was added before 0.29.0 (rename it with Rename… on Rosters → Departments)
 - ⬜ Decide: rename "Extra Slot" (e.g. Special Items, or Communion on its own and Features for Interview, Missions, Doctrine)
-- ⬜ Later: rename a team, and rename a special service
+- ⬜ Later: rename a special service
 - ⬜ Church: Rosters → Services – choose the departments and positions for each special service (they start empty, except Memorial Teas)
 - ⬜ Later: a "See everything" map of services → departments → positions for the curious
 - ⬜ **Service outline (order of service)** for each Sunday service, and with it **the Bible passage being preached** – shown

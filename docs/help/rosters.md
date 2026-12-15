@@ -251,15 +251,31 @@ Open **Rosters → Departments**.
   set there applies to that service only, and the roster, the gaps and the printed roster follow it.
 - Each position shows the services it is needed at (8am, 10am, 5pm) and how many people can serve any week, once a month or
   as a backup. Tap **8am**, **10am** or **5pm** to see only that service's departments. A position's names fold away until you tap them.
-- A position added by mistake, or no longer used, can be removed with the bin (**Delete this position…**) beside it.
-- A position's **tooltip** (a short note about what the job involves) is written with the pencil beside it by the Administrator,
-  the Rector and the assistant ministers. On a phone, tap the small **i** beside a position to read it.
+- A position added by mistake, or no longer used, can be removed from the **☰** menu beside it (**Delete this position…**).
+- A position's **tooltip** (a short note about what the job involves) is written from the **☰** menu beside it (**Add a tooltip…** or **Edit the tooltip…**)
+  by the Administrator, the Rector and the assistant ministers (the Rector and the assistant ministers see it as a pencil). On a phone, tap the small **i** beside a position to read it.
 - New suggested positions (such as Verger, Ushers or Recorded Music) are offered with **Add them**.
 - Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
 - Two departments doing the same thing (e.g. Music and Worship)? On one of them, tap **Join with another department** beside its name: its
   positions, people and their place on the roster move across, and nobody is in it twice.
 - A department with no positions can be removed with the bin (**Delete department**) beside its name.
-- Departments can't be renamed yet.
+- To change a department's or a position's name, see **How do I rename a department or a position?** below.
+
+## How do I rename a department or a position?
+For: Roster coordinators, Administrators
+Also asked: Change the name of a department. Change the name of a position. Piano is now Piano/Keyboard. Can I call Music something else?
+
+Open **Rosters → Departments** and tap **Rename…** beside the department (the pencil), or under the **☰** menu beside the position. Type the new name and tap **Rename**
+(or **Cancel** to leave it as it was). Only Administrators, Roster coordinators and Pastors who may manage rosters see **Rename…**.
+
+- Everything that uses the old name shows the new one: the roster, the printed roster, **Me → Serving**, **Serve**, a department leader's page,
+  and the next reminder. People keep their places, a department keeps its leaders, and a position keeps its number needed, tooltip and how people join.
+- Messages already sent, and a roster you have already printed or downloaded, keep the old name.
+- A name can be up to 60 characters. It can't be empty, or the same as another department's name (or, for a position, another position's name in
+  the same department). A position's name can't have a comma: use / or & instead, as in Piano/Keyboard. If a name can't be used, the reason shows
+  beside the box and nothing is changed.
+- Changed your mind? Tap **Undo** on the bar that appears for a few minutes, or put the earlier name back with **Rename…** again.
+- Elvanto imports still find a renamed position by its old name, and **Add them** will not add the old one again.
 
 ## How do I add someone to a position?
 For: Roster coordinators, Administrators

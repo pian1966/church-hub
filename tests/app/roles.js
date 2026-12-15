@@ -178,9 +178,10 @@ module.exports = async function (ctx) {
   await s.go('rosters'); await s.go('rosters/teams');
   check(await s.page.evaluate(() => { const d = document.querySelector('details.pos-names'); return !!d && !d.open; }), 'Teams: each position’s names are folded away until tapped');
   check(!(await s.page.$('.pos-row > .hint [data-act="rosters:settooltip"], .need-line [data-act="rosters:settooltip"]')), 'the tooltip pencil under the position name is gone');
-  await s.page.click('[data-act="rosters:settooltip"][data-p="zzold"]'); await s.page.fill('#tt-text', 'Only for the old hall'); await s.page.click('[data-act="rosters:savetooltip"]'); await s.settle();
+  const openMenu = async (act, id) => { await s.page.click('details.row-menu:has([data-act="rosters:' + act + '"][data-p="' + id + '"]) > summary'); };   // a position's ⋯ holds Rename…, the tooltip, how people join and Delete: four, so they sit under ☰
+  await openMenu('settooltip', 'zzold'); await s.page.click('[data-act="rosters:settooltip"][data-p="zzold"]'); await s.page.fill('#tt-text', 'Only for the old hall'); await s.page.click('[data-act="rosters:savetooltip"]'); await s.settle();
   docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'the tooltip is saved from a small box');
-  await s.page.click('[data-act="rosters:posdel"][data-p="zzold"]');
+  await openMenu('posdel', 'zzold'); await s.page.click('[data-act="rosters:posdel"][data-p="zzold"]');
   check((await s.page.textContent('.dialog')).includes('1 person is on this position'), 'deleting says what goes with the position');
   await s.page.click('[data-act="rosters:posdelgo"]'); await s.settle();
   docs = await s.docsNow(); check(!docs['positions/zzold'] && !docs['skills/zzsk'], 'a position that was entered by mistake can be deleted, with its team entries');

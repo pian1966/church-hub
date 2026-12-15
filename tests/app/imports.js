@@ -17,6 +17,27 @@ module.exports = async function (ctx) {
   await s.go('leave/elvanto'); check(await s.page.isChecked('#el-read'), 'Leave → Elvanto has the switch for reading every night');
   await finish(s);
 
+  console.log('Elvanto import after a position was renamed (departments-rename):');
+  {
+    const Serving = ctx.Serving, seed = seedDocs();
+    const tl = Object.keys(seed).filter(k => k.startsWith('teams/')).map(k => Object.assign({ id: k.slice(6) }, seed[k])), pl = Object.keys(seed).filter(k => k.startsWith('positions/')).map(k => Object.assign({ id: k.slice(10) }, seed[k]));
+    const add = Serving.missing(tl, pl);
+    add.teams.forEach(x => { seed['teams/' + x.id] = { name: x.name }; });
+    add.positions.forEach(x => { const c = Object.assign({}, x); delete c.id; seed['positions/' + x.id] = c; });
+    Object.assign(seed['positions/pos-piano'], { name: 'Piano/Keyboard', aka: ['Piano'], needed: 2, tooltip: 'Keys', signup: 'open' });   // as the Rename window saves it
+    const head = fs.readFileSync(path.join(TESTS, 'fixtures', 'elvanto-people.csv'), 'utf8').split('\n')[0].replace(/\r$/, '');
+    const row = ['', 'Pia Nist', '', 'pia.nist@example.com', '', '', 'CCH_OFFICIAL_Member_Partner', 'Active', 'bbbb-0001', 'Pia', '', 'Nist', 'No', 'No', 'Female', '', '', '', 'Yes', '', 'Pia Nist', '', '', 'Primary', '', '', '10:00 Piano'];
+    s = await session('linda.pillay@example.com', seed);
+    const pianoBefore = JSON.stringify(seed['positions/pos-piano']), nBefore = Object.keys(seed).filter(k => k.startsWith('positions/')).length;
+    await s.go('import'); await s.page.setInputFiles('#im-file', { name: 'elvanto-piano.csv', mimeType: 'text/csv', buffer: Buffer.from(head + ',Department Positions\n' + row.map(x => '"' + x + '"').join(',') + '\n') });
+    await s.page.waitForSelector('.im-cat', { timeout: 5000 }).catch(() => {});
+    await s.page.click('[data-act="import:go"]'); await s.page.click('[data-act="import:go"]'); await s.settle(); docs = await s.docsNow();
+    const pia = Object.keys(docs).filter(k => k.startsWith('people/') && docs[k].firstName === 'Pia').map(k => k.slice(7))[0];
+    check(!!pia && Object.values(docs).some(k => k && k.personId === pia && k.positionId === 'pos-piano') && !Object.values(docs).some(k => k && k.personId === pia && k.positionId && k.positionId !== 'pos-piano'), 'Elvanto’s “Piano” still finds the position, now called Piano/Keyboard: the person is added to it');
+    check(JSON.stringify(docs['positions/pos-piano']) === pianoBefore && Object.keys(docs).filter(k => k.startsWith('positions/')).length === nBefore && !Object.values(docs).some(k => k && k.name === 'Piano' && k.teamId), 'the position is not touched (name, number needed, tooltip, joining choice), and no second Piano is added');
+    await finish(s);
+  }
+
   console.log('Upgrading existing data (first Administrator sign-in):');
   s = await session('linda.pillay@example.com', seedDocs({ legacy: true }));
   await s.settle(); docs = await s.docsNow();

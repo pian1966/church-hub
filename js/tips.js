@@ -20,6 +20,8 @@
   var NEWS_FOR = '0.153';
   var NEWS = [
     { date: '2026-12-15', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('New: lock Church & Trellis with your fingerprint or face on your phone. Switch it on under Me → Keep it private on this phone.') },
+    { date: '2026-12-15', who: ['admin'], app: 'leave', text: TX('Leave → Team balances now shows pictures: a ring counting down the days left in the leave year, a bar for each kind of leave showing what the team has taken, what is waiting and what is left, and a small bar under every person’s number.') },
+    { date: '2026-12-15', who: ['admin'], app: 'leave', text: TX('Settings → Leave looks clearer: each card has its own colour, icon and plain explanation, the boxes and rows match, and School terms are grouped by year with a timeline, the current term marked and a button to copy the pattern to next year.') },
     { date: '2026-12-13', who: ['everyone'], text: TX('Boxes you must fill in are now easier to see, especially in dark mode: each has a small * and a clear edge.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'usage', btn: ['Usage'], text: TX('On Usage, tap a version to see who is on it, or use “Show everyone not on the latest version” to follow up with the people on an older one – and send them a message in one tap.') },
     { date: '2026-12-12', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now has an Overview with graphs, a map of who has been visited and who has not, a monthly summary, reports for Council, and a weekly checklist on Home for the coordinator.") },

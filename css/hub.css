@@ -212,10 +212,6 @@ html[data-mode=dark] .btn:disabled, html[data-mode=dark] .menu-list .btn { box-s
 .lv-pm-grid i { font-style: normal; font-size: 10.5px; text-align: center; padding: 3px 0; border-radius: 4px; color: var(--muted); }
 .lv-pm-grid i.lv-on { background: var(--c); color: #fff; font-weight: 700; } .lv-pm-grid i.lv-today { outline: 2px solid var(--accent); }
 @media (max-width: 600px) { .lv-cal-cell { min-height: 56px; } .lv-chip { font-size: 9.5px; padding: 0 4px; } }
-.ls-rule { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; margin: 0 0 10px; }
-.ls-rule-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-.ls-rule-row .field { margin: 0 0 6px; min-width: 120px; }
-.ls-rule-row .lr-min { width: 70px; }
 /* A person's name as a chip that opens their page (Care groups) */
 .name-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: 13.5px; text-decoration: none; overflow-wrap: anywhere; }
 .name-chip:hover, .name-chip:focus-visible { border-color: var(--accent); color: var(--accent-ink); }
@@ -367,6 +363,33 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 .lv-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); }
 .lv-bar-col { width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; min-height: 0; }
 .lv-bar-col i { display: block; background: var(--c); min-height: 2px; } .lv-bar b { font-size: 11px; color: var(--ink); margin-top: 3px; min-height: 14px; }
+/* Team balances pictures (js/mod-leave.js teamPicture): the leave-year ring, a bar per kind of leave, a small bar under each person's number */
+.lv-team-top { display: grid; gap: 12px; margin-bottom: 18px; }
+.lv-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.lv-hero-txt { flex: 1 1 180px; min-width: 0; } .lv-hero-txt h2 { margin: 0 0 2px; font-size: 18px; } .lv-hero-txt p { margin: 0; }
+.lv-hero .stats { flex: 2 1 260px; margin: 0; align-items: start; }
+.lv-ring { position: relative; width: 104px; height: 104px; flex: 0 0 auto; }
+.lv-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.lv-ring circle { fill: none; stroke-width: 9; } .lv-ring .tr { stroke: var(--line); } .lv-ring .fg { stroke: color-mix(in srgb, var(--accent) 55%, var(--ink)); stroke-linecap: round; }
+.lv-ring-n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.lv-ring-n b { font-size: 28px; } .lv-ring-n small { font-size: 11.5px; color: var(--muted); }
+.lv-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 20px; margin-top: 4px; }
+.lv-type-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lv-type-t { margin: 6px 0 0; font-weight: 600; } .lv-type-s { margin: 2px 0 0; font-size: 12.5px; }
+.lv-big, .lv-mini { --c: var(--accent); position: relative; display: flex; overflow: hidden; background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 28%, var(--line)); }
+.lv-big { height: 14px; border-radius: 7px; } .lv-mini { height: 6px; border-radius: 3px; margin-top: 5px; min-width: 56px; }
+.lv-big i, .lv-mini i { display: block; height: 100%; flex: 0 0 auto; }
+.lv-k { background: var(--c, var(--ink)); }
+.lv-w { background: repeating-linear-gradient(135deg, var(--c, var(--ink)) 0 3px, color-mix(in srgb, var(--c, var(--ink)) 35%, var(--surface)) 3px 6px); }
+.lv-big::after, .lv-mini::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: var(--m, 0); width: 2px; margin-left: -1px; background: var(--ink); opacity: .7; }
+.lv-types + .lv-legend { margin-top: 14px; }
+.lv-legend .lv-sw { --c: var(--ink); border-radius: 3px; }
+.lv-legend .lv-sw.lv-k { background: var(--ink); }
+.lv-legend .lv-sw.lv-w { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 35%, var(--surface)) 3px 6px); }
+.lv-legend .lv-sw.lv-l { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
+.lv-legend .lv-sw.lv-tick { width: 2px; background: var(--ink); border: 0; border-radius: 0; margin: 0 8px 0 6px; opacity: .7; }
+td.lt .lv-mini { margin: 5px auto 0; width: 72px; max-width: 100%; }
+@media (max-width: 600px) { .lv-hero { gap: 10px 14px; } .lv-ring { width: 88px; height: 88px; } .lv-ring-n b { font-size: 24px; } }
 .bal .stat { border-left: 4px solid var(--c, var(--accent)); }
 .bar { height: 6px; background: #EFEAE4; border-radius: 4px; overflow: hidden; margin-top: 8px; } .bar i { display: block; height: 100%; background: var(--c, var(--accent)); }
 .fbal { border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--c, #E8590C) 9%, var(--surface)); border: 1px solid var(--line); border-left: 4px solid var(--c, #E8590C); margin: -4px 0 14px; font-size: 14px; }
@@ -429,11 +452,6 @@ table.simple th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .daybox span { display: inline-grid; place-items: center; width: 34px; height: 30px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .daybox input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-on, #fff); }
 .daybox input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ls-term { padding: 10px 0; border-bottom: 1px solid #EEE7E0; }
-.ls-term-dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-.ls-term-dates input { min-width: 0; width: 100%; }
-#ls-levels .daybox { flex-wrap: nowrap; }
-#ls-levels td { vertical-align: middle; }
 /* Church at a glance (People, Administrators) */
 .glance-wrap { margin: 0 0 6px; }
 .glance-wrap > summary { cursor: pointer; padding: 10px 0; list-style-position: inside; }
@@ -1999,3 +2017,79 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .rm-eg { margin: 0 0 6px; padding-left: 20px; font-size: 14px; }
 .rm-eg li { margin: 3px 0; }
 #sms-rec > summary { cursor: pointer; }
+
+/* ---------- Leave → Settings: every card has its own soft tint, an icon heading, and the same boxes, rows and buttons (js/mod-leave.js) ----------
+ * The tints are made from one hue per card mixed into the page's own surface, so they follow Light and Dark. Boxes sit on a lighter surface than the card. */
+.ls-card { --tone: var(--accent); --ls-card: color-mix(in srgb, var(--tone) 11%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 5%, var(--surface)); --ls-field: var(--surface);
+  --ls-ink: color-mix(in srgb, var(--tone) 45%, var(--ink));
+  background: var(--ls-card); border-color: color-mix(in srgb, var(--tone) 30%, var(--line)); padding: 16px; min-width: 0; }
+.ls-general { --tone: #3F8F63; } .ls-terms { --tone: #3B78B8; } .ls-cats { --tone: #B9801F; } .ls-rules { --tone: #8352B5; } .ls-kinds { --tone: #BF4F6E; } .ls-hols { --tone: #2E8E8E; }
+html[data-mode=dark] .ls-card { --ls-card: color-mix(in srgb, var(--tone) 14%, var(--surface)); --ls-row: color-mix(in srgb, var(--tone) 8%, var(--surface)); --ls-field: color-mix(in srgb, var(--ls-card) 88%, #fff); --ls-ink: color-mix(in srgb, var(--tone) 50%, var(--ink)); }
+.grid2.ls-grid2 > .ls-card + .ls-card { margin-top: 0; } .ls-wide { grid-column: 1 / -1; }
+.ls-head { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 14px; }
+.ls-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ls-ink); background: color-mix(in srgb, var(--tone) 20%, var(--surface)); }
+.ls-ht { flex: 1; min-width: 0; } .ls-card .ls-ht h2 { margin: 0; color: var(--ls-ink); font-size: 18px; line-height: 1.25; }
+.ls-lead { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.ls-i { flex: none; width: 40px; height: 40px; color: var(--muted); }
+/* the same boxes everywhere: 44px high, one corner radius, one label style */
+.ls-card .field { margin: 0 0 12px; gap: 6px; min-width: 0; }
+.ls-lab { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.ls-card .field input, .ls-card .field select { min-height: 44px; border-radius: 10px; background-color: var(--ls-field); border: 1px solid var(--line-strong); min-width: 0; }
+.ls-card .date-typed .date-cal { background-color: var(--ls-field); border-radius: 10px; }
+.ls-card .check { min-height: 44px; align-items: center; padding: 0 12px; margin: 0 0 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--ls-field); }
+.ls-card .ls-foot .check { margin: 0; }
+.ls-card .daybox { gap: 4px; margin: 0; } .ls-card .daybox span { width: 38px; height: 44px; border-radius: 10px; background: var(--ls-field); }
+.ls-card .daybox input:checked + span { background: var(--accent); }
+.ls-card small { color: var(--muted); }
+.ls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.ls-grid.ls-ents, .ls-grid.ls-pair { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+/* repeated rows: tidy row cards, the delete icon always at the top right, a calm hover and focus state */
+.ls-rows { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.ls-row { background: var(--ls-row); border: 1px solid color-mix(in srgb, var(--tone) 18%, var(--line)); border-radius: 12px; padding: 10px 12px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.ls-row:hover { border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); }
+.ls-row:focus-within { border-color: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+.ls-row-head { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end; margin: 0 0 10px; }
+.ls-row-head .field { margin: 0; } .ls-row-head .ls-title { align-self: center; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ls-hol .ls-row-head { margin: 0; } .ls-hol .ls-title { gap: 2px; }
+.ls-nodel { width: 44px; }
+.ls-del { color: var(--muted); } .ls-del:hover, .ls-del:focus-visible { color: var(--bad); background: var(--bad-soft); }
+.ls-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ls-meta { display: block; margin: -4px 0 8px; }
+.ls-small { font-size: 12.5px; margin: 0 0 12px; }
+.ls-scroll { max-height: 320px; overflow: auto; padding: 1px; }
+.ls-addrow { border-style: dashed; margin-top: 10px; }
+.ls-addrow > .btn { margin-top: 2px; }
+.ls-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.btn.ls-add { border-style: dashed; border-color: color-mix(in srgb, var(--tone) 55%, var(--line-strong)); background: var(--ls-field); color: var(--ls-ink); }
+.btn.ls-add:hover, .btn.ls-add:focus-visible { background: color-mix(in srgb, var(--tone) 14%, var(--ls-field)); }
+.ls-card .btn.small { min-height: 44px; }
+/* School terms */
+.ls-next { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-weight: 600; color: var(--ls-ink); }
+.ls-year { margin: 0 0 12px; }
+.ls-year > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; border-radius: 10px; padding: 0 2px; }
+.ls-year > summary::-webkit-details-marker { display: none; }
+.ls-year > summary::before { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; margin: 0 4px 0 2px; flex: none; }
+.ls-year[open] > summary::before { transform: rotate(45deg); }
+.ls-year > summary:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.ls-yh { font-weight: 700; color: var(--ls-ink); font-size: 15.5px; }
+.ls-year > .ls-row, .ls-year > .ls-add { margin-top: 10px; } .ls-year > .ls-line + .ls-row { margin-top: 8px; }
+.ls-line { position: relative; display: flex; align-items: stretch; height: 34px; margin: 4px 0 6px; gap: 2px; }
+.ls-blk { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: color-mix(in srgb, var(--tone) 28%, var(--surface)); color: var(--ls-ink); font-size: 11.5px; font-weight: 700; overflow: hidden; padding: 0 3px; }
+.ls-blk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-blk.is-current { background: var(--tone); color: #fff; }
+.ls-gap { flex: 1 1 0; min-width: 6px; border-bottom: 2px dashed color-mix(in srgb, var(--tone) 45%, transparent); margin-bottom: 8px; }
+.ls-now { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px solid var(--ink); pointer-events: none; }
+.ls-term.is-current { border-left: 4px solid var(--tone); }
+.ls-cur { --c: var(--tone); }
+.ls-dates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+@media (min-width: 560px) { .ls-dates { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; } }
+.ls-dn { min-height: 1.3em; }
+.ls-calm { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; background: var(--warn-soft); color: var(--warn); } .ls-calm[hidden] { display: none; }
+.ls-calm.ok { background: var(--ok-soft); color: var(--ok); }
+.ls-term.is-bad { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.ls-review { margin: 0 0 12px; padding: 10px; border: 1px dashed color-mix(in srgb, var(--tone) 55%, var(--line-strong)); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ls-review .ls-calm { margin: 0; }
+html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field select { background-color: var(--ls-field); }
+.ls-hols > .link { margin-top: 12px; }
+.ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
+html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }

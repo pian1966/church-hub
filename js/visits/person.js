@@ -57,7 +57,7 @@
   /* ---------- "Someone is unwell" ---------- */
   function unwellCard() {
     if (!H.isOn('visits') || !H.can('visits.refer')) return '';
-    return '<section class="panel v-unwell-card"><div class="row"><span class="v-unwell-ico">' + P.ico('heart', 24) + '</span><div class="grow"><h2 style="margin:0">' + T('Do you know of someone who is unwell?') + '</h2><p class="hint" style="margin:2px 0 0">' + T('Tell the church about someone who needs care. It takes a minute.') + '</p></div><button type="button" class="btn primary" data-act="visits:unwell">' + T('Tell us') + '</button></div></section>';
+    return '<section class="panel v-unwell-card"><div class="row"><span class="v-unwell-ico">' + P.ico('heart', 24) + '</span><div class="grow"><h2 style="margin:0">' + T('Know someone who is unwell?') + '</h2><p class="hint" style="margin:2px 0 0">' + T('Tell the church about someone who needs care. It takes a minute.') + '</p></div><button type="button" class="btn primary" data-act="visits:unwell">' + T('Tell us') + '</button></div></section>';
   }
   function unwellDialog() {
     var d = V.unwell || (V.unwell = { pid: '', name: '', where: '', since: '', knows: '', wants: '', pray: '', phone: '', urgent: false });

@@ -231,7 +231,7 @@ I18n.rows([
   ["Everyone who can see this visit can read this reason. Please don’t put anything private in it.", "Almal wat hierdie besoek kan sien, kan hierdie rede lees. Moet asseblief niks privaats daarin sit nie.", "Wonke umuntu ongabona lokhu kuvakasha angafunda lesi sizathu. Sicela ungafaki lutho oluyimfihlo kuso.", "Wonke umntu onokubona olu tyelelo unokufunda esi sizathu. Nceda ungafaki nto yimfihlo kuso."],
   ["Mark as a mistake", "Merk as 'n fout", "Maka njengephutha", "Marka njengempazamo"],
   ["Someone is unwell", "Iemand is siek", "Kukhona ogulayo", "Kukho ogulayo"],
-  ["Do you know of someone who is unwell?", "Ken jy iemand wat siek is?", "Ingabe uyamazi umuntu ogulayo?", "Uyamazi umntu ogulayo?"],
+  ["Know someone who is unwell?", "Ken jy iemand wat siek is?", "Ingabe uyamazi umuntu ogulayo?", "Uyamazi umntu ogulayo?"],
   ["Tell the church about someone who needs care. It takes a minute.", "Vertel die kerk van iemand wat sorg nodig het. Dit neem 'n minuut.", "Tshela ibandla ngomuntu odinga ukunakekelwa. Kuthatha iminithi.", "Xelela icawe ngomntu odinga ukhathalelo. Kuthatha umzuzu."],
   ["Tell us", "Vertel ons", "Sitshele", "Sixelele"],
   ["Or find them in the church’s list:", "Of soek hulle in die kerk se lys:", "Noma bafune ohlwini lwebandla:", "Okanye bafune kuluhlu lwecawe:"],

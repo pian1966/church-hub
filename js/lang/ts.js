@@ -440,8 +440,8 @@ I18n.add('ts', {
     "Accepted": "Swi amukeriwile",
     "Said no": "U te e-e",
     "You’re not on the roster in the coming weeks.": "A wu kona eka nxaxamelo eka mavhiki lama taka.",
-    "My teams": "Mintlawa ya mina",
-    "Not on a team yet – speak to the roster coordinator.": "A wu si va eka ntlawa – vulavula na mululamisi wa mintlawa.",
+    "My departments": "Swiyenge swa mina",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "A a ri eka xiyenge namuntlha – vulavula ni mulawuri wa swihlovo.",  // needs a fluent speaker
     "Serve with family or friends": "Tirha ni va ndyangu kumbe vanghana",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Hi byele leswaku u tsakela ku tirha ni mani, kutani nxaxamelo wu ta mi hlayisa swin’we.",
     "My away dates": "Masiku ya mina yo va ndzi nga ri kona",
@@ -615,7 +615,7 @@ I18n.add('ts', {
     "Shares contact details": "U avelana vuxokoxoko bya vuhlanganisi",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Vito ra mina, riqingho, imeyili ni adirese ya kaya swi nga voniwa hi vatirhi ni varhangeri va kereke, ni swirho hilaha kereke yi pfumelelaka hakona.",
     "Music in services is called": "Vuyimbeleri emitirhelweni byi vitaniwa",
-    "Music in services (also teams and positions named after it)": "Vuyimbeleri emitirhelweni (ni mintlawa ni swikhundla leswi thyiwaka hi byona)",
+    "Music in services (also departments and positions named after it)": "Mimpfhuka eka swikhumbiwo (ni swiyenge ni swiyimo swo vitaniwa hi vito rolero)",  // needs a fluent speaker
     "The team that leads music in services": "Ntlawa lowu rhangelaka vuyimbeleri emitirhelweni",
     "Who leads the music in a service": "Loyi a rhangelaka vuyimbeleri entirhelweni",
     "Kept by the church office": "Swi hlayisiwa hi hofisi ya kereke",
@@ -636,7 +636,7 @@ I18n.add('ts', {
     "Withdraw": "Tlherisa",
     "OK": "Swi lulamile",
     "Change": "Cinca",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "A wu si va eka ntlawa wa ntirho. Hlawula laha hansi laha u tsakelaka ku pfuna kona.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "U nga si tirhela xiyenge xin’wana. Hlawula ehansi laha u lavaka ku pfuna kona.",  // needs a fluent speaker
     "Where would you like to help?": "U tsakela ku pfuna kwihi?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Sungula u hlawula vukhongeri bya Sonto lebyi u yaka eka byona (kumbe vukhongeri byo hlawuleka), kutani u thinta xikhundla lexi u nga lavaka ku pfuna eka xona. Mufambisi wa nxaxamelo u ta tihlanganisa na wena u nga si nghenisiwa eka nxaxamelo.",
     "Which Sunday service?": "Vukhongeri byihi bya Sonto?",
@@ -673,10 +673,10 @@ I18n.add('ts', {
     "e.g. Bilingual": "xik. Tindzimi timbirhi",
     "Add your own": "Engetela swa wena",
     "Only Administrators can change the look and mood.": "I Valawuri ntsena lava nga cincaka ku languteka na moya.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Thinta xikhundla ku xi pfula kumbe ku xi tima eka vukhongeri lebyi. Vatirhi va xona va tshama eka ntlawa.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Klika xiyimo leswi nga xi pfuleka kumbe xi pfala eka xikhumbiwo leswi. Vakhomi va xona va ta tshama va ri kwalaho.",  // needs a fluent speaker
     "Switch all on": "Pfula hinkwaswo",
     "Switch all off": "Tima hinkwaswo",
-    "No departments yet. Add them under Teams.": "A ku si va na tindzawulo. Ti engetele ehansi ka Mintlawa.",
+    "No departments yet. Add them under Departments.": "A swi ri na swiyenge namuntlha. Swi engetele ehansi ka Swiyenge.",  // needs a fluent speaker
     "Remove this service": "Susa vukhongeri lebyi",
     "Type a word first": "Tsala rito ku sungula",
     "That one is already there": "Rero ri kona se",
@@ -705,7 +705,7 @@ I18n.add('ts', {
     "Reflective": "Hi ku anakanyisisa",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Hlawula ndhawu yo tirha. Mululamisi wa mintlawa u ta ti hlanganisa na wena u nga si nghenisiwa eka nxaxamelo.",
     "I’d like to help": "Ndzi tsakela ku pfuna",
-    "You’re already on every team. Thank you!": "U se u ri eka ntlawa wun’wana ni wun’wana. Inkomu!",
+    "You’re already serving in every department. Thank you!": "U se ri ku tirhela swiyenge hinkwaswo. Hi khensa!",  // needs a fluent speaker
     "A position that has been removed": "Ntirho lowu susiweke",
     "Every week": "Vhiki na vhiki",
     "Every 2 weeks": "Mavhiki ya 2 ni ya 2",
@@ -1100,7 +1100,7 @@ I18n.add('ts', {
     "Updating cards…": "Ku pfuxetiwa tikarata…",
     "Cards updated": "Tikarata ti pfuxetiwile",
     "Roster": "Nongonoko",
-    "Teams": "Mintlawa ya ntirho",
+    "Departments": "Swiyenge",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Leswaku i mani loyi a tirhaka eka vugandzeri byin’wana ni byin’wana. Mindyangu ni vanghana lava kombeleke ku tirha swin’we va hlayisiwa swin’we.",
     "Earlier services": "Vugandzeri bya khale",
     "Earlier": "Khale",
@@ -1125,7 +1125,7 @@ I18n.add('ts', {
     "Add someone": "Engetela munhu",
     "Why some slots are still empty": "Hikokwalaho ka yini swivandla swin’wana swa ha ri swi nga ri na nchumu",
     "{n} more needed": "Ka ha laveka va {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Engetela vanhu vo tala eka ntlawa, kumbe u vutisa munhu hi ku kongoma hi “+ Engetela munhu”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Engetela van’wana eka ndhawu leyi, kumbe vutisa munhu hi “+ Engetela munhu”.",  // needs a fluent speaker
     "Serves together with {names}.": "U tirha swin’we na {names}.",
     "Kept apart from {names}.": "U hambanisiwile na {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Lexi i xiringanyeto. Hlayisa swiringanyeto ku va vutisa.",
@@ -1142,10 +1142,10 @@ I18n.add('ts', {
     "Serves together with {names} (when possible)": "U tirha swin’we na {names} (loko swi koteka)",
     "Available": "Wa kumeka",
     "Not available": "A nga kumeki",
-    "No one is on this team yet. Add people under Teams.": "A ku si va na munhu eka ntlawa lowu. Engetela vanhu ehansi ka Mintlawa ya ntirho.",
-    "Manage teams": "Lawula mintlawa ya ntirho",
+    "No one is in this department yet. Add people under Departments.": "A ku ri na munhu eka xiyenge lexi namuntlha. Engetela vanhu ehansi ka Swiyenge.",  // needs a fluent speaker
+    "Manage departments": "Lawula swiyenge",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Leswaku i mani loyi a nga tirhaka eka xikhundla xin’wana ni xin’wana, ni leswaku va lava kangani.",
-    "New team": "Ntlawa lowuntshwa wa ntirho",
+    "New department": "Xiyenge xo sha",  // needs a fluent speaker
     "Set up the church’s departments.": "Simeka mafambiselo ya kereke.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Yi engetela {d} na {p} ku fana na le ka Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), xin’wana ni xin’wana xi funghiwile hi vugandzeri lebyi xi tirhaka eka byona.",
     "{n} department": "Ndzawulo ya {n}",
@@ -1191,18 +1191,18 @@ I18n.add('ts', {
     "Click again to remove": "Tlilika nakambe ku susa",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "U engeteriwile. {name} u tirha minkarhi hinkwayo na {names} – tirhisa “Tata swivandla” ku va veka na vona.",
     "Added – waiting for their reply": "U engeteriwile – ku rindzeriwe nhlamulo ya yena",
-    "Name of the new team (e.g. Prayer)": "Vito ra ntlawa lowuntshwa (xik. Xikhongelo)",
+    "Name of the new department (e.g. Music)": "Vito ra xiyenge xo sha (xik. Mimpfhuka)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Vito ra xikhundla (xik. Khamera)",
     "How many people are needed per service?": "Ku laveka vanhu vangani eka vugandzeri byin’wana ni byin’wana?",
     "Add to {position}": "Engetela eka {position}",
     "Person": "Munhu",
     "(child/teen)": "(n’wana/muntshwa)",
     "How often would they like to serve?": "Va lava ku tirha kangani?",
-    "Add team member": "Engetela xirho xa ntlawa",
-    "{name} is off that team now": "{name} a nga ha ri eka ntlawa wolowo sweswi",
-    "{name} is on the team – they can now be rostered": "{name} u le ka ntlawa – sweswi a nga vekiwa eka nongonoko",
+    "Add someone to this position": "Engetela munhu eka ndhawu leyi",  // needs a fluent speaker
+    "{name} is off that position now": "{name} a a ri eka xiyimo lexi ku sukela sweswi",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} u engeteliwe – sweswi a a nga ringanisiwa eka swihlovo",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Nhlamulo yo koma ya vona (va ta yi vona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "xik. Ntlawa wu tele sweswi – hi ta ku vutisa hi lembe lerintshwa",
+    "e.g. This position is full for now – we’ll ask you in the new year": "xik. Xiyimo lexi xi tele hikuva – hi ta ku vutisa hi lembe leri ntshwa",  // needs a fluent speaker
     "Send": "Rhumela",
     "Reply sent": "Nhlamulo yi rhumeriwile",
     "Small groups that care for one another": "Mintlawa leyitsongo leyi khathalelanaka",
@@ -1259,9 +1259,9 @@ I18n.add('ts', {
     "Record a death": "Tsala rifu",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Leri a ku ri rhekhodo leri tsariweke kambirhi. Ri hlanganisiwile na {link} naswona ri hlayisiwa ntsena eka marhekhodo ya kereke.",
     "{name} died on {date}.": "{name} u hlongorile hi {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "A va ha ri eka minongonoko kumbe mintlawa, eka buku ya mavito kumbe ku kota ku nghena, naswona a va nge kumi marungula.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "A va sa ri eka swihlovo kumbe swiyenge, eka buku, a va nge koteki ku nghena naswona a va nge amukeli tinhlayo.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Va susiwile eka buku ya mavito naswona a va nge kumi marungula.",
-    "Finish: take off rosters, teams, leave and sign-in": "Hetisa: susa eka minongonoko, mintlawa, tinhlonhlo ni ku nghena",
+    "Finish: take off rosters, departments, leave and sign-in": "Hetisa: susa eka swihlovo, swiyenge, tiko ra ntirho ni ku nghena",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Hofisi ya kereke yi ta hetisa ku va susa eka minongonoko ni ku nghena.",
     "Recorded by mistake?": "Swi tsariwile hi xihoxo?",
     "Church Partner": "Mutirhisani wa Kereke",
@@ -1296,7 +1296,7 @@ I18n.add('ts', {
     "Only pastors can see this": "I vafundhisi ntsena lava nga swi vonaka leswi",
     "Edit volunteering": "Lulamisa ku tinyiketela",
     "There are no departments yet. Set them up under {link} first.": "A ku si va na tindzawulo. Ti simeke ku sungula ehansi ka {link}.",
-    "Rosters → Teams": "Nongonoko → Mintlawa ya ntirho",
+    "Rosters → Departments": "Swihlovo → Swiyenge",  // needs a fluent speaker
     "Departments and positions": "Tindzawulo ni swikhundla",
     "How often (for new positions)": "Kangani (eka swikhundla leswintshwa)",
     "Volunteering: {name}": "Ku tinyiketela: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('ts', {
     "Children must be in a household, so the church knows who they live with.": "Vana va fanele ku va endyangwini, leswaku kereke yi tiva leswaku va tshama na mani.",
     "Added – now record their consent": "U engeteriwile – sweswi tsala mpfumelelo wa vona",
     "Record the death of {name}": "Tsala rifu ra {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Va sala eka marhekhodo ya kereke, kambe va susiwa eka minongonoko, mintlawa, buku ya mavito ni marungula, naswona a va ha koti ku nghena.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Va tshama eka swirekhodo swa kereke, kambe va susiwa eka swihlovo, swiyenge, buku ni tinhlayo, naswona a va nge koteki ku nghena.",  // needs a fluent speaker
     "Pastoral note": "Xilaveko xa vufundhisi",
     "e.g. Family would like a visit next week": "xik. Ndyangu wu lava ku endzeriwa vhiki leri taka",
     "Only pastors see it.": "I vafundhisi ntsena lava xi vonaka.",
     "Record": "Tsala",
     "Recorded.": "Swi tsariwile.",
     "Taken off rosters and sign-in.": "Va susiwile eka minongonoko ni ku nghena.",
-    "Taken off rosters, teams, leave and sign-in": "Va susiwile eka minongonoko, mintlawa, tinhlonhlo ni ku nghena",
+    "Taken off rosters, departments, leave and sign-in": "Swi susiwile eka swihlovo, swiyenge, tiko ra ntirho ni ku nghena",  // needs a fluent speaker
     "Click again: undo the death record": "Tlilika nakambe: tlherisela rhekhodo ra rifu",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Swi tlheriseriwile. Va nyike nakambe ku fikelela app, mintlawa ni xivandla xa vona eka nongonoko loko swi laveka.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Ku hundzuluxiwile. Va nyike ku nghena eka app, swiyenge ni ndhawu ya vona eka swihlovo nakambe loko ku lava.",  // needs a fluent speaker
     "Added": "Swi engeteriwile",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Hlawula munhu, kumbe u tsala vito ra munhu loyi a nga riki eka Church & Trellis.",
     "That person is already listed for this child.": "Munhu yoloye se u tsariwile eka n’wana loyi.",
@@ -1533,7 +1533,7 @@ I18n.add('ts', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} u funghiwile leswaku u sukile. Va sule endzhaku ehansi ka Xihundla → Ku hlayisa.",
     "{n} needed": "Ku laveka va {n}",
     "not active": "a nga tirhi",
-    "not on this team": "a nga kona eka ntlawa lowu",
+    "not in this position": "a ku ri eka xiyimo lexi",  // needs a fluent speaker
     "serves at other services": "u tirha eka vugandzeri byin’wana",
     "already serving at this service": "se u tirha eka vugandzeri lebyi",
     "said no to this service": "u te e-e eka vugandzeri lebyi",
@@ -1558,9 +1558,9 @@ I18n.add('ts', {
     "Visiting Minister": "Mutirheli wa muendzi",
     "1 person": "Munhu wa 1",
     "5 or more": "5 kumbe ku tlula",
-    "On a serving team": "U le ka ntlawa wa vutirheli",
+    "In a serving department": "Eka xiyenge xa vutirhela",  // needs a fluent speaker
     "Served in the last 8 weeks": "U tirhile eka mavhiki ya 8 lama hundzeke",
-    "Not on a team": "A nga kona eka ntlawa",
+    "Not in a department": "A a ri eka xiyenge",  // needs a fluent speaker
     "Everyone": "Un’wana ni un’wana",
     "Church Partners": "Vatirhisani va Kereke",
     "Attenders": "Lava taka ekerekeni",
@@ -1601,7 +1601,7 @@ I18n.add('ts', {
     "Back online – you can make changes again.": "U hlanganisiwile nakambe – u nga cinca swilo nakambe.",
     "Set up Church & Trellis": "Lulamisa Church & Trellis",
     "Welcome": "U amukelekile",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "U Mufambisi wo sungula. Leswi swi endla swiyimiso swa kereke, milawu ya ku wisa na mintlawa yin'wana yo sungula ya ntirho (u nga swi cinca hinkwaswo endzhaku).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "U mutirhisi wa xiyimo wo sungula. Leswi tumbuluxa swiseto swa kereke, milawu ya tiko ra ntirho ni swiyenge swa vutirheli swo sungula (u nga cinca hinkwaswo endzhaku).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Hi kombela u nghenisa vito ra wena ku heta ku lulamisa mfikelelo wa wena.",
     "Church name": "Vito ra kereke",
     "Your first name": "Vito ra wena ro sungula",
@@ -1972,7 +1972,7 @@ I18n.add('ts', {
     "A special service": "Vugandzeri lebyi hlawulekeke",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Xik. Ravumune ro Kwetsima, Ravuntlhanu Lerinene kumbe Siku ra Khisimusi. Hlawula xin'wana xa swiringanyeto (siku ri tatiwa) kumbe u tsala xa wena.",
     "e.g. Good Friday": "xik. Ravuntlhanu Lerinene",
-    "Teams like": "Mintlawa ku fana na",
+    "Departments like": "Swiyenge ku fana ni",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Swikhundlha leswi tirhaka eka vugandzeri byin'wana ntsena swi landza lebyi.",
     "Add special service": "Engetela vugandzeri lebyi hlawulekeke",
     "Ideas by kind of church": "Miehleketo hi ku ya hi muxaka wa kereke",
@@ -2299,7 +2299,7 @@ I18n.add('ts', {
     "Date of birth": "Siku ro velekiwa",
     "Age": "Malembe",
     "Serving position": "Xikhundlha xa vugandzeri",
-    "Serving team": "Ntlawa wa vugandzeri",
+    "Serving department": "Xiyenge xa vutirhela",  // needs a fluent speaker
     "Last served": "U tirhile ro hetelela",
     "Next serving": "Vugandzeri lebyi landzelaka",
     "Parents and guardians": "Vatswari ni vakhathaleri",

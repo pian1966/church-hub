@@ -72,9 +72,9 @@ Vocabulary: department = departement / umnyango / isebe / lefapha; church office
 | You asked the whole team to take your place – waiting for someone to say yes. | You asked everyone in this position to take your place – waiting for someone to say yes. |
 | Drafts and team leaders | Drafts and department leaders |
 | Leaders can still change their own team’s roster once a month is published. You choose when people are told, with Send updates. | Leaders can still change their own department’s roster once a month is published. You choose when people are told, with Send updates. |
-| Only the roster team can change this. | Only the church office can change this. |
-| Only the roster team can publish a roster. | Only the church office can publish a roster. |
-| Only this team’s leaders or the roster team can do this. | Only this department’s leaders or the church office can do this. |
+| Only the roster team can change this. | (kept: a `js/store.js` message, so its English is its key) |
+| Only the roster team can publish a roster. | (kept: a `js/store.js` message) |
+| Only this team’s leaders or the roster team can do this. | (kept: a `js/store.js` message) |
 | Teams that aren’t ready yet | Departments that aren’t ready yet |
 | People on two teams at the same time | People in two departments at the same time |
 | Who rosters this team? | Who rosters this department? |
@@ -97,7 +97,7 @@ Vocabulary: department = departement / umnyango / isebe / lefapha; church office
 | Yes, team leaders | Yes, department leaders |
 | Your team is marked ready | Your department is marked ready |
 | Thanks – we’ve asked the whole team | Thanks – we’ve asked everyone in this position |
-| Take off the team | Take off the position |
+| Take off the team | (kept: pastoral care uses it; “Take off the position” is a new key for D5 to translate) |
 | {name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → Teams if they say yes. | {name} would like {who} to join {role}. Please speak to them first, and add them under Rosters → Departments if they say yes. |
 | Teams: {names}. Everyone who serves on these teams is asked for their dates away. | Departments: {names}. Everyone who serves in these departments is asked for their dates away. |
 | Ask your team for dates they are away | Ask your department for dates they are away |
@@ -124,3 +124,8 @@ See the status document `claude/departments-wording-a-status.md`.
 
 ## For D3 (other 21 languages)
 Update every existing key above in `js/lang/<code>.js`: look up the old English row, give the new English row the new translation, and drop the old key if nothing else uses it. New key: the What’s new line “Teams are now called Departments…”. Do not copy English in.
+
+
+## D3 result (departments-wording-b)
+Applied to the 21 language files (not `st.js`): 549 lines in 21 files. Every changed line ends with `// needs a fluent speaker`. Languages with the full set: am, de, en-US, es, fr, it, nl, nr, nso, pl, pt, sn, ss, sw, tn, ts, ve, yo (29 lines each). ja, zh-Hans and zh-Hant hold 9 each. en-US takes the English new text.
+Left alone on purpose: the three `js/store.js` messages (their English is the key) and “Take off the team” (pastoral care).

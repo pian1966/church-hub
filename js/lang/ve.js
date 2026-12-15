@@ -440,8 +440,8 @@ I18n.add('ve', {
     "Accepted": "Zwo ṱanganedzwa",
     "Said no": "O ri hai",
     "You’re not on the roster in the coming weeks.": "A ni kha mutevhe kha vhege dzi ḓaho.",
-    "My teams": "Zwigwada zwanga",
-    "Not on a team yet – speak to the roster coordinator.": "A ni athu vha kha tshigwada – ambani na mudzudzanyi wa mitevhe.",
+    "My departments": "Dziimo dzanga",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "A si kha tshiimo ngomu – ambani na mulanguli wa nḓevhe.",  // needs a fluent speaker
     "Serve with family or friends": "Shumani na muṱa kana khonani",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Ri vhudzeni uri ni ṱoḓa u shuma na nnyi, nahone mutevhe u ḓo ni vhulunga no ṱangana.",
     "My away dates": "Maḓuvha anga a u sa vha hone",
@@ -615,7 +615,7 @@ I18n.add('ve', {
     "Shares contact details": "U kovhekana zwidodombedzwa zwa vhukwamani",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Dzina ḽanga, founu, imeiḽi na diresi ya hayani zwi nga vhonwa nga vhashumi na vharangaphanḓa vha kereke, na nga miraḓo u ya nga zwine kereke ya tendela.",
     "Music in services is called": "Muzika kha tshumelo u vhidzwa",
-    "Music in services (also teams and positions named after it)": "Muzika kha tshumelo (na zwigwada na vhuimo zwo ṱhogwaho nga wone)",
+    "Music in services (also departments and positions named after it)": "Mugidi kha tshumelo (nga u fhambana na dziimo na mashumo a re nga dzina lelo)",  // needs a fluent speaker
     "The team that leads music in services": "Tshigwada tshi rangaho muzika phanḓa kha tshumelo",
     "Who leads the music in a service": "Ane a ranga muzika phanḓa kha tshumelo",
     "Kept by the church office": "Zwi vhulungwa nga ofisi ya kereke",
@@ -636,7 +636,7 @@ I18n.add('ve', {
     "Withdraw": "Humisela murahu",
     "OK": "Zwo luga",
     "Change": "Shandukisa",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "A ni athu vha kha tshigwada tsha mushumo. Nangani afho fhasi hune na ṱoḓa u thusa hone.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "A ni si shumele tshiimo tshingwe. Ṱoḓani fhasi hune ni ṱoḓa u thusa hone.",  // needs a fluent speaker
     "Where would you like to help?": "Ni ṱoḓa u thusa ngafhi?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Thomani nga u nanga uri ni ya kha tshumelo ifhio ya Swondaha (kana tshumelo yo khetheaho), ndi hone ni kwama vhuimo he na funa u thusa khaho. Mudzudzanyi wa mutevhe u ḓo kwamana na inwi ni sa athu u dzheniswa kha mutevhe.",
     "Which Sunday service?": "Tshumelo ifhio ya Swondaha?",
@@ -673,10 +673,10 @@ I18n.add('ve', {
     "e.g. Bilingual": "tsumbo. Nyambo mbili",
     "Add your own": "Engedzani zwaṋu",
     "Only Administrators can change the look and mood.": "Ndi Vhalanguli fhedzi vhane vha nga shandukisa mbonalo na muya.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Kwamani vhuimo u vhu bvula kana u vhu dzima kha tshumelo iyi. Vhaḓiṋekedzi vhaho vha dzula kha tshigwada.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Ṱoṱisani tshikhala u tshi vhulaya kana u tshi vhala kha tshumelo iyi. Vhalingani vha tshi dzula sa zwe zwa vha zwo.",  // needs a fluent speaker
     "Switch all on": "Bvulani zwoṱhe",
     "Switch all off": "Dzimani zwoṱhe",
-    "No departments yet. Add them under Teams.": "A hu athu u vha na mihasho. I engedzeni nga fhasi ha Zwigwada.",
+    "No departments yet. Add them under Departments.": "A hu si na dziimo ndi ngomu. Dzi engedzani fhasi ha Dziimo.",  // needs a fluent speaker
     "Remove this service": "Bvisani tshumelo iyi",
     "Type a word first": "Ṅwalani ipfi u thoma",
     "That one is already there": "Ilo ḽo no vha hone",
@@ -705,7 +705,7 @@ I18n.add('ve', {
     "Reflective": "Zwa u humbulisisa",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Nangani fhethu ha u shuma. Mudzudzanyi wa mitevhe u ḓo ḓikwamanya na inwi ni sa athu dzheniswa kha mutevhe.",
     "I’d like to help": "Ndi ṱoḓa u thusa",
-    "You’re already on every team. Thank you!": "No no vha kha tshigwada tshiṅwe na tshiṅwe. Ndo livhuwa!",
+    "You’re already serving in every department. Thank you!": "Ni fhedza u shumela dziimo dzothe. Ri a livhuwa!",  // needs a fluent speaker
     "A position that has been removed": "Mushumo wo bviswaho",
     "Every week": "Vhege nga vhege",
     "Every 2 weeks": "Vhege dza 2 dziṅwe na dziṅwe",
@@ -1100,7 +1100,7 @@ I18n.add('ve', {
     "Updating cards…": "Hu khwiṋiswa dzikarata…",
     "Cards updated": "Dzikarata dzo khwiṋiswa",
     "Roster": "Mutevhe",
-    "Teams": "Zwigwada zwa mushumo",
+    "Departments": "Dziimo",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Uri ndi nnyi ane a shuma kha tshumelo iṅwe na iṅwe. Miṱa na khonani dzo humbelaho u shuma ro ṱangana dzi vhulungwa dzo ṱangana.",
     "Earlier services": "Tshumelo dza kale",
     "Earlier": "Kale",
@@ -1125,7 +1125,7 @@ I18n.add('ve', {
     "Add someone": "Engedzani muthu",
     "Why some slots are still empty": "Ndi ngani zwiṅwe zwikhala zwi tshi kha ḓi vha zwi si na tshithu",
     "{n} more needed": "Hu kha ḓi ṱoḓea {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Engedzani vhathu vhanzhi tshigwadani, kana ni vhudzise muthu nga ho livhaho nga “+ Engedzani muthu”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Engedzani vhathu vhanzhi kha tshikhala tshi, kana vhudzisani muthu nga “+ Engedza muthu”.",  // needs a fluent speaker
     "Serves together with {names}.": "U shuma o ṱangana na {names}.",
     "Kept apart from {names}.": "O fhambanywa na {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Iyi ndi ṋea-ṋea. Vhulungani ṋea-ṋea u vha vhudzisa.",
@@ -1142,10 +1142,10 @@ I18n.add('ve', {
     "Serves together with {names} (when possible)": "U shuma o ṱangana na {names} (arali zwi tshi konadzea)",
     "Available": "U a wanala",
     "Not available": "A wanali",
-    "No one is on this team yet. Add people under Teams.": "A hu athu u vha na muthu kha tshigwada itshi. Engedzani vhathu fhasi ha Zwigwada zwa mushumo.",
-    "Manage teams": "Langani zwigwada zwa mushumo",
+    "No one is in this department yet. Add people under Departments.": "A hu na muthu kha tshiimo tshi ngomu. Engedzani vhathu fhasi ha Dziimo.",  // needs a fluent speaker
+    "Manage departments": "Langani dziimo",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Uri ndi nnyi ane a nga shuma kha vhuimo vhuṅwe na vhuṅwe, na uri vha ṱoḓa kangana.",
-    "New team": "Tshigwada tshiswa tsha mushumo",
+    "New department": "Tshiimo tshi tshifhio",  // needs a fluent speaker
     "Set up the church’s departments.": "Thomani mihasho ya kereke.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Zwi engedza {d} na {p} sa kha Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), muṅwe na muṅwe o swaiwa nga tshumelo dzine a shuma khadzo.",
     "{n} department": "Muhasho wa {n}",
@@ -1191,18 +1191,18 @@ I18n.add('ve', {
     "Click again to remove": "Kiḽikani hafhu u bvisa",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "O engedzwa. {name} u shuma tshifhinga tshoṱhe na {names} – shumisani “Ḓadzani zwikhala” u vha vhea na vhone.",
     "Added – waiting for their reply": "O engedzwa – hu khou lindelwa phindulo yawe",
-    "Name of the new team (e.g. Prayer)": "Dzina ḽa tshigwada tshiswa (tsumbo Thabelo)",
+    "Name of the new department (e.g. Music)": "Dzina la tshiimo tshi tshifhio (sia. Mugidi)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Dzina ḽa vhuimo (tsumbo Khamera)",
     "How many people are needed per service?": "Hu ṱoḓea vhathu vha ngana kha tshumelo iṅwe na iṅwe?",
     "Add to {position}": "Engedzani kha {position}",
     "Person": "Muthu",
     "(child/teen)": "(ṅwana/muswa)",
     "How often would they like to serve?": "Vha ṱoḓa u shuma kangana?",
-    "Add team member": "Engedzani murado wa tshigwada",
-    "{name} is off that team now": "{name} a tsha vha kha tshigwada itsho zwino",
-    "{name} is on the team – they can now be rostered": "{name} u kha tshigwada – zwino a nga vhewa kha mutevhe",
+    "Add someone to this position": "Engedza muthu kha tshikhala tshi",  // needs a fluent speaker
+    "{name} is off that position now": "{name} a si tshi kha tshikhala itshi zwino",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} o ḓo dzhena – zwino a nga kwamiwa nḓevhe",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Phindulo pfufhi yavho (vha ḓo i vhona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "tsumbo Tshigwada tsho ḓala zwino – ri ḓo ni vhudzisa ṅwaha muswa",
+    "e.g. This position is full for now – we’ll ask you in the new year": "sia. Tshikhala itshi tshi tshi ṱalaho ṱhoho – ri ḓo ni vhudzisa ngwaha wa ntha",  // needs a fluent speaker
     "Send": "Rumelani",
     "Reply sent": "Phindulo yo rumelwa",
     "Small groups that care for one another": "Zwigwada zwiṱuku zwine zwa ṱhogomelana",
@@ -1259,9 +1259,9 @@ I18n.add('ve', {
     "Record a death": "Ṅwalani lufu",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Iyi yo vha i rekhodo yo ṅwalwaho luvhili. Yo ṱanganywa na {link} nahone i vhulungwa fhedzi kha rekhodo dza kereke.",
     "{name} died on {date}.": "{name} o lovha nga {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "A vha tsha vha kha mitevhe kana zwigwadani, kha bugu ya madzina kana vha kona u dzhena, nahone vha nga si wane milaedza.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "A vha sa ṱuṱuwedzwi kha nḓevhe kana kha dziimo, kha dzitsha, na a vha sa koni u ṋgena, na a vha sa ḓo wana mafhungo.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Vho bviswa kha bugu ya madzina nahone vha nga si wane milaedza.",
-    "Finish: take off rosters, teams, leave and sign-in": "Fhedzani: bvisani kha mitevhe, zwigwada, mafhumulo na u dzhena",
+    "Finish: take off rosters, departments, leave and sign-in": "Fhedzisani: bvisani kha mishumo ya nḓevhe, zwiimo, u tuwa na u ṋgena",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Ofisi ya kereke i ḓo fhedza u vha bvisa kha mitevhe na u dzhena.",
     "Recorded by mistake?": "Zwo ṅwalwa nga vhukhakhi?",
     "Church Partner": "Mushumisani wa Kereke",
@@ -1296,7 +1296,7 @@ I18n.add('ve', {
     "Only pastors can see this": "Ndi vhafunzi fhedzi vhane vha nga vhona izwi",
     "Edit volunteering": "Lugisani u ḓiṋekedza",
     "There are no departments yet. Set them up under {link} first.": "A hu athu u vha na mihasho. I thomeni u thoma fhasi ha {link}.",
-    "Rosters → Teams": "Mitevhe → Zwigwada zwa mushumo",
+    "Rosters → Departments": "Nḓevhe → Dziimo",  // needs a fluent speaker
     "Departments and positions": "Mihasho na vhuimo",
     "How often (for new positions)": "Kangana (kha vhuimo vhuswa)",
     "Volunteering: {name}": "U ḓiṋekedza: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('ve', {
     "Children must be in a household, so the church knows who they live with.": "Vhana vha fanela u vha muṱani, uri kereke i ḓivhe uri vha dzula na nnyi.",
     "Added – now record their consent": "O engedzwa – zwino ṅwalani thendelo yavho",
     "Record the death of {name}": "Ṅwalani lufu lwa {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Vha sala kha rekhodo dza kereke, fhedzi vha bviswa kha mitevhe, zwigwada, bugu ya madzina na milaedza, nahone a vha tsha kona u dzhena.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Vha tshi dzula kha rekhodo dza tshoṱhe, fhedzi vha bviswa kha nḓevhe, dziimo, dzitsha na mafhungo, na a vha sa koni u ṋgena.",  // needs a fluent speaker
     "Pastoral note": "Noutu ya vhufunzi",
     "e.g. Family would like a visit next week": "tsumbo Muṱa u ṱoḓa u dalelwa vhege i ḓaho",
     "Only pastors see it.": "Ndi vhafunzi fhedzi vhane vha i vhona.",
     "Record": "Ṅwalani",
     "Recorded.": "Zwo ṅwalwa.",
     "Taken off rosters and sign-in.": "Vho bviswa kha mitevhe na u dzhena.",
-    "Taken off rosters, teams, leave and sign-in": "Vho bviswa kha mitevhe, zwigwada, mafhumulo na u dzhena",
+    "Taken off rosters, departments, leave and sign-in": "Zwo bviswa kha nḓevhe, dziimo, u tuwa na u ṋgena",  // needs a fluent speaker
     "Click again: undo the death record": "Kiḽikani hafhu: vhuedzedzani rekhodo ya lufu",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Zwo vhuedzedzwa. Vha ṋeeni hafhu u swikelela app, zwigwada na tshikhala tshavho kha mutevhe arali zwi tshi ṱoḓea.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Zwo khwinyiwa. Nea vha ṱhoḓea ya app, dziimo na tshikhala tshavho kha nḓevhe arali zwi tea.",  // needs a fluent speaker
     "Added": "Zwo engedzwa",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Nangani muthu, kana ni ṅwale dzina ḽa muthu ane a si vhe kha Church & Trellis.",
     "That person is already listed for this child.": "Uyo muthu o no ṅwalwa kha uyu ṅwana.",
@@ -1533,7 +1533,7 @@ I18n.add('ve', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} o swaiwa uri o ṱuwa. Vha bviseni nga murahu fhasi ha Tshiphiri → U vhulunga.",
     "{n} needed": "Hu ṱoḓea {n}",
     "not active": "ha khou shuma",
-    "not on this team": "ha ngo vha kha itshi tshigwada",
+    "not in this position": "a si kha tshikhala itshi",  // needs a fluent speaker
     "serves at other services": "u shuma kha dziṅwe tshumelo",
     "already serving at this service": "u khou shuma kha iyi tshumelo",
     "said no to this service": "o ri hai kha iyi tshumelo",
@@ -1558,9 +1558,9 @@ I18n.add('ve', {
     "Visiting Minister": "Mushumeli wa mueni",
     "1 person": "Muthu wa 1",
     "5 or more": "5 kana u fhira",
-    "On a serving team": "U kha tshigwada tsha tshumelo",
+    "In a serving department": "Kha tshiimo tsha tshumelo",  // needs a fluent speaker
     "Served in the last 8 weeks": "O shuma kha vhege dza 8 dzo fhiraho",
-    "Not on a team": "Ha ngo vha kha tshigwada",
+    "Not in a department": "A si kha tshiimo",  // needs a fluent speaker
     "Everyone": "Muṅwe na muṅwe",
     "Church Partners": "Vhashumisani vha Kereke",
     "Attenders": "Vha ḓaho kerekeni",
@@ -1601,7 +1601,7 @@ I18n.add('ve', {
     "Back online – you can make changes again.": "No ṱumana hafhu – ni nga shandukisa zwithu hafhu.",
     "Set up Church & Trellis": "Dzudzanyani Church & Trellis",
     "Welcome": "Ni a ṱanganedzwa",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Ni Mulanguli wa u thoma. Izwi zwi sika zwiimiswa zwa kereke, milayo ya mpumulo na zwigwada zwiṅwe zwa u thoma zwa tshumelo (ni nga zwi shandukisa zwoṱhe nga murahu).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Ni muvhuso wa u thoma. Izwi zwi vhumba zwiseiwa zwa tshoṱhe, milayo ya u tuwa na dziimo dza tshumelo dza u thoma (ni nga shandukisa zwothe nga murahu).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Ri humbela ni dzhenise dzina ḽaṋu u fhedza u dzudzanya ndila yaṋu ya u dzhena.",
     "Church name": "Dzina ḽa kereke",
     "Your first name": "Dzina ḽaṋu ḽa u thoma",
@@ -1972,7 +1972,7 @@ I18n.add('ve', {
     "A special service": "Tshumelo yo khethekaho",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Tsumbo: Ḽavhuṋa ḽo Khetheaho, Ḽavhuṱanu ḽavhuḓi kana Ḓuvha ḽa Khisimusi. Khethani tshiṅwe tsha zwiṱoḓea (ḓuvha ḽi a ḓadzwa) kana ni ṅwale tshaṋu.",
     "e.g. Good Friday": "tsumbo: Ḽavhuṱanu ḽavhuḓi",
-    "Teams like": "Zwigwada u fana na",
+    "Departments like": "Dziimo sa",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Zwiimo zwi shumaho kha tshumelo dziṅwe fhedzi zwi tevhela iyi.",
     "Add special service": "Engedzani tshumelo yo khethekaho",
     "Ideas by kind of church": "Mihumbulo u ya nga lushaka lwa kereke",
@@ -2299,7 +2299,7 @@ I18n.add('ve', {
     "Date of birth": "Ḓuvha ḽa mabebo",
     "Age": "Miṅwaha",
     "Serving position": "Tshiimo tsha tshumelo",
-    "Serving team": "Tshigwada tsha tshumelo",
+    "Serving department": "Tshiimo tsha tshumelo",  // needs a fluent speaker
     "Last served": "O shuma ya u fhedza",
     "Next serving": "Tshumelo i tevhelaho",
     "Parents and guardians": "Vhabebi na vhalondoli",

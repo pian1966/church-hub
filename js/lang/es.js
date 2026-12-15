@@ -440,8 +440,8 @@ I18n.add('es', {
     "Accepted": "Aceptado",
     "Said no": "Dijo que no",
     "You’re not on the roster in the coming weeks.": "No estás en el calendario en las próximas semanas.",
-    "My teams": "Mis equipos",
-    "Not on a team yet – speak to the roster coordinator.": "Todavía no estás en un equipo – habla con el coordinador de turnos.",
+    "My departments": "Mis departamentos",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Aún sin departamento: hable con el coordinador de turnos.",  // needs a fluent speaker
     "Serve with family or friends": "Servir con familia o amigos",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Dinos con quién te gustaría servir y el calendario los mantendrá juntos.",
     "My away dates": "Mis fechas de ausencia",
@@ -615,7 +615,7 @@ I18n.add('es', {
     "Shares contact details": "Comparte datos de contacto",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Mi nombre, teléfono, correo y dirección pueden verlos el personal y los líderes de la iglesia, y los miembros en la medida en que la iglesia lo permita.",
     "Music in services is called": "La música en los cultos se llama",
-    "Music in services (also teams and positions named after it)": "Música en los cultos (también equipos y puestos con ese nombre)",
+    "Music in services (also departments and positions named after it)": "Música en los servicios (también departamentos y puestos con ese nombre)",  // needs a fluent speaker
     "The team that leads music in services": "El equipo que dirige la música en los cultos",
     "Who leads the music in a service": "Quien dirige la música en un culto",
     "Kept by the church office": "Lo lleva la oficina de la iglesia",
@@ -636,7 +636,7 @@ I18n.add('es', {
     "Withdraw": "Retirar",
     "OK": "Aceptar",
     "Change": "Cambiar",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "Todavía no estás en un equipo de servicio. Elige abajo dónde te gustaría ayudar.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "Aún no sirve en ningún departamento. Elija abajo dónde le gustaría ayudar.",  // needs a fluent speaker
     "Where would you like to help?": "¿Dónde te gustaría ayudar?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Primero elija a qué culto del domingo asiste (o un culto especial) y luego toque un puesto en el que le gustaría ayudar. El coordinador de turnos se pondrá en contacto antes de asignarle.",
     "Which Sunday service?": "¿Qué culto del domingo?",
@@ -673,10 +673,10 @@ I18n.add('es', {
     "e.g. Bilingual": "p. ej. Bilingüe",
     "Add your own": "Añadir la suya",
     "Only Administrators can change the look and mood.": "Solo los administradores pueden cambiar el aspecto y el ambiente.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Toque un puesto para activarlo o desactivarlo en este culto. Sus voluntarios siguen en el equipo.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Toque un puesto para activarlo o desactivarlo en este servicio. Sus voluntarios se quedan como están.",  // needs a fluent speaker
     "Switch all on": "Activar todos",
     "Switch all off": "Desactivar todos",
-    "No departments yet. Add them under Teams.": "Aún no hay departamentos. Añádalos en Equipos.",
+    "No departments yet. Add them under Departments.": "Aún no hay departamentos. Añádalos en Departamentos.",  // needs a fluent speaker
     "Remove this service": "Quitar este culto",
     "Type a word first": "Escriba primero una palabra",
     "That one is already there": "Esa ya está",
@@ -705,7 +705,7 @@ I18n.add('es', {
     "Reflective": "Reflexivo",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Elige un lugar para servir. El coordinador de turnos se pondrá en contacto antes de ponerte en el calendario.",
     "I’d like to help": "Me gustaría ayudar",
-    "You’re already on every team. Thank you!": "Ya estás en todos los equipos. ¡Gracias!",
+    "You’re already serving in every department. Thank you!": "¡Ya sirve en todos los departamentos! Gracias.",  // needs a fluent speaker
     "A position that has been removed": "Un puesto que se ha eliminado",
     "Every week": "Cada semana",
     "Every 2 weeks": "Cada 2 semanas",
@@ -1100,7 +1100,7 @@ I18n.add('es', {
     "Updating cards…": "Actualizando fichas…",
     "Cards updated": "Fichas actualizadas",
     "Roster": "Turnos",
-    "Teams": "Equipos",
+    "Departments": "Departamentos",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Quién sirve en cada culto. Las familias y amigos que pidieron servir juntos se mantienen juntos.",
     "Earlier services": "Cultos anteriores",
     "Earlier": "Antes",
@@ -1125,7 +1125,7 @@ I18n.add('es', {
     "Add someone": "Añadir a alguien",
     "Why some slots are still empty": "Por qué algunos huecos siguen vacíos",
     "{n} more needed": "Faltan {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Añada más personas al equipo, o pregunte directamente a alguien con «+ Añadir a alguien».",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Añada más personas a este puesto, o pida a alguien directamente con «+ Añadir a alguien».",  // needs a fluent speaker
     "Serves together with {names}.": "Sirve junto con {names}.",
     "Kept apart from {names}.": "Separado de {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Esto es una sugerencia. Guarde las sugerencias para preguntarles.",
@@ -1142,10 +1142,10 @@ I18n.add('es', {
     "Serves together with {names} (when possible)": "Sirve junto con {names} (cuando sea posible)",
     "Available": "Disponible",
     "Not available": "No disponible",
-    "No one is on this team yet. Add people under Teams.": "Todavía no hay nadie en este equipo. Añada personas en Equipos.",
-    "Manage teams": "Gestionar equipos",
+    "No one is in this department yet. Add people under Departments.": "Aún no hay nadie en este departamento. Añada personas en Departamentos.",  // needs a fluent speaker
+    "Manage departments": "Gestionar departamentos",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Quién puede servir en cada puesto y con qué frecuencia.",
-    "New team": "Nuevo equipo",
+    "New department": "Nuevo departamento",  // needs a fluent speaker
     "Set up the church’s departments.": "Crear los departamentos de la iglesia.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Añade {d} y {p} como en Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), cada uno marcado con los cultos en que se usa.",
     "{n} department": "{n} departamento",
@@ -1191,18 +1191,18 @@ I18n.add('es', {
     "Click again to remove": "Haga clic otra vez para quitar",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Añadido. {name} siempre sirve con {names}: use «Rellenar los huecos» para colocarlos también.",
     "Added – waiting for their reply": "Añadido: esperando su respuesta",
-    "Name of the new team (e.g. Prayer)": "Nombre del nuevo equipo (p. ej. Oración)",
+    "Name of the new department (e.g. Music)": "Nombre del nuevo departamento (p. ej., Música)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Nombre del puesto (p. ej. Cámara)",
     "How many people are needed per service?": "¿Cuántas personas hacen falta por culto?",
     "Add to {position}": "Añadir a {position}",
     "Person": "Persona",
     "(child/teen)": "(niño/adolescente)",
     "How often would they like to serve?": "¿Con qué frecuencia le gustaría servir?",
-    "Add team member": "Añadir miembro del equipo",
-    "{name} is off that team now": "{name} ya no está en ese equipo",
-    "{name} is on the team – they can now be rostered": "{name} está en el equipo: ya puede estar en el turno",
+    "Add someone to this position": "Añadir a alguien a este puesto",  // needs a fluent speaker
+    "{name} is off that position now": "{name} ya no está en ese puesto",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} se ha unido: ya puede incluirse en los turnos",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Una respuesta breve para la persona (la verá)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "p. ej. El equipo está completo por ahora; te preguntaremos el año que viene",
+    "e.g. This position is full for now – we’ll ask you in the new year": "p. ej., Este puesto está completo por ahora; le preguntaremos el año que viene",  // needs a fluent speaker
     "Send": "Enviar",
     "Reply sent": "Respuesta enviada",
     "Small groups that care for one another": "Grupos pequeños que se cuidan unos a otros",
@@ -1259,9 +1259,9 @@ I18n.add('es', {
     "Record a death": "Registrar un fallecimiento",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Era un registro duplicado. Se unió a {link} y se guarda solo para los registros de la iglesia.",
     "{name} died on {date}.": "{name} falleció el {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Ya no está en turnos ni equipos, ni en el directorio, no puede iniciar sesión y no recibirá mensajes.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Ya no están en los turnos ni en los departamentos, ni en el directorio, ni pueden iniciar sesión, y no recibirán mensajes.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Ya no está en el directorio y no recibirá mensajes.",
-    "Finish: take off rosters, teams, leave and sign-in": "Terminar: quitar de turnos, equipos, vacaciones e inicio de sesión",
+    "Finish: take off rosters, departments, leave and sign-in": "Terminar: quitar de turnos, departamentos, permisos e inicio de sesión",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "La oficina de la iglesia terminará de quitarlo de los turnos y del inicio de sesión.",
     "Recorded by mistake?": "¿Registrado por error?",
     "Church Partner": "Miembro de la iglesia",
@@ -1296,7 +1296,7 @@ I18n.add('es', {
     "Only pastors can see this": "Solo los pastores pueden ver esto",
     "Edit volunteering": "Editar voluntariado",
     "There are no departments yet. Set them up under {link} first.": "Todavía no hay departamentos. Créelos primero en {link}.",
-    "Rosters → Teams": "Turnos → Equipos",
+    "Rosters → Departments": "Turnos → Departamentos",  // needs a fluent speaker
     "Departments and positions": "Departamentos y puestos",
     "How often (for new positions)": "Frecuencia (para puestos nuevos)",
     "Volunteering: {name}": "Voluntariado: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('es', {
     "Children must be in a household, so the church knows who they live with.": "Los niños deben estar en un hogar, para que la iglesia sepa con quién viven.",
     "Added – now record their consent": "Añadido: ahora registre su consentimiento",
     "Record the death of {name}": "Registrar el fallecimiento de {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Sigue en los registros de la iglesia, pero sale de turnos, equipos, el directorio y los mensajes, y ya no puede iniciar sesión.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Siguen en los registros de la iglesia, pero salen de los turnos, departamentos, el directorio y los mensajes, y ya no pueden iniciar sesión.",  // needs a fluent speaker
     "Pastoral note": "Nota pastoral",
     "e.g. Family would like a visit next week": "p. ej. A la familia le gustaría una visita la próxima semana",
     "Only pastors see it.": "Solo la ven los pastores.",
     "Record": "Registrar",
     "Recorded.": "Registrado.",
     "Taken off rosters and sign-in.": "Quitado de turnos e inicio de sesión.",
-    "Taken off rosters, teams, leave and sign-in": "Quitado de turnos, equipos, vacaciones e inicio de sesión",
+    "Taken off rosters, departments, leave and sign-in": "Quitados de turnos, departamentos, permisos e inicio de sesión",  // needs a fluent speaker
     "Click again: undo the death record": "Haga clic otra vez: deshacer el registro de fallecimiento",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Deshecho. Vuelva a darle acceso, equipos y su lugar en los turnos si hace falta.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Deshecho. Vuelva a dar acceso a la aplicación, departamentos y su lugar en el turno si hace falta.",  // needs a fluent speaker
     "Added": "Añadido",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Elija a la persona, o escriba el nombre de alguien que no está en Church & Trellis.",
     "That person is already listed for this child.": "Esa persona ya figura para este niño.",
@@ -1533,7 +1533,7 @@ I18n.add('es', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} marcado/a como que se fue. Elimínelo más tarde en Privacidad → Conservación.",
     "{n} needed": "{n} necesario(s)",
     "not active": "no activo",
-    "not on this team": "no está en este equipo",
+    "not in this position": "no en este puesto",  // needs a fluent speaker
     "serves at other services": "sirve en otros cultos",
     "already serving at this service": "ya sirve en este culto",
     "said no to this service": "dijo que no para este culto",
@@ -1558,9 +1558,9 @@ I18n.add('es', {
     "Visiting Minister": "Ministro visitante",
     "1 person": "1 persona",
     "5 or more": "5 o más",
-    "On a serving team": "En un equipo de servicio",
+    "In a serving department": "En un departamento de servicio",  // needs a fluent speaker
     "Served in the last 8 weeks": "Sirvió en las últimas 8 semanas",
-    "Not on a team": "En ningún equipo",
+    "Not in a department": "Sin departamento",  // needs a fluent speaker
     "Everyone": "Todos",
     "Church Partners": "Miembros de la iglesia",
     "Attenders": "Asistentes",
@@ -1601,7 +1601,7 @@ I18n.add('es', {
     "Back online – you can make changes again.": "De nuevo en línea: ya puedes hacer cambios otra vez.",
     "Set up Church & Trellis": "Configurar Church & Trellis",
     "Welcome": "Bienvenido",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Usted es el primer administrador. Esto crea la configuración de la iglesia, las reglas de permisos y algunos equipos de servicio iniciales (puede cambiarlos todos después).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Usted es el primer administrador. Esto crea la configuración de la iglesia, las normas de permisos y algunos departamentos de servicio iniciales (podrá cambiarlo todo después).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Añada su nombre para terminar de configurar su acceso.",
     "Church name": "Nombre de la iglesia",
     "Your first name": "Su nombre",
@@ -1972,7 +1972,7 @@ I18n.add('es', {
     "A special service": "Un culto especial",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "P. ej. Jueves Santo, Viernes Santo o Navidad. Elija una de las sugerencias (la fecha se rellena) o escriba la suya.",
     "e.g. Good Friday": "p. ej. Viernes Santo",
-    "Teams like": "Equipos como",
+    "Departments like": "Departamentos como",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Los puestos que solo sirven en algunos cultos siguen a este.",
     "Add special service": "Añadir culto especial",
     "Ideas by kind of church": "Ideas según el tipo de iglesia",
@@ -2299,7 +2299,7 @@ I18n.add('es', {
     "Date of birth": "Fecha de nacimiento",
     "Age": "Edad",
     "Serving position": "Puesto de servicio",
-    "Serving team": "Equipo de servicio",
+    "Serving department": "Departamento de servicio",  // needs a fluent speaker
     "Last served": "Último servicio",
     "Next serving": "Próximo servicio",
     "Parents and guardians": "Padres y tutores",

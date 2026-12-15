@@ -440,8 +440,8 @@ I18n.add('sw', {
     "Accepted": "Amekubali",
     "Said no": "Alisema hapana",
     "You’re not on the roster in the coming weeks.": "Hupo kwenye ratiba katika wiki zijazo.",
-    "My teams": "Timu zangu",
-    "Not on a team yet – speak to the roster coordinator.": "Bado huko kwenye timu – zungumza na mratibu wa ratiba.",
+    "My departments": "Idara zangu",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Bado hayuko kwenye idara – zungumza na mratibu wa ratiba.",  // needs a fluent speaker
     "Serve with family or friends": "Hudumu na familia au marafiki",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Tuambie ungependa kuhudumu na nani, na ratiba itawaweka pamoja.",
     "My away dates": "Tarehe zangu za kutokuwepo",
@@ -615,7 +615,7 @@ I18n.add('sw', {
     "Shares contact details": "Hushiriki taarifa za mawasiliano",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Jina langu, simu, barua pepe na anwani ya nyumbani vinaweza kuonwa na wafanyakazi na viongozi wa kanisa, na washirika kwa kadiri kanisa linavyoruhusu.",
     "Music in services is called": "Muziki katika ibada unaitwa",
-    "Music in services (also teams and positions named after it)": "Muziki katika ibada (pia timu na nafasi zilizoitwa kwa jina hilo)",
+    "Music in services (also departments and positions named after it)": "Muziki katika huduma (pia idara na nafasi zenye jina hilo)",  // needs a fluent speaker
     "The team that leads music in services": "Timu inayoongoza muziki katika ibada",
     "Who leads the music in a service": "Anayeongoza muziki katika ibada",
     "Kept by the church office": "Inahifadhiwa na ofisi ya kanisa",
@@ -636,7 +636,7 @@ I18n.add('sw', {
     "Withdraw": "Ondoa",
     "OK": "Sawa",
     "Change": "Badilisha",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "Bado huko kwenye timu ya huduma. Chagua hapa chini ungependa kusaidia wapi.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "Bado hauhudumu katika idara yoyote. Chagua hapa chini ungependa kusaidia wapi.",  // needs a fluent speaker
     "Where would you like to help?": "Ungependa kusaidia wapi?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Kwanza chagua ibada ya Jumapili unayohudhuria (au ibada maalum), kisha gusa nafasi ambayo ungependa kusaidia. Mratibu wa ratiba atawasiliana nawe kabla ya kuwekwa kwenye ratiba.",
     "Which Sunday service?": "Ibada ipi ya Jumapili?",
@@ -673,10 +673,10 @@ I18n.add('sw', {
     "e.g. Bilingual": "k.m. Lugha mbili",
     "Add your own": "Ongeza lako",
     "Only Administrators can change the look and mood.": "Wasimamizi pekee wanaweza kubadilisha mwonekano na hali.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Gusa nafasi ili kuiwasha au kuizima katika ibada hii. Wanaojitolea wake hubaki kwenye timu.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Gusa nafasi ili kuiwasha au kuizima kwenye huduma hii. Wajitolea wake wabaki walivyo.",  // needs a fluent speaker
     "Switch all on": "Washa zote",
     "Switch all off": "Zima zote",
-    "No departments yet. Add them under Teams.": "Bado hakuna idara. Ziongeze chini ya Timu.",
+    "No departments yet. Add them under Departments.": "Hakuna idara bado. Ziongeze chini ya Idara.",  // needs a fluent speaker
     "Remove this service": "Ondoa ibada hii",
     "Type a word first": "Andika neno kwanza",
     "That one is already there": "Hilo tayari lipo",
@@ -705,7 +705,7 @@ I18n.add('sw', {
     "Reflective": "Ya kutafakari",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Chagua mahali pa kuhudumu. Mratibu wa ratiba atawasiliana nawe kabla hujawekwa kwenye ratiba.",
     "I’d like to help": "Ningependa kusaidia",
-    "You’re already on every team. Thank you!": "Tayari uko kwenye kila timu. Asante!",
+    "You’re already serving in every department. Thank you!": "Tayari unahudumu katika idara zote. Asante!",  // needs a fluent speaker
     "A position that has been removed": "Nafasi ambayo imeondolewa",
     "Every week": "Kila wiki",
     "Every 2 weeks": "Kila wiki 2",
@@ -1100,7 +1100,7 @@ I18n.add('sw', {
     "Updating cards…": "Inasasisha kadi…",
     "Cards updated": "Kadi zimesasishwa",
     "Roster": "Ratiba",
-    "Teams": "Timu",
+    "Departments": "Idara",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Nani anahudumu katika kila ibada. Familia na marafiki walioomba kuhudumu pamoja huwekwa pamoja.",
     "Earlier services": "Ibada zilizopita",
     "Earlier": "Mapema",
@@ -1125,7 +1125,7 @@ I18n.add('sw', {
     "Add someone": "Ongeza mtu",
     "Why some slots are still empty": "Kwa nini nafasi nyingine bado ziko wazi",
     "{n} more needed": "Bado wanahitajika {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Ongeza watu zaidi kwenye timu, au muulize mtu moja kwa moja kwa “+ Ongeza mtu”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Ongeza watu zaidi kwenye nafasi hii, au muulize mtu moja kwa moja kwa “+ Ongeza mtu”.",  // needs a fluent speaker
     "Serves together with {names}.": "Anahudumu pamoja na {names}.",
     "Kept apart from {names}.": "Ametenganishwa na {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Hili ni pendekezo. Weka mapendekezo ili uwaulize.",
@@ -1142,10 +1142,10 @@ I18n.add('sw', {
     "Serves together with {names} (when possible)": "Anahudumu pamoja na {names} (ikiwezekana)",
     "Available": "Anapatikana",
     "Not available": "Hapatikani",
-    "No one is on this team yet. Add people under Teams.": "Bado hakuna mtu katika timu hii. Ongeza watu chini ya Timu.",
-    "Manage teams": "Simamia timu",
+    "No one is in this department yet. Add people under Departments.": "Hakuna mtu katika idara hii bado. Ongeza watu chini ya Idara.",  // needs a fluent speaker
+    "Manage departments": "Simamia idara",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Nani anaweza kuhudumu katika kila nafasi, na mara ngapi angependa.",
-    "New team": "Timu mpya",
+    "New department": "Idara mpya",  // needs a fluent speaker
     "Set up the church’s departments.": "Unda idara za kanisa.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Inaongeza {d} na {p} kama ilivyo kwenye Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), kila moja ikiwa na alama ya ibada inazohusika.",
     "{n} department": "Idara {n}",
@@ -1191,18 +1191,18 @@ I18n.add('sw', {
     "Click again to remove": "Bofya tena ili kuondoa",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Ameongezwa. {name} huhudumu daima pamoja na {names} – tumia “Jaza mapengo” kuwaweka nao pia.",
     "Added – waiting for their reply": "Ameongezwa – inasubiri jibu lake",
-    "Name of the new team (e.g. Prayer)": "Jina la timu mpya (k.m. Maombi)",
+    "Name of the new department (e.g. Music)": "Jina la idara mpya (k.m. Muziki)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Jina la nafasi (k.m. Kamera)",
     "How many people are needed per service?": "Watu wangapi wanahitajika kwa kila ibada?",
     "Add to {position}": "Ongeza kwenye {position}",
     "Person": "Mtu",
     "(child/teen)": "(mtoto/kijana)",
     "How often would they like to serve?": "Wangependa kuhudumu mara ngapi?",
-    "Add team member": "Ongeza mwanatimu",
-    "{name} is off that team now": "{name} hayuko tena katika timu hiyo",
-    "{name} is on the team – they can now be rostered": "{name} yuko katika timu – sasa anaweza kuwekwa kwenye ratiba",
+    "Add someone to this position": "Ongeza mtu kwenye nafasi hii",  // needs a fluent speaker
+    "{name} is off that position now": "{name} hayuko tena kwenye nafasi hii",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} amejiunga – sasa anaweza kupangwa kwenye ratiba",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Jibu fupi kwao (wataliona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "k.m. Timu imejaa kwa sasa – tutakuuliza mwaka mpya",
+    "e.g. This position is full for now – we’ll ask you in the new year": "k.m. Nafasi hii imejaa kwa sasa – tutakuuliza mwaka mpya",  // needs a fluent speaker
     "Send": "Tuma",
     "Reply sent": "Jibu limetumwa",
     "Small groups that care for one another": "Vikundi vidogo vinavyojaliana",
@@ -1259,9 +1259,9 @@ I18n.add('sw', {
     "Record a death": "Rekodi kifo",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Hii ilikuwa rekodi iliyorudiwa. Iliunganishwa na {link} na inahifadhiwa tu kwa kumbukumbu za kanisa.",
     "{name} died on {date}.": "{name} alifariki tarehe {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Hawako tena kwenye ratiba au timu, kwenye saraka wala hawawezi kuingia, na hawatapokea ujumbe.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Hawako tena kwenye ratiba au idara, kwenye orodha, wala hawawezi kuingia, na hawatapokea ujumbe.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Wameondolewa kwenye saraka na hawatapokea ujumbe.",
-    "Finish: take off rosters, teams, leave and sign-in": "Maliza: ondoa kwenye ratiba, timu, likizo na kuingia",
+    "Finish: take off rosters, departments, leave and sign-in": "Maliza: ondoa kwenye ratiba, idara, likizo na kuingia",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Ofisi ya kanisa itamaliza kuwaondoa kwenye ratiba na kuingia.",
     "Recorded by mistake?": "Imerekodiwa kwa makosa?",
     "Church Partner": "Mshirika wa Kanisa",
@@ -1296,7 +1296,7 @@ I18n.add('sw', {
     "Only pastors can see this": "Wachungaji pekee ndio wanaweza kuona hili",
     "Edit volunteering": "Hariri huduma ya kujitolea",
     "There are no departments yet. Set them up under {link} first.": "Bado hakuna idara. Ziunde kwanza chini ya {link}.",
-    "Rosters → Teams": "Ratiba → Timu",
+    "Rosters → Departments": "Ratiba → Idara",  // needs a fluent speaker
     "Departments and positions": "Idara na nafasi",
     "How often (for new positions)": "Mara ngapi (kwa nafasi mpya)",
     "Volunteering: {name}": "Kujitolea: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('sw', {
     "Children must be in a household, so the church knows who they live with.": "Watoto lazima wawe katika kaya, ili kanisa lijue wanaishi na nani.",
     "Added – now record their consent": "Ameongezwa – sasa rekodi ridhaa yao",
     "Record the death of {name}": "Rekodi kifo cha {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Wanabaki kwenye kumbukumbu za kanisa, lakini wanaondolewa kwenye ratiba, timu, saraka na ujumbe, na hawawezi kuingia tena.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Wanabaki kwenye kumbukumbu za kanisa, lakini wanaondolewa kwenye ratiba, idara, orodha na ujumbe, na hawawezi tena kuingia.",  // needs a fluent speaker
     "Pastoral note": "Maelezo ya kichungaji",
     "e.g. Family would like a visit next week": "k.m. Familia ingependa kutembelewa wiki ijayo",
     "Only pastors see it.": "Wachungaji pekee huyaona.",
     "Record": "Rekodi",
     "Recorded.": "Imerekodiwa.",
     "Taken off rosters and sign-in.": "Ameondolewa kwenye ratiba na kuingia.",
-    "Taken off rosters, teams, leave and sign-in": "Ameondolewa kwenye ratiba, timu, likizo na kuingia",
+    "Taken off rosters, departments, leave and sign-in": "Imeondolewa kwenye ratiba, idara, likizo na kuingia",  // needs a fluent speaker
     "Click again: undo the death record": "Bofya tena: tendua rekodi ya kifo",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Imetenduliwa. Wape tena ufikiaji wa programu, timu na nafasi zao kwenye ratiba ikihitajika.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Imerudishwa. Wape tena ufikiaji wa programu, idara na nafasi yao kwenye ratiba ikihitajika.",  // needs a fluent speaker
     "Added": "Imeongezwa",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Chagua mtu, au andika jina la mtu asiye kwenye Church & Trellis.",
     "That person is already listed for this child.": "Mtu huyo tayari yuko kwenye orodha ya mtoto huyu.",
@@ -1533,7 +1533,7 @@ I18n.add('sw', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} amewekwa alama ameondoka. Wafute baadaye chini ya Faragha → Uhifadhi.",
     "{n} needed": "{n} wanahitajika",
     "not active": "si hai",
-    "not on this team": "hayuko kwenye timu hii",
+    "not in this position": "si katika nafasi hii",  // needs a fluent speaker
     "serves at other services": "huhudumu kwenye ibada nyingine",
     "already serving at this service": "tayari anahudumu kwenye ibada hii",
     "said no to this service": "alisema hapana kwa ibada hii",
@@ -1558,9 +1558,9 @@ I18n.add('sw', {
     "Visiting Minister": "Mhudumu mgeni",
     "1 person": "Mtu 1",
     "5 or more": "5 au zaidi",
-    "On a serving team": "Yuko kwenye timu ya huduma",
+    "In a serving department": "Katika idara ya huduma",  // needs a fluent speaker
     "Served in the last 8 weeks": "Alihudumu katika wiki 8 zilizopita",
-    "Not on a team": "Hayuko kwenye timu",
+    "Not in a department": "Hayuko kwenye idara",  // needs a fluent speaker
     "Everyone": "Kila mtu",
     "Church Partners": "Washirika wa Kanisa",
     "Attenders": "Wahudhuriaji",
@@ -1601,7 +1601,7 @@ I18n.add('sw', {
     "Back online – you can make changes again.": "Umerudi mtandaoni – unaweza kufanya mabadiliko tena.",
     "Set up Church & Trellis": "Sanidi Church & Trellis",
     "Welcome": "Karibu",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Wewe ni Msimamizi wa kwanza. Hii inaunda mipangilio ya kanisa, sheria za likizo na baadhi ya timu za huduma za kuanzia (unaweza kuzibadilisha zote baadaye).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Wewe ndiye msimamizi wa kwanza. Hii inaunda mipangilio ya kanisa, kanuni za likizo na baadhi ya idara za huduma za mwanzo (unaweza kubadilisha yote baadaye).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Tafadhali ongeza jina lako ili kumaliza kusanidi ufikiaji wako.",
     "Church name": "Jina la kanisa",
     "Your first name": "Jina lako la kwanza",
@@ -1972,7 +1972,7 @@ I18n.add('sw', {
     "A special service": "Ibada maalum",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "K.m. Alhamisi Kuu, Ijumaa Kuu au Siku ya Krismasi. Chagua moja ya mapendekezo (tarehe hujazwa) au andika yako mwenyewe.",
     "e.g. Good Friday": "k.m. Ijumaa Kuu",
-    "Teams like": "Timu kama",
+    "Departments like": "Idara kama",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Nafasi zinazohudumu kwenye baadhi ya ibada pekee hufuata hii.",
     "Add special service": "Ongeza ibada maalum",
     "Ideas by kind of church": "Mawazo kwa aina ya kanisa",
@@ -2299,7 +2299,7 @@ I18n.add('sw', {
     "Date of birth": "Tarehe ya kuzaliwa",
     "Age": "Umri",
     "Serving position": "Nafasi ya huduma",
-    "Serving team": "Timu ya huduma",
+    "Serving department": "Idara ya huduma",  // needs a fluent speaker
     "Last served": "Alihudumu mara ya mwisho",
     "Next serving": "Huduma inayofuata",
     "Parents and guardians": "Wazazi na walezi",

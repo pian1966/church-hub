@@ -440,8 +440,8 @@ I18n.add('nl', {
     "Accepted": "Geaccepteerd",
     "Said no": "Nee gezegd",
     "You’re not on the roster in the coming weeks.": "U staat de komende weken niet op het rooster.",
-    "My teams": "Mijn teams",
-    "Not on a team yet – speak to the roster coordinator.": "Nog niet in een team – praat met de roostercoördinator.",
+    "My departments": "Mijn afdelingen",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Nog niet in een afdeling – spreek met de roostercoördinator.",  // needs a fluent speaker
     "Serve with family or friends": "Dienen met familie of vrienden",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Vertel ons met wie u graag dient, dan houdt het rooster u bij elkaar.",
     "My away dates": "Mijn afwezigheid",
@@ -615,7 +615,7 @@ I18n.add('nl', {
     "Shares contact details": "Deelt contactgegevens",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Mijn naam, telefoon, e-mail en huisadres mogen worden gezien door medewerkers en leiders van de kerk, en door leden voor zover de kerk dat toestaat.",
     "Music in services is called": "Muziek in de diensten heet",
-    "Music in services (also teams and positions named after it)": "Muziek in de diensten (ook teams en taken die zo heten)",
+    "Music in services (also departments and positions named after it)": "Muziek in diensten (ook afdelingen en posities met die naam)",  // needs a fluent speaker
     "The team that leads music in services": "Het team dat de muziek in de diensten leidt",
     "Who leads the music in a service": "Wie de muziek in een dienst leidt",
     "Kept by the church office": "Bijgehouden door het kerkelijk bureau",
@@ -636,7 +636,7 @@ I18n.add('nl', {
     "Withdraw": "Intrekken",
     "OK": "OK",
     "Change": "Wijzigen",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "U zit nog niet in een dienstteam. Kies hieronder waar u graag wilt helpen.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "U dient nog niet in een afdeling. Kies hieronder waar u wilt helpen.",  // needs a fluent speaker
     "Where would you like to help?": "Waar wilt u graag helpen?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Kies eerst naar welke zondagsdienst je gaat (of een bijzondere dienst) en tik dan op een taak waarbij je wilt helpen. De roostercoördinator neemt contact op voordat je wordt ingeroosterd.",
     "Which Sunday service?": "Welke zondagsdienst?",
@@ -673,10 +673,10 @@ I18n.add('nl', {
     "e.g. Bilingual": "bijv. Tweetalig",
     "Add your own": "Zelf toevoegen",
     "Only Administrators can change the look and mood.": "Alleen beheerders kunnen het uiterlijk en de sfeer wijzigen.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Tik op een taak om die bij deze dienst aan of uit te zetten. De vrijwilligers blijven in het team.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Tik op een positie om die bij deze dienst aan of uit te zetten. De vrijwilligers blijven zoals ze zijn.",  // needs a fluent speaker
     "Switch all on": "Alles aan",
     "Switch all off": "Alles uit",
-    "No departments yet. Add them under Teams.": "Nog geen afdelingen. Voeg ze toe onder Teams.",
+    "No departments yet. Add them under Departments.": "Nog geen afdelingen. Voeg ze toe onder Afdelingen.",  // needs a fluent speaker
     "Remove this service": "Deze dienst verwijderen",
     "Type a word first": "Typ eerst een woord",
     "That one is already there": "Die staat er al",
@@ -705,7 +705,7 @@ I18n.add('nl', {
     "Reflective": "Bezinnend",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Kies een plek om te dienen. De roostercoördinator neemt contact op voordat u wordt ingeroosterd.",
     "I’d like to help": "Ik wil graag helpen",
-    "You’re already on every team. Thank you!": "U zit al in elk team. Dank u!",
+    "You’re already serving in every department. Thank you!": "U dient al in elke afdeling. Dank u wel!",  // needs a fluent speaker
     "A position that has been removed": "Een taak die is verwijderd",
     "Every week": "Elke week",
     "Every 2 weeks": "Om de 2 weken",
@@ -1100,7 +1100,7 @@ I18n.add('nl', {
     "Updating cards…": "Kaarten bijwerken…",
     "Cards updated": "Kaarten bijgewerkt",
     "Roster": "Rooster",
-    "Teams": "Teams",
+    "Departments": "Afdelingen",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Wie er bij elke dienst dient. Gezinnen en vrienden die samen willen dienen, blijven bij elkaar.",
     "Earlier services": "Eerdere diensten",
     "Earlier": "Eerder",
@@ -1125,7 +1125,7 @@ I18n.add('nl', {
     "Add someone": "Iemand toevoegen",
     "Why some slots are still empty": "Waarom sommige plekken nog leeg zijn",
     "{n} more needed": "Nog {n} nodig",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Voeg meer mensen aan het team toe, of vraag iemand direct met ‘+ Iemand toevoegen’.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Voeg meer mensen toe aan deze positie, of vraag iemand direct met “+ Iemand toevoegen”.",  // needs a fluent speaker
     "Serves together with {names}.": "Dient samen met {names}.",
     "Kept apart from {names}.": "Gescheiden gehouden van {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Dit is een voorstel. Houd de voorstellen om het hun te vragen.",
@@ -1142,10 +1142,10 @@ I18n.add('nl', {
     "Serves together with {names} (when possible)": "Dient samen met {names} (als het kan)",
     "Available": "Beschikbaar",
     "Not available": "Niet beschikbaar",
-    "No one is on this team yet. Add people under Teams.": "Er zit nog niemand in dit team. Voeg mensen toe onder Teams.",
-    "Manage teams": "Teams beheren",
+    "No one is in this department yet. Add people under Departments.": "Er zit nog niemand in deze afdeling. Voeg mensen toe onder Afdelingen.",  // needs a fluent speaker
+    "Manage departments": "Afdelingen beheren",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Wie in welke taak kan dienen, en hoe vaak.",
-    "New team": "Nieuw team",
+    "New department": "Nieuwe afdeling",  // needs a fluent speaker
     "Set up the church’s departments.": "De afdelingen van de kerk instellen.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Voegt {d} en {p} toe zoals in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), elk gemarkeerd met de diensten waarin het voorkomt.",
     "{n} department": "{n} afdeling",
@@ -1191,18 +1191,18 @@ I18n.add('nl', {
     "Click again to remove": "Klik nogmaals om te verwijderen",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Toegevoegd. {name} dient altijd met {names} – gebruik ‘Vul de gaten’ om hen ook in te delen.",
     "Added – waiting for their reply": "Toegevoegd – wacht op antwoord",
-    "Name of the new team (e.g. Prayer)": "Naam van het nieuwe team (bijv. Gebed)",
+    "Name of the new department (e.g. Music)": "Naam van de nieuwe afdeling (bijv. Muziek)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Naam van de taak (bijv. Camera)",
     "How many people are needed per service?": "Hoeveel mensen zijn er per dienst nodig?",
     "Add to {position}": "Toevoegen aan {position}",
     "Person": "Persoon",
     "(child/teen)": "(kind/tiener)",
     "How often would they like to serve?": "Hoe vaak willen ze dienen?",
-    "Add team member": "Teamlid toevoegen",
-    "{name} is off that team now": "{name} zit nu niet meer in dat team",
-    "{name} is on the team – they can now be rostered": "{name} zit in het team – kan nu worden ingeroosterd",
+    "Add someone to this position": "Iemand aan deze positie toevoegen",  // needs a fluent speaker
+    "{name} is off that position now": "{name} is nu niet meer op die positie",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} is erbij – kan nu op het rooster worden gezet",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Een kort antwoord voor hen (ze zien het)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "bijv. Het team is nu vol – we vragen je in het nieuwe jaar",
+    "e.g. This position is full for now – we’ll ask you in the new year": "bijv. Deze positie is nu vol – we vragen u volgend jaar opnieuw",  // needs a fluent speaker
     "Send": "Versturen",
     "Reply sent": "Antwoord verstuurd",
     "Small groups that care for one another": "Kleine groepen die voor elkaar zorgen",
@@ -1259,9 +1259,9 @@ I18n.add('nl', {
     "Record a death": "Een overlijden vastleggen",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Dit was een dubbel record. Het is samengevoegd met {link} en wordt alleen bewaard voor het archief van de kerk.",
     "{name} died on {date}.": "{name} is overleden op {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Ze staan niet meer op roosters of in teams, niet in de gids, kunnen niet inloggen en krijgen geen berichten.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Ze staan niet meer op roosters of in afdelingen, niet meer in de ledenlijst en kunnen niet meer inloggen, en ontvangen geen berichten meer.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Ze staan niet meer in de gids en krijgen geen berichten.",
-    "Finish: take off rosters, teams, leave and sign-in": "Afronden: van roosters, teams, verlof en inloggen halen",
+    "Finish: take off rosters, departments, leave and sign-in": "Afronden: uit roosters, afdelingen, verlof en inloggen halen",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Het kerkbureau haalt ze nog van de roosters en inloggen af.",
     "Recorded by mistake?": "Per ongeluk vastgelegd?",
     "Church Partner": "Kerklid",
@@ -1296,7 +1296,7 @@ I18n.add('nl', {
     "Only pastors can see this": "Alleen voorgangers kunnen dit zien",
     "Edit volunteering": "Vrijwilligerswerk bewerken",
     "There are no departments yet. Set them up under {link} first.": "Er zijn nog geen afdelingen. Maak ze eerst aan onder {link}.",
-    "Rosters → Teams": "Roosters → Teams",
+    "Rosters → Departments": "Roosters → Afdelingen",  // needs a fluent speaker
     "Departments and positions": "Afdelingen en taken",
     "How often (for new positions)": "Hoe vaak (voor nieuwe taken)",
     "Volunteering: {name}": "Vrijwilligerswerk: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('nl', {
     "Children must be in a household, so the church knows who they live with.": "Kinderen moeten in een huishouden zitten, zodat de kerk weet bij wie ze wonen.",
     "Added – now record their consent": "Toegevoegd – leg nu hun toestemming vast",
     "Record the death of {name}": "Het overlijden van {name} vastleggen",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Ze blijven in het archief van de kerk, maar verdwijnen van roosters, teams, de gids en berichten, en kunnen niet meer inloggen.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Ze blijven in de kerkregisters, maar worden uit roosters, afdelingen, de ledenlijst en berichten gehaald en kunnen niet meer inloggen.",  // needs a fluent speaker
     "Pastoral note": "Pastorale notitie",
     "e.g. Family would like a visit next week": "bijv. Het gezin zou graag volgende week bezoek krijgen",
     "Only pastors see it.": "Alleen voorgangers zien dit.",
     "Record": "Vastleggen",
     "Recorded.": "Vastgelegd.",
     "Taken off rosters and sign-in.": "Van roosters en inloggen gehaald.",
-    "Taken off rosters, teams, leave and sign-in": "Van roosters, teams, verlof en inloggen gehaald",
+    "Taken off rosters, departments, leave and sign-in": "Uit roosters, afdelingen, verlof en inloggen gehaald",  // needs a fluent speaker
     "Click again: undo the death record": "Klik nogmaals: overlijden ongedaan maken",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Ongedaan gemaakt. Geef zo nodig weer toegang, teams en hun plek op het rooster.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Ongedaan gemaakt. Geef indien nodig app-toegang, afdelingen en hun plek op het rooster weer terug.",  // needs a fluent speaker
     "Added": "Toegevoegd",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Kies de persoon, of typ de naam van iemand die niet in Church & Trellis staat.",
     "That person is already listed for this child.": "Die persoon staat al bij dit kind.",
@@ -1533,7 +1533,7 @@ I18n.add('nl', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} gemarkeerd als vertrokken. Verwijder later onder Privacy → Bewaren.",
     "{n} needed": "{n} nodig",
     "not active": "niet actief",
-    "not on this team": "niet in dit team",
+    "not in this position": "niet in deze positie",  // needs a fluent speaker
     "serves at other services": "dient bij andere diensten",
     "already serving at this service": "dient al bij deze dienst",
     "said no to this service": "zei nee voor deze dienst",
@@ -1558,9 +1558,9 @@ I18n.add('nl', {
     "Visiting Minister": "Gastvoorganger",
     "1 person": "1 persoon",
     "5 or more": "5 of meer",
-    "On a serving team": "In een dienstteam",
+    "In a serving department": "In een dienstafdeling",  // needs a fluent speaker
     "Served in the last 8 weeks": "Gediend in de laatste 8 weken",
-    "Not on a team": "In geen team",
+    "Not in a department": "Niet in een afdeling",  // needs a fluent speaker
     "Everyone": "Iedereen",
     "Church Partners": "Kerkleden",
     "Attenders": "Bezoekers",
@@ -1601,7 +1601,7 @@ I18n.add('nl', {
     "Back online – you can make changes again.": "Weer online – je kunt weer wijzigingen maken.",
     "Set up Church & Trellis": "Church & Trellis instellen",
     "Welcome": "Welkom",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Je bent de eerste beheerder. Dit maakt de instellingen van de kerk, de verlofregels en enkele eerste dienstteams aan (je kunt alles later veranderen).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "U bent de eerste beheerder. Dit maakt de instellingen van de kerk, de verlofregels en enkele startafdelingen aan (u kunt alles later aanpassen).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Voeg je naam toe om het instellen van je toegang af te ronden.",
     "Church name": "Naam van de kerk",
     "Your first name": "Je voornaam",
@@ -1972,7 +1972,7 @@ I18n.add('nl', {
     "A special service": "Een bijzondere dienst",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Bijv. Witte Donderdag, Goede Vrijdag of Kerstdag. Kies een van de suggesties (de datum wordt ingevuld) of typ je eigen.",
     "e.g. Good Friday": "bijv. Goede Vrijdag",
-    "Teams like": "Teams zoals",
+    "Departments like": "Afdelingen zoals",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Taken die maar bij sommige diensten dienen, volgen deze.",
     "Add special service": "Bijzondere dienst toevoegen",
     "Ideas by kind of church": "Ideeën per soort kerk",
@@ -2299,7 +2299,7 @@ I18n.add('nl', {
     "Date of birth": "Geboortedatum",
     "Age": "Leeftijd",
     "Serving position": "Dienpositie",
-    "Serving team": "Dienteam",
+    "Serving department": "Dienstafdeling",  // needs a fluent speaker
     "Last served": "Laatst gediend",
     "Next serving": "Volgende dienst",
     "Parents and guardians": "Ouders en voogden",

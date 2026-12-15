@@ -440,8 +440,8 @@ I18n.add('nr', {
     "Accepted": "Kwamukelwe",
     "Said no": "Uthe awa",
     "You’re not on the roster in the coming weeks.": "Awukho ehlelweni emvekeni ezizako.",
-    "My teams": "Iinhlotjha zami",
-    "Not on a team yet – speak to the roster coordinator.": "Awukabi sihlotjheni – khuluma nomhleli wohlelo.",
+    "My departments": "Amagumbi ami",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Akakho egumbini okwamanje – khuluma nomqondisi wamarotha.",  // needs a fluent speaker
     "Serve with family or friends": "Sebenza nomndeni namkha abangani",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Sitjele ukuthi ungathanda ukusebenza nobani, begodu uhlelo luzonibulunga ndawonye.",
     "My away dates": "Amalanga wami wokungabikho",
@@ -615,7 +615,7 @@ I18n.add('nr', {
     "Shares contact details": "Wabelana ngemininingwana yokuthintana",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Ibizo lami, ifoni, i-imeyili nekheli lekhaya kungabonwa basebenzi nabadosi bekereke, namalunga ngokuvumela kwekereke.",
     "Music in services is called": "Umculo emikhonzweni ubizwa ngokuthi",
-    "Music in services (also teams and positions named after it)": "Umculo emikhonzweni (namaqembu neenkhundla eziqanjwe ngawo)",
+    "Music in services (also departments and positions named after it)": "Umculo ezinkonzweni (namagumbi nezikhundla ezibizwa ngalelo gama)",  // needs a fluent speaker
     "The team that leads music in services": "Iqembu elidosa umculo emikhonzweni",
     "Who leads the music in a service": "Odosa umculo emkhonzweni",
     "Kept by the church office": "Kubulungwa lihhovisi lekereke",
@@ -636,7 +636,7 @@ I18n.add('nr', {
     "Withdraw": "Hoxisa",
     "OK": "Kulungile",
     "Change": "Tjhugulula",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "Awukabi sihlotjheni somsebenzi. Khetha ngaphasi lapho ungathanda ukusiza khona.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "Awukakhonzi kunoma yiliphi igumbi. Khetha ngezansi lapho ofuna ukusiza khona.",  // needs a fluent speaker
     "Where would you like to help?": "Ungathanda ukusiza kuphi?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Thoma ukhethe ukuthi yiyiphi ikonzo yeSondo oya kiyo (namkha ikonzo ekhethekileko), bese uthinta isikhundla ongathanda ukusiza kiso. Umhleli wehlelo uzokuthintana nawe ngaphambi kobana ufakwe ehlelweni.",
     "Which Sunday service?": "Yiyiphi ikonzo yeSondo?",
@@ -673,10 +673,10 @@ I18n.add('nr', {
     "e.g. Bilingual": "isib. Iilimi ezimbili",
     "Add your own": "Engeza okwakho",
     "Only Administrators can change the look and mood.": "Abaphathi kwaphela abangatjhugulula ukubukeka nomoya.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Thinta isikhundla bona usivule namkha usivale ekonzweni le. Abazinikeleko baso bahlala esiqhemeni.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Thepha isikhundla ukuze usivule noma usivale kule nkonzo. Abasebenzi basona bazohlala njengoba bekunjalo.",  // needs a fluent speaker
     "Switch all on": "Vula koke",
     "Switch all off": "Vala koke",
-    "No departments yet. Add them under Teams.": "Akukabi khona iminyango. Yengeze ngaphasi kweenQhema.",
+    "No departments yet. Add them under Departments.": "Asikho amagumbi okwamanje. Yengeze ngaphansi kwe-Amagumbi.",  // needs a fluent speaker
     "Remove this service": "Susa ikonzo le",
     "Type a word first": "Tlola ilizwi kokuthoma",
     "That one is already there": "Lelo selikhona",
@@ -705,7 +705,7 @@ I18n.add('nr', {
     "Reflective": "Okokucabanga",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Khetha indawo yokusebenza. Umhleli wohlelo uzokuthintana nawe ngaphambi kobana ufakwe ehlelweni.",
     "I’d like to help": "Ngingathanda ukusiza",
-    "You’re already on every team. Thank you!": "Sele usesihlotjheni nesihlotjha. Ngiyathokoza!",
+    "You’re already serving in every department. Thank you!": "Usukhonza emagumbini onke. Siyabonga!",  // needs a fluent speaker
     "A position that has been removed": "Umsebenzi osusiweko",
     "Every week": "Iveke ngeveke",
     "Every 2 weeks": "Qobe ngemva kweemveke ezi-2",
@@ -1100,7 +1100,7 @@ I18n.add('nr', {
     "Updating cards…": "Kubuyekezwa amakarada…",
     "Cards updated": "Amakarada abuyekeziwe",
     "Roster": "Uhlelo",
-    "Teams": "Amaqembu",
+    "Departments": "Amagumbi",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Bona ngubani okhonzako esikhonzweni ngasinye. Imindeni nabangani abacele ukukhonza ndawonye bagcinwa ndawonye.",
     "Earlier services": "Iinkonzo zangaphambili",
     "Earlier": "Ngaphambili",
@@ -1125,7 +1125,7 @@ I18n.add('nr', {
     "Add someone": "Faka umuntu",
     "Why some slots are still empty": "Kubayini ezinye izikhala zisese zingenalitho",
     "{n} more needed": "Kusatlhogeka aba-{n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Faka abantu abanengi esiqenjini, namkha ubuze umuntu ngqo ngokuthi “+ Faka umuntu”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Engezela abanye abantu kulesi sikhundla, noma ubuze umuntu ngqo nge “+ Engeza umuntu”.",  // needs a fluent speaker
     "Serves together with {names}.": "Ukhonza ndawonye no-{names}.",
     "Kept apart from {names}.": "Uhlukaniswe no-{names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Lesi siphakamiso. Gcina iimphakamiso bona ubabuze.",
@@ -1142,10 +1142,10 @@ I18n.add('nr', {
     "Serves together with {names} (when possible)": "Ukhonza ndawonye no-{names} (nange kungenzeka)",
     "Available": "Uyatholakala",
     "Not available": "Akatholakali",
-    "No one is on this team yet. Add people under Teams.": "Akakabikho umuntu kileli qembu. Faka abantu ngaphasi kwethi Amaqembu.",
-    "Manage teams": "Phatha amaqembu",
+    "No one is in this department yet. Add people under Departments.": "Akakho umuntu kuleli gumbi okwamanje. Yengeza abantu ngaphansi kwe-Amagumbi.",  // needs a fluent speaker
+    "Manage departments": "Phatha amagumbi",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Bona ngubani ongakhonza esikhundleni ngasinye, nokuthi bafuna kangaki.",
-    "New team": "Iqembu elitjha",
+    "New department": "Igumbi elisha",  // needs a fluent speaker
     "Set up the church’s departments.": "Bumba iminyango yesonto.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Ifaka {d} no-{p} njengaku-Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), ngamunye utshwaywe ngeenkonzo asebenza kizo.",
     "{n} department": "Umnyango o-{n}",
@@ -1191,18 +1191,18 @@ I18n.add('nr', {
     "Click again to remove": "Qhwarhaza godu bona ususe",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Ufakiwe. U-{name} uhlala akhonza no-{names} – sebenzisa “Zalisa izikhala” bona nabo ubabeke.",
     "Added – waiting for their reply": "Ufakiwe – kulindelwe ipendulo yakhe",
-    "Name of the new team (e.g. Prayer)": "Ibizo leqembu elitjha (isib. Umthandazo)",
+    "Name of the new department (e.g. Music)": "Igama leligumbi elisha (njengo Umculo)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Ibizo lesikhundla (isib. Ikhamera)",
     "How many people are needed per service?": "Kutlhogeka abantu abangaki esikhonzweni ngasinye?",
     "Add to {position}": "Faka ku-{position}",
     "Person": "Umuntu",
     "(child/teen)": "(umntwana/osesemutjha)",
     "How often would they like to serve?": "Bafuna ukukhonza kangaki?",
-    "Add team member": "Faka ilunga leqembu",
-    "{name} is off that team now": "U-{name} akasekho kileso siqembu nje",
-    "{name} is on the team – they can now be rostered": "U-{name} useqenjini – nje angabekwa ehlelweni",
+    "Add someone to this position": "Engeza umuntu kulesi sikhundla",  // needs a fluent speaker
+    "{name} is off that position now": "{name} akasekho kulesi sikhundla",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} ujoyinile – sengaphinde afakwe emarotheni",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Ipendulo efitjhani yabo (bazoyibona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "isib. Iqembu lizele nje – sizokubuza ngomnyaka omutjha",
+    "e.g. This position is full for now – we’ll ask you in the new year": "njengo Lesi sikhundla sigcwele okwamanje – sizokubuza ngonyaka omusha",  // needs a fluent speaker
     "Send": "Thumela",
     "Reply sent": "Ipendulo ithunyelwe",
     "Small groups that care for one another": "Iinhlotjha ezincani ezinakekelanako",
@@ -1259,9 +1259,9 @@ I18n.add('nr', {
     "Record a death": "Tlola ukuhlongakala",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Le bekuyimrekhodi etlolwe kabili. Ihlanganiswe no-{link} begodu igcinelwa iimrekhodi zesonto kwaphela.",
     "{name} died on {date}.": "U-{name} uhlongakale ngo-{date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Abasesekho ehlelweni namkha emaqenjini, erhelweni lamabizo namkha bakghone ukungena, begodu ngeze bathola imilayezo.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Abasekho emarotheni noma emagumbini, esicashunini, abakwazi ukungena, futhi abayikutholi imiyalezo.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Bakhutjhwe erhelweni lamabizo begodu ngeze bathola imilayezo.",
-    "Finish: take off rosters, teams, leave and sign-in": "Qeda: susa ehlelweni, emaqenjini, ekhefini nekungeneni",
+    "Finish: take off rosters, departments, leave and sign-in": "Qeda: susa emarotini, emagumbini, kumvume nasekungeneni",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Ihhovisi lesonto lizokuqeda ukubasusa ehlelweni nekungeneni.",
     "Recorded by mistake?": "Kutlolwe ngephoso?",
     "Church Partner": "Umsebenzisani weSonto",
@@ -1296,7 +1296,7 @@ I18n.add('nr', {
     "Only pastors can see this": "NgabaFundisi kwaphela abangakubona lokhu",
     "Edit volunteering": "Lungisa ukuzinikela",
     "There are no departments yet. Set them up under {link} first.": "Ayikabikho iminyango. Thoma uyibumbe ngaphasi kwe-{link}.",
-    "Rosters → Teams": "Uhlelo → Amaqembu",
+    "Rosters → Departments": "Amarotha → Amagumbi",  // needs a fluent speaker
     "Departments and positions": "Iminyango nezikhundla",
     "How often (for new positions)": "Kangaki (kwezikhundla ezitjha)",
     "Volunteering: {name}": "Ukuzinikela: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('nr', {
     "Children must be in a household, so the church knows who they live with.": "Abantwana kufuze babe semndenini, bona isonto lazi bona bahlala nobani.",
     "Added – now record their consent": "Ufakiwe – nje tlola imvumo yabo",
     "Record the death of {name}": "Tlola ukuhlongakala kwaka-{name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Basala eemrekhodini zesonto, kodwana basuswa ehlelweni, emaqenjini, erhelweni lamabizo nemilayezweni, begodu abasakghoni ukungena.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Basala emarekhodini ecawa, kodwa basuswa emarotheni, emagumbini, esicashunini nasemiyalezweni, futhi abakwazi ukungena.",  // needs a fluent speaker
     "Pastoral note": "Inothi lobufundisi",
     "e.g. Family would like a visit next week": "isib. Umndeni ufuna ukuvakatjhelwa ngeveke ezako",
     "Only pastors see it.": "NgabaFundisi kwaphela abalibonako.",
     "Record": "Tlola",
     "Recorded.": "Kutloliwe.",
     "Taken off rosters and sign-in.": "Basuswe ehlelweni nekungeneni.",
-    "Taken off rosters, teams, leave and sign-in": "Basuswe ehlelweni, emaqenjini, ekhefini nekungeneni",
+    "Taken off rosters, departments, leave and sign-in": "Kususiwe emarotini, emagumbini, kumvume nasekungeneni",  // needs a fluent speaker
     "Click again: undo the death record": "Qhwarhaza godu: buyisela imrekhodi yokuhlongakala",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Kubuyiselwe. Banikele godu ukufikelela ku-app, amaqembu nesikhala sabo ehlelweni nange kutlhogeka.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Kuphenduliwe. Banike ukufinyelela kwe-app, amagumbi nesikhundla sabo emarotheni uma kudingeka.",  // needs a fluent speaker
     "Added": "Kufakiwe",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Khetha umuntu, namkha utlole ibizo lomuntu ongekho ku-Church & Trellis.",
     "That person is already listed for this child.": "Umuntu loyo sele atloliwe kumntwana lo.",
@@ -1533,7 +1533,7 @@ I18n.add('nr', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "U-{name} utshwayiwe bona utjhiyile. Basuse ngemva ngaphasi kwe-Imfihlo → Ukugcinwa.",
     "{n} needed": "Kutlhogeka aba-{n}",
     "not active": "akasebenzi",
-    "not on this team": "akasesiqenjini lesi",
+    "not in this position": "akusikho kulesi sikhundla",  // needs a fluent speaker
     "serves at other services": "ukhonza kezinye iinkonzo",
     "already serving at this service": "sele akhonza kilenkonzo",
     "said no to this service": "uthe awa kilenkonzo",
@@ -1558,9 +1558,9 @@ I18n.add('nr', {
     "Visiting Minister": "Umkhonzi ovakatjhileko",
     "1 person": "Umuntu o-1",
     "5 or more": "5 namkha ngaphezulu",
-    "On a serving team": "Useqenjini lekonzo",
+    "In a serving department": "Egumbini lokukhonza",  // needs a fluent speaker
     "Served in the last 8 weeks": "Ukhonze eemvekeni ezi-8 ezidlulileko",
-    "Not on a team": "Akasesiqenjini",
+    "Not in a department": "Akakho egumbini",  // needs a fluent speaker
     "Everyone": "Woke umuntu",
     "Church Partners": "Abasebenzisani beSonto",
     "Attenders": "Abezako esontweni",
@@ -1601,7 +1601,7 @@ I18n.add('nr', {
     "Back online – you can make changes again.": "Uhlanganiswe godu – ungatjhugulula izinto godu.",
     "Set up Church & Trellis": "Lungiselela i-Church & Trellis",
     "Welcome": "Wamukelekile",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "UnguMlawuli wokuthoma. Lokhu kwakha iinlungiselelo zesonto, imithetho yelivi namanye amaqembu wokuthoma wesikhonzo (ungawatjhugulula woke ngemva kwalokho).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Ungumphathi wokuqala. Lokhu kwenza izilungiselelo zecawa, imithetho yokuphumula kanye namagumbi okukhonza okokuqala (ungakushintsha konke kamuva).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Ngibawa ufake ibizo lakho ukuqeda ukulungiselela ukungena kwakho.",
     "Church name": "Ibizo lesonto",
     "Your first name": "Ibizo lakho lokuthoma",
@@ -1972,7 +1972,7 @@ I18n.add('nr', {
     "A special service": "Isikhonzo esikhethekileko",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Isib. NgoLesine oCwengileko, ngoLesihlanu oMhle namkha ilanga likaKresimusi. Khetha esinye seenphakamiso (ilanga liyagcwaliswa) namkha utlole esakho.",
     "e.g. Good Friday": "isib. NgoLesihlanu oMhle",
-    "Teams like": "Amaqembu afana ne",
+    "Departments like": "Amagumbi njengokuthi",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Iinkhundla ezisebenza eenkhonzweni ezithileko kwaphela zilandela lesi.",
     "Add special service": "Faka isikhonzo esikhethekileko",
     "Ideas by kind of church": "Imibono ngohlobo lwesonto",
@@ -2299,7 +2299,7 @@ I18n.add('nr', {
     "Date of birth": "Ilanga lokubelethwa",
     "Age": "Iminyaka",
     "Serving position": "Isikhundla sesikhonzo",
-    "Serving team": "Iqembu lesikhonzo",
+    "Serving department": "Igumbi lokukhonza",  // needs a fluent speaker
     "Last served": "Usebenze ekugcineni",
     "Next serving": "Isikhonzo esilandelako",
     "Parents and guardians": "Ababelethi nabatlhogomeli",

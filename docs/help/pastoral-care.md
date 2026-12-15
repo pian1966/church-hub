@@ -8,7 +8,7 @@ others see the page. Everyone can tell the church about someone who is unwell.
 For: Members
 Also asked: Someone is sick. Someone needs a visit. Tell the pastor about a person in hospital.
 
-Open **Home** or **Me**, find **Do you know of someone who is unwell?** and tap **Tell us**. Say who it is, where they are, and since when. Choose whether they know you are
+Open **Home** or **Me**, find **Know someone who is unwell?** and tap **Tell us**. Say who it is, where they are, and since when. Choose whether they know you are
 telling us and whether they would like a visit, then tap **Send**. It goes to the pastoral care coordinator and the ministers. You
 will not see it again afterwards, and nothing is kept for you to open. If it is urgent, phone the church. You can send 5 a day.
 

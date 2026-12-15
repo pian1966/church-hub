@@ -535,7 +535,7 @@ var SetupKit = (function () {
       how: function (c) { return ol([open(c.app('help'), 'Open Help') + ' and try a question, like “How do I change my phone number?”.',
         'For written answers, switch on ' + ui('Use AI to understand questions') + ' in Settings → Apps – the same switch as Ask in your own words (' + open(DOCS + 'AI-SEARCH-SETUP.md', 'AI setup guide') + ').',
         'If you change how something works, change its page in ' + open(DOCS + 'help/', 'docs/help') + ' too: Help reads those pages.']); } },
-    { id: 'biolock', group: 'extras', title: 'Offer fingerprint and face unlock', mods: [], since: '0.153',
+    { id: 'biolock', group: 'extras', title: 'Offer fingerprint and face unlock', mods: [], since: '0.154',
       what: 'Each person can lock Church & Trellis on their own phone or computer with their fingerprint, face or screen lock, so someone who picks up the phone can’t just open the church’s records. It is off until they switch it on, and their phone does the checking – Church & Trellis never sees a fingerprint or face, and nothing is kept at the church.',
       how: function (c) { return ol(['Nothing to switch on here: it shows for each person under ' + ui('Me') + ' → ' + ui('Keep it private on this phone') + ', and as one card on Home the first time, on phones and computers that can do it.',
         'Tell your people it is there, and that it is a lock on the app, not a vault: they should keep their phone’s own screen lock on too. It is never offered on a shared or public computer, and in today’s Android app it appears once the app is rebuilt.']); } },

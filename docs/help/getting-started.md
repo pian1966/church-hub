@@ -12,6 +12,16 @@ a time (**Next**, **Back**, **Pause**); **Do this now** just opens the screen. N
 
 If Help can't find your answer, **write to the Office** (**Messages**) and someone at church will help.
 
+## How do I find a page quickly? Is there a search for the menu?
+For: Everyone
+Also asked: Search the menu. I can't find an app. Where is Leave? Find a page by typing. Menu search. Jump to a page.
+
+At the top of the menu on the left is the **Search the menu** box (on a phone: tap **All apps**, and it is at the top). Type part of a
+name – **lea** finds **Leave**, **mess** finds **Messages** – and only the matching pages stay in the list. It also finds a page by another
+word for it: **holiday** finds **Leave**, **inbox** finds **Messages**. Press **Enter** to open the first match, or use the arrow keys to
+choose one. The **x** in the box, or the **Escape** key, brings the whole menu back. It lists only the pages you can open, and it never
+looks through people, messages or books.
+
 ## Is what I ask Help kept or private?
 For: Everyone
 Also asked: Does Help save my questions? Who sees what I type? Is Help safe? Does the AI know my details?

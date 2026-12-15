@@ -412,6 +412,39 @@ var Access = (function () {
     { id: 'run', name: TX('Running the church'), apps: ['leave', 'petty', 'privacy', 'import', 'usage', 'support', 'settings'] },
     { id: 'help', name: TX('Help and about'), apps: ['help', 'words', 'about'] }
   ];
+  /** Other words people may type for an app (the search box at the top of the menu finds an app by its name and by these). English is always searched too. */
+  var MENU_WORDS = {
+    home: TX('start, to do, what’s new, news'),
+    me: TX('my details, my page, profile, account'),
+    messages: TX('inbox, chat, mail, notices'),
+    events: TX('calendar, sign up, register, what’s on'),
+    board: TX('notice board, noticeboard, notices, corkboard'),
+    market: TX('buy, sell, shop, for sale'),
+    reading: TX('bible, reading plan, devotions'),
+    prayer: TX('pray, nations, countries, operation world'),
+    library: TX('books, borrow, loans, dvd'),
+    archive: TX('minutes, records, documents, files'),
+    people: TX('directory, members, contacts, households, families'),
+    groups: TX('small groups, cell groups'),
+    care: TX('cell group, small group, pastoral'),
+    visits: TX('visiting, hospital, sick, unwell, care list'),
+    life: TX('bible study, home group, connect group'),
+    leaders: TX('council, elders, committee, portfolio'),
+    customgroups: TX('teams, committees'),
+    staffgroup: TX('staff, team'),
+    serve: TX('volunteer, help, join a team'),
+    rosters: TX('serving, volunteer, schedule, teams'),
+    leave: TX('holiday, time off, days off, vacation'),
+    petty: TX('cash, money, tin, expenses, spend'),
+    privacy: TX('popia, consent, data, safeguarding'),
+    'import': TX('elvanto, upload, spreadsheet, bring across'),
+    usage: TX('statistics, stats, who is online, analytics'),
+    support: TX('coffee, pay, payment, giving, donate'),
+    settings: TX('options, preferences, set up, access, roles, colours'),
+    help: TX('support, questions, guide, how to'),
+    words: TX('translate, language, wording'),
+    about: TX('version, update, developer, brochure')
+  };
   /** [heading, place under it] for an app; one not named sits at the end of Church family and serving. */
   function bandOf(id) {
     for (var b = 0; b < MENU.length; b++) { var at = MENU[b].apps.indexOf(id); if (at >= 0) return [b, at]; }
@@ -432,7 +465,7 @@ var Access = (function () {
     JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
-    APPS: APPS, apps: apps, MENU: MENU, bandOf: bandOf
+    APPS: APPS, apps: apps, MENU: MENU, MENU_WORDS: MENU_WORDS, bandOf: bandOf
   };
 })();
 if (typeof module !== 'undefined') module.exports = Access;

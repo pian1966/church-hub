@@ -5,7 +5,7 @@
  * librarian hears how to lend, repair or take out an item.
  * Tags (worked out in js/app.js, homeTags): everyone; the role (admin, pastor, rosters, kids, member); librarian; carer
  * (leads a Care Group); lifelead (leads a Midweek Group); senior (the Senior Pastor); oldapp (in an Android app from before a feature the page now has,
- * so it needs updating: today the lock, 0.154.3); staffwork (sees the People list: Administrators, Pastors, Roster
+ * so it needs updating: today the lock, 0.154.4); staffwork (sees the People list: Administrators, Pastors, Roster
  * coordinators, Children's ministry).
  * Texts are English, marked with TX and translated where they are shown (js/i18n/tips.js, js/lang/st.js).
  * To add news: put the newest line first in NEWS with the day it reached the website. Shown on Home for NEWS_DAYS days.

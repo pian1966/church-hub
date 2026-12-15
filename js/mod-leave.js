@@ -9,7 +9,7 @@
   function dayNames(x) { var D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; return String(x).replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/g, function (d) { return I18n.dow()[D.indexOf(d)]; }); }
   function amt(t, n) { return C.fmtDays(n) + ' ' + T(C.unitName(t, n)); }
   var H = Hub, esc = H.esc, S = Store, S2 = Store, C = LeaveCore;
-  var state = { tab: '', away: 'wall', month: '' };
+  var state = { tab: '', away: 'wall', month: '', terms: {}, review: null };
 
   /** Leave Manager's data shape, with staff taken from People. */
   function data() {
@@ -233,54 +233,71 @@
   }
   function picked(cls, scope) { var out = []; (scope || document).querySelectorAll('.' + cls + ':checked').forEach(function (b) { out.push(b.value); }); return out.join(', '); }
 
+  /** A card's heading: a small icon, the title, one plain line under it, and (where there is more to say) an "i" that shows it. */
+  var LSI = {
+    general: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M7 10v4M17 16v4',
+    terms: 'M8 3v4M16 3v4M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 14h2M11 14h2M15 14h2',
+    kinds: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+    info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8h.01M11 12h1v5h1'
+  };
+  function lsHead(icon, title, lead, tip) {
+    return '<div class="ls-head"><span class="ls-ic" aria-hidden="true">' + H.icon(LSI[icon] || H.ICON[icon], 20) + '</span><div class="ls-ht"><h2>' + title + '</h2><p class="ls-lead">' + lead + '</p></div>' +
+      (tip ? '<button type="button" class="icon-btn ghost ls-i" data-act="leave:info" data-text="' + esc(tip) + '" title="' + esc(tip) + '" aria-label="' + esc(T('More about this')) + '">' + H.icon(LSI.info, 18) + '</button>' : '') + '</div>';
+  }
+
   function renderSettings(d) {
-    var lv = S.leave(), st = lv.settings, ded = lv.types.filter(function (t) { return t.deducts; });
+    var lv = S.leave(), st = lv.settings, ded = lv.types.filter(function (t) { return t.deducts; }), today = H.today();
     var staffCount = {}; d.staff.forEach(function (s) { staffCount[s.level] = (staffCount[s.level] || 0) + 1; });
     var y = new Date().getFullYear(), years = [y, y + 1];
-    var html = '<p class="muted">' + T('These work exactly like the tabs in the Leave Manager sheet. Changes apply straight away to everyone’s balances.') + '</p><div class="grid2">';
+    var html = '<p class="muted">' + T('These work exactly like the tabs in the Leave Manager sheet. Changes apply straight away to everyone’s balances.') + '</p><div class="grid2 ls-grid2">';
 
     // General
-    html += '<section class="panel"><h2>' + T('General') + '</h2>' +
-      '<label class="field">' + T('The leave year starts in') + '<select id="ls-start">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (Number(st.LeaveYearStartMonth || 1) === i + 1 ? ' selected' : '') + '>' + T(m) + '</option>'; }).join('') + '</select></label>' +
-      '<div class="field">' + T('Days the church is open') + '<br>' + dayBoxes('ls-open', st.OpenDays) + '<small>' + T('Used for anyone without their own working days.') + '</small></div>' +
+    html += '<section class="panel ls-card ls-general">' + lsHead('general', T('General'), T('When the leave year starts, which days the church is open and how new staff are treated.')) +
+      '<label class="field"><span class="ls-lab">' + T('The leave year starts in') + '</span><select id="ls-start">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (Number(st.LeaveYearStartMonth || 1) === i + 1 ? ' selected' : '') + '>' + T(m) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="field"><span class="ls-lab">' + T('Days the church is open') + '</span>' + dayBoxes('ls-open', st.OpenDays) + '<small>' + T('Used for anyone without their own working days.') + '</small></div>' +
       '<label class="check"><input type="checkbox" id="ls-prorata"' + (/^false$/i.test(String(st.ProRata)) ? '' : ' checked') + '><span>' + T('New staff get a share of the year’s allowance (pro-rata)') + '</span></label>' +
       '<label class="check"><input type="checkbox" id="ls-neg"' + (/^true$/i.test(String(st.AllowNegative)) ? ' checked' : '') + '><span>' + T('Staff may ask for more leave than they have left (Administrators can always approve it)') + '</span></label>' +
       '<button class="btn small" data-autosave data-act="leave:savegeneral">' + T('Save') + '</button></section>';
 
     // Terms
     var terms = lv.terms.slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; });
-    html += '<section class="panel"><h2>' + T('School terms') + '</h2><p class="hint" style="margin-top:0">' + T('Needed for leave limited per term (e.g. one Weekend Off per term).') + '</p><div id="ls-terms">' +
-      terms.map(termRow).join('') + '</div><div class="btns" style="margin-top:8px"><button class="btn small" data-act="leave:addterm">' + H.icon(H.ICON.plus, 16) + T('Add a term') + '</button><button class="btn small" data-autosave data-act="leave:saveterms">' + T('Save terms') + '</button></div></section>';
+    var next = terms.filter(function (t) { return termOk(t) && t.start > today; })[0];
+    html += '<section class="panel ls-card ls-terms">' + lsHead('terms', T('School terms'), T('Needed for leave types that are limited per term (e.g. one Weekend Off per term etc).')) +
+      (next ? '<p class="ls-next">' + TN('Next term starts in {n} day', 'Next term starts in {n} days', Math.round(dnum(next.start) - dnum(today))) + ' <span class="muted">· ' + esc(next.name) + '</span></p>' : '') +
+      '<div id="ls-terms" class="ls-rows">' + termGroups(terms, today) + '</div><div id="ls-review">' + (state.review ? reviewHtml(state.review, today) : '') + '</div>' +
+      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addterm">' + H.icon(H.ICON.plus, 16) + T('Add a term') + '</button><button class="btn small" data-autosave data-act="leave:saveterms">' + T('Save terms') + '</button></div></section>';
 
     // Categories and allowances
-    html += '<section class="panel" style="grid-column:1/-1"><h2>' + T('Staff categories and allowances') + '</h2><p class="hint" style="margin-top:0">' + T('Days per leave year for each category. Leave a box empty if that category doesn’t get that kind of leave. The “Administrator” category manages leave but doesn’t take it here.') + '</p>' +
-      '<div class="table-wrap"><table class="simple" id="ls-levels"><thead><tr><th>' + T('Category') + '</th><th>' + T('Working days') + '</th>' + ded.map(function (t) { return '<th class="lt">' + esc(t.name) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+    html += '<section class="panel ls-card ls-cats ls-wide">' + lsHead('people', T('Staff categories and allowances'), T('How many days of each kind of leave each kind of staff member gets.'), T('Days per leave year for each category. Leave a box empty if that category doesn’t get that kind of leave. The “Administrator” category manages leave but doesn’t take it here.')) +
+      '<div id="ls-levels" class="ls-rows">' +
       lv.levels.map(function (l, i) {
-        return '<tr data-i="' + i + '"><td><b>' + esc(l.label || l.level) + '</b><br><span class="muted small">' + TN('{n} staff member', '{n} staff', staffCount[l.level] || 0) + '</span></td><td>' + dayBoxes('ls-wd', l.workDays) + '</td>' +
-          ded.map(function (t) { var v = l.ent[t.code]; return '<td class="lt"><input class="ls-ent" data-code="' + t.code + '" type="number" min="0" step="0.5" style="width:64px" value="' + (v == null ? '' : v) + '" aria-label="' + esc(T('{type} for {category}', { type: t.name, category: l.level })) + '"></td>'; }).join('') +
-          '<td>' + (staffCount[l.level] ? '' : '<button class="icon-btn ghost" data-act="leave:dellevel" data-i="' + i + '" aria-label="Remove category ' + esc(l.level) + '">' + H.icon(H.ICON.trash, 18) + '</button>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<div class="btns"><button class="btn small" data-act="leave:addlevel">' + H.icon(H.ICON.plus, 16) + T('Add a category') + '</button><button class="btn small" data-autosave data-act="leave:savelevels">' + T('Save categories') + '</button></div></section>';
+        return '<div class="ls-level ls-row" data-i="' + i + '"><div class="ls-row-head"><div class="ls-title"><b>' + esc(l.label || l.level) + '</b><span class="muted small">' + TN('{n} staff member', '{n} staff', staffCount[l.level] || 0) + '</span></div>' +
+          (staffCount[l.level] ? '<span class="ls-nodel"></span>' : delBtn('leave:dellevel', ' data-i="' + i + '"', 'Remove category ' + l.level)) + '</div>' +
+          '<div class="field"><span class="ls-lab">' + T('Working days') + '</span>' + dayBoxes('ls-wd', l.workDays) + '</div>' +
+          '<div class="ls-grid ls-ents">' + ded.map(function (t) { var v = l.ent[t.code]; return '<label class="field"><span class="ls-lab">' + esc(t.name) + '</span><input class="ls-ent" data-code="' + t.code + '" type="number" min="0" step="0.5" value="' + (v == null ? '' : v) + '" aria-label="' + esc(T('{type} for {category}', { type: t.name, category: l.level })) + '"></label>'; }).join('') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addlevel">' + H.icon(H.ICON.plus, 16) + T('Add a category') + '</button><button class="btn small" data-autosave data-act="leave:savelevels">' + T('Save categories') + '</button></div></section>';
 
     html += renderRules(lv);
 
     // Leave types
-    html += '<section class="panel"><h2>' + T('Kinds of leave') + '</h2><div class="list">' + lv.types.map(function (t, i) {
-      return '<div class="item" style="flex-wrap:wrap"><span class="dot" style="--c:' + esc(t.colour) + '"></span><span class="grow" style="min-width:160px"><input class="ls-tname" data-i="' + i + '" value="' + esc(t.name) + '" aria-label="' + esc(T('Name')) + '" style="width:100%"><small>' + esc(t.code) + ' · ' + T(t.deducts ? 'uses an allowance' : 'no allowance') + (t.perTerm ? ' · ' + T('{n} per term', { n: t.perTerm }) : '') + '</small></span>' +
-        '<label class="check" style="margin:0"><input type="checkbox" class="ls-tappr" data-i="' + i + '"' + (t.needsApproval === false ? '' : ' checked') + '><span>' + T('Needs approval') + '</span></label>' +
-        '<label class="check" style="margin:0"><input type="checkbox" class="ls-tuse" data-i="' + i + '"' + (t.active === false ? '' : ' checked') + '><span>' + T('In use') + '</span></label></div>';
-    }).join('') + '</div><div class="btns" style="margin-top:10px"><button class="btn small" data-act="leave:addtype">' + H.icon(H.ICON.plus, 16) + T('Add a kind of leave') + '</button><button class="btn small" data-autosave data-act="leave:savetypes">' + T('Save') + '</button></div></section>';
+    html += '<section class="panel ls-card ls-kinds">' + lsHead('kinds', T('Kinds of leave'), T('The kinds of leave staff can ask for, and whether each needs approval.')) + '<div class="ls-rows">' + lv.types.map(function (t, i) {
+      return '<div class="ls-kind ls-row"><div class="ls-row-head"><label class="field"><span class="ls-lab"><span class="dot" style="--c:' + esc(t.colour) + '"></span>' + T('Name') + '</span><input class="ls-tname" data-i="' + i + '" value="' + esc(t.name) + '" aria-label="' + esc(T('Name')) + '"></label></div>' +
+        '<small class="ls-meta">' + esc(t.code) + ' · ' + T(t.deducts ? 'uses an allowance' : 'no allowance') + (t.perTerm ? ' · ' + T('{n} per term', { n: t.perTerm }) : '') + '</small>' +
+        '<div class="ls-foot"><label class="check"><input type="checkbox" class="ls-tappr" data-i="' + i + '"' + (t.needsApproval === false ? '' : ' checked') + '><span>' + T('Needs approval') + '</span></label>' +
+        '<label class="check"><input type="checkbox" class="ls-tuse" data-i="' + i + '"' + (t.active === false ? '' : ' checked') + '><span>' + T('In use') + '</span></label></div></div>';
+    }).join('') + '</div><div class="ls-actions"><button class="btn small ls-add" data-act="leave:addtype">' + H.icon(H.ICON.plus, 16) + T('Add a kind of leave') + '</button><button class="btn small" data-autosave data-act="leave:savetypes">' + T('Save') + '</button></div></section>';
 
     // Public holidays
     var hol = lv.holidays.filter(function (h) { return +h.date.slice(0, 4) >= y; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var missing = years.filter(function (yy) { return !lv.holidays.some(function (h) { return +h.date.slice(0, 4) === yy && !h.church; }); });
-    html += '<section class="panel"><h2>' + T('Public holidays and church closures') + '</h2><p class="hint" style="margin-top:0">' + T('These days don’t use anyone’s leave.') + '</p>' +
-      (missing.length ? '<p class="note warn">' + missing.map(function (yy) { return '<button class="btn small" data-act="leave:addsa" data-y="' + yy + '">' + T('Add South African public holidays for {year}', { year: yy }) + '</button>'; }).join(' ') + '</p>' : '') +
-      '<div class="list" style="max-height:320px;overflow:auto">' + hol.map(function (h) {
-        return '<div class="item"><span class="grow"><b>' + esc(H.fmt(h.date, true)) + '</b><small>' + esc(h.name) + '</small></span><button class="icon-btn ghost" data-act="leave:delhol" data-date="' + h.date + '" aria-label="' + esc(T('Remove {name}', { name: h.name })) + '">' + H.icon(H.ICON.trash, 18) + '</button></div>';
-      }).join('') + '</div><div class="two" style="margin-top:10px"><label class="field req">' + T('Date') + '<input type="date" id="ls-hd"></label><label class="field req">' + T('Name') + '<input id="ls-hn" placeholder="' + esc(T('e.g. Office closed – Christmas week')) + '"></label></div>' +
-      '<button class="btn small" data-act="leave:addhol">' + T('Add this day') + '</button>' +
-      (lv.holidays.some(function (h) { return +h.date.slice(0, 4) === y + 2 && !h.church; }) ? '' : ' <button class="link" data-act="leave:addsa" data-y="' + (y + 2) + '">' + T('Add public holidays for {year}', { year: y + 2 }) + '</button>') +
+    html += '<section class="panel ls-card ls-hols">' + lsHead('leave', T('Public holidays and church closures'), T('These days don’t use anyone’s leave.')) +
+      (missing.length ? '<p class="note warn">' + missing.map(function (yy) { return '<button class="btn small ls-add" data-act="leave:addsa" data-y="' + yy + '">' + H.icon(H.ICON.plus, 16) + T('Add South African public holidays for {year}', { year: yy }) + '</button>'; }).join(' ') + '</p>' : '') +
+      '<div class="ls-rows ls-scroll">' + hol.map(function (h) {
+        return '<div class="ls-hol ls-row"><div class="ls-row-head"><div class="ls-title"><b>' + esc(H.fmt(h.date, true)) + '</b><span>' + esc(h.name) + '</span></div>' + delBtn('leave:delhol', ' data-date="' + h.date + '"', T('Remove {name}', { name: h.name })) + '</div></div>';
+      }).join('') + '</div><div class="ls-row ls-addrow"><div class="ls-grid"><label class="field req"><span class="ls-lab">' + T('Date') + '</span><input type="date" id="ls-hd"></label><label class="field req"><span class="ls-lab">' + T('Name') + '</span><input id="ls-hn" placeholder="' + esc(T('e.g. Office closed – Christmas week')) + '"></label></div>' +
+      '<button class="btn small ls-add" data-act="leave:addhol">' + H.icon(H.ICON.plus, 16) + T('Add this day') + '</button></div>' +
+      (lv.holidays.some(function (h) { return +h.date.slice(0, 4) === y + 2 && !h.church; }) ? '' : '<button class="link" data-act="leave:addsa" data-y="' + (y + 2) + '">' + T('Add public holidays for {year}', { year: y + 2 }) + '</button>') +
       '</section>';
     return html + '</div>';
   }
@@ -294,31 +311,31 @@
   };
   function renderRules(lv) {
     var today = H.today(), cats = lv.levels.map(function (l) { return l.level; });
-    return '<section class="panel" id="ls-rules" style="grid-column:1/-1"><h2>' + T('Cover rules and blocked days') + '</h2>' +
-      '<p class="hint" style="margin-top:0">' + T('Stop the church being left without the people it needs. “At least … on duty” checks how many are still working; “No leave” blocks days such as Christmas. Warn lets the request through with a warning; Block stops staff sending it. Administrators can always approve anyway.') + '</p>' +
-      (lv.rules || []).map(function (r, i) {
+    return '<section class="panel ls-card ls-rules ls-wide" id="ls-rules">' + lsHead('privacy', T('Cover rules and blocked days'), T('Keep the church covered on the days that matter.'), T('Stop the church being left without the people it needs. “At least … on duty” checks how many are still working; “No leave” blocks days such as Christmas. Warn lets the request through with a warning; Block stops staff sending it. Administrators can always approve anyway.')) +
+      '<div class="ls-rows">' + (lv.rules || []).map(function (r, i) {
         var next = r.from ? C.nextOccurrence(r, today) : null, min = /min/i.test(String(r.kind));
-        return '<div class="ls-rule" data-i="' + i + '"><div class="ls-rule-row">' +
-          '<label class="field">' + T('Name') + '<input class="lr-name" value="' + esc(r.name || '') + '" placeholder="' + esc(T('e.g. Christmas services')) + '"></label>' +
-          '<label class="field">' + T('Rule') + '<select class="lr-kind"><option value="Minimum on duty"' + (min ? ' selected' : '') + '>' + T('At least … on duty') + '</option><option value="No leave"' + (min ? '' : ' selected') + '>' + T('No leave') + '</option></select></label>' +
-          '<label class="field">' + T('Who') + '<select class="lr-cat"><option value="">' + T('All staff') + '</option>' + cats.map(function (c) { return '<option' + (String(r.category || '') === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>' +
-          '<label class="field lr-minf">' + T('How many') + '<input class="lr-min" type="number" min="1" value="' + esc(r.min || 1) + '"></label>' +
-          '<label class="field">' + T('If broken') + '<select class="lr-act"><option value="Warn"' + (/block/i.test(String(r.action)) ? '' : ' selected') + '>' + T('Warn') + '</option><option value="Block"' + (/block/i.test(String(r.action)) ? ' selected' : '') + '>' + T('Block') + '</option></select></label></div>' +
-          '<div class="ls-rule-row"><div class="field">' + T('Days of the week') + '<br>' + dayBoxes('lr-day', r.days) + '<small>' + T('None ticked = every day.') + '</small></div>' +
-          '<label class="field">' + T('From') + '<input class="lr-from" value="' + esc(r.from || '') + '" placeholder="24 Dec"></label>' +
-          '<label class="field">' + T('To') + '<input class="lr-to" value="' + esc(r.to || '') + '" placeholder="26 Dec"></label>' +
-          '<label class="field grow">' + T('Message for staff') + '<input class="lr-msg" value="' + esc(r.message || '') + '"></label></div>' +
-          '<div class="ls-rule-row" style="align-items:center"><label class="check" style="margin:0"><input type="checkbox" class="lr-on"' + (r.active === false ? '' : ' checked') + '><span>' + T('On') + '</span></label>' +
-          (next ? '<span class="muted small grow">' + esc(T('Next: {dates}', { dates: next.start === next.end ? H.fmt(next.start, true) : H.fmt(next.start) + ' – ' + H.fmt(next.end, true) })) + '</span>' : '<span class="grow"></span>') +
-          '<button class="icon-btn ghost" data-act="leave:delrule" data-i="' + i + '" aria-label="' + esc(T('Remove this rule')) + '">' + H.icon(H.ICON.trash, 18) + '</button></div></div>';
-      }).join('') +
-      '<p class="hint">' + T('From and To: a date every year (24 Dec), Easter-based (Easter-2 is Good Friday, Easter+1 Family Day), or one date (2026-11-27). Leave both empty for all year.') + '</p>' +
-      '<div class="btns"><button class="btn small" data-act="leave:addrule" data-preset="sunday">' + H.icon(H.ICON.plus, 16) + T('A pastor every Sunday') + '</button>' +
-      '<button class="btn small" data-act="leave:addrule" data-preset="christmas">' + H.icon(H.ICON.plus, 16) + T('Christmas') + '</button>' +
-      '<button class="btn small" data-act="leave:addrule" data-preset="easter">' + H.icon(H.ICON.plus, 16) + T('Easter') + '</button>' +
-      '<button class="btn small" data-act="leave:addrule" data-preset="blank">' + H.icon(H.ICON.plus, 16) + T('Another rule') + '</button>' +
+        return '<div class="ls-rule ls-row" data-i="' + i + '"><div class="ls-row-head">' +
+          '<label class="field"><span class="ls-lab">' + T('Name') + '</span><input class="lr-name" value="' + esc(r.name || '') + '" placeholder="' + esc(T('e.g. Christmas services')) + '"></label>' + delBtn('leave:delrule', ' data-i="' + i + '"', T('Remove this rule')) + '</div>' +
+          '<div class="ls-grid">' +
+          '<label class="field"><span class="ls-lab">' + T('Rule') + '</span><select class="lr-kind"><option value="Minimum on duty"' + (min ? ' selected' : '') + '>' + T('At least … on duty') + '</option><option value="No leave"' + (min ? '' : ' selected') + '>' + T('No leave') + '</option></select></label>' +
+          '<label class="field"><span class="ls-lab">' + T('Who') + '</span><select class="lr-cat"><option value="">' + T('All staff') + '</option>' + cats.map(function (c) { return '<option' + (String(r.category || '') === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="field lr-minf"><span class="ls-lab">' + T('How many') + '</span><input class="lr-min" type="number" min="1" value="' + esc(r.min || 1) + '"></label>' +
+          '<label class="field"><span class="ls-lab">' + T('If broken') + '</span><select class="lr-act"><option value="Warn"' + (/block/i.test(String(r.action)) ? '' : ' selected') + '>' + T('Warn') + '</option><option value="Block"' + (/block/i.test(String(r.action)) ? ' selected' : '') + '>' + T('Block') + '</option></select></label></div>' +
+          '<div class="field"><span class="ls-lab">' + T('Days of the week') + '</span>' + dayBoxes('lr-day', r.days) + '<small>' + T('None ticked = every day.') + '</small></div>' +
+          '<div class="ls-grid ls-pair"><label class="field"><span class="ls-lab">' + T('From') + '</span><input class="lr-from" value="' + esc(r.from || '') + '" placeholder="24 Dec"></label>' +
+          '<label class="field"><span class="ls-lab">' + T('To') + '</span><input class="lr-to" value="' + esc(r.to || '') + '" placeholder="26 Dec"></label></div>' +
+          '<label class="field"><span class="ls-lab">' + T('Message for staff') + '</span><input class="lr-msg" value="' + esc(r.message || '') + '"></label>' +
+          '<div class="ls-foot"><label class="check"><input type="checkbox" class="lr-on"' + (r.active === false ? '' : ' checked') + '><span>' + T('On') + '</span></label>' +
+          (next ? '<span class="muted small grow">' + esc(T('Next: {dates}', { dates: next.start === next.end ? H.fmt(next.start, true) : H.fmt(next.start) + ' – ' + H.fmt(next.end, true) })) + '</span>' : '<span class="grow"></span>') + '</div></div>';
+      }).join('') + '</div>' +
+      '<p class="hint ls-small">' + T('From and To: a date every year (24 Dec), Easter-based (Easter-2 is Good Friday, Easter+1 Family Day), or one date (2026-11-27). Leave both empty for all year.') + '</p>' +
+      '<div class="ls-actions"><button class="btn small ls-add" data-act="leave:addrule" data-preset="sunday">' + H.icon(H.ICON.plus, 16) + T('A pastor every Sunday') + '</button>' +
+      '<button class="btn small ls-add" data-act="leave:addrule" data-preset="christmas">' + H.icon(H.ICON.plus, 16) + T('Christmas') + '</button>' +
+      '<button class="btn small ls-add" data-act="leave:addrule" data-preset="easter">' + H.icon(H.ICON.plus, 16) + T('Easter') + '</button>' +
+      '<button class="btn small ls-add" data-act="leave:addrule" data-preset="blank">' + H.icon(H.ICON.plus, 16) + T('Another rule') + '</button>' +
       '<button class="btn small" data-autosave data-act="leave:saverules">' + T('Save') + '</button></div></section>';
   }
+
   /** The rules as typed on the page (so adding or removing one keeps what was typed in the others). */
   function typedRules() {
     var out = [];
@@ -329,11 +346,66 @@
     });
     return out;
   }
-  function termRow(t) {
-    return '<div class="ls-term"><label class="field" style="margin:0 0 6px">' + T('Name') + '<input class="ls-tn" value="' + esc(t.name || '') + '" placeholder="' + esc(T('e.g. Term 1 2027')) + '"></label>' +
-      '<div class="ls-term-dates"><label class="field" style="margin:0">' + T('Starts') + '<input type="date" class="ls-ts" value="' + esc(t.start || '') + '"></label><label class="field" style="margin:0">' + T('Ends') + '<input type="date" class="ls-te" value="' + esc(t.end || '') + '"></label>' +
-      '<button class="icon-btn ghost" data-act="leave:delterm" aria-label="' + esc(T('Remove this term')) + '">' + H.icon(H.ICON.trash, 18) + '</button></div></div>';
+  /* ---------- School terms: grouped by school year, a timeline of blocks, the current term ---------- */
+  // TODO source of term dates: it is not confirmed whether the church office types them in from a school calendar or they are
+  // fetched from somewhere, so the screen says nothing about where they come from (docs: claude/school-terms-settings-note.md).
+  var DAY = 864e5;
+  function dnum(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? Date.UTC(+p[0], +p[1] - 1, +p[2]) / DAY : NaN; }
+  var FULL = [TX('Sunday'), TX('Monday'), TX('Tuesday'), TX('Wednesday'), TX('Thursday'), TX('Friday'), TX('Saturday')];   // translated where shown
+  function dayName(iso) { var n = dnum(iso); return isNaN(n) ? '' : T(FULL[new Date(n * DAY).getUTCDay()]); }
+  function termOk(t) { return !isNaN(dnum(t.start)) && !isNaN(dnum(t.end)) && dnum(t.end) >= dnum(t.start); }
+  /** "Term 1 2026" → "Term 1" for the small blocks of the timeline. */
+  function shortTerm(n) { n = String(n || ''); return n.replace(/\s*\b(19|20)\d\d\b/, '').trim() || n; }
+  function delBtn(act, attrs, label) { return '<button type="button" class="icon-btn ghost ls-del" data-act="' + act + '"' + (attrs || '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' + H.icon(H.ICON.trash, 18) + '</button>'; }
+  function termRow(t, today) {
+    var cur = !!(t.start && t.end && today && t.start <= today && today <= t.end), bad = !!(t.start && t.end && t.end < t.start);
+    return '<div class="ls-term ls-row' + (cur ? ' is-current' : '') + (bad ? ' is-bad' : '') + '"><div class="ls-row-head"><label class="field"><span class="ls-lab">' + T('Name') + (cur ? '<span class="tag ls-cur">' + T('Current term') + '</span>' : '') + '</span><input class="ls-tn" value="' + esc(t.name || '') + '" placeholder="' + esc(T('e.g. Term 1 2027')) + '"></label>' +
+      delBtn('leave:delterm', '', T('Remove this term')) + '</div>' +
+      '<div class="ls-dates"><label class="field">' + T('Starts') + '<input type="date" class="ls-ts" value="' + esc(t.start || '') + '"><small class="ls-dn ls-dn-s">' + esc(dayName(t.start)) + '</small></label>' +
+      '<label class="field">' + T('Ends') + '<input type="date" class="ls-te" value="' + esc(t.end || '') + '"><small class="ls-dn ls-dn-e">' + esc(dayName(t.end)) + '</small></label></div>' +
+      '<p class="ls-calm" role="status"' + (bad ? '' : ' hidden') + '>' + T('The end date is before the start date.') + '</p></div>';
   }
+  /** One row of blocks for a school year: a block per term, an open gap for each holiday, a marker for today. */
+  function termLine(list, today) {
+    var ok = list.filter(termOk).sort(function (a, b) { return a.start < b.start ? -1 : 1; }); if (!ok.length) return '';
+    var a = dnum(ok[0].start), b = Math.max.apply(null, ok.map(function (t) { return dnum(t.end); })) + 1, at = a, h = '';
+    ok.forEach(function (t) {
+      var s = dnum(t.start), e = dnum(t.end) + 1; if (e <= at) return;
+      if (s > at) h += '<i class="ls-gap" style="flex-grow:' + (s - at) + '"></i>';
+      s = Math.max(s, at); at = e;
+      var cur = t.start <= today && today <= t.end, tip = t.name + ': ' + H.fmt(t.start) + ' – ' + H.fmt(t.end, true);
+      h += '<b class="ls-blk' + (cur ? ' is-current' : '') + '" style="flex-grow:' + (e - s) + '" title="' + esc(tip) + '"><span>' + esc(shortTerm(t.name)) + '</span></b>';
+    });
+    var td = dnum(today);
+    return '<div class="ls-line" role="img" aria-label="' + esc(T('School terms')) + '">' + h + (td >= a && td < b ? '<s class="ls-now" style="left:' + ((td - a) / (b - a) * 100).toFixed(2) + '%"></s>' : '') + '</div>';
+  }
+  function termYear(t) { return String(t.start || t.end || '').slice(0, 4) || '–'; }
+  function termGroups(terms, today) {
+    var years = {}; terms.forEach(function (t) { (years[termYear(t)] = years[termYear(t)] || []).push(t); });
+    return Object.keys(years).sort().map(function (y) {
+      var list = years[y], last = list.reduce(function (m, t) { return t.end > m ? t.end : m; }, ''), open = state.terms[y] != null ? state.terms[y] : (!last || last >= today);
+      return '<details class="ls-year" data-y="' + esc(y) + '"' + (open ? ' open' : '') + '><summary><span class="ls-yh">' + T('School year {year}', { year: y }) + '</span><span class="muted small">' + TN('{n} term', '{n} terms', list.length) + '</span></summary>' +
+        termLine(list, today) + list.map(function (t) { return termRow(t, today); }).join('') +
+        (/^\d{4}$/.test(y) && !years[String(+y + 1)] ? '<button type="button" class="btn small ls-add" data-act="leave:copyterms" data-y="' + y + '">' + H.icon(H.ICON.plus, 16) + T('Copy this term pattern to next year') + '</button>' : '') + '</details>';
+    }).join('');
+  }
+  /** The terms copied to next year, waiting for review (kept in `state.review` so a redraw of the page doesn't lose them). */
+  function reviewHtml(r, today) {
+    return '<div class="ls-review" data-noauto><p class="ls-calm ok" role="status">' + T('Terms for {year} are ready. Check the dates, then save.', { year: r.year }) + '</p>' + r.rows.map(function (t) { return termRow(t, today); }).join('') +
+      '<div class="ls-actions"><button class="btn small primary" data-act="leave:saveterms" data-review="1">' + T('Save these terms') + '</button><button class="btn small" data-act="leave:discardterms">' + T('Discard') + '</button></div></div>';
+  }
+  function keepReview() {
+    if (!state.review) return;
+    state.review.rows = Array.prototype.map.call(document.querySelectorAll('#ls-review .ls-term'), function (r) { return { name: r.querySelector('.ls-tn').value, start: r.querySelector('.ls-ts').value, end: r.querySelector('.ls-te').value }; });
+  }
+  /** Shows the day name and the calm "end is before start" note as dates are typed. */
+  function termCheck(row) {
+    var a = row.querySelector('.ls-ts'), b = row.querySelector('.ls-te'), bad = !!(a.value && b.value && b.value < a.value);
+    row.querySelector('.ls-dn-s').textContent = dayName(a.value); row.querySelector('.ls-dn-e').textContent = dayName(b.value);
+    row.classList.toggle('is-bad', bad); row.querySelector('.ls-calm').hidden = !bad;
+  }
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { var r = e.target && e.target.closest && e.target.closest('.ls-term'); if (r && e.target.matches('.ls-ts, .ls-te')) termCheck(r); if (r && r.closest('#ls-review')) keepReview(); }, true); });
+  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('ls-year')) state.terms[e.target.dataset.y] = e.target.open; }, true);
 
   /* ---------- request form ---------- */
   function requestDialog(whoId, editId) {
@@ -529,22 +601,39 @@
         lv.settings.AllowNegative = document.getElementById('ls-neg').checked ? 'TRUE' : 'FALSE';
         S.saveLeave('Changed leave settings'); H.render(); H.toast(T('Saved'));
       },
-      addterm: function () { var box = document.getElementById('ls-terms'), div = document.createElement('div'); div.innerHTML = termRow({}); box.appendChild(div.firstChild); box.lastChild.querySelector('input').focus(); },
-      delterm: function (el) { el.closest('.ls-term').remove(); var b = document.querySelector('[data-act="leave:saveterms"]'); if (b) b.click(); },
-      saveterms: function () {
-        var out = [], bad = '';
-        document.querySelectorAll('.ls-term').forEach(function (r) {
+      addterm: function () { var box = document.getElementById('ls-terms'), div = document.createElement('div'); div.innerHTML = termRow({}, H.today()); box.appendChild(div.firstChild); box.lastChild.querySelector('input').focus(); },
+      delterm: function (el) {
+        var row = el.closest('.ls-term'), review = !!el.closest('#ls-review'); row.remove();
+        if (review) { keepReview(); return; }   // terms still waiting to be reviewed are not saved yet: dropping one saves nothing
+        var b = document.querySelector('[data-act="leave:saveterms"]'); if (b) b.click();
+      },
+      saveterms: function (el) {
+        // Saved as you go: the terms on the page. The copied terms waiting for review (#ls-review) are added only by their own Save button.
+        var out = [], bad = '', rows = el && el.dataset && el.dataset.review ? '.ls-term' : '#ls-terms .ls-term';
+        document.querySelectorAll(rows).forEach(function (r) {
           var n = r.querySelector('.ls-tn').value.trim(), a = r.querySelector('.ls-ts').value, b = r.querySelector('.ls-te').value;
           if (!n && !a && !b) return;
           if (!n || !a || !b || b < a) bad = T('Each term needs a name, a start and an end date (the end after the start).'); else out.push({ name: n, start: a, end: b });
         });
         if (bad) { H.toast(bad, true); return; }
+        if (el && el.dataset && el.dataset.review) state.review = null;
         S.leave().terms = out.sort(function (x, y) { return x.start < y.start ? -1 : 1; });
         S.saveLeave('Changed school terms'); H.render(); H.toast(T('Terms saved'));
       },
+      /** "Copy this term pattern to next year": the same terms a year later, shown for review; nothing is saved until the person says so. */
+      copyterms: function (el) {
+        var y = el.dataset.y, ny = String(+y + 1), box = document.getElementById('ls-review'); if (!box) return;
+        var shift = function (iso) { var p = String(iso).split('-'); return (+p[0] + 1) + '-' + p[1] + '-' + (p[1] === '02' && p[2] === '29' ? '28' : p[2]); };
+        var rows = S.leave().terms.filter(function (t) { return termYear(t) === y && termOk(t); }).map(function (t) { return { name: String(t.name).split(y).join(ny), start: shift(t.start), end: shift(t.end) }; });
+        if (!rows.length) return;
+        state.review = { year: ny, rows: rows }; box.innerHTML = reviewHtml(state.review, H.today());
+        box.scrollIntoView({ block: 'center' });
+      },
+      discardterms: function () { state.review = null; var box = document.getElementById('ls-review'); if (box) box.innerHTML = ''; },
+      info: function (el) { H.toast(el.dataset.text || ''); },
       savelevels: function () {
         var lv = S.leave(), bad = '';
-        document.querySelectorAll('#ls-levels tbody tr').forEach(function (tr) {
+        document.querySelectorAll('#ls-levels .ls-level').forEach(function (tr) {
           var l = lv.levels[+tr.dataset.i], wd = picked('ls-wd', tr);
           if (!wd) bad = T('Tick the working days for {category}.', { category: l.level });
           l.workDays = wd; l.ent = {};

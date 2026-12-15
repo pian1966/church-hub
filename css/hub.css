@@ -363,6 +363,33 @@ a.stat { color: var(--ink); text-decoration: none; } a.stat:hover { border-color
 .lv-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); }
 .lv-bar-col { width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; min-height: 0; }
 .lv-bar-col i { display: block; background: var(--c); min-height: 2px; } .lv-bar b { font-size: 11px; color: var(--ink); margin-top: 3px; min-height: 14px; }
+/* Team balances pictures (js/mod-leave.js teamPicture): the leave-year ring, a bar per kind of leave, a small bar under each person's number */
+.lv-team-top { display: grid; gap: 12px; margin-bottom: 18px; }
+.lv-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.lv-hero-txt { flex: 1 1 180px; min-width: 0; } .lv-hero-txt h2 { margin: 0 0 2px; font-size: 18px; } .lv-hero-txt p { margin: 0; }
+.lv-hero .stats { flex: 2 1 260px; margin: 0; align-items: start; }
+.lv-ring { position: relative; width: 104px; height: 104px; flex: 0 0 auto; }
+.lv-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.lv-ring circle { fill: none; stroke-width: 9; } .lv-ring .tr { stroke: var(--line); } .lv-ring .fg { stroke: color-mix(in srgb, var(--accent) 55%, var(--ink)); stroke-linecap: round; }
+.lv-ring-n { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.lv-ring-n b { font-size: 28px; } .lv-ring-n small { font-size: 11.5px; color: var(--muted); }
+.lv-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 20px; margin-top: 4px; }
+.lv-type-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.lv-type-t { margin: 6px 0 0; font-weight: 600; } .lv-type-s { margin: 2px 0 0; font-size: 12.5px; }
+.lv-big, .lv-mini { --c: var(--accent); position: relative; display: flex; overflow: hidden; background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 28%, var(--line)); }
+.lv-big { height: 14px; border-radius: 7px; } .lv-mini { height: 6px; border-radius: 3px; margin-top: 5px; min-width: 56px; }
+.lv-big i, .lv-mini i { display: block; height: 100%; flex: 0 0 auto; }
+.lv-k { background: var(--c, var(--ink)); }
+.lv-w { background: repeating-linear-gradient(135deg, var(--c, var(--ink)) 0 3px, color-mix(in srgb, var(--c, var(--ink)) 35%, var(--surface)) 3px 6px); }
+.lv-big::after, .lv-mini::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: var(--m, 0); width: 2px; margin-left: -1px; background: var(--ink); opacity: .7; }
+.lv-types + .lv-legend { margin-top: 14px; }
+.lv-legend .lv-sw { --c: var(--ink); border-radius: 3px; }
+.lv-legend .lv-sw.lv-k { background: var(--ink); }
+.lv-legend .lv-sw.lv-w { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 35%, var(--surface)) 3px 6px); }
+.lv-legend .lv-sw.lv-l { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
+.lv-legend .lv-sw.lv-tick { width: 2px; background: var(--ink); border: 0; border-radius: 0; margin: 0 8px 0 6px; opacity: .7; }
+td.lt .lv-mini { margin: 5px auto 0; width: 72px; max-width: 100%; }
+@media (max-width: 600px) { .lv-hero { gap: 10px 14px; } .lv-ring { width: 88px; height: 88px; } .lv-ring-n b { font-size: 24px; } }
 .bal .stat { border-left: 4px solid var(--c, var(--accent)); }
 .bar { height: 6px; background: #EFEAE4; border-radius: 4px; overflow: hidden; margin-top: 8px; } .bar i { display: block; height: 100%; background: var(--c, var(--accent)); }
 .fbal { border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--c, #E8590C) 9%, var(--surface)); border: 1px solid var(--line); border-left: 4px solid var(--c, #E8590C); margin: -4px 0 14px; font-size: 14px; }

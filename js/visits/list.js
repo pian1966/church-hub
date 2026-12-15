@@ -51,7 +51,7 @@
       var a = V.add; if (!a || a.pid !== pid) return;
       a.looking = false; a.found = e || null; if (!a.chose) a.level = startLevel(pid);
       if (document.querySelector('[data-act="visits:addgo"],[data-v-add]')) addDialog();
-    });
+    }, function (x) { var a = V.add; if (a && a.pid === pid) a.failed = true; P.fail(x); });   // could not look: the button stays off (never added as new over an entry that may exist)
   }
   /** Where the level chips start: 3, or for a closed entry the level it ended at (Bereaved or Other when it had none). */
   function startLevel(pid) { var e = closedEntry(pid); return !e ? 3 : e.levelEnd >= 1 && e.levelEnd <= 4 ? e.levelEnd : e.why === 'bereaved' ? 'b' : e.why === 'other' ? 'o' : 3; }
@@ -72,7 +72,7 @@
     var a = V.add; if (!a || !a.pid || a.looking) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid);
     var data = { open: true, level: typeof lv === 'number' ? lv : 0, why: typeof lv === 'number' ? (lv === 4 ? 'housebound' : 'ill') : lv === 'b' ? 'bereaved' : 'other', where: was ? was.where || 'home' : 'home' };
     if (p || !was) { data.card = Object.assign({}, was && was.card || {}, P.cardOf(p || { firstName: P.nameOf(a.pid) })); if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20); }
-    S.careSave(a.pid, data, was ? 'reopened' : 'added').then(function () {
+    S.careSave(a.pid, data, was ? 'reopened' : 'added', { add: true }).then(function () {
       V.add = null; H.closeModal(); H.toast(was ? T('{name} is back on the care list.', { name: P.nameOf(a.pid, was) }) : T('{name} is on the care list.', { name: P.nameOf(a.pid) }));
       return P.whenHeld(function () { var x = P.entry(a.pid); return !!x && x.open === true; }, 4000);
     }).then(function () { H.render(); openEntry(a.pid); }, P.fail);
@@ -235,7 +235,7 @@
     var r = S.get('careRefs', id), p = P.person(pid); if (!r) return;
     var data = { level: 3, why: 'ill', where: /hospital/i.test(r.where || '') ? 'hospital' : 'home', card: P.cardOf(p || { firstName: P.nameOf(pid) }), ref: { by: r.from, on: P.day(), id: id } };
     if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20);
-    S.careSave(pid, data, 'added from a referral').then(function () { return S.referHandle(id, 'added', pid); }).then(function () { H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(pid) })); return P.whenHeld(function () { return !!P.entry(pid); }, 4000); })
+    S.careSave(pid, data, 'added from a referral', { add: true }).then(function () { return S.referHandle(id, 'added', pid); }).then(function () { H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(pid) })); return P.whenHeld(function () { return !!P.entry(pid); }, 4000); })
       .then(function () { H.render(); openEntry(pid); }, P.fail);
   }
 

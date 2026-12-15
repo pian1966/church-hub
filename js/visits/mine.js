@@ -59,7 +59,7 @@
   /** The return as saved, or a new one. A new one's visits and calls start from Store.careMyCounts (fillCounts): the phone holds no list of visits. */
   function returnOf() {
     var ym = P.day().slice(0, 7), was = S.get('careReturns', ym + '_' + P.me().id);
-    var d = was ? Object.assign({}, was) : { visits: 0, calls: 0, worse: [], off: [], unmet: '', worseText: '', me: 'well', meText: '' };
+    var d = Object.assign({ visits: 0, calls: 0, worse: [], off: [], unmet: '', worseText: '', me: 'well', meText: '' }, was || {});   // a box never saved (only changes are) starts empty
     delete d.id; delete d.at; return d;
   }
   /** Fill in the two counts from the visits this person recorded this month (they stay editable). force: the visitor asked ("Count again"),
@@ -108,7 +108,7 @@
   function retNow() {
     clearTimeout(retTimer); retTimer = 0;
     var d = Object.assign({}, V.ret); d.visits = Math.max(0, Math.min(999, Number(d.visits) || 0)); d.calls = Math.max(0, Math.min(999, Number(d.calls) || 0));
-    return S.careReturnSave(d).then(function () { P.say(T('Saved.')); }, function (e) { P.fail(e); throw e; });
+    return S.careReturnSave(d, V.retFrom).then(function () { P.say(T('Saved.')); }, function (e) { P.fail(e); throw e; });
   }
   function retSave() { clearTimeout(retTimer); retTimer = setTimeout(function () { retNow().catch(function () {}); }, 500); }
 
@@ -137,7 +137,7 @@
   var actions = {
     visited: function (el) { visited(el.dataset.id); },
     recordfor: function (el) { VisitsRecord.open(el.dataset.id); },
-    return: function () { V.ret = returnOf(); V.retTyped = {}; V.retCount = ''; returnDialog(); fillCounts(false); },
+    return: function () { V.ret = returnOf(); V.retFrom = returnOf(); V.retTyped = {}; V.retCount = ''; returnDialog(); fillCounts(false); },   // retFrom: the form as it opened (only what changes from it is saved)
     retcount: function () { V.retTyped = {}; fillCounts(true); },
     // Done sends it: a new return whose counts were filled in for the visitor is saved even if nothing was typed
     retdone: function () {

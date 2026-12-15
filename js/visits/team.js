@@ -41,12 +41,16 @@
     if (!l.length) return P.empty(T('No pastoral visitors yet'), T('Name the people who visit on the church’s behalf. They will see only the people they are named for, and you can keep their training and safeguarding dates here.'), '') + add;
     return '<p class="hint">' + esc(T('Only you, the coordinator and the pastors see these dates. Each box saves by itself.')) + '</p><div class="v-team">' + l.map(row).join('') + '</div>' + add;
   }
-  function saveDates(id, ch, said, back) {
+  function saveDates(id, ch, said) {
     var cur = Object.assign({}, dataOf(id)); delete cur.id;
     var next = Object.assign({}, cur, ch); Object.keys(next).forEach(function (k) { if (next[k] === '' || next[k] === undefined) delete next[k]; });
     if (!next.state) next.state = 'active'; if (!next.since) next.since = P.day();
-    return S.careTeamSave(id, next).then(function () {
-      P.say(said || T('Saved.'), function () { var b = Object.assign({}, cur); if (!b.state) b.state = 'active'; if (!b.since) b.since = P.day(); return S.careTeamSave(id, b); });
+    // Store.careTeamSave changes only the boxes named ('' removes one): send the change, and Undo sends those boxes back as they were
+    var send = Object.assign({}, ch), back = {};
+    Object.keys(ch).forEach(function (k) { back[k] = cur[k] === undefined ? '' : cur[k]; });
+    if (!cur.state && !send.state) send.state = 'active'; if (!cur.since && !send.since) send.since = P.day();
+    return S.careTeamSave(id, send).then(function () {
+      P.say(said || T('Saved.'), function () { return S.careTeamSave(id, back); });
       return P.whenHeld(function () { return JSON.stringify(Object.keys(next).sort().map(function (k) { return next[k]; })) === JSON.stringify(Object.keys(dataOf(id)).filter(function (k) { return k !== 'id'; }).sort().map(function (k) { return dataOf(id)[k]; })); }, 2500);
     }).then(function () { H.render(); }, P.fail);
   }
@@ -94,7 +98,7 @@
         var lv = r.level, data = { level: /^[1-4]$/.test(lv) ? Number(lv) : 0, why: lv === '4' ? 'housebound' : lv === 'b' ? 'bereaved' : lv === 'o' ? 'other' : 'ill', where: r.where || 'home', card: P.cardOf(P.person(r.pid) || { firstName: P.nameOf(r.pid) }) };
         if (r.visitor) data.visitors = [r.visitor];
         if (r.consent === 'person' || r.consent === 'kin') Object.assign(data, { consent: r.consent, consentOn: P.day(), consentBy: me });
-        return S.careSave(r.pid, data, 'added from the paper list').then(function () {
+        return S.careSave(r.pid, data, 'added from the paper list', { add: true }).then(function () {
           done++;
           if (r.last) return S.visitSave({ pid: r.pid, day: r.last, kind: r.where === 'hospital' ? 'hospital' : 'visit', where: r.where || 'home', paper: true }, null, null);
         });

@@ -14,7 +14,10 @@
  * the shared-or-public-computer tick, a purge of the signed-in person and switching it off.
  *
  * Two layers: the pure rules (everything above `device`: offering rules, the time-away rule, clearing – tested: tests/biolock.test.js)
- * and `device`, the one thin layer that talks to the browser (WebAuthn). Storage is passed in, so the rules run without a browser.
+ * and `device`, the one thin layer that talks to the browser (WebAuthn) – or, inside the Android app, to Android's own fingerprint,
+ * face and screen-lock window through the app's bridge (window.ChurchHubApp.unlock; android/.../AppLock.java), because a WebView has no
+ * WebAuthn. In the app there is no key at all: the record keeps APP_ID where a browser keeps the credential's id. Storage is passed in,
+ * so the rules run without a browser.
  */
 var BioLock = (function () {
   'use strict';
@@ -145,8 +148,21 @@ var BioLock = (function () {
   function userVerified(authData) {
     var a = new Uint8Array(authData || []); return a.length > 32 && (a[32] & 0x04) === 0x04;
   }
-  /** Today's Android app (a WebView with the app's own bridge, or any Android WebView): it can't do this until it is rebuilt. */
+  /** An Android WebView (the app's own bridge, or any other): it has no WebAuthn. Today's Android app can still ask for the lock through its
+   *  bridge (appCanLock); the app as it was before that, and any other WebView, can't – Me says so in one line. */
   function isWebView(userAgent, hasBridge) { return !!hasBridge || /Android/i.test(userAgent || '') && /; wv\)/.test(userAgent || ''); }
+  /** The record's id in the Android app: there is no key there (Android's own window does the asking), so it is a fixed word. */
+  var APP_ID = 'android-app';
+  /** Does this app bridge (window.ChurchHubApp) know how to ask for the lock itself? Today's Android app does; older ones have neither function. */
+  function appCanLock(app) { return !!app && typeof app.unlock === 'function' && typeof app.unlockAvailable === 'function'; }
+  /** What the Android app answered ('ok' is not a failure) → an error with a name that `failure` understands, or null when it said yes.
+   *  'cancel': closed it / a finger or face it didn't know / too many tries (the same kind words as a browser's "no"); 'none': nothing set up on
+   *  the phone any more; 'busy': it is already asking; anything else: it didn't work (try again). */
+  function appFailure(result) {
+    if (result === 'ok') return null;
+    var name = result === 'none' ? 'NotSupportedError' : result === 'busy' ? 'AbortError' : 'NotAllowedError';
+    return Object.assign(new Error('app: ' + result), { name: name });
+  }
   /** An IP address can't be a relying party id (WebAuthn wants a domain), so the id is left out and the browser decides. */
   function rpId(hostname) { return !hostname || /^[\d.]+$/.test(hostname) || hostname.indexOf(':') >= 0 ? undefined : hostname; }
 
@@ -158,8 +174,32 @@ var BioLock = (function () {
       return typeof window !== 'undefined' && !!window.PublicKeyCredential && !!navigator.credentials && !!window.isSecureContext;
     }
     var known = null, asking = false;   // what the device answered (null: not asked yet)
+    /* The Android app: Android's own window, through the app's bridge. The app answers a question later, by its token (window.churchHubUnlocked). */
+    function app() { return typeof window !== 'undefined' ? window.ChurchHubApp : null; }
+    function viaApp() { return appCanLock(app()); }
+    var waiting = {};   // questions the app has not answered yet, by token
+    if (typeof window !== 'undefined') {
+      window.churchHubUnlocked = function (token, result) {
+        var w = waiting[token]; if (!w) return;
+        delete waiting[token]; clearTimeout(w.timer);
+        var err = appFailure(result); if (err) w.reject(err); else w.resolve(true);
+      };
+    }
+    function askApp(words) {
+      return run(function () {
+        return new Promise(function (resolve, reject) {
+          var token = b64url(random(12)), w = { resolve: resolve, reject: reject };
+          // A question the app never answers must not leave the screen waiting for ever: after two minutes it is "didn't work, try again".
+          w.timer = setTimeout(function () { if (waiting[token]) { delete waiting[token]; reject(appFailure('error')); } }, 120000);
+          waiting[token] = w;
+          try { app().unlock(token, (words && words.title) || '', (words && words.subtitle) || ''); }
+          catch (e) { delete waiting[token]; clearTimeout(w.timer); reject(appFailure('error')); }
+        });
+      });
+    }
     /** Can this device check a fingerprint, face or screen lock itself? (Decides whether to offer it at all.) */
     function available() {
+      if (viaApp()) { try { return Promise.resolve(!!app().unlockAvailable()); } catch (e) { return Promise.resolve(false); } }
       if (!supported() || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
       return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { return !!ok; }, function () { return false; });
     }
@@ -171,15 +211,18 @@ var BioLock = (function () {
     }
     /** What the screens need to decide whether to offer it (see availability). */
     function env(live, shared, preview) {
-      return { live: !!live, shared: !!shared, preview: !!preview, webview: isWebView(navigator.userAgent, !!window.ChurchHubApp), webauthn: supported(), platform: known };
+      var inApp = viaApp();   // today's Android app can ask for the lock itself; an older one can't (Me then says so in one line)
+      return { live: !!live, shared: !!shared, preview: !!preview, webview: !inApp && isWebView(navigator.userAgent, !!window.ChurchHubApp), webauthn: inApp || supported(), platform: known };
     }
     function run(fn) {
       if (busy) { var e = new Error('busy'); e.name = 'AbortError'; return Promise.reject(e); }
       busy = true;
       return fn().then(function (v) { busy = false; return v; }, function (e) { busy = false; throw e; });
     }
-    /** Ask the phone to set up a key for this app on this device (its own set-up prompt). Resolves with the credential's id. */
-    function create(appName) {
+    /** Ask the phone to set up a key for this app on this device (its own set-up prompt). Resolves with the credential's id.
+     *  In the Android app there is no key: Android's window asks once (words: { title, subtitle }, already translated) and APP_ID is the answer. */
+    function create(appName, words) {
+      if (viaApp()) return askApp(words).then(function () { return APP_ID; });
       return run(function () {
         var rp = { name: appName || 'Church & Trellis' }, id = rpId(location.hostname); if (id) rp.id = id;
         return navigator.credentials.create({ publicKey: {
@@ -195,8 +238,10 @@ var BioLock = (function () {
         });
       });
     }
-    /** Ask the phone for the owner's fingerprint, face or screen lock, with this key. Resolves when the owner was verified. */
-    function verify(credentialId) {
+    /** Ask the phone for the owner's fingerprint, face or screen lock, with this key. Resolves when the owner was verified.
+     *  In the Android app Android's window asks (words: { title, subtitle }, already translated); there is no key to give. */
+    function verify(credentialId, words) {
+      if (viaApp()) return askApp(words);
       return run(function () {
         var pk = { challenge: random(32), allowCredentials: [{ type: 'public-key', id: fromB64url(credentialId), transports: ['internal'] }], userVerification: 'required', timeout: 60000 };
         var id = rpId(location.hostname); if (id) pk.rpId = id;
@@ -212,16 +257,16 @@ var BioLock = (function () {
     function signalGone(credentialId) {
       try {
         if (typeof PublicKeyCredential === 'undefined' || typeof PublicKeyCredential.signalUnknownCredential !== 'function' || typeof location === 'undefined') return;
-        var id = rpId(location.hostname); if (!id || !credentialId) return;
+        var id = rpId(location.hostname); if (!id || !credentialId || credentialId === APP_ID) return;   // the app has no key to tidy
         var r = PublicKeyCredential.signalUnknownCredential({ rpId: id, credentialId: credentialId });
         if (r && typeof r.then === 'function') r.then(null, function () {});
       } catch (e) {}
     }
-    return { supported: supported, available: available, ready: ready, env: env, create: create, verify: verify, signalGone: signalGone };
+    return { supported: supported, viaApp: viaApp, available: available, ready: ready, env: env, create: create, verify: verify, signalGone: signalGone };
   })();
 
   return { AWAY: AWAY, DEFAULT_AWAY: DEFAULT_AWAY, CLEARED_BY: CLEARED_BY, awayMs: awayMs, read: read, write: write, forget: forget, turnOn: turnOn,
     setAway: setAway, markUnlocked: markUnlocked, say: say, asked: asked, availability: availability, offerOnHome: offerOnHome, shouldLock: shouldLock,
-    idleMs: idleMs, idleLeft: idleLeft, shouldLockIdle: shouldLockIdle, LOCK_NAME: LOCK_NAME, failure: failure, b64url: b64url, fromB64url: fromB64url, userVerified: userVerified, isWebView: isWebView, rpId: rpId, device: device };
+    idleMs: idleMs, idleLeft: idleLeft, shouldLockIdle: shouldLockIdle, LOCK_NAME: LOCK_NAME, failure: failure, b64url: b64url, fromB64url: fromB64url, userVerified: userVerified, isWebView: isWebView, APP_ID: APP_ID, appCanLock: appCanLock, appFailure: appFailure, rpId: rpId, device: device };
 })();
 if (typeof module !== 'undefined') module.exports = BioLock;

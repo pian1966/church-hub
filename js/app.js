@@ -448,7 +448,7 @@ var Hub = (function () {
     if (!st) { bioHide(); render(); return; }   // switched off meanwhile (another tab, or signing out)
     if (bioBusy) return;
     var btn = document.getElementById('bio-unlock'); bioBusy = true; if (btn) btn.disabled = true; bioSay('bio-msg', '');
-    BioLock.device.verify(st.id).then(function () {
+    BioLock.device.verify(st.id, { title: T('Church & Trellis is locked') }).then(function () {
       bioBusy = false; bioHidden = null; BioLock.markUnlocked(localStorage); bioHide();
       if (bioStale) { bioStale = false; render(); }   // otherwise the page is left exactly as it was: what was typed in it is still there
     }, function (e) {
@@ -467,7 +467,7 @@ var Hub = (function () {
     var sw = el && el.type === 'checkbox', msg = sw ? 'bio-msg-me' : 'bio-ask-msg';
     if (bioBusy) { if (sw) el.checked = false; return; }
     bioBusy = true; el.disabled = true; bioSay(msg, '');
-    BioLock.device.create('Church & Trellis').then(function (id) {
+    BioLock.device.create('Church & Trellis', { title: T('Keep it private on this phone') }).then(function (id) {
       bioBusy = false;
       if (!BioLock.turnOn(localStorage, id, Store.sharedComputer())) throw { name: 'NotAllowedError' };
       BioLock.say(localStorage, 'yes', Store.sharedComputer());
@@ -493,7 +493,8 @@ var Hub = (function () {
       (st ? '<div class="set-row"><label class="set-l" for="bio-away"><b>' + T('Ask me again') + '</b></label><span class="set-c"><select id="bio-away" data-plain>' +
         BioLock.AWAY.map(function (a) { return '<option value="' + a.id + '"' + (a.id === st.away ? ' selected' : '') + '>' + esc(T(a.label)) + '</option>'; }).join('') + '</select></span></div>' : '') +
       '</div><p class="biolock-msg" id="bio-msg-me" role="status" aria-live="polite" hidden></p>' +
-      '<p class="hint" style="margin:10px 0 0">' + T('Church & Trellis keeps a small record on this phone and never sees your fingerprint or face. Your phone keeps its own key for this lock in its own password store; on an iPhone, iPad or Mac, Apple keeps that store in step across your own Apple devices. The church receives nothing.') + '</p></section>';
+      '<p class="hint" style="margin:10px 0 0">' + (BioLock.device.viaApp() ? T('Church & Trellis keeps a small record on this phone and never sees your fingerprint or face: Android checks them itself. The church receives nothing.')
+        : T('Church & Trellis keeps a small record on this phone and never sees your fingerprint or face. Your phone keeps its own key for this lock in its own password store; on an iPhone, iPad or Mac, Apple keeps that store in step across your own Apple devices. The church receives nothing.')) + '</p></section>';
   }
   /** Home: after a first sign-in on a device that can do it, one gentle card (never a pop-up). "No thanks" means never again. */
   function bioOffer() {
@@ -517,6 +518,10 @@ var Hub = (function () {
       bioBack();
     });
     window.addEventListener('pagehide', function () { bioAway(); });
+    // The Android app says so itself when it is left and when it is come back to (MainActivity onPause / onResume), so the cover is up
+    // at once and goes (or asks) on return even where the page isn't told it was hidden. Both are safe to call twice.
+    window.churchHubAway = function () { if (user && Store.isLive()) bioAway(); };
+    window.churchHubReturn = function () { if (user && Store.isLive()) bioBack(); };
     window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted && !document.hidden) bioBack(); });
     ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'].forEach(function (n) { document.addEventListener(n, bioTouched, { capture: true, passive: true }); });
     document.addEventListener('change', function (ev) {
@@ -865,6 +870,7 @@ var Hub = (function () {
     if (!Store.preview() && isSenior(me)) tags.push('senior');
     if (window.ArchiveUI && ArchiveUI.canAccess()) tags.push('archivist');   // Administrators and Council members
     if (attendee()) tags.push('attendee');   // e.g. news about Reply, which attendees may not have
+    if (inApp() && typeof window.ChurchHubApp.unlock !== 'function') tags.push('oldapp');   // the Android app from before the lock: What's new says to install the newest
     return tags;
   }
   /** A tip or news line with the names of buttons and menu items (item.btn, English) shown as little buttons, so people can see

@@ -4,7 +4,8 @@
  * something they can't use: a member hears that there is a library and that their Me page shows what they borrowed; a
  * librarian hears how to lend, repair or take out an item.
  * Tags (worked out in js/app.js, homeTags): everyone; the role (admin, pastor, rosters, kids, member); librarian; carer
- * (leads a Care Group); lifelead (leads a Midweek Group); senior (the Senior Pastor); staffwork (sees the People list: Administrators, Pastors, Roster
+ * (leads a Care Group); lifelead (leads a Midweek Group); senior (the Senior Pastor); oldapp (in an Android app from before a feature the page now has,
+ * so it needs updating: today the lock, 0.154.3); staffwork (sees the People list: Administrators, Pastors, Roster
  * coordinators, Children's ministry).
  * Texts are English, marked with TX and translated where they are shown (js/i18n/tips.js, js/lang/st.js).
  * To add news: put the newest line first in NEWS with the day it reached the website. Shown on Home for NEWS_DAYS days.
@@ -20,6 +21,7 @@
   var NEWS_FOR = '0.154';
   var NEWS = [
     { date: '2026-12-15', who: ['everyone'], text: TX("Teams are now called Departments (Welcome, Music, Operational and the others), and a team leader is now a department leader.") },
+    { date: '2026-12-15', who: ['oldapp'], btn: ['About', 'Me'], text: TX('The fingerprint and face lock now works in the Android app too. Install the newest app (About → Check for updates), then switch it on under Me → Keep it private on this phone.') },
     { date: '2026-12-15', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('New: lock Church & Trellis with your fingerprint or face on your phone. Switch it on under Me → Keep it private on this phone.') },
     { date: '2026-12-15', who: ['everyone'], text: TX('Search the menu: type part of a name, such as “leave” or “messages”, in the box at the top of the menu to jump straight to it.') },
     { date: '2026-12-15', who: ['everyone'], text: TX('On a phone, the headings on a person’s page no longer run into the small labels beside them.') },

@@ -538,7 +538,7 @@ var SetupKit = (function () {
     { id: 'biolock', group: 'extras', title: 'Offer fingerprint and face unlock', mods: [], since: '0.154',
       what: 'Each person can lock Church & Trellis on their own phone or computer with their fingerprint, face or screen lock, so someone who picks up the phone can’t just open the church’s records. It is off until they switch it on, and their phone does the checking – Church & Trellis never sees a fingerprint or face, and nothing is kept at the church.',
       how: function (c) { return ol(['Nothing to switch on here: it shows for each person under ' + ui('Me') + ' → ' + ui('Keep it private on this phone') + ', and as one card on Home the first time, on phones and computers that can do it.',
-        'Tell your people it is there, and that it is a lock on the app, not a vault: they should keep their phone’s own screen lock on too. It is never offered on a shared or public computer, and in today’s Android app it appears once the app is rebuilt.']); } },
+        'Tell your people it is there, and that it is a lock on the app, not a vault: they should keep their phone’s own screen lock on too. It is never offered on a shared or public computer, and in the Android app it needs the newest app (install it over the old one) and Android 10 or newer.']); } },
     { id: 'share', group: 'extras', title: 'Tell the church', mods: [], since: '0.1',
       what: 'Share the church’s address; people can add it to their phone’s home screen like an app.',
       how: function (c) { return (c.site ? '<p>' + copy(c.site) + '</p>' : '') + '<div class="qr" data-qr="' + esc(c.site || '') + '"></div>'; } },

@@ -117,6 +117,43 @@ const biocss = fs.readFileSync(path.join(ROOT, 'css/biolock.css'), 'utf8');
 ok(/body\.bio-locked > :not\(#biolock\)[^{]*\{[^}]*visibility:\s*hidden\s*!important/.test(biocss), 'while locked everything else on the page is hidden');
 ok(/@media print[^{]*\{[^}]*body\.bio-locked > :not\(#biolock\)[^}]*display:\s*none\s*!important/.test(biocss), 'and in print too');
 
+console.log('The Android app (Android’s own window instead of the browser’s)');
+const fullBridge = { unlock() {}, unlockAvailable() {}, version() {} };
+ok(BioLock.appCanLock(fullBridge), 'an app with both bridge functions can ask for the lock itself');
+ok(!BioLock.appCanLock({ version() {}, googleSignIn() {} }) && !BioLock.appCanLock({ unlock() {} }) && !BioLock.appCanLock(null) && !BioLock.appCanLock(undefined), 'an older app (or one with only half of it), or no app at all, can’t');
+ok(BioLock.appFailure('ok') === null, 'a yes from the app is not a failure');
+const nameOf = r => BioLock.appFailure(r).name;
+ok(nameOf('cancel') === 'NotAllowedError' && BioLock.failure(BioLock.appFailure('cancel'), 0).kind === 'again', 'closing Android’s window is a kind “try again”');
+ok(nameOf('none') === 'NotSupportedError' && BioLock.failure(BioLock.appFailure('none'), 0).kind === 'gone', 'nothing set up on the phone any more leaves a way in (“gone”)');
+ok(nameOf('busy') === 'AbortError' && BioLock.failure(BioLock.appFailure('busy'), 0).kind === 'busy', 'a question while another is open is “busy”');
+ok(['error', 'something else', undefined, ''].every(r => BioLock.failure(BioLock.appFailure(r), 0).kind === 'again'), 'anything else is “try again”');
+ok(BioLock.APP_ID === 'android-app' && BioLock.turnOn(memory(), BioLock.APP_ID, false, 1).id === 'android-app', 'the app’s record holds a plain word where a browser holds its key’s id');
+global.window = { ChurchHubApp: fullBridge }; global.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) Chrome/126' };
+ok(BioLock.device.viaApp() && BioLock.device.env(true, false, false).webview === false && BioLock.device.env(true, false, false).webauthn === true, 'in the app that has it the page is not told “not in this version”');
+global.window = { ChurchHubApp: { version() {} } };
+ok(!BioLock.device.viaApp() && BioLock.device.env(true, false, false).webview === true, 'in an older app it still is');
+delete global.window; delete global.navigator;
+ok(!BioLock.device.viaApp(), 'a browser (no window.ChurchHubApp) never goes through the app');
+let signalledApp = [];
+global.location = { hostname: 'church.example.org' };
+global.PublicKeyCredential = { signalUnknownCredential: o => { signalledApp.push(o); return Promise.resolve(); } };
+{ const s6 = memory(); BioLock.turnOn(s6, BioLock.APP_ID, false, 1); BioLock.forget(s6, 'off'); ok(signalledApp.length === 0 && BioLock.read(s6) === null, 'switching it off in the app tells no browser anything (there is no key), and removes the record'); }
+delete global.PublicKeyCredential;
+
+console.log('Both sides of the Android bridge use the same names (the Java can’t be run here, so this keeps them in step)');
+const fsA = require('fs'), pathA = require('path');
+const read = f => fsA.readFileSync(pathA.join(__dirname, '..', f), 'utf8');
+const java = read('android/app/src/main/java/org/christchurchhowick/churchhub/MainActivity.java'), lockJava = read('android/app/src/main/java/org/christchurchhowick/churchhub/AppLock.java');
+const web = read('js/biolock.js'), shell = read('js/app.js'), manifest = read('android/app/src/main/AndroidManifest.xml');
+ok(/public boolean unlockAvailable\(\)/.test(java) && /public void unlock\(String token, String title, String subtitle\)/.test(java), 'the app has the two bridge functions the page asks for (unlockAvailable, unlock(token, title, subtitle))');
+ok(/app\(\)\.unlockAvailable\(\)/.test(web) && /app\(\)\.unlock\(token, /.test(web), 'the page calls them with that shape');
+ok(/window\.churchHubUnlocked\(" \+ JSONObject\.quote\(token\) \+ "," \+ JSONObject\.quote\(result\)/.test(java) && /window\.churchHubUnlocked = function \(token, result\)/.test(web), 'the app answers by token and the page listens for it (window.churchHubUnlocked)');
+ok(/churchHubAway\(\)/.test(java) && /churchHubReturn\(\)/.test(java) && /window\.churchHubAway = /.test(shell) && /window\.churchHubReturn = /.test(shell), 'the app tells the page when it is left and come back to, and the page has both');
+const answers = (lockJava.match(/return "(\w+)";|answer\.done\("(\w+)"\)/g) || []).map(x => x.replace(/.*"(\w+)".*/, '$1'));
+ok(['ok', 'cancel', 'none', 'error'].every(a => answers.indexOf(a) >= 0) && answers.every(a => ['ok', 'cancel', 'none', 'error'].indexOf(a) >= 0), 'the app only ever answers ok, cancel, none or error (and the page knows each)');
+ok(/android\.permission\.USE_BIOMETRIC/.test(manifest), 'the app asks for Android’s ordinary USE_BIOMETRIC permission (nobody is asked)');
+ok(!/FLAG_SECURE|getSharedPreferences|SharedPreferences|openFileOutput|KeyStore|KeyGenParameterSpec|Cipher/.test(java + lockJava), 'the app keeps nothing and makes no key for this lock');
+
 console.log('Telling the browser a key is gone (where it can)');
 global.location = { hostname: 'church.example.org' };
 let signalled = [];

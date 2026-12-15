@@ -391,6 +391,73 @@ module.exports = async function (ctx) {
   check(text.includes('Keep it private on this phone') && text.includes('isn’t in this version of the Android app yet') && !(await s.page.$('#bio-on')), 'today’s Android app (a WebView) shows one line saying so, and no switch');
   await s.go('home'); await s.page.waitForTimeout(300);
   check(!(await s.page.$('#bio-ask')), '… and Home doesn’t offer it there');
+  check((await s.text()).includes('now works in the Android app too'), 'What’s new on Home tells that older app to install the newest one');
+  await finish(s);
+
+  console.log('In the Android app (Android’s own window asks, not the browser):');
+  s = await session(TIM, seedDocs(), { app: { lock: true }, ua: PHONE, localhost: true });   // no virtual authenticator: nothing here may use WebAuthn
+  await reopen(s);
+  await s.page.evaluate(() => { window.__webauthn = 0; ['create', 'get'].forEach(k => { const o = navigator.credentials[k].bind(navigator.credentials); navigator.credentials[k] = x => { window.__webauthn++; return o(x); }; }); });
+  const timesAsked = () => s.page.evaluate(() => (window.__unlocks || []).length);
+  await s.go('me'); await s.page.waitForSelector('#me-private', { timeout: 6000 }).catch(() => {});
+  text = await s.text();
+  check(text.includes('Unlock with fingerprint or face') && !text.includes('isn’t in this version of the Android app yet') && !!(await s.page.$('#bio-on')), 'the Android app that has the lock shows the switch, not the one-line explanation');
+  check(text.includes('Android checks them itself') && !text.includes('its own password store') && !/biometric/i.test(text), 'its small print is true for the app (Android checks; no key in a password store) and never says “biometric”');
+  await s.go('home'); await s.page.waitForSelector('#bio-ask', { timeout: 6000 }).catch(() => {});
+  check(!!(await s.page.$('#bio-ask')) && !(await s.text()).includes('now works in the Android app too'), 'Home offers it there too, and does not tell this app to update');
+  await s.go('me'); await s.page.waitForSelector('#bio-on');
+  const docs0 = JSON.stringify(await s.docsNow());
+  await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 }).catch(() => {});
+  rec = await record(s);
+  check((await timesAsked()) === 1 && (await s.page.evaluate(() => window.__unlocks[0].title)) === 'Keep it private on this phone', 'switching on asks Android once, with the card’s own words as the window’s title');
+  check(!!rec && rec.on === true && rec.id === 'android-app' && Object.keys(rec).sort().join() === 'away,id,last,on,v', 'the same small record is kept (its id is a plain word: there is no key in the app)');
+  check((await s.page.evaluate(() => window.__webauthn)) === 0, 'nothing in the app goes through the browser’s WebAuthn');
+  await s.settle();
+  check(JSON.stringify(await s.docsNow()) === docs0, 'nothing about it is written to the database');
+  await hide(s); await s.page.waitForTimeout(50);
+  check(await locked(s), 'leaving the app covers it at once');
+  await back(s, 30000); await s.page.waitForTimeout(250);
+  check(!(await locked(s)) && (await timesAsked()) === 1, 'back inside the chosen minute: uncovered, and Android is not asked');
+  await hide(s); await back(s, 61000); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(s)) && (await timesAsked()) === 2 && (await s.page.evaluate(() => window.__unlocks[1].title)) === 'Church & Trellis is locked', 'back after the minute: Android is asked (“Church & Trellis is locked”), and a yes opens the app');
+  // the app's own two calls (MainActivity onPause / onResume)
+  await s.page.evaluate(() => window.churchHubAway()); await s.page.waitForTimeout(50);
+  check(await locked(s), 'the app telling the page it was left covers it (even if the page was not told it was hidden)');
+  await s.page.evaluate(() => { window.churchHubAway(); window.churchHubAway(); }); await s.page.waitForTimeout(50);
+  check(await locked(s) && (await timesAsked()) === 2, '… and telling it twice does no harm');
+  await s.page.evaluate(() => window.churchHubReturn()); await s.page.waitForTimeout(250);
+  check(!(await locked(s)) && (await timesAsked()) === 2, 'the app coming back inside the minute just uncovers it');
+  await s.page.evaluate(() => { window.churchHubAway(); const d = Date.now; Date.now = () => d.call(Date) + 61000; window.churchHubReturn(); window.churchHubReturn(); });
+  await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(s)) && (await timesAsked()) === 3, 'coming back after the minute asks Android once (calling it twice does not ask twice)');
+  // what Android says when the owner doesn't say yes
+  await s.page.evaluate(() => { window.__lockAnswer = 'cancel'; window.churchHubAway(); const d = Date.now; Date.now = () => d.call(Date) + 61000; window.churchHubReturn(); });
+  await s.page.waitForTimeout(300);
+  check(await locked(s) && (await msg(s)).includes('Tap Unlock when you’re ready'), 'closing Android’s window leaves it locked with a kind “Tap Unlock when you’re ready”');
+  await s.page.click('#bio-unlock'); await s.page.waitForTimeout(300);
+  check(await locked(s) && (await msg(s)).includes('That didn’t work. Try again when you’re ready.') && await other(s), 'tapping Unlock and closing it again says so kindly, and “Use another way to sign in” is in sight');
+  await s.page.evaluate(() => { window.__lockAnswer = 'none'; }); await s.page.click('#bio-unlock'); await s.page.waitForTimeout(300);
+  check((await msg(s)).includes('set up for this any more') && await locked(s), 'if the phone has no fingerprint, face or screen lock any more it says so, and still does not lock anyone out');
+  await s.page.evaluate(() => { window.__lockAnswer = 'ok'; }); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(s)) && (await s.page.evaluate(() => window.__webauthn)) === 0, 'a yes opens it, and WebAuthn was never used');
+  await s.page.click('#bio-on'); await s.page.waitForTimeout(300);
+  check((await record(s)) === null, 'switching it off removes the record');
+  await finish(s);
+
+  s = await session(TIM, seedDocs(), { app: { lock: 'unavailable' }, ua: PHONE, localhost: true }); await reopen(s);   // Android 9 or older, or no screen lock set
+  await s.go('me'); await s.page.waitForTimeout(500);
+  check(!(await s.page.$('#me-private')), 'an Android app on a phone that can’t do it has no card (and not the “not in this version” line either)');
+  await s.go('home'); await s.page.waitForTimeout(300);
+  check(!(await s.page.$('#bio-ask')), '… and Home doesn’t offer it');
+  await finish(s);
+
+  s = await session(TIM, seedDocs(), { app: { lock: true }, ua: PHONE, localhost: true }); await reopen(s);
+  await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 }).catch(() => {});
+  await reopen(s); await s.page.waitForSelector('#biolock', { timeout: 4000 }).catch(() => {});
+  await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(!(await locked(s)) && (await timesAsked()) >= 1, 'opening the app afresh (a cold start) asks Android by itself and a yes opens it');
+  await s.page.evaluate(() => { localStorage.setItem('__lockAnswer', 'cancel'); }); await reopen(s); await s.page.waitForTimeout(400);   // the answer is kept across the reload
+  check(await locked(s) && !(await s.page.$('#app:not([inert])')), 'a cold start that Android doesn’t say yes to stays locked');
   await finish(s);
 
   console.log('The demo is never locked:');

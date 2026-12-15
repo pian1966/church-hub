@@ -17,8 +17,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.152';
+  var NEWS_FOR = '0.153';
   var NEWS = [
+    { date: '2026-12-15', who: ['everyone'], text: TX('Search the menu: type part of a name, such as “leave” or “messages”, in the box at the top of the menu to jump straight to it.') },
     { date: '2026-12-15', who: ['everyone'], text: TX('On a phone, the headings on a person’s page no longer run into the small labels beside them.') },
     { date: '2026-12-15', who: ['admin'], app: 'leave', text: TX('Leave → Team balances now shows pictures: a ring counting down the days left in the leave year, a bar for each kind of leave showing what the team has taken, what is waiting and what is left, and a small bar under every person’s number.') },
     { date: '2026-12-15', who: ['admin'], app: 'leave', text: TX('Settings → Leave looks clearer: each card has its own colour, icon and plain explanation, the boxes and rows match, and School terms are grouped by year with a timeline, the current term marked and a button to copy the pattern to next year.') },

@@ -110,7 +110,7 @@ jobs:
       - name: Leadership groups, the Archive and the Library
         run: node tests/leaders.test.js && node tests/archive.test.js && node tests/library.test.js && node tests/rules-library.test.js && node tests/richtext.test.js
       - name: Home tips and what's new
-        run: node tests/tips.test.js
+        run: node tests/tips.test.js && node tests/menu-search.test.js
       - name: Subscription (coffee prices, payment holidays, the prayer circle)
         run: node tests/celebrate.test.js && node tests/health.test.js && node tests/office.test.js && node tests/church-place.test.js && node tests/usage.test.js && node tests/history.test.js && node tests/coffee.test.js && node tests/community.test.js && node tests/studies.test.js
       - name: Saving offline (what may wait, the box-by-box merge)
@@ -151,7 +151,7 @@ jobs:
           - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading' }
           - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
           - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,dates' }
-          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,visits,visits-screens,leave-settings-look,profile-card-headers' }
+          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

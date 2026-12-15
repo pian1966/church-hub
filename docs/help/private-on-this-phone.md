@@ -11,7 +11,7 @@ Also asked: Lock Church & Trellis. Unlock with fingerprint. Face ID. Touch ID. W
 
 Open **Me** and find **Keep it private on this phone**. Turn on **Unlock with fingerprint or face**. Your phone opens its own
 set-up prompt straight away: follow it. If it doesn't work, the switch stays off and a kind sentence says so; you can try again.
-On the first day you may also see a card on **Home** called **Lock Church & Trellis with your fingerprint or face**: tap
+Until you answer, **Home** shows a card called **Lock Church & Trellis with your fingerprint or face**: tap
 **Switch it on** to do the same thing, or **No thanks** and it won't be offered again on that phone.
 It saves itself – there is no Save button.
 
@@ -29,9 +29,16 @@ For: Everyone
 Also asked: How often does it lock. Lock after a minute. Ask again. Locks straight away.
 
 When you open Church & Trellis, and when you come back to it after being away for the time you chose under **Ask me again**:
-**Straight away**, **After 1 minute** (the usual), **After 5 minutes** or **After 15 minutes**. The lock covers the whole screen
-with your church's name and one big **Unlock** button, and your phone's own prompt opens by itself. If it doesn't, tap **Unlock**.
-It never covers the sign-in screen. A page you were filling in is still there after you unlock; a window that was open is closed.
+**Straight away**, **After 1 minute** (the usual), **After 5 minutes** or **After 15 minutes**. The moment you leave Church & Trellis
+(another app or tab, the screen off) it is covered, so nothing of the church's page shows in your phone's list of recent apps; if you
+come back inside the time you chose, the cover simply goes. On a computer that is left alone with Church & Trellis in view, it also
+locks when nobody has touched the screen, a key or the mouse for that time – never sooner than 5 minutes. Nothing is written down
+anywhere to do this.
+
+The lock covers the whole screen with your church's name and one big **Unlock** button, and your phone's own prompt opens by itself.
+If it doesn't, tap **Unlock**. It never covers the sign-in screen. It closes nothing: a page or a window you had open, with what you had
+typed in it, is still there after you unlock. While it is up, nothing else on the screen can be seen or used, and printing prints the
+lock, not the church's page. If an Administrator or the Rector is viewing as someone else, the lock comes in the same way.
 
 ## What if my fingerprint or face doesn't work?
 For: Everyone
@@ -47,8 +54,24 @@ For: Everyone
 Also asked: Is my fingerprint stored. Privacy. POPIA. Who sees my face. Is it sent to the church.
 
 No. Your phone does the checking, and only tells Church & Trellis "yes, it is the owner". Church & Trellis never sees, receives or
-stores your fingerprint or face. The only thing kept is a small random record on that phone that says the lock is on, when you last
-unlocked and how long you chose to be away. It is never sent to the church, the database or anyone else.
+stores your fingerprint or face. The only thing Church & Trellis keeps is a small random record on that phone that says the lock is
+on, when you last unlocked and how long you chose to be away. It is never sent to the church or the database.
+
+Your phone also keeps its own key for this lock, in its own password store, with the name **Church & Trellis lock**. There is no
+fingerprint or face in it, and it is useless anywhere except for this lock. On an Android phone it stays on that phone. On an iPhone,
+iPad or Mac that store is Apple's **Passwords** (iCloud Keychain), which Apple keeps in step across your own Apple devices. The
+church receives nothing.
+
+## Why does my phone show a saved passkey for Church & Trellis?
+For: Everyone
+Also asked: Passkey. Saved in Passwords. iCloud Keychain. Apple Passwords. Google Password Manager. Old entries. Delete the key. Church & Trellis lock.
+
+When you switch on **Unlock with fingerprint or face**, your phone makes a small key for the lock and keeps it in its own password
+store, so you may see an entry called **Church & Trellis lock** (a passkey) in your phone's passwords – on an iPhone, iPad or Mac in
+**Passwords**. It is only the key your phone uses to check that it is you who opens the lock. It holds no fingerprint or face, and
+the church never receives it. Switching the lock off, or signing out, tells your phone it is no longer needed where the phone can
+be told; if an old entry is still there, it is safe to delete it from your phone's passwords. If you delete the one that is in use,
+the lock can't be opened any more: tap the ☰ and choose **Use another way to sign in**, then switch the lock on again if you like.
 
 ## How do I switch it off? When is it switched off for me?
 For: Everyone

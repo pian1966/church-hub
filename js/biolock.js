@@ -20,6 +20,8 @@ var BioLock = (function () {
   'use strict';
   var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
   var KEY = 'church_hub_biolock', ASKED_KEY = 'church_hub_biolock_asked';
+  /** The name the phone's own password store shows for the key (nothing about the person). */
+  var LOCK_NAME = 'Church & Trellis lock';
 
   /** How long away before the lock shows again (only while it is on). The words are translated where shown. */
   var AWAY = [{ id: 'now', ms: 0, label: TX('Straight away') }, { id: '1', ms: 60000, label: TX('After 1 minute') },
@@ -40,10 +42,12 @@ var BioLock = (function () {
     } catch (e) { return null; }
   }
   function write(store, st) { try { store.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { return false; } }
-  /** Remove the device's record (the lock is off). `why` is one of CLEARED_BY. The "No thanks" to the offer stays: it is not a secret,
+  /** Remove the device's record (the lock is off) and tell the browser, where it can be told, that the phone's key is no longer used. `why` is one of CLEARED_BY. The "No thanks" to the offer stays: it is not a secret,
    *  and asking again after every sign-out would be nagging – except when it is a shared computer, where nothing is kept at all. */
   function forget(store, why) {
+    var gone = read(store);   // its key's id, so the browser can be told the key is no longer used
     try { store.removeItem(KEY); if (why === 'shared') store.removeItem(ASKED_KEY); } catch (e) {}
+    if (gone) device.signalGone(gone.id);   // the device layer does the call; it never throws and never waits
     return null;
   }
   /** Switch it on: the credential the phone made. Never on a shared or public computer (nothing is kept there). */
@@ -86,14 +90,33 @@ var BioLock = (function () {
   }
 
   /* ---------- when does it lock? ---------- */
-  /** ctx: { signedIn, live, preview, shared, cold (the app has just been opened), hiddenAt (when it went to the background, or null), now }.
-   *  Locked on a cold start, and on coming back after the chosen time away; never signed out, in the demo, "view as" or on a shared computer. */
+  /** Is there a lock to apply at all? Not signed out, not in the demo, not on a shared computer. "View as" is NOT an exception: an
+   *  Administrator viewing as a member is still looking at the church's real records. */
+  function armed(st, ctx) {
+    return !!(st && st.on === true && st.id && ctx && ctx.signedIn && ctx.live && !ctx.shared);
+  }
+  /** ctx: { signedIn, live, shared, cold (the app has just been opened), hiddenAt (when it went to the background, or null), now }.
+   *  Locked on a cold start, and on coming back after the chosen time away; never signed out, in the demo or on a shared computer. */
   function shouldLock(st, ctx) {
-    if (!st || st.on !== true || !st.id || !ctx || !ctx.signedIn || !ctx.live || ctx.preview || ctx.shared) return false;
+    if (!armed(st, ctx)) return false;
     if (ctx.cold) return true;
     if (ctx.hiddenAt === null || ctx.hiddenAt === undefined) return false;
     var gone = (ctx.now === undefined ? Date.now() : ctx.now) - ctx.hiddenAt;
     return gone < 0 || gone >= awayMs(st.away);   // a clock put back counts as long enough: the safe side
+  }
+
+  /* ---------- a computer left in view ---------- */
+  var MIN_IDLE = 300000;   // never sooner than 5 minutes with no touch, key, mouse movement or scrolling
+  /** How long with no touch, key or mouse before it locks: the chosen time away, but never less than 5 minutes. */
+  function idleMs(st) { return Math.max(awayMs(st && st.away), MIN_IDLE); }
+  /** Milliseconds left before the idle lock (0 or less: now). A clock put back counts as long enough: the safe side. */
+  function idleLeft(st, lastActive, now) {
+    var idle = now - lastActive;
+    return idle < 0 ? 0 : idleMs(st) - idle;
+  }
+  /** ctx: { signedIn, live, shared, lastActive, now } – the same cases as shouldLock; nothing is written anywhere. */
+  function shouldLockIdle(st, ctx) {
+    return armed(st, ctx) && idleLeft(st, ctx.lastActive, ctx.now === undefined ? Date.now() : ctx.now) <= 0;
   }
 
   /* ---------- what went wrong, in a kind way ---------- */
@@ -161,7 +184,7 @@ var BioLock = (function () {
         var rp = { name: appName || 'Church & Trellis' }, id = rpId(location.hostname); if (id) rp.id = id;
         return navigator.credentials.create({ publicKey: {
           rp: rp,
-          user: { id: random(16), name: 'this-device', displayName: 'This device' },   // random: not the person's id, name or email
+          user: { id: random(16), name: LOCK_NAME, displayName: LOCK_NAME },   // random id and a plain name: nothing about the person
           challenge: random(32),
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
           authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
@@ -175,7 +198,7 @@ var BioLock = (function () {
     /** Ask the phone for the owner's fingerprint, face or screen lock, with this key. Resolves when the owner was verified. */
     function verify(credentialId) {
       return run(function () {
-        var pk = { challenge: random(32), allowCredentials: [{ type: 'public-key', id: fromB64url(credentialId), transports: ['internal', 'hybrid'] }], userVerification: 'required', timeout: 60000 };
+        var pk = { challenge: random(32), allowCredentials: [{ type: 'public-key', id: fromB64url(credentialId), transports: ['internal'] }], userVerification: 'required', timeout: 60000 };
         var id = rpId(location.hostname); if (id) pk.rpId = id;
         return navigator.credentials.get({ publicKey: pk }).then(function (cred) {
           var data = cred && cred.response && cred.response.authenticatorData;
@@ -184,11 +207,21 @@ var BioLock = (function () {
         });
       });
     }
-    return { supported: supported, available: available, ready: ready, env: env, create: create, verify: verify };
+    /** Tell the browser that this key is no longer used, so it can tidy its password store (Chrome 132+, Safari 26+; elsewhere nothing
+     *  happens). Never throws, never waits: it must not hold up a sign-out. */
+    function signalGone(credentialId) {
+      try {
+        if (typeof PublicKeyCredential === 'undefined' || typeof PublicKeyCredential.signalUnknownCredential !== 'function' || typeof location === 'undefined') return;
+        var id = rpId(location.hostname); if (!id || !credentialId) return;
+        var r = PublicKeyCredential.signalUnknownCredential({ rpId: id, credentialId: credentialId });
+        if (r && typeof r.then === 'function') r.then(null, function () {});
+      } catch (e) {}
+    }
+    return { supported: supported, available: available, ready: ready, env: env, create: create, verify: verify, signalGone: signalGone };
   })();
 
   return { AWAY: AWAY, DEFAULT_AWAY: DEFAULT_AWAY, CLEARED_BY: CLEARED_BY, awayMs: awayMs, read: read, write: write, forget: forget, turnOn: turnOn,
     setAway: setAway, markUnlocked: markUnlocked, say: say, asked: asked, availability: availability, offerOnHome: offerOnHome, shouldLock: shouldLock,
-    failure: failure, b64url: b64url, fromB64url: fromB64url, userVerified: userVerified, isWebView: isWebView, rpId: rpId, device: device };
+    idleMs: idleMs, idleLeft: idleLeft, shouldLockIdle: shouldLockIdle, LOCK_NAME: LOCK_NAME, failure: failure, b64url: b64url, fromB64url: fromB64url, userVerified: userVerified, isWebView: isWebView, rpId: rpId, device: device };
 })();
 if (typeof module !== 'undefined') module.exports = BioLock;

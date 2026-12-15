@@ -17,7 +17,7 @@ module.exports = async function (ctx) {
     return { verified: v => cdp.send('WebAuthn.setUserVerified', { authenticatorId: id, isUserVerified: v }),
       creds: () => cdp.send('WebAuthn.getCredentials', { authenticatorId: id }).then(x => x.credentials), forget: async () => { for (const c of await cdp.send('WebAuthn.getCredentials', { authenticatorId: id }).then(x => x.credentials)) await cdp.send('WebAuthn.removeCredential', { authenticatorId: id, credentialId: c.credentialId }); } };
   }
-  const reopen = async s => { await s.page.reload(); await s.page.waitForSelector('.app, #biolock, .signin-card h1', { timeout: 8000 }); await s.page.waitForTimeout(250); };
+  const reopen = async s => { await s.page.reload(); await s.page.waitForSelector('.app, #biolock, .signin-card h1', { timeout: 8000, state: 'attached' }); await s.page.waitForTimeout(250); };
   const record = s => s.page.evaluate(() => { try { return JSON.parse(localStorage.getItem('church_hub_biolock') || 'null'); } catch (e) { return null; } });
   const keys = s => s.page.evaluate(() => Object.keys(localStorage).filter(k => /biolock/.test(k)));
   const locked = s => s.page.evaluate(() => !!document.getElementById('biolock'));
@@ -92,10 +92,10 @@ module.exports = async function (ctx) {
   check(await locked(s), 'a cold start (opening the app afresh) locks it, only because the person is signed in');
   // the other way: signs out as normal
   await s.page.click('#biolock details.menu summary'); await s.page.click('#biolock [data-act="hub:biolockout"]');
-  await s.page.waitForSelector('#modal .overlay', { timeout: 3000 }).catch(() => {});
-  check((await s.page.textContent('#modal')).includes('Sign out of Church & Trellis?') && await locked(s), '☰ → Use another way to sign in asks the usual sign-out question over the lock');
-  await s.page.click('#modal [data-act="hub:close"]'); await s.page.waitForTimeout(200);
-  check(await locked(s), 'Cancel leaves it locked');
+  await s.page.waitForSelector('#biolock #bio-out', { timeout: 3000 }).catch(() => {});
+  check((await s.page.textContent('#biolock')).includes('Sign out of Church & Trellis?') && await locked(s) && !(await s.page.$('#modal .overlay')), '☰ → Use another way to sign in asks the usual sign-out question on the lock itself (no window underneath)');
+  await s.page.click('#biolock [data-act="hub:biolockstay"]'); await s.page.waitForTimeout(200);
+  check(await locked(s) && !!(await s.page.$('#biolock #bio-unlock')) && !(await s.page.$('#biolock #bio-out')), 'Cancel leaves it locked, as it was');
   await s.page.click('#biolock details.menu summary'); await s.page.click('#biolock [data-act="hub:biolockout"]'); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
   await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 6000 }).catch(() => {});
   check(!!(await s.page.$('.signin-card')) && !(await locked(s)), 'signing out goes to the normal sign-in screen, which is never locked');
@@ -177,6 +177,197 @@ module.exports = async function (ctx) {
   await s.page.waitForTimeout(300);
   check(!!(await record(s)) && !(await s.page.$('#bio-ask')), '“Switch it on” on Home runs the same set-up and the card goes');
   await finish(s);
+
+
+  console.log('The lock sits above everything and closes nothing:');
+  const visible = (s, sel) => s.page.evaluate(sel => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(); if (getComputedStyle(el).visibility === 'hidden') return false; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && !t.closest('#biolock') && el.contains(t); }, sel);
+  const pressable = async (s, sel) => { await s.page.evaluate(sel => { const b = document.querySelector(sel); window.__hit = 0; if (b) b.addEventListener('click', () => { window.__hit++; }); }, sel); await s.page.click(sel, { timeout: 1000 }).then(() => {}, () => {}); return (await s.page.evaluate(() => window.__hit)) > 0; };
+  async function lockedBy(s, auth, skew) { await auth.verified(false); await hide(s); await back(s, skew || 61000); await s.page.waitForSelector('#biolock', { timeout: 4000 }); await s.page.waitForTimeout(250); }
+  async function armed(who, opts) {
+    const r = await capable(opts, who); await r.s.go('me'); await r.s.page.waitForSelector('#bio-on'); await r.s.page.click('#bio-on');
+    await r.s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 }); return r;
+  }
+  // F1: Add person half filled in
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await s.go('people'); await s.page.waitForTimeout(400);
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="people:add"], [data-act="people:new"]'); if (b) b.click(); });
+  await s.page.waitForSelector('#modal #pf', { timeout: 4000 }).catch(() => {});
+  const ins = await s.page.$$('#modal #pf input[type="text"], #modal #pf input:not([type])');
+  if (ins[0]) await ins[0].fill('Nomvula'); if (ins[1]) await ins[1].fill('Khumalo');
+  await lockedBy(s, auth);
+  check(await s.page.evaluate(() => !!document.querySelector('#modal #pf')) && await s.page.evaluate(() => getComputedStyle(document.querySelector('#modal #pf')).visibility === 'hidden' && !document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#modal') && document.getElementById('modal').inert === true), 'Add person half filled in: the window is not closed, but it cannot be seen or reached while locked');
+  await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  const typed = await s.page.evaluate(() => { const f = document.querySelector('#modal #pf'); return f ? [].slice.call(f.querySelectorAll('input')).map(i => i.value).filter(Boolean).slice(0, 2).join('|') : null; });
+  check(typed === 'Nomvula|Khumalo' && await s.page.evaluate(() => document.getElementById('modal').inert === false) && await s.page.evaluate(() => { const i = [].slice.call(document.querySelectorAll('#modal #pf input')).find(x => x.value === 'Nomvula'); if (!i) return false; const r = i.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(i).visibility !== 'hidden' && e === i; }), 'after unlocking the window is still there, with its typing, and works');
+  await finish(s).catch(() => {});
+
+  // F1: a box on the page itself (not a window): the People search, typed into before the lock came
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await s.go('people'); await s.page.waitForTimeout(500);
+  const sbox = await s.page.$('main #pp-q'); if (sbox) await sbox.fill('Khumalo-test');
+  await lockedBy(s, auth); await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  await s.page.waitForTimeout(300);
+  check(!!sbox && await s.page.evaluate(() => { const i = document.querySelector('main #pp-q'); return !!i && i.value === 'Khumalo-test'; }), 'a box on the page itself, typed into before the lock came, still holds its typing after unlocking (unlocking does not redraw the page)');
+  await finish(s).catch(() => {});
+
+  // F1: Edit details with a box that can't be saved
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await s.go('people/p/p14'); await s.page.waitForTimeout(500);
+  await s.page.evaluate(() => document.querySelector('[data-act="people:edit"]').click()); await s.page.waitForSelector('#modal .overlay', { timeout: 4000 }).catch(() => {});
+  const first = await s.page.$('#modal input[id*="first" i], #modal .field.req input'); if (first) { await first.fill(''); await s.page.waitForTimeout(1300); }
+  await lockedBy(s, auth);
+  const dlg = await s.page.evaluate(() => { const o = document.querySelector('#modal .overlay'); if (!o) return null; const d = o.querySelector('.dialog') || o, r = d.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { open: true, top: e ? (e.closest('#biolock') ? 'lock' : 'other') : 'none', vis: getComputedStyle(d).visibility }; });
+  check(!!dlg && dlg.top === 'lock' && dlg.vis === 'hidden', 'Edit details with an empty First name: while locked its window (a person’s name, email, number) cannot be seen, and the lock is what is on top');
+  check(!(await pressable(s, '#modal [data-act*="bin"], #modal [data-act*="left"], #modal .btn')), '… and none of its buttons can be pressed');
+  await finish(s).catch(() => {});
+
+  // F2: a window and a note opened by code while locked
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await lockedBy(s, auth);
+  await s.page.evaluate(() => { Hub.modal('<div class="dlg-body"><p id="leak">Yours: 082 555 0101 · Theirs: 083 555 0199</p><button class="btn" id="leakbtn">Keep my choices</button></div>', 'probe'); Hub.toast('Back online – sending your changes…'); });
+  await s.page.waitForTimeout(300);
+  check(!(await visible(s, '#leak')) && !(await visible(s, '#toast')), 'a window and a note that open by themselves while locked cannot be seen');
+  check(!(await pressable(s, '#leakbtn')), '… and the window’s button cannot be pressed');
+  // Escape, Back and the Android back button change nothing underneath
+  await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(150);
+  const back1 = await s.page.evaluate(() => window.churchHubBack());
+  await s.page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate', { state: { hubBase: 1 } }))); await s.page.waitForTimeout(150);
+  check(back1 === true && await s.page.evaluate(() => !!document.getElementById('leak') && !/Leave Church/.test(document.getElementById('modal').textContent)), 'Escape, the Android back button and the browser’s Back close nothing and open nothing underneath');
+  await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(await visible(s, '#leak') && await pressable(s, '#leakbtn'), 'after unlocking the window is there and works');
+  await finish(s).catch(() => {});
+
+  // F2/F1: the question “Someone else changed this too”, coming when the phone is back online while locked
+  ({ s, auth } = await armed(TIM));
+  await s.page.context().setOffline(true); await s.page.waitForTimeout(400);
+  await s.page.evaluate(() => Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0001' })));
+  await s.page.evaluate(() => { window.__fake.docs['people/p14'].mobile = '084 000 0002'; });
+  await lockedBy(s, auth);
+  await s.page.context().setOffline(false);
+  await s.page.waitForFunction(() => /Someone else changed this too/.test((document.getElementById('modal') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  check(await s.page.evaluate(() => /Someone else changed this too/.test(document.getElementById('modal').textContent)) && !(await visible(s, '#modal [data-act="hub:clashdone"]')) && !(await pressable(s, '#modal [data-act="hub:clashdone"]')), 'a “Someone else changed this too” question that arrives while locked cannot be seen or answered');
+  await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(await visible(s, '#modal [data-act="hub:clashdone"]'), 'after unlocking it is still waiting for the person’s answer (nobody chose “keep theirs” for them)');
+  await s.page.click('#modal [data-act="hub:clashdone"]'); await s.settle();
+  check((await s.docsNow())['people/p14'].mobile === '083 000 0001', '… and answering it works as usual');
+  await finish(s).catch(() => {});
+
+  // F1: a clash question that is already open when the lock comes
+  ({ s, auth } = await armed(TIM));
+  await s.page.context().setOffline(true); await s.page.waitForTimeout(400);
+  await s.page.evaluate(() => Store.put('people', Object.assign({}, Store.get('people', 'p14'), { mobile: '083 000 0001' })));
+  await s.page.evaluate(() => { window.__fake.docs['people/p14'].mobile = '084 000 0002'; });
+  await s.page.context().setOffline(false);
+  await s.page.waitForFunction(() => /Someone else changed this too/.test((document.getElementById('modal') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  await lockedBy(s, auth);
+  await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  check(await visible(s, '#modal [data-act="hub:clashdone"]'), 'a clash question that was open when the lock came is still unanswered afterwards');
+  await s.page.click('#modal [data-act="hub:clashdone"]'); await s.settle();
+  check((await s.docsNow())['people/p14'].mobile === '083 000 0001', '… and "Yours" was kept only because the person chose it');
+  await finish(s).catch(() => {});
+
+  console.log('Viewing as someone else, printing, covering at once, a computer left in view:');
+  // F3: View as
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await auth.verified(false);
+  await s.page.evaluate(() => { Store.preview('member'); }); await s.page.waitForTimeout(1500);
+  check(await s.page.evaluate(() => !!Store.preview()), 'an Administrator is viewing as a member');
+  await hide(s); await back(s, 16 * 60000); await s.page.waitForSelector('#biolock', { timeout: 4000 }).catch(() => {});
+  check(await locked(s), 'viewing as a member, away for 16 minutes: it is locked');
+  await s.page.evaluate(() => { Store.preview(''); }); await s.page.waitForTimeout(500);
+  check(await locked(s), '… and back as Administrator it is still locked');
+  await finish(s).catch(() => {});
+  // F4: printing
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await s.go('people'); await s.page.waitForTimeout(600);
+  const names = await s.page.evaluate(() => Store.list('people').slice(0, 6).map(p => p.lastName).filter(Boolean));
+  await lockedBy(s, auth);
+  const pdf = require('path').join(require('os').tmpdir(), 'biolock-print-' + process.pid + '.pdf');
+  await s.page.pdf({ path: pdf });
+  const printed = require('child_process').execFileSync('pdftotext', [pdf, '-']).toString();
+  check(names.length >= 3 && printed.includes('locked') && names.every(n => !printed.includes(n)), 'a PDF of the People page made while locked holds none of its names (only the lock)');
+  require('fs').unlinkSync(pdf);
+  await finish(s).catch(() => {});
+  // F9: covered at once; silent on return inside the time; the phone's prompt only after the time
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await auth.verified(false);
+  let asked = 0; await s.page.evaluate(() => { const g = navigator.credentials.get.bind(navigator.credentials); window.__gets = 0; navigator.credentials.get = o => { window.__gets++; return g(o); }; });
+  await s.go('people'); await s.page.waitForTimeout(300);
+  await hide(s); await s.page.waitForTimeout(50);
+  check(await locked(s) && !(await msg(s)) && await s.page.evaluate(() => window.__gets === 0), 'the moment the app is hidden the lock is up, and the phone has not been asked anything');
+  await back(s, 20000); await s.page.waitForTimeout(250);
+  check(!(await locked(s)) && await s.page.evaluate(() => window.__gets === 0), 'back inside the chosen minute: the cover just goes, silently');
+  await s.page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); await s.page.waitForTimeout(100);
+  check(await locked(s), 'leaving the page (pagehide) covers it too');
+  await back(s, 0); await s.page.waitForTimeout(100);
+  await hide(s); await s.page.waitForTimeout(50);
+  await back(s, 61000); await s.page.waitForTimeout(500);
+  check(await locked(s) && await s.page.evaluate(() => window.__gets >= 1), 'back after the minute: the cover stays and the phone is asked');
+  await finish(s).catch(() => {});
+  // D1: a computer left in view (the five-minute timer is sped up here: only its length is changed, the rule is the same)
+  s = await session('linda.pillay@example.com', seedDocs(), { ua: PHONE, localhost: true });
+  await s.page.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms >= 1000 ? Math.max(80, ms / 3000) : ms, ...a); });
+  auth = await authenticator(s, true); await reopen(s);
+  await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 });
+  await auth.verified(false);
+  await s.page.evaluate(() => { const d = Date.now; Date.now = () => d.call(Date) + 4 * 60000; }); await s.page.waitForTimeout(600);
+  check(!(await locked(s)), 'a computer left in view for 4 minutes (1 minute chosen): not locked, the least is 5');
+  await s.page.evaluate(() => { const d = Date.now; Date.now = () => d.call(Date) + 2 * 60000; }); await s.page.waitForTimeout(700);
+  check(await locked(s), 'left for 6 minutes with no touch, key or mouse: locked – with the window never hidden');
+  await finish(s).catch(() => {});
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await auth.verified(false);
+  await s.page.evaluate(() => { const d = Date.now; Date.now = () => d.call(Date) + 20 * 60000; }); await s.page.mouse.move(40, 40); await s.page.waitForTimeout(300);
+  check(await locked(s), 'a computer that slept: the first touch afterwards finds it locked (the timer may not have run)');
+  await finish(s).catch(() => {});
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await auth.verified(false);
+  await s.page.evaluate(() => { const d = Date.now; let skew = 0; Date.now = () => d.call(Date) + skew; window.__skew = n => { skew = n; }; });
+  for (let i = 0; i < 4; i++) { await s.page.evaluate(i => window.__skew((i + 1) * 3 * 60000), i); await s.page.mouse.move(50 + i, 60 + i); await s.page.waitForTimeout(100); }
+  check(!(await locked(s)), 'touching it every 3 minutes keeps it unlocked');
+  await finish(s).catch(() => {});
+
+  console.log('What the phone is shown, and told:');
+  ({ s, auth } = await capable());
+  await s.page.evaluate(() => {
+    window.__seen = { create: null, get: null, signals: [] };
+    const c = navigator.credentials, mk = c.create.bind(c), gt = c.get.bind(c);
+    c.create = o => { window.__seen.create = { name: o.publicKey.user.name, displayName: o.publicKey.user.displayName, resident: o.publicKey.authenticatorSelection.residentKey }; return mk(o); };
+    c.get = o => { window.__seen.get = { transports: o.publicKey.allowCredentials[0].transports }; return gt(o); };
+    PublicKeyCredential.signalUnknownCredential = o => { window.__seen.signals.push(o); return Promise.resolve(); };
+  });
+  await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 });
+  rec = await record(s);
+  let seen = await s.page.evaluate(() => window.__seen);
+  check(seen.create && seen.create.name === 'Church & Trellis lock' && seen.create.displayName === 'Church & Trellis lock' && seen.create.resident === 'discouraged', 'the key the phone keeps is named “Church & Trellis lock” (nothing about the person, not “this-device”) and is not a discoverable passkey');
+  await auth.verified(true); await hide(s); await back(s, 61000); await s.page.waitForTimeout(500);
+  seen = await s.page.evaluate(() => window.__seen);
+  check(!!seen.get && seen.get.transports.join() === 'internal', 'unlocking asks only this phone’s own check (no “use another phone” QR code)');
+  await s.page.click('#bio-on'); await s.page.waitForTimeout(300);
+  seen = await s.page.evaluate(() => window.__seen);
+  check(seen.signals.length === 1 && seen.signals[0].credentialId === rec.id && seen.signals[0].rpId === 'localhost', 'switching it off tells the browser the key is no longer used');
+  await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 }).catch(() => {});
+  await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
+  await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 6000 }).catch(() => {});
+  seen = await s.page.evaluate(() => window.__seen);
+  check(seen.signals.length === 2 && (await record(s)) === null, 'signing out tells it too, and signing out is not held up');
+  await finish(s).catch(() => {});
+
+  console.log('Another person signing in on the same device:');
+  // The first person's sign-in ended without their choosing “Sign out” (so nothing removed the lock's record), and the app is opened afresh:
+  // when it is someone else who signs in, her copy of the device is wiped first (js/store.js ownCopy) and no lock is left for her.
+  const stale = owner => async who => {
+    const t = await session(who, seedDocs(), { ua: PHONE, localhost: true });
+    await authenticator(t, false);
+    await t.page.addInitScript(o => { try { localStorage.setItem('church_hub_biolock', JSON.stringify({ v: 1, id: 'left-by-the-first-person', on: true, last: 0, away: 'now' })); localStorage.setItem('church_hub_offline_owner', o); } catch (e) {} }, owner);
+    await t.page.reload(); await t.page.waitForTimeout(2500); return t;
+  };
+  s = await stale('tim.jacobs@example.com')('linda.pillay@example.com');
+  check(!(await locked(s)) && (await record(s)) === null, 'a second person signing in on a device the first never signed out of finds no lock and no record');
+  await finish(s).catch(() => {});
+  s = await stale('linda.pillay@example.com')('linda.pillay@example.com');
+  check(await locked(s), 'the same person coming back finds her own lock (so the check above is a real one)');
+  s.errs.length = 0; await finish(s).catch(() => {});
 
   console.log('Where it is hidden:');
   s = await session(TIM, seedDocs(), { ua: PHONE, localhost: true }); await s.page.waitForTimeout(500);   // no fingerprint, face or screen lock on this phone

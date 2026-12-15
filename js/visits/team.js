@@ -41,17 +41,16 @@
     if (!l.length) return P.empty(T('No pastoral visitors yet'), T('Name the people who visit on the church’s behalf. They will see only the people they are named for, and you can keep their training and safeguarding dates here.'), '') + add;
     return '<p class="hint">' + esc(T('Only you, the coordinator and the pastors see these dates. Each box saves by itself.')) + '</p><div class="v-team">' + l.map(row).join('') + '</div>' + add;
   }
+  /** One box on the Team tab saves by itself. Only the box that changed is sent (Store.careTeamSave leaves the others alone and '' removes
+   *  one): the state ("Visiting") and the start date are written by appoint, never by a date typed here – on a phone whose Team list has not
+   *  arrived they would turn "Taking a break" into "Visiting". Undo sends the box back as it was, and is offered only when the phone held
+   *  this visitor's record before the change (otherwise it cannot know what to put back). */
   function saveDates(id, ch, said) {
-    var cur = Object.assign({}, dataOf(id)); delete cur.id;
-    var next = Object.assign({}, cur, ch); Object.keys(next).forEach(function (k) { if (next[k] === '' || next[k] === undefined) delete next[k]; });
-    if (!next.state) next.state = 'active'; if (!next.since) next.since = P.day();
-    // Store.careTeamSave changes only the boxes named ('' removes one): send the change, and Undo sends those boxes back as they were
-    var send = Object.assign({}, ch), back = {};
-    Object.keys(ch).forEach(function (k) { back[k] = cur[k] === undefined ? '' : cur[k]; });
-    if (!cur.state && !send.state) send.state = 'active'; if (!cur.since && !send.since) send.since = P.day();
-    return S.careTeamSave(id, send).then(function () {
-      P.say(said || T('Saved.'), function () { return S.careTeamSave(id, back); });
-      return P.whenHeld(function () { return JSON.stringify(Object.keys(next).sort().map(function (k) { return next[k]; })) === JSON.stringify(Object.keys(dataOf(id)).filter(function (k) { return k !== 'id'; }).sort().map(function (k) { return dataOf(id)[k]; })); }, 2500);
+    var held = S.get('careTeam', id), cur = held || {};
+    var back = {}; Object.keys(ch).forEach(function (k) { back[k] = cur[k] === undefined ? '' : cur[k]; });
+    return S.careTeamSave(id, ch).then(function () {
+      P.say(said || T('Saved.'), held ? function () { return S.careTeamSave(id, back); } : null);
+      return P.whenHeld(function () { var d = dataOf(id); return Object.keys(ch).every(function (k) { return (d[k] || '') === (ch[k] || ''); }); }, 2500);
     }).then(function () { H.render(); }, P.fail);
   }
   function appoint(id) {
@@ -88,24 +87,69 @@
       }).join('') +
       '<h3 class="v-sub">' + esc(T('Add a person')) + '</h3>' + CareUI.finder('vpaper', P.people().filter(function (p) { return !have[p.id]; }), 'visits:paperpick', {}, null, T('Type part of their name'), { keep: false }) + '</div>' +
       '<div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (rows.length ? '<button type="button" class="btn primary" data-act="visits:papergo">' + P.ico('plus', 18) + esc(TN('Add {n} person to the care list', 'Add {n} people to the care list', rows.length)) + '</button>' : '') + '</div>';
+      (rows.length ? '<button type="button" class="btn primary" data-act="visits:papergo"' + (V.paperBusy ? ' disabled' : '') + '>' + P.ico('plus', 18) + esc(TN('Add {n} person to the care list', 'Add {n} people to the care list', rows.length)) + '</button>' : '') + '</div>';
     H.modal(html, T('Add from the paper list'), true);
   }
+  /** Add everyone on the paper list, one row at a time. Each row leaves the list as soon as it is saved (a second press never records the earlier
+   *  rows' paper visits again). Their care closed before: nothing is saved, the row is reported and each person can be reopened, with the warnings.
+   *  Already on the care list: nothing about their care changes and their "Last visited" is not recorded as a visit. Any other refusal stops
+   *  the run; the rows still on the list are the ones not yet done. */
   function paperGo() {
-    var rows = (V.paper || []).slice(); if (!rows.length) return; var me = P.me().id, done = 0;
+    if (V.paperBusy) return;
+    var rows = (V.paper || []).slice(); if (!rows.length) return;
+    V.paperBusy = true; paperDialog();   // the button is off until every row has answered
+    var me = P.me().id, sum = { pids: [], already: [], closed: [] }, stopped = null;
+    var drop = function (r) { var i = (V.paper || []).indexOf(r); if (i >= 0) V.paper.splice(i, 1); };
     var chain = rows.reduce(function (p, r) {
       return p.then(function () {
+        if (stopped) return;
         var lv = r.level, data = { level: /^[1-4]$/.test(lv) ? Number(lv) : 0, why: lv === '4' ? 'housebound' : lv === 'b' ? 'bereaved' : lv === 'o' ? 'other' : 'ill', where: r.where || 'home', card: P.cardOf(P.person(r.pid) || { firstName: P.nameOf(r.pid) }) };
         if (r.visitor) data.visitors = [r.visitor];
         if (r.consent === 'person' || r.consent === 'kin') Object.assign(data, { consent: r.consent, consentOn: P.day(), consentBy: me });
-        return S.careSave(r.pid, data, 'added from the paper list', { add: true }).then(function () {
-          done++;
-          if (r.last) return S.visitSave({ pid: r.pid, day: r.last, kind: r.where === 'hospital' ? 'hospital' : 'visit', where: r.where || 'home', paper: true }, null, null);
+        return (r.entryDone ? Promise.resolve({}) : S.careSave(r.pid, data, 'added from the paper list', { add: true })).then(function (e) {
+          if (e && e.already) { sum.already.push(P.nameOf(r.pid)); r.settled = true; return; }
+          r.entryDone = true;   // saved: if the visit below fails, a second press records the visit only
+          return (r.last ? S.visitSave({ pid: r.pid, day: r.last, kind: r.where === 'hospital' ? 'hospital' : 'visit', where: r.where || 'home', paper: true }, null, null) : Promise.resolve()).then(function () { sum.pids.push(r.pid); drop(r); });
+        }).catch(function (e) {
+          if (e && e.code === 'closed') { sum.closed.push({ pid: r.pid, why: e.closedWhy || 'other' }); r.settled = true; return; }
+          stopped = e;
         });
       });
     }, Promise.resolve());
-    chain.then(function () { V.paper = null; H.closeModal(); H.toast(TN('{n} person is on the care list.', '{n} people are on the care list.', done)); return P.whenHeld(function () { return rows.every(function (r) { return !!P.entry(r.pid); }); }, 4000); })
-      .then(function () { H.render(); }, function (e) { H.render(); P.fail(e); });
+    return chain.then(function () {
+      V.paperBusy = false;
+      if (stopped) { H.render(); paperDialog(); P.fail(stopped); return; }
+      V.paper = null;   // every row has been dealt with
+      var wait = P.whenHeld(function () { return sum.pids.every(function (id) { return !!P.entry(id); }); }, 4000);
+      if (sum.closed.length) { V.paperDone = sum; paperDone(); }
+      else {
+        H.closeModal();
+        H.toast([sum.pids.length ? TN('{n} person is on the care list.', '{n} people are on the care list.', sum.pids.length) : '', alreadyWords(sum.already)].filter(Boolean).join(' '));
+      }
+      return wait.then(function () { H.render(); });
+    });
+  }
+  function alreadyWords(names) {
+    return names.length ? TN('{name} is already on the care list, not changed.', '{names} are already on the care list, not changed.', names.length, { name: names[0], names: names.join(', ') }) : '';
+  }
+  /** What the paper list did, when someone's care had been closed before: who is on, who was already, and who needs reopening (each with its own warnings). */
+  function paperDone() {
+    var sum = V.paperDone; if (!sum) return;
+    var body = (sum.pids.length ? '<p>' + esc(TN('{n} person is on the care list.', '{n} people are on the care list.', sum.pids.length)) + '</p>' : '') +
+      (sum.already.length ? '<p>' + esc(alreadyWords(sum.already)) + '</p>' : '') +
+      '<p class="hint">' + esc(T('Each one opens with what you need to know first. Nothing changes until you press Reopen their care.')) + '</p>' +
+      '<ul class="v-paper-closed">' + sum.closed.map(function (c) {
+        return '<li class="v-paper-row"><div class="v-person">' + H.avatar(P.person(c.pid) || {}, 32) + '<span class="grow"><b>' + esc(P.nameOf(c.pid)) + '</b><small>' + esc(T('Their care was closed: {why}.', { why: P.closedWord(c.why) })) + '</small></span>' +
+          '<button type="button" class="btn small" data-act="visits:paperreopen" data-id="' + esc(c.pid) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button></div></li>';
+      }).join('') + '</ul>';
+    H.modal(H.dialogHead(T('Add from the paper list'), T('Their care was closed before, so they were not added.')) + '<div class="dlg-body">' + body + '</div><div class="dlg-foot"><button type="button" class="btn primary" data-act="hub:close">' + T('Done') + '</button></div>', T('Add from the paper list'));
+  }
+  /** One of the paper list's closed people has been reopened: true when there are others still waiting (the summary comes back). */
+  function paperReopened(pid) {
+    var s = V.paperDone; if (!s) return false;
+    s.closed = s.closed.filter(function (c) { return c.pid !== pid; });
+    if (!s.closed.length) { V.paperDone = null; return false; }
+    return true;
   }
 
   var actions = {
@@ -115,7 +159,8 @@
     paper: function () { V.paper = V.paper || []; paperDialog(); },
     paperpick: function (el) { V.paper = V.paper || []; V.paper.push({ pid: el.dataset.id, level: '3', where: 'home', visitor: '', consent: 'none', last: '' }); paperDialog(); },
     paperdrop: function (el) { (V.paper || []).splice(Number(el.dataset.i), 1); paperDialog(); },
-    papergo: paperGo
+    papergo: paperGo,
+    paperreopen: function (el) { VisitsList.reopenFor(el.dataset.id, { fromPaper: true }); }
   };
   if (typeof document !== 'undefined') document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t || !t.closest) return;
@@ -123,5 +168,5 @@
     if (row2 && t.hasAttribute('data-vt')) { var c = {}; c[t.getAttribute('data-vt')] = t.value; saveDates(row2.dataset.id, c, T('Saved.')); return; }
     if (t.hasAttribute('data-vp') && V.paper) { var r = V.paper[Number(t.getAttribute('data-i'))]; if (r) r[t.getAttribute('data-vp')] = t.value; }
   });
-  window.VisitsTeam = { teamPage: teamPage, actions: actions, ids: ids };
+  window.VisitsTeam = { teamPage: teamPage, actions: actions, ids: ids, paperDone: paperDone, paperReopened: paperReopened };
 })();

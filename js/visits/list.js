@@ -1,7 +1,7 @@
 /* Church & Trellis – Pastoral care: the care list (the board, one person's entry, adding, naming visitors, dates, needs, the prayer team,
  * keeping for safeguarding, closing) and the Referrals tab. Every change goes through Store.careSave / careClose / careHold / needSave /
  * referHandle (js/store.js); who may do what is Hub.can('visits.…') for a page and Visits.* for a record (js/visits.js). The Team tab and
- * Add from the paper list are for the next step. */
+ * Add from the paper list are in team.js. What the store refuses with (closed, look-failed) is in docs/architecture/handover/care-save-screens-sonnet.md. */
 (function () {
   'use strict';
   var H = Hub, S = Store, T = I18n.t, TN = I18n.tn, esc = H.esc, P = VisitsParts, V = P.V;
@@ -43,15 +43,24 @@
   /* ---------- adding someone (or reopening the care of someone whose care was closed: Store.careSave with open: true) ---------- */
   /** A closed entry for this person: on the phone, or fetched once the person is picked (Store.careFind: the phone holds only open ones). */
   function closedEntry(pid) { var e = pid && (P.entry(pid) || (V.add && V.add.pid === pid ? V.add.found : null)); return e && e.open === false ? e : null; }
-  /** Pick someone: the dialog opens at once, and turns into "Reopen their care" if their care was closed before. */
-  function pick(pid) {
-    V.add = { pid: pid, level: startLevel(pid), looking: !P.entry(pid) }; addDialog();
+  /** Pick someone: the dialog opens at once, and turns into "Reopen their care" if their care was closed before. ctx (optional): refId – the
+   *  referral to link and mark handled once the pastor reopens; fromPaper – come back to the paper list's summary afterwards; chose and level
+   *  – what the pastor had already chosen (Try again). Nothing is saved until the pastor presses the button. */
+  function pick(pid, ctx) {
+    ctx = ctx || {};
+    V.add = { pid: pid, level: startLevel(pid), looking: !P.entry(pid), refId: ctx.refId || '', fromPaper: !!ctx.fromPaper };
+    if (ctx.chose) { V.add.level = ctx.level; V.add.chose = true; }
+    addDialog();
     if (!V.add.looking) return;
     S.careFind(pid).then(function (e) {
       var a = V.add; if (!a || a.pid !== pid) return;
       a.looking = false; a.found = e || null; if (!a.chose) a.level = startLevel(pid);
       if (document.querySelector('[data-act="visits:addgo"],[data-v-add]')) addDialog();
-    }, function (x) { var a = V.add; if (a && a.pid === pid) a.failed = true; P.fail(x); });   // could not look: the button stays off (never added as new over an entry that may exist)
+    }, function (x) {   // could not look: the sentence shows in the dialog, the button stays off (never added as new over an entry that may exist) and Try again looks again
+      var a = V.add; if (!a || a.pid !== pid) return;
+      a.looking = false; a.failed = x;
+      if (document.querySelector('[data-act="visits:addgo"],[data-v-add]')) addDialog();
+    });
   }
   /** Where the level chips start: 3, or for a closed entry the level it ended at (Bereaved or Other when it had none). */
   function startLevel(pid) { var e = closedEntry(pid); return !e ? 3 : e.levelEnd >= 1 && e.levelEnd <= 4 ? e.levelEnd : e.why === 'bereaved' ? 'b' : e.why === 'other' ? 'o' : 3; }
@@ -64,18 +73,29 @@
       (warn === 'declined' ? '<p class="note bad">' + P.ico('lock', 16) + ' ' + esc(T('They asked not to be on the care list. Reopen only if they have said they would now like care, and record their consent again.')) + '</p>' : '') +
       (warn === 'died' ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(T('Their care was closed because they died. Reopen only if that was a mistake.')) + '</p>' : '') +
       '<div class="field"><span>' + T('How are they?') + '</span>' + P.chips('addlevel', LEVELS.map(function (l) { return [String(l[0]), T(l[1])]; }).concat([['b', T('Bereaved')], ['o', T('Other')]]), String(a.level), 'visits:addset') + '</div>' +
+      (a.failed ? '<p class="note bad">' + P.ico('alert', 16) + ' ' + esc(P.failText(a.failed)) + '</p><div class="btns"><button type="button" class="btn" data-act="visits:addretry">' + T('Try again') + '</button></div>' : '') +
       '<p class="hint">' + T('You can add where they are, who visits and everything else on the next page.') + '</p>';
     H.modal(H.dialogHead(title) + '<div class="dlg-body">' + inner + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
-      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking ? ' disabled' : '') + '>' + (was ? T('Reopen their care') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
+      (a.pid ? '<button type="button" class="btn primary" data-act="visits:addgo"' + (a.looking || a.failed || a.saving ? ' disabled' : '') + '>' + (was ? T('Reopen their care') : T('Add to the care list')) + '</button>' : '') + '</div>', title);
   }
   function addGo() {
-    var a = V.add; if (!a || !a.pid || a.looking) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid);
+    var a = V.add; if (!a || !a.pid || a.looking || a.failed || a.saving) return; var p = P.person(a.pid), lv = a.level, was = closedEntry(a.pid), r = a.refId && S.get('careRefs', a.refId);
     var data = { open: true, level: typeof lv === 'number' ? lv : 0, why: typeof lv === 'number' ? (lv === 4 ? 'housebound' : 'ill') : lv === 'b' ? 'bereaved' : 'other', where: was ? was.where || 'home' : 'home' };
+    if (r && /hospital/i.test(r.where || '')) data.where = 'hospital';
     if (p || !was) { data.card = Object.assign({}, was && was.card || {}, P.cardOf(p || { firstName: P.nameOf(a.pid) })); if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20); }
-    S.careSave(a.pid, data, was ? 'reopened' : 'added', { add: true }).then(function () {
-      V.add = null; H.closeModal(); H.toast(was ? T('{name} is back on the care list.', { name: P.nameOf(a.pid, was) }) : T('{name} is on the care list.', { name: P.nameOf(a.pid) }));
-      return P.whenHeld(function () { var x = P.entry(a.pid); return !!x && x.open === true; }, 4000);
-    }).then(function () { H.render(); openEntry(a.pid); }, P.fail);
+    if (r) data.ref = { by: r.from, on: P.day(), id: a.refId };   // a referral: linked once the pastor has reopened, then marked handled
+    a.saving = true; addDialog();   // the button is off until the save answers: a second tap cannot send a second save
+    S.careSave(a.pid, data, was ? 'reopened' : 'added', { add: true }).then(function (e) {
+      var already = !!(e && e.already), name = P.nameOf(a.pid, was), back = a.fromPaper;
+      V.add = null; H.closeModal();
+      H.toast(already ? T('{name} is already on the care list.', { name: name }) + (r ? ' ' + T('The referral is linked to their entry.') : '') : was ? T('{name} is back on the care list.', { name: name }) : T('{name} is on the care list.', { name: name }));
+      return (r ? S.referHandle(a.refId, 'added', a.pid) : Promise.resolve()).then(function () {
+        return P.whenHeld(function () { var x = P.entry(a.pid); return !!x && x.open === true; }, 4000);
+      }).then(function () {
+        H.render();
+        if (back && window.VisitsTeam && VisitsTeam.paperReopened(a.pid)) VisitsTeam.paperDone(); else openEntry(a.pid);
+      });
+    }, function (e) { if (V.add === a) { a.saving = false; addDialog(); } P.fail(e); }).catch(function (e) { H.render(); P.fail(e); });
   }
 
   /* ---------- one person's entry ---------- */
@@ -154,15 +174,20 @@
     if (!S.careWho().pastor) return '';
     return section(T('Keep for safeguarding'), '<label class="check"><input type="checkbox" data-act="visits:hold" data-id="' + esc(e.id) + '"' + (e.hold ? ' checked' : '') + '><span><b>' + T('Keep everything about this person') + '</b><small>' + T('Nothing about them is deleted until a pastor lets it go.') + '</small></span></label>');
   }
-  function entryBody(pid) {
-    var e = P.entry(pid); if (!e) return '<p class="muted">' + T('This person is no longer on the care list.') + '</p>';
-    if (e.open === false) return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' +
+  /** A closed entry: why, and Reopen their care for those who may. */
+  function closedBody(pid, why) {
+    return '<p class="muted">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(why) })) + '</p>' +
       (Visits.team(S.careWho()) && H.can('visits.list') ? '<div class="btns"><button type="button" class="btn" data-act="visits:reopen" data-id="' + esc(pid) + '">' + P.ico('heart', 16) + T('Reopen their care') + '</button></div>' : '');
+  }
+  function entryBody(pid) {
+    var e = P.entry(pid);
+    if (!e) { var shut = V.shut && V.shut[pid]; return shut !== undefined ? closedBody(pid, shut) : '<p class="muted">' + T('This person is no longer on the care list.') + '</p>'; }   // shut: the reason from the store's refusal – a closed entry is no longer on this phone
+    if (e.open === false) return closedBody(pid, e.closedWhy);
     return '<div class="v-entry">' + levelPart(e) + wherePart(e) + visitorsPart(e) + groupPart(e) + switchesPart(e) + datesPart(e) + needsPart(e) + consentPart(e) + holdPart(e) +
       '<div class="v-entry-foot"><button type="button" class="btn" data-act="visits:record" data-id="' + esc(pid) + '">' + P.ico('plus', 18) + T('Record a visit') + '</button><span class="grow"></span><button type="button" class="btn quiet" data-act="visits:closeask" data-id="' + esc(pid) + '">' + T('Close their care') + '</button></div></div>';
   }
   function openEntry(pid) {
-    var e = P.entry(pid);
+    var e = P.entry(pid); if (V.shut) delete V.shut[pid];
     H.modal(H.dialogHead(P.nameOf(pid, e), e ? P.levelName(e.level) : '') + '<div class="dlg-body" id="v-entry" data-pid="' + esc(pid) + '">' + entryBody(pid) + '</div>', P.nameOf(pid, e), true);
   }
   function redrawEntry(pid) { var el = document.getElementById('v-entry'); if (!el || el.dataset.pid !== pid) return; var sc = el.parentNode.scrollTop; el.innerHTML = entryBody(pid); el.parentNode.scrollTop = sc; }
@@ -170,7 +195,14 @@
   function commit(pid, changes, what, said) {
     return P.change(pid, changes, what, said).then(function () {
       return P.whenHeld(function () { var x = P.entry(pid); return !!x && Object.keys(changes).every(function (k) { return JSON.stringify(x[k]) === JSON.stringify(changes[k]) || k === 'visitors' || k === 'done'; }); }, 3000);
-    }).then(function () { redrawEntry(pid); H.render(); }, function () { redrawEntry(pid); });
+    }).then(function () { redrawEntry(pid); H.render(); }, function (e) { if (e && e.code === 'closed') closedNow(pid, e); else redrawEntry(pid); });
+  }
+  /** Someone else closed this person's care while their entry was open here (or Undo met it): the dialog says so and why (e.closedWhy – the
+   *  closed entry is no longer on this phone, so redrawEntry alone would say they are no longer on the care list), with Reopen their care for
+   *  those who may, and the page behind is drawn again. */
+  function closedNow(pid, e) {
+    V.shut = V.shut || {}; V.shut[pid] = e && e.closedWhy || 'other';
+    redrawEntry(pid); H.render();
   }
 
   /* ---------- closing ---------- */
@@ -219,7 +251,7 @@
       '<p class="v-ref-line">' + (r.where ? esc(T('Where: {w}', { w: r.where })) + ' · ' : '') + (r.since ? esc(T('since {d}', { d: H.fmt(r.since, true) })) + ' · ' : '') + esc(r.knows ? T('They know we were told') : T('They do not know we were told')) + ' · ' + esc(r.wantsVisit ? T('Would like a visit') : T('Has not asked for a visit')) + (r.pray ? ' · ' + esc(T('The prayer team may be told')) : '') + '</p>' +
       '<p class="hint">' + esc(T('Told to us by {name}', { name: by })) + (when ? ' · ' + esc(P.ago(when)) : '') + (r.phone ? ' · <a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : '') + '</p>' +
       '<div class="btns">' + (r.state === 'new' ? '<button type="button" class="btn" data-act="visits:refcontact" data-id="' + esc(r.id) + '" title="' + esc(T('This tells the person who sent it.')) + '">' + P.ico('ok', 16) + T('Contact made') + '</button>' : '') +
-      '<button type="button" class="btn primary" data-act="visits:refadd" data-id="' + esc(r.id) + '">' + P.ico('plus', 16) + T('Add to the care list') + '</button><button type="button" class="btn quiet" data-act="visits:refclose" data-id="' + esc(r.id) + '">' + T('Close') + '</button></div></article>';
+      '<button type="button" class="btn primary" data-act="visits:refadd" data-id="' + esc(r.id) + '"' + (V.refBusy && V.refBusy[r.id] ? ' disabled' : '') + '>' + P.ico('plus', 16) + T('Add to the care list') + '</button><button type="button" class="btn quiet" data-act="visits:refclose" data-id="' + esc(r.id) + '">' + T('Close') + '</button></div></article>';
   }
   function refsPage() {
     var l = refsOf();
@@ -231,12 +263,22 @@
     var guess = P.people().filter(function (p) { return H.matches(H.name(p), r.name || ''); });
     H.modal(H.dialogHead(T('Who is this?'), r.name) + '<div class="dlg-body"><p>' + T('Find them in the church’s list so they can be put on the care list.') + '</p>' + CareUI.finder('vref', guess.length && guess.length < 12 ? guess : P.people(), 'visits:refpick', { rid: id }, null, T('Type part of their name'), { keep: false }) + '</div><div class="dlg-foot"><button type="button" class="btn" data-act="hub:close">' + T('Cancel') + '</button></div>', T('Who is this?'));
   }
+  /** Add to the care list from a referral. Closed before: nothing is saved – the Reopen their care dialog opens for that person (with its
+   *  warnings) and the referral is linked and marked handled when the pastor reopens. Already on the list: nothing about their care changes. */
   function refAddGo(id, pid) {
     var r = S.get('careRefs', id), p = P.person(pid); if (!r) return;
+    V.refBusy = V.refBusy || {}; if (V.refBusy[id]) return; V.refBusy[id] = true; H.render();   // the button is off until the save answers
+    var free = function () { delete V.refBusy[id]; };
     var data = { level: 3, why: 'ill', where: /hospital/i.test(r.where || '') ? 'hospital' : 'home', card: P.cardOf(p || { firstName: P.nameOf(pid) }), ref: { by: r.from, on: P.day(), id: id } };
     if (p && p.mobile) data.card.phone = String(p.mobile).slice(0, 20);
-    S.careSave(pid, data, 'added from a referral', { add: true }).then(function () { return S.referHandle(id, 'added', pid); }).then(function () { H.closeModal(); H.toast(T('{name} is on the care list.', { name: P.nameOf(pid) })); return P.whenHeld(function () { return !!P.entry(pid); }, 4000); })
-      .then(function () { H.render(); openEntry(pid); }, P.fail);
+    S.careSave(pid, data, 'added from a referral', { add: true }).then(function (e) {
+      var already = !!(e && e.already);
+      return S.referHandle(id, 'added', pid).then(function () {
+        H.closeModal();
+        H.toast(already ? T('{name} is already on the care list.', { name: P.nameOf(pid) }) + ' ' + T('The referral is linked to their entry.') : T('{name} is on the care list.', { name: P.nameOf(pid) }));
+        return P.whenHeld(function () { return !!P.entry(pid); }, 4000);
+      }).then(function () { free(); H.render(); openEntry(pid); });
+    }, function (e) { free(); H.render(); if (e && e.code === 'closed') pick(pid, { refId: id }); else P.fail(e); }).catch(function (e) { free(); H.render(); P.fail(e); });
   }
 
   /* ---------- the actions ---------- */
@@ -245,6 +287,7 @@
     add: function () { V.add = null; addDialog(); },
     addpick: function (el) { pick(el.dataset.id); },
     reopen: function (el) { pick(el.dataset.id); },
+    addretry: function () { var a = V.add; if (a && a.pid) pick(a.pid, { refId: a.refId, fromPaper: a.fromPaper, chose: a.chose, level: a.level }); },
     addother: function () { V.add = null; addDialog(); },
     addset: function (el) { V.add.level = el.dataset.v === 'b' || el.dataset.v === 'o' ? el.dataset.v : Number(el.dataset.v); V.add.chose = true; addDialog(); },
     addgo: addGo,
@@ -305,5 +348,5 @@
     if ((k === 'op' || k === 'out' || k === 'loss') && !v) return;
     c[k] = v; commit(pid, c, k + ' changed');
   });
-  window.VisitsList = { listPage: listPage, refsPage: refsPage, openEntry: openEntry, actions: actions, refCount: function () { return (S.list('careRefs') || []).filter(function (r) { return r.state === 'new'; }).length; }, redrawEntry: redrawEntry, load: load };
+  window.VisitsList = { listPage: listPage, refsPage: refsPage, openEntry: openEntry, actions: actions, refCount: function () { return (S.list('careRefs') || []).filter(function (r) { return r.state === 'new'; }).length; }, redrawEntry: redrawEntry, closedNow: closedNow, reopenFor: pick, load: load };
 })();

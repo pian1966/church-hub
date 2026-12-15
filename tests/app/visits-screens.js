@@ -328,4 +328,167 @@ module.exports = async function (ctx) {
   check(!/Overview|Reports/.test(await s.page.locator('.seg').textContent().catch(() => '')) && await s.page.locator('.v-check-card').count() === 0, 'a visitor has no Overview, Map or Reports');
   await s.go('visits/reports'); await s.page.waitForTimeout(500); check(await s.page.locator('.v-rep').count() === 0, '… and opening the address shows nothing');
   await s.close();
+
+  // ================= step care-save-screens: the screens act on what the store now refuses (claude/care-save-screens-sonnet-prompt.md) =================
+  console.log('  Care save, the screens:');
+  const cs = JSON.parse(JSON.stringify(seed));
+  cs['settings/church'] = Object.assign({}, cs['settings/church'], { carers: { visits: ['p17'] } });
+  cs['careTeam/p17'] = { since: '2026-01-05', state: 'break', trained: '2026-01-10', check: '2026-02-01', renew: '2027-02-01' };   // taking a break, with all three dates
+  cs['careRefs/rfA'] = { name: 'Elsa van der Merwe', pid: 'p24', from: 'p20', at: { seconds: Date.now() / 1000 }, state: 'new' };   // care closed before (died)
+  cs['careRefs/rfB'] = { name: 'Sam Peters', pid: 'p19', from: 'p20', at: { seconds: Date.now() / 1000 }, state: 'new' };   // already on the care list, at care level 1
+  const menuGo = async (x, act) => { const sel = '[data-act="' + act + '"]'; await x.page.waitForTimeout(300); if (!(await x.page.locator(sel).first().isVisible().catch(() => false))) await x.page.click('.page-head details.menu > summary'); await x.page.click('.page-head ' + sel + ', .menu-list ' + sel + ', .v-empty ' + sel); };
+  const toastText = async x => (await x.page.textContent('#toast').catch(() => '')) || '';
+  // Thandi sets it up with every list on her phone: Sam is on the list (level 1, a visitor, consent), Elsa's care was closed, Jason is on it too
+  s = await session('thandi.mokoena@example.com', cs); await s.go('home');
+  await s.page.evaluate(async () => {
+    const wait = async t => { for (let i = 0; i < 60 && !t(); i++) await new Promise(x => setTimeout(x, 100)); };
+    const day = new Date().toISOString().slice(0, 10);
+    await Store.careSave('p19', { level: 1, why: 'ill', where: 'hospital', consent: 'person', consentOn: day, consentBy: 'p02', visitors: ['p17'], card: { name: 'Sam Peters' } }, 'added');
+    await Store.careSave('p24', { level: 3, why: 'ill', consent: 'person', consentOn: day, consentBy: 'p02', visitors: [], card: { name: 'Elsa van der Merwe' } }, 'added');
+    await Store.careSave('p10', { level: 3, why: 'ill', consent: 'person', consentOn: day, consentBy: 'p02', visitors: [], card: { name: 'Jason Naidoo' } }, 'added');
+    await Store.careSave('p26', { level: 3, why: 'ill', consent: 'person', consentOn: day, consentBy: 'p02', visitors: [], card: { name: 'Bongani Mthembu' } }, 'added');
+    await wait(() => Store.get('care', 'p24') && Store.get('care', 'p19') && Store.get('care', 'p10') && Store.get('care', 'p26'));
+    await Store.careClose('p24', 'died'); await Store.careClose('p26', 'died');
+    await new Promise(x => setTimeout(x, 400));
+  });
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(d['care/p24'] && d['care/p24'].open === false && d['care/p26'] && d['care/p26'].open === false && d['care/p19'] && d['care/p19'].open !== false, 'set-up: Sam is on the care list, and Elsa\'s and Bongani\'s care was closed (they died)' + JSON.stringify(Object.keys(d).filter(k => /^care\//.test(k))));
+
+  // ---- the words every screen gets from P.fail ----
+  s = await session('thandi.mokoena@example.com', d); await s.go('home');
+  const words = await s.page.evaluate(() => {
+    const f = VisitsParts.failText;
+    return [f({ code: 'look-failed', message: 'look-failed', cause: { code: 'permission-denied' } }), f({ code: 'look-failed', message: 'look-failed', cause: { code: 'unavailable' } }), f({ code: 'look-failed', message: 'look-failed' }),
+      f({ code: 'closed', message: 'closed', closedWhy: 'moved' }), f({ code: 'permission-denied' }), f(new Error('That did not work'))];
+  });
+  check(words[0] === 'Church & Trellis could not save that. Ask the coordinator or a pastor.', 'a look-up that was refused says "could not save that, ask the coordinator or a pastor" (what a visitor meets once their person\'s care is closed)');
+  check(words[1] === words[2] && /could not check the care list just now\. Nothing was saved\. Please try again when you are back online\./.test(words[1]), 'any other failed look-up says it could not check, and that nothing was saved');
+  check(words[3] === 'Their care was closed: Moved away.' && words[4] === words[0], '… "closed" has its own plain sentence, with the reason');
+  await s.close();
+
+  // ---- job 1: a referral for someone whose care was closed opens Reopen their care; nothing is saved until the pastor presses it ----
+  s = await session('thandi.mokoena@example.com', d); await s.go('visits/referrals'); await s.page.waitForTimeout(700);
+  await s.page.click('[data-act="visits:refadd"][data-id="rfA"]'); await s.page.waitForSelector('[data-act="visits:addgo"]', { timeout: 8000 }); await s.page.waitForTimeout(500);
+  t = await s.page.textContent('#modal'); d = await s.docsNow(); await shot(s, 'ref-closed');
+  check(/Reopen their care/.test(t) && /Their care was closed: Died/.test(t) && /Their care was closed because they died/.test(t), 'a referral for someone whose care was closed opens Reopen their care, with the warning for someone who died');
+  check(d['care/p24'].open === false && d['careRefs/rfA'].state === 'new', '… and nothing is saved yet: their care is still closed and the referral is still waiting');
+  check(await wide(s), '… and it fits the page width');
+  await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
+  check(d['care/p24'].open === true && !d['care/p24'].closedWhy && d['care/p24'].ref && d['care/p24'].ref.id === 'rfA' && d['careRefs/rfA'].state === 'added', 'pressing Reopen their care reopens them, links the referral and marks it handled' + JSON.stringify(await s.denied()));
+  check(!s.errs.length, 'no errors on the reopen from a referral' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // ---- job 3 and job 7: a referral for someone already on the list changes nothing about their care; the button waits for the save ----
+  s = await session('thandi.mokoena@example.com', d, { hold: '^care$' }); await s.go('visits/referrals'); await s.page.waitForTimeout(700);
+  await s.page.evaluate(() => { window.__n = 0; const o = Store.careSave; Store.careSave = function () { window.__n++; const a = arguments; return new Promise(r => setTimeout(r, 1500)).then(() => o.apply(Store, a)); }; });   // a slow connection
+  await s.page.click('[data-act="visits:refadd"][data-id="rfB"]'); await s.page.waitForTimeout(250);
+  const refOff = await s.page.locator('[data-act="visits:refadd"][data-id="rfB"]').isDisabled().catch(() => false);
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="visits:refadd"][data-id="rfB"]'); if (b) b.disabled = false; b && b.click(); });   // a second tap that gets through
+  await s.page.waitForSelector('#v-entry', { timeout: 10000 }); await s.settle(); await s.page.waitForTimeout(500);
+  d = await s.docsNow(); const n1 = await s.page.evaluate(() => window.__n);
+  check(refOff && n1 === 1, 'while the save is waiting, Add to the care list is off and a second tap sends no second save (' + n1 + ' save)');
+  t = await toastText(s);
+  check(/Sam Peters is already on the care list\. The referral is linked to their entry\./.test(t), 'a referral for someone already on the care list says so, and that the referral is linked');
+  check(d['care/p19'].level === 1 && d['care/p19'].consent === 'person' && (d['care/p19'].visitors || []).join() === 'p17' && d['care/p19'].ref && d['care/p19'].ref.id === 'rfB' && d['careRefs/rfB'].state === 'added', '… their care level, consent and visitor are as they were, the referral is linked and marked handled' + JSON.stringify(await s.denied()));
+  check(/Sam Peters/.test(await s.page.textContent('#v-entry').catch(() => '') + await s.page.textContent('#modal').catch(() => '')), '… and their entry opens');
+  await s.close();
+
+  // ---- the paper list: closed before, already on the list, and new; then a refusal and a second press ----
+  s = await session('thandi.mokoena@example.com', d, { hold: '^care$' }); await s.go('visits'); await s.page.waitForTimeout(600);
+  await menuGo(s, 'visits:paper'); await s.page.waitForSelector('.cg-q[data-for="vpaper"]');
+  await pick(s, 'vpaper', 'bongani'); await pick(s, 'vpaper', 'sam pet'); await pick(s, 'vpaper', 'kavi');
+  for (const i of [0, 1, 2]) await s.page.fill('[data-vp="last"][data-i="' + i + '"]', today);
+  await s.page.evaluate(() => { window.__n = 0; const o = Store.careSave; Store.careSave = function () { window.__n++; const a = arguments; return new Promise(r => setTimeout(r, 700)).then(() => o.apply(Store, a)); }; });
+  await s.page.click('[data-act="visits:papergo"]'); await s.page.waitForTimeout(300);
+  const poff = await s.page.locator('[data-act="visits:papergo"]').isDisabled().catch(() => false);
+  await s.page.evaluate(() => { const b = document.querySelector('[data-act="visits:papergo"]'); if (b) { b.disabled = false; b.click(); } });
+  await s.page.waitForSelector('[data-act="visits:paperreopen"]', { timeout: 15000 }); await s.settle(); await s.page.waitForTimeout(600);
+  d = await s.docsNow(); t = await s.page.textContent('#modal'); await shot(s, 'paper-done');
+  const n2 = await s.page.evaluate(() => window.__n);
+  check(poff && n2 === 3, 'while the paper list saves, its button is off and a second tap sends nothing more (' + n2 + ' saves for 3 rows)');
+  check(d['care/p20'] && d['care/p20'].open !== false, 'the paper list adds the new person' + JSON.stringify(await s.denied()));
+  check(Object.keys(d).filter(k => /^visits\//.test(k) && d[k].paper === true && d[k].pid === 'p20').length === 1 && !Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p19') && !Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p26'), '… records only their last visit: not Sam\'s (already on the list), not Bongani\'s (not added)');
+  check(/Bongani Mthembu/.test(t) && /Their care was closed: Died/.test(t) && /Reopen their care/.test(t) && /1 person is on the care list/.test(t) && /Sam Peters is already on the care list, not changed/.test(t),
+    'it says plainly who was added, who was already on the list (not changed) and who was not added because their care was closed, with a way to reopen them');
+  check(d['care/p26'].open === false && d['care/p19'].level === 1, '… Bongani is still closed and Sam is as he was');
+  check(await s.page.evaluate(() => !VisitsParts.V.paper || !VisitsParts.V.paper.length), '… and every row has left the list');
+  check(await wide(s), 'the paper list\'s summary fits the page width');
+  await s.page.click('[data-act="visits:paperreopen"][data-id="p26"]'); await s.page.waitForSelector('[data-act="visits:addgo"]', { timeout: 8000 }); await s.page.waitForTimeout(500);
+  t = await s.page.textContent('#modal'); d = await s.docsNow();
+  check(/Their care was closed because they died/.test(t) && d['care/p26'].open === false, 'Reopen their care on the summary shows the warnings first, and saves nothing until it is pressed');
+  await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
+  check(d['care/p26'].open === true, '… then it reopens them');
+  await s.close();
+
+  // a row refused for another reason: the rows already saved leave the list, a second press does not record their paper visits again
+  s = await session('thandi.mokoena@example.com', d, { hold: '^care$' }); await s.go('visits'); await s.page.waitForTimeout(600);
+  await menuGo(s, 'visits:paper'); await s.page.waitForSelector('.cg-q[data-for="vpaper"]');
+  await pick(s, 'vpaper', 'priya'); await pick(s, 'vpaper', 'ruth');
+  for (const i of [0, 1]) await s.page.fill('[data-vp="last"][data-i="' + i + '"]', today);
+  await s.page.evaluate(() => { window.__fake.failGet = /^care\/p27$/; });   // the look-up for the second row fails
+  await s.page.click('[data-act="visits:papergo"]'); await s.settle(); await s.page.waitForTimeout(900);
+  t = await toastText(s); d = await s.docsNow();
+  const rowsLeft = await s.page.locator('.v-paper-row').count();
+  check(/could not check the care list just now/.test(t) && d['care/p11'] && !d['care/p27'] && rowsLeft === 1, 'a refused look-up stops the run: the saved row has left the list, the other is still there, and the sentence says nothing was saved' + JSON.stringify(await s.denied()));
+  await s.page.evaluate(() => { window.__fake.failGet = null; });
+  await s.page.click('[data-act="visits:papergo"]'); await s.settle(); await s.page.waitForTimeout(900); d = await s.docsNow();
+  check(d['care/p27'] && Object.keys(d).filter(k => /^visits\//.test(k) && d[k].paper === true && d[k].pid === 'p11').length === 1 && Object.keys(d).filter(k => /^visits\//.test(k) && d[k].paper === true && d[k].pid === 'p27').length === 1, 'a second press adds the other row and does not record the first row\'s paper visit again');
+  check(!s.errs.length, 'no errors on the paper list' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // ---- job 3 and 5: the Add dialog: already on the list; and a look-up that fails ----
+  s = await session('thandi.mokoena@example.com', d, { hold: '^care$' }); await s.go('visits'); await s.page.waitForTimeout(600);
+  await menuGo(s, 'visits:add'); await s.page.waitForSelector('.cg-q[data-for="vadd"]');
+  await s.page.evaluate(() => { window.__fake.failGet = /^care\//; });
+  await pick(s, 'vadd', 'faith'); await s.page.waitForSelector('[data-act="visits:addretry"]', { timeout: 8000 }); await s.page.waitForTimeout(300);
+  t = await s.page.textContent('#modal');
+  check(/could not check the care list just now\. Nothing was saved/.test(t) && await s.page.locator('[data-act="visits:addgo"]').isDisabled(), 'in the Add dialog a failed look-up shows the sentence in the dialog and keeps Add to the care list off');
+  await s.page.evaluate(() => { window.__fake.failGet = null; });
+  await s.page.click('[data-act="visits:addretry"]'); await s.page.waitForFunction(() => { const b = document.querySelector('[data-act="visits:addgo"]'); return b && !b.disabled; }, null, { timeout: 8000 });
+  t = await s.page.textContent('#modal');
+  check(!/could not check/.test(t), '… Try again looks again, and the button comes on');
+  await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(800); d = await s.docsNow();
+  check(d['care/p25'] && d['care/p25'].open !== false, '… and then adds the person' + JSON.stringify(await s.denied()));
+  await s.page.waitForSelector('#v-entry', { timeout: 5000 }).catch(() => {}); await s.page.evaluate(() => Hub.closeModal()); await s.go('visits'); await s.page.waitForTimeout(400);
+  await menuGo(s, 'visits:add'); await s.page.waitForSelector('.cg-q[data-for="vadd"]');
+  await pick(s, 'vadd', 'sam pet'); await s.page.waitForFunction(() => { const b = document.querySelector('[data-act="visits:addgo"]'); return b && !b.disabled; }, null, { timeout: 8000 });
+  await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(800); d = await s.docsNow(); t = await toastText(s);
+  check(/Sam Peters is already on the care list\./.test(t) && !/referral/.test(t) && d['care/p19'].level === 1 && (d['care/p19'].visitors || []).join() === 'p17', 'the Add dialog for someone already on the list says so, changes nothing about their care, and opens their entry');
+  await s.close();
+
+  // ---- job 4: an entry open on screen while someone else closes that person's care ----
+  s = await session('thandi.mokoena@example.com', d); await s.go('visits'); await s.page.waitForTimeout(700);
+  await s.page.click('[data-act="visits:entry"][data-id="p19"]'); await s.page.waitForSelector('#v-entry');
+  await s.page.click('#v-entry [data-act="visits:where"][data-v="home"]'); await s.settle(); await s.page.waitForTimeout(500);
+  await s.page.evaluate(async () => { await Store.careClose('p19', 'moved'); for (let i = 0; i < 40 && Store.get('care', 'p19'); i++) await new Promise(x => setTimeout(x, 100)); });   // another team member closes it: it leaves this phone
+  await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(700);
+  t = await toastText(s); d = await s.docsNow(); const dlg = await s.page.textContent('#v-entry').catch(() => '');
+  check(/Their care was closed: Moved away\./.test(t) && /Their care was closed: Moved away\./.test(dlg) && d['care/p19'].open === false, 'Undo on an entry someone else closed says so (with why) in a toast and in the open dialog, and saves nothing');
+  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… the dialog offers Reopen their care to those who may');
+  await s.page.evaluate(() => Hub.closeModal()); await s.page.waitForTimeout(200);
+  await s.page.click('[data-act="visits:entry"][data-id="p10"]'); await s.page.waitForSelector('#v-entry');
+  await s.page.evaluate(async () => { await Store.careClose('p10', 'recovered'); for (let i = 0; i < 40 && Store.get('care', 'p10'); i++) await new Promise(x => setTimeout(x, 100)); });
+  await s.page.click('#v-entry [data-act="visits:where"][data-v="hospital"]'); await s.settle(); await s.page.waitForTimeout(700);
+  d = await s.docsNow(); const dlg2 = await s.page.textContent('#v-entry').catch(() => '');
+  check(/Their care was closed: Recovered\./.test(dlg2) && !/no longer on the care list/.test(dlg2) && d['care/p10'].open === false && d['care/p10'].where !== 'hospital', 'a tap in an entry whose care was closed meanwhile shows "Their care was closed: Recovered." in the dialog, saves nothing, and their care stays closed');
+  check(await s.page.locator('#v-entry [data-act="visits:reopen"]').count() === 1, '… with Reopen their care');
+  await s.page.click('#v-entry [data-act="visits:reopen"]'); await s.page.waitForFunction(() => { const b = document.querySelector('[data-act="visits:addgo"]'); return b && !b.disabled; }, null, { timeout: 8000 }); d = await s.docsNow();
+  check(/Reopen their care/.test(await s.page.textContent('#modal')) && d['care/p10'].open === false, '… which opens the dialog with its warnings, and nothing changes until it is pressed');
+  check(!s.errs.length, 'no errors when the care was closed under an open entry' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
+
+  // ---- job 6: the Team tab before the Team list has arrived ----
+  s = await session('thandi.mokoena@example.com', cs, { hold: '^careTeam$' }); await s.go('visits/team'); await s.page.waitForTimeout(700);
+  await s.page.fill('[data-vt="renew"]', '2027-03-01'); await s.settle(); await s.page.waitForTimeout(600); d = await s.docsNow();
+  const ct = d['careTeam/p17'] || {};
+  check(ct.renew === '2027-03-01' && ct.state === 'break' && ct.since === '2026-01-05' && ct.trained === '2026-01-10' && ct.check === '2026-02-01', 'a date typed before the Team list has arrived leaves "Taking a break", the start date and the other dates as they were' + JSON.stringify(ct));
+  check(await s.page.locator('#v-undo [data-v-undo]').count() === 0 && await s.page.locator('#v-undo').isVisible().catch(() => false), '… and no Undo is offered, since the phone could not know what to put back');
+  await s.close();
+  s = await session('thandi.mokoena@example.com', cs); await s.go('visits/team'); await s.page.waitForTimeout(700);
+  await s.page.fill('[data-vt="renew"]', '2027-03-01'); await s.settle(); await s.page.waitForTimeout(600);
+  check(await s.page.locator('#v-undo [data-v-undo]').count() === 1, 'once the Team list is there, a date change offers Undo');
+  await s.page.click('#v-undo [data-v-undo]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
+  check((d['careTeam/p17'] || {}).renew === '2027-02-01' && d['careTeam/p17'].state === 'break', '… and Undo puts the old date back');
+  check(!s.errs.length, 'no errors on the Team tab' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  await s.close();
 };

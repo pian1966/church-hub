@@ -21,7 +21,7 @@ var History = (function () {
 
   /** The collections whose records have a history, and the plain word for one of them. */
   var COVER = {
-    people: 'person', families: 'household', careGroups: 'group', services: 'service', positions: 'position', teams: 'team',
+    people: 'person', families: 'household', careGroups: 'group', services: 'service', positions: 'position', teams: 'department',
     groups: 'group', customGroups: 'group', leaderBodies: 'leadership group', events: 'event', books: 'book', studies: 'study'
   };
   /** Never copied into a version. */

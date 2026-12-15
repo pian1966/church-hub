@@ -245,7 +245,7 @@ Also asked: Glossary. What is a Church Partner? What is an attendee? What is a k
 - **Administrator** – looks after Church & Trellis for the church: settings, access, privacy and imports.
 - **Pastor** – sees people, households and pastoral notes. The **Senior Pastor** (the Rector, if your church uses that word) can also
   choose what the other pastors may do.
-- **Roster coordinator** – makes the rosters and looks after the teams.
+- **Roster coordinator** – makes the rosters and looks after the departments.
 - **Children's ministry** – sees children, their guardians and medical notes.
 - **Basic access** – everyone else who signs in: you see your own details, serving and leave.
 - **Church Partner** – an adult who has agreed to be in the church directory. Church Partners see the church directory and can use more of Church & Trellis.

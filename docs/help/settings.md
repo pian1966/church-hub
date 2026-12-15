@@ -163,7 +163,7 @@ Open **Settings → Reminders**. Reminders stay off until you tap **Switch remin
 `ROSTER-REMINDERS.md` must be done: the database index, and the Gmail and BulkSMS secrets (the page says so too).
 
 Under **When reminders go** there are four reminders, each with its own tick box: **A nudge** (people who have not answered), **The first reminder**
-(everyone serving), **The final reminder** (people who have not said yes – then their team's leader is told) and **The day before** (a note in
+(everyone serving), **The final reminder** (people who have not said yes – then their department's leader is told) and **The day before** (a note in
 Messages only). For each you choose **Days before the service** and a time under **At**; the day before has no days to choose. Every reminder counts
 back from the service's own day, so Good Friday and Christmas Day work like a Sunday. **Quiet hours** (**No reminders from … until …**) hold a
 reminder back until they end. Tap **Save**; a number or time Church & Trellis cannot use is refused, with a line saying what to fix.
@@ -184,7 +184,7 @@ are left this month; the **Church health tests** on your Home also tell you when
 For: Administrators
 Also asked: Church secretary roster messages. Someone can't make a roster turn. Who hears about roster replies. Add someone to roster messages.
 
-When someone is put on the roster they get a message in **Messages**; when they say they can't make it, the roster team gets one.
+When someone is put on the roster they get a message in **Messages**; when they say they can't make it, the church office gets one.
 Administrators and Roster coordinators always do. To add others, such as the church secretary, open **Settings → Church Services** and under
 **Who hears about roster replies** type part of their name under **Add someone**. People added there can also set service dates
 (**Rosters → Service dates**), unless they are attendees.

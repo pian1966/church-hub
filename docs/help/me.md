@@ -55,29 +55,29 @@ For: Everyone
 Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
 Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
-and add the day: Church & Trellis lists the scheduled position with **Can't make it**. What happens next depends on your team's setting, **When someone can't make it**.
-If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People on
-your team who are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask the whole
-team** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your team leader and the church office are
+and add the day: Church & Trellis lists the scheduled position with **Can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
+If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
+can do the same position and are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask everyone in
+this position** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your department leader and the church office are
 told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
-you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, on your
-team and free that day, are offered.
+you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, who can do your position
+and are free that day, are offered.
 
-**What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the roster team can do this.
+**What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the church office can do this.
 
 ## Someone asked me to take their place. How do I answer?
 For: Everyone
 Also asked: Cover for someone. Swap a turn. Swap a scheduled position. Can you take my place? Yes, I'll do it. Can you take their place?
 
-You get a message, **Can you take my place?** (or, when your team asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
+You get a message, **Can you take my place?** (or, when your department asks the next free person, **Can you take [name]'s place?** with the name of the person who can't come), and a card on **Me → Serving** saying who asks and which service and position. Tap
 **Yes, I'll do it** – the scheduled position becomes yours (already accepted) and the person is thanked in **Messages** – or **Sorry, I can't**, and
-they can ask someone else. The roster team is told when you say yes.
+they can ask someone else. The church office is told when you say yes.
 
-## The roster team asked "Are you away soon?" What do I do?
+## The church office asked "Are you away soon?" What do I do?
 For: Everyone
 Also asked: Are you away on any Sundays? I'm free. Days away before the roster is made. Planning the roster.
 
-Before a new term's roster is made, the roster team may ask everyone on a team whether they'll be away. You get a message, **Are you
+Before a new term's roster is made, the church office may ask everyone serving in a department whether they'll be away. You get a message, **Are you
 away soon?**, and a card on **Me → Serving**, **Planning the roster for {dates}**. Tap **Add days away** to say which days, or **I'm free
 – no days away** if there are none. It takes a moment, and means nobody is put on the roster on a day you can't come.
 
@@ -86,25 +86,25 @@ For: Everyone
 Also asked: Who is on with me? Who's serving with you. Who else is on Sunday? My crew.
 
 Yes. On **Me → Serving**, under each of your scheduled positions, **Who's serving with you** lists the others serving at that service,
-with their short names and jobs – your own team first. It shows names and jobs only, like the printed roster, never contact
+with their short names and jobs – your own department first. It shows names and jobs only, like the printed roster, never contact
 details, and only people serving at that service can see it. If your church has switched it off, you won't see it (the
 Administrator can change this under **Settings → Church Services**).
 
 ## How do I offer to help in a new area?
 For: Everyone
-Also asked: I'd like to join the welcome team. How do I volunteer? Join a team. Help with tea.
+Also asked: I'd like to join the Welcome department. How do I volunteer? Join a position. Help with tea.
 
 Open **Serve** in the menu (or **See where you could help** on **Me**). Find the role and tap **Offer to join** or **Ask to join**.
 Two questions are already filled in – how often, and which service – change them if you like, and confirm. With **Offer to join**
-you are on the team at once. With **Ask to join**, the team's leader or the roster coordinator answers first. If the answer is
+you are in the position at once. With **Ask to join**, the department's leader or the roster coordinator answers first. If the answer is
 **Not now**, you get a message and a note at the top of **Me** with their reply; tap **OK** to put it away. See [serve.md](serve.md).
 
 ## How do I serve more or less often, or stop serving somewhere?
 For: Everyone
-Also asked: I'm too busy, can I serve less? Leave a team. Change services. Serve once a quarter. Take a break for now.
+Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Take a break for now.
 
 On **Me → Serving**, find the position under **Where I serve** and tap **Change**. Choose how often (**Weekly**, **Every 2 weeks**,
-**Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay on the team), or
+**Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay in the department), or
 **I'd like to stop serving here**. Add a note (e.g. *busy with exams until June*) and send it to the roster coordinator.
 
 ## Can I serve with my family or friends?
@@ -139,15 +139,15 @@ church directory.
 For: Everyone who serves
 Also asked: Stop the emails about serving. I don't want reminder emails. SMS reminders. Text message reminders. Switch off reminders.
 
-When the roster team has switched reminders on, you are reminded before you serve, counting back from each service's own day. Open **Me → Serving**
+When the church office has switched reminders on, you are reminded before you serve, counting back from each service's own day. Open **Me → Serving**
 and find **How should we remind you?**:
 - **In Messages** is **Always on**, so you never miss a reminder.
-- **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The roster team is told when you switch it off, so they can phone you.
+- **By email** is on unless you tap **Switch off** (and **Switch on** brings it back). The church office is told when you switch it off, so they can phone you.
 - **By SMS** is only for people with no email address on their record. Tap **Send me an SMS reminder** to agree: it goes to the cellphone number the
   church has for you, the church pays for each one, and you can tap **Stop SMS reminders** at any time. If the church has no cellphone number for
   you, ask the office to add it first.
 
-If the roster team or your team leader recorded your agreement for you, you will see who and when under **By SMS**.
+If the church office or your department leader recorded your agreement for you, you will see who and when under **By SMS**.
 
 ## Where do I see the books I've borrowed?
 For: Everyone

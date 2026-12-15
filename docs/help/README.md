@@ -15,8 +15,8 @@ church (not for developers), in plain English, and are meant to be used two ways
 | --- | --- |
 | [getting-started.md](getting-started.md) | Signing in, shared email addresses, the phone app, offline, language, light/dark, updates, using Help (and its privacy), the Home page, why something isn't visible, what the words mean, birthdays and anniversaries |
 | [me.md](me.md) | The Me page: my details, consent, days away, my serving, taking someone's place, offers to serve, how I am reminded about serving, becoming a Church Partner |
-| [serve.md](serve.md) | Serve: a card per role, joining or asking to join, the child-protection check, the welcome; for coordinators and team leaders: how people join, answering requests |
-| [rosters.md](rosters.md) | Replying to requests; for roster coordinators: the roster view, asking who's away (and the Home card that asks a team), roster settings (every month or quarter), teams, services, communion, reminders, together/apart |
+| [serve.md](serve.md) | Serve: a card per role, joining or asking to join, the child-protection check, the welcome; for coordinators and department leaders: how people join, answering requests |
+| [rosters.md](rosters.md) | Replying to requests; for roster coordinators: the roster view, asking who's away (and the Home card that asks a department), roster settings (every month or quarter), departments, services, communion, reminders, together/apart |
 | [leave.md](leave.md) | Staff leave: requesting, changing, cancelling; for Administrators: approving, settings, reports |
 | [care-groups.md](care-groups.md) | Care groups for members, carers and staff |
 | [pastoral-care.md](pastoral-care.md) | Pastoral care: telling the church about someone unwell, recording a visit, who may read a note, the care list, closing care, mistakes and concerns, My people, the team, the communion round, the Seriously ill list and Settings |

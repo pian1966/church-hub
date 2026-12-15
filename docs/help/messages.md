@@ -58,7 +58,7 @@ Sent → What the signs mean** explains them, and you can show them as ticks, en
 For: Everyone who serves
 
 When you're put on the roster, Church & Trellis sends you a message – tap **Yes** or **I can't make it** right in it. You may
-also get a reminder if you haven't replied. If someone on your team can't make it and your team asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take their place, your team's leaders and the roster team get a message titled **A place is needed**. See [rosters.md](rosters.md).
+also get a reminder if you haven't replied. If someone in your position can't make it and your department asks the next free person, you may get a message titled **Can you take [name]'s place?** – answer it on the card under **Me → Serving** with **Yes, I'll do it** or **Sorry, I can't**. If nobody could take their place, your department's leaders and the church office get a message titled **A place is needed**. See [rosters.md](rosters.md).
 
 ## How do I send a message?
 For: Administrators, Pastors, carers, group leaders
@@ -88,7 +88,7 @@ App access). Contact them another way meanwhile.
 ## How do I see or delete messages I've sent?
 For: Senders, Administrators
 
-**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a team. Administrators and
+**Messages → Sent** lists what you've sent (for Administrators and Pastors this tab is called **All messages**). You can delete your own messages (**Delete the message**), except a welcome to a department. Administrators and
 Pastors see every message sent in Church & Trellis and can delete any of them.
 
 ## How do I make a message group, like "Worship team leaders"?
@@ -98,11 +98,11 @@ Open **Messages → Message groups** and tap **Add a message group**. Name it, a
 can send messages to the group. You can **Rename** or **Delete the group** later.
 
 ## What are the roster reminders in my Messages?
-For: Everyone who serves, Team leaders, Roster coordinators
+For: Everyone who serves, Department leaders, Roster coordinators
 Also asked: Reminder you're serving soon. Please answer about serving. Still to answer. Church & Trellis sent me a message.
 
-Once the roster team has switched reminders on, Church & Trellis puts these in **Messages**: **Reminder: you're serving soon** and **Please answer
+Once the church office has switched reminders on, Church & Trellis puts these in **Messages**: **Reminder: you're serving soon** and **Please answer
 about serving**, each with **Yes** and **I can't make it** beside every position you have not answered; **Serving tomorrow** the day before; and, for a
-team's leader, **Still to answer** – who has not said yes after the final reminder, with a **Remind them** button. When someone is asked to take a
+department's leader, **Still to answer** – who has not said yes after the final reminder, with a **Remind them** button. When someone is asked to take a
 place, or nobody can be found, the message is **From Church & Trellis** (**Can you take [name]'s place?** and **A place is needed**). See
 [rosters.md](rosters.md) and **How should we remind you?** in [me.md](me.md).

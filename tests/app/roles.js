@@ -405,7 +405,7 @@ module.exports = async function (ctx) {
   await s.go('serve'); await s.page.click('[data-act="serve:join"][data-p="tea"]'); await s.page.click('[data-act="serve:send"]'); await s.settle(); docs = await s.docsNow();
   await finish(s);
   s = await session('tim.jacobs@example.com', docs);
-  await s.go('messages'); await s.page.click('text=Someone has joined your team'); await s.page.click('[data-act="rosters:welcome"]'); await s.settle(); docs = await s.docsNow();
+  await s.go('messages'); await s.page.click('text=Someone has joined your department'); await s.page.click('[data-act="rosters:welcome"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.roster === 'welcome' && d.fromId === 'p14' && d.to[0] === 'p15') && (await s.text()).includes('Welcome sent'), 'the leader sends the welcome from the message');
   check(!!docs['skills/p15_tea'] && !!docs['messages/welcome_p15_tea'], '…about the place whose id is the person and the role');
   await finish(s);

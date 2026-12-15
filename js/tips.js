@@ -19,6 +19,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.153';
   var NEWS = [
+    { date: '2026-12-15', who: ['everyone'], text: TX("Teams are now called Departments (Welcome, Music, Operational and the others), and a team leader is now a department leader.") },
     { date: '2026-12-15', who: ['everyone'], text: TX('Search the menu: type part of a name, such as “leave” or “messages”, in the box at the top of the menu to jump straight to it.') },
     { date: '2026-12-15', who: ['everyone'], text: TX('On a phone, the headings on a person’s page no longer run into the small labels beside them.') },
     { date: '2026-12-15', who: ['admin'], app: 'leave', text: TX('Leave → Team balances now shows pictures: a ring counting down the days left in the leave year, a bar for each kind of leave showing what the team has taken, what is waiting and what is left, and a small bar under every person’s number.') },
@@ -236,7 +237,7 @@
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },
     { id: 'pastoral-unwell', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX('Someone unwell? Members can tell the church from Home with Someone is unwell – it appears under Pastoral care → Referrals, and you can add them to the care list there.') },
     { id: 'remind-me', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me/serve', text: TX('Serving soon? Under Me → Serving, How should we remind you? lets you choose email or SMS for your reminders – Messages are always on.') },
-    { id: 'remind-sms', btn: ['Reminders'], who: ['admin', 'rosters'], app: 'settings', href: '#/settings/reminders', text: TX('Someone with no email address can get roster reminders by SMS: they agree on their Me page, or you or their team leader record it for them. Administrators set the monthly limit under Settings → Reminders.') },
+    { id: 'remind-sms', btn: ['Reminders'], who: ['admin', 'rosters'], app: 'settings', href: '#/settings/reminders', text: TX('Someone with no email address can get roster reminders by SMS: they agree on their Me page, or you or their department leader record it for them. Administrators set the monthly limit under Settings → Reminders.') },
     // Everyone
     { id: 'serve-join', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Would you like to help? Open Serve to see each role and who leads it – you can learn alongside someone.') },
     { id: 'roster-draft', btn: ['Check and publish'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters', text: TX('Making next month’s roster? Start it as a draft: nobody is asked until you tap Check and publish.') },
@@ -251,7 +252,7 @@
     { id: 'me-details', who: ['everyone'], app: 'me', href: '#/me', text: TX('Your Me page has your own details, and you can update your contact details there yourself.') },
     { id: 'me-away', who: ['everyone'], app: 'me', href: '#/me', text: TX('Going away? Add your days away on your Me page, so nobody puts you on a roster while you’re gone.') },
     { id: 'me-serve', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me', text: TX('When you’re put on a roster, you can accept or decline the request under Me → Serving.') },
-    { id: 'me-offer', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Would you like to help? Under Me → Serving you can offer to serve in a team.') },
+    { id: 'me-offer', btn: ['Me', 'Serving'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Would you like to help? Under Me → Serving you can offer to serve in a department.') },
     { id: 'me-lang', who: ['everyone'], app: 'me', href: '#/me', text: TX('Church & Trellis speaks your language. Choose English, Afrikaans, isiZulu, isiXhosa, Sesotho or another language on your Me page.') },
     { id: 'lib-there', btn: ['Library'], who: ['everyone'], not: ['librarian'], app: 'library', href: '#/library/all', text: TX('The church has a library. Open Library to see what is there – what you have borrowed shows on your Me page.') },
     { id: 'lib-stars', btn: ['Write a review'], who: ['everyone'], app: 'library', href: '#/library/all', text: TX('Tap a book’s title in the Library to see its rating and reviews, and tap Write a review to add yours.') },
@@ -273,7 +274,7 @@
     // Roster coordinators
     { id: 'ros-cancel', btn: ['Rosters', 'Cancel this service…'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX("Service cancelled? Don’t delete it: tap ⊘ under its date on Rosters and choose Cancel this service… – the roster keeps a narrow column for it, and you can tell everyone on it kindly.") },
     { id: 'ros-fill', btn: ['Fill the gaps for me'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.') },
-    { id: 'ros-offers', btn: ['Rosters', 'Teams'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → Teams.') },
+    { id: 'ros-offers', btn: ['Rosters', 'Departments'], who: ['rosters', 'admin'], app: 'rosters', href: '#/rosters', text: TX('Offers to serve from members wait for you at the top of Rosters → Departments.') },
     // Children's ministry
     { id: 'kids-medical', who: ['kids'], app: 'people', text: TX('Children’s medical notes are seen only by Children’s ministry – not even Administrators see them.') },
     // Pastors

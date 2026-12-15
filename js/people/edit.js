@@ -612,7 +612,7 @@
     death: function (el) {
         var p = S.get('people', el.dataset.id);
         var spouses = p.familyId ? members(p.familyId).filter(function (m) { return m.id !== p.id && m.familyRole !== 'child' && m.maritalStatus === 'Married'; }) : [];
-        H.modal(H.dialogHead(T('Record the death of {name}', { name: H.name(p) }), T('They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.')) +
+        H.modal(H.dialogHead(T('Record the death of {name}', { name: H.name(p) }), T('They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.')) +
           '<div class="dlg-body"><div class="two"><label class="field req">' + F('Date of death') + '<input type="date" id="dd-date" value="' + H.today() + '" max="' + H.today() + '"></label>' +
           '<label class="field">' + F('Funeral or memorial') + '<input type="date" id="dd-funeral"></label></div>' +
           spouses.map(function (s) { return '<label class="check"><input type="checkbox" class="dd-sp" value="' + s.id + '" checked><span>Change ' + esc(H.name(s)) + '’s marital status to <b>' + T('Widowed') + '</b></span></label>'; }).join('') +
@@ -642,7 +642,7 @@
         p.active = true; p.category = p.staff ? 'Staff' : 'Church Partner'; delete p.deceasedAt; delete p.deathTidied;
         p.keyDates = (p.keyDates || []).filter(function (k) { return k.label !== 'Died' && k.label !== 'Funeral'; });
         S.put('people', p, 'Undid the death record of ' + H.name(p));
-        H.render(); H.toast(T('Undone. Give them app access, teams and their place on the roster again if needed.'));
+        H.render(); H.toast(T('Undone. Give them app access, departments and their place on the roster again if needed.'));
       },
     archive: function (el) {
         if (!H.confirmBtn(el, T('Click again: mark as left'))) return;

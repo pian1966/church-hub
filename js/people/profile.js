@@ -166,8 +166,8 @@
       (canRecordDeath() && !deceased(p) && !me ? '<button class="btn" data-act="people:death" data-id="' + p.id + '">' + H.icon(IC.candle, 18) + T('Record a death') + '</button>' : '') + '</div></div>';
     if (p.mergedInto && S.get('people', p.mergedInto)) html += '<div class="note info" style="margin-bottom:16px">' + T('This was a duplicate record. It was merged into {link} and is kept only for the church’s records.', { link: '<a href="#/people/p/' + p.mergedInto + '">' + esc(H.name(S.get('people', p.mergedInto))) + '</a>' }) + '</div>';
     if (deceased(p) && canRecordDeath()) {
-      html += '<div class="note info" style="margin-bottom:16px"><b>' + esc(T('{name} died on {date}.', { name: p.firstName, date: H.fmt(p.deceasedAt, true) })) + '</b> ' + T(!needsTidy(p) ? 'They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.' : 'They are out of the directory and won’t receive messages.') +
-        (!needsTidy(p) ? '' : H.can('*') ? ' <button class="btn small" data-act="people:tidydeath" data-id="' + p.id + '">' + T('Finish: take off rosters, teams, leave and sign-in') + '</button>' : ' ' + T('The church office will finish taking them off rosters and sign-in.')) +
+      html += '<div class="note info" style="margin-bottom:16px"><b>' + esc(T('{name} died on {date}.', { name: p.firstName, date: H.fmt(p.deceasedAt, true) })) + '</b> ' + T(!needsTidy(p) ? 'They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.' : 'They are out of the directory and won’t receive messages.') +
+        (!needsTidy(p) ? '' : H.can('*') ? ' <button class="btn small" data-act="people:tidydeath" data-id="' + p.id + '">' + T('Finish: take off rosters, departments, leave and sign-in') + '</button>' : ' ' + T('The church office will finish taking them off rosters and sign-in.')) +
         ' <button class="link" data-act="people:undodeath" data-id="' + p.id + '">' + T('Recorded by mistake?') + '</button></div>';
     }
 
@@ -304,13 +304,13 @@
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
       (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
-      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteer() ? '<a class="btn small" href="#/rosters/teams">' + T('Teams') + '</a>' : '') + '</div></section>';
+      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteer() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments') + '</a>' : '') + '</div></section>';
   }
   /** Roster reminders by SMS (catch-up plan step 7): for someone with no email address, the office records that they agreed – or no longer
    *  want it. Administrators, Pastors and Roster coordinators only (the store checks too); the number is never shown here. */
   function smsRecord(p) {
     if (!(H.can('*') || H.can('rosters.appoint'))) return '';
-    var pr = S.remindPrefs(p.id), how = pr.smsHow === 'leader' ? T('through their team leader') : pr.smsHow === 'office' ? T('through the church office') : T('by themselves'), line, btn = '';
+    var pr = S.remindPrefs(p.id), how = pr.smsHow === 'leader' ? T('through their department leader') : pr.smsHow === 'office' ? T('through the church office') : T('by themselves'), line, btn = '';
     if (p.email) line = T('They have an email address, so reminders go by email.');
     else if (!p.mobile) line = T('Add their cellphone number first (Edit details), then record their agreement.');
     else if (pr.sms === true) { line = T('They agreed to SMS reminders on {date}, {how}.', { date: H.fmt(String(pr.smsAt || '').slice(0, 10), true), how: how }); btn = '<button class="btn small" data-act="people:smsstop" data-id="' + esc(p.id) + '">' + T('They no longer want SMS reminders') + '</button>'; }
@@ -321,7 +321,7 @@
   function volunteerDialog(p) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), mine = {}; sk.forEach(function (k) { mine[k.positionId] = k; });
     var teams = S.list('teams'), times = serveTimes(sk);
-    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Teams') + '</a>' }) + '</p>' :
+    var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Departments') + '</a>' }) + '</p>' :
       '<fieldset class="vol-yes"><legend class="field-l">' + T('Volunteer') + '</legend><label class="check" style="display:inline-flex;margin-right:16px"><input type="radio" name="vol" value="yes"' + (sk.length ? ' checked' : '') + '><span>' + T('Yes') + '</span></label>' +
         '<label class="check" style="display:inline-flex"><input type="radio" name="vol" value="no"' + (sk.length ? '' : ' checked') + '><span>' + T('No') + '</span></label></fieldset>' +
       '<div id="vol-f"' + (sk.length ? '' : ' hidden') + '><fieldset><legend class="field-l">' + T('Services') + '</legend><div class="row" style="gap:4px 16px;flex-wrap:wrap">' +
@@ -527,7 +527,7 @@
         S.setPhoto(p.id, null, 'Removed the photo of ' + H.name(p)).then(function () { H.render(); H.toast(T('Photo removed')); });
       },
     export: function (el) { exportPerson(S.get('people', el.dataset.id)); },
-    tidydeath: function (el) { tidyDeath(el.dataset.id); H.render(); H.toast(T('Taken off rosters, teams, leave and sign-in')); },
+    tidydeath: function (el) { tidyDeath(el.dataset.id); H.render(); H.toast(T('Taken off rosters, departments, leave and sign-in')); },
     addhome: function (el) { homeDialog(el.dataset.id); },
     savehome: function (el) {
         var p = JSON.parse(JSON.stringify(S.get('people', el.dataset.id))), f = document.getElementById('hm-f').value; if (!f) return;

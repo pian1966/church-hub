@@ -62,7 +62,7 @@ var Polish = (function () {
     'visits:ccok': TX('Confirms that the concern contacts are still the right people'),
     'rosters:autofill': TX('Suggests people for the empty places. You check them before they are saved.'),
     'rosters:print': TX('Print or download the roster'),
-    'rosters:newteam': TX('A team holds the positions people serve in, such as Welcome or Music.'),
+    'rosters:newteam': TX('A department holds the positions people serve in, such as Welcome or Music.'),
     'rosters:addmember': TX('Add someone who can serve in this position'),
     'rosters:chainstop': TX('Their place is theirs again, and nobody else is asked.'),
     'rosters:asknext': TX('Tells your leader, and asks the next free person to take your place'),

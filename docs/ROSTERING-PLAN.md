@@ -1,5 +1,11 @@
 # Volunteering and rostering – the plan (decided 7 December 2026)
 
+> **Wording (15 December 2026, 0.153.1):** on screen, in messages and in Help, what this plan calls a **team** is now a **department**
+> (Rosters → Departments), a **team leader** is a **department leader**, "the roster team" is **the church office**, and "Ask the whole
+> team" is **Ask everyone in this position**. The code keeps its old names (`teams`, `teamId`, `#/rosters/teams`). The lines below are
+> the history of the decisions and still use the old word; where one quotes a screen, read it with the new words. "Team" is kept for a
+> group of people who always serve together (not built yet). See `docs/architecture/handover/departments-design.md`.
+
 One roster engine, two ways of working: the **office** rosters everyone, or **team leaders** roster their own teams. Nobody hears anything
 until the roster is **published**. Most of the engine already exists (`js/roster.js`); Phase 1 adds the publishing steps, safe per-team leader
 permissions, a proper decline flow and a Serve page. The owner answered all eight open questions on 7 December 2026 (see "Decisions").

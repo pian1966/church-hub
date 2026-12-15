@@ -532,7 +532,11 @@ var Hub = (function () {
     var keyOf = function (d) { var sm = d.querySelector('summary'); return d.id || (sm ? sm.textContent.trim() || sm.getAttribute('aria-label') || sm.getAttribute('data-tip') || '' : ''); };
     var wasOpen = [].map.call(root.querySelectorAll('details[open]'), keyOf).filter(Boolean), samePage = root.dataset.page === location.hash;
     var hadMsgs = samePage ? [].map.call(root.querySelectorAll('.msg-chat [data-id]'), function (x) { return x.dataset.id; }) : null;
+    if (!samePage) menuQ = '';   // another page opened: the menu search starts empty
+    var ms = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('msearch-in') && document.activeElement.closest('.side') ? document.activeElement : null, msAt = ms ? ms.selectionStart : 0;
     root.innerHTML = shell(mod, body);
+    var sideEl = root.querySelector('.side'); applyMenuSearch(sideEl);
+    if (ms && sideEl) { var mi = sideEl.querySelector('.msearch-in'); if (mi) { mi.focus(); try { mi.setSelectionRange(msAt, msAt); } catch (e) { /* not for this kind of box */ } } }
     // Gentle movement: a new page eases in; a message that has just arrived on the page you're on glides into the list
     var pb = root.querySelector('.page-body'); if (pb && !samePage) pb.classList.add('page-in');
     if (hadMsgs) root.querySelectorAll('.msg-chat [data-id]').forEach(function (x) { if (hadMsgs.indexOf(x.dataset.id) < 0) x.classList.add('arrive'); });
@@ -557,17 +561,75 @@ var Hub = (function () {
     if (I18n.get() === 'en' || (mod && mod.id === 'words') || !w || enabled().indexOf(w) < 0) return '';
     return '<p class="improve"><a href="#/words/page">' + icon('M4 20h4L19 9l-4-4L4 16v4z', 16) + T('Help improve the {lang} wording on this page', { lang: esc(I18n.name(I18n.get())) }) + '</a></p>';
   }
+  /** What the menu search looks through for an app: its name as shown, its English name, and the other words people may type for it (Access.MENU_WORDS, in their language and in English). */
+  function menuText(id, english) {
+    var w = Access.MENU_WORDS[id] || '';
+    return MenuSearch.fold([T(english), english, w ? T(w) : '', w].join(' '));
+  }
   function navItems(active) {
     function link(it) {
-      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
+      return '<a href="#/' + it.id + '" class="nav' + (it.id === active ? ' on' : '') + '"' + (it.id === active ? ' aria-current="page"' : '') + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + ' data-s="' + esc(it.search) + '" data-g="' + it.band + '">' + icon(it.icon) + '<span class="grow">' + esc(it.name) + '</span>' + badge(it.n) + '</a>';
     }
     var apps = listed(), head = -1;
-    return link({ id: 'home', name: T('Home'), icon: ICON.home }) + apps.map(function (m) {
+    return link({ id: 'home', name: T('Home'), icon: ICON.home, search: menuText('home', 'Home'), band: 'home' }) + apps.map(function (m) {
       var band = bandOf(m.id)[0], title = '';
-      if (band !== head) { head = band; if (APP_BANDS[band].name) title = '<h3 class="nav-head">' + esc(T(APP_BANDS[band].name)) + '</h3>'; }
-      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m), tip: m.desc ? T(m.desc) : '' });
+      if (band !== head) { head = band; if (APP_BANDS[band].name) title = '<h3 class="nav-head" data-hg="' + band + '">' + esc(T(APP_BANDS[band].name)) + '</h3>'; }
+      return title + link({ id: m.id, name: T(m.name), icon: m.icon, n: badgeOf(m), tip: m.desc ? T(m.desc) : '', search: menuText(m.id, m.name), band: band });
     }).join('');
   }
+  /* ---------- The search box at the top of the menu (rules: js/menu-search.js). Everything runs on the phone from the menu already loaded. ---------- */
+  var menuQ = '';   // what is typed in the left-hand menu's box; kept while the page is drawn again, cleared when another page opens
+  function menuSearchBox(q) {
+    return '<div class="msearch" role="search"><span class="ms-ic" title="' + esc(T('Type part of a name, such as “leave” or “messages”')) + '">' + icon(ICON.search, 18) + '</span>' +
+      '<input class="msearch-in" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" value="' + esc(q || '') + '" placeholder="' + esc(T('Search the menu')) + '" aria-label="' + esc(T('Search the menu')) + '">' +
+      '<button type="button" class="msearch-x" data-act="hub:menuclear" aria-label="' + esc(T('Clear the search')) + '" title="' + esc(T('Clear the search')) + '"' + (q ? '' : ' hidden') + '>' + icon('M6 6l12 12M18 6L6 18', 16) + '</button></div>' +
+      '<p class="msearch-none" role="status" hidden>' + T('Nothing found. Try a shorter word.') + '</p>';
+  }
+  /** Show only what matches what is typed in `scope` (the left-hand menu, or the All apps window): cards and links hidden, headings with nothing under them hidden. */
+  function applyMenuSearch(scope) {
+    if (!scope) return;
+    var input = scope.querySelector('.msearch-in'); if (!input) return;
+    var links = [].slice.call(scope.querySelectorAll('[data-s]')), q = input.value;
+    var res = MenuSearch.filter(links.map(function (a, i) { return { id: i, group: a.getAttribute('data-g'), text: a.getAttribute('data-s') }; }), q);
+    var show = {}; res.ids.forEach(function (i) { show[i] = true; });
+    links.forEach(function (a, i) { a.hidden = !show[i]; a.classList.remove('sel'); });
+    [].forEach.call(scope.querySelectorAll('[data-hg]'), function (h) { h.hidden = !res.groups[h.getAttribute('data-hg')]; });
+    [].forEach.call(scope.querySelectorAll('.band[data-bg]'), function (b) { b.hidden = !res.groups[b.getAttribute('data-bg')]; });
+    var none = scope.querySelector('.msearch-none'); if (none) none.hidden = !String(q).trim() || res.count > 0;
+    var x = scope.querySelector('.msearch-x'); if (x) x.hidden = !q;
+    var nav = scope.querySelector('nav'); if (nav) nav.classList.toggle('searching', !!String(q).trim());
+  }
+  function menuHits(scope) { return [].filter.call(scope.querySelectorAll('[data-s]'), function (a) { return !a.hidden; }); }
+  function menuStep(scope, dir) {
+    var hits = menuHits(scope); if (!hits.length) return;
+    var at = hits.findIndex(function (a) { return a.classList.contains('sel'); });
+    hits.forEach(function (a) { a.classList.remove('sel'); });
+    var to = hits[at < 0 ? (dir > 0 ? 0 : hits.length - 1) : (at + dir + hits.length) % hits.length];
+    to.classList.add('sel'); if (to.scrollIntoView) to.scrollIntoView({ block: 'nearest' });
+  }
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t.classList || !t.classList.contains('msearch-in')) return;
+    var scope = t.closest('.side') || t.closest('#modal'); if (scope && scope.classList.contains('side')) menuQ = t.value;
+    applyMenuSearch(scope);
+  });
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target; if (!t.classList || !t.classList.contains('msearch-in')) return;
+    var scope = t.closest('.side') || t.closest('#modal');
+    if (ev.key === 'Escape' && t.value) { ev.preventDefault(); ev.stopPropagation(); t.value = ''; if (scope.classList.contains('side')) menuQ = ''; applyMenuSearch(scope); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); menuStep(scope, ev.key === 'ArrowDown' ? 1 : -1); }
+    else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      var hits = menuHits(scope), pick = hits.filter(function (a) { return a.classList.contains('sel'); })[0] || hits[0];
+      if (pick) pick.click();
+    }
+  }, true);
+  /** Opening a page from the menu empties the box (the page opens as for any other tap). */
+  document.addEventListener('click', function (ev) {
+    var ic = ev.target.closest && ev.target.closest('.ms-ic'); if (ic) { var f = ic.parentNode.querySelector('.msearch-in'); if (f) f.focus(); return; }   // the magnifier: into the box
+    var a = ev.target.closest && ev.target.closest('.side a.nav'); if (!a) return;
+    var side = a.closest('.side'), inp = side.querySelector('.msearch-in'); menuQ = '';
+    if (inp && inp.value) { inp.value = ''; applyMenuSearch(side); }
+  });
   /** A module's count (e.g. unread messages): a small number on its menu entry and phone tab. */
   function badgeOf(m) { try { return m && m.badge ? +m.badge(user) || 0 : 0; } catch (e) { return 0; } }
   function badge(n) { return n > 0 ? '<span class="badge" aria-label="' + esc(T('{n} new', { n: n })) + '">' + (n > 99 ? '99+' : n) + '</span>' : ''; }
@@ -579,7 +641,7 @@ var Hub = (function () {
     var tabs = ['home'].concat(order.filter(function (id) { return on.indexOf(id) >= 0; })).slice(0, 4);
     return '<div class="app">' +
       '<aside class="side" aria-label="' + T('Main menu') + '"><div class="brand"><span class="mark">' + brandMark(18) + '</span><span><b>Church <span class="amp">&amp;</span> Trellis</b><small>' + esc(s.churchName) + '</small></span></div>' +
-      '<nav>' + navItems(active) + '</nav>' + '<div class="side-lang">' + I18n.picker() + '<div class="side-mode">' + modePicker() + '</div>' +
+      menuSearchBox(menuQ) + '<nav>' + navItems(active) + '</nav>' + '<div class="side-lang">' + I18n.picker() + '<div class="side-mode">' + modePicker() + '</div>' +
       (viewAsOffered() && !Store.preview() ? '<button class="side-viewas" data-act="hub:viewaspick" title="' + esc(T('See Church & Trellis as another role would')) + '">' + icon(ICON.eye, 16) + T('View as…') + '</button>' : '') + '</div>' +
       '<div class="who">' + avatar(user) + '<span><b>' + esc(name(user)) + '</b><small>' + esc(myLabel()) + '</small></span>' +
       (shared() ? '<button class="icon-btn ghost" data-act="hub:switchwho" aria-label="' + T('Switch person') + '" title="' + T('Switch person') + '">' + icon(ICON.people) + '</button>' : '') +
@@ -1354,11 +1416,11 @@ var Hub = (function () {
     mode: function (el) { Store.pref('mode', el.dataset.m || ''); applyMode(); var inMenu = !!el.closest('#modal'); if (inMenu) closeModal(); render(); if (inMenu) hubActions.menu(); },
     menu: function () {
       var home = { id: 'home', name: 'Home', icon: ICON.home, tint: '#6B625A', desc: 'Your to-do list' };
-      function card(m) { return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>'; }
+      function card(m) { return '<a class="appcard" href="#/' + m.id + '" data-act="hub:close" data-s="' + esc(menuText(m.id, m.name)) + '" data-g="' + (m.id === 'home' ? 0 : bandOf(m.id)[0]) + '"><span class="ic" style="--c:' + m.tint + '">' + icon(m.icon, 22) + '</span><b>' + esc(T(m.name)) + '</b><span>' + esc(T(m.desc)) + '</span></a>'; }
       var apps = listed();
-      modal(dialogHead(T('All apps')) + APP_BANDS.map(function (b, n) {
+      modal(dialogHead(T('All apps')) + '<div class="dlg-search">' + menuSearchBox('') + '</div>' + APP_BANDS.map(function (b, n) {
         var mods = (n === 0 ? [home] : []).concat(apps.filter(function (m) { return bandOf(m.id)[0] === n; }));
-        return !mods.length ? '' : '<div class="band">' + (b.name ? '<h3 class="band-head">' + esc(T(b.name)) + '</h3>' : '') + '<div class="cards in-dialog">' + mods.map(card).join('') + '</div></div>';
+        return !mods.length ? '' : '<div class="band" data-bg="' + n + '">' + (b.name ? '<h3 class="band-head">' + esc(T(b.name)) + '</h3>' : '') + '<div class="cards in-dialog">' + mods.map(card).join('') + '</div></div>';
       }).join('') +
         (viewAsOffered() ? '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + (Store.preview() ? '<button class="btn" data-act="hub:viewas" data-r="admin">' + icon(ICON.eye, 18) + esc(backLabel()) + '</button>' : '<button class="btn" data-act="hub:viewaspick">' + icon(ICON.eye, 18) + T('View as another role…') + '</button>') + '</div>' : '') +
         '<div class="dlg-foot" style="justify-content:flex-start;border-top:0;padding-top:0">' + modePicker() + '</div>' +
@@ -1404,6 +1466,11 @@ var Hub = (function () {
       setTimeout(function () { if (document.visibilityState !== 'hidden') { try { window.close(); } catch (e) {} } }, 400);   // nothing to go back to: try to close the window
     },
     close: function () { closeModal(); },
+    /** The little x in the menu's search box: empties it and brings the whole menu back. */
+    menuclear: function (el) {
+      var scope = el.closest('.side') || el.closest('#modal'), inp = scope && scope.querySelector('.msearch-in'); if (!inp) return;
+      inp.value = ''; if (scope.classList.contains('side')) menuQ = ''; applyMenuSearch(scope); inp.focus();
+    },
     overlay: function (el, ev) { if (ev.target === el) closeModal(); }
   };
   /** Two-step confirm on a button: first click asks, second click does it. */

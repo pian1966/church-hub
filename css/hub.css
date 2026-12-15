@@ -2093,3 +2093,21 @@ html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]
 .ls-hols > .link { margin-top: 12px; }
 .ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
 html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }
+
+/* The search box at the top of the menu (js/menu-search.js, `menuSearchBox` in app.js): the left-hand menu and the All apps window */
+.msearch { position: relative; margin: 0 0 8px; flex-shrink: 0; }
+.msearch .ms-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; color: var(--muted); cursor: text; }
+.msearch-in { display: block; width: 100%; min-height: 46px; margin: 0; padding: 10px 42px 10px 40px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 400; transition: border-color .15s, background .15s, box-shadow .15s; }
+.msearch-in::-webkit-search-cancel-button, .msearch-in::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.msearch-in:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.msearch-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .7; }
+.msearch-x:hover, .msearch-x:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+.msearch-x[hidden], .msearch-none[hidden], .side a.nav[hidden], .side .nav-head[hidden], .appcard[hidden], .band[hidden] { display: none !important; }
+.msearch-none { margin: 4px 2px 8px; padding: 8px 12px; font-size: 14px; color: var(--muted); }
+.side .msearch .ms-ic, .side .msearch-none { color: var(--side-muted); }
+.side .msearch-in { background: color-mix(in srgb, var(--side-2) 75%, transparent); color: var(--side-ink); border-color: var(--side-2); }
+.side .msearch-in::placeholder { color: var(--side-muted); opacity: 1; }
+.side .msearch-in:focus-visible { background: var(--side-2); }
+.side nav.searching .nav-head { border-top: 0; margin-top: 8px; }
+.nav.sel, .appcard.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dlg-search { padding: 0 20px 6px; }

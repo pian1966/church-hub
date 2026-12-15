@@ -644,6 +644,7 @@ var Store = (function () {
     var p = get('people', personId); if (p) delete p.medical;
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
+    try { if (typeof BioLock !== 'undefined' && user && (user.id === personId || (LIVE && Live.session() && Live.session().household.some(function (h) { return h.personId === personId; })))) BioLock.forget(localStorage, 'purge'); } catch (x) {}   // their own deletion: nothing of theirs stays on this device
     save();
   }
   /* ---------- Version history and Undo (rules: js/history.js; screens: js/history-ui.js; POPIA "Version history") ----------
@@ -1568,6 +1569,7 @@ var Store = (function () {
       if (fs.enablePersistence) fs.enablePersistence({ synchronizeTabs: true }).then(function () { stats.marks.copyOpen = Math.round(performance.now()); }, function (e) { console.warn('No offline copy on this device', e && e.code); });
     }
     function wipe() {
+      try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0 || k.indexOf('church_hub_remind:') === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null;
       if (!session) outClear();
@@ -1677,6 +1679,7 @@ var Store = (function () {
     /** A shared or public computer: keep no copy of the church's records on it (and so no saving offline). Chosen at sign-in. */
     function setShared(on) {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
+      try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
     }

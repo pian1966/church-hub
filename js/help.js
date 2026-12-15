@@ -26,7 +26,7 @@ var Help = (function () {
   var PAGES = [['getting-started', TX('Finding your way around'), ''], ['me', TX('Me'), 'me'], ['serve', TX('Serve'), 'serve'], ['rosters', TX('Rosters'), 'rosters'], ['leave', TX('Leave'), 'leave'], ['care-groups', TX('Care Groups'), 'care'], ['pastoral-care', TX('Pastoral care'), 'visits'],
     ['midweek-groups', TX('Midweek Groups'), 'life'], ['leadership', TX('Leadership'), 'leaders'], ['archive', TX('Archives'), 'archive'], ['library', TX('Library'), 'library'], ['petty-cash', TX('Petty cash'), 'petty'], ['messages', TX('Messages'), 'messages'],
     ['people', TX('People'), 'people'], ['events', TX('Events'), 'events'], ['bible-reading', TX('Bible reading'), 'reading'], ['community-board', TX('Community board'), 'board'], ['marketplace', TX('Marketplace'), 'market'],
-    ['subscription', TX('Subscription'), 'support'], ['privacy', TX('Privacy'), 'privacy'], ['settings', TX('Settings'), 'settings'], ['translations', TX('Translations'), 'words'], ['usage', TX('Usage'), 'usage'], ['undo', TX('Undo and Version history'), '']];
+    ['subscription', TX('Subscription'), 'support'], ['privacy', TX('Privacy'), 'privacy'], ['settings', TX('Settings'), 'settings'], ['translations', TX('Translations'), 'words'], ['usage', TX('Usage'), 'usage'], ['undo', TX('Undo and Version history'), ''], ['private-on-this-phone', TX('Keep it private on this phone'), 'me']];
   /** The screen an answer takes a person to (the id of a part of the app): the answer's own "Go:" line, else the one its page is about. */
   function goOf(e) { var p = PAGES.filter(function (x) { return x[0] === e.page; })[0]; return e.go || (p && p[2]) || ''; }
 

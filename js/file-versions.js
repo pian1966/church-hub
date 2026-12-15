@@ -15,7 +15,7 @@ var ChurchHubFiles = {
   'js/lang/pt.js': 'a2c16f3e64',
   'js/lang/sn.js': '3ff7a91eb9',
   'js/lang/ss.js': '068623535b',
-  'js/lang/st.js': '908c9067a5',
+  'js/lang/st.js': 'ea1c05ad6e',
   'js/lang/sw.js': 'f12c783abc',
   'js/lang/tn.js': 'ffd7c40eeb',
   'js/lang/ts.js': '6daef01325',

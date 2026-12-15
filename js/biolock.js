@@ -1,0 +1,227 @@
+/*
+ * Church & Trellis – the fingerprint and face lock on this phone or computer (docs/help/private-on-this-phone.md, docs/POPIA.md
+ * "Fingerprint and face unlock"). No server: nothing about it is written to Firestore, to People or to any log.
+ *
+ * What it is: once someone is signed in and has switched it on (Me → Keep it private on this phone), Church & Trellis asks the
+ * device's own screen lock, fingerprint or face (WebAuthn, a platform authenticator, user verification required) when it is opened,
+ * or comes back after the time away they chose. The phone does the checking: the app never receives or sees a fingerprint or a face,
+ * only "the owner of this device said yes". It is a lock on the app, not a vault: whoever is expert and holds the phone for long
+ * enough is not stopped, and it does not protect the church's records on the device any better than before.
+ *
+ * What is kept, on this device only (localStorage): one record { v, id, on, last, away } – the credential's id (random, made by the
+ * phone, not a person's id, name or email), the switched-on flag, the time of the last unlock and the time-away choice – and, when
+ * someone says "No thanks" to the offer on Home, a "no" so it is never offered again. The record is removed at sign-out, a wipe,
+ * the shared-or-public-computer tick, a purge of the signed-in person and switching it off.
+ *
+ * Two layers: the pure rules (everything above `device`: offering rules, the time-away rule, clearing – tested: tests/biolock.test.js)
+ * and `device`, the one thin layer that talks to the browser (WebAuthn). Storage is passed in, so the rules run without a browser.
+ */
+var BioLock = (function () {
+  'use strict';
+  var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
+  var KEY = 'church_hub_biolock', ASKED_KEY = 'church_hub_biolock_asked';
+  /** The name the phone's own password store shows for the key (nothing about the person). */
+  var LOCK_NAME = 'Church & Trellis lock';
+
+  /** How long away before the lock shows again (only while it is on). The words are translated where shown. */
+  var AWAY = [{ id: 'now', ms: 0, label: TX('Straight away') }, { id: '1', ms: 60000, label: TX('After 1 minute') },
+    { id: '5', ms: 300000, label: TX('After 5 minutes') }, { id: '15', ms: 900000, label: TX('After 15 minutes') }];
+  var DEFAULT_AWAY = '1';
+  /** What clears the device's record (each one has its own test). */
+  var CLEARED_BY = ['sign-out', 'wipe', 'purge', 'shared', 'off'];
+
+  function awayMs(id) { for (var i = 0; i < AWAY.length; i++) if (AWAY[i].id === id) return AWAY[i].ms; return 60000; }
+  function awayId(id) { for (var i = 0; i < AWAY.length; i++) if (AWAY[i].id === id) return id; return DEFAULT_AWAY; }
+
+  /* ---------- the record on this device ---------- */
+  function read(store) {
+    try {
+      var s = JSON.parse(store.getItem(KEY) || 'null');
+      if (!s || s.v !== 1 || s.on !== true || typeof s.id !== 'string' || !s.id) return null;   // anything else is as if there were none
+      return { v: 1, id: s.id, on: true, last: +s.last || 0, away: awayId(s.away) };
+    } catch (e) { return null; }
+  }
+  function write(store, st) { try { store.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { return false; } }
+  /** Remove the device's record (the lock is off) and tell the browser, where it can be told, that the phone's key is no longer used. `why` is one of CLEARED_BY. The "No thanks" to the offer stays: it is not a secret,
+   *  and asking again after every sign-out would be nagging – except when it is a shared computer, where nothing is kept at all. */
+  function forget(store, why) {
+    var gone = read(store);   // its key's id, so the browser can be told the key is no longer used
+    try { store.removeItem(KEY); if (why === 'shared') store.removeItem(ASKED_KEY); } catch (e) {}
+    if (gone) device.signalGone(gone.id);   // the device layer does the call; it never throws and never waits
+    return null;
+  }
+  /** Switch it on: the credential the phone made. Never on a shared or public computer (nothing is kept there). */
+  function turnOn(store, credentialId, shared, now) {
+    if (shared || !credentialId) return null;
+    var st = { v: 1, id: String(credentialId), on: true, last: now || Date.now(), away: DEFAULT_AWAY };
+    return write(store, st) ? st : null;
+  }
+  function setAway(store, id) {
+    var st = read(store); if (!st) return null;
+    st.away = awayId(id); return write(store, st) ? st : null;
+  }
+  function markUnlocked(store, now) {
+    var st = read(store); if (!st) return null;
+    st.last = now || Date.now(); return write(store, st) ? st : null;
+  }
+  /** "No thanks" to the offer on Home: never again (on this device). Nothing is written on a shared or public computer. */
+  function say(store, answer, shared) {
+    if (shared) return false;
+    try { store.setItem(ASKED_KEY, answer === 'no' ? 'no' : 'yes'); return true; } catch (e) { return false; }
+  }
+  function asked(store) { try { return store.getItem(ASKED_KEY) || ''; } catch (e) { return ''; } }
+
+  /* ---------- may it be offered here? ---------- */
+  /** env: { live, shared, webview, webauthn (the browser has WebAuthn), platform (true / false / null: not known yet) }.
+   *  → { ok, why } where why, when not ok, is 'demo' | 'shared' | 'webview' | 'unsupported' | 'checking'.
+   *  Me hides the whole card for demo, shared, unsupported and checking; for 'webview' it shows one line of explanation. */
+  function availability(env) {
+    env = env || {};
+    if (!env.live) return { ok: false, why: 'demo' };
+    if (env.shared) return { ok: false, why: 'shared' };
+    if (env.webview) return { ok: false, why: 'webview' };
+    if (!env.webauthn) return { ok: false, why: 'unsupported' };
+    if (env.platform === null || env.platform === undefined) return { ok: false, why: 'checking' };
+    return env.platform ? { ok: true, why: '' } : { ok: false, why: 'unsupported' };
+  }
+  /** The gentle card on Home after a first sign-in on a device that can do it: not when it is on already, not after "No thanks". */
+  function offerOnHome(env, store) {
+    return availability(env).ok && !read(store) && asked(store) !== 'no' && !env.preview;
+  }
+
+  /* ---------- when does it lock? ---------- */
+  /** Is there a lock to apply at all? Not signed out, not in the demo, not on a shared computer. "View as" is NOT an exception: an
+   *  Administrator viewing as a member is still looking at the church's real records. */
+  function armed(st, ctx) {
+    return !!(st && st.on === true && st.id && ctx && ctx.signedIn && ctx.live && !ctx.shared);
+  }
+  /** ctx: { signedIn, live, shared, cold (the app has just been opened), hiddenAt (when it went to the background, or null), now }.
+   *  Locked on a cold start, and on coming back after the chosen time away; never signed out, in the demo or on a shared computer. */
+  function shouldLock(st, ctx) {
+    if (!armed(st, ctx)) return false;
+    if (ctx.cold) return true;
+    if (ctx.hiddenAt === null || ctx.hiddenAt === undefined) return false;
+    var gone = (ctx.now === undefined ? Date.now() : ctx.now) - ctx.hiddenAt;
+    return gone < 0 || gone >= awayMs(st.away);   // a clock put back counts as long enough: the safe side
+  }
+
+  /* ---------- a computer left in view ---------- */
+  var MIN_IDLE = 300000;   // never sooner than 5 minutes with no touch, key, mouse movement or scrolling
+  /** How long with no touch, key or mouse before it locks: the chosen time away, but never less than 5 minutes. */
+  function idleMs(st) { return Math.max(awayMs(st && st.away), MIN_IDLE); }
+  /** Milliseconds left before the idle lock (0 or less: now). A clock put back counts as long enough: the safe side. */
+  function idleLeft(st, lastActive, now) {
+    var idle = now - lastActive;
+    return idle < 0 ? 0 : idleMs(st) - idle;
+  }
+  /** ctx: { signedIn, live, shared, lastActive, now } – the same cases as shouldLock; nothing is written anywhere. */
+  function shouldLockIdle(st, ctx) {
+    return armed(st, ctx) && idleLeft(st, ctx.lastActive, ctx.now === undefined ? Date.now() : ctx.now) <= 0;
+  }
+
+  /* ---------- what went wrong, in a kind way ---------- */
+  /** err: what the browser threw. → { kind, tooMany } – kind: 'again' (cancelled, a finger or face it didn't know, too many tries, timed
+   *  out: the browser doesn't say which), 'gone' (no fingerprint, face or screen lock is set up any more, or the device's own ones changed
+   *  so the key no longer opens), 'busy' (something else is still asking). tooMany: three tries in a row without luck. */
+  function failure(err, tries) {
+    var n = err && err.name || '', kind = 'again';
+    if (n === 'NotSupportedError' || n === 'InvalidStateError' || n === 'SecurityError' || n === 'UnknownError') kind = 'gone';
+    else if (n === 'AbortError') kind = 'busy';
+    return { kind: kind, tooMany: (tries || 0) >= 3 };
+  }
+
+  /* ---------- small pure helpers for WebAuthn ---------- */
+  function b64url(bytes) {
+    var s = '', i; bytes = new Uint8Array(bytes);
+    for (i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fromB64url(text) {
+    var s = String(text).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var raw = atob(s), out = new Uint8Array(raw.length), i; for (i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  /** Did the phone say the owner was verified (fingerprint, face or screen lock)? The "user verified" flag of the authenticator data. */
+  function userVerified(authData) {
+    var a = new Uint8Array(authData || []); return a.length > 32 && (a[32] & 0x04) === 0x04;
+  }
+  /** Today's Android app (a WebView with the app's own bridge, or any Android WebView): it can't do this until it is rebuilt. */
+  function isWebView(userAgent, hasBridge) { return !!hasBridge || /Android/i.test(userAgent || '') && /; wv\)/.test(userAgent || ''); }
+  /** An IP address can't be a relying party id (WebAuthn wants a domain), so the id is left out and the browser decides. */
+  function rpId(hostname) { return !hostname || /^[\d.]+$/.test(hostname) || hostname.indexOf(':') >= 0 ? undefined : hostname; }
+
+  /* ---------- the one thin layer that talks to the browser (not tested without a browser) ---------- */
+  var device = (function () {
+    var busy = false;
+    function random(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+    function supported() {
+      return typeof window !== 'undefined' && !!window.PublicKeyCredential && !!navigator.credentials && !!window.isSecureContext;
+    }
+    var known = null, asking = false;   // what the device answered (null: not asked yet)
+    /** Can this device check a fingerprint, face or screen lock itself? (Decides whether to offer it at all.) */
+    function available() {
+      if (!supported() || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
+      return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { return !!ok; }, function () { return false; });
+    }
+    /** Ask the device once; when it has answered, fn() runs (the screens redraw). Later calls do nothing. */
+    function ready(fn) {
+      if (known !== null || asking) return;
+      asking = true;
+      available().then(function (ok) { known = ok; asking = false; if (fn) fn(); });
+    }
+    /** What the screens need to decide whether to offer it (see availability). */
+    function env(live, shared, preview) {
+      return { live: !!live, shared: !!shared, preview: !!preview, webview: isWebView(navigator.userAgent, !!window.ChurchHubApp), webauthn: supported(), platform: known };
+    }
+    function run(fn) {
+      if (busy) { var e = new Error('busy'); e.name = 'AbortError'; return Promise.reject(e); }
+      busy = true;
+      return fn().then(function (v) { busy = false; return v; }, function (e) { busy = false; throw e; });
+    }
+    /** Ask the phone to set up a key for this app on this device (its own set-up prompt). Resolves with the credential's id. */
+    function create(appName) {
+      return run(function () {
+        var rp = { name: appName || 'Church & Trellis' }, id = rpId(location.hostname); if (id) rp.id = id;
+        return navigator.credentials.create({ publicKey: {
+          rp: rp,
+          user: { id: random(16), name: LOCK_NAME, displayName: LOCK_NAME },   // random id and a plain name: nothing about the person
+          challenge: random(32),
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+          attestation: 'none', timeout: 60000
+        } }).then(function (cred) {
+          if (!cred || !cred.rawId) throw Object.assign(new Error('no credential'), { name: 'NotAllowedError' });
+          return b64url(cred.rawId);
+        });
+      });
+    }
+    /** Ask the phone for the owner's fingerprint, face or screen lock, with this key. Resolves when the owner was verified. */
+    function verify(credentialId) {
+      return run(function () {
+        var pk = { challenge: random(32), allowCredentials: [{ type: 'public-key', id: fromB64url(credentialId), transports: ['internal'] }], userVerification: 'required', timeout: 60000 };
+        var id = rpId(location.hostname); if (id) pk.rpId = id;
+        return navigator.credentials.get({ publicKey: pk }).then(function (cred) {
+          var data = cred && cred.response && cred.response.authenticatorData;
+          if (!userVerified(data)) throw Object.assign(new Error('not verified'), { name: 'NotAllowedError' });
+          return true;
+        });
+      });
+    }
+    /** Tell the browser that this key is no longer used, so it can tidy its password store (Chrome 132+, Safari 26+; elsewhere nothing
+     *  happens). Never throws, never waits: it must not hold up a sign-out. */
+    function signalGone(credentialId) {
+      try {
+        if (typeof PublicKeyCredential === 'undefined' || typeof PublicKeyCredential.signalUnknownCredential !== 'function' || typeof location === 'undefined') return;
+        var id = rpId(location.hostname); if (!id || !credentialId) return;
+        var r = PublicKeyCredential.signalUnknownCredential({ rpId: id, credentialId: credentialId });
+        if (r && typeof r.then === 'function') r.then(null, function () {});
+      } catch (e) {}
+    }
+    return { supported: supported, available: available, ready: ready, env: env, create: create, verify: verify, signalGone: signalGone };
+  })();
+
+  return { AWAY: AWAY, DEFAULT_AWAY: DEFAULT_AWAY, CLEARED_BY: CLEARED_BY, awayMs: awayMs, read: read, write: write, forget: forget, turnOn: turnOn,
+    setAway: setAway, markUnlocked: markUnlocked, say: say, asked: asked, availability: availability, offerOnHome: offerOnHome, shouldLock: shouldLock,
+    idleMs: idleMs, idleLeft: idleLeft, shouldLockIdle: shouldLockIdle, LOCK_NAME: LOCK_NAME, failure: failure, b64url: b64url, fromB64url: fromB64url, userVerified: userVerified, isWebView: isWebView, rpId: rpId, device: device };
+})();
+if (typeof module !== 'undefined') module.exports = BioLock;

@@ -282,11 +282,18 @@ module.exports = async function (ctx) {
   await s.go('people'); await s.page.waitForTimeout(600);
   const names = await s.page.evaluate(() => Store.list('people').slice(0, 6).map(p => p.lastName).filter(Boolean));
   await lockedBy(s, auth);
-  const pdf = require('path').join(require('os').tmpdir(), 'biolock-print-' + process.pid + '.pdf');
-  await s.page.pdf({ path: pdf });
-  const printed = require('child_process').execFileSync('pdftotext', [pdf, '-']).toString();
-  check(names.length >= 3 && printed.includes('locked') && names.every(n => !printed.includes(n)), 'a PDF of the People page made while locked holds none of its names (only the lock)');
-  require('fs').unlinkSync(pdf);
+  // What a print would hold: the page as the printer sees it (print media). The runner on GitHub has no
+  // pdftotext, so the text is read from the page itself; where pdftotext exists, a real PDF is read too.
+  await s.page.emulateMedia({ media: 'print' });
+  let printed = await s.page.evaluate(() => document.body.innerText);
+  try {
+    const pdf = require('path').join(require('os').tmpdir(), 'biolock-print-' + process.pid + '.pdf');
+    await s.page.pdf({ path: pdf });
+    try { printed += '\n' + require('child_process').execFileSync('pdftotext', [pdf, '-']).toString(); } catch (e) { /* no pdftotext here */ }
+    require('fs').unlinkSync(pdf);
+  } catch (e) { /* no PDF here */ }
+  await s.page.emulateMedia({ media: null });
+  check(names.length >= 3 && printed.toLowerCase().includes('locked') && names.every(n => !printed.includes(n)), 'printing the People page while locked holds none of its names (only the lock)');
   await finish(s).catch(() => {});
   // F9: covered at once; silent on return inside the time; the phone's prompt only after the time
   ({ s, auth } = await armed('linda.pillay@example.com'));

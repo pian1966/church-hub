@@ -492,13 +492,13 @@ var Hub = (function () {
       (st ? '<div class="set-row"><label class="set-l" for="bio-away"><b>' + T('Ask me again') + '</b></label><span class="set-c"><select id="bio-away" data-plain>' +
         BioLock.AWAY.map(function (a) { return '<option value="' + a.id + '"' + (a.id === st.away ? ' selected' : '') + '>' + esc(T(a.label)) + '</option>'; }).join('') + '</select></span></div>' : '') +
       '</div><p class="biolock-msg" id="bio-msg-me" role="status" aria-live="polite" hidden></p>' +
-      '<p class="hint" style="margin:10px 0 0">' + T('This stays on this phone. Nothing about it is sent to the church or kept anywhere else.') + '</p></section>';
+      '<p class="hint" style="margin:10px 0 0">' + T('Church & Trellis keeps a small record on this phone and never sees your fingerprint or face. Your phone keeps its own key for this lock in its own password store; on an iPhone, iPad or Mac, Apple keeps that store in step across your own Apple devices. The church receives nothing.') + '</p></section>';
   }
   /** Home: after a first sign-in on a device that can do it, one gentle card (never a pop-up). "No thanks" means never again. */
   function bioOffer() {
     if (!user || !BioLock.offerOnHome(bioEnv(), localStorage)) { if (user && !Store.preview() && BioLock.availability(bioEnv()).why === 'checking') BioLock.device.ready(function () { if (user) render(); }); return ''; }
     return '<section class="panel prompt" id="bio-ask"><h2 style="margin:0 0 4px">' + T('Lock Church & Trellis with your fingerprint or face') + '</h2>' +
-      '<p class="small" style="margin:0">' + T('Only you can open it, even if someone else picks up your phone. Your phone does the checking: Church & Trellis never sees your fingerprint or face.') + '</p>' +
+      '<p class="small" style="margin:0">' + T('Church & Trellis asks for your fingerprint or face before it opens, so someone who picks up your phone can’t just open it. Your phone does the checking: Church & Trellis never sees your fingerprint or face.') + '</p>' +
       '<p class="biolock-msg" id="bio-ask-msg" role="status" aria-live="polite" hidden></p>' +
       '<div class="btns" style="margin-top:12px"><button class="btn primary" data-act="hub:bioon">' + icon(ICON.lock, 18) + T('Switch it on') + '</button><button class="btn" data-act="hub:biono">' + T('No thanks') + '</button></div></section>';
   }

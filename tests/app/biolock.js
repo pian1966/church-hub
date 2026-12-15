@@ -318,6 +318,32 @@ module.exports = async function (ctx) {
   check(!(await locked(s)), 'touching it every 3 minutes keeps it unlocked');
   await finish(s).catch(() => {});
 
+  console.log('What the phone is shown, and told:');
+  ({ s, auth } = await capable());
+  await s.page.evaluate(() => {
+    window.__seen = { create: null, get: null, signals: [] };
+    const c = navigator.credentials, mk = c.create.bind(c), gt = c.get.bind(c);
+    c.create = o => { window.__seen.create = { name: o.publicKey.user.name, displayName: o.publicKey.user.displayName, resident: o.publicKey.authenticatorSelection.residentKey }; return mk(o); };
+    c.get = o => { window.__seen.get = { transports: o.publicKey.allowCredentials[0].transports }; return gt(o); };
+    PublicKeyCredential.signalUnknownCredential = o => { window.__seen.signals.push(o); return Promise.resolve(); };
+  });
+  await s.go('me'); await s.page.waitForSelector('#bio-on'); await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 });
+  rec = await record(s);
+  let seen = await s.page.evaluate(() => window.__seen);
+  check(seen.create && seen.create.name === 'Church & Trellis lock' && seen.create.displayName === 'Church & Trellis lock' && seen.create.resident === 'discouraged', 'the key the phone keeps is named “Church & Trellis lock” (nothing about the person, not “this-device”) and is not a discoverable passkey');
+  await auth.verified(true); await hide(s); await back(s, 61000); await s.page.waitForTimeout(500);
+  seen = await s.page.evaluate(() => window.__seen);
+  check(!!seen.get && seen.get.transports.join() === 'internal', 'unlocking asks only this phone’s own check (no “use another phone” QR code)');
+  await s.page.click('#bio-on'); await s.page.waitForTimeout(300);
+  seen = await s.page.evaluate(() => window.__seen);
+  check(seen.signals.length === 1 && seen.signals[0].credentialId === rec.id && seen.signals[0].rpId === 'localhost', 'switching it off tells the browser the key is no longer used');
+  await s.page.click('#bio-on'); await s.page.waitForFunction(() => !!localStorage.getItem('church_hub_biolock'), null, { timeout: 6000 }).catch(() => {});
+  await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
+  await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card', { timeout: 6000 }).catch(() => {});
+  seen = await s.page.evaluate(() => window.__seen);
+  check(seen.signals.length === 2 && (await record(s)) === null, 'signing out tells it too, and signing out is not held up');
+  await finish(s).catch(() => {});
+
   console.log('Another person signing in on the same device:');
   // The first person's sign-in ended without their choosing “Sign out” (so nothing removed the lock's record), and the app is opened afresh:
   // when it is someone else who signs in, her copy of the device is wiped first (js/store.js ownCopy) and no lock is left for her.

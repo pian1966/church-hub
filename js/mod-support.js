@@ -29,7 +29,8 @@
   function pledged() { return !!(sup().pledge && sup().pledge.at); }
   function inCircle() { return C.showsCards(sup()); }
   function week() { return C.weekKey(H.today()); }
-  function cur() { return C.currencyFor(country().code); }
+  /** The currency to show: the church's confirmed currency (Settings), once it has one – else its country's, as before. */
+  function cur() { return C.confirmed(st()) || C.currencyFor(country().code); }
   function myCup() { return C.cupOf(sup(), country().code); }
   function choice() {
     var code = cur();

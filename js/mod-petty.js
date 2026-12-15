@@ -48,7 +48,9 @@
   /** A person's name on a petty cash record: from the people the reader can see, else the name kept with the records (pettyNames –
    *  a Council member who isn't on the staff, someone who has left or isn't in the church directory). */
   function personName(id) { var p = S.get('people', id), n = S.get('pettyNames', id); return p ? H.name(p) : n && n.name ? n.name : T('Someone'); }
-  function money(c) { return P.money(c); }
+  /** The symbol to show before an amount: the church's confirmed currency (Settings), or R – what every church saw before this was built – until one is confirmed. */
+  function sym() { var c = window.Coffee && Coffee.confirmed(S.settings()); return c ? Coffee.currency(c).sym : 'R'; }
+  function money(c) { return P.money(c, sym()); }
   /** 'YYYY-MM' as "Nov 2026". */
   function mname(m) { return m ? I18n.mon()[+String(m).slice(5, 7) - 1] + ' ' + String(m).slice(0, 4) : ''; }
   function monthsAll() { return S.list('pettyMonths'); }
@@ -239,7 +241,7 @@
       (isNew ? '<div class="pc-kinds" role="radiogroup" aria-label="' + esc(T('What happened?')) + '">' +
         ['cash', 'paid'].map(function (k) { return '<button type="button" class="pc-kindbtn" role="radio" aria-checked="false" data-act="petty:kind" data-k="' + k + '">' +
           (k === 'cash' ? T('I took cash') : T('I paid and need reimbursing')) + '</button>'; }).join('') + '</div>' : '') +
-      '<label class="field req">' + T('Amount') + '<input id="pc-amt" class="pc-f" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + (e.amount ? esc(String(e.amount / 100)) : '') + '"></label>' +
+      '<label class="field req">' + T('Amount') + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pc-amt" class="pc-f" inputmode="decimal" autocomplete="off" placeholder="0.00" value="' + (e.amount ? esc(String(e.amount / 100)) : '') + '"></span></label>' +
       '<label class="field req">' + T('What was it for?') + '<input id="pc-what" class="pc-f" maxlength="200" value="' + esc(e.what || '') + '"></label>' +
       '<label class="field">' + T('Category') + '<select id="pc-cat" class="pc-f"><option value=""></option>' + P.CATEGORIES.map(function (c) {
         return '<option value="' + esc(c) + '"' + (c === e.category ? ' selected' : '') + '>' + esc(T(c)) + '</option>'; }).join('') + '</select></label>' +
@@ -496,7 +498,7 @@
       (due.length > 1 ? '<label class="field req">' + T('Which month?') + '<select id="pm-month" data-plain>' + due.map(function (x) { return '<option value="' + esc(x) + '"' + (x === m ? ' selected' : '') + '>' + esc(mname(x)) + '</option>'; }).join('') + '</select></label>' +
         '<small>' + T('Closing a later month closes the earlier ones with it.') + '</small>' : '<input type="hidden" id="pm-month" value="' + esc(m) + '"><p class="pc-month-is"><b>' + esc(mname(m)) + '</b></p>') +
       '<div id="pm-fig"></div>' +
-      '<label class="field req">' + T('Cash counted') + '<input id="pm-count" class="pm-f" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
+      '<label class="field req">' + T('Cash counted') + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pm-count" class="pm-f" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>' +
       '<p class="pc-diff" id="pm-diff" role="status"></p>' +
       '<label class="field req" id="pm-whyf" hidden>' + T('Why is it different?') + '<textarea id="pm-why" class="pm-f" rows="2" maxlength="300"></textarea></label>' +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
@@ -751,7 +753,7 @@
     var ts = tins(); if (!boss() || !ts.length) { H.toast(T('Make a wallet first.')); return; }
     H.modal(H.dialogHead(T('Top up a wallet'), T('Cash you have put into the wallet.')) + '<div class="dlg-body">' + offlineNote() +
       '<label class="field req">' + T('Which wallet?') + '<select id="pc-tin">' + ts.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === tinId ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="field req">' + T('Amount') + '<input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
+      '<label class="field req">' + T('Amount') + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>' +
       '<label class="field">' + T('A note (if you like)') + '<input id="pc-note" maxlength="300"></label><p class="pc-err" id="pc-err" role="alert"></p></div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="petty:topupsave">' + T('Top up') + '</button></div>', T('Top up a wallet'));
   }
@@ -771,7 +773,7 @@
     H.modal(H.dialogHead(T('Move cash between wallets'), T('Someone else approves it; then the cash moves from one wallet to the other. Move the cash itself once it is approved.')) +
       '<div class="dlg-body pc-form">' + offlineNote() +
       '<div class="pc-move">' + end('pc-from', T('From'), 0) + '<span class="pc-arrow" aria-hidden="true">→</span>' + end('pc-to', T('To'), 1) + '</div>' +
-      '<label class="field req">' + T('Amount') + '<input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
+      '<label class="field req">' + T('Amount') + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pc-amt" inputmode="decimal" autocomplete="off" placeholder="0.00"></span></label>' +
       '<label class="field req">' + T('Why is the cash moving?') + '<input id="pc-note" maxlength="300"></label>' +
       '<p class="pc-over" id="pc-over" hidden>' + T('This is over {amount}, so a second approver will be asked as well.', { amount: money(P.level(S.settings())) }) + '</p>' +
       '<p class="pc-err" id="pc-err" role="alert"></p></div>' +
@@ -832,8 +834,8 @@
       '<label class="field req">' + T('Name') + ' ' + H.tip(T('The name everyone sees for this wallet. Example: “Children’s Wallet” or “Youth Camp Float”.')) + '<input id="pt-name" maxlength="60" value="' + esc(t ? t.name : '') + '" placeholder="' + esc(T('The office wallet')) + '"></label>' +
       '<label class="field">' + T('Kept by') + ' ' + H.tip(T('Whether this wallet belongs to one person or is shared by several. “One person” needs exactly one person ticked below; it does not decide who approves spends – that is set in Petty cash settings → Keepers. Example: “One person” for a float only the church secretary holds, “Several people” for a tin two ministry leaders both use.')) + '<select id="pt-kind" data-plain><option value="shared"' + (kind === 'shared' ? ' selected' : '') + '>' + T('Several people (shared)') + '</option><option value="personal"' + (kind === 'personal' ? ' selected' : '') + '>' + T('One person (personal)') + '</option></select></label>' +
       '<fieldset class="field req pc-users"><legend>' + T('Who may spend from it?') + ' ' + H.tip(T('Tick each person allowed to record a spend from this wallet. Anyone not ticked cannot record spends from it, even if they can use the app. Example: tick two leaders for the children’s wallet and leave everyone else unticked.')) + '</legend><small>' + T('Tick only the people who may take cash from this wallet. Everyone else cannot record spends from it.') + '</small>' + peopleChecks('pt-user', users) + '</fieldset>' +
-      '<label class="field">' + T('The usual amount in the wallet') + ' ' + H.tip(T('How much cash should normally be in the wallet. The app uses it to show how much has been spent. Example: 1000 if the wallet is topped up to R1,000 each month.')) + '<input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></label>' +
-      '<label class="field">' + T('Say it is running low under') + ' ' + H.tip(T('When the balance falls below this amount, the Keeper and Administrators get a message to top it up. Example: 200 means they are told when R200 or less is left.')) + '<input id="pt-low" inputmode="decimal" value="' + (t && t.low ? esc(String(t.low / 100)) : '') + '" placeholder="0.00"></label>' +
+      '<label class="field">' + T('The usual amount in the wallet') + ' ' + H.tip(T('How much cash should normally be in the wallet. The app uses it to show how much has been spent. Example: 1000 if the wallet is topped up to R1,000 each month.')) + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pt-float" inputmode="decimal" value="' + (t && t.float ? esc(String(t.float / 100)) : '') + '" placeholder="0.00"></span></label>' +
+      '<label class="field">' + T('Say it is running low under') + ' ' + H.tip(T('When the balance falls below this amount, the Keeper and Administrators get a message to top it up. Example: 200 means they are told when R200 or less is left.')) + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="pt-low" inputmode="decimal" value="' + (t && t.low ? esc(String(t.low / 100)) : '') + '" placeholder="0.00"></span></label>' +
       '<div class="field"><span>' + T('Colour') + ' ' + H.tip(T('Only used to tell wallets apart on screen. Example: green for children’s money, red for the office.')) + '</span><div class="pc-cols" id="pt-cols" data-c="' + esc(col) + '">' + COLOURS.map(function (c) {
         return '<button type="button" class="pc-col' + (c === col ? ' on' : '') + '" style="--c:' + c + '" data-act="petty:colour" data-c="' + c + '" aria-label="' + esc(c) + '"></button>'; }).join('') + '</div></div>' +
       (t ? '<label class="pc-check"><input type="checkbox" id="pt-off"' + (t.active === false ? ' checked' : '') + '> ' + T('Not in use any more') + ' ' + H.tip(T('Hides the wallet from new spends but keeps its past records. Example: tick when the youth camp tin is closed. Nothing is deleted.')) + '</label>' : '') +
@@ -858,7 +860,7 @@
     var st = S.settings() || {}, ks = P.keepers(st);
     H.modal(H.dialogHead(T('Petty cash settings')) + '<div class="dlg-body pc-form">' + offlineNote() +
       '<fieldset class="field pc-users"><legend>' + T('Keepers') + '</legend><small>' + T('The Keeper checks the slips, tops the wallets up and pays people back.') + '</small>' + peopleChecks('ps-keeper', ks) + '</fieldset>' +
-      '<label class="field">' + T('A second approver is needed over') + '<input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
+      '<label class="field">' + T('A second approver is needed over') + '<span class="pc-money"><span aria-hidden="true">' + esc(sym()) + '</span><input id="ps-level" inputmode="decimal" value="' + esc(String(P.level(st) / 100)) + '"></span><small>' + T('Spends over this amount need an Administrator or a Council member as well.') + '</small></label>' +
       '<label class="pc-check"><input type="checkbox" id="ps-self"' + (st.pettySelfApprove === true ? ' checked' : '') + '> ' + T('People may approve their own spends') + '</label>' +
       '<small>' + T('Off: someone else always approves. On: a Keeper’s own spend up to the amount above can be approved by themselves. Over it, someone else always must.') + '</small>' +
       (allTins().length ? '<fieldset class="field pc-users"><legend>' + T('Own spends, wallet by wallet') + '</legend><small>' + T('A wallet can follow the setting above, or allow or not allow own approval for itself.') + '</small>' +

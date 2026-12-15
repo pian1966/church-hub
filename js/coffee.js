@@ -87,6 +87,11 @@ var Coffee = (function () {
   /** The money of a country ("ZA" → "ZAR"); US dollars for a country not in the list. */
   function currencyFor(countryCode) { return COUNTRY_CURRENCY[String(countryCode || '').toUpperCase()] || 'USD'; }
   function currency(code) { var c = CURRENCIES[code] ? code : 'USD'; return { code: c, sym: CURRENCIES[c][0], whole: !!CURRENCIES[c][1] }; }
+  /** Every currency Church & Trellis knows, A–Z by code: [{ code, sym, whole }]. For the currency a church confirms in Settings. */
+  function allCurrencies() { return Object.keys(CURRENCIES).sort().map(currency); }
+  /** The currency a church has confirmed in Settings (settings.currency), when it is one Church & Trellis knows;
+   *  otherwise null, so a screen falls back to whatever it showed before this was built – never a new guess, chosen silently. */
+  function confirmed(settings) { var code = settings && settings.currency; return code && CURRENCIES[code] ? code : null; }
   /** Money as people write it: R50, R1 250, ₹15, US$4.95, €3.50, ៛4 000. */
   function money(amount, code) {
     var c = currency(code), n = Math.round((+amount || 0) * 100) / 100;
@@ -345,7 +350,7 @@ var Coffee = (function () {
 
   return { AS_OF: AS_OF, PAY_URL: PAY_URL, YEAR_COFFEES: YEAR_COFFEES, KINDS: KINDS, EXAMPLES: EXAMPLES, COUNTRY_CURRENCY: COUNTRY_CURRENCY,
     TAKE_CARE: TAKE_CARE, POINT_MAX: POINT_MAX, POINTS: POINTS,
-    reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
+    reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, allCurrencies: allCurrencies, confirmed: confirmed, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
     takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing };
 })();
 if (typeof module !== 'undefined') module.exports = Coffee;

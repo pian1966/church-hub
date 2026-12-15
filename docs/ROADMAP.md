@@ -18,9 +18,9 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Set up the robot (docs/ELVANTO-ROBOT.md steps 1–5), switch over with step 6
 - ⬜ Re-publish the database rules (FIREBASE-SETUP step 7) after 0.69 – Archive security fixes (or let the "Publish database rules" workflow do it)
 - ⬜ Before releasing to other churches: translate the 21 extra languages in one go (`docs/RELEASE.md`; Home counts what is waiting)
-- ⬜ Re-publish the database rules after 0.155.2 (the Rector reads everyone's volunteering) – or let the "Publish database rules" workflow do it
-- ⬜ Decide what, if anything, should show the Rector the reminders log (`turnReminders`) and the month's SMS count (`smsUse`). Both were opened to the Rector in 0.155.2 because the church asked for everything a Roster coordinator sees, but no page in the app reads either from the database today (Settings → Reminders takes the SMS count from `robotStatus`), so the two rules grant a permission nothing uses – about 54 of the 188 compiled bytes. Either give them a screen, or take the two `|| rector()` back and win the bytes
-- ⬜ Volunteering translations: the isiZulu, isiXhosa and Sesotho lines added in 0.155.2 are AI drafts – a fluent speaker to read them (`docs/architecture/handover/departments-fluent-review.md` has the others)
+- ⬜ Re-publish the database rules after 0.156.2 (the Rector reads everyone's volunteering) – or let the "Publish database rules" workflow do it
+- ⬜ Decide what, if anything, should show the Rector the reminders log (`turnReminders`) and the month's SMS count (`smsUse`). Both were opened to the Rector in 0.156.2 because the church asked for everything a Roster coordinator sees, but no page in the app reads either from the database today (Settings → Reminders takes the SMS count from `robotStatus`), so the two rules grant a permission nothing uses – about 54 of the 188 compiled bytes. Either give them a screen, or take the two `|| rector()` back and win the bytes
+- ⬜ Volunteering translations: the isiZulu, isiXhosa and Sesotho lines added in 0.156.2 are AI drafts – a fluent speaker to read them (`docs/architecture/handover/departments-fluent-review.md` has the others)
 - ⬜ Fluent speakers check the isiZulu and isiXhosa (js/i18n/*.js – one line per text); then decide whether to translate staff screens too
 
 **Church to do – people and Leave**
@@ -114,6 +114,7 @@ Members see their own family (and give consent for their children), smart lists 
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
        `claude/rules-lab-setup-guide.md`).
+       Built (workflow `.github/workflows/rules-lab.yml`, pull request open for the Architect): waiting for the owner's `FIREBASE_LAB_KEY` secret and for "Rules lab" to be added to "Protect main"'s required checks; then re-run it on pull request 572.
     4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
        reminders by email (Opus; the Architect reads each).
     5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high).
@@ -123,10 +124,8 @@ Members see their own family (and give consent for their children), smart lists 
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
     with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
     each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
-  - ⬜ **The screens after "look before writing"** (Sonnet, medium; project document `claude/care-save-screens-sonnet-prompt.md`, after
-    0.154.5 is merged and read): a referral or paper-list row for someone whose care was closed opens Reopen their care; "already on the
-    care list" and "their care has just been closed by someone else" in words; a failed look-up says so. What the store now returns:
-    `docs/architecture/handover/care-save-screens-sonnet.md`.
+  - ⬜ **Paper list: someone reopened from its summary has no "Last visited" recorded** (0.156.1): a row refused because their care was closed is
+    reported, and reopening them afterwards does not record that row's paper visit. Small; the pastor can record the visit by hand.
   - ⬜ **The monthly return counts only the visits a visitor recorded themselves** (0.150.1, `Store.careMyCounts`): a visit someone else
     recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
     church makes by hand: look at it with the Architect if visitors often go in pairs.

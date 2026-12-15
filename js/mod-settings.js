@@ -211,14 +211,29 @@
       '<button class="btn" data-act="settings:resetemails">' + T('Reset to defaults') + '</button></div></div>';
   }
 
-  /** General: the church's name and country, as label-and-box rows. */
+  /** The currency a church has confirmed (Settings), or – until it confirms one – the suggestion for its country: { code, sym, confirmed }. */
+  function currencyRow(st) {
+    var confirmed = window.Coffee && Coffee.confirmed(st);
+    var suggested = window.Coffee ? Coffee.currency(Coffee.currencyFor(Countries.church(st).code)) : { code: 'ZAR', sym: 'R' };
+    return { code: confirmed || suggested.code, sym: (confirmed ? Coffee.currency(confirmed) : suggested).sym.trim(), confirmed: !!confirmed, suggested: suggested };
+  }
+  /** General: the church's name, country and currency, as label-and-box rows. */
   function renderGeneral(st) {
+    var cur = currencyRow(st);
     return '<section class="panel"><h2>' + T('Church') + '</h2><div class="set-rows">' +
       '<div class="set-row"><label class="set-l req" for="st-name"><b>' + T('Church name') + '</b></label><div class="set-c"><input id="st-name" value="' + esc(st.churchName) + '"></div></div>' +
       '<div class="set-row"><label class="set-l req" for="st-country"><b>' + T('Country') + '</b><small>' + T('Sets the usual country for addresses (with its provinces, states or counties) and which privacy law the Privacy pages follow.') + '</small></label>' +
         '<div class="set-c"><select id="st-country">' + Countries.grouped().map(function (g) {
           return '<optgroup label="' + esc(g.continent) + '">' + g.countries.map(function (x) { return '<option value="' + x.code + '"' + (x.code === Countries.church(st).code ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</optgroup>';
-        }).join('') + '</select></div></div></div>' +
+        }).join('') + '</select></div></div>' +
+      '<div class="set-row"><label class="set-l" for="st-currency"><b>' + T('Currency') + '</b><small>' + T('Shows before every amount in Church & Trellis – Petty cash, the Subscription page and reports.') + '</small></label>' +
+        '<div class="set-c"><select id="st-currency">' +
+        (cur.confirmed ? '' : '<option value="" selected disabled>' + esc(T('Choose a currency…')) + '</option>') +
+        (window.Coffee ? Coffee.allCurrencies() : [cur]).map(function (c) {
+          return '<option value="' + c.code + '"' + (c.code === cur.code && cur.confirmed ? ' selected' : '') + '>' + esc(c.code + ' (' + c.sym.trim() + ')') + '</option>';
+        }).join('') + '</select>' +
+        (cur.confirmed ? '' : '<p class="hint">' + T('We suggest {symbol} ({code}) for {country}, based on the country above. Choose it below to confirm, or pick a different one.', { symbol: cur.suggested.sym.trim(), code: cur.suggested.code, country: Countries.church(st).name }) + '</p>') +
+        '</div></div></div>' +
       '<button class="btn small" data-autosave data-act="settings:name">' + T('Save') + '</button></section>' + renderPlace(st);
   }
   var hiding = false;
@@ -934,10 +949,14 @@
       },
       name: function () {
         var st = S.settings(), n = document.getElementById('st-name').value.trim(), c = document.getElementById('st-country').value, say = [];
+        var curEl = document.getElementById('st-currency'), newCur = curEl ? curEl.value : '', patch = { churchName: n, country: c };
         if (!n) { H.toast(T('Give the church a name'), true); return; }
         if (n !== st.churchName) say.push('Renamed the church');
         if (c !== Countries.church(st).code) say.push('Country: ' + Countries.find(c).name);
-        if (say.length) S.setSettings({ churchName: n, country: c }, say.join('; '));
+        if (newCur && window.Coffee && newCur !== Coffee.confirmed(st)) {
+          patch.currency = newCur; say.push('Currency confirmed: ' + newCur + ' (' + Coffee.currency(newCur).sym.trim() + ')');
+        }
+        if (say.length) S.setSettings(patch, say.join('; '));
         H.render(); H.toast(T('Saved'));
       },
       saveplace: function () {

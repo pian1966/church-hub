@@ -18,8 +18,9 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.154';
+  var NEWS_FOR = '0.155';
   var NEWS = [
+    { date: '2026-12-15', who: ['admin'], app: 'settings', btn: ['Settings'], text: TX('Settings → General now has Currency: Church & Trellis suggests one from your country, you confirm it, and amounts on Petty cash, the Subscription page and reports show the right symbol.') },
     { date: '2026-12-15', who: ['everyone'], text: TX("Teams are now called Departments (Welcome, Music, Operational and the others), and a team leader is now a department leader.") },
     { date: '2026-12-15', who: ['oldapp'], btn: ['About', 'Me'], text: TX('The fingerprint and face lock now works in the Android app too. Install the newest app (About → Check for updates), then switch it on under Me → Keep it private on this phone.') },
     { date: '2026-12-15', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('New: lock Church & Trellis with your fingerprint or face on your phone. Switch it on under Me → Keep it private on this phone.') },

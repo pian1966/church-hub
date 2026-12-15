@@ -15,6 +15,12 @@ For: Administrators
 **Settings → Church**: church name and **Country** (sets provinces/states, postcodes, phone numbers and the privacy law).
 The church's colour and page pictures are under **Settings → Appearance** (**Save the church's colour**) – everyone sees them until they choose their own under **Me → Appearance**.
 
+## How does Church & Trellis know which currency symbol to show?
+For: Administrators
+Also asked: Wrong currency symbol. Change the Rand sign. Show dollars instead of Rand. Confirm currency.
+
+**Settings → General → Currency**: Church & Trellis suggests a currency from the church's country, shown next to **Country**. Choose it from the list to confirm it, or choose another – nothing changes until you choose one. Once confirmed, the symbol shows on every amount: Petty cash, the Subscription page and reports. Until you confirm one, nothing changes from what you see today.
+
 ## Why does Church & Trellis ask where our church is, and how do I give it?
 For: Administrators
 Also asked: Latitude and longitude of the church. Rural church with no address. GPS coordinates. OpenStreetMap. Church location.

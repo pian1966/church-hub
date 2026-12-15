@@ -111,6 +111,7 @@ Members see their own family (and give consent for their children), smart lists 
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        The rules lab exists: Firebase project `church-trellis-rules-lab`, empty and locked, no key yet (details in the project document
        `claude/rules-lab-setup-guide.md`).
+       Built (workflow `.github/workflows/rules-lab.yml`, pull request open for the Architect): waiting for the owner's `FIREBASE_LAB_KEY` secret and for "Rules lab" to be added to "Protect main"'s required checks; then re-run it on pull request 572.
     4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
        reminders by email (Opus; the Architect reads each).
     5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high).

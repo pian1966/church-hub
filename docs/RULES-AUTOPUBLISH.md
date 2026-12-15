@@ -62,5 +62,31 @@ It only reads, with a read-only permission, and changes nothing; if it can't rea
 | "This workflow does not exist" on GitHub | The workflow isn't in `main` yet – merge its pull request first. |
 | "Key creation is not allowed" in step 2 | An organisation policy blocks keys; publish by hand (FIREBASE-SETUP.md step 7) and ask Claude about "Workload Identity Federation" instead. |
 
+## The rules lab
+
+Firebase has limits that the test on GitHub's emulator cannot show – above all the **compiled size** (it refuses rules of 256,000 bytes or
+more) – and it can refuse a release for other reasons too. To find out *before* a change is merged, there is a second, separate Firebase
+project, **church-trellis-rules-lab**. It holds **no church information at all**, only whatever rules were last published to it, and it can
+be deleted at any time (a new one can be made later; nothing else depends on it).
+
+- **What happens.** When a pull request changes `firestore.rules` (or `firebase.json`), GitHub tests the rules on the emulator and then
+  publishes them to the lab, for real, as the check called **Rules lab** (Actions → Rules lab). Pull requests that change nothing about the
+  rules skip it, and GitHub shows that as passed. The lab is never used for a merge to `main`: that is the church's own publish, above.
+- **When it works** the run's summary page shows the **true compiled size** of the rules now live in the lab, beside the test's 250,000
+  guard and Firebase's 256,000.
+- **When Firebase refuses** the check fails (red) and shows Firebase's own status and message under **Firebase refused the rules**. That is
+  the lab doing its job: the same rules would be refused in the church's project, so the pull request is not merged until it is fixed.
+- **No key yet** (or a pull request from a fork, where GitHub gives no secrets): the check says "Rules lab not used" and passes. The rules
+  were tested on the emulator but Firebase's own limits were not checked.
+- **One at a time.** Publishes to the lab queue behind each other. If three arrive together, GitHub drops the middle one: open its **Checks**
+  tab and **Re-run**.
+- **The key** is the secret `FIREBASE_LAB_KEY`, made exactly as steps 1–3 above but in the **lab** project (the Google Cloud project at the
+  top must read *church-trellis-rules-lab*; service account `rules-lab-publisher`, the same three roles, nothing more). It must never be the
+  church's key, and the workflow names the lab project in its own text: it cannot reach the church's project (`tests/rules-true-size.test.js`
+  checks that).
+- **To make it block a merge**, the owner adds **Rules lab** to the required checks of the **Protect main** ruleset (GitHub → Settings →
+  Rules → Rulesets → Protect main → *Require status checks to pass* → **Add checks** → type *Rules lab*). Until then it only warns.
+- **By hand:** Actions → Rules lab → Run workflow, choosing a branch, publishes that branch's rules to the lab.
+
 ## Taking it away
 Delete the secret on GitHub, and delete the service account (or just its key) in Google Cloud. Nothing else changes.

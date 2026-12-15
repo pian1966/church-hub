@@ -45,6 +45,19 @@ function ok(c, what) { if (!c) { fails++; console.log('  ✗ ' + what); } else c
   ok(odd.ok && /ruleset \?, released \?/.test(odd.line) && !/@|script|yesterday/.test(odd.line), 'a ruleset id or time that does not look like one is shown as ?');
   ok(S.summarise({ V1: good(10), V2: good(10) }, '').line.includes('0 tokens') , 'with no rules file, the sizes are still printed');
 
+  // The rules lab workflow can only ever touch the lab: it must not read the church's settings or key, nor name any other project
+  // (the emulator's made-up "demo-" projects are fine: they never leave the runner). Reads the file as it is; nothing is run.
+  const lab = require('fs').readFileSync(require('path').join(__dirname, '..', '.github', 'workflows', 'rules-lab.yml'), 'utf8');
+  const LAB = 'church-trellis-rules-lab', code = lab.split('\n').filter(l => !/^\s*#/.test(l)).join('\n');
+  ok(!/firebase-config|CHURCH_HUB_FIREBASE|FIREBASE_RULES_KEY/.test(lab), 'rules-lab.yml never mentions the church\'s settings file or key');
+  const ids = [];
+  code.replace(/--project[= ]+["']?([\w-]+)/g, (m, id) => ids.push(id));
+  code.replace(/rules-true-size\.mjs\s+["']?([\w-]+)/g, (m, id) => ids.push(id));
+  code.replace(/projects\/([\w-]+)/g, (m, id) => ids.push(id));
+  code.replace(/projectId["']?\s*[:=]\s*["']?([\w-]+)/g, (m, id) => ids.push(id));
+  ok(ids.includes(LAB) && ids.every(id => id === LAB || /^demo-/.test(id)), 'rules-lab.yml names no project but ' + LAB + ' (or a demo- one): ' + ids.join(', '));
+  ok(code.split('\n').filter(l => /firebase deploy/.test(l)).every(l => l.includes('--project ' + LAB)) && /firebase deploy/.test(code), 'every deploy in rules-lab.yml is to ' + LAB);
+
   console.log(fails ? fails + ' failed' : 'All rules true size tests passed');
   process.exit(fails ? 1 : 0);
 })();

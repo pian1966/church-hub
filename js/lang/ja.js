@@ -257,7 +257,7 @@ I18n.add('ja', {
     "Rename {name}": "{name} の名前を変更",
     "Rename": "名前を変更",
     "No one yet.": "まだ誰もいません。",
-    "Teams": "チーム",
+    "Departments": "部門",  // needs a fluent speaker
     "Serves together with {names}.": "{names} と一緒に奉仕します。",
     "Kept apart from {names}.": "{names} とは別の日にします。",
     "Status": "状況",
@@ -267,8 +267,8 @@ I18n.add('ja', {
     "Someone": "誰か",
     "Click again to remove": "もう一度クリックして外す",
     "Person": "人",
-    "{name} is off that team now": "{name} はそのチームから外れました",
-    "{name} is on the team – they can now be rostered": "{name} がチームに入りました – 当番に入れられます",
+    "{name} is off that position now": "{name} はこの役割から外れました",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} が参加しました。これで当番に入れられます",  // needs a fluent speaker
     "Bring people across from Elvanto, and leave from Leave Manager": "Elvanto から人を、Leave Manager から休暇を取り込む",
     "Consent, requests and safeguards": "同意、請求、保護措置",
     "Church details, apps and access": "教会の情報、アプリ、アクセス",
@@ -288,7 +288,7 @@ I18n.add('ja', {
     "Probably partners": "おそらくパートナー",
     "From Elvanto": "Elvanto から",
     "Export their data": "データを書き出す",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "当番表やチーム、名簿から外れ、サインインもできず、メッセージも届きません。",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "当番表や部門に入っておらず、名簿にも載らず、ログインもできず、メッセージも届きません。",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "名簿から外れ、メッセージも届きません。",
     "Church Partner": "教会パートナー",
     "Notes": "メモ",
@@ -341,7 +341,7 @@ I18n.add('ja', {
     "Back to Administrator": "管理者に戻る",
     "Set up Church & Trellis": "Church & Trellis を設定する",
     "Welcome": "ようこそ",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "あなたが最初の管理者です。教会の設定、休暇のルール、いくつかの奉仕チームの初期設定を作成します（あとですべて変更できます）。",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "あなたは最初の管理者です。教会の設定、休暇ルール、いくつかの奉仕部門の初期設定が作られます（後からすべて変更できます）。",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "アクセスの設定を完了するため、お名前を追加してください。",
     "Church name": "教会名",
     "Your first name": "あなたの名",
@@ -496,11 +496,11 @@ I18n.add('ja', {
     "Coming up": "今後の予定",
     "Where I serve": "奉仕している場所",
     "Withdraw": "取り下げる",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "まだ奉仕チームに入っていません。下で手伝いたい場所を選んでください。",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "まだどの奉仕部門でも奉仕していません。下から手伝いたい場所を選んでください。",  // needs a fluent speaker
     "Where would you like to help?": "どこで手伝いたいですか？",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "奉仕する場所を選んでください。当番に入る前に当番表担当から連絡があります。",
     "I’d like to help": "手伝いたいです",
-    "You’re already on every team. Thank you!": "すでにすべてのチームに入っています。ありがとうございます！",
+    "You’re already serving in every department. Thank you!": "すでにすべての部門で奉仕しています。ありがとうございます！",  // needs a fluent speaker
     "A position that has been removed": "削除された役割",
     "You asked to stop serving here.": "ここでの奉仕をやめたいと依頼しました。",
     "You asked to serve: {how}.": "奉仕を依頼しました：{how}。",
@@ -545,7 +545,7 @@ I18n.add('ja', {
     "Your Me page has your own details, and you can update your contact details there yourself.": "「自分」ページにはあなたの情報があり、連絡先は自分で更新できます。",
     "Going away? Add your days away on your Me page, so nobody puts you on a roster while you’re gone.": "出かけますか？「自分」ページで不在日を追加すれば、留守中に当番に入れられることはありません。",
     "When you’re put on a roster, you can accept or decline the request under Me → Serving.": "当番に入ったら、自分 → 奉仕 で引き受けるか断るかを選べます。",
-    "Would you like to help? Under Me → Serving you can offer to serve in a team.": "手伝ってみませんか？自分 → 奉仕 からチームでの奉仕を申し出られます。",
+    "Would you like to help? Under Me → Serving you can offer to serve in a department.": "お手伝いいただけますか？「私 → 奉仕」で、部門での奉仕を申し出られます。",  // needs a fluent speaker
     "Church & Trellis speaks your language. Choose English, Afrikaans, isiZulu, isiXhosa, Sesotho or another language on your Me page.": "Church & Trellis はあなたの言語で使えます。「自分」ページで英語、アフリカーンス語、ズールー語、コサ語、ソト語、またはほかの言語を選んでください。",
     "The church has a library. Open Library to see what is there – what you have borrowed shows on your Me page.": "教会には図書室があります。「図書室」を開くと所蔵が見られ、借りているものは「自分」ページに表示されます。",
     "Seen a book you’d like to read? Tap Request to borrow in the Library, and a librarian will get it ready for you.": "読みたい本がありますか？図書室で「借りたい」をタップすると、図書係が用意してくれます。",
@@ -560,7 +560,7 @@ I18n.add('ja', {
     "Library → More → Reports shows what was lent, returned, lost and added in any period.": "図書室 → その他 → レポート で、期間ごとの貸出、返却、紛失、追加が見られます。",
     "As a carer, you can send a message to everyone in your Care Group from Messages.": "ケアリーダーは「メッセージ」からケアグループ全員にメッセージを送れます。",
     "Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.": "当番表の「空きを埋める」は、全員の不在日と休暇を考慮して公平な当番を提案します。",
-    "Offers to serve from members wait for you at the top of Rosters → Teams.": "メンバーからの奉仕の申し出は、当番表 → チーム の一番上であなたを待っています。",
+    "Offers to serve from members wait for you at the top of Rosters → Departments.": "メンバーからの奉仕の申し出は、当番表 → 部門の一番上でお待ちしています。",  // needs a fluent speaker
     "Children’s medical notes are seen only by Children’s ministry – not even Administrators see them.": "子どもの医療メモを見られるのは子ども奉仕だけです。管理者も見られません。",
     "Pastoral notes on a person’s page are seen only by Pastors.": "人物ページの牧会メモを見られるのは牧師だけです。",
     "As Senior Pastor you can use View as… to see Church & Trellis the way another role sees it.": "主任牧師は「表示する役割…」で、ほかの役割から見た Church & Trellis を確認できます。",

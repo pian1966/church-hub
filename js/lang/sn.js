@@ -440,8 +440,8 @@ I18n.add('sn', {
     "Accepted": "Zvabvumwa",
     "Said no": "Akati kwete",
     "You’re not on the roster in the coming weeks.": "Hauna pachirongwa mumavhiki ari kuuya.",
-    "My teams": "Zvikwata zvangu",
-    "Not on a team yet – speak to the roster coordinator.": "Hausati uri muchikwata – taura nemurongi wezvirongwa.",
+    "My departments": "Madhipatimendi angu",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Haasi mudhipatimendi panguva ino – taura nomurongi wemarota.",  // needs a fluent speaker
     "Serve with family or friends": "Shanda nemhuri kana shamwari",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Tiudze kuti unoda kushanda naani, uye chirongwa chichakuchengetai pamwe.",
     "My away dates": "Mazuva angu ekusavapo",
@@ -615,7 +615,7 @@ I18n.add('sn', {
     "Shares contact details": "Anogovera mashoko ekukurukurirana",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Zita rangu, foni, email nekero yekumba zvinogona kuonekwa nevashandi nevatungamiri vechechi, uye nenhengo sezvinobvumidzwa nechechi.",
     "Music in services is called": "Mimhanzi mumasevhisi inonzi",
-    "Music in services (also teams and positions named after it)": "Mimhanzi mumasevhisi (pamwe nemapoka nezvinzvimbo zvakatumidzwa nayo)",
+    "Music in services (also departments and positions named after it)": "Mimhanzi mumashumiro (uyewo madhipatimendi nenzvimbo dzakatumidzwa zita iroro)",  // needs a fluent speaker
     "The team that leads music in services": "Boka rinotungamira mimhanzi mumasevhisi",
     "Who leads the music in a service": "Anotungamira mimhanzi musevhisi",
     "Kept by the church office": "Zvinochengetwa nehofisi yechechi",
@@ -636,7 +636,7 @@ I18n.add('sn', {
     "Withdraw": "Dzosa",
     "OK": "Zvakanaka",
     "Change": "Chinja",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "Hausati uri muchikwata chebasa. Sarudza pazasi kwaungade kubatsira.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "Hauna kushanda mudhipatimendi. Sarudza pasi pazvinonzi unoda kubatsira.",  // needs a fluent speaker
     "Where would you like to help?": "Ungade kubatsira kupi?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Tanga wasarudza kuti unouya kusevhisi ipi yeSvondo (kana sevhisi yakakosha), wobva wabata basa raungade kubatsira paro. Murongi werondedzero achataura newe usati waiswa parondedzero.",
     "Which Sunday service?": "Sevhisi ipi yeSvondo?",
@@ -673,10 +673,10 @@ I18n.add('sn', {
     "e.g. Bilingual": "semuenzaniso Mitauro miviri",
     "Add your own": "Wedzera zvako",
     "Only Administrators can change the look and mood.": "Vatungamiri vehurongwa chete ndivo vanogona kuchinja chitarisiko nemweya.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Bata basa kuti uribatidze kana kuridzima pasevhisi iyi. Vazvipiri varo vanoramba vari muchikwata.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Tinhira nzvimbo kuti uidzime kana uiise pamashumiro aya. Vadzidzi varo vanogara sezvavakaita.",  // needs a fluent speaker
     "Switch all on": "Batidza ese",
     "Switch all off": "Dzima ese",
-    "No departments yet. Add them under Teams.": "Hapana mapazi parizvino. Awedzere pasi pe Zvikwata.",
+    "No departments yet. Add them under Departments.": "Hapana madhipatimendi panguva ino. Wedzera pasi peMadhipatimendi.",  // needs a fluent speaker
     "Remove this service": "Bvisa sevhisi iyi",
     "Type a word first": "Nyora shoko kutanga",
     "That one is already there": "Iro ratovepo",
@@ -705,7 +705,7 @@ I18n.add('sn', {
     "Reflective": "Zvekufungisisa",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Sarudza nzvimbo yekushanda. Murongi wezvirongwa achataura newe usati waiswa pachirongwa.",
     "I’d like to help": "Ndingade kubatsira",
-    "You’re already on every team. Thank you!": "Watova muchikwata chega chega. Ndatenda!",
+    "You’re already serving in every department. Thank you!": "Wava kushanda mumadhipatimendi ese. Tinokutendai!",  // needs a fluent speaker
     "A position that has been removed": "Basa rakabviswa",
     "Every week": "Vhiki nevhiki",
     "Every 2 weeks": "Mavhiki maviri ega ega",
@@ -1100,7 +1100,7 @@ I18n.add('sn', {
     "Updating cards…": "Kugadziridza makadhi…",
     "Cards updated": "Makadhi agadziridzwa",
     "Roster": "Purogiramu",
-    "Teams": "Zvikwata",
+    "Departments": "Madhipatimendi",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Ndiani anoshanda pamusangano wega wega. Mhuri neshamwari dzakakumbira kushanda pamwe dzinochengetwa pamwe.",
     "Earlier services": "Misangano yapfuura",
     "Earlier": "Kare",
@@ -1125,7 +1125,7 @@ I18n.add('sn', {
     "Add someone": "Wedzera munhu",
     "Why some slots are still empty": "Sei dzimwe nzvimbo dzichiri dzisina chinhu",
     "{n} more needed": "Vachiri kudiwa {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Wedzera vanhu vakawanda muchikwata, kana bvunza munhu zvakananga ne“+ Wedzera munhu”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Wedzera vamwe vanhu panzvimbo ino, kana kubvunza munhu zvakananga ne “+ Wedzera munhu”.",  // needs a fluent speaker
     "Serves together with {names}.": "Anoshanda pamwe na{names}.",
     "Kept apart from {names}.": "Akaparadzaniswa na{names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Iri izano. Chengeta mazano kuti uvabvunze.",
@@ -1142,10 +1142,10 @@ I18n.add('sn', {
     "Serves together with {names} (when possible)": "Anoshanda pamwe na{names} (kana zvichikwanisika)",
     "Available": "Aripo",
     "Not available": "Haapo",
-    "No one is on this team yet. Add people under Teams.": "Hapana munhu muchikwata ichi parizvino. Wedzera vanhu pasi pe Zvikwata.",
-    "Manage teams": "Tonga zvikwata",
+    "No one is in this department yet. Add people under Departments.": "Hapana munhu mudhipatimendi iri panguva ino. Wedzera vanhu pasi peMadhipatimendi.",  // needs a fluent speaker
+    "Manage departments": "Tungamirira madhipatimendi",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Ndiani anogona kushanda pabasa rimwe nerimwe, uye kangani vanoda.",
-    "New team": "Chikwata chitsva",
+    "New department": "Dhipatimendi idzva",  // needs a fluent speaker
     "Set up the church’s departments.": "Misa mapazi echechi.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Inowedzera {d} ne{p} sezviri muElvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), rimwe nerimwe rakamakwa nemisangano yarinoshanda.",
     "{n} department": "Bazi {n}",
@@ -1191,18 +1191,18 @@ I18n.add('sn', {
     "Click again to remove": "Dzvanya zvakare kuti ubvise",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Awedzerwa. {name} anogara achishanda na{names} – shandisa “Zadza mikaha” kuti uvaisewo.",
     "Added – waiting for their reply": "Awedzerwa – kumirira mhinduro yake",
-    "Name of the new team (e.g. Prayer)": "Zita rechikwata chitsva (semuenzaniso Munamato)",
+    "Name of the new department (e.g. Music)": "Zita redhipatimendi idzva (semuenzaniso Mimhanzi)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Zita rebasa (semuenzaniso Kamera)",
     "How many people are needed per service?": "Vanhu vangani vanodiwa pamusangano wega wega?",
     "Add to {position}": "Wedzera ku{position}",
     "Person": "Munhu",
     "(child/teen)": "(mwana/wechidiki)",
     "How often would they like to serve?": "Vanoda kushanda kangani?",
-    "Add team member": "Wedzera nhengo yechikwata",
-    "{name} is off that team now": "{name} haachisi muchikwata ichocho",
-    "{name} is on the team – they can now be rostered": "{name} ari muchikwata – zvino anogona kuiswa papurogiramu",
+    "Add someone to this position": "Wedzera munhu panzvimbo ino",  // needs a fluent speaker
+    "{name} is off that position now": "{name} haasisi panzvimbo iyi",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} avo kubatana – ikozvino anogona kuronzwa mumarota",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Mhinduro pfupi kwavari (vachaiona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "semuenzaniso Chikwata chazara parizvino – tichakubvunza mugore idzva",
+    "e.g. This position is full for now – we’ll ask you in the new year": "semuenzaniso Nzvimbo iyi yazara panguva ino – tichakubvunza gore idzva",  // needs a fluent speaker
     "Send": "Tumira",
     "Reply sent": "Mhinduro yatumirwa",
     "Small groups that care for one another": "Mapoka madiki anochengetana",
@@ -1259,9 +1259,9 @@ I18n.add('sn', {
     "Record a death": "Nyora rufu",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Iri raive rekodhi rakanyorwa kaviri. Rakabatanidzwa na{link} uye rinochengetwa chete kumarekodhi echechi.",
     "{name} died on {date}.": "{name} akafa musi wa{date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Havachisiri pazvirongwa kana pazvikwata, mudhairekitori kana kukwanisa kupinda, uye havazowani mameseji.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Havachachipo mumarota kana mumadhipatimendi, mudhairekitori, havachakwanisi kupinda uye havangagamuchiri mameseji.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Vabviswa mudhairekitori uye havazowani mameseji.",
-    "Finish: take off rosters, teams, leave and sign-in": "Pedza: bvisa pazvirongwa, zvikwata, zororo nekupinda",
+    "Finish: take off rosters, departments, leave and sign-in": "Pedzisa: bvisa mumarota, mumadhipatimendi, mukuregerwa uye mukupinda",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Hofisi yechechi ichapedza kuvabvisa pazvirongwa nekupinda.",
     "Recorded by mistake?": "Zvakanyorwa nekukanganisa?",
     "Church Partner": "Mubatsiri weChechi",
@@ -1296,7 +1296,7 @@ I18n.add('sn', {
     "Only pastors can see this": "Vafundisi chete ndivo vanogona kuona izvi",
     "Edit volunteering": "Gadzirisa basa rekuzvipira",
     "There are no departments yet. Set them up under {link} first.": "Hapasati pane mapazi. Tanga uagadzire pasi pe{link}.",
-    "Rosters → Teams": "Zvirongwa → Zvikwata",
+    "Rosters → Departments": "Rota → Madhipatimendi",  // needs a fluent speaker
     "Departments and positions": "Mapazi nemabasa",
     "How often (for new positions)": "Kangani (pamabasa matsva)",
     "Volunteering: {name}": "Kuzvipira: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('sn', {
     "Children must be in a household, so the church knows who they live with.": "Vana vanofanira kuva mumhuri, kuti chechi izive kuti vanogara naani.",
     "Added – now record their consent": "Awedzerwa – zvino nyora mvumo yavo",
     "Record the death of {name}": "Nyora rufu rwa{name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Vanosara pamarekodhi echechi, asi vanobviswa pazvirongwa, zvikwata, dhairekitori nemameseji, uye havachakwanisi kupinda.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Vanoramba mumarekodhi echechi, asi vanobviswa mumarota, mumadhipatimendi, mudhairekitori nemamesiji, uye havachakwanisi kupinda.",  // needs a fluent speaker
     "Pastoral note": "Chinyorwa chehufundisi",
     "e.g. Family would like a visit next week": "semuenzaniso Mhuri inoda kushanyirwa vhiki rinouya",
     "Only pastors see it.": "Vafundisi chete ndivo vanochiona.",
     "Record": "Nyora",
     "Recorded.": "Zvanyorwa.",
     "Taken off rosters and sign-in.": "Vabviswa pazvirongwa nekupinda.",
-    "Taken off rosters, teams, leave and sign-in": "Vabviswa pazvirongwa, zvikwata, zororo nekupinda",
+    "Taken off rosters, departments, leave and sign-in": "Zvabviswa mumarota, mumadhipatimendi, mukuregerwa nomukupinda",  // needs a fluent speaker
     "Click again: undo the death record": "Dzvanya zvakare: dzosa rekodhi rerufu",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Zvadzoswa. Vapei zvakare mukana weapp, zvikwata nenzvimbo yavo pachirongwa kana zvichidikanwa.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Zvadzoserwa. Vapei mukwanisa kwe-app, madhipatimendi nenzvimbo yavo mumarota kana zvichida.",  // needs a fluent speaker
     "Added": "Zvawedzerwa",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Sarudza munhu, kana nyora zita remunhu asiri muChurch & Trellis.",
     "That person is already listed for this child.": "Munhu iyeye atova pazita remwana uyu.",
@@ -1533,7 +1533,7 @@ I18n.add('sn', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} amakwa seabva. Vadzime gare gare pasi pe Kuvanzika → Kuchengeta.",
     "{n} needed": "{n} vanodiwa",
     "not active": "haasi kushanda",
-    "not on this team": "haasi muchikwata ichi",
+    "not in this position": "haisi munzvimbo iyi",  // needs a fluent speaker
     "serves at other services": "anoshanda pane mimwe misangano",
     "already serving at this service": "atoshanda pamusangano uyu",
     "said no to this service": "akati kwete kumusangano uyu",
@@ -1558,9 +1558,9 @@ I18n.add('sn', {
     "Visiting Minister": "Mushumiri mushanyi",
     "1 person": "Munhu 1",
     "5 or more": "5 kana kupfuura",
-    "On a serving team": "Ari muchikwata chebasa",
+    "In a serving department": "Mudhipatimendi rekushanda",  // needs a fluent speaker
     "Served in the last 8 weeks": "Akashanda mumavhiki 8 apfuura",
-    "Not on a team": "Haasi muchikwata",
+    "Not in a department": "Haasi mudhipatimendi",  // needs a fluent speaker
     "Everyone": "Munhu wese",
     "Church Partners": "Vabatsiri veChechi",
     "Attenders": "Vanopinda",
@@ -1601,7 +1601,7 @@ I18n.add('sn', {
     "Back online – you can make changes again.": "Madzokera painternet – munogona kuchinja zvinhu zvakare.",
     "Set up Church & Trellis": "Gadzira Church & Trellis",
     "Welcome": "Mauya",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Ndimi Mutungamiri wekutanga. Izvi zvinogadzira marongero echechi, mitemo yezororo nezvimwe zvikwata zvekutanga zvebasa (munogona kuzvichinja zvese gare gare).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Ndiwe mutungamiriri wekutanga. Izvi zvinogadzira zvirongwa zvechechi, mitemo yekuregerwa nemadhipatimendi ekutanga ekushanda (unogona kuchinja zvese gare gare).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Ndapota wedzerai zita renyu kuti mupedze kugadzira mukana wenyu.",
     "Church name": "Zita rechechi",
     "Your first name": "Zita renyu rekutanga",
@@ -1972,7 +1972,7 @@ I18n.add('sn', {
     "A special service": "Musangano wakakosha",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Semuenzaniso China Chitsvene, Chishanu Chakanaka kana Zuva reKisimusi. Sarudzai rimwe rezano (zuva rinozadzwa) kana nyorai renyu.",
     "e.g. Good Friday": "semuenzaniso Chishanu Chakanaka",
-    "Teams like": "Zvikwata sa",
+    "Departments like": "Madhipatimendi akaita sa",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Mabasa anoshanda pamimwe misangano chete anotevera uyu.",
     "Add special service": "Wedzera musangano wakakosha",
     "Ideas by kind of church": "Pfungwa zvichienderana nemhando yechechi",
@@ -2299,7 +2299,7 @@ I18n.add('sn', {
     "Date of birth": "Zuva rekuzvarwa",
     "Age": "Zera",
     "Serving position": "Chigaro chebasa",
-    "Serving team": "Chikwata chebasa",
+    "Serving department": "Dhipatimendi rekushanda",  // needs a fluent speaker
     "Last served": "Kushanda kwekupedzisira",
     "Next serving": "Basa rinotevera",
     "Parents and guardians": "Vabereki nevachengeti",

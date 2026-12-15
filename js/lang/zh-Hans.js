@@ -257,7 +257,7 @@ I18n.add('zh-Hans', {
     "Rename {name}": "重命名 {name}",
     "Rename": "重命名",
     "No one yet.": "还没有人。",
-    "Teams": "团队",
+    "Departments": "部门",  // needs a fluent speaker
     "Serves together with {names}.": "与 {names} 一起服事。",
     "Kept apart from {names}.": "与 {names} 分开安排。",
     "Status": "状态",
@@ -267,8 +267,8 @@ I18n.add('zh-Hans', {
     "Someone": "某人",
     "Click again to remove": "再点击一次以移除",
     "Person": "人员",
-    "{name} is off that team now": "{name} 已离开该团队",
-    "{name} is on the team – they can now be rostered": "{name} 已加入团队——现在可以安排服事",
+    "{name} is off that position now": "{name} 已不在该岗位上",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} 已加入，现在可以排班了",  // needs a fluent speaker
     "Bring people across from Elvanto, and leave from Leave Manager": "从 Elvanto 导入人员，从 Leave Manager 导入休假",
     "Consent, requests and safeguards": "同意、请求与保障措施",
     "Church details, apps and access": "教会资料、应用和权限",
@@ -288,7 +288,7 @@ I18n.add('zh-Hans', {
     "Probably partners": "可能是伴侣",
     "From Elvanto": "来自 Elvanto",
     "Export their data": "导出其数据",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "他们已不在服事表或团队中，不在通讯录里，无法登录，也不会收到消息。",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "他们不再在排班表或部门中、不在通讯录中，也无法登录，并且不会再收到消息。",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "他们已不在通讯录里，也不会收到消息。",
     "Church Partner": "教会伙伴",
     "Notes": "备注",
@@ -341,7 +341,7 @@ I18n.add('zh-Hans', {
     "Back to Administrator": "返回管理员",
     "Set up Church & Trellis": "设置 Church & Trellis",
     "Welcome": "欢迎",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "你是第一位管理员。这会创建教会的设置、休假规则和一些初始服事团队（以后都可以更改）。",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "您是第一位管理员。这将创建教会设置、休假规则以及一些初始服务部门（之后都可以更改）。",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "请添加你的名字以完成你的权限设置。",
     "Church name": "教会名称",
     "Your first name": "你的名字",
@@ -496,11 +496,11 @@ I18n.add('zh-Hans', {
     "Coming up": "即将到来",
     "Where I serve": "我服事的地方",
     "Withdraw": "撤回",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "你还没有加入服事团队。请在下面选择你想帮忙的地方。",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "您还未在任何服务部门服务。请在下方选择您想参与的地方。",  // needs a fluent speaker
     "Where would you like to help?": "你想在哪里帮忙？",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "选择一个服事的地方。在把你排进服事表之前，服事表协调员会联系你。",
     "I’d like to help": "我想帮忙",
-    "You’re already on every team. Thank you!": "你已经加入了所有团队。谢谢你！",
+    "You’re already serving in every department. Thank you!": "您已在所有服务部门服务，感谢您！",  // needs a fluent speaker
     "A position that has been removed": "已被移除的岗位",
     "You asked to stop serving here.": "你已申请停止在这里服事。",
     "You asked to serve: {how}.": "你申请服事：{how}。",
@@ -545,7 +545,7 @@ I18n.add('zh-Hans', {
     "Your Me page has your own details, and you can update your contact details there yourself.": "你的“我”页面有你自己的资料，你可以在那里自己更新联系方式。",
     "Going away? Add your days away on your Me page, so nobody puts you on a roster while you’re gone.": "要外出吗？在你的“我”页面添加外出日期，就不会有人在你离开期间把你排进服事表。",
     "When you’re put on a roster, you can accept or decline the request under Me → Serving.": "被排进服事表时，你可以在 我 → 服事 中接受或拒绝。",
-    "Would you like to help? Under Me → Serving you can offer to serve in a team.": "想帮忙吗？在 我 → 服事 中可以申请加入团队服事。",
+    "Would you like to help? Under Me → Serving you can offer to serve in a department.": "愿意帮忙吗？在“我的 → 服务”下，您可以申请在某个部门服务。",  // needs a fluent speaker
     "Church & Trellis speaks your language. Choose English, Afrikaans, isiZulu, isiXhosa, Sesotho or another language on your Me page.": "Church & Trellis 说你的语言。在你的“我”页面选择英语、南非荷兰语、祖鲁语、科萨语、塞索托语或其他语言。",
     "The church has a library. Open Library to see what is there – what you have borrowed shows on your Me page.": "教会有图书室。打开“图书室”看看有什么——你借的东西会显示在你的“我”页面。",
     "Seen a book you’d like to read? Tap Request to borrow in the Library, and a librarian will get it ready for you.": "看到想读的书吗？在图书室轻点“申请借阅”，图书管理员会为你准备好。",
@@ -560,7 +560,7 @@ I18n.add('zh-Hans', {
     "Library → More → Reports shows what was lent, returned, lost and added in any period.": "图书室 → 更多 → 报告 显示任意期间内借出、归还、丢失和新增的情况。",
     "As a carer, you can send a message to everyone in your Care Group from Messages.": "作为关怀组长，你可以在“消息”中给关怀小组所有人发消息。",
     "Fill the gaps for me (on Rosters) suggests fair scheduling, keeping everyone’s days away and leave in mind.": "服事表上的“帮我填空”会顾及每个人的外出日期和休假，建议公平的服事安排。",
-    "Offers to serve from members wait for you at the top of Rosters → Teams.": "会友的服事申请会在 服事表 → 团队 顶部等你处理。",
+    "Offers to serve from members wait for you at the top of Rosters → Departments.": "来自会众的服务申请会在“排班 → 部门”页面顶部等待您处理。",  // needs a fluent speaker
     "Children’s medical notes are seen only by Children’s ministry – not even Administrators see them.": "儿童的医疗记录只有儿童事工能看到——连管理员也看不到。",
     "Pastoral notes on a person’s page are seen only by Pastors.": "个人页面上的牧养记录只有牧师能看到。",
     "As Senior Pastor you can use View as… to see Church & Trellis the way another role sees it.": "作为主任牧师，你可以用“以…身份查看”来查看其他角色看到的 Church & Trellis。",

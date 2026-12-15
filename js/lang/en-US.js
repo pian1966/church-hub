@@ -728,7 +728,7 @@ I18n.add('en-US', {
     "Rename {name}": "Rename {name}",
     "Rename": "Rename",
     "No one yet.": "No one yet.",
-    "Teams": "Teams",
+    "Departments": "Departments",  // needs a fluent speaker
     "Serves together with {names}.": "Serves together with {names}.",
     "Kept apart from {names}.": "Kept apart from {names}.",
     "Status": "Status",
@@ -738,8 +738,8 @@ I18n.add('en-US', {
     "Someone": "Someone",
     "Click again to remove": "Click again to remove",
     "Person": "Person",
-    "{name} is off that team now": "{name} is off that team now",
-    "{name} is on the team – they can now be rostered": "{name} is on the team – they can now be rostered",
+    "{name} is off that position now": "{name} is off that position now",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} has joined – they can now be rostered",  // needs a fluent speaker
     "Bring people across from Elvanto, and leave from Leave Manager": "Bring people across from Elvanto, and leave from Leave Manager",
     "Consent, requests and safeguards": "Consent, requests and safeguards",
     "Church details, apps and access": "Church details, apps and access",
@@ -759,7 +759,7 @@ I18n.add('en-US', {
     "Probably partners": "Probably partners",
     "From Elvanto": "From Elvanto",
     "Export their data": "Export their data",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "They are out of the directory and won’t receive messages.",
     "Church Partner": "Church Partner",
     "Notes": "Notes",
@@ -814,7 +814,7 @@ I18n.add('en-US', {
     "Back online – you can make changes again.": "Back online – you can make changes again.",
     "Set up Church & Trellis": "Set up Church & Trellis",
     "Welcome": "Welcome",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Please add your name to finish setting up your access.",
     "Church name": "Church name",
     "Your first name": "Your first name",
@@ -1011,9 +1011,9 @@ I18n.add('en-US', {
     "Serving (adults)": "Serving (adults)",
     "1 person": "1 person",
     "5 or more": "5 or more",
-    "On a serving team": "On a serving team",
+    "In a serving department": "In a serving department",  // needs a fluent speaker
     "Served in the last 8 weeks": "Served in the last 8 weeks",
-    "Not on a team": "Not on a team",
+    "Not in a department": "Not in a department",  // needs a fluent speaker
     "Died": "Died",
     "Funeral": "Funeral",
     "Baptised": "Baptised",
@@ -1087,7 +1087,7 @@ I18n.add('en-US', {
     "Set up leave": "Set up leave",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.",
     "{name} died on {date}.": "{name} died on {date}.",
-    "Finish: take off rosters, teams, leave and sign-in": "Finish: take off rosters, teams, leave and sign-in",
+    "Finish: take off rosters, departments, leave and sign-in": "Finish: take off rosters, departments, leave and sign-in",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "The church office will finish taking them off rosters and sign-in.",
     "Recorded by mistake?": "Recorded by mistake?",
     "Administrators only · views are logged": "Administrators only · views are logged",
@@ -1118,7 +1118,7 @@ I18n.add('en-US', {
     "Only pastors can see this": "Only pastors can see this",
     "Edit volunteering": "Edit volunteering",
     "There are no departments yet. Set them up under {link} first.": "There are no departments yet. Set them up under {link} first.",
-    "Rosters → Teams": "Rosters → Teams",
+    "Rosters → Departments": "Rosters → Departments",  // needs a fluent speaker
     "Departments and positions": "Departments and positions",
     "How often (for new positions)": "How often (for new positions)",
     "Volunteering: {name}": "Volunteering: {name}",
@@ -1150,7 +1150,7 @@ I18n.add('en-US', {
     "For example, the other parent’s home.": "For example, the other parent’s home.",
     "Another household": "Another household",
     "Downloaded everything held about {name}": "Downloaded everything held about {name}",
-    "Taken off rosters, teams, leave and sign-in": "Taken off rosters, teams, leave and sign-in",
+    "Taken off rosters, departments, leave and sign-in": "Taken off rosters, departments, leave and sign-in",  // needs a fluent speaker
     "Choose the person, or type the name of someone not in Church & Trellis.": "Choose the person, or type the name of someone not in Church & Trellis.",
     "That person is already listed for this child.": "That person is already listed for this child.",
     "Type their name, or choose them from the list.": "Type their name, or choose them from the list.",
@@ -1235,14 +1235,14 @@ I18n.add('en-US', {
     "Children must be in a household, so the church knows who they live with.": "Children must be in a household, so the church knows who they live with.",
     "Added – now record their consent": "Added – now record their consent",
     "Record the death of {name}": "Record the death of {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.",  // needs a fluent speaker
     "Pastoral note": "Pastoral note",
     "e.g. Family would like a visit next week": "e.g. Family would like a visit next week",
     "Only pastors see it.": "Only pastors see it.",
     "Record": "Record",
     "Recorded.": "Recorded.",
     "Click again: undo the death record": "Click again: undo the death record",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Undone. Give them app access, teams and their place on the roster again if needed.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "Undone. Give them app access, departments and their place on the roster again if needed.",  // needs a fluent speaker
     "Click again: mark as left": "Click again: mark as left",
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} marked as left. Delete them later under Privacy → Retention.",
     "This may be someone already in Church & Trellis:": "This may be someone already in Church & Trellis:",
@@ -1458,7 +1458,7 @@ I18n.add('en-US', {
     "Date of birth": "Date of birth",
     "Age": "Age",
     "Serving position": "Serving position",
-    "Serving team": "Serving team",
+    "Serving department": "Serving department",  // needs a fluent speaker
     "Last served": "Last served",
     "Next serving": "Next serving",
     "Parents and guardians": "Parents and guardians",
@@ -1797,8 +1797,8 @@ I18n.add('en-US', {
     "{a} and {b}": "{a} and {b}",
     "Away dates": "Away dates",
     "Your upcoming schedule. Please reply so the roster can be planned.": "Your upcoming schedule. Please reply so the roster can be planned.",
-    "My teams": "My teams",
-    "Not on a team yet – speak to the roster coordinator.": "Not on a team yet – speak to the roster coordinator.",
+    "My departments": "My departments",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Not in a department yet – speak to the roster coordinator.",  // needs a fluent speaker
     "My away dates": "My away dates",
     "Reply to {n} serving request": "Reply to {n} serving request",
     "Reply to {n} serving requests": "Reply to {n} serving requests",
@@ -1864,7 +1864,7 @@ I18n.add('en-US', {
     "Add someone": "Add someone",
     "Why some slots are still empty": "Why some slots are still empty",
     "{n} more needed": "{n} more needed",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Add more people to the team, or ask someone directly with “+ Add someone”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Add more people to this position, or ask someone directly with “+ Add someone”.",  // needs a fluent speaker
     "This is a suggestion. Keep the suggestions to ask them.": "This is a suggestion. Keep the suggestions to ask them.",
     "Remove suggestion": "Remove suggestion",
     "Take off the roster": "Take off the roster",
@@ -1876,10 +1876,10 @@ I18n.add('en-US', {
     "Kept apart from someone already serving": "Kept apart from someone already serving",
     "Available": "Available",
     "Not available": "Not available",
-    "No one is on this team yet. Add people under Teams.": "No one is on this team yet. Add people under Teams.",
-    "Manage teams": "Manage teams",
+    "No one is in this department yet. Add people under Departments.": "No one is in this department yet. Add people under Departments.",  // needs a fluent speaker
+    "Manage departments": "Manage departments",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Who can serve in each position, and how often they’d like to.",
-    "New team": "New team",
+    "New department": "New department",  // needs a fluent speaker
     "Set up the church’s departments.": "Set up the church’s departments.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.",
     "{n} department": "{n} department",
@@ -1922,20 +1922,20 @@ I18n.add('en-US', {
     "{n} people asked to serve (they’ll get a message once email is connected)": "{n} people asked to serve (they’ll get a message once email is connected)",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.",
     "Added – waiting for their reply": "Added – waiting for their reply",
-    "Name of the new team (e.g. Prayer)": "Name of the new team (e.g. Prayer)",
+    "Name of the new department (e.g. Music)": "Name of the new department (e.g. Music)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Name of the position (e.g. Camera)",
     "How many people are needed per service?": "How many people are needed per service?",
     "Add to {position}": "Add to {position}",
     "(child/teen)": "(child/teen)",
     "How often would they like to serve?": "How often would they like to serve?",
-    "Add team member": "Add team member",
+    "Add someone to this position": "Add someone to this position",  // needs a fluent speaker
     "A short reply for them (they will see it)": "A short reply for them (they will see it)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "e.g. The team is full for now – we’ll ask you in the new year",
+    "e.g. This position is full for now – we’ll ask you in the new year": "e.g. This position is full for now – we’ll ask you in the new year",  // needs a fluent speaker
     "Send": "Send",
     "Reply sent": "Reply sent",
     "{n} needed": "{n} needed",
     "not active": "not active",
-    "not on this team": "not on this team",
+    "not in this position": "not in this position",  // needs a fluent speaker
     "serves at other services": "serves at other services",
     "already serving at this service": "already serving at this service",
     "said no to this service": "said no to this service",
@@ -2136,7 +2136,7 @@ I18n.add('en-US', {
     "Coming up": "Coming up",
     "Where I serve": "Where I serve",
     "Withdraw": "Withdraw",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "You’re not on a serving team yet. Choose below where you’d like to help.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "You’re not serving in a department yet. Choose below where you’d like to help.",  // needs a fluent speaker
     "Where would you like to help?": "Where would you like to help?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.",
     "Which Sunday service?": "Which Sunday service?",
@@ -2173,10 +2173,10 @@ I18n.add('en-US', {
     "e.g. Bilingual": "e.g. Bilingual",
     "Add your own": "Add your own",
     "Only Administrators can change the look and mood.": "Only Administrators can change the look and mood.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Tap a position to switch it on or off at this service. Its volunteers stay on the team.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Tap a position to switch it on or off at this service. Its volunteers stay as they are.",  // needs a fluent speaker
     "Switch all on": "Switch all on",
     "Switch all off": "Switch all off",
-    "No departments yet. Add them under Teams.": "No departments yet. Add them under Teams.",
+    "No departments yet. Add them under Departments.": "No departments yet. Add them under Departments.",  // needs a fluent speaker
     "Remove this service": "Remove this service",
     "Type a word first": "Type a word first",
     "That one is already there": "That one is already there",
@@ -2205,7 +2205,7 @@ I18n.add('en-US', {
     "Reflective": "Reflective",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.",
     "I’d like to help": "I’d like to help",
-    "You’re already on every team. Thank you!": "You’re already on every team. Thank you!",
+    "You’re already serving in every department. Thank you!": "You’re already serving in every department. Thank you!",  // needs a fluent speaker
     "A position that has been removed": "A position that has been removed",
     "You asked to stop serving here.": "You asked to stop serving here.",
     "You asked to serve: {how}.": "You asked to serve: {how}.",
@@ -2571,7 +2571,7 @@ I18n.add('en-US', {
     "A special service": "A special service",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.",
     "e.g. Good Friday": "e.g. Good Friday",
-    "Teams like": "Teams like",
+    "Departments like": "Departments like",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Positions that only serve some services follow this one.",
     "Add special service": "Add special service",
     "Ideas by kind of church": "Ideas by kind of church",
@@ -2714,7 +2714,7 @@ I18n.add('en-US', {
     "Others’ contact details": "Others’ contact details",
     "All, always": "All, always",
     "Music in services is called": "Music in services is called",
-    "Music in services (also teams and positions named after it)": "Music in services (also teams and positions named after it)",
+    "Music in services (also departments and positions named after it)": "Music in services (also departments and positions named after it)",  // needs a fluent speaker
     "The team that leads music in services": "The team that leads music in services",
     "Who leads the music in a service": "Who leads the music in a service",
     "Email templates": "Email templates",

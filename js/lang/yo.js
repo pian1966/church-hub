@@ -440,8 +440,8 @@ I18n.add('yo', {
     "Accepted": "Ó ti gbà",
     "Said no": "Ó sọ pé rárá",
     "You’re not on the roster in the coming weeks.": "O kò sí nínú ètò iṣẹ́ ní ọ̀sẹ̀ tí ó ń bọ̀.",
-    "My teams": "Àwọn ẹgbẹ́ mi",
-    "Not on a team yet – speak to the roster coordinator.": "O kò tíì sí nínú ẹgbẹ́ kankan – bá olùṣètò ètò iṣẹ́ sọ̀rọ̀.",
+    "My departments": "Àwọn ẹ̀ka mi",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Kò tíì sí nínú ẹ̀ka kan – bá olùṣàkóso àkọsílẹ̀ sọ̀rọ̀.",  // needs a fluent speaker
     "Serve with family or friends": "Sìn pẹ̀lú ìdílé tàbí àwọn ọ̀rẹ́",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Sọ fún wa ẹni tí o fẹ́ sìn pẹ̀lú, ètò iṣẹ́ yóò sì pa yín pọ̀.",
     "My away dates": "Àwọn ọjọ́ tí èmi kò ní sí",
@@ -615,7 +615,7 @@ I18n.add('yo', {
     "Shares contact details": "Ń pín àlàyé ìkànsí",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Orúkọ mi, fóònù, ímeèlì àti àdírẹ́sì ilé mi ni àwọn òṣìṣẹ́ àti olórí ìjọ lè rí, àti àwọn ọmọ ìjọ bí ìjọ ṣe gbà láàyè.",
     "Music in services is called": "Orin nínú ìsìn ni a ń pè ní",
-    "Music in services (also teams and positions named after it)": "Orin nínú ìsìn (àti àwọn ẹgbẹ́ àti ipò tí a fi orúkọ rẹ̀ pè)",
+    "Music in services (also departments and positions named after it)": "Orin nínú iṣẹ́ ìsìn (àti àwọn ẹ̀ka àti ipò tí a fún ní orúkọ yẹn)",  // needs a fluent speaker
     "The team that leads music in services": "Ẹgbẹ́ tó ń darí orin nínú ìsìn",
     "Who leads the music in a service": "Ẹni tó ń darí orin nínú ìsìn",
     "Kept by the church office": "Ọ́fíìsì ìjọ ló ń tọ́jú rẹ̀",
@@ -636,7 +636,7 @@ I18n.add('yo', {
     "Withdraw": "Fà á sẹ́yìn",
     "OK": "Ó dára",
     "Change": "Yí i padà",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "O kò tíì sí nínú ẹgbẹ́ iṣẹ́ ìsìn. Yan ní ìsàlẹ̀ ibi tí o fẹ́ ṣèrànwọ́.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "O kò tíì sìn nínú ẹ̀ka kan. Yan ní ìsàlẹ̀ ibi tí o fẹ́ ràn wá lọ́wọ́.",  // needs a fluent speaker
     "Where would you like to help?": "Níbo ni o fẹ́ ṣèrànwọ́?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Kọ́kọ́ yan ìsìn ọjọ́ Ìsinmi tí o máa ń wá (tàbí ìsìn àkànṣe), lẹ́yìn náà tẹ ipò tí o fẹ́ ṣèrànwọ́ níbẹ̀. Olùṣètò ètò iṣẹ́ yóò kàn sí ọ kí wọ́n tó fi ọ́ sínú ètò iṣẹ́.",
     "Which Sunday service?": "Ìsìn ọjọ́ Ìsinmi wo?",
@@ -673,10 +673,10 @@ I18n.add('yo', {
     "e.g. Bilingual": "àpẹẹrẹ: Èdè méjì",
     "Add your own": "Fi tìrẹ kún un",
     "Only Administrators can change the look and mood.": "Àwọn Alábòójútó nìkan ló lè yí ìrísí àti ìhùwàsí padà.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Tẹ ipò kan láti tàn án tàbí pa á ní ìsìn yìí. Àwọn olùyọ̀ǹda rẹ̀ yóò dúró nínú ẹgbẹ́.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Tẹ ipò kan láti tàn-an tàbí pa á ní iṣẹ́ ìsìn yìí. Àwọn olùyọ̀ǹda rẹ̀ yóò wà bí wọ́n ṣe wà.",  // needs a fluent speaker
     "Switch all on": "Tan gbogbo rẹ̀",
     "Switch all off": "Pa gbogbo rẹ̀",
-    "No departments yet. Add them under Teams.": "Kò sí ẹ̀ka kankan síbẹ̀. Fi wọ́n kún un ní Àwọn ẹgbẹ́.",
+    "No departments yet. Add them under Departments.": "Kò tíì sí àwọn ẹ̀ka. Fi wọ́n kún lábẹ́ Àwọn ẹ̀ka.",  // needs a fluent speaker
     "Remove this service": "Yọ ìsìn yìí kúrò",
     "Type a word first": "Kọ ọ̀rọ̀ kan ná",
     "That one is already there": "Ìyẹn ti wà níbẹ̀",
@@ -705,7 +705,7 @@ I18n.add('yo', {
     "Reflective": "Ti àṣàrò",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Yan ibi láti sìn. Olùṣètò ètò iṣẹ́ yóò kàn sí ọ kí a tó fi ọ́ sí ètò iṣẹ́.",
     "I’d like to help": "Mo fẹ́ ṣèrànwọ́",
-    "You’re already on every team. Thank you!": "O ti wà nínú gbogbo ẹgbẹ́. Ẹ ṣé o!",
+    "You’re already serving in every department. Thank you!": "O ti ń sìn nínú gbogbo ẹ̀ka. A dúpẹ́!",  // needs a fluent speaker
     "A position that has been removed": "Ipò kan tí a ti yọ kúrò",
     "Every week": "Lọ́sọ̀ọ̀sẹ̀",
     "Every 2 weeks": "Ní ọ̀sẹ̀ méjì-méjì",
@@ -1100,7 +1100,7 @@ I18n.add('yo', {
     "Updating cards…": "Ó ń ṣe àtúnṣe káàdì…",
     "Cards updated": "A ti ṣe àtúnṣe káàdì",
     "Roster": "Ètò iṣẹ́",
-    "Teams": "Àwọn ẹgbẹ́ iṣẹ́",
+    "Departments": "Àwọn ẹ̀ka",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Ẹni tí ń sìn ní ìsìn kọ̀ọ̀kan. Àwọn ìdílé àti ọ̀rẹ́ tí wọ́n béèrè láti sìn papọ̀ ni a ń pa mọ́ papọ̀.",
     "Earlier services": "Àwọn ìsìn ìṣáájú",
     "Earlier": "Ṣáájú",
@@ -1125,7 +1125,7 @@ I18n.add('yo', {
     "Add someone": "Fi ẹnìkan kún un",
     "Why some slots are still empty": "Ìdí tí àwọn àyè kan fi ṣófo síbẹ̀",
     "{n} more needed": "A ṣì nílò {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Fi àwọn ènìyàn sí i kún ẹgbẹ́ iṣẹ́ náà, tàbí béèrè lọ́wọ́ ẹnìkan tààrà pẹ̀lú “+ Fi ẹnìkan kún un”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Fi àwọn ènìyàn míràn kún ipò yìí, tàbí béèrè lọ́wọ́ ẹnìkan tàrà pẹ̀lú “+ Fi ẹnìkan kún”.",  // needs a fluent speaker
     "Serves together with {names}.": "Ó ń sìn papọ̀ pẹ̀lú {names}.",
     "Kept apart from {names}.": "A pa á mọ́ lọ́tọ̀ sí {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Àbá ni èyí. Pa àwọn àbá mọ́ láti béèrè lọ́wọ́ wọn.",
@@ -1142,10 +1142,10 @@ I18n.add('yo', {
     "Serves together with {names} (when possible)": "Ó ń sìn papọ̀ pẹ̀lú {names} (tí ó bá ṣeé ṣe)",
     "Available": "Ó wà",
     "Not available": "Kò sí",
-    "No one is on this team yet. Add people under Teams.": "Kò sí ẹnìkan nínú ẹgbẹ́ iṣẹ́ yìí síbẹ̀. Fi àwọn ènìyàn kún un lábẹ́ Àwọn ẹgbẹ́ iṣẹ́.",
-    "Manage teams": "Ṣàkóso àwọn ẹgbẹ́ iṣẹ́",
+    "No one is in this department yet. Add people under Departments.": "Kò tíì sí ẹnikẹ́ni nínú ẹ̀ka yìí. Fi àwọn ènìyàn kún lábẹ́ Àwọn ẹ̀ka.",  // needs a fluent speaker
+    "Manage departments": "Ṣàkóso àwọn ẹ̀ka",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Ẹni tí ó lè sìn ní ipò kọ̀ọ̀kan, àti bí ó ti ń fẹ́ ṣe é tó.",
-    "New team": "Ẹgbẹ́ iṣẹ́ tuntun",
+    "New department": "Ẹ̀ka tuntun",  // needs a fluent speaker
     "Set up the church’s departments.": "Ṣètò àwọn ẹ̀ka ìjọ.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "Ó ń fi {d} àti {p} kún un bí ti Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), ọ̀kọ̀ọ̀kan pẹ̀lú àmì àwọn ìsìn tí ó ti ń ṣiṣẹ́.",
     "{n} department": "Ẹ̀ka {n}",
@@ -1191,18 +1191,18 @@ I18n.add('yo', {
     "Click again to remove": "Tẹ̀ ẹ́ lẹ́ẹ̀kan sí i láti yọ ọ́ kúrò",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "A ti fi kún un. {name} máa ń sìn pẹ̀lú {names} nígbà gbogbo – lo “Kún àwọn àlàfo” láti fi wọ́n sí i náà.",
     "Added – waiting for their reply": "A ti fi kún un – ó ń dúró de ìdáhùn wọn",
-    "Name of the new team (e.g. Prayer)": "Orúkọ ẹgbẹ́ iṣẹ́ tuntun (àpẹẹrẹ: Àdúrà)",
+    "Name of the new department (e.g. Music)": "Orúkọ ẹ̀ka tuntun (àpẹẹrẹ: Orin)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Orúkọ ipò náà (àpẹẹrẹ: Kámẹ́rà)",
     "How many people are needed per service?": "Ènìyàn mélòó ni a nílò fún ìsìn kọ̀ọ̀kan?",
     "Add to {position}": "Fi kún {position}",
     "Person": "Ènìyàn",
     "(child/teen)": "(ọmọdé/ọ̀dọ́)",
     "How often would they like to serve?": "Ìgbà mélòó ni wọ́n fẹ́ láti sìn?",
-    "Add team member": "Fi ọmọ ẹgbẹ́ iṣẹ́ kún un",
-    "{name} is off that team now": "{name} kò sí nínú ẹgbẹ́ iṣẹ́ yẹn mọ́",
-    "{name} is on the team – they can now be rostered": "{name} wà nínú ẹgbẹ́ iṣẹ́ – a lè fi wọ́n sínú ètò báyìí",
+    "Add someone to this position": "Fi ẹnìkan kún ipò yìí",  // needs a fluent speaker
+    "{name} is off that position now": "{name} kò sí ní ipò yẹn mọ́",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} ti darapọ̀ mọ́ – wọ́n lè wà nínú àkọsílẹ̀ báyìí",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Ìdáhùn kúkúrú fún wọn (wọn yóò rí i)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "àpẹẹrẹ: Ẹgbẹ́ iṣẹ́ ti kún fún báyìí – a ó béèrè lọ́wọ́ rẹ ní ọdún tuntun",
+    "e.g. This position is full for now – we’ll ask you in the new year": "àpẹẹrẹ: Ipò yìí kún fún àkókò yìí – a ó béèrè lọ́dún tuntun",  // needs a fluent speaker
     "Send": "Fi ránṣẹ́",
     "Reply sent": "A ti fi ìdáhùn ránṣẹ́",
     "Small groups that care for one another": "Àwọn ẹgbẹ́ kékeré tí wọ́n ń tọ́jú ara wọn",
@@ -1259,9 +1259,9 @@ I18n.add('yo', {
     "Record a death": "Kọ ikú sílẹ̀",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Àkọsílẹ̀ àtúnkọ ni èyí. A ti dà á pọ̀ mọ́ {link}, a sì ń pa á mọ́ fún àkọsílẹ̀ ìjọ nìkan.",
     "{name} died on {date}.": "{name} kú ní {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Wọn kò sí lórí ètò iṣẹ́ tàbí ẹgbẹ́ iṣẹ́ mọ́, tàbí nínú ìwé àkọsílẹ̀, wọn kò lè wọlé, wọn kò sì ní gba ìfiránṣẹ́.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Wọn kò sí nínú àkọsílẹ̀ tàbí ẹ̀ka mọ́, ní ìwé-ìwé, wọn kò sì lè wọlé, wọn kò sì ní gba ìfiránṣẹ́.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Wọ́n ti kúrò nínú ìwé àkọsílẹ̀, wọn kò sì ní gba ìfiránṣẹ́.",
-    "Finish: take off rosters, teams, leave and sign-in": "Parí: yọ kúrò nínú ètò iṣẹ́, ẹgbẹ́ iṣẹ́, ìsinmi àti ìwọlé",
+    "Finish: take off rosters, departments, leave and sign-in": "Parí: yọ kúrò nínú àkọsílẹ̀ iṣẹ́, àwọn ẹ̀ka, ìsinmi àti wíwọlé",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Ọ́fíìsì ìjọ yóò parí yíyọ wọ́n kúrò nínú ètò iṣẹ́ àti ìwọlé.",
     "Recorded by mistake?": "A kọ ọ́ sílẹ̀ ní àṣìṣe?",
     "Church Partner": "Alábàáṣiṣẹ́pọ̀ Ìjọ",
@@ -1296,7 +1296,7 @@ I18n.add('yo', {
     "Only pastors can see this": "Àwọn olùṣọ́-àgùntàn nìkan ló lè rí èyí",
     "Edit volunteering": "Ṣàtúnṣe iṣẹ́ ìyọ̀ǹda",
     "There are no departments yet. Set them up under {link} first.": "Kò sí ẹ̀ka kankan síbẹ̀. Kọ́kọ́ ṣètò wọn lábẹ́ {link}.",
-    "Rosters → Teams": "Ètò iṣẹ́ → Àwọn ẹgbẹ́ iṣẹ́",
+    "Rosters → Departments": "Àkọsílẹ̀ → Àwọn ẹ̀ka",  // needs a fluent speaker
     "Departments and positions": "Àwọn ẹ̀ka àti ipò",
     "How often (for new positions)": "Ìgbà mélòó (fún ipò tuntun)",
     "Volunteering: {name}": "Iṣẹ́ ìyọ̀ǹda: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('yo', {
     "Children must be in a household, so the church knows who they live with.": "Àwọn ọmọdé gbọ́dọ̀ wà nínú ìdílé, kí ìjọ lè mọ ẹni tí wọ́n ń gbé pẹ̀lú.",
     "Added – now record their consent": "A ti fi kún un – kọ ìyọ̀ǹda wọn sílẹ̀ báyìí",
     "Record the death of {name}": "Kọ ikú {name} sílẹ̀",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Wọ́n ń dúró lórí àkọsílẹ̀ ìjọ, ṣùgbọ́n wọ́n kúrò nínú ètò iṣẹ́, ẹgbẹ́ iṣẹ́, ìwé àkọsílẹ̀ àti ìfiránṣẹ́, wọn kò sì lè wọlé mọ́.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Wọ́n wà nínú ìwé ìjọ, ṣùgbọ́n a yọ wọn kúrò nínú àkọsílẹ̀, àwọn ẹ̀ka, ìwé-ìwé àti ìfiránṣẹ́, wọn kò sì lè wọlé mọ́.",  // needs a fluent speaker
     "Pastoral note": "Àkọsílẹ̀ olùṣọ́-àgùntàn",
     "e.g. Family would like a visit next week": "àpẹẹrẹ: Ìdílé náà fẹ́ ìbẹ̀wò ní ọ̀sẹ̀ tó ń bọ̀",
     "Only pastors see it.": "Àwọn olùṣọ́-àgùntàn nìkan ló ń rí i.",
     "Record": "Kọ ọ́ sílẹ̀",
     "Recorded.": "A ti kọ ọ́ sílẹ̀.",
     "Taken off rosters and sign-in.": "A ti yọ wọ́n kúrò nínú ètò iṣẹ́ àti ìwọlé.",
-    "Taken off rosters, teams, leave and sign-in": "A ti yọ wọ́n kúrò nínú ètò iṣẹ́, ẹgbẹ́ iṣẹ́, ìsinmi àti ìwọlé",
+    "Taken off rosters, departments, leave and sign-in": "A ti yọ kúrò nínú àkọsílẹ̀, àwọn ẹ̀ka, ìsinmi àti wíwọlé",  // needs a fluent speaker
     "Click again: undo the death record": "Tẹ̀ ẹ́ lẹ́ẹ̀kan sí i: dá àkọsílẹ̀ ikú padà",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "A ti dá a padà. Fún wọn ní ìráyèsí áàpù, ẹgbẹ́ iṣẹ́ àti àyè wọn nínú ètò iṣẹ́ lẹ́ẹ̀kan sí i tí ó bá yẹ.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "A ti fagilé e. Fún wọn ní ìwọlé sí app, àwọn ẹ̀ka àti ipò wọn nínú àkọsílẹ̀ lẹ́ẹ̀kan sí i bí ó bá pọndandan.",  // needs a fluent speaker
     "Added": "A ti fi kún un",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Yan ẹni náà, tàbí tẹ orúkọ ẹnìkan tí kò sí nínú Church & Trellis.",
     "That person is already listed for this child.": "Ẹni yẹn ti wà lórí àkójọ fún ọmọ yìí.",
@@ -1533,7 +1533,7 @@ I18n.add('yo', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "A ti sàmì sí {name} pé ó ti kúrò. Pa wọ́n rẹ́ lẹ́yìn náà lábẹ́ Àṣírí → Ìpamọ́.",
     "{n} needed": "A nílò {n}",
     "not active": "kò ṣiṣẹ́ mọ́",
-    "not on this team": "kò sí nínú ẹgbẹ́ iṣẹ́ yìí",
+    "not in this position": "kì í ṣe nínú ipò yìí",  // needs a fluent speaker
     "serves at other services": "ó ń sìn ní àwọn ìsìn mìíràn",
     "already serving at this service": "ó ti ń sìn ní ìsìn yìí",
     "said no to this service": "ó sọ pé rárá fún ìsìn yìí",
@@ -1558,9 +1558,9 @@ I18n.add('yo', {
     "Visiting Minister": "Òjíṣẹ́ àlejò",
     "1 person": "Ènìyàn 1",
     "5 or more": "5 tàbí jù bẹ́ẹ̀ lọ",
-    "On a serving team": "Ó wà nínú ẹgbẹ́ iṣẹ́ ìsìn",
+    "In a serving department": "Nínú ẹ̀ka iṣẹ́ ìsìn",  // needs a fluent speaker
     "Served in the last 8 weeks": "Ó sìn ní ọ̀sẹ̀ 8 sẹ́yìn",
-    "Not on a team": "Kò sí nínú ẹgbẹ́ iṣẹ́",
+    "Not in a department": "Kò sí nínú ẹ̀ka kan",  // needs a fluent speaker
     "Everyone": "Gbogbo ènìyàn",
     "Church Partners": "Àwọn Alábàáṣiṣẹ́pọ̀ Ìjọ",
     "Attenders": "Àwọn olùkópa",
@@ -1601,7 +1601,7 @@ I18n.add('yo', {
     "Back online – you can make changes again.": "O ti padà sórí ayélujára – o lè ṣe àyípadà lẹ́ẹ̀kan sí i.",
     "Set up Church & Trellis": "Ṣètò Church & Trellis",
     "Welcome": "Káàbọ̀",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "Ìwọ ni Alábòójútó àkọ́kọ́. Èyí yóò ṣẹ̀dá ètò ìjọ, àwọn òfin ìsinmi àti àwọn ẹgbẹ́ iṣẹ́ ìsìn díẹ̀ fún ìbẹ̀rẹ̀ (o lè yí gbogbo wọn padà lẹ́yìn náà).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "Ìwọ ni alábòójútó àkọ́kọ́. Èyí ṣẹ̀dá ètò ìjọ, àwọn òfin ìsinmi àti díẹ̀ lára àwọn ẹ̀ka iṣẹ́ ìsìn ìbẹ̀rẹ̀ (o lè yí gbogbo wọn padà lẹ́yìn náà).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Jọ̀wọ́ fi orúkọ rẹ kún un láti parí ṣíṣètò ìráyèsí rẹ.",
     "Church name": "Orúkọ ìjọ",
     "Your first name": "Orúkọ àkọ́kọ́ rẹ",
@@ -1972,7 +1972,7 @@ I18n.add('yo', {
     "A special service": "Ìsìn àkànṣe kan",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Àpẹẹrẹ: Ọjọ́bọ̀ Mímọ́, Ọjọ́ Ẹtì Rere tàbí Ọjọ́ Kérésìmesì. Yan ọ̀kan nínú àwọn àbá (a ó kún ọjọ́ náà) tàbí tẹ tìrẹ.",
     "e.g. Good Friday": "àpẹẹrẹ: Ọjọ́ Ẹtì Rere",
-    "Teams like": "Àwọn ẹgbẹ́ iṣẹ́ bí",
+    "Departments like": "Àwọn ẹ̀ka bíi",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Àwọn ipò tí ó ń sìn ní àwọn ìsìn kan nìkan ń tẹ̀lé èyí.",
     "Add special service": "Fi ìsìn àkànṣe kún un",
     "Ideas by kind of church": "Àwọn èrò gẹ́gẹ́ bí irú ìjọ",
@@ -2299,7 +2299,7 @@ I18n.add('yo', {
     "Date of birth": "Ọjọ́ ìbí",
     "Age": "Ọjọ́ orí",
     "Serving position": "Ipò iṣẹ́ ìsìn",
-    "Serving team": "Ẹgbẹ́ iṣẹ́ ìsìn",
+    "Serving department": "Ẹ̀ka iṣẹ́ ìsìn",  // needs a fluent speaker
     "Last served": "Ìgbà tó sìn kẹ́yìn",
     "Next serving": "Iṣẹ́ ìsìn tó kàn",
     "Parents and guardians": "Àwọn òbí àti alágbàtọ́",

@@ -440,8 +440,8 @@ I18n.add('tn', {
     "Accepted": "E amogetswe",
     "Said no": "O rile nnyaa",
     "You’re not on the roster in the coming weeks.": "Ga o mo lenaaneng mo dibekeng tse di tlang.",
-    "My teams": "Ditlhopha tsa me",
-    "Not on a team yet – speak to the roster coordinator.": "Ga o ise o nne mo setlhopheng – bua le mothulaganyi wa manane.",
+    "My departments": "Mafapha a me",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "Ga se mo lefapheng gompieno – bua le mothusi wa ditlhamo.",  // needs a fluent speaker
     "Serve with family or friends": "Direla le ba lelapa kgotsa ditsala",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "Re bolelele gore o rata go direla le mang, mme lenaane le tla lo boloka mmogo.",
     "My away dates": "Malatsi a me a go se nne teng",
@@ -615,7 +615,7 @@ I18n.add('tn', {
     "Shares contact details": "O abelana dintlha tsa kgolagano",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "Leina la me, mogala, imeile le aterese ya me ya legae di ka bonwa ke badiri le baeteledipele ba kereke, le ke maloko go ya ka fa kereke e letlang.",
     "Music in services is called": "Mmino mo ditirelong o bidiwa",
-    "Music in services (also teams and positions named after it)": "Mmino mo ditirelong (gape le ditlhopha le maemo a a reeleditsweng ka one)",
+    "Music in services (also departments and positions named after it)": "Mmino mo ditirelong (gape mafapha le ditshimo tsa leina leno)",  // needs a fluent speaker
     "The team that leads music in services": "Setlhopha se se eteletseng mmino pele mo ditirelong",
     "Who leads the music in a service": "Yo o eteletseng mmino pele mo tirelong",
     "Kept by the church office": "Di bolokwa ke ofisi ya kereke",
@@ -636,7 +636,7 @@ I18n.add('tn', {
     "Withdraw": "Gogela morago",
     "OK": "Go siame",
     "Change": "Fetola",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "Ga o ise o nne mo setlhopheng sa tirelo. Tlhopha fa tlase kwa o ratang go thusa teng.",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "Ga o direle lefapha ope fa gompieno. Tlhopha fa tlase gore o rata go thusa kae.",  // needs a fluent speaker
     "Where would you like to help?": "O ka rata go thusa kae?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "Pele tlhopha gore o ya tirelong efe ya Sontaga (kgotsa tirelo e e kgethegileng), o bo o tobetsa maemo a o ka ratang go thusa mo go one. Mokopanyi wa lenaane o tla ikgolaganya le wena pele o tsenngwa mo lenaaneng.",
     "Which Sunday service?": "Tirelo efe ya Sontaga?",
@@ -673,10 +673,10 @@ I18n.add('tn', {
     "e.g. Bilingual": "sk. Diteme tse pedi",
     "Add your own": "Oketsa tsa gago",
     "Only Administrators can change the look and mood.": "Ke Batsamaisi fela ba ba ka fetolang ponalo le moya.",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "Tobetsa maemo go a bulela kgotsa go a tima mo tirelong eno. Baithaopi ba one ba sala mo setlhopheng.",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "Tobetsa tshimo go e bulela kgotsa go e tima mo tirelong eno. Batlhanka ba yone ba tla dula jaaka ba ntse.",  // needs a fluent speaker
     "Switch all on": "Bulela tsotlhe",
     "Switch all off": "Tima tsotlhe",
-    "No departments yet. Add them under Teams.": "Ga go na mafapha ga jaana. A oketse ka fa tlase ga Ditlhopha.",
+    "No departments yet. Add them under Departments.": "Ga go na mafapha gompieno. Oketsa tse ka fa tlase ga Mafapha.",  // needs a fluent speaker
     "Remove this service": "Tlosa tirelo eno",
     "Type a word first": "Kwala lefoko pele",
     "That one is already there": "Leo le setse le le teng",
@@ -705,7 +705,7 @@ I18n.add('tn', {
     "Reflective": "Ka go akanya",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "Tlhopha lefelo la go direla. Mothulaganyi wa manane o tla ikgolaganya le wena pele o tsenngwa mo lenaaneng.",
     "I’d like to help": "Ke rata go thusa",
-    "You’re already on every team. Thank you!": "O setse o le mo setlhopheng sengwe le sengwe. Ke a leboga!",
+    "You’re already serving in every department. Thank you!": "O setse o direla mafapha otlhe. Ke a go leboga!",  // needs a fluent speaker
     "A position that has been removed": "Tiro e e tlositsweng",
     "Every week": "Beke le beke",
     "Every 2 weeks": "Dibeke di le 2 tse dingwe le tse dingwe",
@@ -1100,7 +1100,7 @@ I18n.add('tn', {
     "Updating cards…": "Go ntšhafadiwa dikarata…",
     "Cards updated": "Dikarata di ntšhafaditswe",
     "Roster": "Lenaneo",
-    "Teams": "Ditlhopha tsa tiro",
+    "Departments": "Mafapha",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "Gore ke mang yo o direlang mo tirelong nngwe le nngwe. Malapa le ditsala tse di kopileng go direla mmogo di bolokwa mmogo.",
     "Earlier services": "Ditirelo tsa pele",
     "Earlier": "Pele",
@@ -1125,7 +1125,7 @@ I18n.add('tn', {
     "Add someone": "Oketsa mongwe",
     "Why some slots are still empty": "Lebaka le dikgala dingwe di santseng di se na sepe",
     "{n} more needed": "Go santse go tlhokega ba le {n}",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "Oketsa batho ba bangwe mo setlhopheng, kgotsa o botse mongwe ka tlhamalalo ka “+ Oketsa mongwe”.",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "Oketsa batho ba bangwe mo tshimong eno, kgotsa botsa motho ka “+ Oketsa motho”.",  // needs a fluent speaker
     "Serves together with {names}.": "O direla mmogo le {names}.",
     "Kept apart from {names}.": "O kgaogantswe le {names}.",
     "This is a suggestion. Keep the suggestions to ask them.": "Se ke tshitshinyo. Boloka ditshitshinyo go ba botsa.",
@@ -1142,10 +1142,10 @@ I18n.add('tn', {
     "Serves together with {names} (when possible)": "O direla mmogo le {names} (fa go kgonega)",
     "Available": "O a bonala",
     "Not available": "Ga a bonale",
-    "No one is on this team yet. Add people under Teams.": "Ga go na ope mo setlhopheng se ga jaana. Oketsa batho fa tlase ga Ditlhopha tsa tiro.",
-    "Manage teams": "Laola ditlhopha tsa tiro",
+    "No one is in this department yet. Add people under Departments.": "Ga go na motho mo lefapheng leno gompieno. Oketsa batho ka fa tlase ga Mafapha.",  // needs a fluent speaker
+    "Manage departments": "Laola mafapha",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "Gore ke mang yo o ka direlang mo maemong mangwe le mangwe, le gore ba batla go le kae.",
-    "New team": "Setlhopha se sesha sa tiro",
+    "New department": "Lefapha le lefsa",  // needs a fluent speaker
     "Set up the church’s departments.": "Tlhoma mafapha a kereke.",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "E oketsa {d} le {p} jaaka mo Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), lengwe le lengwe le tshwailwe ka ditirelo tse le dirang mo go tsone.",
     "{n} department": "Lefapha le {n}",
@@ -1191,18 +1191,18 @@ I18n.add('tn', {
     "Click again to remove": "Tobetsa gape go tlosa",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "O okeditswe. {name} o direla ka metlha le {names} – dirisa “Tlatsa dikgala” go ba baya le bone.",
     "Added – waiting for their reply": "O okeditswe – go emetswe karabo ya gagwe",
-    "Name of the new team (e.g. Prayer)": "Leina la setlhopha se sesha (sk. Thapelo)",
+    "Name of the new department (e.g. Music)": "Leina la lefapha le lefsa (sekai: Mmino)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "Leina la maemo (sk. Khamera)",
     "How many people are needed per service?": "Go tlhokega batho ba le kae mo tirelong nngwe le nngwe?",
     "Add to {position}": "Oketsa mo {position}",
     "Person": "Motho",
     "(child/teen)": "(ngwana/mosha)",
     "How often would they like to serve?": "Ba batla go direla go le kae?",
-    "Add team member": "Oketsa leloko la setlhopha",
-    "{name} is off that team now": "{name} ga a sa le mo setlhopheng seo jaanong",
-    "{name} is on the team – they can now be rostered": "{name} o mo setlhopheng – jaanong a ka bewa mo lenaneong",
+    "Add someone to this position": "Oketsa motho mo tshimong eno",  // needs a fluent speaker
+    "{name} is off that position now": "{name} ga a sa nna mo tshimong e jaanong",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} o kopane – jaanong o ka beelwa mo ditlhamong",  // needs a fluent speaker
     "A short reply for them (they will see it)": "Karabo e khutshwane ya bone (ba tla e bona)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "sk. Setlhopha se tletse ga jaana – re tla go botsa ngwaga o mosha",
+    "e.g. This position is full for now – we’ll ask you in the new year": "sekai: Tshimo e tletse jaanong – re tla go botsa ngwaga o mofsa",  // needs a fluent speaker
     "Send": "Romela",
     "Reply sent": "Karabo e rometswe",
     "Small groups that care for one another": "Ditlhopha tse dinnye tse di tlhokomelanang",
@@ -1259,9 +1259,9 @@ I18n.add('tn', {
     "Record a death": "Kwala loso",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "Eno e ne e le rekoto e e kwadilweng gabedi. E kopantswe le {link} mme e bolokwa fela go nna direkoto tsa kereke.",
     "{name} died on {date}.": "{name} o tlhokafetse ka {date}.",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "Ga ba tlhole ba le mo mananeong kgotsa ditlhopheng, mo bukaneng ya maina kgotsa ba kgona go tsena, mme ga ba kitla ba amogela melaetsa.",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "Ga ba sa nna mo ditlhamong kgotsa mo mafapheng, mo lenaneng, kgotsa ba kgona go tsena, mme ga ba na go amogela melaetsa.",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "Ba ntshitswe mo bukaneng ya maina mme ga ba kitla ba amogela melaetsa.",
-    "Finish: take off rosters, teams, leave and sign-in": "Fetsa: tlosa mo mananeong, ditlhopheng, boikhutsong le go tsena",
+    "Finish: take off rosters, departments, leave and sign-in": "Fedisa: tlosa mo ditlhamong, mafapheng, boikhutso le go tsena",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "Ofisi ya kereke e tla fetsa go ba tlosa mo mananeong le go tsena.",
     "Recorded by mistake?": "Go kwadilwe ka phoso?",
     "Church Partner": "Molekane wa Kereke",
@@ -1296,7 +1296,7 @@ I18n.add('tn', {
     "Only pastors can see this": "Ke baruti fela ba ba ka bonang se",
     "Edit volunteering": "Baakanya boithaopo",
     "There are no departments yet. Set them up under {link} first.": "Ga go ise go nne le mafapha. A tlhome pele fa tlase ga {link}.",
-    "Rosters → Teams": "Manane → Ditlhopha tsa tiro",
+    "Rosters → Departments": "Ditlhamo → Mafapha",  // needs a fluent speaker
     "Departments and positions": "Mafapha le maemo",
     "How often (for new positions)": "Go le kae (bakeng sa maemo a masha)",
     "Volunteering: {name}": "Boithaopo: {name}",
@@ -1472,16 +1472,16 @@ I18n.add('tn', {
     "Children must be in a household, so the church knows who they live with.": "Bana ba tshwanetse go nna mo lelapeng, gore kereke e itse gore ba nna le mang.",
     "Added – now record their consent": "O okeditswe – jaanong kwala tetla ya bone",
     "Record the death of {name}": "Kwala loso lwa {name}",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "Ba sala mo direkotong tsa kereke, mme ba tlosiwa mo mananeong, ditlhopheng, bukaneng ya maina le melaetseng, mme ga ba tlhole ba kgona go tsena.",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "Ba nna mo direkodong tsa kereke, mme ba tlosiwa mo ditlhamong, mafapheng, lenaneng le melaetsa, mme ga ba kgona go tsena gape.",  // needs a fluent speaker
     "Pastoral note": "Ntlha ya boruti",
     "e.g. Family would like a visit next week": "sk. Lelapa le batla go etelwa beke e e tlang",
     "Only pastors see it.": "Ke baruti fela ba ba e bonang.",
     "Record": "Kwala",
     "Recorded.": "Go kwadilwe.",
     "Taken off rosters and sign-in.": "Ba tlositswe mo mananeong le go tsena.",
-    "Taken off rosters, teams, leave and sign-in": "Ba tlositswe mo mananeong, ditlhopheng, boikhutsong le go tsena",
+    "Taken off rosters, departments, leave and sign-in": "Di tlositswe mo ditlhamong, mafapheng, boikhutso le go tsena",  // needs a fluent speaker
     "Click again: undo the death record": "Tobetsa gape: busetsa rekoto ya loso",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "Go busitswe. Ba naye gape phitlhelelo ya app, ditlhopha le sebaka sa bona mo lenaaneng fa go tlhokega.",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "E fetotswe. Neela app, mafapha le sebaka sa bone mo ditlhamong gape fa go tlhokega.",  // needs a fluent speaker
     "Added": "Go okeditswe",
     "Choose the person, or type the name of someone not in Church & Trellis.": "Tlhopha motho, kgotsa kwala leina la motho yo o seng mo Church & Trellis.",
     "That person is already listed for this child.": "Motho yoo o setse a kwadilwe bakeng sa ngwana yo.",
@@ -1533,7 +1533,7 @@ I18n.add('tn', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} o tshwailwe gore o tlogile. Ba phimole moragonyana fa tlase ga Sephiri → Poloko.",
     "{n} needed": "Go tlhokega ba le {n}",
     "not active": "ga a dire",
-    "not on this team": "ga a mo setlhopheng se",
+    "not in this position": "ga se mo tshimong e",  // needs a fluent speaker
     "serves at other services": "o direla mo ditirelong tse dingwe",
     "already serving at this service": "o setse a direla mo tirelong e",
     "said no to this service": "o rile nnyaa mo tirelong e",
@@ -1558,9 +1558,9 @@ I18n.add('tn', {
     "Visiting Minister": "Modiredi wa moeng",
     "1 person": "Motho a le 1",
     "5 or more": "5 kgotsa go feta",
-    "On a serving team": "O mo setlhopheng sa tirelo",
+    "In a serving department": "Mo lefapheng la tirelo",  // needs a fluent speaker
     "Served in the last 8 weeks": "O dirile mo dibekeng di le 8 tse di fetileng",
-    "Not on a team": "Ga a mo setlhopheng",
+    "Not in a department": "Ga se mo lefapheng",  // needs a fluent speaker
     "Everyone": "Botlhe",
     "Church Partners": "Balekane ba Kereke",
     "Attenders": "Ba ba tlang kerekeng",
@@ -1601,7 +1601,7 @@ I18n.add('tn', {
     "Back online – you can make changes again.": "O golagane gape – o ka fetola dilo gape.",
     "Set up Church & Trellis": "Baakanya Church & Trellis",
     "Welcome": "O amogetswe",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "O Motsamaisi wa ntlha. Se se tlhama dipeakanyo tsa kereke, melao ya boikhutso le ditlhopha dingwe tsa ntlha tsa tirelo (o ka di fetola tsotlhe moragonyana).",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "O mogolo wa ga-mathomo. Seno se tlhoma dipeakanyo tsa kereke, melao ya boikhutso le mafapha a a simologang a tirelo (o ka fetola tsotlhe morago).",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "Tsweetswee tsenya leina la gago go fetsa go baakanya phitlhelelo ya gago.",
     "Church name": "Leina la kereke",
     "Your first name": "Leina la gago la ntlha",
@@ -1972,7 +1972,7 @@ I18n.add('tn', {
     "A special service": "Tirelo e e kgethegileng",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "Sk. Labone le le Boitshepo, Labotlhano le le Molemo kgotsa Letsatsi la Keresemose. Tlhopha nngwe ya ditshitshinyo (letsatsi le a tlatswa) kgotsa kwala ya gago.",
     "e.g. Good Friday": "sk. Labotlhano le le Molemo",
-    "Teams like": "Ditlhopha jaaka",
+    "Departments like": "Mafapha jaaka",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "Maemo a a direlang mo ditirelong dingwe fela a latela e.",
     "Add special service": "Tsenya tirelo e e kgethegileng",
     "Ideas by kind of church": "Dikakanyo go ya ka mofuta wa kereke",
@@ -2299,7 +2299,7 @@ I18n.add('tn', {
     "Date of birth": "Letsatsi la botsalo",
     "Age": "Dingwaga",
     "Serving position": "Maemo a tirelo",
-    "Serving team": "Setlhopha sa tirelo",
+    "Serving department": "Lefapha la tirelo",  // needs a fluent speaker
     "Last served": "O diretse la bofelo",
     "Next serving": "Tirelo e e latelang",
     "Parents and guardians": "Batsadi le batlhokomedi",

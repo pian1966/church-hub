@@ -440,8 +440,8 @@ I18n.add('am', {
     "Accepted": "ተቀብሏል",
     "Said no": "አይ ብሏል",
     "You’re not on the roster in the coming weeks.": "በሚቀጥሉት ሳምንታት በፕሮግራሙ ውስጥ የሉም።",
-    "My teams": "የእኔ ቡድኖች",
-    "Not on a team yet – speak to the roster coordinator.": "ገና በቡድን ውስጥ የሉም – የፕሮግራም አስተባባሪውን ያነጋግሩ።",
+    "My departments": "የኔ ክፍሎች",  // needs a fluent speaker
+    "Not in a department yet – speak to the roster coordinator.": "ገና በማንኛውም ክፍል ውስጥ አይደለም – ከፕሮግራም አስተባባሪው ጋር ተነጋገር።",  // needs a fluent speaker
     "Serve with family or friends": "ከቤተሰብ ወይም ከጓደኞች ጋር ያገልግሉ",
     "Tell us who you’d like to serve with, and the roster will keep you together.": "ከማን ጋር ማገልገል እንደሚፈልጉ ይንገሩን፣ ፕሮግራሙም አብራችሁ ያቆያችኋል።",
     "My away dates": "የእኔ የማይገኝባቸው ቀናት",
@@ -615,7 +615,7 @@ I18n.add('am', {
     "Shares contact details": "የመገናኛ መረጃ ያጋራል",
     "My name, phone, email and home address may be seen by church staff and leaders, and by members as far as the church allows.": "ስሜ፣ ስልኬ፣ ኢሜይሌ እና የቤት አድራሻዬ በቤተ ክርስቲያኑ ሠራተኞች እና መሪዎች፣ እንዲሁም ቤተ ክርስቲያኑ በሚፈቅደው መጠን በአባላት ሊታዩ ይችላሉ።",
     "Music in services is called": "በአገልግሎቶች ውስጥ ያለው ሙዚቃ የሚጠራው",
-    "Music in services (also teams and positions named after it)": "በአገልግሎቶች ውስጥ ያለ ሙዚቃ (በስሙ የተሰየሙ ቡድኖችና ቦታዎችም)",
+    "Music in services (also departments and positions named after it)": "በአገልግሎት ውስጥ ሙዚቃ (ይህን ስም የያዙ ክፍሎች እና ቦታዎችንም ጨምሮ)",  // needs a fluent speaker
     "The team that leads music in services": "በአገልግሎቶች ሙዚቃን የሚመራው ቡድን",
     "Who leads the music in a service": "በአገልግሎት ሙዚቃውን የሚመራው",
     "Kept by the church office": "በቤተ ክርስቲያኑ ቢሮ የሚያዝ",
@@ -636,7 +636,7 @@ I18n.add('am', {
     "Withdraw": "መልስ",
     "OK": "እሺ",
     "Change": "ቀይር",
-    "You’re not on a serving team yet. Choose below where you’d like to help.": "ገና በአገልግሎት ቡድን ውስጥ የሉም። ከታች ለመርዳት የሚፈልጉበትን ይምረጡ።",
+    "You’re not serving in a department yet. Choose below where you’d like to help.": "ገና በየትኛውም ክፍል አያገለግሉም። ለመርዳት በፈለጉበት ከታች ይምረጡ።",  // needs a fluent speaker
     "Where would you like to help?": "የት መርዳት ይፈልጋሉ?",
     "First choose which Sunday service you come to (or a special service), then tap a position you’d like to help with. The roster coordinator will be in touch before you’re put on the roster.": "መጀመሪያ የሚመጡበትን የእሁድ አገልግሎት (ወይም ልዩ አገልግሎት) ይምረጡ፣ ከዚያም ሊረዱበት የሚፈልጉትን ቦታ ይንኩ። በመርሐ ግብሩ ላይ ከመመደብዎ በፊት የመርሐ ግብር አስተባባሪው ያገኝዎታል።",
     "Which Sunday service?": "የትኛው የእሁድ አገልግሎት?",
@@ -673,10 +673,10 @@ I18n.add('am', {
     "e.g. Bilingual": "ለምሳሌ ሁለት ቋንቋ",
     "Add your own": "የራስዎን ያክሉ",
     "Only Administrators can change the look and mood.": "መልኩንና ስሜቱን መለወጥ የሚችሉት አስተዳዳሪዎች ብቻ ናቸው።",
-    "Tap a position to switch it on or off at this service. Its volunteers stay on the team.": "በዚህ አገልግሎት ላይ ለማብራት ወይም ለማጥፋት ቦታውን ይንኩ። በጎ ፈቃደኞቹ በቡድኑ ውስጥ ይቆያሉ።",
+    "Tap a position to switch it on or off at this service. Its volunteers stay as they are.": "በዚህ አገልግሎት ቦታን ለማብራት ወይም ለማጥፋት ነካ አድርግ። በጎ ፈቃደኞቹ እንዳሉ ይቀራሉ።",  // needs a fluent speaker
     "Switch all on": "ሁሉንም አብራ",
     "Switch all off": "ሁሉንም አጥፋ",
-    "No departments yet. Add them under Teams.": "እስካሁን ክፍሎች የሉም። በቡድኖች ስር ያክሏቸው።",
+    "No departments yet. Add them under Departments.": "ገና ምንም ክፍሎች የሉም። በ«ክፍሎች» ስር ጨምራቸው።",  // needs a fluent speaker
     "Remove this service": "ይህን አገልግሎት አስወግድ",
     "Type a word first": "መጀመሪያ ቃል ይጻፉ",
     "That one is already there": "ያ አስቀድሞ አለ",
@@ -705,7 +705,7 @@ I18n.add('am', {
     "Reflective": "አሰላሳይ",
     "Choose a place to serve. The roster coordinator will be in touch before you’re put on the roster.": "የሚያገለግሉበትን ቦታ ይምረጡ። የፕሮግራም አስተባባሪው በፕሮግራሙ ከመመደብዎ በፊት ያነጋግርዎታል።",
     "I’d like to help": "መርዳት እፈልጋለሁ",
-    "You’re already on every team. Thank you!": "በሁሉም ቡድን ውስጥ አስቀድመው አሉ። አመሰግናለሁ!",
+    "You’re already serving in every department. Thank you!": "ቀድሞውኑ በሁሉም ክፍሎች እያገለገልክ ነው። እናመሰግናለን!",  // needs a fluent speaker
     "A position that has been removed": "የተወገደ ኃላፊነት",
     "Every week": "በየሳምንቱ",
     "Every 2 weeks": "በየ2 ሳምንቱ",
@@ -1100,7 +1100,7 @@ I18n.add('am', {
     "Updating cards…": "ካርዶች በመዘመን ላይ…",
     "Cards updated": "ካርዶች ተዘምነዋል",
     "Roster": "የአገልግሎት ፕሮግራም",
-    "Teams": "ቡድኖች",
+    "Departments": "ክፍሎች",  // needs a fluent speaker
     "Who is serving at each service. Families and friends who asked to serve together are kept together.": "በእያንዳንዱ አገልግሎት ማን እንደሚያገለግል። አብረው ለማገልገል የጠየቁ ቤተሰቦችና ጓደኞች አብረው ይቆያሉ።",
     "Earlier services": "ቀደም ያሉ አገልግሎቶች",
     "Earlier": "ቀደም",
@@ -1125,7 +1125,7 @@ I18n.add('am', {
     "Add someone": "ሰው ጨምር",
     "Why some slots are still empty": "አንዳንድ ቦታዎች ለምን ገና ባዶ ሆኑ",
     "{n} more needed": "ተጨማሪ {n} ያስፈልጋሉ",
-    "Add more people to the team, or ask someone directly with “+ Add someone”.": "ወደ ቡድኑ ተጨማሪ ሰዎችን ይጨምሩ፣ ወይም በ“+ ሰው ጨምር” አንድን ሰው በቀጥታ ይጠይቁ።",
+    "Add more people to this position, or ask someone directly with “+ Add someone”.": "በዚህ ቦታ ላይ ተጨማሪ ሰዎችን ጨምር፤ ወይም በ «+ ሰው ጨምር» በቀጥታ ሰው ጠይቅ።",  // needs a fluent speaker
     "Serves together with {names}.": "ከ{names} ጋር አብሮ ያገለግላል።",
     "Kept apart from {names}.": "ከ{names} ተለይቶ ይቆያል።",
     "This is a suggestion. Keep the suggestions to ask them.": "ይህ አስተያየት ነው። እነሱን ለመጠየቅ አስተያየቶቹን ያቆዩ።",
@@ -1142,10 +1142,10 @@ I18n.add('am', {
     "Serves together with {names} (when possible)": "ከ{names} ጋር አብሮ ያገለግላል (ሲቻል)",
     "Available": "ይገኛል",
     "Not available": "አይገኝም",
-    "No one is on this team yet. Add people under Teams.": "በዚህ ቡድን ውስጥ እስካሁን ማንም የለም። በቡድኖች ስር ሰዎችን ይጨምሩ።",
-    "Manage teams": "ቡድኖችን አስተዳድር",
+    "No one is in this department yet. Add people under Departments.": "በዚህ ክፍል ገና ማንም የለም። በ«ክፍሎች» ስር ሰዎችን ጨምር።",  // needs a fluent speaker
+    "Manage departments": "ክፍሎችን አስተዳድር",  // needs a fluent speaker
     "Who can serve in each position, and how often they’d like to.": "በእያንዳንዱ ቦታ ማን ሊያገለግል እንደሚችል፣ እና ምን ያህል ጊዜ እንደሚፈልጉ።",
-    "New team": "አዲስ ቡድን",
+    "New department": "አዲስ ክፍል",  // needs a fluent speaker
     "Set up the church’s departments.": "የቤተ ክርስቲያኑን ክፍሎች አዋቅር።",
     "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "{d} እና {p} እንደ Elvanto ይጨምራል (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service)፣ እያንዳንዱ በሚሰራባቸው አገልግሎቶች ምልክት ተደርጎበት።",
     "{n} department": "{n} ክፍል",
@@ -1191,18 +1191,18 @@ I18n.add('am', {
     "Click again to remove": "ለማስወገድ እንደገና ይጫኑ",
     "Added. {name} always serves with {names} – use “Fill the gaps” to place them too.": "ተጨምሯል። {name} ሁልጊዜ ከ{names} ጋር ያገለግላል – እነሱንም ለማስቀመጥ “ክፍተቶቹን ሙላ”ን ይጠቀሙ።",
     "Added – waiting for their reply": "ተጨምሯል – መልሳቸውን በመጠበቅ ላይ",
-    "Name of the new team (e.g. Prayer)": "የአዲሱ ቡድን ስም (ለምሳሌ ጸሎት)",
+    "Name of the new department (e.g. Music)": "የአዲስ ክፍል ስም (ለምሳሌ፦ ሙዚቃ)",  // needs a fluent speaker
     "Name of the position (e.g. Camera)": "የቦታው ስም (ለምሳሌ ካሜራ)",
     "How many people are needed per service?": "በአንድ አገልግሎት ስንት ሰዎች ያስፈልጋሉ?",
     "Add to {position}": "ወደ {position} ጨምር",
     "Person": "ሰው",
     "(child/teen)": "(ልጅ/ወጣት)",
     "How often would they like to serve?": "ምን ያህል ጊዜ ማገልገል ይፈልጋሉ?",
-    "Add team member": "የቡድን አባል ጨምር",
-    "{name} is off that team now": "{name} አሁን ከዚያ ቡድን ወጥቷል",
-    "{name} is on the team – they can now be rostered": "{name} በቡድኑ ውስጥ ነው – አሁን በፕሮግራም ሊቀመጥ ይችላል",
+    "Add someone to this position": "ሰው በዚህ ቦታ ላይ ጨምር",  // needs a fluent speaker
+    "{name} is off that position now": "{name} ከዚያ ቦታ አሁን ወጥቷል",  // needs a fluent speaker
+    "{name} has joined – they can now be rostered": "{name} ተቀላቅሏል – አሁን በፕሮግራም ሊመደቡ ይችላሉ",  // needs a fluent speaker
     "A short reply for them (they will see it)": "ለእነሱ አጭር መልስ (ያዩታል)",
-    "e.g. The team is full for now – we’ll ask you in the new year": "ለምሳሌ ቡድኑ ለአሁን ሞልቷል – በአዲሱ ዓመት እንጠይቅዎታለን",
+    "e.g. This position is full for now – we’ll ask you in the new year": "ለምሳሌ፦ ይህ ቦታ ለአሁኑ ሞልቷል – በአዲሱ ዓመት እንጠይቃለን",  // needs a fluent speaker
     "Send": "ላክ",
     "Reply sent": "መልስ ተልኳል",
     "Small groups that care for one another": "እርስ በርሳቸው የሚተሳሰቡ ትናንሽ ቡድኖች",
@@ -1259,9 +1259,9 @@ I18n.add('am', {
     "Record a death": "ሞትን መዝግብ",
     "This was a duplicate record. It was merged into {link} and is kept only for the church’s records.": "ይህ የተደገመ መዝገብ ነበር። ከ{link} ጋር ተዋህዷል፣ ለቤተ ክርስቲያኑ መዝገብ ብቻ ይቀመጣል።",
     "{name} died on {date}.": "{name} በ{date} አረፈ።",
-    "They are no longer on rosters or teams, in the directory or able to sign in, and won’t receive messages.": "ከእንግዲህ በፕሮግራሞች ወይም ቡድኖች፣ በማውጫው ውስጥ የሉም፣ መግባትም አይችሉም፣ መልእክትም አይደርሳቸውም።",
+    "They are no longer on rosters or in departments, in the directory or able to sign in, and won’t receive messages.": "ከአሁን በኋላ በፕሮግራሞች ወይም በክፍሎች፣ በማውጫው ውስጥ አይደሉም፣ መግባትም አይችሉም፣ መልዕክቶችም አይደርሳቸውም።",  // needs a fluent speaker
     "They are out of the directory and won’t receive messages.": "ከማውጫው ወጥተዋል፣ መልእክትም አይደርሳቸውም።",
-    "Finish: take off rosters, teams, leave and sign-in": "ጨርስ፦ ከፕሮግራሞች፣ ቡድኖች፣ ፈቃድና መግቢያ አውጣ",
+    "Finish: take off rosters, departments, leave and sign-in": "ጨርስ፦ ከፕሮግራም፣ ከክፍሎች፣ ከፈቃድ እና ከመግባት አውጣ",  // needs a fluent speaker
     "The church office will finish taking them off rosters and sign-in.": "የቤተ ክርስቲያኑ ቢሮ ከፕሮግራሞችና ከመግቢያ ማውጣቱን ይጨርሳል።",
     "Recorded by mistake?": "በስህተት ተመዝግቧል?",
     "Church Partner": "የቤተ ክርስቲያን አጋር",
@@ -1296,7 +1296,7 @@ I18n.add('am', {
     "Only pastors can see this": "ይህን ማየት የሚችሉት ፓስተሮች ብቻ ናቸው",
     "Edit volunteering": "በፈቃደኝነት ማገልገልን አስተካክል",
     "There are no departments yet. Set them up under {link} first.": "ገና ክፍሎች የሉም። መጀመሪያ በ{link} ስር ያዋቅሯቸው።",
-    "Rosters → Teams": "የአገልግሎት ፕሮግራሞች → ቡድኖች",
+    "Rosters → Departments": "ፕሮግራሞች → ክፍሎች",  // needs a fluent speaker
     "Departments and positions": "ክፍሎችና ቦታዎች",
     "How often (for new positions)": "ምን ያህል ጊዜ (ለአዲስ ቦታዎች)",
     "Volunteering: {name}": "በፈቃደኝነት ማገልገል፦ {name}",
@@ -1472,16 +1472,16 @@ I18n.add('am', {
     "Children must be in a household, so the church knows who they live with.": "ቤተ ክርስቲያኑ ከማን ጋር እንደሚኖሩ እንዲያውቅ ልጆች በቤተሰብ ውስጥ መሆን አለባቸው።",
     "Added – now record their consent": "ተጨምሯል – አሁን ፈቃዳቸውን ይመዝግቡ",
     "Record the death of {name}": "የ{name}ን ሞት መዝግብ",
-    "They stay on the church records, but come off rosters, teams, the directory and messages, and can no longer sign in.": "በቤተ ክርስቲያኑ መዝገቦች ላይ ይቆያሉ፣ ነገር ግን ከፕሮግራሞች፣ ቡድኖች፣ ማውጫውና መልእክቶች ይወጣሉ፣ ከእንግዲህም መግባት አይችሉም።",
+    "They stay on the church records, but come off rosters, departments, the directory and messages, and can no longer sign in.": "በቤተ ክርስቲያኑ መዝገብ ይቆያሉ፣ ነገር ግን ከፕሮግራም፣ ከክፍሎች፣ ከማውጫና ከመልዕክት ይወጣሉ፤ ከአሁን በኋላም መግባት አይችሉም።",  // needs a fluent speaker
     "Pastoral note": "የእረኝነት ማስታወሻ",
     "e.g. Family would like a visit next week": "ለምሳሌ ቤተሰቡ በሚቀጥለው ሳምንት ጉብኝት ይፈልጋል",
     "Only pastors see it.": "የሚያዩት ፓስተሮች ብቻ ናቸው።",
     "Record": "መዝግብ",
     "Recorded.": "ተመዝግቧል።",
     "Taken off rosters and sign-in.": "ከፕሮግራሞችና ከመግቢያ ወጥቷል።",
-    "Taken off rosters, teams, leave and sign-in": "ከፕሮግራሞች፣ ቡድኖች፣ ፈቃድና መግቢያ ወጥቷል",
+    "Taken off rosters, departments, leave and sign-in": "ከፕሮግራም፣ ከክፍሎች፣ ከፈቃድ እና ከመግባት ተወግዷል",  // needs a fluent speaker
     "Click again: undo the death record": "እንደገና ይጫኑ፦ የሞት መዝገቡን ቀልብስ",
-    "Undone. Give them app access, teams and their place on the roster again if needed.": "ተቀልብሷል። ካስፈለገ የመተግበሪያ መዳረሻን፣ ቡድኖችንና በፕሮግራሙ ላይ ያላቸውን ቦታ እንደገና ይስጧቸው።",
+    "Undone. Give them app access, departments and their place on the roster again if needed.": "ተመልሷል። አስፈላጊ ከሆነ የመተግበሪያ መዳረሻ፣ ክፍሎችና በፕሮግራሙ ውስጥ ያላቸውን ቦታ መልስ።",  // needs a fluent speaker
     "Added": "ተጨምሯል",
     "Choose the person, or type the name of someone not in Church & Trellis.": "ሰውየውን ይምረጡ፣ ወይም በChurch & Trellis ውስጥ የሌለን ሰው ስም ይጻፉ።",
     "That person is already listed for this child.": "ያ ሰው ለዚህ ልጅ አስቀድሞ ተዘርዝሯል።",
@@ -1533,7 +1533,7 @@ I18n.add('am', {
     "{name} marked as left. Delete them later under Privacy → Retention.": "{name} እንደለቀቀ ምልክት ተደርጓል። በኋላ በግላዊነት → ማቆያ ስር ይሰርዟቸው።",
     "{n} needed": "{n} ያስፈልጋሉ",
     "not active": "ንቁ አይደለም",
-    "not on this team": "በዚህ ቡድን ውስጥ የለም",
+    "not in this position": "በዚህ ቦታ አይደለም",  // needs a fluent speaker
     "serves at other services": "በሌሎች አገልግሎቶች ያገለግላል",
     "already serving at this service": "በዚህ አገልግሎት አስቀድሞ ያገለግላል",
     "said no to this service": "ለዚህ አገልግሎት አይ ብሏል",
@@ -1558,9 +1558,9 @@ I18n.add('am', {
     "Visiting Minister": "ጎብኚ አገልጋይ",
     "1 person": "1 ሰው",
     "5 or more": "5 ወይም ከዚያ በላይ",
-    "On a serving team": "በአገልግሎት ቡድን ውስጥ",
+    "In a serving department": "በአገልግሎት ክፍል ውስጥ",  // needs a fluent speaker
     "Served in the last 8 weeks": "ባለፉት 8 ሳምንታት ያገለገሉ",
-    "Not on a team": "በቡድን ውስጥ የሌሉ",
+    "Not in a department": "በማንኛውም ክፍል ውስጥ አይደለም",  // needs a fluent speaker
     "Everyone": "ሁሉም",
     "Church Partners": "የቤተ ክርስቲያን አጋሮች",
     "Attenders": "ተሳታፊዎች",
@@ -1601,7 +1601,7 @@ I18n.add('am', {
     "Back online – you can make changes again.": "ተመልሰው ተገናኝተዋል – አሁን እንደገና መቀየር ይችላሉ።",
     "Set up Church & Trellis": "Church & Trellisን አዋቅር",
     "Welcome": "እንኳን ደህና መጡ",
-    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving teams (you can change them all later).": "እርስዎ የመጀመሪያው አስተዳዳሪ ነዎት። ይህ የቤተ ክርስቲያኑን ቅንብሮች፣ የፈቃድ ደንቦችንና አንዳንድ የመጀመሪያ የአገልግሎት ቡድኖችን ይፈጥራል (ሁሉንም በኋላ መቀየር ይችላሉ)።",
+    "You are the first Administrator. This creates the church’s settings, the leave rules and some starter serving departments (you can change them all later).": "አንተ የመጀመሪያው አስተዳዳሪ ነህ። ይህ የቤተ ክርስቲያኑን ቅንብሮች፣ የፈቃድ ህጎችና አንዳንድ መነሻ የአገልግሎት ክፍሎችን ይፈጥራል (ሁሉንም በኋላ መቀየር ትችላለህ)።",  // needs a fluent speaker
     "Please add your name to finish setting up your access.": "የመዳረሻዎን ማዋቀር ለመጨረስ እባክዎ ስምዎን ያክሉ።",
     "Church name": "የቤተ ክርስቲያኑ ስም",
     "Your first name": "የመጀመሪያ ስምዎ",
@@ -1972,7 +1972,7 @@ I18n.add('am', {
     "A special service": "ልዩ አገልግሎት",
     "E.g. Maundy Thursday, Good Friday or Christmas Day. Choose one of the suggestions (the date is filled in) or type your own.": "ለምሳሌ ጸሎተ ሐሙስ፣ ስቅለት ወይም ገና። ከአስተያየቶቹ አንዱን ይምረጡ (ቀኑ ይሞላል) ወይም የራስዎን ይጻፉ።",
     "e.g. Good Friday": "ለምሳሌ ስቅለት",
-    "Teams like": "ቡድኖች እንደ",
+    "Departments like": "ክፍሎች እንደ",  // needs a fluent speaker
     "Positions that only serve some services follow this one.": "በአንዳንድ አገልግሎቶች ብቻ የሚያገለግሉ ቦታዎች ይህን ይከተላሉ።",
     "Add special service": "ልዩ አገልግሎት ጨምር",
     "Ideas by kind of church": "በቤተ ክርስቲያን ዓይነት ሀሳቦች",
@@ -2299,7 +2299,7 @@ I18n.add('am', {
     "Date of birth": "የትውልድ ቀን",
     "Age": "ዕድሜ",
     "Serving position": "የአገልግሎት ቦታ",
-    "Serving team": "የአገልግሎት ቡድን",
+    "Serving department": "የአገልግሎት ክፍል",  // needs a fluent speaker
     "Last served": "ለመጨረሻ ጊዜ ያገለገሉበት",
     "Next serving": "ቀጣይ አገልግሎት",
     "Parents and guardians": "ወላጆችና አሳዳጊዎች",

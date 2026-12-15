@@ -102,6 +102,9 @@ var Hub = (function () {
     // (settings.seeCare; Church Partners only the people in the church directory). Church Partners also get the Care groups
     // page for their own group when "Their own group: see all its members" is ticked (settings.seeCareOwn).
     if (perm === 'care.view' && !Store.previewCare() && Access.seesCare(Store.settings(), myRole())) return true;
+    // The Rector (Senior Pastor) reads everyone's volunteering, and only reads it (js/access.js seesVolunteers; firestore.rules
+    // teamPools, serveSwaps, crews, awayAsks, serveOffers). Changing it stays with the roster team ('rosters.manage').
+    if (perm === 'rosters.volunteers') return can('rosters.manage') || (!Store.preview() && Access.seesVolunteers(Store.settings(), myRole(), user.id));
     // A part's own permissions (js/access.js PARTS: e.g. 'board.keep'): by kind of person, a Pastor's tick, or a job
     if (Access.isPartPerm(perm)) return Access.allows(perm, { kind: Access.kindOf(myRole(), attendee()), ticks: myRole() === 'pastor' ? pastorTicks() : [],
       id: Store.preview() ? '' : user.id, settings: Store.settings(), people: Store.find('people', function (x) { return x.active !== false && !x.binnedAt && !x.mergedInto; }),

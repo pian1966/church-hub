@@ -373,3 +373,18 @@ Regular times, days and venues are in **Settings → Church Services**. The date
 dates**: add them with **Add services**. Roster coordinators and Administrators can remove one with its bin (its roster goes too), or use
 **Stop holding a regular service…** there, which removes its services (and their rosters) from a date. Pastors and the
 church secretary cancel a service instead. See [settings.md](settings.md).
+
+## Can the Senior Pastor see everyone's volunteering?
+For: Senior Pastor, Administrators
+Also asked: Can the Rector see who volunteers? Let the Rector see volunteer info. Does the minister see the departments? Senior Pastor volunteering.
+
+Yes, reading only. The Senior Pastor chosen under **Settings → What Pastors can do** sees everyone's volunteering without
+being a Roster coordinator: on a person's page the **Volunteering** panel (what they offer to do, their departments, how
+often and who they serve with or apart from), and **Rosters → Departments**, where every department, position and the
+people in it are listed, together with **Offers to serve**. They also see who has been asked to take someone's place and
+the days-away asks.
+
+The Senior Pastor cannot change any of it: there is no **Add**, **Remove**, **New department** or **Add a position**
+button for them, and **Yes** and **Not now** on an offer stay with the Roster coordinators, Administrators and the
+department's own leaders. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
+Leave and days away are separate and were already the Senior Pastor's to see (see [leave.md](leave.md)).

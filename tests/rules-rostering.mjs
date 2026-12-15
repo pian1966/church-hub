@@ -805,4 +805,57 @@ export default async function (x) {
     for (const p of ['people/p61', 'directory/p61', 'contacts/p61', 'details/p61', 'blockouts/b1', 'skills/p61_rremp', 'teamPools/raway']) await cannot(bot.doc(p).get());
     for (const c of ['people', 'blockouts', 'declineNotes', 'messages', 'awayAsks', 'remindTo']) await cannot(bot.collection(c).get());
   });
+
+  /* ---------- The Rector reads everyone's volunteering, and only reads it (15 Dec 2026) ----------
+   * firestore.rules teamPools, serveSwaps, crews, awayAsks, turnReminders, smsUse, serveOffers: each read ends "|| rector()".
+   * The Rector is a Pastor whose person id is settings.seniorPastorId - never inside rosterer(), which also gates the writes. */
+  await t('rosters: the Rector reads everyone\'s volunteering, and changes none of it', async () => {
+    await seed({
+      'people/p70': person('p70', 'Staff', { firstName: 'Rex' }),
+      'roles/rector@example.com': { role: 'pastor', personId: 'p70' },
+      // This check's own records, so nothing an earlier check answered or removed can change what it proves
+      'teamPools/rvol': { people: [], skills: [], away: [], groups: [] },
+      'serveSwaps/rvol': { status: 'asked', fromId: 'p51', toId: 'p54', toName: 'A p54', toIds: [], teamId: 'rsound', serviceId: 'rjan', positionId: 'rdesk' },
+      'crews/rvol': { people: ['p51'], list: [] },
+      'awayAsks/rvol': { from: '2027-09-01', to: '2027-09-30', people: ['p51'], free: [], away: [], fromId: 'p05', teamId: '' },
+      'turnReminders/rvol': { date: '2027-09-05', mail: [], sms: [], fail: [], v: 1, personId: 'p51' },
+      'smsUse/2027-09': { sent: 3 },
+      'serveOffers/rvol': { personId: 'p51', positionId: 'rdesk', teamId: 'rsound', kind: 'join', status: 'waiting' },
+      'settings/church': Object.assign({}, church, { seniorPastorId: 'p70' })
+    });
+    const rector = user('rector@example.com');
+    const VOL = { teamPools: 'teamPools/rvol', serveSwaps: 'serveSwaps/rvol', crews: 'crews/rvol', awayAsks: 'awayAsks/rvol',
+      turnReminders: 'turnReminders/rvol', smsUse: 'smsUse/2027-09', serveOffers: 'serveOffers/rvol' };
+    // Reads: one record, and the whole list, for each of the seven
+    for (const c of Object.keys(VOL)) { await can(rector.doc(VOL[c]).get()); await can(rector.collection(c).get()); }
+    // ...and never a change to any of them
+    await cannot(rector.doc('teamPools/rvol').set({ people: [], skills: [], away: [], groups: [] }));
+    await cannot(rector.doc('crews/rvol').set({ people: ['p51'], list: [] }));
+    await cannot(rector.doc('smsUse/2027-09').set({ sent: 0 }));
+    await cannot(rector.doc('turnReminders/rvol').set({ date: '2027-09-05', mail: ['first:p51'], sms: [], fail: [], v: 2, personId: 'p51' }));
+    await cannot(rector.doc('serveOffers/rvol').delete()); await cannot(rector.doc('serveOffers/rvol').update({ status: 'declined', updatedAt: 'x' }));
+    await cannot(rector.doc('awayAsks/rvol').update({ free: ['p51'], updatedAt: 'x' })); await cannot(rector.doc('awayAsks/rvol').delete());
+    await cannot(rector.doc('serveSwaps/rvol').update({ status: 'taken', updatedAt: 'x' }));
+    // ...and none of the roster team's other powers come with it
+    await cannot(rector.doc('teams/rsound').update({ name: 'Sound and light' }));
+    await cannot(rector.doc('rosterPeriods/2027-01').update({ state: 'published' }));
+    await cannot(rector.doc('rosterConfig/main').set({ allowLeaderPostPublishEdits: true }));
+    // It is the Rector, not every Pastor: the same person, with no Senior Pastor chosen, is refused again
+    await seed({ 'settings/church': church });
+    for (const c of Object.keys(VOL)) { await cannot(rector.doc(VOL[c]).get()); await cannot(rector.collection(c).get()); }
+    await seed({ 'settings/church': Object.assign({}, church, { seniorPastorId: 'p70' }) });
+    // Everyone else reads exactly what they read before, no more and no less.
+    // Another Pastor and Children's ministry: none of the seven (these records are about p51, and they lead no team here)
+    for (const db of [pastor, kids]) { for (const c of Object.keys(VOL)) await cannot(db.doc(VOL[c]).get()); }
+    // The volunteer these records are about (p51) still reads their own, and still nothing church-wide
+    for (const r of ['serveSwaps/rvol', 'crews/rvol', 'awayAsks/rvol', 'turnReminders/rvol', 'serveOffers/rvol']) await can(vol.doc(r).get());
+    await cannot(vol.doc('teamPools/rvol').get()); await cannot(vol.doc('smsUse/2027-09').get());
+    // An attendee who serves, and who none of these records is about: none of them
+    for (const c of Object.keys(VOL)) await cannot(visitor.doc(VOL[c]).get());
+    // A team leader keeps their own narrower view, and gains nothing church-wide
+    await cannot(lead.collection('teamPools').get()); await cannot(lead.collection('awayAsks').get()); await cannot(lead.doc('awayAsks/rvol').get());
+    await can(lead.doc('teamPools/raway').get()); await can(lead.collection('awayAsks').where('teamId', '==', 'raway').get());
+    // The roster team is untouched
+    for (const c of Object.keys(VOL)) await can(rosters.collection(c).get());
+  });
 }

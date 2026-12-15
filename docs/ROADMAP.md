@@ -18,6 +18,9 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Set up the robot (docs/ELVANTO-ROBOT.md steps 1–5), switch over with step 6
 - ⬜ Re-publish the database rules (FIREBASE-SETUP step 7) after 0.69 – Archive security fixes (or let the "Publish database rules" workflow do it)
 - ⬜ Before releasing to other churches: translate the 21 extra languages in one go (`docs/RELEASE.md`; Home counts what is waiting)
+- ⬜ Re-publish the database rules after 0.156.2 (the Rector reads everyone's volunteering) – or let the "Publish database rules" workflow do it
+- ⬜ Decide what, if anything, should show the Rector the reminders log (`turnReminders`) and the month's SMS count (`smsUse`). Both were opened to the Rector in 0.156.2 because the church asked for everything a Roster coordinator sees, but no page in the app reads either from the database today (Settings → Reminders takes the SMS count from `robotStatus`), so the two rules grant a permission nothing uses – about 54 of the 188 compiled bytes. Either give them a screen, or take the two `|| rector()` back and win the bytes
+- ⬜ Volunteering translations: the isiZulu, isiXhosa and Sesotho lines added in 0.156.2 are AI drafts – a fluent speaker to read them (`docs/architecture/handover/departments-fluent-review.md` has the others)
 - ⬜ Fluent speakers check the isiZulu and isiXhosa (js/i18n/*.js – one line per text); then decide whether to translate staff screens too
 
 **Church to do – people and Leave**

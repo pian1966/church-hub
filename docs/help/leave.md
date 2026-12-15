@@ -95,7 +95,7 @@ Also asked: Leave report. Payroll. Download balances.
 
 - **Leave → Dashboard**: who's away, what's waiting, leave about to be lost, the weekly "who's away" email, and
   **Payroll: unpaid leave**.
-- **Leave → Team balances** (Administrators and the Senior Pastor): everyone's balances – **Download team balances**, **Print: all staff summary** or **Print: all
+- **Leave → Team balances** (Administrators and the Senior Pastor): at the top, a ring counts down the days left in the leave year, with how many requests are **Waiting for approval** and how many people **may lose leave**; under **Where the team’s leave stands**, a bar for each kind of leave shows what the team has **Taken**, what is **Waiting** and what is **Left** (the thin line is how far through the leave year we are), and each person's number has a small bar under it. Below that, everyone's balances – **Download team balances**, **Print: all staff summary** or **Print: all
   staff in full**. Click a name for that person's leave in detail, with **Print report** and **Download report**.
 
 ## Does leave still go into Elvanto?

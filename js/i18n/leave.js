@@ -293,5 +293,16 @@ I18n.rows([
     ['calendar day', 'kalenderdag', 'usuku lwekhalenda', 'usuku lwekhalenda'],
     ['calendar days', 'kalenderdae', 'izinsuku zekhalenda', 'iintsuku zekhalenda'],
     ['Days left in {year}', 'Dae oor in {year}', 'Izinsuku ezisele ku-{year}', 'Iintsuku ezishiyekileyo ku-{year}'],
+    ["The leave year ends in {n} day", "Die verlofjaar eindig oor {n} dag", "Unyaka wekhefu uphela ngosuku olu-{n}", "Unyaka wekhefu uphela ngosuku olu-{n}"],
+    ["The leave year ends in {n} days", "Die verlofjaar eindig oor {n} dae", "Unyaka wekhefu uphela ezinsukwini ezingu-{n}", "Unyaka wekhefu uphela kwiintsuku ezi-{n}"],
+    ["The leave year ends today", "Die verlofjaar eindig vandag", "Unyaka wekhefu uphela namuhla", "Unyaka wekhefu uphela namhlanje"],
+    ["The leave year ends on {date}.", "Die verlofjaar eindig op {date}.", "Unyaka wekhefu uphela ngomhla ka-{date}.", "Unyaka wekhefu uphela ngomhla we-{date}."],
+    ["day left", "dag oor", "usuku olusele", "usuku olushiyekileyo"],
+    ["days left", "dae oor", "izinsuku ezisele", "iintsuku ezishiyekileyo"],
+    ["People who may lose leave", "Mense wat verlof kan verloor", "Abantu abangase balahlekelwe yikhefu", "Abantu abanokulahlekelwa yikhefu"],
+    ["First deadline: {date}", "Eerste sperdatum: {date}", "Usuku lokugcina lokuqala: {date}", "Usuku lokugqibela lokuqala: {date}"],
+    ["Where the team’s leave stands", "Waar die span se verlof staan", "Lapho ikhefu leqembu lime khona", "Apho ikhefu leqela limi khona"],
+    ["{left} left of {total}", "{left} oor van {total}", "{left} asele kwa-{total}", "{left} eseleyo kwa-{total}"],
+    ["How far through the leave year we are", "Hoe ver ons deur die verlofjaar is", "Ukuthi sesihambe kangakanani onyakeni wekhefu", "Ukuba sihambe kangakanani kunyaka wekhefu"],
     ['Leave is for church staff.', 'Verlof is vir kerkpersoneel.', 'Ikhefu lelabasebenzi besonto.', 'Ikhefu lelabasebenzi becawe.']
 ]);

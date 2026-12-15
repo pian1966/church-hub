@@ -126,7 +126,7 @@ function serve() {
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errs.push(m.text()); });
     const HOME = opts && opts.localhost ? BASE.replace('127.0.0.1', 'localhost') : BASE;   // Chrome's pretend fingerprint (tests/app/biolock.js) only works on a name, not an IP address
     await page.route(u => !u.href.startsWith(HOME.slice(0, HOME.indexOf('/index.html'))) && !u.href.startsWith('http://127.0.0.1'), r => r.abort());       // no internet: fonts, Firebase CDN
-    await page.addInitScript(([fakeSrc, seed, mail, app, standalone, older]) => {
+    await page.addInitScript(([fakeSrc, seed, mail, app, standalone, older, hold]) => {
       window.CHURCH_HUB_FIREBASE = { apiKey: 'test-only', projectId: 'demo-church-hub', authDomain: 'localhost', appId: 'test', googleWebClientId: app && app.clientId || '' };
       // Stand-in for the Android app's bridge (android/…/MainActivity.java): Android's account picker returns a Google ID token
       if (app) window.ChurchHubApp = Object.assign({ version: () => '1.0.7', retry: () => {}, googleSignIn: id => { window.__appGoogle = id; setTimeout(() => window.churchHubGoogle('id-token-for-' + id), 0); } },
@@ -137,9 +137,10 @@ function serve() {
         unlock: (token, title, subtitle) => { (window.__unlocks = window.__unlocks || []).push({ title, subtitle }); const a = window.__lockAnswer || localStorage.getItem('__lockAnswer') || 'ok'; setTimeout(() => window.churchHubUnlocked && window.churchHubUnlocked(token, a), 30); } });
       (0, eval)(fakeSrc);
       window.__fake.seed(seed); window.__fake.olderRules = older;
+      if (hold) window.__fake.hold = new RegExp(hold);   // these lists don't arrive until the test says (__fake.release())
       if (mail) window.__fake.setUser({ email: mail, emailVerified: true });
       if (standalone) Object.defineProperty(window.navigator, 'standalone', { get: () => true });   // opened from an iPhone's home screen
-    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older)]);
+    }, [fake, docs, email, (opts && opts.app) || null, !!(opts && opts.standalone), !!(opts && opts.older), (opts && opts.hold) || '']);
     await page.goto(HOME);
     const ready = await page.waitForSelector('.app, .signin-card h1', { timeout: 8000 });
     const docsNow = () => page.evaluate(() => window.__fake.docs);

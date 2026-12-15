@@ -3502,7 +3502,9 @@ var Store = (function () {
       return b.commit();
     }
     /** One record, or a list asked for exactly as the rules can prove it (rules are not filters). wheres: [[field, op, value]…] */
-    function careGet(path) { return doc(path).get().then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
+    // fresh: ask the database itself, never this device's copy (a deciding look: "is there an entry?" must not be answered from an old copy,
+    // and fails when there is no connection instead of guessing)
+    function careGet(path, fresh) { return doc(path).get(fresh ? { source: 'server' } : undefined).then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
     function careQuery(c, wheres) {   // a value { __ms } is a time; '__name__' is the record's id
       var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
       return q.get().then(function (snap) { took(c, size(snap)); return snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; }); });
@@ -4138,15 +4140,47 @@ var Store = (function () {
    *  here, and the timetable is written with it. changes: the boxes that change; what: a few words for the log ("care level 2 to 3"). */
   /** A person's entry for the team, when the phone holds only the open ones: the phone's copy, else (live) the one record, fetched once
    *  (the team may read any entry). A closed one is remembered until it is saved, so careSave reopens it instead of writing a new one
-   *  over it. Resolves the entry or null. */
+   *  over it. Resolves the entry or null (there is none). Rejects with code 'look-failed' when it could not look (no connection, refused):
+   *  "could not look" is never "not there", so nobody is added as new over an entry that exists. */
   var careSeen = {};
+  function careLookFailed(x) { var e = new Error('look-failed'); e.code = 'look-failed'; e.cause = x; return e; }
   function careFind(pid) {
     var e = get('care', pid); if (e) return Promise.resolve(e);
     if (!LIVE) return Promise.resolve(null);
-    return Live.careGet('care/' + pid).then(function (x) { if (x) careSeen[pid] = x; else delete careSeen[pid]; return x; }, function () { return null; });
+    return Live.careGet('care/' + pid, true).then(function (x) { if (x) careSeen[pid] = x; else delete careSeen[pid]; return x; }, function (x) { throw careLookFailed(x); });
   }
-  function careSave(pid, changes, what) {
-    var was = get('care', pid) || careSeen[pid] || null, st = settings() || {}, me = careMe(), today = careToday();
+  /** careSave(pid, changes, what, opts). Never a whole entry built from nothing over one that exists: when this phone holds no copy (the
+   *  open entries' list has not arrived, or the entry is closed – a team phone holds only open ones), the one record is looked up first
+   *  (live; one read, only then). Then:
+   *    open    → only the boxes that change (update), as when it is loaded;
+   *    closed  → refused, code 'closed' (and closedWhy), unless changes.open === true (Reopen their care);
+   *    none    → a new entry (set);
+   *    could not look → refused, code 'look-failed'.
+   *  opts.add (the Add dialog, Add from the paper list, Add to the care list from a referral): adding someone who is already on the care
+   *  list (an open entry) changes nothing about their care – their care level, why, where, visitors and consent stay as they are. A
+   *  referral (changes.ref) is linked to the entry and nothing else. Resolves the entry with already: true (the screen opens it). */
+  function careSave(pid, changes, what, opts) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var have = get('care', pid) || careSeen[pid] || null;
+    var look = have || !LIVE ? Promise.resolve(have) : Live.careGet('care/' + pid, true).then(function (x) { if (x) careSeen[pid] = x; return x; }, function (x) { throw careLookFailed(x); });
+    return look.then(function (was) {
+      if (was && was.open === false && !(changes && changes.open === true)) { var shut = new Error('closed'); shut.code = 'closed'; shut.closedWhy = was.closedWhy || ''; return Promise.reject(shut); }
+      if (was && was.open !== false && opts && opts.add) return careAlready(pid, was, changes);
+      return careWrite(pid, was, changes, what);
+    });
+  }
+  /** An add that met an open entry: a referral is linked (ref, with a log line), nothing else changes. */
+  function careAlready(pid, was, changes) {
+    var out = function () { var e = copy(was); delete e._at; e.id = pid; e.already = true; return e; };
+    if (!(changes && changes.ref) || (was.ref && was.ref.id === changes.ref.id)) { delete careSeen[pid]; return Promise.resolve(out()); }
+    var data = { ref: copy(changes.ref), log: Visits.logAdd(was.log, Visits.logLine(careToday(), careMe(), 'referral linked')), updatedAt: now() };
+    return careOps([{ how: 'update', path: 'care/' + pid, data: data }]).then(function () {
+      delete careSeen[pid];
+      var e = out(); e.ref = data.ref; e.log = data.log; e.updatedAt = data.updatedAt; return e;
+    });
+  }
+  function careWrite(pid, was, changes, what) {
+    var st = settings() || {}, me = careMe(), today = careToday();
     // open: true on a closed entry reopens it: a new time on the care list (Visits.reopen says what starts again)
     var re = changes && changes.open === true ? Visits.reopen(was, today, changes.level) : null;
     var e = Object.assign({ id: pid, open: true, level: 0, why: 'ill', since: today, levelOn: today, where: 'home', gid: '', visitors: [], consent: 'none', log: [], done: [], createdAt: now() }, was ? copy(was) : {}, re ? re.set : {}, copy(changes || {}));
@@ -4251,7 +4285,16 @@ var Store = (function () {
     var was = need.id ? get('careNeeds', need.id) : null, id = need.id || uid('nd'), e = get('care', need.pid);
     var d = Object.assign({ pid: need.pid, gid: e ? e.forGroup || '' : '', kind: need.kind, who: need.who || '', by: need.by || '', text: need.text || '', done: !!need.done, createdBy: was ? was.createdBy : careMe(), createdAt: was ? was.createdAt : now() },
       need.to ? { to: need.to } : {}, need.fromVisit ? { fromVisit: need.fromVisit } : {});
-    var ops = [{ how: 'set', path: 'careNeeds/' + id, data: d }];
+    var op = { how: 'set', path: 'careNeeds/' + id, data: d };
+    if (need.id) {
+      // A need that exists: only the boxes passed that change (update), so those not passed (fromVisit, to, doneBy, doneOn) are kept; who
+      // made it and when never change. Its Care Group only from the entry this phone holds (else it stays as it is).
+      var ch = {}; Object.keys(d).forEach(function (k) { if (k !== 'createdBy' && k !== 'createdAt' && (!was || JSON.stringify(was[k]) !== JSON.stringify(d[k]))) ch[k] = d[k]; });
+      if (!e) delete ch.gid;
+      if (!Object.keys(ch).length) return Promise.resolve(id);
+      op = { how: 'update', path: 'careNeeds/' + id, data: ch };
+    }
+    var ops = [op];
     return careOps(ops).then(function () {
       var after = [];
       if (e && e.open) after.push(careOps([careDueOp(e)]).catch(function () {}));
@@ -4290,17 +4333,53 @@ var Store = (function () {
       if (f && f.kind === 'concern' && isPastor()) return careOps([careNote('pc_done_' + id, 'done', f.by, id)]).catch(function () {});
     });
   }
-  function careReturnSave(data) { var ym = careToday().slice(0, 7), d = copy(data); d.at = careToday(); return careOps([{ how: 'set', path: 'careReturns/' + ym + '_' + careMe(), data: d }]); }
-  function careTeamSave(pid, data) { return careOps([{ how: 'set', path: 'careTeam/' + pid, data: copy(data) }]).then(function () { audit('Pastoral care: a visitor’s dates changed', 'care'); }); }
+  /** A visitor's monthly return. from: the form as it opened (the screen's copy): only the boxes that differ from it are saved, merged
+   *  into the return, so a form that opened before last time's answers reached this phone can't replace them. A first return (none saved
+   *  yet: live, looked up when this phone holds no copy) is saved whole; could not look: refused, code 'look-failed'. Without from, the
+   *  whole form (as before). */
+  function careReturnSave(data, from) {
+    var id = careToday().slice(0, 7) + '_' + careMe(), d = copy(data), path = 'careReturns/' + id;
+    var whole = function () { d.at = careToday(); return careOps([{ how: 'set', path: path, data: d }]); };
+    var changed = function () {
+      var ch = {}; Object.keys(d).forEach(function (k) { if (JSON.stringify(d[k]) !== JSON.stringify(from[k])) ch[k] = d[k]; });
+      ch.at = careToday();
+      return careOps([{ how: 'set', merge: true, path: path, data: ch }]);
+    };
+    if (!from) return whole();
+    if (get('careReturns', id)) return changed();
+    if (!LIVE) return whole();   // the demo: this browser's copy is the whole database
+    if (blocked()) return Promise.reject(new Error('view only'));
+    return Live.careGet(path, true).then(function (x) { return x ? changed() : whole(); }, function (x) { throw careLookFailed(x); });
+  }
+  /** A visitor's private dates (the Team tab): only the boxes named change; a box given as '' (or null) is removed. Never a whole record,
+   *  so a date this phone has not loaded yet is kept, and someone put back on the team keeps their training and safeguarding dates
+   *  (owner's decision, 14 Dec 2026). */
+  function careTeamSave(pid, changes) {
+    var d = {}; Object.keys(changes || {}).forEach(function (k) { var v = changes[k]; if (v !== undefined) d[k] = v === '' || v === null ? { __del: true } : v; });
+    return careOps([{ how: 'set', merge: true, path: 'careTeam/' + pid, data: d }]).then(function () { audit('Pastoral care: a visitor’s dates changed', 'care'); });
+  }
   /** The month's communion round: everyone at care level 4 and anyone who asked, from the care list (Visits.roundFor). */
-  function roundMake(ym) { return careOps([{ how: 'set', path: 'careRounds/' + ym, data: { week: Visits.roundWeek(ym), rows: Visits.roundFor(all('care')), done: {} } }]); }
+  /** Never over a round that exists (one this phone has not loaded yet included): its ticks are kept. Live, with no copy on this phone,
+   *  the record is looked up first (refused with code 'look-failed' if it can't be). Resolves true when a round was made, false when
+   *  there already is one (the phone's copy follows a moment later). */
+  function roundMake(ym) {
+    var path = 'careRounds/' + ym;
+    if (get('careRounds', ym)) return Promise.resolve(false);
+    var look = LIVE ? Live.careGet(path, true).catch(function (x) { throw careLookFailed(x); }) : Promise.resolve(null);
+    return look.then(function (x) {
+      if (x) return false;
+      return careOps([{ how: 'set', path: path, data: { week: Visits.roundWeek(ym), rows: Visits.roundFor(all('care')), done: {} } }]).then(function () { return true; });
+    });
+  }
   function roundTick(ym, pid) { var d = {}; d['done.' + pid] = { on: careToday(), by: careMe() }; return careOps([{ how: 'update', path: 'careRounds/' + ym, data: d }]); }
   /** The monthly summary: careMonth (with names, the team only) and careStats (numbers only, Council reads them). */
   function careMonthSave(ym, summary, stats) {
     var st = {}; Object.keys(stats || {}).forEach(function (k) { if (Visits.STAT_KEYS.indexOf(k) >= 0) st[k] = stats[k]; });
     return careOps([{ how: 'set', path: 'careMonth/' + ym, data: copy(summary) }, { how: 'set', path: 'careStats/' + ym, data: st }]);
   }
-  function placeSave(place) { var id = place.id || uid('pl'), d = copy(place); delete d.id; return careOps([{ how: 'set', path: 'visitPlaces/' + id, data: d }]).then(function () { return id; }); }
+  /** A saved place. With an id (renaming, or Undo after removing): the boxes passed are merged in, so those not passed (its area, its map
+   *  position) are kept, and a removed place comes back. */
+  function placeSave(place) { var id = place.id || uid('pl'), d = copy(place); delete d.id; return careOps([{ how: 'set', merge: !!place.id, path: 'visitPlaces/' + id, data: d }]).then(function () { return id; }); }
   /** Remove a saved place (Settings → Pastoral care). Resolves the place as it was, so Undo can put it back with the same id
    *  (placeSave): an entry or a visit that named it keeps the id. */
   function placeRemove(id) {

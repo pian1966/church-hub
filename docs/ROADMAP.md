@@ -120,6 +120,10 @@ Members see their own family (and give consent for their children), smart lists 
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt
     with and past their date, and a concern contact's clean-up delete the note with its flag; after 5 years the clean-up reads more
     each day (look again then). Notes 2 to 4 of `claude/visits-data-second-read-merged-fable.md`.
+  - ⬜ **The screens after "look before writing"** (Sonnet, medium; project document `claude/care-save-screens-sonnet-prompt.md`, after
+    0.154.5 is merged and read): a referral or paper-list row for someone whose care was closed opens Reopen their care; "already on the
+    care list" and "their care has just been closed by someone else" in words; a failed look-up says so. What the store now returns:
+    `docs/architecture/handover/care-save-screens-sonnet.md`.
   - ⬜ **The monthly return counts only the visits a visitor recorded themselves** (0.150.1, `Store.careMyCounts`): a visit someone else
     recorded with them named in `by` is not counted. Asking for those too (`by` array-contains, with the month) may need an index the
     church makes by hand: look at it with the Architect if visitors often go in pairs.

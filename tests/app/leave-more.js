@@ -23,6 +23,8 @@ module.exports = async function (ctx) {
   check((await s.page.$$('main .stats .stat')).length === 4 && (await s.text()).includes('Use it or lose it'), 'leave managers get a Dashboard: four numbers, waiting requests, cover, use it or lose it, busiest months, sick leave');
   const [csv] = await Promise.all([s.page.waitForEvent('download'), (async () => { await s.go('leave/team'); await s.page.click('[data-act="leave:payroll"]'); })()]);
   check(/payroll-unpaid-leave/.test(csv.suggestedFilename()), 'Team balances gives the payroll file of unpaid leave');
+  await s.go('leave/team');
+  check(!!(await s.page.$('.lv-ring')) && (await s.page.$$('.lv-type .lv-big')).length > 0 && (await s.page.$$('td.lt .lv-mini')).length > 0 && (await s.text()).includes('The leave year ends'), 'Team balances shows pictures: the leave-year countdown ring, a bar for each kind of leave and a small bar under each person’s number');
   await s.go('leave/staff/p02'); await s.page.click('[data-act="leave:change"]'); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
   await s.page.fill('#lf-note', 'Family visit in George (changed)'); await s.page.dispatchEvent('#lf-note', 'input'); await s.page.click('[data-act="leave:send"]'); await s.settle(); await s.page.waitForTimeout(300);
   docs = await s.docsNow();

@@ -93,16 +93,64 @@
       '<button class="btn small primary" data-act="leave:standin">' + T('Set stand-in') + '</button></section>';
   }
 
+  /** The pictures on Team balances: how far through the leave year we are (a ring), what is waiting or about to be lost, a bar for
+   *  each kind of leave (taken, waiting, left for the whole team) and a small bar under each person's number. The bars use a thin
+   *  tick for "how far through the year we are", so anyone who is well ahead or behind stands out. Pictures only: every number is
+   *  also written in words, and the sums come from LeaveCore.balances like the table. */
+  function teamPicture(d, staff, bal, types, y) {
+    var c = C.ctx(d), rg = C.lyRange(y, c.S), today = H.today(), DAY = 864e5;
+    var total = Math.round((C.parse(rg.end) - C.parse(rg.start)) / DAY) + 1;
+    var gone = Math.min(total, Math.max(0, Math.round((C.parse(today) - C.parse(rg.start)) / DAY)));
+    var daysLeft = Math.max(0, Math.round((C.parse(rg.end) - C.parse(today)) / DAY));
+    var pace = Math.round(gone / total * 1000) / 10;
+    function pct(n, of) { return of > 0 ? Math.round(Math.max(0, Math.min(1, n / of)) * 1000) / 10 : 0; }
+    function bar(x, t, cls) {
+      var tot = Math.max(x.entitled, x.approved + x.pending);
+      if (!(tot > 0)) return '';
+      return '<span class="' + cls + '" style="--c:' + esc(t.colour) + ';--m:' + (Math.round(pace * x.entitled / tot * 10) / 10) + '%" aria-hidden="true"><i class="lv-k" style="width:' + pct(x.approved, tot) + '%"></i><i class="lv-w" style="width:' + pct(x.pending, tot) + '%"></i></span>';
+    }
+    var circ = 2 * Math.PI * 42, ring = '<div class="lv-ring" role="img" aria-label="' + esc(daysLeft ? TN('The leave year ends in {n} day', 'The leave year ends in {n} days', daysLeft) : T('The leave year ends today')) + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="' + (Math.round(circ * pace / 100 * 10) / 10) + ' ' + (Math.round(circ * 10) / 10) + '"/></svg>' +
+      '<span class="lv-ring-n"><b>' + daysLeft + '</b><small>' + esc(T(daysLeft === 1 ? 'day left' : 'days left')) + '</small></span></div>';
+    var waiting = d.requests.filter(function (r) { return r.status === 'Pending' && !r.synthetic; }).length;
+    var lose = [];
+    staff.forEach(function (s) { C.useItOrLoseIt(d, s.id, today).forEach(function (u) { lose.push({ id: s.id, until: u.until }); }); });
+    var losers = {}; lose.forEach(function (x) { losers[x.id] = 1; });
+    var first = lose.map(function (x) { return x.until; }).sort()[0];
+    function tile(n, label, sub, warn, href) {
+      var inner = '<span>' + esc(label) + '</span><b>' + n + '</b>' + (sub ? '<small class="muted">' + esc(sub) + '</small>' : '');
+      return href ? '<a class="stat' + (warn ? ' warn' : '') + '" href="' + href + '">' + inner + '</a>' : '<div class="stat' + (warn ? ' warn' : '') + '">' + inner + '</div>';
+    }
+    var hero = '<div class="lv-hero">' + ring + '<div class="lv-hero-txt"><h2>' + esc(daysLeft ? TN('The leave year ends in {n} day', 'The leave year ends in {n} days', daysLeft) : T('The leave year ends today')) + '</h2><p class="muted">' + esc(T('The leave year ends on {date}.', { date: H.fmt(rg.end, true) })) + '</p></div>' +
+      '<div class="stats">' + tile(waiting, T('Waiting for approval'), '', waiting > 0, (isLeaveAdmin() || amStandIn(d)) ? '#/leave/approvals' : '') +
+      tile(Object.keys(losers).length, T('People who may lose leave'), first ? T('First deadline: {date}', { date: H.fmt(first, true) }) : '', Object.keys(losers).length > 0, '') + '</div></div>';
+    var cards = types.map(function (t) {
+      var sum = { entitled: 0, approved: 0, pending: 0, left: 0 }, n = 0;
+      staff.forEach(function (s) { var x = bal[s.id][t.code]; if (!x || x.entitled == null) return; n++; sum.entitled += x.entitled; sum.approved += x.approved; sum.pending += x.pending; sum.left += Math.max(0, x.available); });
+      if (!n) return '';
+      var words = T('{left} left of {total}', { left: C.fmtDays(sum.left), total: amt(t, sum.entitled) });
+      return '<div class="lv-type"><div class="lv-type-h"><span class="dot" style="--c:' + esc(t.colour) + '"></span><b>' + esc(t.name) + '</b></div>' +
+        bar(sum, t, 'lv-big') + '<p class="lv-type-t">' + esc(words) + '</p><p class="lv-type-s muted">' + esc(T('Taken') + ' ' + C.fmtDays(sum.approved) + ' · ' + T('Waiting') + ' ' + C.fmtDays(sum.pending)) + '</p></div>';
+    }).join('');
+    return {
+      top: '<section class="block lv-team-top">' + hero + (cards ? '<div class="panel"><h2>' + esc(T('Where the team’s leave stands')) + '</h2><div class="lv-types">' + cards + '</div>' + legendHtml() + '</div>' : '') + '</section>',
+      mini: function (x, t) { return bar(x, t, 'lv-mini'); }
+    };
+    function legendHtml() {
+      return '<div class="lv-legend"><span><i class="lv-sw lv-k"></i>' + esc(T('Taken')) + '</span><span><i class="lv-sw lv-w"></i>' + esc(T('Waiting')) + '</span><span><i class="lv-sw lv-l"></i>' + esc(T('Left')) + '</span><span><i class="lv-sw lv-tick"></i>' + esc(T('How far through the leave year we are')) + '</span></div>';
+    }
+  }
+
   function renderTeam(d) {
     var y = C.lyOf(H.today(), C.ctx(d).S);
     var staff = d.staff.filter(function (s) { return C.tracksLeave(s) && s.active; });
     var bal = {}; staff.forEach(function (s) { bal[s.id] = C.balances(d, s.id, y); });
     // Only kinds of leave that someone in the list has an allowance for
     var types = d.types.filter(function (t) { return t.deducts && staff.some(function (s) { var x = bal[s.id][t.code]; return x && x.entitled != null; }); });
-    return '<section class="block"><h2>' + esc(T('Days left in {year}', { year: C.lyLabel(y, C.ctx(d).S) })) + '</h2><div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('Staff') + '</th>' + types.map(function (t) { return '<th class="lt">' + esc(t.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    var pic = teamPicture(d, staff, bal, types, y);
+    return pic.top + '<section class="block"><h2>' + esc(T('Days left in {year}', { year: C.lyLabel(y, C.ctx(d).S) })) + '</h2><div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('Staff') + '</th>' + types.map(function (t) { return '<th class="lt">' + esc(t.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       staff.map(function (s) {
         var b = bal[s.id];
-        return '<tr><td><a href="#/leave/staff/' + s.id + '"><b>' + esc(s.name) + '</b></a><br><span class="muted small">' + esc(s.level) + '</span></td>' + types.map(function (t) { var x = b[t.code]; return '<td class="lt">' + (x && x.entitled != null ? C.fmtDays(x.available) : '<span class="muted">–</span>') + '</td>'; }).join('') + '</tr>';
+        return '<tr><td><a href="#/leave/staff/' + s.id + '"><b>' + esc(s.name) + '</b></a><br><span class="muted small">' + esc(s.level) + '</span></td>' + types.map(function (t) { var x = b[t.code]; return '<td class="lt">' + (x && x.entitled != null ? C.fmtDays(x.available) + pic.mini(x, t) : '<span class="muted">–</span>') + '</td>'; }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="btns" style="margin-top:12px"><button class="btn small" data-act="leave:printall">' + T('Print: all staff summary') + '</button><button class="btn small" data-act="leave:printall" data-full="1">' + T('Print: all staff in full') + '</button>' +
       '<button class="btn small" data-act="leave:payroll">' + H.icon(H.ICON.download, 16) + T('Payroll: unpaid leave') + '</button><button class="btn small" data-act="leave:teamcsv">' + H.icon(H.ICON.download, 16) + T('Download team balances') + '</button></div>' +

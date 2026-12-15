@@ -344,7 +344,7 @@ var Hub = (function () {
    * long (never less than 5 minutes) – only while it is on and only for someone signed in (never the sign-in screen, the demo or a
    * shared computer; "View as" is locked like anything else). The phone does the checking; nothing about it goes to the database or a
    * log. Nobody is ever locked out of the church's records: "Use another way to sign in" is always there and signs out as usual. */
-  var bioCold = true, bioShown = false, bioBusy = false, bioTries = 0, bioHidden = null, bioCover = false, bioActive = Date.now(), bioIdleTimer = null;
+  var bioCold = true, bioShown = false, bioBusy = false, bioTries = 0, bioHidden = null, bioCover = false, bioActive = Date.now(), bioIdleTimer = null, bioStale = false;
   function bioEnv() { return BioLock.device.env(Store.isLive(), Store.sharedComputer(), Store.preview()); }
   function bioCtx(extra) {
     var c = { signedIn: !!user, live: Store.isLive(), preview: !!Store.preview(), shared: Store.sharedComputer(), cold: false, hiddenAt: null, now: Date.now() };
@@ -449,7 +449,8 @@ var Hub = (function () {
     if (bioBusy) return;
     var btn = document.getElementById('bio-unlock'); bioBusy = true; if (btn) btn.disabled = true; bioSay('bio-msg', '');
     BioLock.device.verify(st.id).then(function () {
-      bioBusy = false; bioHidden = null; BioLock.markUnlocked(localStorage); bioHide(); render();
+      bioBusy = false; bioHidden = null; BioLock.markUnlocked(localStorage); bioHide();
+      if (bioStale) { bioStale = false; render(); }   // otherwise the page is left exactly as it was: what was typed in it is still there
     }, function (e) {
       bioBusy = false; bioHidden = null;
       var b2 = document.getElementById('bio-unlock'); if (b2) { b2.disabled = false; b2.focus({ preventScroll: true }); }
@@ -505,7 +506,7 @@ var Hub = (function () {
   /** Signed in and ready: lock at once if it was on when the app was opened (a cold start), and find out what this device can do. */
   function bioStart() {
     if (!Store.isLive()) return;
-    BioLock.device.ready(function () { if (user && !bioShown) render(); });
+    BioLock.device.ready(function () { if (!user) return; if (bioShown) bioStale = true; else render(); });   // answered while locked: drawn once it is unlocked
     if (!bioCold) { bioIdleArm(); return; } bioCold = false;
     if (BioLock.shouldLock(BioLock.read(localStorage), bioCtx({ cold: true }))) bioLock(true); else bioIdleArm();
   }

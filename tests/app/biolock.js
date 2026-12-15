@@ -201,6 +201,15 @@ module.exports = async function (ctx) {
   check(typed === 'Nomvula|Khumalo' && await s.page.evaluate(() => document.getElementById('modal').inert === false) && await s.page.evaluate(() => { const i = [].slice.call(document.querySelectorAll('#modal #pf input')).find(x => x.value === 'Nomvula'); if (!i) return false; const r = i.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(i).visibility !== 'hidden' && e === i; }), 'after unlocking the window is still there, with its typing, and works');
   await finish(s).catch(() => {});
 
+  // F1: a box on the page itself (not a window): the People search, typed into before the lock came
+  ({ s, auth } = await armed('linda.pillay@example.com'));
+  await s.go('people'); await s.page.waitForTimeout(500);
+  const sbox = await s.page.$('main #pp-q'); if (sbox) await sbox.fill('Khumalo-test');
+  await lockedBy(s, auth); await auth.verified(true); await s.page.click('#bio-unlock'); await s.page.waitForFunction(() => !document.getElementById('biolock'), null, { timeout: 4000 }).catch(() => {});
+  await s.page.waitForTimeout(300);
+  check(!!sbox && await s.page.evaluate(() => { const i = document.querySelector('main #pp-q'); return !!i && i.value === 'Khumalo-test'; }), 'a box on the page itself, typed into before the lock came, still holds its typing after unlocking (unlocking does not redraw the page)');
+  await finish(s).catch(() => {});
+
   // F1: Edit details with a box that can't be saved
   ({ s, auth } = await armed('linda.pillay@example.com'));
   await s.go('people/p/p14'); await s.page.waitForTimeout(500);

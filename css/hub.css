@@ -2066,3 +2066,14 @@ html[data-mode=dark] .ls-card .field input:not([type=checkbox]):not([type=radio]
 .ls-hols > .link { margin-top: 12px; }
 .ls-card .find-box .find-in { background: var(--ls-field); border-radius: 10px; }
 html[data-mode=dark] .ls-card .find-box input.find-in:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .date-typed input.date-text:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] .ls-card .field .date-cal { background-color: var(--ls-field); }
+/* Card headers (a title with a badge such as "Pastors only · views are logged"): the header wraps, the title keeps the room it needs and is never
+ * squeezed, and the badge drops under it when there is no room beside it. Wider screens look as before: the badge stays at the right. */
+.panel > .row:has(> h2.grow) { row-gap: 4px; }
+.panel > .row > h2.grow { flex: 1 0 auto; max-width: 100%; }
+.panel > .row > .locked { flex: 0 1 auto; min-width: 0; }
+/* A title followed by an "i" help mark keeps the mark on the same line */
+.item b:has(+ .tip) { display: inline; }
+/* The Care card on a person's page: an even, calm gap between its words and its buttons */
+.v-care-panel > .row { margin-bottom: 4px; }
+.v-care-panel > p { margin: 8px 0 0; }
+.v-care-panel > .btns { margin-top: 14px; gap: 10px; }

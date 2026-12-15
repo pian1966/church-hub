@@ -6524,6 +6524,23 @@ I18n.add('st', {
     "translate, language, wording": "translate, language, wording",
     "version, update, developer, brochure": "version, update, developer, brochure",
     "Search the menu: type part of a name, such as “leave” or “messages”, in the box at the top of the menu to jump straight to it.": "Batla lenaneng: ngola karolo ya lebitso, joalo ka “phomolo” kapa “melaetsa”, lebokosong le ka hodimo ho lenane ho ya moo kapele.",
+    "Rename…": "Fetola lebitso…",   // needs a fluent speaker
+    "Rename department": "Fetola lebitso la lefapha",   // needs a fluent speaker
+    "Rename position": "Fetola lebitso la boemo",   // needs a fluent speaker
+    "New name of the department": "Lebitso le lecha la lefapha",   // needs a fluent speaker
+    "New name of the position": "Lebitso le lecha la boemo",   // needs a fluent speaker
+    "Everything that uses {old} will show {new}. Messages already sent keep the old name.": "Tsohle tse sebedisang {old} di tla bontsha {new}. Melaetsa e seng e rometswe e boloka lebitso la khale.",   // needs a fluent speaker
+    "Renamed to {name}": "Lebitso le fetoletswe ho {name}",   // needs a fluent speaker
+    "Nothing to rename.": "Ha ho letho la ho fetola lebitso.",   // needs a fluent speaker
+    "Type a name.": "Ngola lebitso.",   // needs a fluent speaker
+    "Use 60 characters or fewer.": "Sebedisa ditlhaku tse 60 kapa tse fokolang.",   // needs a fluent speaker
+    "Use / or & instead of a comma.": "Sebedisa / kapa & ho e-na le khoma.",   // needs a fluent speaker
+    "That is already its name.": "Lena e se e le lebitso la yona.",   // needs a fluent speaker
+    "This department already has a position with that name.": "Lefapha lena le se le na le boemo bo bitswang ka lebitso leo.",   // needs a fluent speaker
+    "There is already a department with that name.": "Ho se ho ena le lefapha le bitswang ka lebitso leo.",   // needs a fluent speaker
+    "Change the name. Everything that uses it shows the new name; messages already sent keep the old one.": "Fetola lebitso. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale.",   // needs a fluent speaker
+    "You can now rename a department or a position: on Rosters → Departments, use Rename… beside it. Everything that uses it shows the new name; messages already sent keep the old one.": "Jwale o ka fetola lebitso la lefapha kapa la boemo: ho Manane a tshebeletso → Mafapha, sebedisa Fetola lebitso… haufi le lona. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale.",   // needs a fluent speaker
+    "To rename a department or a position, use Rename… beside it on Rosters → Departments. It keeps its people and settings.": "Ho fetola lebitso la lefapha kapa la boemo, sebedisa Fetola lebitso… haufi le lona ho Manane a tshebeletso → Mafapha. Le boloka batho ba lona le disetting.",   // needs a fluent speaker
 },
 
 });

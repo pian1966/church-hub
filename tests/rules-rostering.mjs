@@ -64,6 +64,8 @@ export default async function (x) {
     await cannot(lead.doc('teams/rsound').update({ rosteredBy: 'office' })); await cannot(lead.doc('rosterConfig/leaders').set({ by: {}, lastTeam: 'rsound' }));
     await cannot(rosters.doc('teams/rsound').update({ rosteredBy: 'everyone' }));
     await can(rosters.doc('teams/rsound').update({ name: 'Sound' }));                              // an ordinary change needs nothing extra
+    await cannot(lead.doc('teams/rsound').update({ name: 'Sound and light', aka: ['Sound'] }));    // Rename…: a department's leader can't change its name
+    await can(rosters.doc('teams/rsound').update({ name: 'Sound and light', aka: ['Sound'] })); await can(rosters.doc('teams/rsound').update({ name: 'Sound', aka: [] }));   // the office can, with the old name in aka, as the window saves it
     await cannot(rosters.doc('teams/rwel').delete());                                              // a led team goes with its line in the list
     await can(vol.doc('rosterConfig/main').get());
   });
@@ -234,6 +236,8 @@ export default async function (x) {
     await can(rosters.doc('skills/k57').set(skill({ personId: 'p57', positionId: 'rdoor' })));       // the roster team adds anyone, as before
     await cannot(lead.doc('positions/rdesk').update({ signup: 'open' })); await cannot(pastor.doc('positions/rdesk').update({ signup: 'open' })); await cannot(rosters.doc('positions/rdesk').update({ signup: 'maybe' }));
     await can(pastor.doc('positions/rdesk').update({ tooltip: 'At the back', updatedAt: 'x' }));     // as the app saves it
+    await cannot(vol.doc('positions/rdesk').update({ name: 'Sound/Lights', aka: ['Sound desk'] })); await cannot(lead.doc('positions/rdesk').update({ name: 'Sound/Lights', aka: ['Sound desk'] }));   // Rename…: a volunteer or a leader can't change a position's name
+    await can(rosters.doc('positions/rdesk').update({ name: 'Sound/Lights', aka: ['Sound desk'], communion: false })); await can(rosters.doc('positions/rdesk').update({ name: 'Sound desk', aka: [] }));   // the office can
     await can(rosters.doc('positions/rdesk').update({ requirements: ['child-protection'] }));
     await seed({ 'serveOffers/f0': { personId: 'p51', positionId: 'rdesk', teamId: 'rsound', kind: 'join', status: 'waiting' } });
     const offer = (o) => Object.assign({ personId: 'p54', positionId: 'rdoor', teamId: 'rwel', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o);

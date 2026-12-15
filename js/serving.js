@@ -212,6 +212,8 @@ var Serving = (function () {
   // Departments with another name earlier (Church & Trellis) or in Elvanto: their positions go in the same team
   var DEPT_ALIASES = { operational: 'service leading', service: 'service leading' };
   var ALIASES = { guitarists: 'guitar', vocal: 'singers', vocals: 'singers', welcoming: 'welcoming & service assistant', servers: 'communion servers', 'servers (collection & communion)': 'communion servers', 'memorial duties': 'memorial teas' };
+  /** The names a department or position had before it was renamed (at most 5, see rename()). */
+  function akaOf(x) { return x && Array.isArray(x.aka) ? x.aka : []; }
   function norm(s) { return String(s || '').trim().toLowerCase().replace(/[’']/g, '').replace(/[–-]/g, ' ').replace(/\s+/g, ' '); }
   // Positions that became something else: the old one is renamed, keeping its people and turns (and what is new is added)
   var RENAMED = { 'servers (collection & communion)': 'Communion Servers' };
@@ -223,11 +225,16 @@ var Serving = (function () {
   function missing(teams, positions) {
     var out = { teams: [], positions: [], renames: [] };
     DEPARTMENTS.forEach(function (d) {
-      var t = (teams || []).filter(function (x) { var n = norm(x.name); return (DEPT_ALIASES[n] || n) === norm(d[1]); })[0];
+      // present when a record has the starter's id, or its name, or (once renamed) its name in aka – the id and the name first
+      var sameDept = function (n) { return (DEPT_ALIASES[n] || n) === norm(d[1]); };
+      var t = (teams || []).filter(function (x) { return x.id === d[0]; })[0]
+        || (teams || []).filter(function (x) { return sameDept(norm(x.name)); })[0]
+        || (teams || []).filter(function (x) { return akaOf(x).some(function (a) { return sameDept(norm(a)); }); })[0];
       if (!t) { t = { id: d[0], name: d[1] }; out.teams.push(t); }
       d[2].forEach(function (p) {
         var mine = (positions || []).filter(function (x) { return x.teamId === t.id; });
-        var have = mine.some(function (x) { return norm(x.name) === norm(p[1]); });
+        var have = (positions || []).some(function (x) { return x.id === p[0]; })   // never offer a record whose id exists, wherever it sits now
+          || mine.some(function (x) { return norm(x.name) === norm(p[1]) || akaOf(x).some(function (a) { return norm(a) === norm(p[1]); }); });
         var old = !have && mine.filter(function (x) { return norm(RENAMED[norm(x.name)] || '') === norm(p[1]); })[0];
         if (old) { out.renames.push({ id: old.id, from: old.name, to: p[1] }); return; }
         if (!have) out.positions.push(Object.assign({ id: p[0], teamId: t.id, name: p[1], needed: p[2], times: (p[3] || []).slice() }, p[4] ? { communion: true } : {}));   // [] = every service
@@ -239,7 +246,37 @@ var Serving = (function () {
   /** A position by name as Elvanto writes it ("Guitarists", "Communion - Leading") among Church & Trellis's positions. */
   function findPosition(name, positions) {
     var n = norm(name), a = norm(ALIASES[n] || n);
-    return (positions || []).filter(function (x) { return norm(x.name) === a; })[0] || (positions || []).filter(function (x) { return norm(x.name) === n; })[0] || null;
+    var list = positions || [], byName = function (v) { return list.filter(function (x) { return norm(x.name) === v; })[0]; },
+      byAka = function (v) { return list.filter(function (x) { return akaOf(x).some(function (o) { return norm(o) === v; }); })[0]; };
+    return byName(a) || byName(n) || byAka(a) || byAka(n) || null;   // a renamed position is still found by what it used to be called
+  }
+
+  /* ---------- renaming (Rosters → Departments → ⋯ → Rename…) ---------- */
+  var NAME_MAX = 60, AKA_MAX = 5;
+  /**
+   * A department or position with a new name. kind: 'department' | 'position'; record: what is saved now; others: the other
+   * departments, or the positions (any department: only those in the same department count). Gives back { record } – the whole
+   * record to save – or { error } – the reason in plain English, for the person to read (go through T() on a screen).
+   * The id and every other box stay as they are. The old name goes into `aka` (at most 5, newest last) so the starter set and the
+   * Elvanto import still recognise it; the new name comes out of `aka`. A position first gets its communion tick written down
+   * as isCommunion says today, so a new name can never switch communion-only on or off.
+   */
+  function rename(kind, record, newName, others) {
+    var name = String(newName == null ? '' : newName).trim(), isPos = kind === 'position';
+    if (!record) return { error: 'Nothing to rename.' };
+    if (!name) return { error: 'Type a name.' };
+    if (name.length > NAME_MAX) return { error: 'Use ' + NAME_MAX + ' characters or fewer.' };
+    if (isPos && name.indexOf(',') >= 0) return { error: 'Use / or & instead of a comma.' };
+    if (name === String(record.name || '').trim()) return { error: 'That is already its name.' };
+    var clash = (others || []).some(function (x) { return x && x.id !== record.id && (!isPos || x.teamId === record.teamId) && norm(x.name) === norm(name); });
+    if (clash) return { error: isPos ? 'This department already has a position with that name.' : 'There is already a department with that name.' };
+    var out = Object.assign({}, record);
+    if (isPos) out.communion = isCommunion(record);
+    var old = String(record.name || '').trim(), aka = akaOf(record).filter(function (a) { return norm(a) !== norm(name) && norm(a) !== norm(old); });
+    if (old && norm(old) !== norm(name)) aka.push(old);
+    out.name = name;
+    out.aka = aka.slice(-AKA_MAX);
+    return { record: out };
   }
 
   /* ---------- special services (Settings → Services that need a roster → Add a special service) ---------- */
@@ -293,9 +330,10 @@ var Serving = (function () {
   var TEAM_ORDER = ['welcome', 'service leading', 'extra slot', 'hospitality', 'music', 'worship', 'creche', 'children', 'teens', 'technical', 'tech', 'memorial service'];
   function teamRank(t) {
     if (t && typeof t.order === 'number') return t.order;
-    var n = norm(t && t.name); n = DEPT_ALIASES[n] || n;
-    var i = TEAM_ORDER.indexOf(n);
-    return 1000 + (i < 0 ? TEAM_ORDER.length : i);
+    // by its name or any name it had before, so a renamed department keeps its place (the earliest known one)
+    var names = [t && t.name].concat(akaOf(t)), best = -1;
+    names.forEach(function (x) { var n = norm(x); n = DEPT_ALIASES[n] || n; var i = TEAM_ORDER.indexOf(n); if (i >= 0 && (best < 0 || i < best)) best = i; });
+    return 1000 + (best < 0 ? TEAM_ORDER.length : best);
   }
   /** The teams in the church's order (stable: teams that tie keep the order they were made in). */
   function orderTeams(teams) {
@@ -433,7 +471,7 @@ var Serving = (function () {
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
-    runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition,
+    runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition, rename: rename, NAME_MAX: NAME_MAX, teamRank: teamRank,
     isCommunion: isCommunion, communionWeeks: communionWeeks, toggleCommunionWeek: toggleCommunionWeek, communionOnDate: communionOnDate, hasCommunion: hasCommunion,
     usualCommunion: usualCommunion, nextCommunions: nextCommunions,
     slots: slots, slotLabel: slotLabel, newSlotId: newSlotId, slotOf: slotOf, byWhen: byWhen, themeOfService: themeOfService, easter: function (y) { return ymd(easter(y)); }, specials: specials, specialDate: specialDate };

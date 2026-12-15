@@ -33,7 +33,7 @@ var Polish = (function () {
   var RULES = [
     [/:(rwrite|rstar)$/, 'star'], [/:rhide$/, 'eyeoff'], [/:rshow$/, 'eye'], [/:(rpost|rhidego)$/, 'check'], [/:rmore$/, 'plus'],
     [/:declinego$/, 'chat'],
-    [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
+    [/:rename$/, 'pen'], [/:chainstop$/, 'undo'], [/:asknext$/, 'chat'],
     [/:(offerno|takeno|pendno|lateno)$/, 'x'], [/:(offeryes|takeyes|lateyes|yesall)$|:save|save$|done$/, 'check'],
     [/:(cancelsvc|cancel)$/, 'ban'], [/(restore|putback|reopen)/, 'undo'], [/:(close|ldiscard|discard)$|decline|:no$|reject/, 'x'],
     [/(del|purge|remove|drop|unskill|delask|posdel|trash|clear)/, 'trash'], [/(print)/, 'print'], [/(csv|download|export|backup)/, 'download'],
@@ -60,6 +60,7 @@ var Polish = (function () {
     'visits:whats': TX('A short text for each visitor: initials and days only'),
     'visits:paper': TX('Type in your paper list of people once'),
     'visits:ccok': TX('Confirms that the concern contacts are still the right people'),
+    'rosters:rename': TX('Change the name. Everything that uses it shows the new name; messages already sent keep the old one.'),
     'rosters:autofill': TX('Suggests people for the empty places. You check them before they are saved.'),
     'rosters:print': TX('Print or download the roster'),
     'rosters:newteam': TX('A department holds the positions people serve in, such as Welcome or Music.'),

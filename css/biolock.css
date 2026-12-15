@@ -1,0 +1,32 @@
+/* Church & Trellis – the fingerprint and face lock (js/biolock.js, js/app.js "bio…"): a calm full-screen lock in the person's own Theme, and the
+ * gentle sentences under the switch and the offer on Home. Colours come from the theme's variables, so dark mode needs nothing of its own. */
+.biolock { position: fixed; inset: 0; z-index: 3000;   /* above every other layer in css/ and js/ (the highest is 2001): tests/biolock.test.js checks it */
+  display: flex; flex-direction: column; background: var(--bg); color: var(--ink); overflow-y: auto; }
+.biolock::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(120% 70% at 50% 0%, var(--accent-soft), transparent 70%); }
+.biolock-top { position: relative; z-index: 2; display: flex; justify-content: flex-end; padding: calc(12px + env(safe-area-inset-top)) 14px 0; }
+.biolock-top .menu { position: relative; }
+.biolock-top .menu > summary { list-style: none; cursor: pointer; }
+.biolock-top .menu > summary::-webkit-details-marker { display: none; }
+.biolock-main { position: relative; z-index: 1; flex: 1; display: grid; place-items: center; padding: 16px 20px calc(32px + env(safe-area-inset-bottom)); }
+.biolock-card { width: min(100%, 380px); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.biolock-cross { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-on, #fff); box-shadow: var(--shadow); }
+.biolock-card h1 { margin: 6px 0 0; font-size: 24px; overflow-wrap: anywhere; }
+.biolock-card .lead { margin: 0 0 6px; color: var(--muted); }
+.biolock-card .big-btn { width: 100%; min-height: 52px; font-size: 17px; }
+/* a message that is kind, not an error: the church's own soft colour, never red */
+.biolock-msg { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); border: 1px solid var(--line); font-size: 14px; line-height: 1.45; text-align: left; }
+.biolock-msg[hidden] { display: none; }
+.biolock-other { margin: 4px 0 0; }
+.panel .biolock-msg { margin-top: 10px; }
+.prompt .biolock-msg { margin-top: 10px; }
+body.bio-locked #jump, body.bio-locked #autosaved { display: none; }
+/* While it is locked nothing else on the page can be seen or used: not the app, not a window or a note that opens by itself (a
+ * "Someone else changed this too" question when the phone comes back online), not the Undo bar. Windows are NOT closed: after unlocking
+ * they are as they were, with what was typed in them (js/app.js bioLock; #app and #modal are also inert). */
+body.bio-locked > :not(#biolock), body.bio-locked > :not(#biolock) * { visibility: hidden !important; }
+/* Printing while locked prints the lock, not the church's page underneath */
+@media print { body.bio-locked > :not(#biolock) { display: none !important; } }
+/* the question "Sign out of Church & Trellis?" is asked on the lock itself, since windows are hidden while it is up */
+.biolock-card .btns { justify-content: center; width: 100%; }
+.biolock-ask { text-align: left; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.biolock-ask p { margin: 0; }

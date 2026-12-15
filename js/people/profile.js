@@ -28,6 +28,7 @@
   function canRecordDeath() { return P.canRecordDeath.apply(this, arguments); }
   function canSeeAll() { return P.canSeeAll.apply(this, arguments); }
   function canVolunteer() { return P.canVolunteer.apply(this, arguments); }
+  function canVolunteerView() { return P.canVolunteerView.apply(this, arguments); }
   function catTags() { return P.catTags.apply(this, arguments); }
   function consentFor() { return P.consentFor.apply(this, arguments); }
   function coupleOf() { return P.coupleOf.apply(this, arguments); }
@@ -296,7 +297,7 @@
     var gr = S.find('groups', function (g) { return g.memberIds.indexOf(p.id) >= 0; });
     var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(Serving.freqShort(k.frequency)) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
-    if (!sk.length && !canVolunteer() && !me) return '';
+    if (!sk.length && !canVolunteerView() && !me) return '';
     return '<section class="panel"><h2>' + T('Volunteering') + '</h2><dl class="kv">' +
       '<dt>' + F('Volunteer') + '</dt><dd>' + (sk.length ? T('Yes') : T('No')) + '</dd>' +
       (sk.length ? '<dt>' + F('Services') + '</dt><dd>' + esc(serveTimes(sk).map(slotName).join(', ')) + '</dd>' +
@@ -304,7 +305,7 @@
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
       (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
-      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteer() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments') + '</a>' : '') + '</div></section>';
+      (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments') + '</a>' : '') + '</div></section>';
   }
   /** Roster reminders by SMS (catch-up plan step 7): for someone with no email address, the office records that they agreed – or no longer
    *  want it. Administrators, Pastors and Roster coordinators only (the store checks too); the number is never shown here. */

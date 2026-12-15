@@ -12,6 +12,8 @@
     return t;
   }
   function manager() { return H.can('rosters.manage') || H.can('*'); }
+  /** Who may READ everyone's volunteering: the roster team, and the Rector (reading only - js/access.js seesVolunteers). */
+  function volunteerViewer() { return H.can('rosters.volunteers'); }
   /** Who may write a position's tooltip: Administrators, the Rector and every Pastor (assistant ministers), as well as roster managers */
   function canTooltip() { var u = H.user(); return manager() || !!(u && u.appRole === 'pastor'); }
   var BELL = 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0';
@@ -1505,7 +1507,7 @@
     var st = S.settings(), all = Serving.allSlots(st), slot = all.filter(function (x) { return x.id === state.teamSlot; })[0] || null;
     if (!slot) state.teamSlot = '';
     var html = head(T('Departments'), T('Each position, the services it’s needed at, and who can fill it.'),
-      '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>') + tabs('teams');
+      manager() ? '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
     html += renderOffers();
     var add = window.Serving ? Serving.missing(S.list('teams'), S.list('positions')) : { teams: [], positions: [] };
     var ren = add.renames || [];
@@ -1546,14 +1548,14 @@
           Serving.positionSlots(p, st).filter(function (y) { return neededSlot(p, y.id) !== (p.needed || 1); }).map(function (y) { return ' · ' + T('{n} at the {service} service', { n: neededSlot(p, y.id), service: y.label }); }).join('');
         return '<div class="pos-row"><div class="row pos-head"><span class="grow"><b>' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '</b>' + neededAt(p) +
           '<span class="muted small need-line">' + step + needLine + '</span></span>' +
-          '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' + posMenu(p) + '</div>' +
+          (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') + posMenu(p) + '</div>' +
           (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
             var pp = person(k.personId), mine = Serving.skillSlots(k, p, st);
             var narrower = mine.map(function (y) { return y.id; }).join() !== where;
             return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + '<small>' + esc(T(Serving.freqShort(k.frequency))) + (narrower ? ' · ' + esc(mine.length ? mine.map(function (y) { return slotName(y.id); }).join(', ') : T('Not at these services')) : '') + '</small></span>' +
-              '<button class="icon-btn ghost" data-act="rosters:unskill" data-id="' + k.id + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(pp), position: p.name })) + '">' + H.icon(H.ICON.x, 18) + '</button></div>';
+              (manager() ? '<button class="icon-btn ghost" data-act="rosters:unskill" data-id="' + k.id + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(pp), position: p.name })) + '">' + H.icon(H.ICON.x, 18) + '</button>' : '') + '</div>';
           }).join('') + '</div></details>' : '<p class="hint">' + (slot ? T('No one at this service yet.') : T('No one yet.')) + '</p>') + '</div>';
-      }).join('') + (slot ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + T('Add a position') + '</button>') + '</section>';
+      }).join('') + (slot || !manager() ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + T('Add a position') + '</button>') + '</section>';
     }).join('') + '</div>';
     return html;
   }
@@ -1759,10 +1761,11 @@
     var list = teamId ? ledOffers(teamId) : waitingOffers();
     if (!list.length) return '';
     return '<section class="panel" style="margin-bottom:16px"><h2>' + T('Offers to serve') + ' <span class="tag warn">' + list.length + '</span></h2>' +
-      '<p class="hint" style="margin-top:0">' + T('People asked from Serve or their own Me page. Yes makes the change straight away; Not now sends them a short reply.') + '</p><div class="list">' + list.map(function (o) {
+      '<p class="hint" style="margin-top:0">' + (manager() ? T('People asked from Serve or their own Me page. Yes makes the change straight away; Not now sends them a short reply.')
+        : T('People asked from Serve or their own Me page. The roster team answers them.')) + '</p><div class="list">' + list.map(function (o) {
         var p = person(o.personId);
         return '<div class="item offer-item">' + H.avatar(p, 32) + '<span class="grow"><b>' + esc(H.name(p) || T('Someone')) + '</b><small>' + esc(offerText(o)) + (o.note ? ' · “' + esc(o.note) + '”' : '') + ' · ' + esc(H.fmt((o.createdAt || '').slice(0, 10))) + '</small></span>' +
-          '<span class="btns"><button class="btn small" data-act="rosters:offerno" data-id="' + esc(o.id) + '">' + T('Not now') + '</button><button class="btn small ok" data-act="rosters:offeryes" data-id="' + esc(o.id) + '">' + T('Yes') + '</button></span></div>';
+          (manager() || H.can('rosters.lead') ? '<span class="btns"><button class="btn small" data-act="rosters:offerno" data-id="' + esc(o.id) + '">' + T('Not now') + '</button><button class="btn small ok" data-act="rosters:offeryes" data-id="' + esc(o.id) + '">' + T('Yes') + '</button></span>' : '') + '</div>';
       }).join('') + '</div></section>';
   }
 
@@ -1884,7 +1887,7 @@
       var v = p[0] || (manager() ? '' : H.can('rosters.lead') ? 'team' : setsDates() ? 'dates' : 'mine');
       if (v === 'dates' && setsDates()) return renderDates();
       if (v === 'team' && (manager() || H.can('rosters.lead'))) { if (p[1]) state.lt = decodeURIComponent(p[1]); return renderTeamRoster(); }
-      if (v === 'teams' && manager()) return renderTeams();
+      if (v === 'teams' && volunteerViewer()) return renderTeams();
       if (v === 'services' && manager()) return p[1] ? renderService(decodeURIComponent(p[1])) : renderServices();
       if (v === 'together') return renderTogether();
       // Everyone's own serving lives on Me → Serving (one place): the old addresses open it

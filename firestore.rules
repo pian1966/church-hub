@@ -90,6 +90,10 @@ service cloud.firestore {
     function attendeeCan(x) { return x in churchSettings().get('attendeeCan', ['names', 'write']); }
     function attendeeMay(x) { return anyone() && (!attendee() || attendeeCan(x)); }
     // The Senior Pastor (Rector), chosen in Settings > What Pastors can do
+    // Also reads everyone's volunteering, and only reads it (15 Dec 2026): teamPools, serveSwaps, crews, awayAsks,
+    // turnReminders, smsUse and serveOffers each end their read with "|| rector()". It is last on purpose: a volunteer or a
+    // team leader matches an earlier check, so nobody but the Rector pays the extra look-up of the church's settings.
+    // Never put the Rector inside rosterer(): that gates the writes as well, and the Rector gets no new write powers here.
     function rector() { return isRole(['pastor']) && isMe(churchSettings().get('seniorPastorId', '')); }
     // _at (below) may always change with the rest: it is the server's time of the change, never something the person chose
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().difference(['_at'].toSet()).hasOnly(keys) && okAt(); }
@@ -487,7 +491,7 @@ service cloud.firestore {
     // days away as dates only (approved leave of staff on that team too, but only as "away": never a reason or the kind of leave)
     // and who serves together or apart. Kept by the roster team's app. Leaders never read leaveRequests, away or blockouts.
     match /teamPools/{id} {
-      allow read: if rosterer() || (anyone() && resource != null && rostersTeam(id));
+      allow read: if rosterer() || (anyone() && resource != null && rostersTeam(id)) || rector();
       allow write: if rosterer();
     }
     match /teams/{id} {
@@ -705,7 +709,7 @@ service cloud.firestore {
         return (was.toId != '' && weAreIn([was.toId])) || (late(was) && (weAreIn([was.fromId]) || (was.get('teamId', '') != '' && leadsTeam(was.teamId))));
       }
       allow read: if rosterer() || (anyone() && (isMe(resource.data.fromId) || isMe(resource.data.toId) || meIn(resource.data.get('toIds', []))
-        || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId))));
+        || (resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId)))) || rector();
       // The robot (step 6 of the catch-up plan) finds the chains whose time ran out: it asks for mode next only
       allow read: if robot() && resource.data.get('mode', '') == 'next';
       allow create: if anyone() && (rosterer() || asksCover(id, request.resource.data) || startsChain(id, request.resource.data, {}, true));
@@ -721,7 +725,7 @@ service cloud.firestore {
     // Who's serving at each service (id = the service's id): names and positions only, published turns only,
     // kept up to date by the roster team's app; read by the people serving there, unless the church switched it off (settings crewView).
     match /crews/{id} {
-      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', [])) && churchSettings().get('crewView', true) == true);
+      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', [])) && churchSettings().get('crewView', true) == true) || rector();
       allow write: if rosterer();
     }
     // Before planning a term, the roster team asks volunteers whether they'll be away (people = who was asked). Each one
@@ -745,7 +749,7 @@ service cloud.firestore {
         return request.resource.data.get(k, []) is list && request.resource.data.get(k, []).hasAll(resource.data.get(k, []))
           && added.hasOnly(myIds()) && added.hasOnly(resource.data.get('people', []));
       }
-      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', []))) || leadsAsk(resource.data);
+      allow read: if rosterer() || (anyone() && meIn(resource.data.get('people', []))) || leadsAsk(resource.data) || rector();
       allow create: if rosterer() || okTeamAsk(request.resource.data);
       allow delete: if rosterer() || leadsAsk(resource.data);
       allow update: if rosterer()
@@ -882,14 +886,14 @@ service cloud.firestore {
           && d.get('date', '') == get(/databases/$(database)/documents/services/$(t.serviceId)).data.date && smsCounted(d, was);
       }
       function past30(d) { let day = d.get('date', '2000-01-01'); return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis() + 2592000000 < request.time.toMillis(); }
-      allow read: if robot() || rosterer() || mine(resource.data.get('personId', '')) || (anyone() && resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId));
+      allow read: if robot() || rosterer() || mine(resource.data.get('personId', '')) || (anyone() && resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId)) || rector();
       allow create, update: if robot() && okNote(request.resource.data, resource == null ? {} : resource.data);
       allow delete: if may('people') || (robot() && past30(resource.data));
     }
     match /smsUse/{ym} {
       function useMonth() { let m = request.time.month(); return string(request.time.year()) + (m < 10 ? '-0' : '-') + string(m); }
       function smsLimit() { return exists(rosterRef('main')) ? get(rosterRef('main')).data.get('smsLimit', 100) : 100; }
-      allow read: if rosterer() || robot();
+      allow read: if rosterer() || robot() || rector();
       allow create, update: if robot() && ym == useMonth() && rosterSwitch('smsOn') && onlyKeys(['sent', '_at'])
         && request.resource.data.sent is int && request.resource.data.sent > (resource == null ? 0 : resource.data.get('sent', 0))
         && request.resource.data.sent <= smsLimit();
@@ -1347,7 +1351,7 @@ service cloud.firestore {
       function offerLead() { return resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId); }
       // teamId (offers to join only): that team's leaders see the offer too, say "not now" (with a reply), or say yes - they
       // add the person to the team (skills) and the offer goes
-      allow read: if rosterer() || mine(resource.data.personId) || (offerLead());
+      allow read: if rosterer() || mine(resource.data.personId) || (offerLead()) || rector();
       allow create: if rosterer()
         || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
             && request.resource.data.kind in ['join', 'change', 'stop']

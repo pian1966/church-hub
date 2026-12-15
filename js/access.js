@@ -99,6 +99,14 @@ var Access = (function () {
     var st = settings || {};
     return (st.seeCare || []).indexOf(role) >= 0 || (role === 'member' && st.seeCareOwn !== false);
   }
+  /** May this person read everyone's volunteering (15 Dec 2026)? The Rector (Senior Pastor) reads it and only reads it:
+   *  offers to serve or stop, who was asked to take someone's place, who is serving at each service, the days-away asks and
+   *  each team's list (firestore.rules teamPools, serveSwaps, crews, awayAsks, serveOffers). Changing any of it stays with
+   *  the roster team ('rosters.manage'), so this never grants a write. Other Pastors and Children's ministry are unchanged. */
+  function seesVolunteers(settings, role, id) {
+    var st = settings || {};
+    return role === 'pastor' && !!id && !!st.seniorPastorId && st.seniorPastorId === id;
+  }
 
   /* ---------- jobs in one part of the app ---------- */
   // A job is given to chosen people (by person id), not to a kind of access. Settings keeps who has it, per part:
@@ -357,7 +365,7 @@ var Access = (function () {
       see.push(line(TX('Everyone’s details, households and children')), line(TX('Pastoral notes')));
       can.push(line(TX('Change people’s details and households')));
       var ticks = ((kind === 'senior' ? st.seniorCan : st.pastorCan) || []).filter(function (x) { return kind === 'senior' || SENIOR_ONLY.indexOf(x) < 0; });
-      if (kind === 'senior') see.push(line(TX('Everyone’s leave')));
+      if (kind === 'senior') see.push(line(TX('Everyone’s leave')), line(TX('Everyone’s volunteering – reading only; the roster team still makes the rosters')));
       can = can.concat(abilityLines(ticks));
       if (kind === 'senior') can.push(line(TX('See Church & Trellis as the roles below theirs (View as)')), line(TX('Choose what attendees may do and write the membership application')));
       if (mods.events === true) can.push(line(TX('See who’s coming to events, and add people who put their name down on a sheet')));
@@ -461,7 +469,7 @@ var Access = (function () {
     ROLES: ROLES, ROLE_IDS: ROLE_IDS, STAFF_ROLES: STAFF_ROLES, RESTRICTED: RESTRICTED, KINDS: KINDS, NOT_ATTENDEES: NOT_ATTENDEES, EVERYONE: EVERYONE, kindOf: kindOf,
     ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
-    TIERS: TIERS, seesCare: seesCare,
+    TIERS: TIERS, seesCare: seesCare, seesVolunteers: seesVolunteers,
     JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,

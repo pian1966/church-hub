@@ -1020,7 +1020,7 @@
         if (op === 'delete') return false;
         return (rosterer(c) && okPeriod(id, a)) || (op === 'update' && is(c, ANY) && marksOwnTeam(c, b, a));
       } },
-    teamPools: { read: function (c, id, d) { return rosterer(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
+    teamPools: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && rostersTeam(c, id)); }, write: function (c) { return rosterer(c); } },
     teams: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
@@ -1063,7 +1063,7 @@
           && m.fromId === a.fromId && JSON.stringify(m.to) === JSON.stringify(a.to) && typeof a.text === 'string' && a.text.length > 0 && a.text.length <= 300 && typeof a.createdAt === 'string' && a.createdAt.length <= 40;
       } },
     serveSwaps: { read: function (c, id, d) {
-        return rosterer(c) || (c.robot && !!d && d.mode === 'next')
+        return rosterer(c) || rector(c) || (c.robot && !!d && d.mode === 'next')
           || (is(c, ANY) && !!d && (isMe(c, d.fromId) || isMe(c, d.toId) || meIn(c, d.toIds || []) || (!!d.teamId && leadsTeam(c, d.teamId))));
       },
       write: function (c, op, id, b, a, after) {
@@ -1089,9 +1089,9 @@
           || (onlyChanges(b, a, ['nos', 'updatedAt']) && Array.isArray(a.nos) && (b.nos || []).every(function (x) { return a.nos.indexOf(x) >= 0; })
             && a.nos.filter(function (x) { return (b.nos || []).indexOf(x) < 0; }).every(function (x) { return isMe(c, x); }));
       } },
-    crews: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
+    crews: { read: function (c, id, d) { return rosterer(c) || rector(c) || (is(c, ANY) && !!d && meIn(c, d.people || []) && (docs['settings/church'] || {}).crewView !== false); },
       write: function (c) { return rosterer(c); } },
-    awayAsks: { read: function (c, id, d) { return rosterer(c) || (is(c, ANY) && !!d && (meIn(c, d.people || []) || leadsAsk(c, d))); },   // a team's leaders: their team's asks (firestore.rules)
+    awayAsks: { read: function (c, id, d) { return rosterer(c) || rector(c) || (is(c, ANY) && !!d && (meIn(c, d.people || []) || leadsAsk(c, d))); },   // a team's leaders: their team's asks (firestore.rules)
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
         if (op === 'delete') return is(c, ANY) && leadsAsk(c, b);
@@ -1117,7 +1117,7 @@
           && (a.createdAt === undefined || typeof a.createdAt === 'string')
           && (a.updatedAt === undefined || typeof a.updatedAt === 'string')));
       } },
-    serveOffers: { read: function (c, id, d) { return rosterer(c) || (!!d && (mine(c, d.personId) || (!!d.teamId && leadsTeam(c, d.teamId)))); },
+    serveOffers: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && (mine(c, d.personId) || (!!d.teamId && leadsTeam(c, d.teamId)))); },
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
         if (op === 'delete') return mine(c, b.personId) || (!!b.teamId && leadsTeam(c, b.teamId));
@@ -1265,12 +1265,12 @@
         return writer && okCopy(a, docs['people/' + pid], (after || {})['remindPrefs/' + pid])
           && ((!(a.forTurn || '') && a.forAt === undefined) || ((a.forTurn || '') === ((b || {}).forTurn || '') && JSON.stringify(a.forAt) === JSON.stringify((b || {}).forAt)));   // the robot's pointer: kept or cleared
       } },
-    turnReminders: { read: function (c, tid, d) { return c.robot || rosterer(c) || (!!d && mine(c, d.personId || '')) || (is(c, ANY) && !!d && !!d.teamId && !!docs['teams/' + d.teamId] && leadsTeam(c, d.teamId)); },
+    turnReminders: { read: function (c, tid, d) { return c.robot || rosterer(c) || rector(c) || (!!d && mine(c, d.personId || '')) || (is(c, ANY) && !!d && !!d.teamId && !!docs['teams/' + d.teamId] && leadsTeam(c, d.teamId)); },
       write: function (c, op, tid, b, a, after) {
         if (op === 'delete') return may(c, 'people') || (c.robot && dayMs((b || {}).date || '2000-01-01') + 2592000000 < nowMs());
         return c.robot && okNote(tid, a, b || {}, after || {});
       } },
-    smsUse: { read: function (c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters') || c.robot; },
+    smsUse: { read: function (c) { return is(c, ['admin', 'rosters']) || may(c, 'rosters') || rector(c) || c.robot; },
       write: function (c, op, ym, b, a) {
         if (op === 'delete') return is(c, ['admin']);
         var lim = (docs['rosterConfig/main'] || {}).smsLimit; lim = lim === undefined ? 100 : lim;

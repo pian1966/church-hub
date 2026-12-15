@@ -332,6 +332,7 @@ I18n.rows([
     ["In the church directory: names and photos only", "In die kerkgids: net name en foto’s", "Ohlwini lwesonto: amagama nezithombe kuphela", "Kuludwe lwecawa: amagama neefoto kuphela"],
     ["Every Care Group and who is in it", "Elke sorggroep en wie daarin is", "Wonke amaQembu Okunakekela nabakuwo", "Onke amaQela oKhathalelo nabakuwo"],
     ["Everyone’s leave", "Almal se verlof", "Ikhefu labo bonke", "Ikhefu labo bonke"],
+    ["Everyone’s volunteering – reading only; the roster team still makes the rosters", "Almal se vrywilligerswerk – net lees; die roosterspan maak steeds die roosters", "Ukuvolontiya kwabo bonke – ukufunda kuphela; iqembu lohlelo yilo elisenza izinhlelo", "Ukuvolontiya kwabo bonke – ukufunda kuphela; iqela loludwe lilo elenza iindwendwe"],
     ["Who is away, on the roster (not why)", "Wie weg is, op die rooster (nie hoekom nie)", "Ubani ongekho, ohlwini lwemisebenzi (hhayi isizathu)", "Ngubani ongekhoyo, kuludwe lwemisebenzi (hayi isizathu)"],
     ["Everyone’s details and every part of Church & Trellis", "Almal se besonderhede en elke deel van Church & Trellis", "Imininingwane yawo wonke umuntu nayo yonke ingxenye ye-Church & Trellis", "Iinkcukacha zabo bonke kunye nayo yonke inxalenye ye-Church & Trellis"],
     ["Not pastoral notes or children’s medical notes", "Nie pastorale notas of kinders se mediese notas nie", "Hhayi amanothi obufundisi noma amanothi ezempilo ezingane", "Hayi amanqaku obufundisi okanye amanqaku onyango abantwana"],

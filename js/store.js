@@ -2494,6 +2494,14 @@ var Store = (function () {
       if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
       // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
       if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); }
+      // The Rector also reads everyone's volunteering, and only reads it (15 Dec 2026; firestore.rules teamPools, serveSwaps,
+      // crews, awayAsks, serveOffers): offers to serve or stop, who was asked to take someone's place, who is serving at each
+      // service, the days-away asks and each team's list. No new power to change any of it - the roster team still does that.
+      // Not asked for when they already roster (the "rosters" tick), which plan() has covered.
+      if (rectorNow() && !rosterer()) {
+        want['serveOffers:all'] = c('serveOffers'); want['serveSwaps:all'] = c('serveSwaps'); want['awayAsks:all'] = c('awayAsks');
+        want['teamPools:all'] = c('teamPools'); want.crews = c('crews');
+      }
       // A Midweek Group's leader (not an Administrator or Pastor): every adult's name, to add people to their group
       var cgRaw = raw.careGroups || {};
       if (!is('admin', 'pastor') && me && Object.keys(cgRaw).some(function (id) { var g = cgRaw[id] || {}; return g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0; }))

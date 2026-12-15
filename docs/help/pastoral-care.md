@@ -39,6 +39,8 @@ On **Pastoral care** choose **More → Add someone**, find the person and choose
 card to say where they are (home, hospital, care home and so on), name up to four visitors, choose the Care Group that looks after them,
 and add the dates that make reminders (a planned operation, coming home from hospital, a death in the family). Tick each reminder off as
 it is done. If a visitor already has a lot of people on their list, Church & Trellis tells you, but it is up to you.
+If the person is already on the care list, **Add to the care list** changes nothing about their care: Church & Trellis says
+that the person is already on the care list, and opens their entry. If it says it could not check the care list, nothing was saved: tap **Try again**.
 
 ## Can the visitors and the Care Group leader know someone is unwell?
 For: Pastors, Coordinators, Visitors
@@ -65,6 +67,9 @@ Yes. On the person's page under **Care**, choose **Add to the care list** (or **
 Church & Trellis says that their care was closed and why, and the button becomes **Reopen their care**. Choose **How are they?** (it starts at
 the care level their care ended at) and tap **Reopen their care**. Their visits and notes are as they were; name their visitors again on the
 next page. If they had asked not to be on the care list, reopen it only if they now want care, and record their consent again.
+The same happens when you choose **Add to the care list** on a referral, or add someone from the paper list, and their care was closed
+before: nothing is saved until you press **Reopen their care**, and the referral is then linked and marked as dealt with. If someone else
+closes a person's care while you have their entry open, it says "Their care was closed" and why, and offers **Reopen their care**.
 
 ## What if I made a mistake in a visit?
 For: Pastors, Visitors, Coordinators
@@ -91,7 +96,8 @@ For: Pastors, Coordinators
 Also asked: Someone is unwell messages. Where do the concerns go.
 
 The **Referrals** tab shows what members have told the church about someone who is unwell. Choose **Contact made** when you have
-spoken to them, or **Add to the care list**. The **Concerns** tab shows concerns waiting for the people who may read them. Open one with **Read it**, then mark it dealt with.
+spoken to them, or **Add to the care list**. If the person was on the list before and their care was closed, **Reopen their care** opens first;
+if they are already on it, the referral is linked to their entry and their care level stays as it is. The **Concerns** tab shows concerns waiting for the people who may read them. Open one with **Read it**, then mark it dealt with.
 
 ## How do I see and look after my people?
 For: Visitors, Pastors, Coordinators
@@ -115,7 +121,10 @@ Also asked: Team page. Training. Safeguarding check. Take a break. Paper list.
 
 On **Pastoral care → Team** choose **Add a pastoral visitor**. Each visitor shows how many people they have and three dates: **Trained on**,
 **Safeguarding check done** and **Check to be renewed by**. They save by themselves. A check past its renewal date is marked in words as well
-as colour. To bring in the list you keep on paper, choose **More → Add from the paper list**.
+as colour. If the list has not arrived yet, a date you type changes only that date (and there is no **Undo**, because Church & Trellis cannot
+know what to put back). To bring in the list you keep on paper, choose **More → Add from the paper list**. Each person leaves the list as
+they are added. Someone already on the care list is named and left as they are, and their **Last visited** is not recorded; someone whose care was
+closed before is named with **Reopen their care** beside them.
 
 ## How does the communion round work?
 For: Pastors, Coordinators, Communion assistants

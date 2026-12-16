@@ -86,8 +86,8 @@ A visitor's rights come from being **named on a person's entry**, not from a lis
 | Pastors | all | all | all | all | concerns (**never** one about a minister), referrals, returns, reports with names |
 | Coordinator and deputy | all; they add, set care levels, name visitors, close | all | **Team** notes only | all | referrals, returns, the visitors' dates; **not** concerns |
 | Named visitor | the people they are named for | their own, and the dates of every visit to their people | their own, and **Team** notes about their people | their people's | their own monthly return and dates |
-| Care Group leader | their own group's people; **and the Seriously ill list** – everyone at care levels 1 and 2, in any group, once consent is recorded | visits to their group's people; the dates of visits to people on the Seriously ill list | **Team** and **Leader and pastors** notes by non-pastors, about their own group's people only | their own group's people's | – |
-| Church secretary | care levels 1 and 2 only (the Seriously ill list), once consent is recorded | the dates of visits to people on that list | none | none | new referrals |
+| Care Group leader | their own group's people; **and the Seriously ill list** – everyone at care levels 1 and 2, in any group, once consent is recorded – as its own small record (`careIll`: name, care level, where, since, last visit), not the entry (D3, 0.156.3) | visits to their group's people; the visits made to people while on the Seriously ill list | **Team** and **Leader and pastors** notes by non-pastors, about their own group's people only | their own group's people's | – |
+| Church secretary | no entry; the Seriously ill list (care levels 1 and 2, once consent is recorded) as its own small record (`careIll`, D3, 0.156.3) | the visits made to people while on that list | none | none | new referrals |
 | Communion assistant | nothing | their own | their own | none | the month's communion list: name, address, area; they tick it off |
 | Helper | nothing | nothing | nothing | the needs they are named on: what, when, the name and address | – |
 | Concern contacts | nothing | nothing | only a concern about a minister | none | – (a pastor among them reads none) |
@@ -102,10 +102,13 @@ A visitor's rights come from being **named on a person's entry**, not from a lis
   reads the pastors' **Team** notes in that second job (common: the coordinator often names the leader as visitor). A pastor's **Leader and
   pastors** and **Pastors only** notes stay closed to them. Where a pastor chooses a note's privacy, the screen says that "Team" includes
   the named visitors.
-- **The Seriously ill list today** (decided 11 Dec 2026): the secretary and every Care Group leader can open the **whole entry** of someone
-  on it, not only the name, where they are and since when – with a changed app, its address, phone, next of kin, a planned operation date,
-  the prayer wording and whether it is kept for safeguarding (no notes, no diagnosis). Merged as it is; **before the pilot on 1 March 2027,
-  a small "Seriously ill" record of its own (name, place, since) is split off, as its own step** (roadmap).
+- **The Seriously ill list** (decided 11 Dec 2026; split off at D3, 0.156.3, `docs/architecture/handover/d3-ill-list-design.md`): the
+  secretary and every Care Group leader read a small record of its own for each person on it (`careIll/{person}`): the name, the care level
+  (Urgent or Seriously ill), where they are (and a saved place), since when, and the date of the last visit – nothing else. **They cannot
+  open the entry** unless they are that person's Care Group leader or named visitor (before D3 they could open the whole entry). They still
+  read the visits made to someone while on the list – when, where, what kind, who went; never a note or a need (the owner's decision,
+  12 Dec 2026). The rules let the record be written only in the same save as the entry, with exactly those six values taken from it, and
+  remove it in the save in which the person leaves the list (care level 3 or 4, consent withdrawn, care closed, entry deleted).
 - **A Concern** is its own note, always **Pastors only**, emailed at once to every pastor (saying only that a concern is waiting). The
   coordinator is not told. The visitor who raised it is told when a minister marks it dealt with. The fact of the visit does not show that a
   concern exists.
@@ -133,7 +136,8 @@ All dates are `yyyy-mm-dd` text unless it says "server time".
 
 | Collection | One document is | Read by (see section 4) | Written by |
 |---|---|---|---|
-| `care/{person}` | a person's entry on the care list (the id is the person's id, so there can only be one) | pastors, coordinator, named visitors, the caring group's leaders; the secretary and every Care Group leader (care levels 1 and 2) | coordinator and pastors (everything); named visitors and leaders (dates, consent, follow-ups ticked) |
+| `care/{person}` | a person's entry on the care list (the id is the person's id, so there can only be one) | pastors, coordinator, named visitors, the caring group's leaders | coordinator and pastors (everything); named visitors and leaders (dates, consent, follow-ups ticked). Every write stamps `_at` (the server's time) |
+| `careIll/{person}` | the Seriously ill list's small record (D3): exactly `name`, `level` (1 or 2), `where`, `place`, `since`, `last`, copied from the entry; there only while the entry is on the list | pastors, coordinator, the secretary, every Care Group leader | nobody on its own: only in the same write as its entry (the entry's rule compares it word for word), by whoever may change the entry |
 | `careDue/{id}` | the reminder timetable: one for each open entry, one for each person with reminders about themselves (`u_<person>`), one for the church (`_church`). Codes, dates and ids only | the robot; coordinator and pastors | whoever may change the entry, in the same write; a person for their own |
 | `visits/{id}` | the fact of one visit to one person | as section 4 | the visitor; void by the visitor, the coordinator or a pastor |
 | `visitNotes/{id}` | the note of a visit (id = the visit's id), its Concern (id + `_c`), or a concern about a minister (id + `_m`) | by note privacy; `_c` pastors; `_m` the concern contacts who are not pastors | the visitor |
@@ -488,7 +492,9 @@ Administrators are prompted every year to check the list.
   Administrator is a minister appoints a second Administrator to set this list (section 9).
 - **D3.** The Seriously ill list opens the whole entry to the secretary and every Care Group leader. Merged as it is; a small "Seriously
   ill" record (name, care level, place, since, last visit) is split off before the pilot on 1 March 2027, as its own step (section 4, roadmap).
-  Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md` The entry is closed to them; visits stay as today (owner, 12 Dec 2026). Not built yet.
+  Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md` The entry is closed to them; visits stay as today (owner, 12 Dec 2026).
+  **Built** (rules and data, 0.156.3, rules room step 2b, pull request 577; the list's screen is Sonnet's step 2d): `careIll`, `Store.careIllOp`,
+  `Visits.illRecord`, section 4.
 - **D4.** A note opened on a phone stays in that phone's offline copy until sign-out; nothing is kept on a shared computer. Accepted;
   "notes fetched without a copy on the phone" is on the roadmap.
 - **D5.** This module may grow to 24,700 bytes of rules; the whole file stays under 243,000 (section 7.1).

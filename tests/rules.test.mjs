@@ -14,7 +14,6 @@ import { createRequire } from 'node:module';
 import rostering from './rules-rostering.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
-import d3proofs from './d3-proofs.mjs';   // rules room step 2b: temporary
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
 // "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
@@ -2009,10 +2008,8 @@ await library({ t, can, cannot, at: stampNow, inc: n => firebase.firestore.Field
 
 // Pastoral care and visits (tests/rules-visits.mjs; the same checks run against the copy in tests/fake-firebase.js). It seeds its own
 // church settings and puts them back, so it runs before the rostering checks.
-console.log('D3 proofs (temporary)');
-await d3proofs();
 console.log('Pastoral care and visits');
-await visits({ t, can, cannot, at: stampNow, ago: days => firebase.firestore.Timestamp.fromMillis(Date.now() - days * 864e5), keep: KEEP,
+await visits({ t, can, cannot, at: stampNow, ago: days => firebase.firestore.Timestamp.fromMillis(Date.now() - days * 864e5), keep: KEEP, nobody,
   inc: n => firebase.firestore.FieldValue.increment(n), del: () => firebase.firestore.FieldValue.delete(), peek,
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });

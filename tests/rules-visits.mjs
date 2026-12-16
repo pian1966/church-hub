@@ -6,21 +6,28 @@
  * Every list is asked for exactly as js/store.js plan() asks for it (rules are not filters). Made-up people only.
  *
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules (null: no
- *      such record), peek(path), at() the server's time, ago(days) a time that many days ago, inc(n), del(), keep(name) a sender's name as given }
+ *      such record), peek(path), at() the server's time, ago(days) a time that many days ago, inc(n), del(), keep(name) a sender's name as given,
+ *      nobody (optional: a database for someone not signed in) }
+ * The Seriously ill list's small record (careIll, decision D3): every entry seeded here gets the record Store would keep beside it (seed),
+ * and every write of an entry goes as Store.careOps sends it – stamped now (_at), with its record (entryOps).
  * Every single read of an entry, a visit or a note below is also asked of js/visits.js (canSeeEntry, canSeeVisit, canReadNote): the app's
  * answer must be the rules' answer.
  */
 import { createRequire } from 'node:module';
 const Visits = createRequire(import.meta.url)('../js/visits.js');
 export default async function (x) {
-  const { t, user, seed, peek, at, ago, inc, del, keep } = x;
+  const { t, user, peek, at, ago, inc, del, keep } = x;
+  // Each entry seeded with its small record: Visits.illRecord of the entry, or none (null deletes one left by an earlier check)
+  const withIll = d => { const o = Object.assign({}, d); for (const k of Object.keys(d)) if (/^care\//.test(k)) o['careIll/' + k.slice(5)] = (d[k] && Visits.illRecord(d[k])) || null; return o; };
+  const seed = d => x.seed(withIll(d));
   const today = new Date().toISOString().slice(0, 10), ym = today.slice(0, 7), ymd = today.replace(/-/g, '');
   const P = (first, last, more) => Object.assign({ firstName: first, lastName: last, familyRole: 'adult', category: 'Church Partner', active: true }, more);
   const church = { churchName: 'Test church', seniorPastorId: 'p90', careCoordIds: ['p91'], communionIds: ['p99'], careConcernIds: ['p100', 'p101'],
     secretaryIds: ['p95'], carers: { visits: ['p92'] }, careRemindOn: true, attendeeCan: ['names', 'write'] };
   // An entry as Store.careSave writes it: forGroup and forList worked out (Visits.share), its timetable written with it
   const entry = (more) => {
-    const e = Object.assign({ open: true, level: 2, why: 'ill', where: 'home', gid: 'g9', visitors: ['p92'], consent: 'person', due: '2027-01-05', log: ['2026-12-11 p91 added'] }, more);
+    const e = Object.assign({ open: true, level: 2, why: 'ill', since: '2026-12-01', where: 'home', gid: 'g9', visitors: ['p92'], consent: 'person', due: '2027-01-05',
+      card: { name: 'Made-up Person', ini: 'MP' }, log: ['2026-12-11 p91 added'] }, more);
     const sh = e.open && (e.consent === 'person' || e.consent === 'kin');
     return Object.assign(e, { forGroup: sh ? e.gid : '', forList: sh && (e.level === 1 || e.level === 2) });
   };
@@ -81,17 +88,35 @@ export default async function (x) {
   const can = async pr => { await x.can(pr); await agree(pr, true); }, cannot = async pr => { await x.cannot(pr); await agree(pr, false); };
   const list = (db, c, ...w) => { let q = db.collection(c); for (const [f, o, v] of w) q = q.where(f, o, v); return q.get(); };
   const write = (db, ops) => { const b = db.batch(); ops.forEach(([k, p, d]) => { const r = db.doc(p); if (k === 'set') b.set(r, d); else if (k === 'update') b.update(r, d); else b.delete(r); }); return b.commit(); };
+  // A write of an entry as Store.careOps sends it: the entry stamped now (_at), and beside it its small record – Visits.illRecord of the entry
+  // as it will be after the write (set), or none (delete). ill: undefined (worked out), false (left out), or a record to send instead.
+  const DEL = del(), isDel = v => v === DEL || (v && typeof v.isEqual === 'function' && v.isEqual(DEL)) || (v && v.__delete === true);
+  const entryOps = async (db, ops, ill) => {
+    const out = [];
+    for (const [k, p, d] of ops) {
+      if (!/^care\//.test(p) || k === 'delete') { out.push([k, p, d]); continue; }
+      out.push([k, p, Object.assign({}, d, { _at: at() })]);
+      if (ill === false) continue;
+      const after = Object.assign({}, k === 'update' ? (await peek(p)) || {} : {}, d);
+      Object.keys(d).forEach(f => { if (isDel(d[f])) delete after[f]; });
+      const r = ill !== undefined ? ill : Visits.illRecord(after);
+      out.push(r ? ['set', 'careIll/' + p.slice(5), r] : ['delete', 'careIll/' + p.slice(5)]);
+    }
+    return write(db, out);
+  };
+  const touch = (db, pid, d, ill) => entryOps(db, [['update', 'care/' + pid, d]], ill);   // one entry alone
 
-  await t('pastoral care: the care list – the team, named visitors, the caring group once the person agreed, the Seriously ill list', async () => {
+  await t('pastoral care: the care list – the team, named visitors, the caring group once the person agreed; the Seriously ill list is its own record', async () => {
     for (const db of [pastor, coord]) for (const p of ['care/p102', 'care/p103', 'care/p104']) await can(get(db, p));
     await can(get(vis, 'care/p102')); await cannot(get(vis, 'care/p103'));                       // named: only their people
     await can(get(lead, 'care/p102')); await cannot(get(lead, 'care/p103'));                     // before consent the group's leaders see nothing
-    await can(get(lead8, 'care/p102')); await can(get(lead8, 'care/p104')); await cannot(get(lead, 'care/p104'));   // every leader: the Seriously ill list; not another group's level 4
-    await can(get(sec, 'care/p102')); await cannot(get(sec, 'care/p103')); await cannot(get(sec, 'care/p104'));   // the secretary: care levels 1 and 2, after consent
+    await cannot(get(lead8, 'care/p102')); await can(get(lead8, 'care/p104')); await cannot(get(lead, 'care/p104'));   // another group's leader: not the entry (D3); their own group's
+    await cannot(get(sec, 'care/p102')); await cannot(get(sec, 'care/p103')); await cannot(get(sec, 'care/p104'));   // the secretary: no entry at all (D3: the small record instead)
     for (const db of [admin, council, mem, comm, warden, robot]) await cannot(get(db, 'care/p102'));
     await can(list(pastor, 'care', ['open', '==', true])); await can(list(coord, 'care', ['open', '==', true]));
     await can(list(vis, 'care', ['visitors', 'array-contains', 'p92'])); await can(list(lead, 'care', ['forGroup', '==', 'g9']));
-    await can(list(lead8, 'care', ['forList', '==', true])); await can(list(sec, 'care', ['forList', '==', true]));
+    await cannot(list(lead8, 'care', ['forList', '==', true])); await cannot(list(sec, 'care', ['forList', '==', true]));   // D3: careIll instead
+    for (const db of [lead8, sec, lead, pastor, coord]) await can(list(db, 'careIll'));
     await cannot(list(lead8, 'care', ['open', '==', true])); await cannot(list(sec, 'care', ['gid', '==', 'g9']));
   });
 
@@ -244,16 +269,19 @@ export default async function (x) {
 
   await t('pastoral care: a visitor touches their person\'s entry; only the team manages it; closing deletes the timetable', async () => {
     const was = await peek('care/p102');
-    await can(write(vis, [['update', 'care/p102', { last: today, lastKind: 'visit', lastBy: 'p92', due: '2027-01-12' }], ['set', 'careDue/p102', due(['p92', 'p91', 'p90'], '2027-01-12')]]));
-    await cannot(vis.doc('care/p102').update({ last: today, due: '2027-01-19' }));                                  // the timetable must say the same
-    await cannot(write(vis, [['update', 'care/p102', { level: 1, forList: true }], ['set', 'careDue/p102', due(['p92'], '2027-01-12')]]));   // not the care level
-    await cannot(vis.doc('care/p102').update({ forList: false }));                                                  // worked out, not chosen
-    await cannot(lead8.doc('care/p102').update({ last: today }));
-    await cannot(coord.doc('care/p102').update({ hold: true })); await can(pastor.doc('care/p102').update({ hold: true, holdBy: 'p90' }));
-    await can(pastor.doc('care/p102').update({ hold: false, holdBy: '' }));
+    await can(entryOps(vis, [['update', 'care/p102', { last: today, lastKind: 'visit', lastBy: 'p92', due: '2027-01-12' }], ['set', 'careDue/p102', due(['p92', 'p91', 'p90'], '2027-01-12')]]));
+    if ((await peek('careIll/p102') || {}).last !== today) throw new Error('write 2 did not move the small record\'s last visit');
+    await cannot(touch(vis, 'p102', { last: today, due: '2027-01-19' }));                                          // the timetable must say the same
+    await cannot(entryOps(vis, [['update', 'care/p102', { level: 1, forList: true }], ['set', 'careDue/p102', due(['p92'], '2027-01-12')]]));   // not the care level
+    await cannot(touch(vis, 'p102', { forList: false }));                                                           // worked out, not chosen
+    await cannot(touch(lead8, 'p102', { last: today }));
+    await cannot(touch(coord, 'p102', { hold: true })); await can(touch(pastor, 'p102', { hold: true, holdBy: 'p90' }));
+    await can(touch(pastor, 'p102', { hold: false, holdBy: '' }));
     const closed = { open: false, level: 0, levelEnd: was.level, visitors: [], forGroup: '', forList: false, closedWhy: 'recovered', closedAt: at(), closedBy: 'p91' };
-    await cannot(coord.doc('care/p102').update(closed));                                                            // its reminders must go too
-    await can(write(coord, [['update', 'care/p102', closed], ['delete', 'careDue/p102']]));
+    await cannot(touch(coord, 'p102', closed));                                                                     // its reminders must go too
+    await cannot(entryOps(coord, [['update', 'care/p102', closed], ['delete', 'careDue/p102']], false));            // … and its small record (D3)
+    await can(entryOps(coord, [['update', 'care/p102', closed], ['delete', 'careDue/p102']]));
+    if (await peek('careIll/p102')) throw new Error('closing left the small record behind');
     await cannot(get(vis, 'care/p102')); await cannot(get(lead, 'care/p102')); await cannot(get(sec, 'care/p102'));   // a closed entry: the team only
     await cannot(get(vis, 'visitNotes/v2')); await can(get(vis, 'visitNotes/v1'));                                  // their own notes stay theirs
     await cannot(coord.doc('care/p102').delete());                                                                  // not before its date
@@ -293,22 +321,23 @@ export default async function (x) {
   await t('pastoral care: a deletion request leaves what a pastor keeps for safeguarding', async () => {
     await seed({ 'care/p111': entry({ visitors: [] }), 'care/p115': closedE({ hold: true }), 'visits/h1': visit('p115', 'p92', { gid: '', ill: false }),
       'visitNotes/h1': note('h1', 'p115', 'p92', 1, { gid: '', hold: true }), 'visitNotes/h2': note('h2', 'p115', 'p92', 1, { gid: '' }) });
-    await cannot(get(admin, 'care/p111')); await can(admin.doc('care/p111').delete());               // without being able to read it
+    await cannot(get(admin, 'care/p111')); await cannot(admin.doc('care/p111').delete());            // never leaving the small record behind (D3) …
+    await can(write(admin, [['delete', 'care/p111'], ['delete', 'careIll/p111']]));                    // … both in one write, without being able to read it
     await cannot(admin.doc('care/p115').delete()); await cannot(admin.doc('visits/h1').delete()); await cannot(coord.doc('visits/h1').delete());
     await cannot(admin.doc('visitNotes/h1').delete()); await can(admin.doc('visitNotes/h2').delete());
   });
 
   await t('pastoral care: nobody brings a deletion date forward', async () => {
     await seed({ 'care/p112': closedE({ closedWhy: 'moved' }), 'care/p113': entry({ visitors: [] }), 'careDue/p113': due(['p91']), 'care/p116': closedE({ gid: 'g9' }) });
-    await cannot(coord.doc('care/p112').update({ closedWhy: 'declined' }));                       // 30 days instead of 60 months
-    await can(coord.doc('care/p112').update({ closedWhy: 'died' }));
-    await cannot(coord.doc('care/p112').update({ closedAt: at() }));                               // a closed entry keeps its date
+    await cannot(touch(coord, 'p112', { closedWhy: 'declined' }));                                // 30 days instead of 60 months
+    await can(touch(coord, 'p112', { closedWhy: 'died' }));
+    await cannot(touch(coord, 'p112', { closedAt: at() }));                                        // a closed entry keeps its date
     const closing = { open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: 'recovered', closedBy: 'p91' };
-    await cannot(write(coord, [['update', 'care/p113', Object.assign({ closedAt: ago(100) }, closing)], ['delete', 'careDue/p113']]));   // an old date
-    await cannot(write(coord, [['update', 'care/p113', closing], ['delete', 'careDue/p113']]));                                       // no date at all
-    await can(write(coord, [['update', 'care/p116', { open: true, level: 3, forGroup: 'g9', forList: false, due: '2027-01-05' }], ['set', 'careDue/p116', due(['p91'])]]));   // reopened
-    await cannot(write(coord, [['update', 'care/p116', closing], ['delete', 'careDue/p116']]));                                       // closed again: from now, not the first time
-    await can(write(coord, [['update', 'care/p116', Object.assign({ closedAt: at() }, closing)], ['delete', 'careDue/p116']]));
+    await cannot(entryOps(coord, [['update', 'care/p113', Object.assign({ closedAt: ago(100) }, closing)], ['delete', 'careDue/p113']]));   // an old date
+    await cannot(entryOps(coord, [['update', 'care/p113', closing], ['delete', 'careDue/p113']]));                                       // no date at all
+    await can(entryOps(coord, [['update', 'care/p116', { open: true, level: 3, forGroup: 'g9', forList: false, due: '2027-01-05' }], ['set', 'careDue/p116', due(['p91'])]]));   // reopened
+    await cannot(entryOps(coord, [['update', 'care/p116', closing], ['delete', 'careDue/p116']]));                                       // closed again: from now, not the first time
+    await can(entryOps(coord, [['update', 'care/p116', Object.assign({ closedAt: at() }, closing)], ['delete', 'careDue/p116']]));
   });
 
   await t('pastoral care: "declined" only when the consent recorded is "no" (deleted 30 days on)', async () => {
@@ -317,22 +346,22 @@ export default async function (x) {
       'care/p120': open('person'), 'careDue/p120': due(['p91']), 'care/p121': open('person'), 'careDue/p121': due(['p91']),
       'care/p122': closedE({ consent: 'no', closedWhy: 'moved' }), 'care/p123': closedE({ consent: 'no', closedWhy: 'declined' }) });
     const closing = (why, more) => Object.assign({ open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: why, closedAt: at(), closedBy: 'p91' }, more);
-    const shut = (db, pid, why, more) => write(db, [['update', 'care/' + pid, closing(why, more)], ['delete', 'careDue/' + pid]]);
+    const shut = (db, pid, why, more) => entryOps(db, [['update', 'care/' + pid, closing(why, more)], ['delete', 'careDue/' + pid]]);
     for (const pid of ['p117', 'p118', 'p119']) { await cannot(shut(coord, pid, 'declined')); await cannot(shut(pastor, pid, 'declined')); }   // consent none, person, kin
     await can(shut(coord, 'p117', 'declined', { consent: 'no', consentOn: today, consentBy: 'p91' }));          // recorded as "no" in the same write
     await can(shut(pastor, 'p118', 'declined', { consent: 'no', consentOn: today, consentBy: 'p90' }));
     await can(shut(coord, 'p120', 'other')); await can(shut(pastor, 'p121', 'moved'));                          // any other reason: as before
-    await cannot(coord.doc('care/p122').update({ closedWhy: 'declined' }));                                     // a closed entry is never relabelled "declined"
-    await cannot(coord.doc('care/p123').update({ closedWhy: 'other' }));                                        // nor out of it
-    await cannot(coord.doc('care/p123').update({ consent: 'person' }));                                         // a declined entry keeps its "no"
+    await cannot(touch(coord, 'p122', { closedWhy: 'declined' }));                                              // a closed entry is never relabelled "declined"
+    await cannot(touch(coord, 'p123', { closedWhy: 'other' }));                                                 // nor out of it
+    await cannot(touch(coord, 'p123', { consent: 'person' }));                                                  // a declined entry keeps its "no"
   });
 
   await t('pastoral care: a declined entry reopened and closed again, or created already closed, still needs "no" (and the time now)', async () => {
     await seed({ 'care/p124': closedE({ consent: 'no', closedWhy: 'declined', closedAt: ago(10) }), 'care/p125': closedE({ consent: 'no', closedWhy: 'declined', closedAt: ago(10) }),
       'care/p126': null, 'care/p127': null });
-    const back = (pid, more) => write(coord, [['update', 'care/' + pid, Object.assign({ open: true, level: 3, forGroup: '', forList: false, due: '2027-01-05' }, more)], ['set', 'careDue/' + pid, due(['p91'])]]);
+    const back = (pid, more) => entryOps(coord, [['update', 'care/' + pid, Object.assign({ open: true, level: 3, forGroup: '', forList: false, due: '2027-01-05' }, more)], ['set', 'careDue/' + pid, due(['p91'])]]);
     const closing = (more) => Object.assign({ open: false, level: 0, visitors: [], forGroup: '', forList: false, closedWhy: 'declined', closedBy: 'p91' }, more);
-    const shut = (pid, more) => write(coord, [['update', 'care/' + pid, closing(more)], ['delete', 'careDue/' + pid]]);
+    const shut = (pid, more) => entryOps(coord, [['update', 'care/' + pid, closing(more)], ['delete', 'careDue/' + pid]]);
     await can(back('p124'));                                                                                     // someone comes back into care
     await cannot(shut('p124', { closedAt: ago(10) }));                                                           // closed again: not the old date
     await cannot(shut('p124', { closedAt: at(), consent: 'person' }));                                           // nor without "no"
@@ -341,9 +370,9 @@ export default async function (x) {
     await cannot(shut('p125', { closedAt: at() }));                                                              // so "declined" is refused
     const made = (more) => Object.assign({ open: false, level: 0, why: 'ill', where: 'home', gid: '', visitors: [], forGroup: '', forList: false, closedWhy: 'declined',
       closedAt: at(), closedBy: 'p91', log: ['2026-12-11 p91 added'] }, more);
-    await cannot(coord.doc('care/p126').set(made({ consent: 'person' })));                                       // created already closed as declined, without "no"
-    await cannot(coord.doc('care/p127').set(made({ consent: 'no', closedAt: ago(10) })));                        // … or with an old date
-    await can(coord.doc('care/p127').set(made({ consent: 'no', consentOn: today, consentBy: 'p91' })));
+    await cannot(entryOps(coord, [['set', 'care/p126', made({ consent: 'person' })]]));                         // created already closed as declined, without "no"
+    await cannot(entryOps(coord, [['set', 'care/p127', made({ consent: 'no', closedAt: ago(10) })]]));          // … or with an old date
+    await can(entryOps(coord, [['set', 'care/p127', made({ consent: 'no', consentOn: today, consentBy: 'p91' })]]));
   });
 
   await t('pastoral care: no pastor changes the concern contacts, an Administrator who is also a pastor included', async () => {
@@ -431,7 +460,7 @@ export default async function (x) {
     await seed({ 'care/p128': closedE({ levelEnd: 2, first: '2026-10-01', onTime: true, closedBy: 'p91' }), 'care/p129': closedE({ levelEnd: 3, closedBy: 'p91' }),
       'visitPlaces/pl2': { name: 'Made-up Clinic', kind: 'hospital' }, 'visitPlaces/pl3': { name: 'Made-up Home', kind: 'carehome' } });
     // Visits.reopen: a new time on the list – the care level it ended at, the first contact measured again, the closing taken off
-    const back = (db, pid, level) => write(db, [['update', 'care/' + pid, { open: true, level, since: today, levelOn: today, dueSet: false, forGroup: 'g9', forList: level <= 2, due: '2027-01-05',
+    const back = (db, pid, level) => entryOps(db, [['update', 'care/' + pid, { open: true, level, since: today, levelOn: today, dueSet: false, forGroup: 'g9', forList: level <= 2, due: '2027-01-05',
       first: del(), onTime: del(), closedAt: del(), closedWhy: del(), closedBy: del() }], ['set', 'careDue/' + pid, due(['p91'])]]);
     await cannot(back(vis, 'p128', 2)); await cannot(back(lead, 'p128', 2)); await cannot(back(admin, 'p128', 2));   // only the team
     await can(back(coord, 'p128', 2)); await can(back(pastor, 'p129', 3));
@@ -447,13 +476,57 @@ export default async function (x) {
     await can(coord.doc('visitPlaces/pl3').delete()); await can(admin.doc('visitPlaces/pl3').set({ name: 'Made-up Home', kind: 'carehome' }));   // and Undo puts it back
   });
 
+  // ---------- D3: the Seriously ill list's own small record (docs/architecture/handover/d3-ill-list-design.md section 8) ----------
+  const rostr = user('rost9@example.com'), att = user('att9@example.com');
+  await seed({ 'roles/rost9@example.com': { role: 'rosters', personId: 'p133' }, 'roles/att9@example.com': { role: 'member', personId: 'p134' },
+    'people/p133': P('Ros', 'Roster', { category: 'Staff', appRole: 'rosters' }), 'people/p134': P('Ann', 'Attendee', { category: 'Attendee' }),
+    'care/p132': entry({ where: 'hospital', place: 'pl1', last: '2026-12-10', card: { name: 'Ida Ill', ini: 'II' }, ward: 'Ward 3', kin: 'A made-up son' }), 'careDue/p132': due(['p92', 'p91']),
+    'care/p135': null, 'care/p136': entry({ consent: 'none', visitors: ['p92'] }), 'careDue/p136': due(['p92']),
+    'visits/d1': visit('p132', 'p92'), 'visitNotes/d1': note('d1', 'p132', 'p92', 1) });
+  const rec = Visits.illRecord(await peek('care/p132'));
+
+  await t('pastoral care (D3): the secretary and every Care Group leader read the small record and the visits, never the entry', async () => {
+    if (JSON.stringify(await peek('careIll/p132')) !== JSON.stringify(rec) || Object.keys(rec).length !== 6) throw new Error('the seeded small record is not Visits.illRecord of its entry');
+    for (const db of [sec, lead8]) {
+      await can(list(db, 'careIll')); await can(db.doc('careIll/p132').get());
+      await cannot(get(db, 'care/p132')); await cannot(list(db, 'care', ['forList', '==', true]));
+      await can(get(db, 'visits/d1')); await can(list(db, 'visits', ['ill', '==', true], ['pid', '==', 'p132'], ['ym', 'in', [ym]])); await cannot(get(db, 'visitNotes/d1'));
+    }
+    await can(get(lead, 'care/p132')); await can(list(lead, 'visits', ['gid', '==', 'g9'], ['pid', '==', 'p132'], ['ym', 'in', [ym]])); await can(list(lead, 'careIll'));   // the caring group's leader keeps it all
+    await can(get(vis, 'care/p132')); await cannot(vis.doc('careIll/p132').get()); await cannot(list(vis, 'careIll'));   // a named visitor who leads no group: their person, not the list
+    for (const db of [mem, att, comm, council, admin, rostr, warden, robot]) { await cannot(db.doc('careIll/p132').get()); await cannot(list(db, 'careIll')); }
+    if (x.nobody) { await cannot(x.nobody.doc('careIll/p132').get()); await cannot(x.nobody.collection('careIll').get()); }
+  });
+
+  await t('pastoral care (D3): the small record says only what the entry says – six values, written only with it, never left behind', async () => {
+    const wrong = more => Object.assign({}, rec, more);
+    for (const bad of [wrong({ name: 'Someone else' }), wrong({ level: 1 }), wrong({ level: '2' }), wrong({ where: 'home' }), wrong({ place: 'pl2' }), wrong({ since: '2026-11-01' }),
+      wrong({ last: today }), wrong({ ward: 'Ward 3' }), wrong({ why: 'ill' })]) await cannot(touch(pastor, 'p132', { updatedAt: today }, bad));
+    const short = Object.assign({}, rec); delete short.last; await cannot(touch(pastor, 'p132', { updatedAt: today }, short));   // a field missing
+    await can(touch(pastor, 'p132', { updatedAt: today }));                                                            // the right six
+    for (const db of [pastor, coord, sec, lead, mem]) {                                                                // never alone, a pastor included
+      await cannot(db.doc('careIll/p132').set(rec)); await cannot(db.doc('careIll/p132').update({ last: today })); await cannot(db.doc('careIll/p132').delete());
+      await cannot(db.doc('careIll/p135').set(rec)); await cannot(db.doc('careIll/p136').set(rec));
+    }
+    await cannot(touch(coord, 'p132', { place: 'pl2' }, false)); await can(touch(coord, 'p132', { place: 'pl2' }));    // the place changed: the record with it
+    await cannot(touch(pastor, 'p132', { hold: true, holdBy: 'p90' }, wrong({ place: 'pl1' })));                       // kept for safeguarding beside a wrong record
+    const consent = { consent: 'person', consentOn: today, consentBy: 'p92', forGroup: 'g9', forList: true };
+    await cannot(touch(vis, 'p136', consent, false)); await can(touch(vis, 'p136', consent));                          // the named visitor records consent: the record is made with it
+    const down = [['update', 'care/p132', { level: 3, forList: false, levelOn: today }], ['set', 'careDue/p132', due(['p92', 'p91'])]];
+    await cannot(entryOps(coord, down, rec)); await can(entryOps(coord, down));                                        // care level 2 to 3: the record goes with it
+    if (await peek('careIll/p132')) throw new Error('care level 3 left the small record behind');
+    // A refusal tells nothing: the same for someone with an open entry, a closed one and none
+    for (const pid of ['p136', 'p109', 'p135']) { await cannot(mem.doc('careIll/' + pid).delete()); await cannot(mem.doc('careIll/' + pid).get()); }
+  });
+
   // ---------- From the Architect's read of pull request 569 (claude/care-save-look-first-read-fable.md): what Store.careSave relies on ----------
   await t('pastoral care (0.154.5): looking before writing – no entry is "no such record" for the team; a referral linked alone; one date removed', async () => {
-    await seed({ 'care/p130': null, 'care/p131': entry({ level: 3, visitors: [] }), 'careDue/p131': due(['p91']) });
+    await seed({ 'care/p130': null, 'care/p131': entry({ visitors: [] }), 'careDue/p131': due(['p91']) });
     for (const db of [pastor, coord]) { await x.can(db.doc('care/p130').get()); if ((await db.doc('care/p130').get()).exists) throw new Error('care/p130 should not exist'); }
     for (const db of [vis, sec, mem]) await x.cannot(db.doc('care/p130').get());                 // a refusal, never "no such record", to anyone else
     const ref = { id: 'p98_20261215_0', from: 'p98', at: today };
-    await can(coord.doc('care/p131').update({ ref, log: ['2026-12-11 p91 added', '2026-12-15 p91 referral linked'], updatedAt: today }));   // Store.careAlready
+    // Store.careAlready: only ref, the log line and updatedAt change on the entry; it goes with its timetable and its small record (D3)
+    await can(entryOps(coord, [['update', 'care/p131', { ref, log: ['2026-12-11 p91 added', '2026-12-15 p91 referral linked'], updatedAt: today }], ['set', 'careDue/p131', due(['p91'])]]));
     await can(pastor.doc('careTeam/p92').set({ check: del() }, { merge: true }));               // Store.careTeamSave: one date taken off
     const tm = await peek('careTeam/p92');
     if (!tm || tm.check !== undefined || tm.since !== '2026-01-01' || tm.renew !== '2027-06-01' || tm.state !== 'active') throw new Error('removing one date changed the others: ' + JSON.stringify(tm));

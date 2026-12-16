@@ -809,15 +809,19 @@ card, sharing with other churches starts only once Church & Trellis's office exi
 - **Logged.** A change to the church's reminder or SMS settings, and every change to someone's choices (email on or off, SMS agreed or withdrawn, and how), in
   the audit log – never an address or number.
 
-## Pastoral care and visits (step 2: rules and data, 0.146.9, fixed 0.147.1; `js/visits.js`, `firestore.rules` "Pastoral care and visits", `docs/PASTORAL-VISITS-PLAN.md`)
+## Pastoral care and visits (step 2: rules and data, 0.146.9, fixed 0.147.1; the Seriously ill list's small record 0.156.3; `js/visits.js`, `firestore.rules` "Pastoral care and visits", `docs/PASTORAL-VISITS-PLAN.md`)
 The screens come in later steps; this section says what the data layer keeps and who may read it. It must stay true to the code.
 - **Purpose:** pastoral care of the sick, the housebound and the bereaved: the care list (`care/{person}`), the facts of visits (`visits`), their
   notes (`visitNotes`), needs (`careNeeds`), "Someone is unwell" referrals (`careRefs`), the communion round (`careRounds`), each visitor's
-  monthly return and safeguarding dates (`careReturns`, `careTeam`), and counts for reports (`careTally`, `careMonth`, `careStats`).
+  monthly return and safeguarding dates (`careReturns`, `careTeam`), and counts for reports (`careTally`, `careMonth`, `careStats`). The
+  Seriously ill list's small record (`careIll`, 0.156.3): so that the church office and the Care Group leaders know who is seriously ill,
+  and where, and can see that they are being visited; kept only while the person is on the list, with no history of it, never in Version
+  history; nothing new is logged.
 - **Basis for health information: consent** (section 27), recorded on the entry: who agreed (the person, or next of kin when they cannot),
   when, and who asked. Until consent is recorded the entry is seen only by the pastors, the pastoral care coordinator and deputy, and the
   named visitor who goes to ask; the caring group's leaders, the secretary and every Care Group leader see nothing of it (the rules check
-  `forGroup` and `forList`, which wait for consent). The caring group's leader may still record a visit to the person, without a group.
+  `forGroup` and `forList`, which wait for consent); the small Seriously ill record exists only while `forList` is true. The caring group's
+  leader may still record a visit to the person, without a group.
   If the person says no, the entry is closed and it, its visits, notes, needs and referrals are deleted 30 days later.
 - **Minimum:** no diagnosis and no medication. The care level (1 Urgent to 4 Long-term housebound), where the person is and dates are the most
   the list holds; the entry's only free text is the ward (40 letters), the next of kin's name (60) and what the prayer team may be told
@@ -829,10 +833,14 @@ The screens come in later steps; this section says what the data layer keeps and
   leader reads their own group's people and Team and Leader-and-pastors notes by non-pastors about them, never a note written by a pastor.
   **A Care Group leader who is also a person's named visitor, or the coordinator, reads the pastors' Team notes in that second job**
   (decided 11 Dec 2026): "Team" includes the named visitors, and the screen where a pastor chooses a note's privacy says so.
-  Every Care Group leader and the church secretary see the Seriously ill list (care levels 1 and 2, after consent) and the dates of visits
-  to those people, and no notes and no needs. **Today they can open the whole entry of someone on that list**, not only the name, place and
-  date: with a changed app, its address, phone, next of kin, a planned operation date, the prayer wording and whether it is kept for
-  safeguarding (decided 11 Dec 2026; a small "Seriously ill" record of its own is split off before the pilot on 1 March 2027). Communion
+  Every Care Group leader and the church secretary see the Seriously ill list (care levels 1 and 2, after consent) as a small record
+  of its own for each person (`careIll`): the name, the care level (Urgent or Seriously ill), where they are (home, hospital, a
+  care home, and a saved place), since when, and the date of the last visit. They cannot open the entry unless they are that
+  person's Care Group leader or named visitor (changed at D3; before it they could open the whole entry). They still read the
+  visits made to someone while on the list (when, where, what kind, who went), and no notes and no needs (the owner's decision,
+  12 Dec 2026). The rules allow the small record to be written only in the same save as the entry and only with those six values
+  taken from the entry, and remove it in the save in which the person leaves the list, their consent is withdrawn, their care ends
+  or their entry is deleted. Communion
   assistants see only the month's round; Council members read totals only (`careStats`: every count a number, and the coordinator's three
   short boxes); Administrators read none of it unless they hold a care job, and may delete on a deletion request without reading. Anyone
   signed in may send "Someone is unwell" and reads nothing back, not even their own (at most 5 a day).
@@ -869,7 +877,8 @@ The screens come in later steps; this section says what the data layer keeps and
   while held; the first pastor's or coordinator's app opened each day deletes what is past its date (`Store.careSweep`) and writes how
   many to the audit log.
 - **Rights:** a person may ask through Privacy what is recorded about them and for it to be deleted, except what safeguarding requires; a
-  pastor answers (a note may mention someone else). A deletion request removes their entry, its timetable and their visitor's dates; **a
+  pastor answers (a note may mention someone else). A deletion request removes their entry, its timetable and their visitor's dates, and their small Seriously ill record, in the same
+  write as the entry; **a
   pastor must finish it**: a pastor's app removes their visits, their notes and needs. The rules refuse the deletion of an entry a pastor
   keeps for safeguarding, of its visits and of a note kept for safeguarding (the app then says what a pastor keeps stays until released);
   the app deletes a note only once its visit is gone, so a held entry's notes stay too. A concern about a minister is removed only by the
@@ -883,8 +892,9 @@ The screens come in later steps; this section says what the data layer keeps and
   under 18, or when the recording phone does not know the person (a member's phone holds no birth dates). Saving an entry for someone the
   saving phone knows is under 18 switches it on and never off, and a pastor's app switches it on for every open entry of an under-18 once
   a session. Each visitor's safeguarding check date and its reminder a month before; the Concern.
-- **Reads:** only people with a care job download anything, and only what they may read (open entries, their people, their group; referrals
-  still to be dealt with; flags still open); visits and notes are fetched one person at a time when opened. Members and attendees: nothing.
+- **Reads:** only people with a care job download anything, and only what they may read (open entries, their people, their group; the
+  secretary and every Care Group leader the small Seriously ill records, `careIll`, and the secretary the saved places; referrals still to
+  be dealt with; flags still open); visits and notes are fetched one person at a time when opened. Members and attendees: nothing.
 
 ## Who is serving where (the printed or downloaded roster)
 Purpose: so volunteers know who they serve with and can keep the roster. Basis: serving is the activity the person agreed to, and the roster is the

@@ -2420,6 +2420,8 @@ service cloud.firestore {
     }
 
     // ---------- Pastoral care and visits (docs/PASTORAL-VISITS-PLAN.md; js/visits.js) ----------
+    // The secretary and every Care Group leader read the Seriously ill list as its own small record (careIll, D3), not the entry;
+    // the visits made while someone is on the list stay readable by them (the ill branch of visits)
     // pcWho: who asks, once a request. Lists: == and in only
     function pcWho() { let a = access(); return { 'ids': [a.get('personId', '')].concat(a.get('also', [])).removeAll(['']), 'r': a.get('roles', [a.get('role', '')]), 'st': churchSettings() }; }
     function pcCoord(w) { return w.ids.hasAny(w.st.get('careCoordIds', [])); }
@@ -2430,6 +2432,12 @@ service cloud.firestore {
     function pcLeads(w, g) { return g is string && g != '' && w.ids.hasAny(get(careRef(g)).data.get('leaderIds', [])); }
     match /care/{pid} {
       function due() { return /databases/$(database)/documents/careDue/$(pid); }
+      // The Seriously ill list's small record (D3): on the list, exactly these six from the entry; off it, none
+      function ill() { return /databases/$(database)/documents/careIll/$(pid); }
+      function okI(d) {
+        return d.forList ? getAfter(ill()).data == {'name': d.get('card', {}).get('name', ''), 'level': d.level, 'where': d.where, 'place': d.get('place', ''),
+          'since': d.since, 'last': d.get('last', '')} : !existsAfter(ill());
+      }
       function okE(d, o) {
         let sh = d.open == true && d.consent in ['person', 'kin'];
         return d.keys().hasOnly(['open', 'level', 'why', 'since', 'levelOn', 'levelEnd', 'where', 'place', 'ward', 'gid', 'visitors', 'forGroup', 'forList', 'card',
@@ -2438,15 +2446,14 @@ service cloud.firestore {
           && d.open is bool && d.level is int && d.level >= 0 && d.level <= 4 && d.visitors.size() <= 4 && d.gid is string && d.consent in ['none', 'person', 'kin', 'no']
           && d.get('ward', '').size() <= 40 && d.get('kin', '').size() <= 60 && d.get('prayText', '').size() <= 300
           && d.get('log', []).size() <= 30 && d.get('log', []).join('|').matches('[A-Za-z0-9 :>_|.-]*')
-          && d.forGroup == (sh ? d.gid : '') && d.forList == (sh && d.level in [1, 2]) && d.get('hold', false) == o.get('hold', false)
+          && d.forGroup == (sh ? d.gid : '') && d.forList == (sh && d.level in [1, 2]) && okI(d) && d.get('hold', false) == o.get('hold', false)
           && (d.open ? getAfter(due()).data.get('due', '') == d.get('due', '')
             : d.level == 0 && d.visitors.size() == 0 && d.get('closedWhy', '') in ['recovered', 'moved', 'died', 'declined', 'other'] && (d.closedWhy != 'declined' || d.consent == 'no')
               && !existsAfter(due()) && (o.get('open', true) == false ? d.closedAt == o.closedAt && (d.closedWhy == 'declined') == (o.closedWhy == 'declined') : d.closedAt == request.time));
       }
       function okG(g) { let c = get(careRef(g)).data; return c.get('type', '') != 'life' && pid in c.get('memberIds', []); }
       function rd(e, w) {
-        return pcTeam(w) || pcNamed(w, e) || pcLeads(w, e.forGroup) || (e.forList == true
-          && (w.ids.hasAny(w.st.get('secretaryIds', [])) || w.ids.hasAny(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', []))));
+        return pcTeam(w) || pcNamed(w, e) || pcLeads(w, e.forGroup);
       }
       // A named visitor or the group's leader: dates, consent, follow-ups
       function wr(d, o, w) {
@@ -2457,10 +2464,18 @@ service cloud.firestore {
       }
       allow read: if signedIn() && rd(resource.data, pcWho());
       allow create, update: if signedIn() && okAt() && wr(request.resource.data, resource == null ? {} : resource.data, pcWho());
-      allow update: if isRole(['pastor']) && onlyChanges(['hold', 'holdBy']) && request.resource.data.hold is bool;
+      allow update: if isRole(['pastor']) && onlyChanges(['hold', 'holdBy']) && request.resource.data.hold is bool && okI(request.resource.data);
       // visitsKeep months after care ends (refused: 30 days); never while held
-      allow delete: if resource.data.get('hold', false) != true && (may('privacy') || (signedIn() && pcTeam(pcWho()) && resource.data.open == false
+      allow delete: if resource.data.get('hold', false) != true && !existsAfter(ill()) && (may('privacy') || (signedIn() && pcTeam(pcWho()) && resource.data.open == false
         && request.time > resource.data.closedAt + duration.value(resource.data.closedWhy == 'declined' ? 30 : 30 * churchSettings().get('visitsKeep', 60), 'd')));
+    }
+    // The Seriously ill list's small record (D3): the team, the secretary, every Care Group leader. Written or removed only in the same
+    // write as its entry: stamped now (its own rule, okI, then checks the record), or deleted now (its delete rule refuses to leave one)
+    match /careIll/{pid} {
+      function c() { return /databases/$(database)/documents/care/$(pid); }
+      function rd(w) { return pcTeam(w) || w.ids.hasAny(w.st.get('secretaryIds', []).concat(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', []))); }
+      allow read: if signedIn() && rd(pcWho());
+      allow write: if existsAfter(c()) ? getAfter(c()).data._at == request.time : exists(c());
     }
     // Timetables, no words: an entry's, a person's (u_<id>), the church's
     match /careDue/{id} {

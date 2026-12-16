@@ -636,10 +636,20 @@
     return onlyKeys(d, PC_ENTRY) && typeof d.open === 'boolean' && Number.isInteger(d.level) && d.level >= 0 && d.level <= 4 && Array.isArray(d.visitors) && d.visitors.length <= 4
       && typeof d.gid === 'string' && ['none', 'person', 'kin', 'no'].indexOf(d.consent) >= 0 && pcStr(d.ward, 40) && pcStr(d.kin, 60) && pcStr(d.prayText, 300)
       && log.length <= 30 && /^[A-Za-z0-9 :>_|.-]*$/.test(log.join('|')) && d.forGroup === (sh ? d.gid : '') && d.forList === (sh && (d.level === 1 || d.level === 2))
-      && (d.hold || false) === (w.hold || false)
+      && pcOkI(pid, d, after) && (d.hold || false) === (w.hold || false)
       && (d.open ? !!due && (due.due || '') === (d.due || '')
         : d.level === 0 && d.visitors.length === 0 && ['recovered', 'moved', 'died', 'declined', 'other'].indexOf(d.closedWhy) >= 0 && (d.closedWhy !== 'declined' || d.consent === 'no') && !due
           && (w.open === false ? JSON.stringify(d.closedAt) === JSON.stringify(w.closedAt) && (d.closedWhy === 'declined') === (w.closedWhy === 'declined') : isTs(d.closedAt)));
+  }
+  // The Seriously ill list's small record (firestore.rules okI, D3): on the list, exactly these six from the entry (d.where and d.since
+  // must be there, as the rules read them directly); off it, none
+  function pcOkI(pid, d, after) {
+    var r = after['careIll/' + pid];
+    if (!d.forList) return !r;
+    if (d.where === undefined || d.since === undefined) return false;
+    var card = d.card === undefined ? {} : d.card, want = { name: card.name === undefined ? '' : card.name, level: d.level, where: d.where,
+      place: d.place === undefined ? '' : d.place, since: d.since, last: d.last === undefined ? '' : d.last };
+    return !!r && Object.keys(r).length === 6 && Object.keys(want).every(function (k) { return r[k] === want[k]; });
   }
   function pcOkG(pid, g) { var x = docs['careGroups/' + g]; return !!x && x.type !== 'life' && (x.memberIds || []).indexOf(pid) >= 0; }
   function pcDayMs(day) { return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day || '') ? dayMs(day) : NaN; }
@@ -701,16 +711,19 @@
    *  and, where the rules could not prove a list from what it asks for, refuses it as Firestore does (pcAsks). */
   function pcAsks(f, field, op, test) { return f.some(function (x) { return x[0] === field && x[1] === op && test(x[2]); }); }
   var PC_POLICY = {
-    care: { read: function (c, pid, d) { return pcTeam(c) || pcNamed(c, d) || pcLeads(c, (d || {}).forGroup) || (!!d && d.forList === true && (pcSec(c) || pcLeader(c))); },
-      list: function (c, f) { return pcTeam(c) || pcAsks(f, 'visitors', 'array-contains', function (v) { return isMe(c, v); }) || pcAsks(f, 'forGroup', '==', function (g) { return pcLeads(c, g); })
-        || (pcAsks(f, 'forList', '==', function (v) { return v === true; }) && (pcSec(c) || pcLeader(c))); },
+    care: { read: function (c, pid, d) { return pcTeam(c) || pcNamed(c, d) || pcLeads(c, (d || {}).forGroup); },
+      list: function (c, f) { return pcTeam(c) || pcAsks(f, 'visitors', 'array-contains', function (v) { return isMe(c, v); }) || pcAsks(f, 'forGroup', '==', function (g) { return pcLeads(c, g); }); },
       write: function (c, op, pid, b, a, after) {
-        if (op === 'delete') return !!b && b.hold !== true && (may(c, 'privacy') || (pcTeam(c) && b.open === false && nowMs() > tsMs(b.closedAt) + (b.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs())));
+        if (op === 'delete') return !!b && b.hold !== true && !after['careIll/' + pid] && (may(c, 'privacy') || (pcTeam(c) && b.open === false && nowMs() > tsMs(b.closedAt) + (b.closedWhy === 'declined' ? 30 * 864e5 : pcKeepMs())));
         var w = b || {};
         if (pcTeam(c) && pcOkE(pid, a, w, after) && (a.gid === '' || a.gid === (w.gid || '') || pcOkG(pid, a.gid))) return true;
         if (op === 'update' && (pcNamed(c, b) || pcLeads(c, b.forGroup)) && onlyChanges(b, a, PC_TOUCH) && pcOkE(pid, a, b, after) && (a.consent === b.consent || isMe(c, a.consentBy || ''))) return true;
-        return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['hold', 'holdBy', '_at']) && typeof a.hold === 'boolean';
+        return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['hold', 'holdBy', '_at']) && typeof a.hold === 'boolean' && pcOkI(pid, a, after);
       } },
+    // The Seriously ill list's small record (D3): the team, the secretary, every Care Group leader; written or removed only beside its entry
+    // stamped now (the entry's own check, pcOkI, then holds it), or deleted now (the entry's delete refuses to leave it)
+    careIll: { read: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); }, list: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); },
+      write: function (c, op, pid, b, a, after) { var e = after['care/' + pid]; return e ? isTs(e._at) : !!docs['care/' + pid]; } },
     careDue: { read: function (c, id) { return c.robot || pcTeam(c) || (/^u_.+/.test(id) && mine(c, id.slice(2))); },
       write: function (c, op, id, b, a, after) {
         var own = /^u_.+/.test(id) && mine(c, id.slice(2));

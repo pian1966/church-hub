@@ -278,4 +278,92 @@ module.exports = async function (ctx) {
   const ret = d['careReturns/' + ym + '_p17'] || {};
   check(r === 'ok' && ret.visits === 4 && ret.unmet === 'A made-up need' && ret.me === 'tired' && ret.meText === 'A made-up word',
     'a monthly return opened before last time\'s answers arrived saves only the box changed, and the earlier answers stay' + (ret.visits === 4 ? '' : ' (' + JSON.stringify(ret) + ')'));
+
+  // ---------- The Seriously ill list's own small record (D3; docs/architecture/handover/d3-ill-list-design.md section 8, item 10) ----------
+  console.log('  The Seriously ill list\'s small record:');
+  const V = require('../../js/visits.js');
+  let I = seedDocs();
+  I['settings/church'] = Object.assign({}, I['settings/church'], { modules: Object.assign({}, (I['settings/church'] || {}).modules || {}, { visits: true, messages: true }), seniorPastorId: 'p02',
+    careCoordIds: ['p14'], carers: { visits: ['p17'] }, secretaryIds: ['p06'] });
+  // Johan leads Hilltop (Sam, Elsa, Anja); Kavi leads another Care Group
+  I['careGroups/gv'] = { name: 'Hilltop', leaderIds: ['p23'], memberIds: ['p23', 'p19', 'p24', 'p09'] }; I['careGroups/gw'] = { name: 'Riverside', leaderIds: ['p20'], memberIds: ['p20', 'p11'] };
+  I['settings/careLeads'] = { ids: ['p23', 'p20'] };
+  const same = (rec, e) => JSON.stringify(rec || null) === JSON.stringify(V.illRecord(e)) && !!rec && Object.keys(rec).length === 6;
+  s = await session('thandi.mokoena@example.com', I); await s.go('home');
+  r = await run(s, async () => {
+    const wait = async t => { for (let i = 0; i < 60 && !t(); i++) await new Promise(x => setTimeout(x, 100)); };
+    await Store.careSave('p19', { level: 2, why: 'ill', where: 'hospital', consent: 'person', gid: 'gv', visitors: ['p17'], card: { name: 'Sam Peters' } }, 'added');
+    await Store.careSave('p24', { level: 1, why: 'ill', where: 'home', consent: 'person', gid: 'gv', visitors: [], card: { name: 'Elsa van der Merwe' } }, 'added');
+    await Store.careSave('p09', { level: 1, why: 'ill', where: 'home', consent: 'kin', gid: 'gv', visitors: [], card: { name: 'Anja Botha' } }, 'added');
+    await Store.careSave('p11', { level: 2, why: 'ill', where: 'home', consent: 'none', visitors: [], card: { name: 'Made Up' } }, 'added');
+    await wait(() => Store.get('care', 'p24') && Store.get('care', 'p11'));
+    await Store.careSave('p24', { level: 3 }, 'care level 1 to 3');
+    await Store.careClose('p11', 'recovered');
+    // This phone's copy falls behind: someone else moved Sam to a saved place a moment ago (the database changes, the phone hears nothing)
+    const F = window.__fake, before = F.denied.length;
+    F.docs['care/p19'] = Object.assign({}, F.docs['care/p19'], { place: 'plX' }); F.docs['careIll/p19'] = Object.assign({}, F.docs['careIll/p19'], { place: 'plX' });
+    await Store.careSave('p19', { why: 'operation' }, 'why changed');
+    return { refused: F.denied.length - before };
+  });
+  await s.settle(); d = await s.docsNow(); await s.close();
+  r = r || {};
+  check(same(d['careIll/p19'], d['care/p19']) && same(d['careIll/p09'], d['care/p09']) && !d['careIll/p24'] && !d['careIll/p11'],
+    'saving at care level 1 or 2 with consent writes the small record with it (exactly the six values); care level 3, no consent and a closed entry have none');
+  check(r.refused === 1 && d['care/p19'].why === 'operation' && d['careIll/p19'].place === 'plX' && same(d['careIll/p19'], d['care/p19']),
+    'a phone whose copy is behind is refused once, fetches that entry fresh and succeeds – the record keeps what the other person changed' + (r.refused === 1 ? '' : ' (refused ' + r.refused + ' times)'));
+
+  // Megan visits Sam: write 2 moves the last visit on the entry and on its record together
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  await run(s, async (day) => { await Store.visitSave({ pid: 'p19', day, kind: 'visit', where: 'hospital' }, null, null); await new Promise(x => setTimeout(x, 400)); return 'ok'; }, today);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(d['care/p19'].last === today && (d['careIll/p19'] || {}).last === today && same(d['careIll/p19'], d['care/p19']), 'write 2 of a visit moves the record\'s last visit with the entry\'s');
+
+  // The secretary and another group's leader: the small records, never an entry; they still open the visits
+  for (const [email, who] of [['lerato.khumalo@example.com', 'the secretary'], ['kavi.govender@example.com', 'another group\'s leader']]) {
+    s = await session(email, d); await s.go('home');
+    r = await run(s, async () => {
+      for (let i = 0; i < 50 && !Store.list('careIll').length; i++) await new Promise(x => setTimeout(x, 100));
+      const x = await Store.careOpen('p19'), rows = VisitsRound.illList();
+      return { ill: Store.list('careIll').map(r => r.id).sort().join(), entries: Store.list('care').length, visits: x.visits.length, notes: x.notes.length,
+        rows: rows.map(r => r.id + ':' + r.level + ':' + (r.card || {}).name).join(), places: !!Store.list('visitPlaces') };
+    });
+    await s.close();
+    check(r.ill === 'p09,p19' && r.entries === 0 && r.visits === 1 && r.notes === 0, who + ' holds the small records and no entry, and still opens the visits made while someone is on the list' + (r.ill === 'p09,p19' ? '' : ' (' + JSON.stringify(r) + ')'));
+    check(r.rows === 'p09:1:Anja Botha,p19:2:Sam Peters', '… the Seriously ill list is made from them: Urgent first, then by name' + (r.rows ? '' : ' (' + JSON.stringify(r) + ')'));
+  }
+  s = await session('johan.vandermerwe@example.com', d); await s.go('home');
+  r = await run(s, async () => { for (let i = 0; i < 50 && !Store.get('care', 'p19'); i++) await new Promise(x => setTimeout(x, 100)); return !!Store.get('care', 'p19') + ',' + Store.list('careIll').length; });
+  await s.close();
+  check(r === 'true,2', 'the caring group\'s own leader keeps the entry, and has the small list too');
+
+  // A pastor opens the app with an entry's record missing (saved before D3): the once-a-session check puts it right
+  const noRec = Object.assign({}, d); delete noRec['careIll/p09'];
+  s = await session('thandi.mokoena@example.com', noRec); await s.go('home');
+  r = await run(s, async () => { for (let i = 0; i < 50 && !Store.get('care', 'p09'); i++) await new Promise(x => setTimeout(x, 100)); await Store.careTick(); await new Promise(x => setTimeout(x, 300)); return 'ok'; });
+  await s.settle(); d = await s.docsNow();
+  check(same(d['careIll/p09'], d['care/p09']), 'the once-a-session check (a pastor\'s or the coordinator\'s app) puts back a missing record');
+  // Looking before writing (job 9): an entry found closed, reopened by someone else since, then added again from this phone – already, nothing written
+  await s.close();
+  s = await session('thandi.mokoena@example.com', d, { hold: '^care$' }); await s.go('home');
+  r = await run(s, async () => {
+    const F = window.__fake, found = await Store.careFind('p11');
+    const was = found && found.open === false;
+    F.docs['care/p11'] = Object.assign({}, F.docs['care/p11'], { open: true, level: 3, levelEnd: 0, closedAt: undefined, closedWhy: undefined });   // someone else reopens it
+    delete F.docs['care/p11'].closedAt; delete F.docs['care/p11'].closedWhy;
+    const n = F.writes.length, a = await Store.careSave('p11', { level: 3, why: 'ill', where: 'home', card: { name: 'Made Up' } }, 'added', { add: true });
+    return was + ',' + !!a.already + ',' + (F.writes.length - n);
+  });
+  await s.close();
+  check(r === 'true,true,0', 'an entry found closed and reopened by someone else since: adding the person again answers "already on the care list" and writes nothing' + (r === 'true,true,0' ? '' : ' (' + r + ')'));
+  // Tim closes Sam's care; an Administrator's deletion request removes Anja's entry and record in one write
+  s = await session('tim.jacobs@example.com', d); await s.go('home');
+  await run(s, async () => { for (let i = 0; i < 50 && !Store.get('care', 'p19'); i++) await new Promise(x => setTimeout(x, 100)); await Store.careClose('p19', 'recovered'); return 'ok'; });
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(d['care/p19'].open === false && !d['careIll/p19'], 'closing someone\'s care takes them off the list: the record goes in the same write');
+  s = await session('linda.pillay@example.com', d); await s.go('home');
+  r = await run(s, async () => { const F = window.__fake, n = F.writes.length; Store.purge('p09'); for (let i = 0; i < 30 && F.writes.length === n; i++) await new Promise(x => setTimeout(x, 100)); await new Promise(x => setTimeout(x, 300));
+    return F.writes.filter(w => w.indexOf('delete care/p09') >= 0)[0] || []; });
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(!d['care/p09'] && !d['careIll/p09'] && Array.isArray(r) && r.indexOf('delete careIll/p09') >= 0, 'a deletion request removes the entry and its small record in one write, without reading');
+  check(!Object.keys(d).some(k => /^history\//.test(k) && d[k].c === 'careIll'), 'version history keeps nothing of the small record');
 };

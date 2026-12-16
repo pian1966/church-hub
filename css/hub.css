@@ -933,6 +933,19 @@ html[data-mode=dark] .matrix th.svc-col .muted, html[data-mode=dark] .item.svc-t
 html[data-mode=dark] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), html[data-mode=dark] select, html[data-mode=dark] textarea { background-color: var(--surface); color: var(--ink); border-color: var(--line-strong); }
 /* ... and the compulsory boxes keep their shading and border in dark mode (the rule above is more specific than the shared one and used to hide it) */
 html[data-mode=dark] .field.req input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]), html[data-mode=dark] .field.req select, html[data-mode=dark] .field.req textarea, html[data-mode=dark] .field.req .find-box .find-in, html[data-mode=dark] .find-box.is-req .find-in { background-color: var(--req-bg); border-color: var(--req-line); }
+/* Dark: fields sit a little deeper than the card or window they are on (they used to be the same colour and vanished), with a clearer edge and a clear focus ring */
+html[data-mode=dark] { --field-bg: #151210; }
+html[data-mode=dark] input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]), html[data-mode=dark] select, html[data-mode=dark] textarea, html[data-mode=dark] .find-box .find-in { background-color: var(--field-bg); border-color: var(--line-strong); }
+html[data-mode=dark] .field input:focus-visible, html[data-mode=dark] .field select:focus-visible, html[data-mode=dark] .field textarea:focus-visible, html[data-mode=dark] .find-box .find-in:focus { border-color: var(--accent-ink, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ink, var(--accent)) 30%, transparent); }
+/* Dark: the boxes in the green left-hand menu (search, language, light/dark) keep the menu's own colours; the general field rule above is more specific and made them near-black */
+html[data-mode=dark][data-mode] .side input.msearch-in.msearch-in.msearch-in { background-color: color-mix(in srgb, var(--side-2) 75%, transparent); color: var(--side-ink); border-color: var(--side-2); }
+html[data-mode=dark][data-mode] .side input.msearch-in.msearch-in.msearch-in:focus-visible { background-color: var(--side-2); border-color: var(--accent-ink, var(--accent)); }
+html[data-mode=dark][data-mode] .side .side-lang select.lang-sel, html[data-mode=dark][data-mode] .side .side-lang select.mode-sel, html[data-mode=dark][data-mode] .side .side-lang .find-box input.find-in.find-in, html[data-mode=dark][data-mode] .side .side-mode .find-box input.find-in.find-in { background-color: transparent; color: var(--side-ink); border-color: var(--side-2); }
+/* Dark: the coloured card headers (a person's page, Leave, People…) - a brighter title and buttons that stand out from the picture behind them */
+html[data-mode=dark] .page-head.hero { --ttl: color-mix(in srgb, var(--tint) 14%, #fff); }
+html[data-mode=dark] .page-head.hero .btn { background: color-mix(in srgb, #fff 9%, var(--soft)); border-color: color-mix(in srgb, #fff 22%, transparent); color: var(--ink); }
+html[data-mode=dark] .page-head.hero .btn:hover:not(:disabled) { background: color-mix(in srgb, #fff 16%, var(--soft)); border-color: color-mix(in srgb, #fff 38%, transparent); }
+html[data-mode=dark] .page-head.hero .btn.primary { background: color-mix(in srgb, var(--accent) 38%, var(--soft)); border-color: color-mix(in srgb, var(--accent-ink, var(--accent)) 55%, transparent); color: #fff; }
 /* Dark: small round add / remove buttons (Advanced search filters) */
 
 

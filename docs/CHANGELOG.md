@@ -4,6 +4,15 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
+- ✅ **Members see more – rules and data** (0.156.4; 16 Dec 2026, branch `members-see-more-opus`, project document `claude/members-see-more-opus-prompt.md`; design `claude/members-see-notice-board-fable.md`
+  sections 3, 5 and 7): (A) **attendees may read the Community board**, by a new tick in Settings → Attendees ("See the Community board", `attendeeCan` `board`,
+  off until ticked): live and sorted notices only, never their own, never the Marketplace, no pinning, changing, reporting or taking down (`seesItem`, `Access` part
+  `board.view` with a `tick`, `extras()` asks for `board` live and done); (C) **"The whole church"** is a fifth "Who can see it" choice on an Archives record
+  (`access: church`): everyone who signs in reads it, its file and its preview; only an Administrator writes it (a Council member cannot make, change, delete or attach
+  a file to one – `recordAllows` is untouched, and `okRecord` keeps `shownTo` off such a record so it cannot be slipped past); the old choice `all` keeps its meaning and is
+  now worded "Every Council member". The whole-church records are fetched when the Archives page opens (`Store.need('archive')`), not at every start. Smallest screen
+  guards only (no Pin a notice, write or report for someone who cannot post; "The whole church" offered to Administrators only). New shared rules checks
+  `tests/rules-members.mjs` (run on the emulator and on the copy). The screens: `docs/architecture/handover/members-see-more-sonnet.md`. Not yet read by the Architect.
 - ✅ **Pastoral care: the Seriously ill list's own small record – rules and data** (0.156.3; 16 Dec 2026, branch `rules-room-2-d3`, rules room
   step 2b, pull request 577, project documents `claude/rules-room-2-d3-opus-prompt.md` and `claude/rules-room-2-d3-status.md`; decision D3,
   design `docs/architecture/handover/d3-ill-list-design.md`): each person on the list has `careIll/{person}` – name, care level, where, place,

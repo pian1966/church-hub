@@ -11,7 +11,7 @@ Also asked: Where are the minutes? Can I see my contract? Why is the Archive not
 Only Administrators and Council members can open, search or manage the Archives. Librarians and other members see a
 notice that access is restricted. An Administrator or Council member can see only the records their role and the
 record's own settings allow:
-- records marked for **everyone who signs in**;
+- records marked for **every Council member**, or for **the whole church** (everyone who signs in, attendees too – only an Administrator can choose that);
 - records for a **leadership group** you serve on (e.g. the Council's minutes, if you are on the Council);
 - a record **about you** that the church has chosen to show you (e.g. your own contract).
 
@@ -30,11 +30,12 @@ appraisal, choose the staff member it is about, and whether **they can see this 
 For: Administrators, Council members
 Also asked: Make a record private. Who can read the minutes? Keep appraisals confidential.
 
-Each record has one of four choices under **Who can see it**:
-- **Everyone who signs in** – e.g. the constitution.
+Each record has one of five choices under **Who can see it** (Administrators are the only ones offered the last):
+- **Every Council member** – e.g. a paper for the Council's eyes.
 - **The members of a leadership group** – e.g. the Council for its minutes. Choose the group.
 - **Administrators and Pastors** – e.g. building plans.
 - **Administrators and the Senior Pastor only** – staff contracts and appraisals start like this.
+- **The whole church** – e.g. the constitution. Everyone who signs in can read it, attendees too. Only an Administrator can choose it, and only an Administrator can add, change or delete such a record – a Council member can read it but not change it.
 
 A new record starts with its category's choice; you can change it on each record.
 

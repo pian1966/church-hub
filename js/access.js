@@ -84,7 +84,8 @@ var Access = (function () {
     ['names', TX('See the names of Church Partners'), TX('Names only, on the People page – no photos, phone numbers or addresses.')],
     ['directory', TX('See the church directory'), TX('As Church Partners see it: photos and the contact details people agreed to share.')],
     ['write', TX('Write to the Office, the ministers and their Midweek Group leaders'), TX('A message to one of them. They can also reply to a minister.')],
-    ['reply', TX('Reply to any message sent to them'), TX('Otherwise they only read the messages the church sends them.')]
+    ['reply', TX('Reply to any message sent to them'), TX('Otherwise they only read the messages the church sends them.')],
+    ['board', TX('See the Community board'), TX('Approved notices only. They can read them, but not pin or report one.')]
   ];
   var ATTENDEE_OPTIONS = ATTENDEE_ROWS.map(function (r) { return r[0]; });
   /** When the church hasn't chosen: Church Partners' names, and writing to the Office, the ministers and Midweek Group leaders. */
@@ -239,7 +240,8 @@ var Access = (function () {
   var PARTS = [
     { id: 'board', name: TX('Community board'), desc: TX('Pin notices and offers of help – a keeper checks each one first'), optIn: true,
       perms: {
-        'board.view': { kinds: NOT_ATTENDEES },    // attendees: a tick in Settings → Attendees may be added (decision waiting)
+        // Attendees: only with the "board" tick in Settings → Attendees (decided 16 Dec 2026; off until ticked; firestore.rules seesItem). Reading only.
+        'board.view': { kinds: NOT_ATTENDEES, tick: 'board' },
         'board.post': { kinds: NOT_ATTENDEES },
         'board.keep': { kinds: [], job: 'keepers' }
       },
@@ -331,6 +333,7 @@ var Access = (function () {
     var rule = p.perms[perm], w = who || {};
     if (rule.not && rule.not.indexOf(w.kind) >= 0) return false;
     if ((rule.kinds || []).indexOf(w.kind) >= 0) return true;
+    if (rule.tick && w.kind === 'attendee' && attendeeCan(w.settings).indexOf(rule.tick) >= 0) return true;   // an attendee, with this tick in Settings → Attendees
     if (rule.ability && w.kind === 'pastor' && (w.ticks || []).indexOf(rule.ability) >= 0) return true;
     if (rule.pos && w.id && rule.pos.some(function (x) { return holders(x, w.settings).indexOf(w.id) >= 0; })) return true;
     if (rule.leads && w.leads === true) return true;      // leads a Care Group (not a Midweek Group): Hub.can works it out
@@ -395,6 +398,7 @@ var Access = (function () {
       else if (on.indexOf('names') >= 0) see.push(line(TX('The names of Church Partners')));
       if (on.indexOf('write') >= 0) can.push(line(TX('Write to the Office, the ministers and their Midweek Group leaders')));
       if (on.indexOf('reply') >= 0) can.push(line(TX('Reply to any message sent to them')));
+      if (mods.board === true && on.indexOf('board') >= 0) see.push(line(TX('The notices on the Community board (read only)')));
       // Whatever Settings → Attendees says (js/messages.js kind library; roster "can't make it" notes, firestore.rules mayRosterNote)
       if (mods.library === true && (st.librarianIds || []).length) can.push(line(TX('Write to the librarians')));
       if (mods.rosters !== false) can.push(line(TX('Tell the roster team when they can’t make a service they are scheduled for')));

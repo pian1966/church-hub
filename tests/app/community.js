@@ -82,4 +82,15 @@ module.exports = async function (ctx) {
   await s.go('home'); t = (await s.page.textContent('body')) || '';
   check(!/Community board/.test(t) && !/Marketplace/.test(t), 'an attendee sees neither the Community board nor the Marketplace');
   await finish(s);
+  // …until the church ticks "See the Community board" in Settings → Attendees (16 Dec 2026): then they read the notices – and only read
+  const ticked = Object.assign({}, seed, { 'settings/church': Object.assign({}, seed['settings/church'], { attendeeCan: ['names', 'write', 'board'] }) });
+  s = await session('jason.naidoo@example.com', ticked);
+  await s.go('board'); t = await s.text();
+  check(/Lost: a blue umbrella/.test(t) && !/kittens/.test(t) && await s.page.$$eval('.cork .note', n => n.length) >= 2, 'an attendee with the tick reads the live notices, not one still waiting');
+  check(!(await s.page.$('[data-act="board:pin"]')) && !/Marketplace/.test(t), '…with no Pin a notice button, and no Marketplace');
+  await s.page.click('.note-in[data-id="bn1"]'); await s.page.waitForSelector('.dlg-body .note');
+  check(!(await s.page.$('[data-act="board:contact"]')) && !(await s.page.$('[data-act="board:report"]')), '…and nothing to write to the poster or report');
+  await s.page.keyboard.press('Escape');
+  await s.go('home'); check(/Latest on the Community board/.test(await s.text()), '…and Home shows the latest notices');
+  await finish(s);
 };

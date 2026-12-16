@@ -2,6 +2,8 @@
  * One line per text: [English, Afrikaans, isiZulu, isiXhosa]. Keep every {…} part and <b>…</b> as it is.
  * Text used by one part of the app goes in that part's file; text used by several goes in common.js. Test: node tests/i18n.test.js */
 I18n.rows([
+    ["Every Council member", "Elke Kerkraadslid", "Wonke ilungu lomkhandlu", "Lilonke ilungu lebhunga"],
+    ["The whole church", "Die hele kerk", "Ibandla lonke", "Icawe yonke"],
     ["Everyone who signs in", "Almal wat aanmeld", "Wonke umuntu ongenayo", "Wonke umntu ongenayo"],
     ["The members of a leadership group", "Die lede van ’n leierskapsgroep", "Amalungu eqembu labaholi", "Amalungu eqela leenkokeli"],
     ["Administrators and the Senior Pastor only", "Slegs Administrateurs en die Senior Pastoor", "Abaphathi noMfundisi Omkhulu kuphela", "Abalawuli noMfundisi Omkhulu kuphela"],

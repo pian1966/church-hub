@@ -4,7 +4,8 @@
  *   aboutId, aboutName, shownTo, link, file: { name, type, size, parts }, by }. The file itself is kept apart, cut into
  * parts (archive/{id}/parts/{n} = { data: base64 }), and fetched only when someone opens it.
  * Who may see a record (access), copied from its category when it is added and changeable on each record:
- *   all      everyone who signs in
+ *   church   the whole church: everyone who signs in, attendees too (only an Administrator may choose it; decided 16 Dec 2026)
+ *   all      every Council member (once everyone who signs in; the word is kept, its meaning is not widened)
  *   body     the members of one leadership group (bodyId; js/leaders.js) – e.g. the Council for its minutes
  *   office   Administrators and Pastors
  *   private  Administrators and the Senior Pastor only – staff contracts and appraisals
@@ -20,7 +21,7 @@
 var Archive = (function () {
   'use strict';
   var TX = function (x) { return x; };   // translated where it is shown
-  var ACCESS = [['all', TX('Everyone who signs in')], ['body', TX('The members of a leadership group')], ['office', TX('Administrators and Pastors')], ['private', TX('Administrators and the Senior Pastor only')]];
+  var ACCESS = [['all', TX('Every Council member')], ['body', TX('The members of a leadership group')], ['office', TX('Administrators and Pastors')], ['private', TX('Administrators and the Senior Pastor only')], ['church', TX('The whole church')]];
   /** The categories a church starts with (person: a record is about one person, e.g. a staff member). */
   var CATS = [
     { id: 'minutes', name: TX('Council meetings'), access: 'body', byDate: true },
@@ -54,6 +55,7 @@ var Archive = (function () {
     if (out.access === 'body') { if (r.bodyId) out.bodyId = String(r.bodyId); else out.access = 'office'; }   // no group chosen: the office, never wider
     if (!out.aboutId) out.aboutName = '';
     else if (r.shownTo) out.shownTo = out.aboutId;
+    if (out.access === 'church') out.shownTo = '';             // never shown to one person as well (firestore.rules okRecord)
     if (r.file && r.file.name) out.file = { name: String(r.file.name).slice(0, 150), type: String(r.file.type || ''), size: +r.file.size || 0, parts: +r.file.parts || 0 };
     ['id', 'createdAt', 'updatedAt'].forEach(function (k) { if (r[k]) out[k] = r[k]; });
     return out;
@@ -62,6 +64,7 @@ var Archive = (function () {
    *  The database rules (firestore.rules, seesRecord) say the same. */
   function sees(rec, who) {
     var r = rec || {}, w = who || {}, ids = w.ids || [];
+    if (r.access === 'church') return true;                    // The whole church: everyone who signs in, attendees too
     if (!w.admin && !w.council) return false;
     if (w.admin) return true;
     if (r.access === 'private' && w.senior) return true;      // staff contracts and appraisals: the Senior Pastor too (on the Council)

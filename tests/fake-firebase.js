@@ -270,11 +270,14 @@
   function child(id) { return docs['people/' + id].familyRole === 'child'; }   // a missing person fails, as get() does in the rules
   /** The Archive's readers and record managers: Administrators and Council members. */
   function keeper(c) { return is(c, ['admin']) || (is(c, ['pastor']) && isMe(c, (docs['settings/church'] || {}).seniorPastorId || '')); }
-  function seesRecord(c, d) {
-    return (is(c, ['admin']) || councilMember(c)) && (is(c, ['admin']) || (d.access === 'private' && keeper(c)) || (d.access === 'all' && is(c, ANY))
+  /** What a record's own access lets a Council member do (firestore.rules recordAllows - never 'church', on purpose). */
+  function recordAllows(c, d) {
+    return (d.access === 'private' && keeper(c)) || (d.access === 'all' && is(c, ANY))
       || (d.access === 'office' && is(c, ['admin', 'pastor']))
-      || (!!(d.bodyId || '') && is(c, ANY) && meIn(c, docs['leaderBodies/' + d.bodyId].memberIds || [])) || mine(c, d.shownTo || ''));
+      || (!!(d.bodyId || '') && is(c, ANY) && meIn(c, docs['leaderBodies/' + d.bodyId].memberIds || [])) || mine(c, d.shownTo || '');
   }
+  /** Reading: Administrators, everyone for "The whole church", Council members within the record's own access (firestore.rules seesRecord). */
+  function seesRecord(c, d) { return is(c, ['admin']) || (d.access === 'church' && is(c, ANY)) || (councilMember(c) && recordAllows(c, d)); }
   function councilMember(c) {
     return is(c, ANY) && c.ids.some(function (pid) { return !!docs['archivePreviewMembers/' + pid]; });
   }
@@ -366,7 +369,9 @@
       && typeof (d.price || 0) === 'number' && (d.price || 0) >= 0 && str(d.condition, 20) && str(d.category, 20) && str(d.area, 60)
       && Number.isInteger(d.photos || 0) && (d.photos || 0) <= 3 && str(d.thumb, 60000);
   }
-  function seesItem(c, p, d) { return communityPerson(c) && (['live', 'done'].indexOf(d.status) >= 0 || isMe(c, d.personId) || keepsPart(c, p)); }
+  /** The board tick in Settings -> Attendees (firestore.rules attendeeCan('board')): off until ticked. */
+  function boardTick() { var on = (docs['settings/church'] || {}).attendeeCan; return (Array.isArray(on) ? on : ['names', 'write']).indexOf('board') >= 0; }
+  function seesItem(c, p, d) { return (p === 'board' && ['live', 'done'].indexOf(d.status) >= 0 && is(c, ANY) && boardTick()) || communityPerson(c) && (['live', 'done'].indexOf(d.status) >= 0 || isMe(c, d.personId) || keepsPart(c, p)); }
   function communityPolicy(p) {
     return { read: function (c, id, d) { return !!d && seesItem(c, p, d); },
       write: function (c, op, id, b, a) {
@@ -929,7 +934,7 @@
         // the Senior Pastor may choose the librarians and record the review date, and change nothing else here
         || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['librarianIds', 'librarianReviewedAt']) && Array.isArray(a.librarianIds || []) && typeof a.librarianReviewedAt === 'string' && a.librarianReviewedAt.length >= 20 && a.librarianReviewedAt.length <= 40)
         // ... and what attendees may do (Settings -> Attendees)
-        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['attendeeCan']) && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply'].indexOf(x) >= 0; }))
+        || (op === 'update' && is(c, ['pastor']) && isMe(c, (b || {}).seniorPastorId || '') && onlyChanges(b, a, ['attendeeCan']) && Array.isArray(a.attendeeCan) && a.attendeeCan.every(function (x) { return ['names', 'directory', 'write', 'reply', 'board'].indexOf(x) >= 0; }))
         // Petty cash: only Administrators and the Rector change the level, the own-spend switch and the Keepers
         || (op === 'update' && rector(c) && onlyChanges(b, a, ['pettyLevel', 'pettySelfApprove', 'keepers']) && onlyChanges(b.keepers || {}, a.keepers || {}, ['petty'])
           && (a.pettyLevel === undefined || (Number.isInteger(a.pettyLevel) && a.pettyLevel >= 0)) && (a.pettySelfApprove === undefined || typeof a.pettySelfApprove === 'boolean')); } },
@@ -1313,16 +1318,16 @@
       write: function (c, op, id, b, a) {
         if (!is(c, ['admin']) && !councilMember(c)) return false;
         // Council members only manage records they may see, and can't turn one into something they couldn't see
-        if (!is(c, ['admin']) && ((b && !seesRecord(c, b)) || (op !== 'delete' && !seesRecord(c, a)))) return false;
+        if (!is(c, ['admin']) && ((b && !recordAllows(c, b)) || (op !== 'delete' && !recordAllows(c, a)))) return false;
         if (op === 'delete') return is(c, ['admin']) || !b.displayOnApplication;   // deleting follows editing
-        return (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private'].indexOf(a.access) >= 0
-          && (a.access === 'body') === !!(a.bodyId || '') && (!(a.shownTo || '') || a.shownTo === (a.aboutId || ''))
+        return (typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 150 && ['all', 'body', 'office', 'private', 'church'].indexOf(a.access) >= 0
+          && (a.access === 'body') === !!(a.bodyId || '') && (!(a.shownTo || '') || (a.shownTo === (a.aboutId || '') && a.access !== 'church'))
           && typeof (a.displayOnApplication || false) === 'boolean'
           && (is(c, ['admin']) || (op === 'create' ? !a.displayOnApplication : !!a.displayOnApplication === !!(b.displayOnApplication || false))));
       } },
     'archive/parts': { read: function (c, n, d, id) { return seesRecord(c, docs['archive/' + id]); },   // a missing record fails
       write: function (c, op, n, b, a, id) {
-        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || (seesRecord(c, rec) && !rec.displayOnApplication)));
+        var rec = docs['archive/' + id], manages = is(c, ['admin']) || (councilMember(c) && (!rec || (recordAllows(c, rec) && !rec.displayOnApplication)));
         return manages && (op === 'delete' || (onlyKeys(a, ['data']) && typeof a.data === 'string' && a.data.length <= 950000));
       } },
     applicationDocuments: { read: function (c) { return is(c, ANY); },
@@ -1342,12 +1347,12 @@
         var body = docs['leaderBodies/' + (a.bodyId || '')];
         return onlyKeys(a, ['personId', 'bodyId']) && a.personId === id && !!body && /council/.test(String(body.name || '').toLowerCase()) && (body.memberIds || []).indexOf(id) >= 0;
       } },
-    'archivePreviews/parts': { read: function (c, n, d, id) { return is(c, ['admin']) || (councilMember(c) && seesRecord(c, docs['archive/' + id])); },
+    'archivePreviews/parts': { read: function (c, n, d, id) { return seesRecord(c, docs['archive/' + id]); },
       write: function (c, op, n, b, a, id) {
         var rec = docs['archive/' + id];
-        if (op === 'delete') return is(c, ['admin']) || (councilMember(c) && (!rec || seesRecord(c, rec)));
+        if (op === 'delete') return is(c, ['admin']) || (councilMember(c) && (!rec || recordAllows(c, rec)));
         var valid = onlyKeys(a, ['data']) && typeof a.data === 'string' && a.data.length <= 950000, orig = docs['archive/' + id + '/parts/' + n];
-        return valid && (is(c, ['admin']) || (councilMember(c) && (!rec || seesRecord(c, rec)))) && !!orig && orig.data === a.data;
+        return valid && (is(c, ['admin']) || (councilMember(c) && (!rec || recordAllows(c, rec)))) && !!orig && orig.data === a.data;
       } },
     // The Library: everyone reads the books; librarians write; a loan is read by the librarians and its borrower
     books: { read: function (c) { return is(c, ANY); },

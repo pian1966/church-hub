@@ -370,12 +370,19 @@ nobody connects a Google account, and what is in the meeting or the document sta
 - Purpose: keeping the church's records – governance (minutes), property (plans) and employment (contracts, appraisals).
   Basis: legal obligation and legitimate interest for governance and property records; the employment contract and labour
   law for staff records. Staff records are personal information about an employee, and appraisals can be sensitive.
-- Who sees: only Administrators and Council members can open the Archives; each record then adds its own restriction –
-  everyone in that authorized group, one leadership group, Administrators and Pastors, or (the default for staff
+- Who sees: Administrators and Council members open the Archives; each record then adds its own restriction –
+  every Council member (`all`), one leadership group, Administrators and Pastors, or (the default for staff
   contracts and appraisals) Administrators and the Senior Pastor. The staff member a record is about sees it only if
   the church ticks that; POPIA gives them the right to ask for a copy either way (Privacy → Requests). Administrators
   and Council members can add, change or delete records; only Administrators change the shared categories. Firestore
   rules enforce the role gate for records and files, and people load only the records they may see.
+  **"The whole church"** (`access: church`, decided 16 Dec 2026): a fifth choice, for documents the church means everyone to read
+  (the constitution, say). Everyone who signs in reads such a record, its file and its preview, attendees and Church Partners
+  included – and only an Administrator may choose it, write it or delete it (a Council member reads it but cannot make, change,
+  delete or attach a file to one). It never names a leadership group or one person it is "shown to". Nothing existing changes: the
+  old choice "Everyone who signs in" (`all`) keeps meaning every Council member, and its wording now says so. Because a
+  whole-church record is read by the whole congregation, opening or downloading one is not written to the audit log. Don't file
+  anything personal in one – only what the church would put on its notice board.
 - Security: files are kept in the church's own database (in South Africa), not in a public file store, and are fetched
   only when someone opens them. A separate, database-protected copy supports inline previews for Administrators and
   Council members who may already see that record; other download access is unchanged. Previewing, downloading or
@@ -460,8 +467,14 @@ nobody connects a Google account, and what is in the meeting or the document sta
 ## Community board and Marketplace
 - Purpose: people of the church helping one another – asking for and offering help, notices and thanks (board); buying,
   selling and giving away (Marketplace). Basis: consent – the poster chooses to share what they write.
-- Who sees it: signed-in Church Partners and staff only (never attendees, never the website); a notice or listing waits for a
-  keeper and is seen only by its poster and the keepers until approved (`firestore.rules` seesItem, keepsPart).
+- Who sees it: signed-in Church Partners and staff (never the website); a notice or listing waits for a keeper and is seen only by
+  its poster and the keepers until approved (`firestore.rules` seesItem, keepsPart). **Attendees** read the Community board's live and
+  sorted (done) notices only if the church ticks "See the Community board" in Settings → Attendees (decided 16 Dec 2026; off until
+  ticked; the Rector or an Administrator ticks it, and the Settings screen warns them (added with the screens) that notices already on the board will then be readable by attendees).
+  Reading only: an attendee never pins, changes, reports or takes down a notice, and never sees the Marketplace or its photos. Why:
+  the board is meant to be a notice board for the whole congregation; the poster agreed to a notice being read by the church, and a
+  notice that waits, needs a change or was declined is never shown. A notice holds a first name and what was written (and a phone number
+  only if the poster added one), so the church should keep that in mind before ticking.
 - Kept: the poster's first name, what they wrote, a phone number only if they add one (board only – the Marketplace has none),
   the area as a suburb (never an address), up to 3 small photos, who reported it, and the keeper's decision (first name, date,
   note). Contact is a private message in Messages, never a public thread.

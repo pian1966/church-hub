@@ -507,8 +507,8 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ Fluent speakers to check the new wording in every language (drafted by Claude), including the 0.54 words (terms of
     office, library reminders, formatting buttons)
   - ⬜ Formatting (0.54): use it for other documents shown in the app – the privacy notice, help pages, the church's own notices
-- ⬜ **Community board and Marketplace – what's next** (built in 0.97.0; plan: `docs/COMMUNITY-PLAN.md`): decide whether
-  attendees may see and post on the board (a tick in Settings → Attendees), whether Thank-you notes need a keeper, and whether
+- ⬜ **Archives – "The whole church", the screens** (rules and data built 0.156.4, decided 16 Dec 2026): everyone who signs in may open the Archives page and read whole-church documents (today only Administrators and Council members open it); hide every write button for them; the Sonnet step `claude/members-see-more-screens-sonnet-prompt.md`, handover `docs/architecture/handover/members-see-more-sonnet.md`
+- ⬜ **Community board and Marketplace – what's next** (built in 0.97.0; plan: `docs/COMMUNITY-PLAN.md`): attendees may **see** the board, not post – a tick in Settings → Attendees, off until ticked (decided 16 Dec 2026, rules and data built 0.156.4; the screens – a warning when the tick is switched on, a look at phone width – are the Sonnet step `claude/members-see-more-screens-sonnet-prompt.md`); decide whether Thank-you notes need a keeper, and whether
   30 days is right; *Check after posting* for people whose notices are always approved; *To lend* in the Marketplace; keepers
   told of each new item in Messages too (today: Home's to-do list and a badge); fluent speakers to check the new words
 - ⬜ **Finances – budget and "are we on track?"** (plan: `docs/FINANCE-PLAN.md`): the Treasurer imports the year's budget from
@@ -526,8 +526,8 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
     once they are past `settings.pettyKeepYears` – a Privacy → Retention step for petty cash; the Treasurer or auditor to confirm 5 years
   - the church to **re-publish the database rules** after 0.134.0 if rules aren't published by GitHub yet (`docs/RULES-AUTOPUBLISH.md`)
   - the church to read the new Help answer "Will I be told when my spend is approved?" and the reports' notes, and say if anything reads wrong
-- ⬜ Decide (Community and Finances): may attendees see and post on the community board? Do Thank-you notes need approval? Is
-  30 days right? The overspend thresholds; should staff pay show as one total even to the Council?
+- ⬜ Decide (Community and Finances): do Thank-you notes need approval? Is
+  30 days right? (Attendees see the board but do not post: decided 16 Dec 2026.) The overspend thresholds; should staff pay show as one total even to the Council?
 - ⬜ Keep `docs/help/` up to date: when a screen or button changes, change its answer in the same pull request – Help now reads these pages
   and answers from them Church to read through the help pages and correct anything that doesn't match how they work.
 

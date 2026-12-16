@@ -21,6 +21,14 @@ ok(!A.sees(notice, member) && !A.sees(minutes, member) && !A.sees(plans, member)
 ok(A.sees(minutes, councillor) && !A.sees(plans, councillor) && !A.sees(contract, councillor) && !A.sees({ access: 'body', bodyId: 'g2' }, councillor), 'a Council member also sees the Council’s records – not another group’s');
 ok(!A.sees(plans, pastor) && !A.sees(minutes, pastor) && !A.sees(contract, pastor) && !A.sees(appraisal, pastor), 'a Pastor who is not on the Council cannot see Archive records');
 ok(A.sees(contract, sam) && !A.sees(appraisal, sam), 'a Council member sees a record about them only when it is shown to them');
+// "The whole church" (decided 16 Dec 2026): everyone who signs in, attendees too; the old "all" is every Council member
+const whole = { access: 'church' };
+ok(A.ACCESS.length === 5 && A.ACCESS[4][0] === 'church' && A.ACCESS[4][1] === 'The whole church' && A.ACCESS.filter(x => x[0] === 'all')[0][1] === 'Every Council member', 'five choices; “The whole church” last; the old choice now says Every Council member');
+ok(A.sees(whole, member) && A.sees(whole, {}) && A.sees(whole, councillor) && A.sees(whole, { admin: true }) && A.sees(whole, pastor), 'a whole-church record is read by everyone who signs in, a member and a Pastor who are not on the Council too');
+ok(!A.sees(notice, member) && !A.sees(plans, member), 'the other choices stay as they were for someone who is not on the Council');
+r = A.clean({ title: 'Constitution', access: 'church', bodyId: 'g1', aboutId: 'p5', aboutName: 'Sam', shownTo: true });
+ok(r.access === 'church' && r.bodyId === '' && r.shownTo === '' && A.clean({ access: 'church' }).access === 'church', 'a whole-church record never keeps a leadership group or a “shown to” person (firestore.rules okRecord)');
+ok(A.cats({ archiveCats: [{ id: 'x1', name: 'Constitution', access: 'church' }] })[0].access === 'church', 'a folder may say new documents in it are for the whole church');
 
 const b64 = 'A'.repeat(2500), parts = A.split(b64, 1000);
 ok(parts.length === 3 && parts[2].length === 500 && A.join(parts) === b64 && A.split('', 10).length === 0 && A.PART <= 950000, 'a file is cut into parts that each fit a database document, and put together again');

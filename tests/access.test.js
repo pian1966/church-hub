@@ -79,7 +79,13 @@ ok(A.allows('board.keep', who('partner', 's')) && A.allows('board.keep', who('ad
 ok(!A.allows('board.keep', who('attendee', 's')), 'a keeper must be a Church Partner or on the staff');
 ok(['admin', 'pastor', 'rosters', 'kids', 'partner'].every(k => A.allows('market.view', who(k)) && A.allows('market.post', who(k))) && !A.allows('market.view', who('attendee')) && !A.allows('market.post', who('attendee')),
   'Marketplace: Church Partners and staff, never attendees (decided 19 Nov 2026)');
-ok(!A.allows('board.view', who('attendee')), 'Community board: not attendees until the church decides');
+ok(!A.allows('board.view', who('attendee')) && !A.allows('board.view', who('attendee', 'a', { settings: { attendeeCan: ['names', 'write'] } })), 'Community board: not attendees until the church ticks it (decided 16 Dec 2026)');
+ok(A.allows('board.view', who('attendee', 'a', { settings: { attendeeCan: ['board'] } })) && !A.allows('board.view', who('attendee', 'a', { settings: { attendeeCan: ['directory', 'reply'] } })),
+  'Community board: an attendee with the "board" tick reads it');
+ok(['board.post', 'board.keep'].every(p => !A.allows(p, who('attendee', 'a', { settings: { attendeeCan: ['board'] } }))) && A.ATTENDEE_CAN.indexOf('board') < 0, 'the tick is reading only, and off by default');
+ok(!A.allows('market.view', who('attendee', 'a', { settings: { attendeeCan: ['board'] } })), 'the Marketplace stays closed to attendees, tick or not');
+const seeWords = l => l.map(x => x.t).join(' | ');
+ok(/Community board/.test(seeWords(A.summary('attendee', { modules: { board: true }, attendeeCan: ['board'] }).see)) && !/Community board/.test(seeWords(A.summary('attendee', { modules: { board: true } }).see)) && !/Community board/.test(seeWords(A.summary('attendee', { attendeeCan: ['board'] }).see)), 'the attendee card says so only when the board is on and the tick is on');
 ok(A.allows('support.manage', who('admin')) && A.allows('support.manage', who('pastor', 'p', { ticks: ['settings'] })) && !A.allows('support.manage', who('pastor', 'p', { ticks: ['leave'] })) && !A.allows('support.manage', who('partner')),
   'Subscription: Administrators, and Pastors with the “settings” tick (as before)');
 ok(!A.PARTS.some(p => p.soon), 'no placeholders left: Pastoral care has its screens');
@@ -142,7 +148,7 @@ ok(attDefaults.length >= 2 && attDefaults.every(x => x === A.ATTENDEE_CAN.join()
 const fakeAny = (fake.match(/var ANY = \[([^\]]*)\], STAFF = \[([^\]]*)\]/) || []);
 ok(fakeAny[1] && listIn(fakeAny[1]).join() === A.ROLE_IDS.join() && listIn(fakeAny[2]).join() === A.STAFF_ROLES.join(), 'tests/fake-firebase.js: the roles');
 ok((fake.match(/on = Array\.isArray\(on\) \? on : \[([^\]]*)\]/) || [])[1] !== undefined && listIn(fake.match(/on = Array\.isArray\(on\) \? on : \[([^\]]*)\]/)[1]).join() === A.ATTENDEE_CAN.join(), 'tests/fake-firebase.js: what attendees may do until the church chooses');
-ok(/\['names', 'directory', 'write', 'reply'\]/.test(fake) && A.ATTENDEE_OPTIONS.join() === 'names,directory,write,reply', 'tests/fake-firebase.js: what attendees may be allowed');
+ok(/\['names', 'directory', 'write', 'reply', 'board'\]/.test(fake) && A.ATTENDEE_OPTIONS.join() === 'names,directory,write,reply,board', 'tests/fake-firebase.js: what attendees may be allowed');
 ok(/match \/subscription\/\{\w+\} \{ allow read, write: if false; \}/.test(rules), 'firestore.rules: subscription has its section, closed until built');
 for (const c of ['board', 'market']) ok(new RegExp('match /' + c + '/\\{id\\} \\{\\s*allow read: if seesItem\\(\'' + c + '\'').test(rules) && fake.includes(c + ': communityPolicy(\'' + c + '\')'), 'firestore.rules and its copy: ' + c + ' is open to whom js/access.js says (seesItem, keepsPart)');
 // Keepers: the first ones (js/access.js JOBS.keepers defaults) are the Administrators, the Pastors and settings rosterExtra – as in the rules

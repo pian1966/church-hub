@@ -1512,6 +1512,12 @@
   }
   function lastId(path) { return path.split('/').pop(); }
   function parentOf(path) { return path.slice(0, path.lastIndexOf('/')); }
+  // A deletion request's one write (Store.purge): an entry and its small Seriously ill record, both deleted – said in the refusal, so the
+  // browser test can let that one through (refused for someone never on the care list, as the real rules refuse it) and nothing else
+  function deletionRequest(ops) {
+    var m = ops.length === 2 && !ops[0].data && !ops[1].data && /^care\/([^/]+)$/.exec(ops[0].path);
+    return m && ops[1].path === 'careIll/' + m[1] ? ' (deletion request)' : '';
+  }
   function denied(what) { F.denied.push(what); var e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; }
 
   /* ---------- update(field, value, field, value…) with FieldPath, as the app writes one box inside a map (a page's b.<id>.<box>) ---------- */
@@ -1645,7 +1651,7 @@
       var o = ops[i], before = docs[o.path], after = o.data ? keep(o.data) : null;
       var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
       if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
-      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path);
+      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path + deletionRequest(ops));
     }
     ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(keep(o.data)); else delete docs[o.path]; });
     return null;

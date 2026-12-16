@@ -168,8 +168,9 @@ function serve() {
   async function finish(s) {
     await s.settle();
     // A deletion request removes the care entry and its small Seriously ill record in one write, without reading (D3): for someone never
-    // on the care list the rules refuse it, as they always refused the entry alone (the rules' copy let that through before D3); quiet
-    const d = (await s.denied()).filter(x => !/^delete careIll\//.test(x));
+    // on the care list the rules refuse it, as they always refused the entry alone (the rules' copy let that through before D3); quiet.
+    // Only that one write is let through (the fake marks it): any other refused delete of a careIll record still shows here
+    const d = (await s.denied()).filter(x => !/^delete careIll\/[^ ]+ \(deletion request\)$/.test(x));
     check(d.length === 0, 'nothing refused by the security rules' + (d.length ? ': ' + d.slice(0, 4).join(' | ') : ''));
     check(s.errs.length === 0, 'no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 3).join(' | ') : ''));
     await s.close();

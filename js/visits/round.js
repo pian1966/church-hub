@@ -65,25 +65,22 @@
   }
 
   /* ---------- the Seriously ill list ---------- */
-  // The team works from the entries it holds; the secretary and every Care Group leader from the list's own small records (careIll, D3),
-  // handed to the rows in the shape they read. Urgent first, then by name.
+  // The list reads its own small records (careIll, D3): six values each, never the entry. Urgent first, then Seriously ill, each by name.
+  function illName(r) { var p = P.person(r.id); return p ? H.name(p) : (r.name || T('Someone')); }
   function illList() {
-    var w = S.careWho();
-    var rows = Visits.team(w) ? P.openEntries().filter(function (e) { return (e.level === 1 || e.level === 2) && Visits.canSeeEntry(w, e); })
-      : (S.list('careIll') || []).map(function (r) { return { id: r.id, level: r.level, where: r.where, place: r.place, since: r.since, last: r.last, card: { name: r.name } }; });
-    return rows.sort(function (a, b) { return a.level - b.level || P.nameOf(a.id, a).localeCompare(P.nameOf(b.id, b)); });
+    return (S.list('careIll') || []).slice().sort(function (a, b) { return a.level - b.level || illName(a).localeCompare(illName(b)); });
   }
-  function illRow(e) {
-    var pl = e.place ? (S.get('visitPlaces', e.place) || {}).name : '';
-    return '<div class="v-ill-row"><span class="v-ill-name">' + H.avatar(P.person(e.id) || { firstName: P.nameOf(e.id, e) }, 36) + '<b>' + esc(P.nameOf(e.id, e)) + '</b></span>' +
-      '<span class="v-ill-where">' + P.ico(e.where === 'hospital' ? 'hospital' : 'home', 14) + esc(P.whereWord(e.where || 'home')) + (pl ? ' · ' + esc(pl) : '') + '</span>' +
-      '<span class="v-ill-since">' + esc(e.since ? T('Since {d}', { d: H.fmt(e.since, true) }) : '') + '</span>' +
-      '<span class="v-ill-last">' + esc(e.last ? T('Last visited {d}', { d: H.fmt(e.last, true) }) : T('Not visited yet')) + '</span></div>';
+  function illRow(r) {
+    var pl = r.place ? (S.get('visitPlaces', r.place) || {}).name : '';
+    return '<div class="v-ill-row"><span class="v-ill-name">' + H.avatar(P.person(r.id) || { firstName: illName(r) }, 36) + '<b>' + esc(illName(r)) + '</b><span class="tag' + (r.level === 1 ? ' bad' : '') + '">' + esc(P.levelWord(r.level)) + '</span></span>' +
+      '<span class="v-ill-where">' + P.ico(r.where === 'hospital' ? 'hospital' : 'home', 14) + esc(P.whereWord(r.where || 'home')) + (pl ? ' · ' + esc(pl) : '') + '</span>' +
+      '<span class="v-ill-since">' + esc(r.since ? T('Since {d}', { d: H.fmt(r.since, true) }) : '') + '</span>' +
+      '<span class="v-ill-last">' + esc(r.last ? T('Last visited {d}', { d: H.fmt(r.last, true) }) : T('Not visited yet')) + '</span></div>';
   }
   function illPage() {
     var l = illList();
     if (!l.length) return P.empty(T('Nobody is seriously ill on the list'), T('People at care levels 1 and 2 who have agreed to be on the care list appear here, so the church can pray and remember them.'), '');
-    return '<p class="hint">' + esc(T('Only the name, where they are, since when and the date of the last visit. Please keep this to yourself.')) + '</p><div class="v-ill">' + l.map(illRow).join('') + '</div>';
+    return '<p class="hint">' + esc(T('This shows the name, how serious it is, where they are, since when and the date of the last visit. Please keep this to yourself.')) + '</p><div class="v-ill">' + l.map(illRow).join('') + '</div>';
   }
 
   var actions = {

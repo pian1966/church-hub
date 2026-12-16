@@ -17,4 +17,10 @@ ok(p('31 Apr 1990') === null && p('29 Feb 2023') === null && p('29 Feb 2024') ==
 ok(p('') === '' && p('  ') === '', 'nothing typed');
 ok(p('hello') === null && p('aug 1990') === null && p('12 aug') === null && p('Admin') === null, 'not a date');
 
+console.log('Calendar-only date boxes');
+const box = attrs => ({ hasAttribute: a => attrs.indexOf(a) >= 0 });
+ok(D.wantsTyped(box([])) === true, 'an ordinary date box gets a typed box');
+ok(D.wantsTyped(box(['data-calendar-only'])) === false, 'a date box marked data-calendar-only stays calendar-only');
+ok(!/wantsTyped\(cal\)/.test('') && /!wantsTyped\(cal\)/.test(require('fs').readFileSync(__dirname + '/../js/datebox.js', 'utf8')), 'the page code asks that rule before adding the typed box');
+
 if (fails) { console.log(fails + ' failed'); process.exit(1); } else console.log('All passed');

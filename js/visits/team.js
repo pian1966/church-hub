@@ -78,6 +78,7 @@
     var rows = V.paper || (V.paper = []), have = {}; P.openEntries().forEach(function (e) { have[e.id] = 1; }); rows.forEach(function (r) { have[r.pid] = 1; });
     var team = [['', 'Nobody yet']].concat(ids().map(function (id) { return [id, P.nameOf(id)]; }));
     var html = H.dialogHead(T('Add from the paper list'), T('Type in the people from your paper list once. Each row becomes someone on the care list.')) + '<div class="dlg-body v-paper">' +
+      '<p class="hint v-paper-what">' + esc(T('What is the paper list?')) + ' ' + H.tip(T('The paper list is the church’s own written record of the people it looks after: who is unwell, housebound or bereaved. Type it in here once, when you start. After that, use Add someone.')) + '</p>' +
       rows.map(function (r, i) {
         return '<div class="v-paper-row"><div class="v-person">' + H.avatar(P.person(r.pid) || {}, 32) + '<b>' + esc(P.nameOf(r.pid)) + '</b><button type="button" class="link" data-act="visits:paperdrop" data-i="' + i + '">' + T('Remove') + '</button></div>' +
         '<div class="v-paper-grid">' + sel(i, 'level', LV, r.level, T('How are they?')) + sel(i, 'where', WH, r.where, T('Where are they?')) +

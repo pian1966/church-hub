@@ -30,11 +30,12 @@
     if (ts.length && !ts.some(function (x) { return x[0] === tab; })) tab = ts[0][0];
     var primary = can('record') && !onlyOne() ? '<button type="button" class="btn primary" data-act="visits:record">' + P.ico('plus', 18) + T('Record a visit') + '</button>' : '';
     var items = [];
-    if (can('list') && (S.list('care').length || tab !== 'list')) items.push('<button type="button" class="btn" data-act="visits:add">' + T('Add someone') + '</button>');
     if (can('list')) { items.push('<button type="button" class="btn" data-act="visits:paper">' + T('Add from the paper list') + '</button>'); items.push('<button type="button" class="btn" data-act="visits:whats">' + T('Copy for WhatsApp') + '</button>'); }
     if (can('settings') && H.isOn('visits')) items.push('<a class="btn" href="#/settings/visits">' + T('Settings') + '</a>');
-    var more = items.length ? H.menu(T('More'), items) : '';
-    var html = '<div class="page-head v-head"><div><h1>' + T('Pastoral care') + '</h1><p class="lead">' + T('Caring for one another, quietly and well.') + '</p></div><div class="btns">' + primary + more + '</div></div>';
+    var more = items.length ? H.menu(T('More'), items, 'keep') : '';
+    // Add someone is on the page, except while the empty care list shows its own big Add someone button
+    var add = can('list') && !(tab === 'list' && !P.openEntries().length) ? '<button type="button" class="btn" data-act="visits:add">' + P.ico('plus', 18) + T('Add someone') + '</button>' : '';
+    var html = '<div class="page-head v-head"><div><h1>' + T('Pastoral care') + '</h1><p class="lead">' + T('Caring for one another, quietly and well.') + '</p></div><div class="btns">' + primary + add + more + '</div></div>';
     if (VisitsRecord.started() && !document.getElementById('v-rec')) html += '<div class="note info v-draftnote">' + T('You have a visit you started.') + ' <button type="button" class="link" data-act="visits:record">' + T('Carry on') + '</button></div>';
     if (ts.length > 1) html += '<nav class="seg">' + ts.map(function (x, i) { return '<a href="#/visits' + (i ? '/' + x[0] : '') + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + (x[2] ? ' <span class="badge">' + x[2] + '</span>' : '') + '</a>'; }).join('') + '</nav>';
     var body = !ts.length ? P.empty(T('Record a visit in about thirty seconds'), T('Who you visited, where, and a short note on who may read it. If you are offline it waits and is sent when you are back.'), '') :

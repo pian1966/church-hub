@@ -18,6 +18,7 @@ module.exports = async function (ctx) {
   let s = await session('thandi.mokoena@example.com', seed); await s.go('visits'); await s.page.waitForTimeout(500);
   let t = await s.text();
   check(/Nobody is on the care list yet/.test(t) && /Record a visit/.test(t) && !s.errs.length, 'the pastor opens Pastoral care and sees one friendly empty state' + (s.errs.length ? ': ' + s.errs[0] : ''));
+  check(await s.page.locator('.v-empty [data-act="visits:add"]').count() === 1 && await s.page.locator('.page-head [data-act="visits:add"]').count() === 0, 'on the empty care list there is one Add someone (the big one), not a second in the header');
   await s.page.click('.v-empty [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]');
   await pick(s, 'vadd', 'sam pet'); await shot(s, 'add-dialog');
   await s.page.click('[data-act="visits:addgo"]'); await s.settle(); await s.page.waitForTimeout(300);
@@ -32,6 +33,64 @@ module.exports = async function (ctx) {
   d = await s.docsNow();
   check((d['care/p19'].visitors || []).join() === 'p17' && d['care/p19'].where === 'hospital', 'in the entry: naming a visitor and saying where they are save by themselves (no Save button)' + (JSON.stringify(await s.denied())));
   check(await s.page.locator('.v-undo, #v-undo').count() > 0, '… and an Undo bar follows');
+  check(await s.page.locator('.page-head [data-act="visits:add"]').count() === 1 && await s.page.locator('.page-head details.menu .menu-list [data-act="visits:add"]').count() === 0, 'once someone is on the list, Add someone is a button in the page header, no longer in the ☰ menu');
+
+  // Keep for safeguarding: the pastor is told what it does
+  const tipText = await s.page.locator('#v-entry .v-sec:has(input[data-act="visits:hold"]) .tip').getAttribute('data-tip').catch(() => '');
+  check(/keeping people safe/.test(tipText) && /nothing about this person is deleted/.test(tipText) && /unticks it/.test(tipText) && /Only pastors can see this box/.test(tipText) && !/once a year/.test(tipText) && /Settings → Pastoral care/.test(tipText), 'a pastor sees an i beside Keep for safeguarding that says what it is and what ticking it does');
+  check(/Nothing about them is deleted, ever, until a pastor unticks this\./.test(await s.page.locator('#v-entry .v-sec:has(input[data-act="visits:hold"])').innerText()), '… and the line under the tick box says it plainly');
+
+  // Next of kin: type part of a name and pick; or use a name that is not in the church
+  await s.page.click('#v-entry [data-act="visits:consent"][data-v="kin"]'); await s.settle(); await s.page.waitForSelector('.cg-q[data-for="vkin"]');
+  check(await s.page.locator('#v-entry input[data-ve="kin"]').count() === 0 && await s.page.locator('.cg-q[data-for="vkin"]').count() === 1, 'next of kin is a find-someone box, not a plain text box');
+  await s.page.fill('.cg-q[data-for="vkin"]', 'meg smi'); await s.page.waitForTimeout(500);
+  check(await s.page.locator('.cg-hits[data-for="vkin"] .cg-pick').count() >= 1 && /Use “meg smi” \(not in the church directory\)/.test(await s.page.locator('.cg-hits[data-for="vkin"] .cg-use').innerText()), 'typing part of a name offers the matching person, and a last row to use what was typed');
+  await s.page.click('.cg-hits[data-for="vkin"] .cg-pick'); await s.settle(); await s.page.waitForTimeout(500);
+  d = await s.docsNow();
+  const megan = await s.page.evaluate(() => Hub.name(Store.get('people', 'p17')));
+  check(d['care/p19'].kin === megan && typeof d['care/p19'].kin === 'string', 'picking saves their name as text in kin (' + megan + '), no person id');
+  check(await s.page.locator('#v-entry .v-kin .tag').innerText() === megan && await s.page.locator('.cg-q[data-for="vkin"]').count() === 0, '… and it shows as a tag with a Change link, not the search box');
+  await s.page.click('#v-entry [data-act="visits:kinchange"]'); await s.page.waitForSelector('.cg-q[data-for="vkin"]');
+  await s.page.fill('.cg-q[data-for="vkin"]', 'Aunt Mavis from Durban'); await s.page.waitForTimeout(500);
+  await s.page.click('.cg-hits[data-for="vkin"] .cg-use'); await s.settle(); await s.page.waitForTimeout(500);
+  d = await s.docsNow();
+  check(d['care/p19'].kin === 'Aunt Mavis from Durban' && await s.page.locator('#v-entry .v-kin .tag').innerText() === 'Aunt Mavis from Durban', 'a name that is not in the directory is saved exactly as typed');
+  await s.page.click('#v-entry [data-act="visits:consent"][data-v="none"]'); await s.settle(); await s.page.waitForTimeout(400);
+  d = await s.docsNow();
+  check(d['care/p19'].kin === 'Aunt Mavis from Durban', 'changing the consent away from next of kin keeps the name');
+
+  // What they need: chips, a few words, By when (calendar only) and Add
+  const need = '#v-entry .v-needform';
+  check(await s.page.locator(need + ' .v-chip').count() === 6 && await s.page.locator(need + ' .v-chip.on').count() === 0 && await s.page.locator(need + ' .v-needadd').isDisabled(), 'What they need starts with six kinds to choose from, none chosen, and Add off');
+  check(await s.page.locator('#vn-kind').count() === 0 && await s.page.locator('.v-needform .date-text, #vn-by-text').count() === 0 && (await s.page.locator('#vn-by').getAttribute('data-calendar-only')) !== null, 'there is no drop-down and no typed date box in the need form');
+  await s.page.setViewportSize({ width: 360, height: 700 });
+  const hh = await s.page.evaluate(() => ['.v-needform .v-chip', '.v-needform .v-needtext', '.v-needform .v-bybtn', '.v-needform .v-needadd'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().height)));
+  check(hh.every(h => h >= 44), 'the chips, the box, By when and Add are at least 44 pixels high (' + hh.join(', ') + ')');
+  check(await s.page.evaluate(() => { const el = document.querySelector('#v-entry').parentNode; return el.scrollWidth <= el.clientWidth + 1; }), 'at 360 pixels nothing in the entry runs off the right edge');
+  await s.page.locator(need).scrollIntoViewIfNeeded(); await shot(s, 'need-360-light'); await s.page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; }); await shot(s, 'need-360-dark'); await s.page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  await s.page.click(need + ' .v-chip[data-v="meal"]');
+  check(await s.page.locator(need + ' .v-chip.on').count() === 1 && !(await s.page.locator(need + ' .v-needadd').isDisabled()), 'choosing a kind turns Add on');
+  const by = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  await s.page.fill('#vn-text', 'Soup for the week'); await s.page.fill('#vn-by', by);
+  check(/^\d{1,2} [A-Za-z]{3}/.test(await s.page.locator('#vn-bylabel').innerText()) && await s.page.locator('#vn-byx').isVisible(), 'a picked date shows short on the By when button, with a × to clear it');
+  await s.page.click('#vn-byx'); check(/By when/.test(await s.page.locator('#vn-bylabel').innerText()) && await s.page.locator('#vn-by').inputValue() === '', 'the × clears it');
+  await s.page.fill('#vn-by', by);
+  await s.page.click(need + ' .v-needadd'); await s.settle(); await s.page.waitForTimeout(500);
+  d = await s.docsNow();
+  let nd = Object.keys(d).filter(k => /^careNeeds\//.test(k)).map(k => d[k]).filter(n => n.pid === 'p19');
+  check(nd.length === 1 && nd[0].kind === 'meal' && nd[0].text === 'Soup for the week' && nd[0].by === by, 'Add saves the kind, the words and the date');
+  check(await s.page.locator('#v-entry .v-needrow').count() === 1 && await s.page.locator(need + ' .v-chip.on').count() === 0 && await s.page.locator('#vn-text').inputValue() === '', '… the need appears in the list and the form is empty again');
+  await s.page.click(need + ' .v-chip[data-v="lift"]'); await s.page.click(need + ' .v-needadd'); await s.settle(); await s.page.waitForTimeout(500);
+  d = await s.docsNow(); nd = Object.keys(d).filter(k => /^careNeeds\//.test(k)).map(k => d[k]).filter(n => n.pid === 'p19' && n.kind === 'lift');
+  check(nd.length === 1 && !nd[0].by, 'a need can be added without a date');
+  await shot(s, 'need-added-360'); await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(300); await shot(s, 'header-360');
+  check(await wide(s), 'the Pastoral care page fits at 360 px with Record a visit, Add someone and the ☰ in the header');
+  await s.close();
+
+  // a coordinator (not a pastor) does not see Keep for safeguarding
+  s = await session('tim.jacobs@example.com', d); await s.go('visits'); await s.page.waitForTimeout(600);
+  await s.page.click('.v-card[data-id="p19"]'); await s.page.waitForSelector('#v-entry');
+  check(await s.page.locator('#v-entry input[data-act="visits:hold"]').count() === 0 && await s.page.locator('#v-entry .tip').count() === 0, 'someone who is not a pastor sees no Keep for safeguarding box');
   await s.close();
 
   // ---- a named visitor records a visit in a few taps ----
@@ -42,10 +101,18 @@ module.exports = async function (ctx) {
   check(await s.page.locator('.v-priv-opt').count() === 3, 'recording a visit: "Who may read this?" is three big gentle choices');
   await s.page.click('.v-priv-opt[data-v="1"]'); await shot(s, 'rec2');
   check(await wide(s), 'the Record a visit screen fits at 390 px');
+  // next of kin in Record a visit: find, pick, change, or use a name that is not in the directory
+  await s.page.click('#v-rec [data-act="visits:set"][data-k="consent"][data-v="kin"]'); await s.page.waitForSelector('.cg-q[data-for="vrkin"]');
+  check(await s.page.locator('#v-rec input[data-vk="kin"]').count() === 0, 'in Record a visit next of kin is a find-someone box too');
+  await s.page.fill('.cg-q[data-for="vrkin"]', 'tim jac'); await s.page.waitForTimeout(500); await s.page.click('.cg-hits[data-for="vrkin"] .cg-pick');
+  check(await s.page.locator('#v-rec .v-kin .tag').innerText() === 'Tim Jacobs', '… picking a person shows their name as a tag with Change');
+  await s.page.click('#v-rec [data-act="visits:kinchanged"]'); await s.page.fill('.cg-q[data-for="vrkin"]', 'Uncle Bob'); await s.page.waitForTimeout(500); await s.page.click('.cg-hits[data-for="vrkin"] .cg-use');
+  check(await s.page.locator('#v-rec .v-kin .tag').innerText() === 'Uncle Bob', '… and a name that is not in the directory can be used as typed');
   await s.page.click('[data-act="visits:send"]'); await s.settle(); await s.page.waitForTimeout(500);
   d = await s.docsNow();
   const vids = Object.keys(d).filter(k => /^visits\//.test(k));
   check(vids.length === 1 && d[vids[0]].pid === 'p19' && Object.keys(d).some(k => /^visitNotes\//.test(k)), 'the visit is recorded with its note' + (vids.length ? '' : ' (denied: ' + JSON.stringify(await s.denied()) + ')'));
+  check(d['care/p19'].consent === 'kin' && d['care/p19'].kin === 'Uncle Bob', '… and the next of kin’s name is saved as text with the consent');
   await s.go('people/p/p19'); await s.page.waitForTimeout(700);
   t = await s.text(); await shot(s, 'person-care');
   check(/Care/.test(t) && /Show their visits/.test(t), 'the Care tab on the person\'s page offers their visits');
@@ -88,7 +155,7 @@ module.exports = async function (ctx) {
   await s.settle(); await s.go('visits'); await s.page.waitForTimeout(500);
   // the screen works the warning out once, when the visitor is named, from the phone's copy of the care list: so wait until the phone holds the six people Megan already visits (Sam and the five just added)
   await s.page.waitForFunction(() => Store.list('care').filter(e => e.open !== false && (e.visitors || []).indexOf('p17') >= 0).length >= 6, null, { timeout: 15000 })
-  await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
+  await s.page.click('.page-head [data-act="visits:add"]'); await s.page.waitForSelector('.cg-q[data-for="vadd"]'); await pick(s, 'vadd', 'kavi');
   await s.page.click('[data-act="visits:addgo"]'); await s.page.waitForSelector('#v-entry');
   await pick(s, 'vvis', 'megan'); await s.settle();
   await s.page.waitForFunction(() => /would now visit 7 people/.test((document.getElementById('v-entry') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});   // wait for the warning itself; if it never comes the check below fails
@@ -148,6 +215,7 @@ module.exports = async function (ctx) {
   await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:paper"]'); await s.page.waitForSelector('.cg-q[data-for="vpaper"]'); await pick(s, 'vpaper', 'kavi');
   await s.page.selectOption('[data-vp="level"]', '3'); await s.page.fill('[data-vp="last"]', today); await shot(s, 'paper');
   check(await wide(s), 'Add from the paper list fits at 390 px');
+  check(/written record of the people it looks after/.test(await s.page.locator('.v-paper-what .tip').getAttribute('data-tip').catch(() => '')), 'the paper list dialog has an i that says what the paper list is');
   await s.page.click('[data-act="visits:papergo"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
   check(d['care/p20'] && d['care/p20'].open !== false && Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p20' && d[k].paper === true), 'Add from the paper list puts the person on the care list, with their last visit marked as from paper' + JSON.stringify(await s.denied()));
   await s.go('visits/round'); await s.page.waitForTimeout(500);
@@ -179,7 +247,12 @@ module.exports = async function (ctx) {
   await s.close();
 
   // a Care Group leader: My group and the Seriously ill list (name, where, since when, last visit – and nothing to open)
-  s = await session('johan.vandermerwe@example.com', d, phone); await s.page.waitForTimeout(300); await s.go('visits/group'); await s.page.waitForTimeout(700);
+  // two more people on the list, made up (not in People, so the list shows the names on their small records)
+  const dIll = Object.assign({}, d, {
+    'careIll/px1': { name: 'Zola Testperson', level: 1, where: 'home', place: '', since: '2026-12-01', last: '' },
+    'careIll/px2': { name: 'Abel Testperson', level: 2, where: 'hospital', place: 'plH', since: '2026-12-03', last: '2026-12-10' },
+    'visitPlaces/plH': { name: 'Hilltop Clinic' } });
+  s = await session('johan.vandermerwe@example.com', dIll, phone); await s.page.waitForTimeout(300); await s.go('visits/group'); await s.page.waitForTimeout(700);
   t = await s.text(); await shot(s, 'group');
   check(/Hilltop/.test(t) && /I visited/.test(t), 'a Care Group leader sees My group, with a one-tap I visited');
   check(await wide(s), 'My group fits at 390 px');
@@ -187,11 +260,18 @@ module.exports = async function (ctx) {
   check(/Sam Peters/.test(t) && /Hospital/.test(t) && !/Ward 4/.test(t) && !/0820000001/.test(t), 'the Seriously ill list shows the name and where, and nothing more (no ward, no phone)');
   check(await s.page.locator('.v-ill-row [data-act], .v-ill-row a').count() === 0, '… and there is nothing on it to open');
   check(await wide(s), 'the Seriously ill list fits at 390 px');
+  const order = ['Zola Testperson', 'Abel Testperson', 'Sam Peters'].map(n => t.indexOf(n));
+  check(/Urgent/.test(t) && /Seriously ill/.test(t) && order.every(i => i >= 0) && order[0] < order[1] && order[1] < order[2], '… each row says its care level, Urgent comes first, and each group is in name order');
+  check(/Since/.test(t) && /Last visited/.test(t) && /Not visited yet/.test(t) && /Hilltop Clinic/.test(t) && !/Ward 4/.test(t) && !/the reason|Unwell/.test(t), '… with where, since when and the last visit (and no ward or reason)');
+  await s.go('people/p/p19'); await s.page.waitForTimeout(800); t = await s.text();
+  check(/Seriously ill/.test(t) && /Hospital/.test(t) && !/Ward 4/.test(t) && await s.page.locator('#v-care-p19 [data-act="visits:entry"]').count() === 0, 'a Care Group leader of another group sees the care level and where on the person\'s page, and cannot open the entry');
+  await s.page.click('[data-act="visits:timeline"]').catch(() => {}); await s.page.waitForTimeout(900); t = await s.text();
+  check(/Hospital visit|Visit/.test(t) && !/we prayed together/.test(t), '… and Show their visits still works (the visits, never a note)');
   await s.close();
 
   // the secretary: the Seriously ill list is the whole page
   s = await session('lerato.khumalo@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text();
-  check(/Sam Peters/.test(t) && /Since/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('[data-act="visits:entry"]').count() === 0, 'the secretary sees the Seriously ill list and can open nothing more');
+  check(/Sam Peters/.test(t) && /Seriously ill/.test(t) && /Since/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('[data-act="visits:entry"]').count() === 0, 'the secretary sees the Seriously ill list and can open nothing more');
   await s.close();
 
   // a communion assistant sees only the round, and can tick someone off

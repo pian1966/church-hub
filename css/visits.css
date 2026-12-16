@@ -51,7 +51,19 @@
 .v-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .v-need { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(130px, 1.3fr) 150px minmax(120px, 1.5fr) auto; gap: 8px; align-items: center; margin: 8px 0; }
 .v-need select, .v-need input { min-height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px 10px; background: var(--surface); font: inherit; min-width: 0; }
-.v-need-add { grid-template-columns: minmax(110px, 1fr) 150px minmax(120px, 2fr) auto; }
+/* What they need (an entry): chips, one text box, then By when and Add on one line */
+.v-needform { display: grid; gap: 10px; margin: 8px 0; }
+.v-needform .field { margin-bottom: 0; }
+.v-needform .v-chip { min-height: 44px; }
+.v-needtext { width: 100%; box-sizing: border-box; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 12px; background: var(--surface); color: var(--ink); font: inherit; }
+.v-needrow2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.v-by { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.v-bybtn, .v-needadd { min-height: 44px; }
+.v-byx { min-width: 44px; min-height: 44px; }
+.v-byinput { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.cg-hits .cg-use { width: 100%; text-align: left; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 10px; cursor: pointer; font: inherit; color: var(--ink); margin-top: 4px; min-height: 48px; }
+.cg-hits .cg-use:hover, .cg-hits .cg-use:focus-visible { border-color: var(--accent); }
+.v-kin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .v-concern-q { margin: 6px 0 14px; }
 .btn.quiet { background: transparent; color: var(--muted); border-color: var(--line); }
 .v-concern { border: 1px solid #D9B7C5; background: color-mix(in srgb, #A8496B 6%, var(--surface)); border-radius: 18px; padding: 14px 16px; margin: 6px 0 14px; }
@@ -110,8 +122,8 @@
 .v-undo .icon-btn { color: #fff; }
 @media (max-width: 700px) {
   .v-row2 { grid-template-columns: 1fr; }
-  .v-need, .v-need-add { grid-template-columns: 1fr 1fr; }
-  .v-need > input[type=text], .v-need-add > input[type=text] { grid-column: 1 / -1; }
+  .v-need { grid-template-columns: 1fr 1fr; }
+  .v-need > input[type=text] { grid-column: 1 / -1; }
   .v-cards, .v-refs { grid-template-columns: 1fr; }
   .v-entry-foot .btn { flex: 1 1 auto; }
 }
@@ -163,7 +175,7 @@ html[data-mode=dark] .note.warn { background: #3A2E13; color: #F0D9A0; border-co
 .v-whats textarea { width: 100%; }
 .v-ill { display: grid; gap: 8px; }
 .v-ill-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; font-size: 14px; }
-.v-ill-name { display: flex; align-items: center; gap: 10px; min-width: 0; } .v-ill-name b { overflow-wrap: anywhere; }
+.v-ill-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; } .v-ill-name b { overflow-wrap: anywhere; }
 .v-ill-where { display: flex; align-items: center; gap: 6px; color: var(--muted); } .v-ill-since, .v-ill-last { color: var(--muted); }
 .v-settings { display: grid; gap: 16px; }
 .v-set h2 { font-size: 17px; margin: 0 0 4px; }

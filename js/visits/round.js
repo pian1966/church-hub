@@ -1,7 +1,8 @@
 /* Church & Trellis – Pastoral care: the Communion round (the month's list by area, a tick each, printable; a communion assistant sees only this),
  * Copy for WhatsApp (one text for each visitor's week, from Visits.sentence: initials and days only) and the Seriously ill list (the secretary's
  * and every Care Group leader's door: name, where they are, since when and the date of the last visit – nothing else, and nothing to open).
- * Who may see a page is Hub.can('visits.…'); which entries are on the Seriously ill list is Visits.canSeeEntry; ticks are Store.roundTick. */
+ * Who may see a page is Hub.can('visits.…'); the Seriously ill list is its own small records (careIll) for the secretary and leaders, the entries
+ * for the team; ticks are Store.roundTick. */
 (function () {
   'use strict';
   var H = Hub, S = Store, T = I18n.t, TN = I18n.tn, esc = H.esc, P = VisitsParts;
@@ -64,10 +65,13 @@
   }
 
   /* ---------- the Seriously ill list ---------- */
+  // The team works from the entries it holds; the secretary and every Care Group leader from the list's own small records (careIll, D3),
+  // handed to the rows in the shape they read. Urgent first, then by name.
   function illList() {
     var w = S.careWho();
-    return P.openEntries().filter(function (e) { return (e.level === 1 || e.level === 2) && Visits.canSeeEntry(w, e); })
-      .sort(function (a, b) { return a.level - b.level || P.nameOf(a.id, a).localeCompare(P.nameOf(b.id, b)); });
+    var rows = Visits.team(w) ? P.openEntries().filter(function (e) { return (e.level === 1 || e.level === 2) && Visits.canSeeEntry(w, e); })
+      : (S.list('careIll') || []).map(function (r) { return { id: r.id, level: r.level, where: r.where, place: r.place, since: r.since, last: r.last, card: { name: r.name } }; });
+    return rows.sort(function (a, b) { return a.level - b.level || P.nameOf(a.id, a).localeCompare(P.nameOf(b.id, b)); });
   }
   function illRow(e) {
     var pl = e.place ? (S.get('visitPlaces', e.place) || {}).name : '';

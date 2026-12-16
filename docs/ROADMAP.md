@@ -107,8 +107,9 @@ Members see their own family (and give consent for their children), smart lists 
        released it (ruleset `f561264f-db79-4705-a8ed-db1088624404`): **4,793 true bytes saved for 923 tokens, 5.19 for each token
        removed** (the whole file is 5.363 a token). **Step 1 is finished, and D3 may start** (allowed 1,300 bytes).
     2. **D3**, the Seriously ill list's own small record. **Designed 12 Dec 2026** (step 2a, `rules-room-2-design`):
-       `docs/architecture/handover/d3-ill-list-design.md`. Next: 2b Opus, high, rules and data (project document
-       `claude/rules-room-2-d3-opus-prompt.md`); 2c the Architect reads and merges it; 2d Sonnet, medium, the list's screen
+       `docs/architecture/handover/d3-ill-list-design.md`. **2b built** (Opus, rules and data, 0.156.3, pull request 577, branch
+       `rules-room-2-d3`; project document `claude/rules-room-2-d3-status.md`): 45,213 tokens to 45,432, Pastoral care 35,866 to 37,043
+       bytes. Next: 2c the Architect reads and merges it; 2d Sonnet, medium, the list's screen
        (`claude/rules-room-2-d3-screens-sonnet-prompt.md`, only after 2c). Owner's answers 12 Dec 2026: visits kept as today, the list shows the care level with Urgent first, a reminder for people who have died or left comes later. Expected cost: +229 tokens, about +1,231 compiled bytes of the 1,300 allowed.
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        Done 15 Dec 2026: the lab project `church-trellis-rules-lab` has its own key (`FIREBASE_LAB_KEY`), the workflow
@@ -133,8 +134,14 @@ Members see their own family (and give consent for their children), smart lists 
     to them. **Designed 12 Dec 2026: `docs/architecture/handover/d3-ill-list-design.md`.** A small record `careIll/{person}` (name, care level, where
     they are, since when, the date of the last visit), written only in the same save as the entry and checked against it; the entry
     is closed to them, the visits stay as today. Its allowance is 1,300 compiled bytes (`rules-room-plan.md` sections 5 to 7); the design needs about
-    1,231. Step 2 of the plan: Opus builds (2b), the Architect reads (2c), Sonnet does the screen (2d). The owner's three answers are in
-    the design's section 11.
+    1,231. Step 2 of the plan: Opus builds (2b, **built 0.156.3, pull request 577, waiting for the Architect's read**), the Architect reads
+    (2c), Sonnet does the screen (2d). The owner's three answers are in the design's section 11.
+  - ⬜ **The communion round: an empty round made too early cannot be made again** (from the Architect's read of pull request 569; not built):
+    if **Make this month's list** is pressed before the care list has arrived on the phone, an empty round is made and cannot be made
+    again that month. Let a round with no people and no ticks be made again (`Store.roundMake` and its one button).
+  - ⬜ **Reports: two counts to be checked by the Architect** (from the read of pull request 569; read, not tried): "Left the care list" is
+    counted from the phone's list, which holds only open entries, so on the live app it is always 0; and a month whose counts cannot be
+    read is prepared as zero visits.
   - ⬜ **Someone who has died or left stays on the care list until their care is closed** (found by the D3 design, 12 Dec 2026; a later
     small step if the owner agrees: design section 11, question 3): nothing closes an entry by itself, and an Administrator who records
     a death cannot see the care list. The pastors' and the coordinator's Home could say how many people on the care list are marked as

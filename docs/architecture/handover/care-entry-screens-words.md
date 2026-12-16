@@ -1,6 +1,6 @@
 # care-entry-screens: the new words
 
-Branch `care-entry-screens`, version 0.156.3. English, Afrikaans, isiZulu and isiXhosa are in `js/i18n/visits.js` (the Home line in `js/i18n/tips.js`); Sesotho is in `js/lang/st.js`. **isiZulu, isiXhosa and Sesotho need a fluent speaker to read them** (Claude wrote them; Sesotho and isiZulu/isiXhosa have not been checked by a person). The old line "Nothing about them is deleted until a pastor lets it go." is gone (nothing uses it now).
+Branch `care-entry-screens`, version 0.156.4. English, Afrikaans, isiZulu and isiXhosa are in `js/i18n/visits.js` (the Home line in `js/i18n/tips.js`); Sesotho is in `js/lang/st.js`. **isiZulu, isiXhosa and Sesotho need a fluent speaker to read them** (Claude wrote them; Sesotho and isiZulu/isiXhosa have not been checked by a person). The old line "Nothing about them is deleted until a pastor lets it go." is gone (nothing uses it now).
 
 | Where | English |
 |---|---|

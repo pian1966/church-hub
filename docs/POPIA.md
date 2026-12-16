@@ -951,6 +951,37 @@ downloading is written to the audit log (dates only, and whether drafts were inc
 - **Access:** only the person at the device; no role sees or controls it. **Nobody is locked out of the church's records:** a lock that can't be opened (a cancelled prompt, a finger or face the phone doesn't know, too many tries, a fingerprint or screen lock that was removed or changed) always leaves **Use another way to sign in**, which signs out as normal.
 - **Audit logging:** none, on purpose – the lock is not an access to anyone's information, and writing "unlocked" would record something about the person's device use for no purpose.
 
+## Finding a Midweek Group, and asking to join (rules and data, 0.157.1; `settings/lifeList`, `lifeAsks`, `js/care.js` `listOf`, `firestore.rules` "lifeAsks", `docs/GROUPS-PLAN.md` step 3)
+The screens come next; this section says what the data layer keeps and who may read it. It must stay true to the code.
+- **Purpose:** helping someone find a small group to join, and letting them ask its leaders to be added.
+- **The list of groups (`settings/lifeList`, one record):** for each Midweek Group whose leaders (or an Administrator or Pastor) have
+  switched it on, its name, the day, time and how often it meets, where it meets, and its leaders' names as text. **Nothing about the
+  members is in it.** Nothing is listed until someone switches that group on, and switching it off takes it out again.
+- **A home's address is never in the list** (decided 16 Dec 2026, replacing the 9 Nov 2026 decision for this list): a group that meets
+  at the host's home carries **only the town**, so the card reads "At a home in Howick". The host's street address stays in People,
+  where only Administrators and Pastors see it, and whoever joins gets it from the leader, as today. The map (step 4 of the groups plan)
+  will be asked the same question when it is designed.
+- **Who may read the list:** everyone who signs in, attendees too - they are the people most likely to be looking. It sits beside the
+  church's other settings records, which everyone signed in may already read; phones fetch it when the Midweek Groups page opens.
+- **Who may write it:** Administrators' and Pastors' apps only, which rebuild it from the groups they hold (`Store.syncLifeList`). A
+  leader's change therefore reaches the list the next time an Administrator or a Pastor has the app open. A Midweek Group's leader may
+  switch their own group on or off (`listed`) and nothing else about the list; a Care Group is never in it.
+- **A request to join (`lifeAsks/{groupId_personId}`):** the group, the person, their name as they are known in the church, a short note
+  of up to 300 characters if they write one, whether it is still being asked about or has been answered, the kind sentence back, and who
+  answered. One request for each person and group, and only for a group that is in the list.
+- **Consent:** the person asks for themselves - nothing is written until they press the button, and they may withdraw it at any time.
+  **Under-18s are not offered it** (they ask a parent or the church office).
+- **Who sees a request:** the person who made it; that group's leaders; Administrators and Pastors; and the church secretary. Nobody else
+  - not another group's leader, and not another Church Partner.
+- **Who answers it:** that group's leaders, Administrators and Pastors - **add to the group**, or **not now** with a kind sentence. The
+  church secretary reads requests but does not answer them.
+- **The office is told:** when someone asks, their own app writes one line in the Office channel in Messages ("{name} asked to join
+  {group}"), read by Administrators, Pastors and the church secretary. An attendee who may not otherwise write to the Office may send
+  this one note and no other.
+- **Kept for:** an answered request is removed 30 days after the answer; a withdrawn one goes at once.
+- **Not in version history** (as with pastoral care): a request to join is about a person's own church life, not a record of the church.
+- **Audit logging:** none of its own - nothing sensitive is read, and who answered is kept on the request itself.
+
 ## Bible reading (`js/mod-reading.js`)
 - **What:** a reading plan (M'Cheyne's to begin with) that says where to read each day, with a tick for each reading and a picture of how the year is going. No Bible text is shown or kept, so no Bible licence is needed.
 - **Personal information:** a person's start date and which readings they have ticked. It shows something of a person's devotional life, so it is treated as private: only that person ever sees it.

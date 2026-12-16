@@ -78,8 +78,50 @@ var Care = (function () {
   function leaderMayChange(before, after, pid) {
     if (!before || !after || !isLeader(before, pid)) return false;
     var same = function (k) { return JSON.stringify(before[k] || null) === JSON.stringify(after[k] || null); };
-    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas') && (after.memberIds || []).indexOf(pid) >= 0 &&
+    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas')
+      && (before.type === 'life' || same('listed')) && (after.memberIds || []).indexOf(pid) >= 0 &&
       (after.leaderIds || []).every(function (l) { return (after.memberIds || []).indexOf(l) >= 0; });
+  }
+  /* ---------- Find a Midweek Group (16 Dec 2026; docs/GROUPS-PLAN.md step 3) ----------
+   * One line for each Midweek Group that has been switched on (listed), kept in settings/lifeList by Administrators' and
+   * Pastors' apps (Store.syncLifeList) and read by everyone who signs in. Nothing about the members is in it, and
+   * **a home's street address is never in it**: a group that meets at the host's home carries only the town.
+   */
+  /** The host of a Midweek Group (roles: 'host'), or '' when it has none. */
+  function hostOf(group) {
+    var roles = (group && group.roles) || {}, ms = (group && group.memberIds) || [];
+    return ms.filter(function (id) { return roles[id] === 'host'; })[0] || '';
+  }
+  /** Is this group switched on for Find a group? */
+  function isListed(group) { return !!group && group.listed === true; }
+  /**
+   * One line of the list for a group: { name, day, time, freq, where, leaders }. Only what is there is included.
+   * host: the host's person record, which only Administrators and Pastors hold - used for the town and nothing else.
+   */
+  function listEntry(group, host) {
+    var g = group || {}, w = g.when || {}, v = g.venue || {}, names = g.names || {}, e = { name: String(g.name || '').slice(0, 80) };
+    if (w.day !== undefined && w.day !== '' && !isNaN(Number(w.day))) e.day = Number(w.day);
+    if (w.time) e.time = String(w.time).slice(0, 20);
+    if (w.freq) e.freq = String(w.freq).slice(0, 20);
+    if (v.atHost) {
+      var a = (host && host.address) || {};
+      e.where = { home: true, town: String(a.city || '').slice(0, 60) };   // the town only - never the street
+    } else if (v.place || v.address) {
+      e.where = { place: String(v.place || '').slice(0, 80), address: String(v.address || '').slice(0, 200) };
+    }
+    e.leaders = (g.leaderIds || []).map(function (id) { return String(names[id] || '').trim(); })
+      .filter(Boolean).join(', ').slice(0, 200);
+    return e;
+  }
+  /** The whole list from the Midweek Groups this app holds: { groupId: listEntry }. people(id): a person's record, for the town. */
+  function listOf(groups, people) {
+    var out = {};
+    (groups || []).forEach(function (g) {
+      if (!isListed(g)) return;
+      var hid = hostOf(g);
+      out[g.id] = listEntry(g, hid && people ? people(hid) : null);
+    });
+    return out;
   }
   /** People in more than one group. */
   function inSeveral(groups) {
@@ -215,6 +257,7 @@ var Care = (function () {
     return { clear: clear.sort(byName), unclear: unclear.sort(byName) };
   }
 
-  return { suggest: suggest, areasOf: areasOf, CONSENT: CONSENT, FIELDS: FIELDS, groupOf: groupOf, groupsOf: groupsOf, setGroups: setGroups, takeOut: takeOut, isLeader: isLeader, place: place, card: card, leaderMayChange: leaderMayChange, inSeveral: inSeveral, nameOf: nameOf };
+  return { suggest: suggest, areasOf: areasOf, CONSENT: CONSENT, FIELDS: FIELDS, groupOf: groupOf, groupsOf: groupsOf, setGroups: setGroups, takeOut: takeOut, isLeader: isLeader, place: place, card: card, leaderMayChange: leaderMayChange, inSeveral: inSeveral, nameOf: nameOf,
+    hostOf: hostOf, isListed: isListed, listEntry: listEntry, listOf: listOf };
 })();
 if (typeof module !== 'undefined') module.exports = Care;

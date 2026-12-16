@@ -10,6 +10,7 @@
  * It fails (exit 1) when a path takes more than 900 steps, or when the pastoral care line makes an ordinary reply in Messages dearer by
  * more than 5 (docs/PASTORAL-VISITS-PLAN.md section 7.2). Made-up people only. Add a path to PATHS for a new closest path.
  * L (a petty cash spend) and M (a Community board notice) were added by rules-room step 1a (docs/architecture/handover/rules-room-plan.md).
+ * N (asking to join a Midweek Group) was added by find-midweek-group (16 Dec 2026): the new place's dearest path, which also looks up the list.
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  */
@@ -127,7 +128,12 @@ const PATHS = [
     seed: () => base(),
     run: db => db('four@example.com').doc('board/m1').set({ kind: 'need', title: 'Looking for a plumber', body: 'A dripping tap, made-up notice', phone: '',
       personId: 'q4', name: 'Di', status: 'waiting', endsAt: Date.now() + 30 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [],
-      createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) }
+      createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) },
+  { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group (the list is looked up as well)',
+    anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId',",
+    seed: () => Object.assign(base(), { 'careGroups/lgs': { type: 'life', name: 'Tuesday study', leaderIds: ['l1'], memberIds: ['l1'], names: { l1: 'Lee Leader' }, listed: true },
+      'settings/lifeList': { groups: { lgs: { name: 'Tuesday study', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Howick' }, leaders: 'Lee Leader' } }, updatedAt: today } }),
+    run: db => db('four@example.com').doc('lifeAsks/lgs_q4').set({ groupId: 'lgs', personId: 'q4', name: 'Di Four', note: 'I live nearby', status: 'asked', createdAt: today + ' 10:00' }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

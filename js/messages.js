@@ -223,7 +223,7 @@ var Msg = (function () {
     return { kind: 'office', groupId: '', audience: '', about: about, title: String(title || '').slice(0, MAX_TITLE), body: String(body || '').trim().slice(0, MAX_BODY),
       fromId: from.id, fromName: nameOf(from), to: [], deliveredBy: [from.id], readBy: [from.id] };
   }
-  var NOTICES = ['partnerApp'];
+  var NOTICES = ['partnerApp', 'lifeAsk'];   // lifeAsk: someone asked to join a Midweek Group (16 Dec 2026) - sent by their own app, even by an attendee who may not write to the Office
 
   function newestFirst(a, b) { return String(a.createdAt || '') < String(b.createdAt || '') ? 1 : String(a.createdAt || '') > String(b.createdAt || '') ? -1 : 0; }
   /** Messages sent to this person, newest first; managers also receive the Office channel. */

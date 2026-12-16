@@ -628,6 +628,9 @@
   function pcLeads(c, g) { return typeof g === 'string' && g !== '' && leadsCare(c, g); }
   function pcLeader(c) { return is(c, ANY) && meIn(c, (docs['settings/careLeads'] || {}).ids || []); }
   function pcSec(c) { return meIn(c, pcSt().secretaryIds || []); }
+  // Asking to join a Midweek Group: who may answer (firestore.rules answers), and the office who only read
+  function lifeAnswers(c, d) { var g = d && docs['careGroups/' + d.groupId]; if (d && !g) throw new Error('no group'); return is(c, ['admin', 'pastor']) || (is(c, ANY) && meIn(c, (g || {}).leaderIds || [])); }
+  function lifeAskOffice(c) { return is(c, ANY) && meIn(c, pcSt().secretaryIds || []); }
   function pcIllList(c) { return docs['settings/careLeads'] !== undefined && (pcSec(c) || pcLeader(c)); }   // careIll: the list of secretaries joined with get(settings/careLeads)
   function pcMc(c) { return is(c, ANY) && meIn(c, pcSt().careConcernIds || []) && !is(c, ['pastor']); }
   function pcKeepMs() { var k = pcSt().visitsKeep; return 30 * (k === undefined ? 60 : k) * 864e5; }
@@ -928,6 +931,7 @@
       } },
     settings: { read: function (c, id, d) { return (is(c, ['admin']) || ((is(c, ANY) || c.robot) && !(d && Object.prototype.hasOwnProperty.call(d, 'brochures')))); },
       write: function (c, op, id, b, a) { if (op !== 'delete' && id === 'careLeads' && is(c, ['admin', 'pastor']) && onlyKeys(a, ['ids', 'updatedAt', '_at']) && Array.isArray(a.ids) && a.ids.length <= 200) return true;   // every Care Group leader (firestore.rules)
+        if (op !== 'delete' && id === 'lifeList' && is(c, ['admin', 'pastor']) && onlyKeys(a, ['groups', 'updatedAt']) && !!a.groups && typeof a.groups === 'object' && !Array.isArray(a.groups)) return true;   // Find a Midweek Group: the list of groups switched on (firestore.rules)
         return is(c, ['admin']) ? op === 'delete' || (!Object.prototype.hasOwnProperty.call(a || {}, 'brochures') && pcSet(c, a, b)) : (op === 'update' && may(c, 'settings') && JSON.stringify(a.pastorCan || []) === JSON.stringify(b.pastorCan || []) && JSON.stringify(a.seniorCan || []) === JSON.stringify(b.seniorCan || []) && (a.seniorPastorId || '') === (b.seniorPastorId || '') && JSON.stringify(a.brochures) === JSON.stringify(b.brochures) && pettySettingsSame(b, a)
           && pcSet(c, a, b) && !changed(b, a).some(function (k) { return ['careCoordIds', 'careConcernIds', 'careConcernOk'].indexOf(k) >= 0; }))
         // Pastoral care: the coordinator and the Rector choose the visitors and communion assistants and switch the reminders; the Rector the coordinator
@@ -998,6 +1002,23 @@
       write: function (c, op, id, b, a) { return is(c, ['admin', 'pastor']) && (op === 'delete' || onlyKeys(a, ['firstName', 'lastName', 'preferredName'])); } },
     lifeLeaders: { read: function (c) { return is(c, ['admin', 'pastor']); },
       write: function (c, op, id, b, a) { return is(c, ['admin', 'pastor']) && (op === 'delete' || (id === 'all' && onlyKeys(a, ['ids']) && Array.isArray(a.ids))); } },
+    // Asking to join a Midweek Group (firestore.rules lifeAsks, 16 Dec 2026): one request for each person and group, for a group
+    // that is in settings/lifeList. The group's leaders, Administrators and Pastors answer; the church secretary only reads.
+    lifeAsks: { read: function (c, id, d) { return !!d && (mine(c, d.personId) || lifeAnswers(c, d) || lifeAskOffice(c)); },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return mine(c, b.personId) || lifeAnswers(c, b);
+        if (op === 'create') {
+          var groups = (docs['settings/lifeList'] || {}).groups;
+          if (!groups) return false;   // the rules read the record with get(): a missing one refuses
+          return mine(c, a.personId) && onlyKeys(a, ['groupId', 'personId', 'name', 'note', 'status', 'createdAt'])
+            && id === a.groupId + '_' + a.personId && Object.prototype.hasOwnProperty.call(groups, a.groupId)
+            && typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 100
+            && (a.note === undefined || (typeof a.note === 'string' && a.note.length <= 300)) && a.status === 'asked';
+        }
+        return lifeAnswers(c, b) && onlyChanges(b, a, ['status', 'reply', 'by', 'updatedAt'])
+          && ['added', 'notnow'].indexOf(a.status) >= 0
+          && (a.reply === undefined || (typeof a.reply === 'string' && a.reply.length <= 300)) && isMe(c, a.by);
+      } },
     contacts: { read: function (c) { return is(c, STAFF); },
       write: function (c, op, id, b, a) { return (is(c, ['admin', 'pastor']) || mine(c, id)) && (op === 'delete' || onlyKeys(a, ['shareAddress', 'shareSpouse'])); } },
     photos: { read: function (c, id) { return child(id) ? is(c, ['admin', 'pastor', 'kids']) : is(c, STAFF) || mine(c, id) || (attendeeMay(c, 'directory') && docs['directory/' + id] !== undefined); },
@@ -1179,7 +1200,7 @@
         if (is(c, ['admin', 'pastor'])) return true;
         if (op !== 'update' || !is(c, ANY) || !meIn(c, (b.leaderIds || []))) return false;
         var life = b.type === 'life' && typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 80;   // a life group's leaders may name it
-        return onlyChanges(b, a, life ? ['name', 'memberIds', 'names', 'when', 'venue', 'roles', 'updatedAt'] : ['memberIds', 'names', 'updatedAt']) && meIn(c, a.memberIds) && (b.leaderIds || []).every(function (l) { return a.memberIds.indexOf(l) >= 0; });
+        return onlyChanges(b, a, life ? ['name', 'listed', 'memberIds', 'names', 'when', 'venue', 'roles', 'updatedAt'] : ['memberIds', 'names', 'updatedAt']) && meIn(c, a.memberIds) && (b.leaderIds || []).every(function (l) { return a.memberIds.indexOf(l) >= 0; });
       } },
     'careGroups/share': { read: function (c, pid, d, gid) {
         var own = (docs['settings/church'] || {}).seeCareOwn !== false;
@@ -1211,14 +1232,14 @@
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
-        if (a.about !== undefined && a.about !== '' && !(a.about === 'partnerApp' && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
+        if (a.about !== undefined && a.about !== '' && !((a.about === 'partnerApp' || a.about === 'lifeAsk') && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
         if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
         if (!Array.isArray(a.to) || (a.kind === 'office' ? a.to.length !== 0 : !a.to.length || a.to.length > 3000)
             || !Array.isArray(a.deliveredBy) || !a.deliveredBy.every(function (x) { return isMe(c, x); })
             || !Array.isArray(a.readBy) || !a.readBy.every(function (x) { return isMe(c, x); })) return false;
-        if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp';   // a partnership application: told to the office
+        if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp' || a.about === 'lifeAsk';   // a partnership application, or a request to join a Midweek Group: told to the office
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }

@@ -14,6 +14,30 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
   now worded "Every Council member". The whole-church records are fetched when the Archives page opens (`Store.need('archive')`), not at every start. Smallest screen
   guards only (no Pin a notice, write or report for someone who cannot post; "The whole church" offered to Administrators only). New shared rules checks
   `tests/rules-members.mjs` (run on the emulator and on the copy). The screens: `docs/architecture/handover/members-see-more-sonnet.md`. Not yet read by the Architect.
+- ✅ **Find a Midweek Group – rules and data** (0.157.1; 16 Dec 2026, branch `find-midweek-group-opus`, project document
+  `claude/find-midweek-group-opus-prompt.md`; design `claude/find-midweek-group-design-fable.md` section 7; step 3 of
+  `docs/GROUPS-PLAN.md`, built as decided on 16 Dec 2026 rather than as first written): (A) **the list of groups** –
+  one record `settings/lifeList` holding a line for each Midweek Group someone has switched on (`listed`): its name,
+  day, time, how often, where and its leaders' names, and nothing about the members. Everyone who signs in reads it
+  with the rest of the church's settings (no read rule of its own – proved by test); Administrators' and Pastors' apps
+  keep it in step (`Store.syncLifeList`, `Care.listOf`), so a leader's change shows the next time one of them has the
+  app open; phones fetch it when the Midweek Groups page opens (`Store.lifeListNeed`, one read a visit). **A home's
+  street address is never in it** – a group at the host's home carries only the town, which sets aside the 9 Nov 2026
+  decision for this list and drops the "host agreed" tick. A Midweek Group's leader may switch their own group on or
+  off; a Care Group is never in the list. (B) **Ask to join** – a new place `lifeAsks/{groupId_personId}`: the asker,
+  that group's leaders, Administrators, Pastors and the church secretary read a request; the leaders, Administrators
+  and Pastors answer it (`added`, or `notnow` with a kind sentence of up to 300 characters, `by` themselves) – never
+  the church secretary; the asker withdraws their own. "Add to the group" adds the person and marks the request in one
+  write. One request for each person and group, and only for a group in the list. The store kindly refuses someone
+  under 18, and clears an answered request 30 days after the answer (`Store.lifeAskSweep`). (C) **the office is told** –
+  `Msg.officeNotice('lifeAsk', …)` sent by the asking person's own app, which an attendee who may not write to the
+  Office may still send (the two `partnerApp` places in the Messages rules gained `lifeAsk`, and nothing else in
+  Messages changed). Screens ask `Access.lifeAnswers` / `lifeAskOffice` / `lifeAskSees` and never work it out
+  themselves. Rules +346 tokens, about +1,859 compiled bytes (244,509 → 246,368 estimated; allowance 2,100), no new
+  function on the database level (86, guard 92). Checks: `tests/rules-life.mjs`, run against the real rules
+  (`tests/rules.test.mjs`) and against the copy (`tests/rules-life.test.js`), plus path N in `tools/rule-steps.mjs`.
+  POPIA "Finding a Midweek Group, and asking to join". **Nothing a person sees changed**; the screens follow
+  (`docs/architecture/handover/find-midweek-group-sonnet.md`).
 - ✅ **Dark mode: fields, card headers and the menu search** (0.156.8; 16 Dec 2026, branch `dark-mode-fields-headers-search`): form boxes sit deeper than the card or window they are on, with a clearer focus ring; the coloured card headers (a person's page, People, Leave…) get a brighter title and buttons that stand out from the picture; the menu's search box keeps the menu's own colour instead of turning near-black. Settings left as it was.
 - ✅ **Pastoral care: the secretary at a church with no Care Group leaders** (0.156.7; 16 Dec 2026, branch `rules-room-2-d3-fix`, rules room step 2e, project document `claude/rules-room-2-d3-fix-opus-prompt.md`, from the Architect's read `claude/rules-room-2-d3-read-fable.md`): the rule for the Seriously ill list's small record (`careIll`) reads `settings/careLeads`, and with no such record it refused the secretary too – proved on GitHub's emulator first. A pastor's or Administrator's app never reads that record, so `Store.careLeadsSync` now writes it – even with an empty list – until this phone has written it this session, and only once every list has arrived (`Live.loaded()`), so an empty list is never "not loaded yet"; no extra reads, at most one small write a session (as before at a church with leaders); tried again on the next tick if refused. No change to `firestore.rules`. Lasting checks: the secretary with and without the record, an entry saved without `_at` beside its record, the deletion request in one write (refused for the secretary, a leader, a member, a pastor without the tick and the coordinator; allowed for a pastor with the "privacy" tick), and the app-level check that the secretary's list fills once a pastor's app has run; the browser test now lets through only the deletion request's refusal (the rules' copy marks it). `careSeen` (written, never read) removed; the comment at the top of `js/visits/round.js` corrected.
 - ✅ **Pastoral care: Add from the paper list explains itself** (0.156.6; 16 Dec 2026, branch `paper-list-tooltip`): an **i** beside "What is the paper list?" at the top of the dialog says what the paper list is and that it is typed in once, when the church starts.

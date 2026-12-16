@@ -15,6 +15,7 @@ import rostering from './rules-rostering.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
+import life from './rules-life.mjs';
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
 // "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
@@ -2021,6 +2022,14 @@ await visits({ t, can, cannot, at: stampNow, ago: days => firebase.firestore.Tim
 // the same checks run against the copy in tests/fake-firebase.js). It seeds its own church settings, so it runs before the rostering checks.
 console.log('Members see more');
 await members({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
+
+// Find a Midweek Group: the list of groups, and asking to join (tests/rules-life.mjs; the same checks run against the copy in
+// tests/fake-firebase.js). It seeds its own church settings (attendees may not write to the Office, and a church secretary),
+// so it runs after the checks above and before the rostering ones.
+console.log('Find a Midweek Group');
+await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
 

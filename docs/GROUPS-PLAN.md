@@ -1,6 +1,7 @@
 # Plan: Life groups / Bible studies / small groups (and switching each kind of group on or off)
 
-Status: step 1 built (0.40.0, Nov 2026); steps 2–5 to do. The church's decisions are in **Decided** below.
+Status: step 1 built (0.40.0, Nov 2026); step 3's rules and data built (0.157.1, 16 Dec 2026 - see **Decided (16 Dec 2026)** below,
+which changes how step 3 is built); steps 2, 4 and 5 to do. The church's decisions are in **Decided** below.
 
 ## Decided (9 Nov 2026)
 - Christ Church Howick keeps **care groups and adds life groups** – each kind switched on or off on its own.
@@ -11,6 +12,32 @@ Status: step 1 built (0.40.0, Nov 2026); steps 2–5 to do. The church's decisio
   consent). A life group's member cards follow that consent; someone who hasn't given it shows by name only.
 - The map shows the **exact meeting place** to everyone signed in. Whoever enters a host's home as the meeting place ticks
   that the host agreed to it being shown.
+
+## Decided (16 Dec 2026) - Find a group and Ask to join (step 3)
+The 9 Nov plan below was written before the security rules came near Firebase's size ceiling, and before anyone asked what a home
+address in a public list means. The Architect measured step 3 as written at about 2,100 bytes of rules (`claude/find-midweek-group-design-fable.md`).
+The owner's answers, which **replace the matching parts of the 9 Nov plan and of section 4 below**:
+
+1. **A list of Midweek Groups for everyone who signs in**, attendees too. Only groups that a leader, an Administrator or a Pastor has
+   switched on. No members' names.
+2. **The list is kept by the apps of Administrators and Pastors** (`settings/lifeList`, one record), as the leaders' list is today. A
+   leader's change reaches it the next time one of them has the app open; that delay is accepted. (Not a record for each group, which
+   would cost about 550 bytes of rules more.)
+3. **A home's address is never in the list.** For a group that meets at the host's home the list holds only the town. This sets aside,
+   for this list, the 9 Nov decision that the exact place is shown to everyone, and **there is no "the host agreed" tick**. The map
+   (step 4) will need the same question when it is designed.
+4. **Ask to join, now** (not "Write to the Office about joining", and not waiting for the notes work). The request goes to the group's
+   leaders, and the office is told: Administrators, Pastors and the church secretary.
+5. **Leaders, Administrators and Pastors answer**: add to the group, or not now with a kind sentence. The church secretary reads
+   requests but does not answer them.
+6. **Under-18s are not offered Ask to join** (they ask a parent or the office).
+7. One request for each person and group; an answered request is removed 30 days after the answer.
+
+**Built this way in 0.157.1** (rules and data; branch `find-midweek-group-opus`): `settings/lifeList`, `lifeAsks/{groupId_personId}`,
+`listed` on a Midweek Group, `Care.listOf` / `listEntry`, `Store.syncLifeList` / `lifeAsk` / `lifeAskAnswer` / `lifeAskWithdraw` /
+`lifeAskSweep`, `Access.lifeAnswers` / `lifeAskOffice` / `lifeAskSees`, the `lifeAsk` note to the Office, and the rules with their
+tests (`tests/rules-life.mjs`). **Nothing a person sees changed**; the screens follow in
+`docs/architecture/handover/find-midweek-group-sonnet.md`.
 
 ## What the church asked for
 - A second kind of group beside care groups: Bible studies, small groups, life groups, midweek groups – the church
@@ -105,7 +132,9 @@ open: true        // taking new people (shown on Find a group); false = full or 
    `tests/app/care.js`.
 2. **Meeting details and host** – `meets`, `open`, leaders may edit them; shown on the group page and on Me.
    Rules + `plan()` + fake-firebase POLICY + `rules.test.mjs` together.
-3. **Find a group and Ask to join** – `groupsOpen`, `groupRequests`, the list, the Home to-dos, the Me card.
+3. **Find a group and Ask to join** – **built as decided on 16 Dec 2026** (see above), not as first written: one record
+   `settings/lifeList` instead of `groupsOpen/{id}`, `lifeAsks/{groupId_personId}` instead of `groupRequests`, never a home's street
+   address, and the office told. Rules and data 0.157.1; the list, the Home to-dos and the Me card come with the screens.
 4. **The map** – Leaflet in `assets/`, placing pins (search, or tap the map), the "host agreed" tick.
 5. **Every Church Partner in a group** – the to-do, Suggest by area per type, the figures on Church at a glance.
 6. Later (Phase 4): attendance at each meeting, and a leader's short report after a meeting.

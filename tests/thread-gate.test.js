@@ -19,5 +19,11 @@ r = decide({ title: 'Y', body: '**Architect read:** not needed\n- **Depends on:*
 ok(r.reasons.join() === 'waiting for #2', 'bold lines read; "not needed" is not a block; a closed-unmerged dependency still blocks');
 ok(r.description.length <= 140, 'status text within GitHub\'s 140 characters');
 
+// The workflow must not use pull_request_target: GitHub refuses to start it on a public repository (startup failure,
+// the required check then never reports and the pull request can never merge).
+const yml = require('fs').readFileSync(require('path').join(__dirname, '..', '.github', 'workflows', 'thread-gate.yml'), 'utf8');
+ok(!/^\s*pull_request_target\s*:/m.test(yml), 'the workflow uses pull_request, not pull_request_target');
+ok(/^\s*pull_request\s*:/m.test(yml), 'the workflow starts on every pull request');
+
 console.log(fails ? fails + ' failed' : 'All thread gate tests passed');
 process.exit(fails ? 1 : 0);

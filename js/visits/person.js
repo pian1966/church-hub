@@ -8,12 +8,16 @@
   function mayShow(pid) {
     if (!H.isOn('visits') || S.preview && S.preview()) return false;
     var w = S.careWho(), e = P.entry(pid);
-    return Visits.team(w) || (!!e && Visits.canSeeEntry(w, e)) || Visits.mayRecord(w, pid, e);
+    return Visits.team(w) || (!!e && Visits.canSeeEntry(w, e)) || Visits.mayRecord(w, pid, e) || !!illOf(pid);
   }
+  /** The Seriously ill list's small record for this person, for the secretary and Care Group leaders who are not their carers (never the entry). */
+  function illOf(pid) { return H.can('visits.ill') ? S.get('careIll', pid) : null; }
   function personPanel(p) {
     if (!p || !mayShow(p.id)) return '';
     var w = S.careWho(), e = P.entry(p.id), st = V.careOf[p.id], head = '<div class="row"><h2 class="grow v-h2">' + P.ico('heart', 20) + T('Care') + '</h2><span class="locked">' + H.icon(H.ICON.lock, 14) + T('Only those who care for them · views are logged') + '</span></div>';
-    var sum = e && e.open ? '<p class="v-sum"><b>' + esc(P.levelName(e.level)) + '</b>' + (e.level ? ' · ' + esc(P.levelWord(e.level)) : ' · ' + esc(P.whyWord(e.why))) + ' · ' + esc(P.whereWord(e.where || 'home')) + '</p><p class="v-sum">' + P.dueBit(e) + '</p>'
+    var il = !e && illOf(p.id);
+    var sum = il ? '<p class="v-sum"><b>' + esc(P.levelWord(il.level)) + '</b> · ' + esc(P.whereWord(il.where || 'home')) + (il.since ? ' · ' + esc(T('Since {d}', { d: H.fmt(il.since, true) })) : '') + '</p><p class="v-sum">' + esc(il.last ? T('Last visited {d}', { d: H.fmt(il.last, true) }) : T('Not visited yet')) + '</p>'
+      : e && e.open ? '<p class="v-sum"><b>' + esc(P.levelName(e.level)) + '</b>' + (e.level ? ' · ' + esc(P.levelWord(e.level)) : ' · ' + esc(P.whyWord(e.why))) + ' · ' + esc(P.whereWord(e.where || 'home')) + '</p><p class="v-sum">' + P.dueBit(e) + '</p>'
       : e ? '<p class="hint">' + esc(T('Their care was closed: {why}.', { why: P.closedWord(e.closedWhy) })) + '</p>' : '<p class="hint">' + T('They are not on the care list.') + '</p>';
     var btns = (Visits.mayRecord(w, p.id, e) ? '<button type="button" class="btn small primary" data-act="visits:record" data-id="' + esc(p.id) + '">' + P.ico('plus', 16) + T('Record a visit') + '</button>' : '') +
       (e && e.open && Visits.canSeeEntry(w, e) && Visits.team(w) ? '<button type="button" class="btn small" data-act="visits:entry" data-id="' + esc(p.id) + '">' + T('Their care list entry') + '</button>' : '') +

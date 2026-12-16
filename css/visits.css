@@ -175,7 +175,7 @@ html[data-mode=dark] .note.warn { background: #3A2E13; color: #F0D9A0; border-co
 .v-whats textarea { width: 100%; }
 .v-ill { display: grid; gap: 8px; }
 .v-ill-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; font-size: 14px; }
-.v-ill-name { display: flex; align-items: center; gap: 10px; min-width: 0; } .v-ill-name b { overflow-wrap: anywhere; }
+.v-ill-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; } .v-ill-name b { overflow-wrap: anywhere; }
 .v-ill-where { display: flex; align-items: center; gap: 6px; color: var(--muted); } .v-ill-since, .v-ill-last { color: var(--muted); }
 .v-settings { display: grid; gap: 16px; }
 .v-set h2 { font-size: 17px; margin: 0 0 4px; }

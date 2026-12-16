@@ -331,6 +331,22 @@ module.exports = async function (ctx) {
     check(r.ill === 'p09,p19' && r.entries === 0 && r.visits === 1 && r.notes === 0, who + ' holds the small records and no entry, and still opens the visits made while someone is on the list' + (r.ill === 'p09,p19' ? '' : ' (' + JSON.stringify(r) + ')'));
     check(r.rows === 'p09:1:Anja Botha,p19:2:Sam Peters', '… the Seriously ill list is made from them: Urgent first, then by name' + (r.rows ? '' : ' (' + JSON.stringify(r) + ')'));
   }
+  // A church with a secretary and no Care Group leaders (the read of D3, section 2): no settings/careLeads, so the rules refuse the secretary
+  // the small records – until a pastor's app writes the record, empty (Store.careLeadsSync, once a session from careTick)
+  const N = JSON.parse(JSON.stringify(d)); delete N['settings/careLeads'];
+  N['careGroups/gv'] = Object.assign({}, N['careGroups/gv'], { leaderIds: [] }); N['careGroups/gw'] = Object.assign({}, N['careGroups/gw'], { leaderIds: [] });
+  const secIll = async docs => {
+    const x = await session('lerato.khumalo@example.com', docs); await x.go('home');
+    const got = await run(x, async () => { for (let i = 0; i < 30 && !Store.list('careIll').length; i++) await new Promise(y => setTimeout(y, 100)); return Store.list('careIll').map(y => y.id).sort().join(); });
+    await x.close(); return got;
+  };
+  const before = await secIll(N);
+  s = await session('thandi.mokoena@example.com', N); await s.go('home');
+  r = await run(s, async () => { const F = window.__fake; await Store.careTick(); for (let i = 0; i < 50 && !F.docs['settings/careLeads']; i++) await new Promise(x => setTimeout(x, 100)); return JSON.stringify((F.docs['settings/careLeads'] || {}).ids || null); });
+  await s.settle(); const N2 = await s.docsNow(); await s.close();
+  const after = await secIll(N2);
+  check(before === '' && r === '[]' && after === 'p09,p19', 'a church with no Care Group leaders: a pastor\'s app writes the leaders\' record empty, and the secretary\'s Seriously ill list is no longer empty' + (after === 'p09,p19' ? '' : ' (' + JSON.stringify({ before, r, after }) + ')'));
+
   s = await session('johan.vandermerwe@example.com', d); await s.go('home');
   r = await run(s, async () => { for (let i = 0; i < 50 && !Store.get('care', 'p19'); i++) await new Promise(x => setTimeout(x, 100)); return !!Store.get('care', 'p19') + ',' + Store.list('careIll').length; });
   await s.close();

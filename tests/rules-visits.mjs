@@ -531,4 +531,34 @@ export default async function (x) {
     const tm = await peek('careTeam/p92');
     if (!tm || tm.check !== undefined || tm.since !== '2026-01-01' || tm.renew !== '2027-06-01' || tm.state !== 'active') throw new Error('removing one date changed the others: ' + JSON.stringify(tm));
   });
+
+  // ---------- From the Architect's read of D3 (claude/rules-room-2-d3-read-fable.md, sections 2 and 7) ----------
+  const pastorPriv = user('pastorpriv9@example.com');
+  await seed({ 'roles/pastorpriv9@example.com': { role: 'pastor', personId: 'p116', can: ['privacy'] }, 'people/p116': P('Pip', 'Privacy', { category: 'Staff', appRole: 'pastor' }),
+    'care/p140': entry({ visitors: [] }), 'careDue/p140': due(['p91']), 'care/p141': entry({ visitors: [] }), 'care/p142': closedE({}) });
+
+  await t('pastoral care (D3 fix): the Seriously ill list needs settings/careLeads – even for the secretary – until a pastor\'s app writes it, empty or not', async () => {
+    await seed({ 'settings/careLeads': null });                                                     // a church with no Care Group leaders: no record yet
+    await cannot(list(sec, 'careIll')); await cannot(sec.doc('careIll/p140').get());                 // the fault: the secretary is refused too
+    await can(list(pastor, 'careIll')); await can(list(coord, 'careIll'));                           // the team never needs it
+    await can(pastor.doc('settings/careLeads').set({ ids: [], updatedAt: today, _at: at() }));       // Store.careLeadsSync: the record written, even with an empty list
+    if (JSON.stringify((await peek('settings/careLeads') || {}).ids) !== '[]') throw new Error('the empty list was not kept');
+    await can(list(sec, 'careIll')); await can(sec.doc('careIll/p140').get());                       // now the secretary reads
+    for (const db of [mem, vis, lead]) { await cannot(list(db, 'careIll')); await cannot(db.doc('careIll/p140').get()); }   // a member, a named visitor; a leader not on the (empty) list
+    await seed({ 'settings/careLeads': { ids: ['p93', 'p94'] } });                                  // as the checks above had it
+  });
+
+  await t('pastoral care (D3 fix): an entry saved without _at beside its small record is refused', async () => {
+    const after = Object.assign({}, await peek('care/p140'), { place: 'pl2' });
+    await cannot(write(coord, [['update', 'care/p140', { place: 'pl2' }], ['set', 'careIll/p140', Visits.illRecord(after)]]));
+    await can(touch(coord, 'p140', { place: 'pl2' }));                                              // the same, stamped now
+  });
+
+  await t('pastoral care (D3 fix): the deletion request in one write – only an Administrator, or a pastor with the "privacy" tick', async () => {
+    const both = pid => [['delete', 'care/' + pid], ['delete', 'careIll/' + pid]];
+    for (const db of [sec, lead, mem, pastor]) await cannot(write(db, both('p141')));              // the secretary, the caring group's leader, a member, a pastor without the tick
+    await cannot(write(coord, both('p141'))); await cannot(write(coord, both('p142')));            // the coordinator: open, or closed and before its keep-date
+    await can(write(pastorPriv, both('p141')));
+    if (await peek('care/p141') || await peek('careIll/p141')) throw new Error('the deletion request left something behind');
+  });
 }

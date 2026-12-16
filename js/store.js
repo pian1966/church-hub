@@ -2294,7 +2294,7 @@ var Store = (function () {
 
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
-      db = blank(); raw = {}; ready = false; local = {}; quotaLoad = false; sizes = {};
+      db = blank(); raw = {}; ready = false; careLeadsSent = null; local = {}; quotaLoad = false; sizes = {};
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
@@ -4051,6 +4051,7 @@ var Store = (function () {
       stats: function () { var o = JSON.parse(JSON.stringify(stats)); o.reads = JSON.parse(JSON.stringify(reads)); o.reads.reset = quotaReset(); o.reads.lists = JSON.parse(JSON.stringify(sizes)); o.reads.changedOnly = Object.keys(mode).filter(function (k) { return mode[k] === 'delta'; }).sort(); o.reads.stamps = stampOn; return o; },
       stampOld: stampOld,
       quotaView: function () { return !!session && quotaLoad; }, quotaReset: quotaReset,
+      loaded: function () { return !!session && ready && !quotaLoad; },   // every list plan() asks for has arrived (not opened from the copy for the day's allowance)
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
@@ -4161,22 +4162,20 @@ var Store = (function () {
   function careOnce(pid, attempt) {
     return attempt(undefined).catch(function (x) {
       if (!LIVE || !(x && x.code === 'permission-denied')) throw x;
-      delete careSeen[pid];
       return Live.careGet('care/' + pid, true).then(function (e) { return attempt({ e: e }); }, function () { throw x; });
     });
   }
   /** Add or change an entry (the coordinator, the deputy or a pastor): forGroup, forList, the next due date and a log line are worked out
    *  here, and the timetable is written with it. changes: the boxes that change; what: a few words for the log ("care level 2 to 3"). */
   /** A person's entry for the team, when the phone holds only the open ones: the phone's copy, else (live) the one record, fetched once
-   *  (the team may read any entry). careSave never decides from what was found here (careSeen): it asks the database again whenever the
+   *  (the team may read any entry); nothing found here is kept. careSave never decides from it: it asks the database again whenever the
    *  phone has no copy, so an entry reopened by someone else since is not taken as closed (D3, from the read of 0.154.5). Resolves the entry or null (there is none). Rejects with code 'look-failed' when it could not look (no connection, refused):
    *  "could not look" is never "not there", so nobody is added as new over an entry that exists. */
-  var careSeen = {};
   function careLookFailed(x) { var e = new Error('look-failed'); e.code = 'look-failed'; e.cause = x; return e; }
   function careFind(pid) {
     var e = get('care', pid); if (e) return Promise.resolve(e);
     if (!LIVE) return Promise.resolve(null);
-    return Live.careGet('care/' + pid, true).then(function (x) { if (x) careSeen[pid] = x; else delete careSeen[pid]; return x; }, function (x) { throw careLookFailed(x); });
+    return Live.careGet('care/' + pid, true).catch(function (x) { throw careLookFailed(x); });
   }
   /** careSave(pid, changes, what, opts). Never a whole entry built from nothing over one that exists: when this phone holds no copy (the
    *  open entries' list has not arrived, or the entry is closed – a team phone holds only open ones), the one record is looked up first
@@ -4206,11 +4205,10 @@ var Store = (function () {
    *  entry's timetable and its small record (as every write of an entry is), so it is not refused when the timetable is out of step. */
   function careAlready(pid, was, changes) {
     var out = function () { var e = copy(was); delete e._at; e.id = pid; e.already = true; return e; };
-    if (!(changes && changes.ref) || (was.ref && was.ref.id === changes.ref.id)) { delete careSeen[pid]; return Promise.resolve(out()); }
+    if (!(changes && changes.ref) || (was.ref && was.ref.id === changes.ref.id)) return Promise.resolve(out());
     var data = { ref: copy(changes.ref), log: Visits.logAdd(was.log, Visits.logLine(careToday(), careMe(), 'referral linked')), updatedAt: now() };
     var e = Object.assign(copy(was), data); e.id = pid;
     return careOps([{ how: 'update', path: 'care/' + pid, data: data }, careDueOp(e), careIllOp(e)]).then(function () {
-      delete careSeen[pid];
       var e = out(); e.ref = data.ref; e.log = data.log; e.updatedAt = data.updatedAt; return e;
     });
   }
@@ -4231,7 +4229,6 @@ var Store = (function () {
     if (was) ['closedAt'].forEach(function (k) { delete data[k]; });
     if (re) re.drop.forEach(function (k) { data[k] = { __del: true }; });
     return careOps([{ how: was ? 'update' : 'set', path: 'care/' + pid, data: data }, careDueOp(e), careIllOp(e)]).then(function () {
-      delete careSeen[pid];   // from now on the phone's own copy (the open entries' list) is the one
       // The audit log names no person and no change (Administrators read it); the entry's own log keeps the detail
       if (re) audit('Pastoral care: an entry was reopened', 'care');
       else if (!was || ['level', 'visitors', 'consent'].some(function (k) { return changes && changes[k] !== undefined; })) audit(was ? 'Pastoral care: an entry was changed' : 'Pastoral care: an entry was added', 'care');
@@ -4253,7 +4250,6 @@ var Store = (function () {
    *  until whoever closes it confirmed ({ confirmed: true }) – a confirmation only: a person's own "no" is never refused. */
   function careClose(pid, why, opts) {
     var was = get('care', pid); if (!was) return Promise.reject(new Error('not found'));
-    delete careSeen[pid];
     var warn = why === 'declined' && Visits.declineWarning(get('people', pid), was);
     if (warn && !(opts && opts.confirmed === true)) { var ask = new Error('needs-confirm'); ask.code = 'needs-confirm'; ask.kind = warn; return Promise.reject(ask); }
     var me = careMe(), today = careToday();
@@ -4459,11 +4455,19 @@ var Store = (function () {
     return Live.careQuery('visits', [['createdBy', '==', me], ['ym', '==', ym]]).then(function (vs) { return count([vs, all('visits')]); });
   }
   /** Every Care Group leader (settings/careLeads), rebuilt from all Care Groups whenever a Care Group's leaders change (Administrators
-   *  and Pastors). Church health counts anyone on it who leads none. */
+   *  and Pastors), and once a session (careTick). Church health counts anyone on it who leads none.
+   *  The record must exist even when nobody leads a Care Group: the rules read it (get) for the Seriously ill list (careIll), and with no
+   *  record they refuse the secretary too. A phone never reads this record (that would cost a read), so "missing" and "not known on this
+   *  phone yet" look the same: until this phone has written it this session (careLeadsSent), it writes it – empty or not – but only once
+   *  every list has arrived (Live.loaded: all of careGroups, so an empty list is the truth, never "not loaded yet"). After that, the same
+   *  list is not written again. No reads; at most one small write a session, as before at a church with leaders. */
+  var careLeadsSent = null;   // the list this phone wrote this session (sorted); null: not yet (every new start of the database's lists clears it)
   function careLeadsSync() {
+    if (LIVE && !Live.loaded()) return Promise.resolve(false);
     var ids = []; all('careGroups').forEach(function (g) { if (g.type !== 'life') (g.leaderIds || []).forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); }); });
-    if (JSON.stringify(((db.careLeads || {}).ids || []).slice().sort()) === JSON.stringify(ids.slice().sort())) return Promise.resolve();
-    return careOps([{ how: 'set', path: 'settings/careLeads', data: { ids: ids.slice(0, 200), updatedAt: now() } }]).catch(function () {});
+    var known = LIVE ? careLeadsSent : db.careLeads ? (db.careLeads.ids || []).slice().sort() : null, want = ids.slice(0, 200);
+    if (known && JSON.stringify(known) === JSON.stringify(want.slice().sort())) return Promise.resolve(true);
+    return careOps([{ how: 'set', path: 'settings/careLeads', data: { ids: want, updatedAt: now() } }]).then(function () { careLeadsSent = want.slice().sort(); return true; }, function () { return false; });
   }
   /** Once a session, a pastor's or the coordinator's app (careTick): the Seriously ill list's small records (careIll, read once) compared
    *  with the open entries this phone holds; where one is missing, different or left over, the entry is saved again with its record (and
@@ -4536,7 +4540,7 @@ var Store = (function () {
     var own = Visits.ownSchedule(me, { visitor: visitor, team: get('careTeam', me) }, today), jobs = [];
     var keep = function (path, t) { var fp = JSON.stringify(t); if (careTickedFp[path] === fp) return; careTickedFp[path] = fp; jobs.push(careOps([{ how: 'set', path: path, data: t }]).catch(function () { delete careTickedFp[path]; })); };
     if (own.items.length) keep('careDue/u_' + me, own);
-    if (w.pastor && !careTickedFp.leads) { careTickedFp.leads = 1; jobs.push(careLeadsSync()); }   // once a session: every Care Group leader, in case it drifted
+    if (w.pastor && !careTickedFp.leads) { careTickedFp.leads = 1; jobs.push(careLeadsSync().then(function (ok) { if (!ok) delete careTickedFp.leads; })); }   // once a session: every Care Group leader, in case it drifted or was never written (tried again next time if not done)
     if (Visits.team(w) && !careTickedFp.ill) { careTickedFp.ill = 1; jobs.push(careIllSync()); }   // once a session: the Seriously ill list's small records
     if (w.pastor && !careTickedFp.two) {   // once a session: a second adult for every open entry of an under-18 (decision 23)
       careTickedFp.two = 1;

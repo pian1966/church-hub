@@ -1,8 +1,8 @@
 /* Church & Trellis – Pastoral care: the Communion round (the month's list by area, a tick each, printable; a communion assistant sees only this),
  * Copy for WhatsApp (one text for each visitor's week, from Visits.sentence: initials and days only) and the Seriously ill list (the secretary's
  * and every Care Group leader's door: name, where they are, since when and the date of the last visit – nothing else, and nothing to open).
- * Who may see a page is Hub.can('visits.…'); the Seriously ill list is its own small records (careIll) for the secretary and leaders, the entries
- * for the team; ticks are Store.roundTick. */
+ * Who may see a page is Hub.can('visits.…'); the Seriously ill list reads only its own small records (careIll), for everyone who sees it, the team
+ * included; ticks are Store.roundTick. */
 (function () {
   'use strict';
   var H = Hub, S = Store, T = I18n.t, TN = I18n.tn, esc = H.esc, P = VisitsParts;

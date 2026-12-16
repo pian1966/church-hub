@@ -623,6 +623,7 @@
   function pcLeads(c, g) { return typeof g === 'string' && g !== '' && leadsCare(c, g); }
   function pcLeader(c) { return is(c, ANY) && meIn(c, (docs['settings/careLeads'] || {}).ids || []); }
   function pcSec(c) { return meIn(c, pcSt().secretaryIds || []); }
+  function pcIllList(c) { return docs['settings/careLeads'] !== undefined && (pcSec(c) || pcLeader(c)); }   // careIll: the list of secretaries joined with get(settings/careLeads)
   function pcMc(c) { return is(c, ANY) && meIn(c, pcSt().careConcernIds || []) && !is(c, ['pastor']); }
   function pcKeepMs() { var k = pcSt().visitsKeep; return 30 * (k === undefined ? 60 : k) * 864e5; }
   function pcStr(v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); }
@@ -722,7 +723,8 @@
       } },
     // The Seriously ill list's small record (D3): the team, the secretary, every Care Group leader; written or removed only beside its entry
     // stamped now (the entry's own check, pcOkI, then holds it), or deleted now (the entry's delete refuses to leave it)
-    careIll: { read: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); }, list: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); },
+    // – the secretary and the leaders through settings/careLeads, read with get(): with no such record the rule fails for them both
+    careIll: { read: function (c) { return pcTeam(c) || pcIllList(c); }, list: function (c) { return pcTeam(c) || pcIllList(c); },
       write: function (c, op, pid, b, a, after) { var e = after['care/' + pid]; return e ? isTs(e._at) : !!docs['care/' + pid]; } },
     careDue: { read: function (c, id) { return c.robot || pcTeam(c) || (/^u_.+/.test(id) && mine(c, id.slice(2))); },
       write: function (c, op, id, b, a, after) {
@@ -1510,6 +1512,12 @@
   }
   function lastId(path) { return path.split('/').pop(); }
   function parentOf(path) { return path.slice(0, path.lastIndexOf('/')); }
+  // A deletion request's one write (Store.purge): an entry and its small Seriously ill record, both deleted – said in the refusal, so the
+  // browser test can let that one through (refused for someone never on the care list, as the real rules refuse it) and nothing else
+  function deletionRequest(ops) {
+    var m = ops.length === 2 && !ops[0].data && !ops[1].data && /^care\/([^/]+)$/.exec(ops[0].path);
+    return m && ops[1].path === 'careIll/' + m[1] ? ' (deletion request)' : '';
+  }
   function denied(what) { F.denied.push(what); var e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; }
 
   /* ---------- update(field, value, field, value…) with FieldPath, as the app writes one box inside a map (a page's b.<id>.<box>) ---------- */
@@ -1643,7 +1651,7 @@
       var o = ops[i], before = docs[o.path], after = o.data ? keep(o.data) : null;
       var op = !o.data ? 'delete' : before === undefined ? 'create' : 'update';
       if (op === 'delete' && before === undefined && canWrite('delete', o.path, {}, null, afterDocs)) continue;
-      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path);
+      if (!canWrite(op, o.path, before, after, afterDocs)) return denied(op + ' ' + o.path + deletionRequest(ops));
     }
     ops.forEach(function (o) { if (o.data) docs[o.path] = serverTs(keep(o.data)); else delete docs[o.path]; });
     return null;

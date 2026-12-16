@@ -2586,13 +2586,13 @@ var Store = (function () {
       }
       // Asking to join a Midweek Group (lifeAsks; firestore.rules lifeAsks, decided 16 Dec 2026): once Midweek Groups are switched on –
       // Administrators, Pastors and the church secretary every request; a group's leaders the requests for the groups they lead; everyone
-      // their own (each person on a shared sign-in). Not while viewing as someone else: the rules check the real sign-in.
+      // their own. On a shared sign-in, the person using the app (choosing another person asks again). Not while viewing as someone else:
+      // the rules check the real sign-in. Cost: one read each at the start (an empty list is one read), then only what changes.
       if (me && (st.modules || {}).life === true && !previewRole) {
-        var lifeIds = myIds(), inLife = function (l) { return lifeIds.some(function (x) { return !!x && (l || []).indexOf(x) >= 0; }); };
-        if (is('admin', 'pastor') || inLife(st.secretaryIds)) want['lifeAsks:all'] = c('lifeAsks');
+        if (is('admin', 'pastor') || (st.secretaryIds || []).indexOf(me) >= 0) want['lifeAsks:all'] = c('lifeAsks');
         else {
-          lifeIds.forEach(function (x) { if (x) want['lifeAsks:me:' + x] = c('lifeAsks').where('personId', '==', x); });
-          Object.keys(cgRaw).forEach(function (id) { var g = cgRaw[id] || {}; if (g.type === 'life' && inLife(g.leaderIds)) want['lifeAsks:g:' + id] = c('lifeAsks').where('groupId', '==', id); });
+          want['lifeAsks:me'] = c('lifeAsks').where('personId', '==', me);
+          Object.keys(cgRaw).forEach(function (id) { var g = cgRaw[id] || {}; if (g.type === 'life' && (g.leaderIds || []).indexOf(me) >= 0) want['lifeAsks:g:' + id] = c('lifeAsks').where('groupId', '==', id); });
         }
       }
       var gone = false;

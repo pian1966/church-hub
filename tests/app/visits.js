@@ -325,7 +325,7 @@ module.exports = async function (ctx) {
       for (let i = 0; i < 50 && !Store.list('careIll').length; i++) await new Promise(x => setTimeout(x, 100));
       const x = await Store.careOpen('p19'), rows = VisitsRound.illList();
       return { ill: Store.list('careIll').map(r => r.id).sort().join(), entries: Store.list('care').length, visits: x.visits.length, notes: x.notes.length,
-        rows: rows.map(r => r.id + ':' + r.level + ':' + (r.card || {}).name).join(), places: !!Store.list('visitPlaces') };
+        rows: rows.map(r => r.id + ':' + r.level + ':' + r.name).join(), places: !!Store.list('visitPlaces') };
     });
     await s.close();
     check(r.ill === 'p09,p19' && r.entries === 0 && r.visits === 1 && r.notes === 0, who + ' holds the small records and no entry, and still opens the visits made while someone is on the list' + (r.ill === 'p09,p19' ? '' : ' (' + JSON.stringify(r) + ')'));

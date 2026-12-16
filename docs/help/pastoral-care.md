@@ -144,8 +144,10 @@ Under **More → Copy for WhatsApp** you get one short text for each visitor, wi
 For: Secretaries, Care Group leaders
 Also asked: Who is in hospital. Prayer list for the church office.
 
-For the church secretary and every Care Group leader. It shows the name, where they are, since when and the date of the last visit, and nothing
-else. There is nothing on it to open.
+For the church secretary and every Care Group leader. It shows the name, how serious it is (**Urgent** or **Seriously ill**, with Urgent first),
+where they are, since when and the date of the last visit, and nothing else. There is nothing on it to open. The care entry itself can be opened only by the
+pastors, the coordinator and the people caring for that person. Visits made while a person is on the list can still be read, as before: open the person's page
+and choose **Show their visits**.
 
 ## What can I change in Settings → Pastoral care?
 For: Administrators

@@ -4,6 +4,7 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
+- ✅ **Pastoral care: the Seriously ill list reads its own small record – the screens** (0.156.4; 16 Dec 2026, branch `rules-room-2-d3-screens`, rules room step 2d, project document `claude/rules-room-2-d3-screens-sonnet-prompt.md`; decision D3): the list reads `careIll` plainly (`illList` in `js/visits/round.js`), Urgent first then Seriously ill, each group by name; each row says its care level and shows the name, where (with the saved place), since when and the last visit – nothing to open; on a person's page the secretary and Care Group leaders who are not their carers get a Care panel from the small record (level, where, since, last visit) and keep Show their visits; the hint, the Seriously ill list's help answer and What's new say what is shown, in five languages. Nothing in the rules, `Store` or `Visits` changed.
 - ✅ **Pastoral care: the Seriously ill list's own small record – rules and data** (0.156.3; 16 Dec 2026, branch `rules-room-2-d3`, rules room
   step 2b, pull request 577, project documents `claude/rules-room-2-d3-opus-prompt.md` and `claude/rules-room-2-d3-status.md`; decision D3,
   design `docs/architecture/handover/d3-ill-list-design.md`): each person on the list has `careIll/{person}` – name, care level, where, place,

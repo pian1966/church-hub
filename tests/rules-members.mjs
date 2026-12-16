@@ -144,4 +144,13 @@ export default async function (x) {
     await can(admin.doc('archive/mn3').delete()); await can(admin.doc('archivePreviews/mn2/parts/0').delete());
     await can(admin.doc('archive/mn2/parts/0').delete()); await can(admin.doc('archive/mn2').delete());
   });
+
+  await t('members: the Rector saves the attendees’ ticks with “board” in them and is allowed; a word that is not on the list is refused', async () => {
+    await seed({ 'settings/church': Object.assign(church(['names', 'write']), { seniorPastorId: 'p02' }) });                   // the pastor in this test (p02) is the Rector
+    await can(pastor.doc('settings/church').update({ attendeeCan: ['names', 'write', 'board'] }));
+    await can(pastor.doc('settings/church').update({ attendeeCan: ['names', 'directory', 'write', 'reply', 'board'] }));
+    await cannot(pastor.doc('settings/church').update({ attendeeCan: ['names', 'write', 'boards'] }));                            // not on the list
+    await cannot(pastor.doc('settings/church').update({ attendeeCan: ['names', 'write', 'board', 'everything'] }));
+    await put(['names', 'write', 'board']);                                                                                       // as the other checks expect it
+  });
 }

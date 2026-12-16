@@ -91,9 +91,34 @@ module.exports = async function (ctx) {
   check(Object.values(await s.docsNow()).some(d => d.kind === 'people' && d.to.slice().sort().join() === 'p14,p15'), '…and it is sent to both');
   await finish(s);
 
+  /* ---------- Church Partners: Birthdays this week from the church directory – day and month only, a couple on one line ---------- */
+  s = await session('tim.jacobs@example.com', docs(d => {
+    d['directory/p15'] = { firstName: 'Clare', lastName: 'Jacobs', preferredName: '', birthDay: soonMd };
+    d['directory/p16'] = { firstName: 'Ben', lastName: 'Smith', preferredName: '', weddingDay: soonMd, shareSpouse: 'Ann Smith' };
+    d['directory/p17'] = { firstName: 'Ann', lastName: 'Smith', preferredName: '', weddingDay: soonMd, shareSpouse: 'Ben Smith' };
+  }));
+  await s.go('home'); await s.page.waitForSelector('.cel-week-card');
+  const cp = await s.page.textContent('.cel-week-card');
+  check(/Clare Jacobs/.test(cp) && /Birthday/.test(cp), 'a Church Partner sees Birthdays and anniversaries this week from the church directory');
+  check(/Ben Smith and Ann Smith|Ann Smith and Ben Smith/.test(cp) && (cp.match(/Wedding anniversary/g) || []).length === 1, '…a couple on one line');
+  check(!/\b(19|20)\d\d\b|Married \d/.test(cp) && !(await s.page.$('.cel-week-card a.btn[href*="/messages/"]')) && !/May be a hard day/.test(cp), '…never a year, an age, a Send a message button or a hard day');
+  check(!!(await s.page.$('.cel-week-card a[href="#/people/p/p15"]')), '…and a name opens the person’s page in the directory');
+  await finish(s);
+  // an attendee sees the card only when "See the church directory" is ticked for them
+  const dirSeed = docs(d => { d['directory/p15'] = { firstName: 'Clare', lastName: 'Jacobs', preferredName: '', birthDay: soonMd }; });
+  s = await session('jason.naidoo@example.com', dirSeed);
+  await s.go('home'); await s.page.waitForSelector('main h1');
+  check(!(await s.page.$('.cel-week-card')), 'an attendee without “See the church directory” gets no Birthdays this week');
+  await finish(s);
+  const dirTicked = Object.assign({}, dirSeed, { 'settings/church': Object.assign({}, dirSeed['settings/church'], { attendeeCan: ['names', 'write', 'directory'] }) });
+  s = await session('jason.naidoo@example.com', dirTicked);
+  await s.go('home'); await s.page.waitForSelector('main h1');
+  check(!!(await s.page.$('.cel-week-card')) && /Clare Jacobs/.test((await s.page.textContent('.cel-week-card').catch(() => '')) || ''), '…and with it ticked, they do');
+  await finish(s);
+
   /* ---------- members don't get Birthdays this week ---------- */
   s = await session('tim.jacobs@example.com', docs(d => { d['details/p15'].birthDate = day(1982, md); }));
   await s.go('home'); await s.page.waitForSelector('main h1');
-  check(!(await s.page.$('.cel-week-card')), 'a member who leads no group: no Birthdays this week');
+  check(!(await s.page.$('.cel-week-card')), 'a member who leads no group and nobody in the directory has a date this week: no Birthdays this week');
   await finish(s);
 };

@@ -106,6 +106,31 @@ var Celebrate = (function () {
     return out;
   }
   /**
+   * Who is married to whom, as the church directory tells it: { personId: otherPerson }. The directory carries a person's
+   * spouse as a name (shareSpouse) when the church lets Church Partners see it, so two people are a couple only when each
+   * names the other and no one else has the same name; otherwise nobody is paired and each stays on a line of their own.
+   * Only for people seen through the directory – never works out anything from the private records.
+   */
+  function partners(people) {
+    var names = {}, out = {};
+    function key(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    (people || []).forEach(function (p) {
+      [((p.preferredName || '') + ' ' + (p.lastName || '')), ((p.firstName || '') + ' ' + (p.lastName || ''))].forEach(function (n, i) {
+        var k = key(n); if (!k) return;
+        (names[k] = names[k] || {})[p.id] = p;
+      });
+    });
+    function find(n) { var m = names[key(n)]; var ids = m ? Object.keys(m) : []; return ids.length === 1 ? m[ids[0]] : null; }
+    (people || []).forEach(function (p) {
+      if (!p.shareSpouse || gone(p)) return;
+      var o = find(p.shareSpouse);
+      if (!o || o.id === p.id || gone(o)) return;
+      var back = find(o.shareSpouse);
+      if (back && back.id === p.id) out[p.id] = o;
+    });
+    return out;
+  }
+  /**
    * A day that may be hard for someone whose husband or wife has died – for Pastors only, never a celebration:
    * 'death' (the anniversary of the death) or 'wedding' (their wedding anniversary), or '' on other days.
    * lateSpouse: the spouse who died (with deceasedAt, or a key date "Died").
@@ -119,7 +144,7 @@ var Celebrate = (function () {
     return '';
   }
 
-  var Celebrate = { days: days, week: week, hardDay: hardDay, forDirectory: forDirectory, gone: gone, monthDay: monthDay, isOn: isOn, years: years, birthday: birthday, anniversary: anniversary, today: today };
+  var Celebrate = { days: days, week: week, partners: partners, hardDay: hardDay, forDirectory: forDirectory, gone: gone, monthDay: monthDay, isOn: isOn, years: years, birthday: birthday, anniversary: anniversary, today: today };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Celebrate; }
   return Celebrate;
 })();

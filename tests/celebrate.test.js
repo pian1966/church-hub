@@ -67,5 +67,20 @@ check(C.hardDay(widow, null, TODAY) === '', 'no late spouse: nothing');
 check(C.hardDay(widow, { id: 'l', keyDates: [{ label: 'Died', date: '2020-11-24' }] }, TODAY) === 'death', 'a date of death kept as a key date counts too');
 check(C.anniversary(widow, null, '2026-06-02') === null, '…and the widowed person is never wished a happy anniversary');
 
+console.log('Couples, as the church directory tells them');
+const d1 = { id: 'd1', firstName: 'Thandi', lastName: 'Dube', weddingDay: '11-26', shareSpouse: 'Sipho Dube' }, d2 = { id: 'd2', firstName: 'Sipho', lastName: 'Dube', weddingDay: '11-26', shareSpouse: 'Thandi Dube' };
+const d3 = { id: 'd3', firstName: 'Anna', lastName: 'Pretorius', shareSpouse: 'Pieter Pretorius' }, d4 = { id: 'd4', firstName: 'Pieter', lastName: 'Pretorius' };
+const d5 = { id: 'd5', firstName: 'Jan', lastName: 'Smit', shareSpouse: 'Mari Smit' }, d6 = { id: 'd6', firstName: 'Mari', lastName: 'Smit', shareSpouse: 'Jan Smit' }, d7 = { id: 'd7', firstName: 'Mari', lastName: 'Smit' };
+const pr = C.partners([d1, d2, d3, d4, d5, d6, d7]);
+check(pr.d1 && pr.d1.id === 'd2' && pr.d2 && pr.d2.id === 'd1', 'two people who each name the other are a couple');
+check(!pr.d3 && !pr.d4, 'one-sided: nobody is paired');
+check(!pr.d5 && !pr.d6, 'two people with the same name: nobody is guessed');
+const pw = C.week([{ person: d1, spouse: pr.d1 }, { person: d2, spouse: pr.d2 }], TODAY, 7);
+check(pw.length === 1 && pw[0].kind === 'anniversary' && pw[0].spouse, 'a couple on one line (the wedding day only, no year): ' + pw.length);
+check(pw[0].years === 0, '…and no number of years from a directory day');
+check(C.partners([]).constructor === Object && C.partners(null).constructor === Object, 'nobody, nothing');
+check(C.partners([{ id: 'x', firstName: 'A', lastName: 'B', shareSpouse: 'A B' }]).x === undefined, 'never married to themselves');
+check(C.partners([Object.assign({}, d1, { deceasedAt: '2026-01-01' }), d2]).d2 === undefined, 'a person who has died is not paired');
+
 console.log(fails ? '\n' + fails + ' failed' : '\nAll passed');
 process.exit(fails ? 1 : 0);

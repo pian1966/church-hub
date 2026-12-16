@@ -5,6 +5,9 @@
  *  - cake(mmdd): a 🎂 for a Care Group card, where the carer already sees the birthday.
  *  - weekCard(): "Birthdays this week" on Home – Pastors and Administrators: everyone; carers and Midweek Group leaders:
  *    the people in the groups they lead, from the cards they already see; Pastors also "May be a hard day" (a late spouse).
+ *    Church Partners (and attendees the church lets see the directory): the people in the church directory, from the day
+ *    and month it already carries – a name and "Birthday" or "Wedding anniversary", never a year or an age; a couple on one
+ *    line when each names the other (Celebrate.partners); no message button, no hard days.
  * Nothing here decides who may see a date, and nothing is stored. The petals are drawn with CSS (css/celebrate.css): no pictures.
  */
 var CelebrateUI = (function () {
@@ -60,6 +63,17 @@ var CelebrateUI = (function () {
   /* ---------- Birthdays this week (Home) ---------- */
   function live(p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && !C.gone(p); }
   function seesEveryone() { return H.can('people.view') || H.can('*'); }
+  /** Church Partners, and attendees only when Settings → Attendees lets them see the church directory (the rules decide what they hold). */
+  function seesDirectory() { return !!H.user() && !seesEveryone() && (!H.attendee() || H.attendeeCan('directory')); }
+  /** The people in the church directory, as the directory carries them (day and month only), with each couple linked. */
+  function directoryPeople() {
+    var dir = S.find('people', function (p) { return live(p) && p.inDirectory && p.familyRole !== 'child' && (p.birthDay || p.weddingDay); }), all = S.find('people', function (p) { return live(p) && p.inDirectory; });
+    var pairs = C.partners(all);
+    return dir.map(function (p) {
+      var q = { id: p.id, firstName: p.firstName, lastName: p.lastName, preferredName: p.preferredName, birthDay: C.monthDay(p.birthDay), weddingDay: C.monthDay(p.weddingDay) };
+      return { person: q, spouse: pairs[p.id] ? { id: pairs[p.id].id, firstName: pairs[p.id].firstName, lastName: pairs[p.id].lastName, preferredName: pairs[p.id].preferredName } : null };
+    });
+  }
   /** The people whose dates this person may see, as { person, spouse, lateSpouse } – never more than they already see. */
   function mine() {
     if (seesEveryone()) {
@@ -71,27 +85,30 @@ var CelebrateUI = (function () {
       }
       return S.find('people', live).map(function (p) { return { person: p, spouse: spouseOf(p) || guess[p.id] || null, lateSpouse: lateSpouseOf(p) }; });
     }
-    // Carers and Midweek Group leaders: the cards of the groups they lead (day and month, only with Care group consent)
-    var me = (H.user() || {}).id, out = {}, led = {};
-    if (typeof Care === 'undefined' || !me) return [];
+    // Church Partners: the church directory; a leader of a group also gets the group cards, nobody twice
+    var me = (H.user() || {}).id, out = {}, led = {}, fromDir = seesDirectory() ? directoryPeople() : [];
+    if (typeof Care === 'undefined' || !me) return fromDir;
     S.list('careGroups').concat(S.list('lifeGroups')).forEach(function (g) { if (Care.isLeader(g, me)) led[g.id] = 1; });
     S.list('careShare').concat(S.list('lifeShare')).forEach(function (c) {
       if (!led[c.groupId] || !c.ok || !c.birthday || out[c.personId] || c.personId === me) return;
       out[c.personId] = { person: { id: c.personId, firstName: c.firstName, lastName: c.lastName, preferredName: c.preferredName, birthDay: c.birthday,  } };
     });
-    return Object.keys(out).map(function (k) { return out[k]; });
+    var seen = {}; fromDir.forEach(function (x) { seen[x.person.id] = 1; });
+    return fromDir.concat(Object.keys(out).filter(function (k) { return !seen[k]; }).map(function (k) { return out[k]; }));
   }
   function nameOf(p) { return ((p.preferredName || p.firstName || '') + ' ' + (p.lastName || '')).trim(); }
   function when(x) { return x.inDays === 0 ? T('Today') : x.inDays === 1 ? T('Tomorrow') : H.fmt(x.date); }
   var auditedHard = '';
   function weekCard() {
     var leads = !seesEveryone() && typeof Care !== 'undefined' && S.list('careGroups').concat(S.list('lifeGroups')).some(function (g) { return Care.isLeader(g, (H.user() || {}).id); });
-    if (!seesEveryone() && !leads) return '';
+    if (!seesEveryone() && !leads && !seesDirectory()) return '';
     var today = H.today(), list = C.week(mine(), today, 7).slice(0, 12), msg = H.can('*') || H.can('people.edit');
+    if (!seesEveryone()) list.forEach(function (x) { x.years = 0; });   // the directory never gives a year, an age or "Married {n} years"
+    var directoryOnly = seesDirectory();
     var rows = list.map(function (x) {
       var who = x.kind === 'anniversary' && x.spouse ? T('{a} and {b}', { a: nameOf(x.person), b: nameOf(x.spouse) }) : nameOf(x.person);
       var what = x.kind === 'birthday' ? '🎂 ' + T('Birthday') : '💍 ' + (x.years > 0 ? TN('Married {n} year', 'Married {n} years', x.years) : T('Wedding anniversary'));
-      return '<li' + (x.inDays > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when(x)) + '</span><span class="grow">' + (seesEveryone() ? '<a href="#/people/p/' + esc(x.id) + '">' + esc(who) + '</a>' : esc(who)) +
+      return '<li' + (x.inDays > 0 ? ' class="cel-later"' : '') + '><span class="cel-when">' + esc(when(x)) + '</span><span class="grow">' + (seesEveryone() || (directoryOnly && S.get('people', x.id) && S.get('people', x.id).inDirectory) ? '<a href="#/people/p/' + esc(x.id) + '">' + esc(who) + '</a>' : esc(who)) +
         ' <small class="muted">' + esc(what) + '</small></span>' +
         (msg ? '<a class="btn small" href="#/messages/send/people/' + esc(x.id) + (x.kind !== 'birthday' && x.spouse && live(x.spouse) ? ',' + esc(x.spouse.id) : '') + '/' + (x.kind === 'birthday' ? 'birthday' : 'anniversary') + '">' + T('Send a message') + '</a>' : '') + '</li>';
     }).join('');

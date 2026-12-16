@@ -1,5 +1,6 @@
 /* Church & Trellis – Community board: a corkboard of sticky notes ("I need a plumber", "Free to a good home: kittens", a
- * thank-you), each checked by a keeper first. Church Partners and staff only (js/access.js PARTS 'board').
+ * thank-you), each checked by a keeper first. Church Partners and staff; attendees read it (never post) only when the church ticks
+ * "See the Community board" in Settings → Attendees (js/access.js PARTS 'board').
  * The rules: js/community.js (shared with the Marketplace); the keepers' screens: js/community-ui.js; the look: css/community.css.
  * Routes: #/board (the board), #/board/mine, #/board/waiting (keepers), #/board/n/<id> (opens one notice).
  * The latest 3 notices show on Home and on Me (BoardUI.card). Prayer requests and pastoral needs don't belong here: the
@@ -39,7 +40,7 @@
   }
   function emptyBoard() {
     return '<div class="cork cork-empty"><div class="note k-notice lonely" style="--tilt:-2deg;--c:' + colour('notice') + '"><span class="pin" style="--pin:#D9480F" aria-hidden="true"></span>' +
-      '<b class="note-t">' + T('The board is empty.') + '</b><span class="note-b">' + T('Be the first to pin a notice!') + '</span>' +
+      '<b class="note-t">' + T('The board is empty.') + '</b><span class="note-b">' + (H.can('board.post') ? T('Be the first to pin a notice!') : T('Notices from the church family will appear here.')) + '</span>' +
       (H.can('board.post') ? '<button class="btn primary small" data-act="board:pin">' + T('Pin a notice') + '</button>' : '') + '</div></div>';
   }
 
@@ -52,7 +53,7 @@
     if (tab === 'waiting' && !keeper) tab = '';
     if (tab === 'mine' && !mine.length) tab = '';
     var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="board:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="board:notetext">' + T('The note on the board…') + '</button>']) : '';
-    var html = '<div class="page-head"><div><h1>' + T('Community board') + '</h1><p class="lead">' + T('Ask for help, offer it, or say thank you. A keeper checks each notice first.') + '</p></div>' +
+    var html = '<div class="page-head"><div><h1>' + T('Community board') + '</h1><p class="lead">' + (H.can('board.post') ? T('Ask for help, offer it, or say thank you. A keeper checks each notice first.') : T('Notices from the church family. A keeper checks each one first.')) + '</p></div>' +
       '<div class="btns">' + more + (H.can('board.post') ? '<button class="btn primary" data-act="board:pin">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Pin a notice') + '</button>' : '') + '</div></div>';
     if (mine.length || keeper) html += '<nav class="seg cm-seg"><a href="#/board"' + (tab === '' ? ' class="on"' : '') + '>' + T('Board') + '</a>' +
       (mine.length ? '<a href="#/board/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My notices') + '</a>' : '') +
@@ -89,7 +90,7 @@
   /* ---------- pinning a notice (or changing one) ---------- */
   function pinDialog(id) {
     var x = id ? S.get(PART, id) : null, k = x ? x.kind : 'need';
-    H.modal(H.dialogHead(x ? T('Change your notice') : T('Pin a notice'), T('A keeper checks it before it goes up.')) + '<div class="dlg-body bd-pin">' +
+    H.modal(H.dialogHead(x ? T('Change your notice') : T('Pin a notice'), T('A keeper checks it before it goes up.')) + '<div class="dlg-body bd-pin">' + (Msg.attendeeCan(S.settings() || {}).indexOf('board') >= 0 ? '<p class="hint bd-seen">' + T('Attendees can see this too.') + '</p>' : '') +
       '<p class="bd-q">' + T('What kind of notice?') + '</p><div class="bd-kinds" role="radiogroup" aria-label="' + esc(T('What kind of notice?')) + '">' + C.BOARD_KINDS.map(function (kk) {
         return '<button type="button" class="bd-kind' + (kk[0] === k ? ' on' : '') + '" role="radio" aria-checked="' + (kk[0] === k) + '" data-act="board:pick" data-k="' + kk[0] + '" style="--c:' + kk[3] + '">' + esc(T(kk[1])) + '</button>';
       }).join('') + '</div>' +

@@ -215,6 +215,7 @@ module.exports = async function (ctx) {
   await s.page.click('.page-head details.menu > summary'); await s.page.click('.menu-list [data-act="visits:paper"]'); await s.page.waitForSelector('.cg-q[data-for="vpaper"]'); await pick(s, 'vpaper', 'kavi');
   await s.page.selectOption('[data-vp="level"]', '3'); await s.page.fill('[data-vp="last"]', today); await shot(s, 'paper');
   check(await wide(s), 'Add from the paper list fits at 390 px');
+  check(/written record of the people it looks after/.test(await s.page.locator('.v-paper-what .tip').getAttribute('data-tip').catch(() => '')), 'the paper list dialog has an i that says what the paper list is');
   await s.page.click('[data-act="visits:papergo"]'); await s.settle(); await s.page.waitForTimeout(700); d = await s.docsNow();
   check(d['care/p20'] && d['care/p20'].open !== false && Object.keys(d).some(k => /^visits\//.test(k) && d[k].pid === 'p20' && d[k].paper === true), 'Add from the paper list puts the person on the care list, with their last visit marked as from paper' + JSON.stringify(await s.denied()));
   await s.go('visits/round'); await s.page.waitForTimeout(500);

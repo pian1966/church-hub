@@ -1,0 +1,60 @@
+# Thread Keeper merge gate (copy of pian1966/thread-keeper/gate/thread-gate.yml)
+# Lives in church-hub at .github/workflows/thread-gate.yml, with its helper
+# at .github/thread-gate/gate.js.
+#
+# Locks the Merge button (once "Thread gate" is a required check in
+# Settings > Rules > Protect main) and puts "🔴 DO NOT MERGE – reason |"
+# at the front of the PR title while:
+#   - the PR description says "Architect read: needed" and the owner has not
+#     approved it (label "architect-approved", or a comment "/architect-ok"), or
+#   - the description says "Depends on: #577, #580" and any of those PRs is
+#     not merged yet, or
+#   - the PR has the label "do-not-merge".
+# It never merges anything and never reads or changes the app's code.
+#
+# Trigger: plain pull_request, NOT pull_request_target. GitHub refuses to start pull_request_target on a
+# public repository unless an Actions policy allows it (the run ends in "startup failure" and the required
+# check never reports). pull_request is allowed, and for a pull request from this repository it carries the
+# write permissions the gate needs. The gate's own code (.github/thread-gate/gate.js) is still always taken
+# from main, never from the pull request. A pull request from a fork gets a read-only token, so the gate
+# cannot report on it and Merge stays locked: that is the safe way round.
+
+name: Thread gate
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled, ready_for_review]
+  issue_comment:
+    types: [created]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'   # hourly safety net
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  statuses: write
+
+concurrency:
+  group: thread-gate-${{ github.event.pull_request.number || github.event.issue.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      # Checks out main (never the pull request's own code), so the gate
+      # cannot be changed by the PR it is judging.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: .github/thread-gate
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const gate = require('./.github/thread-gate/gate.js');
+            await gate.run({ github, context, core });

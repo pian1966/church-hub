@@ -77,6 +77,8 @@ jobs:
         run: node tests/households.test.js
       - name: Page pictures (soft watercolour headings)
         run: node tests/banners.test.js
+      - name: Thread gate (do-not-merge warnings on pull requests)
+        run: node tests/thread-gate.test.js
       - name: Version numbers (every file fetched again after an update)
         run: node tests/versions.test.js
       - name: Why Firebase refused the rules (what the publish workflow may print)

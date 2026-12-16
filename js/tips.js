@@ -20,7 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.157';
   var NEWS = [
-    { date: '2026-12-16', who: ['everyone'], not: ['attendee'], app: 'people', text: TX('Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.') },
+    { date: '2026-12-14', who: ['everyone'], not: ['attendee'], app: 'people', text: TX('Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.') },
     { date: '2026-12-16', who: ['attendee'], app: 'board', btn: ['Community board'], text: TX('The Community board is now open to you: you can read the notices the church family has pinned. Look for it in the menu.') },
     { date: '2026-12-16', who: ['admin', 'senior'], app: 'settings', btn: ['Settings'], text: TX('Settings → Access and roles has a new tick for attendees, “See the Community board”: they can then read its notices (never pin, report or change one). An Archives record can also be shared with “The whole church”, which only an Administrator can choose.') },
     { date: '2026-12-16', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: Add from the paper list now has an “i” that explains what the paper list is.') },

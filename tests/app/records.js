@@ -1172,13 +1172,13 @@ module.exports = async function (ctx) {
   for (const who of ['sipho.dlamini@example.com', 'jason.naidoo@example.com']) {
     s = await session(who, wcSeed); await s.go('library'); await s.page.waitForSelector('[data-act="library:section"][data-section="archives"]');
     check(!(await s.page.$('[data-act="library:section"][data-section="archives"] .lock, [data-act="library:section"][data-section="archives"][disabled]')), 'the Archives tab has no lock for ' + who.split('.')[0]);
-    await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForSelector('.page-head');
+    await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForFunction(() => /Documents the church has shared/.test(document.body.textContent)); await s.page.waitForFunction(() => Store.needed('archive')).catch(() => {});
     t = await s.text();
     check(/Church constitution/.test(t) && !/Staff contract/.test(t) && !(await s.page.$('[data-act="archive:add"]')) && !(await s.page.$('[data-act="archive:edit"]')), '…and the page lists only the shared document, with no add or edit (' + who.split('.')[0] + ')');
     await finish(s);
   }
   const bareSeed = on(seedDocs());
-  s = await session('jason.naidoo@example.com', bareSeed); await s.go('library'); await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForSelector('.page-head');
+  s = await session('jason.naidoo@example.com', bareSeed); await s.go('library'); await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForFunction(() => Store.needed('archive')).catch(() => {});
   check(/The church has not shared any documents here yet\./.test(await s.text()), 'with nothing shared, it says so in one friendly line');
   await finish(s);
 };

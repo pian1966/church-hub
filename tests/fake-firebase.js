@@ -623,6 +623,7 @@
   function pcLeads(c, g) { return typeof g === 'string' && g !== '' && leadsCare(c, g); }
   function pcLeader(c) { return is(c, ANY) && meIn(c, (docs['settings/careLeads'] || {}).ids || []); }
   function pcSec(c) { return meIn(c, pcSt().secretaryIds || []); }
+  function pcIllList(c) { return docs['settings/careLeads'] !== undefined && (pcSec(c) || pcLeader(c)); }   // careIll: the list of secretaries joined with get(settings/careLeads)
   function pcMc(c) { return is(c, ANY) && meIn(c, pcSt().careConcernIds || []) && !is(c, ['pastor']); }
   function pcKeepMs() { var k = pcSt().visitsKeep; return 30 * (k === undefined ? 60 : k) * 864e5; }
   function pcStr(v, n) { return v === undefined || (typeof v === 'string' && v.length <= n); }
@@ -722,7 +723,8 @@
       } },
     // The Seriously ill list's small record (D3): the team, the secretary, every Care Group leader; written or removed only beside its entry
     // stamped now (the entry's own check, pcOkI, then holds it), or deleted now (the entry's delete refuses to leave it)
-    careIll: { read: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); }, list: function (c) { return pcTeam(c) || pcSec(c) || pcLeader(c); },
+    // – the secretary and the leaders through settings/careLeads, read with get(): with no such record the rule fails for them both
+    careIll: { read: function (c) { return pcTeam(c) || pcIllList(c); }, list: function (c) { return pcTeam(c) || pcIllList(c); },
       write: function (c, op, pid, b, a, after) { var e = after['care/' + pid]; return e ? isTs(e._at) : !!docs['care/' + pid]; } },
     careDue: { read: function (c, id) { return c.robot || pcTeam(c) || (/^u_.+/.test(id) && mine(c, id.slice(2))); },
       write: function (c, op, id, b, a, after) {

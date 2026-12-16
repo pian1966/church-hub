@@ -74,13 +74,22 @@
     if (!d.pids.length || !Visits.secondAdult(e, p, P.day())) return '';
     return '<div class="field v-second"><span>' + T('Was a second adult present?') + '</span>' + P.chips('two', [['yes', T('Yes')], ['no', T('No')]], d.two, 'visits:set') + '<small class="hint">' + T('This is a reminder, not a rule: you can still record the visit.') + '</small></div>';
   }
+  /** Next of kin: type part of a name and pick, or use what was typed when they are not in the church directory. Kept as the name only. */
+  function kinPart(d) {
+    var label = T('Next of kin’s name'), me = primary();
+    if (d.kin && !d.kinEdit) return '<div class="field"><span>' + esc(label) + '</span><div class="v-kin"><span class="tag">' + esc(d.kin) + '</span><button type="button" class="link" data-act="visits:kinchanged">' + T('Change') + '</button></div></div>';
+    return '<div class="field"><span>' + esc(label) + '</span>' + CareUI.finder('vrkin', P.people().filter(function (p) { return p.id !== me; }), 'visits:kinpickd', {}, null, T('Type part of their name'), { keep: false, none: function (q) {
+      var n = String(q || '').trim().slice(0, 60); if (!n) return '';
+      return '<button type="button" class="item cg-use" data-act="visits:kinused" data-name="' + esc(n) + '"><span class="grow"><b>' + esc(T('Use “{name}” (not in the church directory)', { name: n })) + '</b></span>' + H.icon(H.ICON.plus, 16) + '</button>';
+    } }) + '</div>';
+  }
   function consentPart(d) {
     var e = P.entry(primary());
     if (!e || e.open !== true || e.consent !== 'none') return '';
     var name = P.nameOf(primary()), yes = d.consent === 'person' || d.consent === 'kin';
     return '<section class="v-consent"><h3>' + P.ico('shield', 18) + T('Is it all right for a few people to know?') + '</h3><p>' + T('{name} is on the care list. Their named visitors, and the leader of their Care Group, may know they are unwell only if they or their next of kin agree.', { name: name }) + '</p>' +
       P.chips('consent', [['person', T('{name} agreed', { name: name }), 'ok'], ['kin', T('Their next of kin agreed'), 'user'], ['no', T('They said no'), 'lock'], ['', T('Not now'), 'quiet']], d.consent, 'visits:set') +
-      (d.consent === 'kin' ? P.field(T('Next of kin’s name'), '<input type="text" data-vk="kin" maxlength="60" value="' + esc(d.kin) + '">') : '') +
+      (d.consent === 'kin' ? kinPart(d) : '') +
       (yes ? '<div class="field"><span>' + T('May the prayer team be told?') + '</span>' + P.chips('pray', [['yes', T('Yes'), 'heart'], ['ask', T('Ask me first')], ['no', T('No')]], d.pray, 'visits:set') +
         (d.pray === 'yes' ? P.field(T('What may they be told?'), '<input type="text" data-vk="prayText" maxlength="300" value="' + esc(d.prayText) + '" placeholder="' + esc(T('For example: please pray for Mrs P, who is in hospital.')) + '">', '', T('No health details.')) : '') + '</div>' : '') + '</section>';
   }
@@ -145,8 +154,11 @@
   /* ---------- the actions ---------- */
   var actions = {
     record: function (el) { open(el && el.dataset && el.dataset.id); },
-    pickwho: function (el) { var d = draft(), e = P.entry(el.dataset.id); d.pids = [el.dataset.id]; d.consent = ''; if (e && e.where && d.where === 'home' && !d.place) d.where = e.where; redraw(); },
+    pickwho: function (el) { var d = draft(), e = P.entry(el.dataset.id); d.pids = [el.dataset.id]; d.consent = ''; d.kin = ''; d.kinEdit = false; if (e && e.where && d.where === 'home' && !d.place) d.where = e.where; redraw(); },
     changewho: function () { var d = draft(); d.pids = []; redraw(); },
+    kinpickd: function (el) { var p = P.person(el.dataset.id), d = draft(); if (p) { d.kin = H.name(p).slice(0, 60); d.kinEdit = false; redraw(); } },
+    kinused: function (el) { var d = draft(), n = String(el.dataset.name || '').trim().slice(0, 60); if (n) { d.kin = n; d.kinEdit = false; redraw(); } },
+    kinchanged: function () { draft().kinEdit = true; redraw(); },
     tickhh: function (el) { var d = draft(), i = d.pids.indexOf(el.dataset.id); if (el.checked && i < 0) d.pids.push(el.dataset.id); else if (!el.checked && i > 0) d.pids.splice(i, 1); },
     pickby: function (el) { var d = draft(); if (d.by.indexOf(el.dataset.id) < 0 && d.by.length < 5) d.by.push(el.dataset.id); redraw(); },
     unby: function (el) { var d = draft(); d.by = d.by.filter(function (x) { return x !== el.dataset.id; }); redraw(); },

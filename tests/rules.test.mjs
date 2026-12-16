@@ -15,6 +15,7 @@ import rostering from './rules-rostering.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
+import life from './rules-life.mjs';
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
 // "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
@@ -2023,6 +2024,13 @@ console.log('Members see more');
 await members({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
+
+// Find a Midweek Group: the list of groups, asking to join and the note to the Office (tests/rules-life.mjs; the same checks run against the
+// copy in tests/fake-firebase.js). It seeds its own church settings and puts back what the members-see-more checks left, so it runs here.
+console.log('Find a Midweek Group');
+await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.

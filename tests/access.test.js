@@ -246,5 +246,20 @@ console.log('Team leaders');
   ok(!A.leadsTeam({ leaderIds: [''] }, ['']) && !A.leadsTeam(null, ['kavi']) && A.isTeamPerm('rosters.lead') && !A.isTeamPerm('rosters.manage'), 'nobody leads by having no id');
 }
 
+// Find a Midweek Group: asking to join (decided 16 Dec 2026; firestore.rules lifeAsks)
+{
+  const lgA = { id: 'lgA', type: 'life', leaderIds: ['lee'] }, care = { id: 'cg', leaderIds: ['lee'] }, st = { secretaryIds: ['sue'] };
+  ok(A.answersAsks({ kind: 'admin', ids: ['x'] }, lgA) && A.answersAsks({ kind: 'pastor', ids: ['x'] }, lgA) && A.answersAsks({ kind: 'partner', ids: ['amy', 'lee'] }, lgA),
+    'requests to join: the group’s leaders (a shared sign-in too), Administrators and Pastors answer');
+  ok(!A.answersAsks({ kind: 'partner', ids: ['sue'] }, lgA) && !A.answersAsks({ kind: 'rosters', ids: ['x'] }, lgA) && !A.answersAsks({ kind: 'partner', ids: ['lee'] }, care) && !A.answersAsks({ kind: 'partner', ids: [''] }, { type: 'life', leaderIds: [''] }) && !A.answersAsks({ kind: 'partner', ids: ['lee'] }, null),
+    '…never the church secretary, a Roster coordinator, a Care Group’s leader, or someone with no id');
+  ok(A.seesAsks({ kind: 'partner', ids: ['sue'] }, st, []) && A.seesAsks({ kind: 'partner', ids: ['lee'] }, {}, [lgA]) && A.seesAsks({ kind: 'pastor', ids: [] }, {}, []) && !A.seesAsks({ kind: 'partner', ids: ['amy'] }, st, [lgA, care]) && !A.seesAsks({ kind: 'kids', ids: ['lee'] }, {}, [care]),
+    '…seen by the office (the secretary reads them), and a leader sees their own groups’ – nobody else');
+  ok(A.mayAskToJoin({ familyRole: 'adult' }, '2026-12-16') && !A.mayAskToJoin({ familyRole: 'child' }, '2026-12-16') && !A.mayAskToJoin({ birthDate: '2010-01-01' }, '2026-12-16') && !A.mayAskToJoin(null),
+    '…and under-18s are not offered Ask to join');
+  ok(/allow update: if answers\(resource\.data\) && onlyChanges\(\['status', 'reply', 'by', 'updatedAt'\]\)/.test(rules) && /function lifeAnswers\(c, d\) \{ var g = docs\['careGroups\/' \+ d\.groupId\]; return is\(c, \['admin', 'pastor'\]\)/.test(fake),
+    '…and the rules and their copy say the same');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

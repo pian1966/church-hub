@@ -12,6 +12,7 @@
  * L (a petty cash spend) and M (a Community board notice) were added by rules-room step 1a (docs/architecture/handover/rules-room-plan.md).
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
+ * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
  */
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -127,7 +128,12 @@ const PATHS = [
     seed: () => base(),
     run: db => db('four@example.com').doc('board/m1').set({ kind: 'need', title: 'Looking for a plumber', body: 'A dripping tap, made-up notice', phone: '',
       personId: 'q4', name: 'Di', status: 'waiting', endsAt: Date.now() + 30 * 86400000, renews: 0, note: '', by: '', decidedAt: 0, doneAt: 0, reports: [],
-      createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) }
+      createdAt: today + ' 10:00', updatedAt: today + ' 10:00' }) },
+  // N: Find a Midweek Group (find-group-opus-55): the fourth person on one sign-in asks to join a group in the list
+  { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
+    seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },
+      'careGroups/lg1': { type: 'life', name: 'Tuesday group', leaderIds: ['l1'], memberIds: ['l1'], listed: true } }),
+    run: db => db('four@example.com').doc('lifeAsks/lg1_q4').set({ groupId: 'lg1', personId: 'q4', name: 'Di Four', note: 'May I come?', status: 'asked', createdAt: today + ' 10:00' }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

@@ -263,6 +263,9 @@ service cloud.firestore {
           && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
           && request.resource.data.get('pettySelfApprove', false) is bool
           && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
+      // Find a Midweek Group (settings/lifeList, 16 Dec 2026): the listed groups, no members, never a home's street; kept by the apps of
+      // Administrators and Pastors. Read like every record here. Last in this block, so no other write of the settings pays for it.
+      allow create, update: if doc == 'lifeList' && manager() && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
     }
     // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
     match /brochures/{id} {
@@ -942,7 +945,7 @@ service cloud.firestore {
         || (anyone() && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['memberIds', 'names', 'updatedAt'])
             && keepsLeaders())
         // a life group's leaders (type life: Bible studies, midweek groups) may also name their group and say when and where it meets
-        || (anyone() && resource.data.get('type', '') == 'life' && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['name', 'memberIds', 'names', 'when', 'venue', 'roles', 'updatedAt'])
+        || (anyone() && resource.data.get('type', '') == 'life' && meIn(resource.data.get('leaderIds', [])) && onlyChanges(['name', 'memberIds', 'names', 'when', 'venue', 'roles', 'listed', 'updatedAt'])
             && okReqStr(request.resource.data.name, 80)
             && keepsLeaders());
       match /share/{pid} {
@@ -1122,7 +1125,7 @@ service cloud.firestore {
           : (k in ['soon', 'answer', 'unanswered', 'tomorrow'] ? selfNote(m, k, mid) : (k == 'remindoff' ? offNote(m, mid) : leaderNote(m, k, mid)))))))));
       }
       function mayWriteTo(m, mine) {
-        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') == 'partnerApp')))
+        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') in ['partnerApp', 'lifeAsk'])))
           || manager()
           || mayDirect(m, mine)
           || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
@@ -1205,7 +1208,7 @@ service cloud.firestore {
         let got = d.get('deliveredBy', []);
         return d.fromId != '' && d.fromId in mine
           && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-          && (about == '' || (about == 'partnerApp' && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
+          && (about == '' || (about in ['partnerApp', 'lifeAsk'] && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
             || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
           && d.get('showFrom', 0) is int
           && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library']
@@ -1383,6 +1386,20 @@ service cloud.firestore {
               'classOk', 'study', 'questions', 'serve', 'declaration', 'loyalty', 'birthDate', 'directory', 'status', 'createdAt', 'updatedAt']));
       allow update: if manager();
       allow delete: if manager() || mine(resource.data.personId);
+    }
+    // Asking to join a Midweek Group (lifeAsks/{groupId_personId}, 16 Dec 2026): one request for each person and group, only for a group
+    // in the list. Read by the asker, the group's leaders, Administrators, Pastors and the church secretary; answered (added or notnow)
+    // by the leaders, Administrators and Pastors; withdrawn by the asker. Removed 30 days after the answer (js/store.js).
+    match /lifeAsks/{id} {
+      function answers(d) { return manager() || anyone() && meIn(careOf(d.groupId).get('leaderIds', [])); }
+      allow read: if mine(resource.data.personId) || answers(resource.data) || anyone() && meIn(churchSettings().get('secretaryIds', []));
+      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId', 'personId', 'name', 'note', 'status', 'createdAt'])
+        && id == request.resource.data.groupId + '_' + request.resource.data.personId
+        && request.resource.data.groupId in get(pettyRef('settings', 'lifeList')).data.groups
+        && okReqStr(request.resource.data.name, 100) && okStr(request.resource.data, 'note', 300) && request.resource.data.status == 'asked';
+      allow update: if answers(resource.data) && onlyChanges(['status', 'reply', 'by', 'updatedAt'])
+        && request.resource.data.status in ['added', 'notnow'] && okStr(request.resource.data, 'reply', 300) && isMe(request.resource.data.by);
+      allow delete: if mine(resource.data.personId) || answers(resource.data);
     }
     // Away dates people enter themselves.
     match /blockouts/{id} {

@@ -19,7 +19,7 @@ var Store = (function () {
   'use strict';
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
-    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs',
+    'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
     'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
@@ -175,6 +175,7 @@ var Store = (function () {
     save(); changed();
     remindAfter(c, obj, prev, was);
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor()) && JSON.stringify((prev || {}).leaderIds || []) !== JSON.stringify(obj.leaderIds || [])) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
+    if (c === 'careGroups' && (obj.type === 'life' || (prev && prev.type === 'life')) && (isAdmin() || isPastor())) setTimeout(syncLifeList, 0);   // Find a Midweek Group
     return obj;
   }
   function remove(c, id, auditText) {
@@ -197,6 +198,7 @@ var Store = (function () {
     save(); changed();
     if (c === 'blockouts' && prev && prev.personId) { try { syncAwayDates(prev.personId); } catch (e) { console.error('reminders', e); } }   // their dates away, for reminders
     if (c === 'careGroups' && careOn() && (isAdmin() || isPastor())) setTimeout(careLeadsSync, 0);   // every Care Group leader (Pastoral care)
+    if (c === 'careGroups' && prev && prev.type === 'life' && (isAdmin() || isPastor())) setTimeout(syncLifeList, 0);   // Find a Midweek Group
   }
   /* ---------- rosters: drafts, publishing and team leaders (docs/ROSTERING-PLAN.md; rules: js/roster.js, js/access.js, firestore.rules) ----------
    * A turn (assignments) is a draft or published; a month (rosterPeriods/{yyyy-mm}) is draft, ready or published, and published when
@@ -2295,7 +2297,7 @@ var Store = (function () {
 
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
-      db = blank(); raw = {}; ready = false; careLeadsSent = null; local = {}; quotaLoad = false; sizes = {};
+      db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
@@ -2445,6 +2447,7 @@ var Store = (function () {
      *  are known. Archive records are fetched only for Administrators (all records) and Council members (only records
      *  allowed by the record's existing access setting).
      *  The Library: a librarian who isn't an Administrator sees every loan. Each matches a rule in firestore.rules. */
+    var lifeTried = false;   // Find a Midweek Group: the once-a-session rebuild has been tried (syncLifeList)
     function myBodies() {
       var m = merged('leaderBodies', 'leaderBodiesMine'), me = session.personId;
       return Object.keys(m).filter(function (id) { return (m[id].memberIds || []).indexOf(me) >= 0; }).sort();
@@ -2581,6 +2584,17 @@ var Store = (function () {
         // the secretary (the Seriously ill list names a person's saved place)
         if (pcPastor || pcCo || pcVis || pcLed.length || pcCom || pcSec || is('admin')) want['visitPlaces:all'] = c('visitPlaces');
       }
+      // Asking to join a Midweek Group (lifeAsks; firestore.rules lifeAsks, decided 16 Dec 2026): once Midweek Groups are switched on –
+      // Administrators, Pastors and the church secretary every request; a group's leaders the requests for the groups they lead; everyone
+      // their own (each person on a shared sign-in). Not while viewing as someone else: the rules check the real sign-in.
+      if (me && (st.modules || {}).life === true && !previewRole) {
+        var lifeIds = myIds(), inLife = function (l) { return lifeIds.some(function (x) { return !!x && (l || []).indexOf(x) >= 0; }); };
+        if (is('admin', 'pastor') || inLife(st.secretaryIds)) want['lifeAsks:all'] = c('lifeAsks');
+        else {
+          lifeIds.forEach(function (x) { if (x) want['lifeAsks:me:' + x] = c('lifeAsks').where('personId', '==', x); });
+          Object.keys(cgRaw).forEach(function (id) { var g = cgRaw[id] || {}; if (g.type === 'life' && inLife(g.leaderIds)) want['lifeAsks:g:' + id] = c('lifeAsks').where('groupId', '==', id); });
+        }
+      }
       var gone = false;
       Object.keys(extraSubs).forEach(function (k) { if (!want[k]) { try { extraSubs[k](); } catch (e) {} delete extraSubs[k]; delete raw[k]; gone = true; } });
       if (gone && ready) { rebuild(); remoteChanged(); }
@@ -2712,6 +2726,10 @@ var Store = (function () {
       // when the Archives page opens and not at every start. Administrators already have every record (extras()). Cost: one query – one read
       // per such document, or one read if there are none – the first time the page opens in a visit; after that only what changes.
       if (c === 'archive' && me && !previewRole && !is('admin') && ((st.modules || {}).archive === true || (st.modules || {}).library === true)) out['archive:church'] = fs.collection('archive').where('access', '==', 'church');
+      // Find a Midweek Group (settings/lifeList): one record, read by everyone who signs in (firestore.rules settings), asked for when the
+      // Midweek Groups page opens and not at every start. Cost: one read the first time the page opens in a visit (none for a device that
+      // already has it and nothing changed), then one read each time it changes while the app stays open.
+      if (c === 'lifeList' && me && (st.modules || {}).life === true) out.lifeList = fs.doc('settings/lifeList');
       return out;
     }
     function need(c) {
@@ -2813,7 +2831,7 @@ var Store = (function () {
     }
     /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
     function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
-    var LAZY_LISTS = { books: 1, archive: 1 };
+    var LAZY_LISTS = { books: 1, archive: 1, lifeList: 1 };
     function stopLazy() {
       Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
       delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};
@@ -2867,6 +2885,16 @@ var Store = (function () {
         if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor')) return;
         syncLifeLeaders();
       }, 1700);
+      // Find a Midweek Group: the list rebuilt once a session, in case a leader switched a group on or off (Administrators and Pastors).
+      // Only once every list has arrived (syncLifeList checks Live.loaded), never while viewing as someone else.
+      if (!previewRole && !offlineNow() && is('admin', 'pastor')) setTimeout(function () {
+        if (!ready || !session || previewRole || offlineNow() || !is('admin', 'pastor') || lifeTried) return;
+        lifeTried = true; syncLifeList().then(function (ok) { if (!ok) lifeTried = false; });
+      }, 2600);
+      // Requests to join answered more than 30 days ago are removed, once a session, by anyone who may (once they have arrived: extras())
+      if (!previewRole && !offlineNow()) setTimeout(function () {
+        if (ready && session && !previewRole && !offlineNow() && Object.keys(raw).some(function (k) { return k.indexOf('lifeAsks:') === 0; })) lifeTidy();
+      }, 4000);
       if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); } }, 2000);
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
     }
@@ -2961,6 +2989,7 @@ var Store = (function () {
         db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
       });
       db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};
+      db.lifeList = copy((raw.lifeList || {}).lifeList) || null;   // Find a Midweek Group, once the page has asked for it (need('lifeList'))
       var rps = merged('remindPrefs', 'remindPrefsMe');   // how people want to be reminded: everyone's (the office) or their own
       db.remindPrefs = Object.keys(rps).map(function (id) { var o = copy(rps[id]); o.id = id; return o; });
       var asg = merged('assignments', 'assignments:own', 'assignments:pub', 'assignments:all');   // staff: all of them; members: their own, and everyone's when they may see names
@@ -2973,7 +3002,7 @@ var Store = (function () {
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
         db[x[0]] = Object.keys(all).map(function (id) { var o = copy(all[id]); o.id = id; return o; });
       });
-      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/],
+      [['board', /^board:/], ['market', /^market:/], ['studies', /^studies:/], ['events', /^events:/], ['eventSignups', /^eventSignups:/], ['pettyTins', /^pettyTins:/], ['pettyEntries', /^pettyEntries:/], ['pettyMonths', /^pettyMonths:/], ['pettyNames', /^pettyNames:/], ['lifeAsks', /^lifeAsks:/],
         ['care', /^care:/], ['careIll', /^careIll:/], ['careNeeds', /^careNeeds:/], ['careRefs', /^careRefs:/], ['careFlags', /^careFlags:/], ['careTeam', /^careTeam:/], ['careRounds', /^careRounds:/],
         ['careReturns', /^careReturns:/], ['visitPlaces', /^visitPlaces:/]].forEach(function (x) {   // Pastoral care too (extras())   // Community board, Marketplace, Midweek Group links, Events, Petty cash (extras())
         var all = merged.apply(null, Object.keys(raw).filter(function (k) { return x[1].test(k); }));
@@ -4067,7 +4096,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
-      careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue,
+      careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -4134,7 +4163,7 @@ var Store = (function () {
     ops.forEach(function (o) {
       var b = o.path.split('/'), c = b[0], id = b[1];
       merge = !!o.merge;
-      if (c === 'settings') { if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data); else Object.assign(db.settings, val(o.data, db.settings)); return; }
+      if (c === 'settings') { if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data); else if (id === 'lifeList') db.lifeList = o.how === 'delete' ? null : val(o.data); else Object.assign(db.settings, val(o.data, db.settings)); return; }
       var list = all(c), at = -1; list.forEach(function (r, i) { if (r.id === id) at = i; });
       if (o.how === 'delete') { if (at >= 0) list.splice(at, 1); db[c] = list; return; }
       var rec = o.how === 'set' && !o.merge ? {} : at >= 0 ? list[at] : {};
@@ -4479,6 +4508,102 @@ var Store = (function () {
     if (known && JSON.stringify(known) === JSON.stringify(want.slice().sort())) return Promise.resolve(true);
     return careOps([{ how: 'set', path: 'settings/careLeads', data: { ids: want, updatedAt: now() } }]).then(function () { careLeadsSent = want.slice().sort(); return true; }, function () { return false; });
   }
+  /* ---------- Find a Midweek Group (docs/GROUPS-PLAN.md step 3; decided 16 Dec 2026; firestore.rules settings lifeList, lifeAsks;
+   * docs/POPIA.md "Finding a Midweek Group and asking to join") ----------
+   * The list (settings/lifeList, Care.findList): every Midweek Group switched on, no members, never a home's street – kept by the apps of
+   * Administrators and Pastors whenever a Midweek Group changes on their phone, and once a session (a leader's change shows then).
+   * Requests to join (lifeAsks/{groupId_personId}): made by the person, told to the Office with a note in Messages, answered by the
+   * group's leaders, Administrators and Pastors (Add to the group, or Not now with a kind sentence), removed 30 days after the answer.
+   * The screens call these and Access.answersAsks / seesAsks / mayAskToJoin; nothing here decides who may see what – the rules do. */
+  var lifeListSent = null;   // the groups this phone last wrote or found in the list this session; null: not known on this phone yet
+  var LIFE_KEEP = 30 * 864e5;   // an answered request is removed 30 days after the answer
+  function lifeOn() { return ((settings() || {}).modules || {}).life === true; }
+  /** The list's groups ({ groupId: { name, day, time, freq, where, leaders } }), once fetched – need('lifeList') when the page opens. */
+  function lifeList() { var l = db.lifeList; return l && l.groups ? copy(l.groups) : {}; }
+  /** Administrators and Pastors: rebuild the list from the Midweek Groups and write it only when it differs. Live: only once every list
+   *  has arrived (Live.loaded – an empty list is then the truth), never while viewing as someone else or offline. What is there is known
+   *  from the page's own copy when open, otherwise from what this phone wrote this session, otherwise read once (one read a session). */
+  function syncLifeList() {
+    if (!(isAdmin() || isPastor()) || !lifeOn() || (LIVE && (!Live.loaded() || offline()))) return Promise.resolve(false);
+    var want = Care.findList(all('careGroups'), function (id) { return get('people', id); });
+    var have = LIVE && Live.needed('lifeList') && db.lifeList ? Promise.resolve(db.lifeList.groups || {})
+      : lifeListSent ? Promise.resolve(lifeListSent)
+      : !LIVE ? Promise.resolve(db.lifeList ? db.lifeList.groups || {} : null)
+      : Live.careGet('settings/lifeList').then(function (r) { return r ? r.groups || {} : null; }, function () { return null; });
+    return have.then(function (was) {
+      if (was && same(was, want)) { lifeListSent = want; return true; }
+      return careOps([{ how: 'set', path: 'settings/lifeList', data: { groups: want, updatedAt: now() } }]).then(function () { lifeListSent = want; return true; }, function () { return false; });
+    });
+  }
+  function lifeAskId(gid, pid) { return gid + '_' + pid; }
+  /** Ask to join a group in the list (the person themself; on a shared sign-in, the one using the app). note: a short note to the leaders.
+   *  words: { title, body } for the note to the Office, in the person's language (the screens give them; English otherwise).
+   *  Refused kindly for someone under 18, a group not in the list, or a request already waiting. An answered one is replaced. */
+  function lifeAsk(gid, note, words) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var me = careMe(), p = get('people', me), g = lifeList()[gid];
+    if (!me || !p) return Promise.reject(new Error('Please sign in first.'));
+    if (!Access.mayAskToJoin(p, careToday())) return Promise.reject(new Error('Please ask a parent or the church office to help you join a group.'));
+    if (!g) return Promise.reject(new Error('This group isn’t taking new people just now.'));
+    var id = lifeAskId(gid, me), was = get('lifeAsks', id);
+    if (was && was.status === 'asked') return Promise.reject(new Error('You have already asked to join this group.'));
+    var name = Msg.nameOf(p), rec = { groupId: gid, personId: me, name: name.slice(0, 100), note: String(note || '').trim().slice(0, 300), status: 'asked', createdAt: now() };
+    var clear = was ? careOps([{ how: 'delete', path: 'lifeAsks/' + id }]) : Promise.resolve();   // an answered request makes way for the new one
+    return clear.then(function () { return careOps([{ how: 'set', path: 'lifeAsks/' + id, data: rec }]); }).then(function () {
+      if (!LIVE) { var a = copy(rec); a.id = id; db.lifeAsks = all('lifeAsks').filter(function (x) { return x.id !== id; }).concat([a]); save(); changed(); }
+      audit('Asked to join the midweek group ' + g.name, 'lifeAsks/' + id);
+      // the Office hears of it in Messages (Administrators and Pastors), even from an attendee who may not write to the Office
+      var w = words || {}, msg = Msg.officeNotice('lifeAsk', p, w.title || 'Asking to join a group', w.body || (name + ' asked to join ' + g.name));
+      if (!msg.error && ((settings() || {}).modules || {}).messages !== false) put('messages', msg, 'Told the church office about a request to join a midweek group');
+      return id;
+    });
+  }
+  /** Withdraw one's own request (the asker). */
+  function lifeAskWithdraw(gid) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var id = lifeAskId(gid, careMe());
+    return careOps([{ how: 'delete', path: 'lifeAsks/' + id }]).then(function () { if (!LIVE) { db.lifeAsks = all('lifeAsks').filter(function (x) { return x.id !== id; }); save(); changed(); } });
+  }
+  /** Answer a request (the group's leaders, Administrators and Pastors): 'added' puts the person in the group and marks the request in one
+   *  write, with the power a leader already has; 'notnow' sends a kind sentence back (reply). */
+  function lifeAnswer(id, status, reply) {
+    if (blocked()) return Promise.reject(new Error('view only'));
+    var a = get('lifeAsks', id), g = a && get('careGroups', a.groupId), me = careMe();
+    if (!a || !g) return Promise.reject(new Error('This request is no longer there.'));
+    if (['added', 'notnow'].indexOf(status) < 0) return Promise.reject(new Error('Choose Add to the group or Not now.'));
+    if (!Access.answersAsks({ kind: isAdmin() ? 'admin' : isPastor() ? 'pastor' : 'member', ids: myIds() }, g)) return Promise.reject(new Error('Only the group’s leaders, an Administrator or a Pastor can answer this.'));
+    var mark = { status: status, reply: String(reply || '').trim().slice(0, 300), by: me, updatedAt: now() }, ops = [{ how: 'update', path: 'lifeAsks/' + id, data: mark }], after = null;
+    if (status === 'added' && (g.memberIds || []).indexOf(a.personId) < 0) {
+      after = copy(g); after.memberIds = (after.memberIds || []).concat([a.personId]); after.names = Object.assign({}, after.names || {}); after.names[a.personId] = a.name || '';
+      after.updatedAt = now();
+      ops.unshift({ how: 'update', path: 'careGroups/' + g.id, data: { memberIds: after.memberIds, names: after.names, updatedAt: after.updatedAt } });
+    }
+    return careOps(ops).then(function () {
+      if (!LIVE) { Object.assign(a, mark); save(); changed(); }
+      else if (after) Live.careDirectory(g, after);   // as any change to a group does: its people's directory entries (where this phone may)
+      if (after && (isAdmin() || isPastor())) setTimeout(syncLifeList, 0);
+      audit((status === 'added' ? 'Added someone to the midweek group ' : 'Answered “not now” to someone asking to join the midweek group ') + (g.name || ''), 'lifeAsks/' + id);
+    });
+  }
+  /** Requests the screens may show: the ones this phone holds (the rules decide which those are), each with whether it may be answered here. */
+  function lifeAsks() {
+    var w = { kind: isAdmin() ? 'admin' : isPastor() ? 'pastor' : 'member', ids: myIds() };
+    return all('lifeAsks').map(function (a) { var o = copy(a); o.canAnswer = Access.answersAsks(w, get('careGroups', a.groupId)); return o; });
+  }
+  /** Answered requests older than 30 days are removed by whoever may (the asker, the leaders, the office). Quiet; once a session. */
+  var lifeTidied = false;
+  function lifeTidy() {
+    if (lifeTidied || blocked() || (LIVE && (!Live.loaded() || offline()))) return Promise.resolve();
+    lifeTidied = true;
+    var cut = new Date(Date.now() - LIFE_KEEP).toISOString().slice(0, 16).replace('T', ' '), w = { kind: isAdmin() ? 'admin' : isPastor() ? 'pastor' : 'member', ids: myIds() };
+    var old = all('lifeAsks').filter(function (a) {
+      return a.status !== 'asked' && String(a.updatedAt || '') !== '' && String(a.updatedAt) < cut && (w.ids.indexOf(a.personId) >= 0 || Access.answersAsks(w, get('careGroups', a.groupId)));
+    });
+    if (!old.length) return Promise.resolve();
+    return careOps(old.map(function (a) { return { how: 'delete', path: 'lifeAsks/' + a.id }; })).then(function () {
+      if (!LIVE) { var ids = old.map(function (a) { return a.id; }); db.lifeAsks = all('lifeAsks').filter(function (x) { return ids.indexOf(x.id) < 0; }); save(); changed(); }
+    }, function () { lifeTidied = false; });
+  }
   /** Once a session, a pastor's or the coordinator's app (careTick): the Seriously ill list's small records (careIll, read once) compared
    *  with the open entries this phone holds; where one is missing, different or left over, the entry is saved again with its record (and
    *  its timetable; nothing else changes but _at). Quiet. It puts right entries saved before D3, and anything that ever drifts. */
@@ -4625,7 +4750,7 @@ var Store = (function () {
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
-    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, careConcernSave: careConcernSave,
+    roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders

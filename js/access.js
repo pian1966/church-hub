@@ -173,6 +173,24 @@ var Access = (function () {
     return b > String(Number(t.slice(0, 4)) - 18) + t.slice(4);
   }
 
+  /* ---------- Find a Midweek Group: asking to join (decided 16 Dec 2026; firestore.rules lifeAsks) ----------
+   * who = { kind (kindOf), ids: [their person ids – a sign-in may be shared] }. Screens ask these and never work it out themselves. */
+  function managerKind(w) { return !!w && (w.kind === 'admin' || w.kind === 'pastor'); }
+  /** May they answer requests to join this group (Add to the group, or Not now)? Its leaders, Administrators and Pastors. */
+  function answersAsks(who, group) {
+    var w = who || {};
+    return managerKind(w) || (!!group && group.type === 'life' && (w.ids || []).some(function (id) { return !!id && (group.leaderIds || []).indexOf(id) >= 0; }));
+  }
+  /** Do they see requests to join at all (To do on Home, a badge)? Administrators, Pastors, the church secretary (reads, never answers),
+   *  and anyone who leads a Midweek Group (only their own groups' requests). */
+  function seesAsks(who, settings, groups) {
+    var w = who || {}, sec = holders('secretary', settings);
+    return managerKind(w) || (w.ids || []).some(function (id) { return !!id && sec.indexOf(id) >= 0; })
+      || (groups || []).some(function (g) { return answersAsks({ ids: w.ids }, g); });
+  }
+  /** May this person ask to join? Not someone under 18 (they ask a parent or the office); today: 'YYYY-MM-DD'. */
+  function mayAskToJoin(person, today) { return !!person && !under18(person, today); }
+
   /** The people (ids) with a job in a part: chosen in Settings, or the defaults. people: active people only, as the caller sees them. */
   function jobHolders(job, part, settings, people) {
     var j = JOBS[job]; if (!j || j.parts.indexOf(part) < 0) return [];
@@ -474,7 +492,7 @@ var Access = (function () {
     ABILITIES: ABILITIES, abilityIds: abilityIds, SENIOR_ONLY: SENIOR_ONLY, pastorTicks: pastorTicks, abilityPerms: abilityPerms,
     ATTENDEE_ROWS: ATTENDEE_ROWS, ATTENDEE_OPTIONS: ATTENDEE_OPTIONS, ATTENDEE_CAN: ATTENDEE_CAN, attendeeCan: attendeeCan,
     TIERS: TIERS, seesCare: seesCare, seesVolunteers: seesVolunteers,
-    JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
+    JOBS: JOBS, jobHolders: jobHolders, POSITIONS: POSITIONS, holders: holders, CHILD_EXTRA: CHILD_EXTRA, childExtra: childExtra, under18: under18, answersAsks: answersAsks, seesAsks: seesAsks, mayAskToJoin: mayAskToJoin, TEAM_PERMS: TEAM_PERMS, isTeamPerm: isTeamPerm, leadsTeam: leadsTeam, teamAllows: teamAllows,
     PARTS: PARTS, part: part, partPerms: partPerms, isPartPerm: isPartPerm, allows: allows,
     summary: summary, overviewKinds: overviewKinds,
     APPS: APPS, apps: apps, MENU: MENU, MENU_WORDS: MENU_WORDS, bandOf: bandOf

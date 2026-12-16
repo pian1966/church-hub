@@ -58,7 +58,7 @@
     var html = '<div class="me-who">' + H.avatar(p, 56) + '<div><h1>' + esc(H.name(p)) + '</h1>' + (chips ? '<div class="row me-chips">' + chips + '</div>' : '') +
       '<p class="lead">' + T('Keep your details up to date, so the church can reach you.') + '</p></div></div>' + tabs('') +
       (window.CelebrateUI ? CelebrateUI.card(p) : '');
-    var top = H.isOn('rosters') ? serveTop() + soon() : '', answering = H.isOn('rosters') && pending().length;
+    var top = (window.LifeUI ? LifeUI.answers() : '') + (H.isOn('rosters') ? serveTop() + soon() : ''), answering = H.isOn('rosters') && pending().length;   // an answer to asking to join a Midweek Group comes first
     html += top + '<div class="grid2">';
     // Contact details: the person can change these themselves (security rules allow name, email and mobile)
     html += '<section class="panel"><h2>' + T('Contact details') + '</h2><dl class="kv">' +

@@ -18,8 +18,11 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.157';
+  var NEWS_FOR = '0.158';
   var NEWS = [
+    { date: '2026-12-16', who: ['everyone'], app: 'life', btn: ['Midweek Groups', 'Ask to join'], text: TX('Midweek Groups now has Find a group: see which groups are looking for new people – when they meet, where and who leads them – and tap Ask to join. The answer comes back to you on Me.') },
+    { date: '2026-12-16', who: ['lifelead'], app: 'life', btn: ['When and where', 'Add to the group'], text: TX('Group leaders: in When and where, switch on Show in Find a group to let people find your group. People who ask to join appear on your group with Add to the group and Not now…, and under To do on Home.') },
+    { date: '2026-12-16', who: ['admin', 'pastor'], app: 'life', btn: ['Midweek Groups'], text: TX('People asking to join a Midweek Group now come to the church office: Administrators and Pastors see every request under Midweek Groups → Asking to join, and can add the person or answer Not now. The church secretary sees the list too, but cannot answer.') },
     { date: '2026-12-14', who: ['everyone'], not: ['attendee'], app: 'people', text: TX('Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.') },
     { date: '2026-12-16', who: ['attendee'], app: 'board', btn: ['Community board'], text: TX('The Community board is now open to you: you can read the notices the church family has pinned. Look for it in the menu.') },
     { date: '2026-12-16', who: ['admin', 'senior'], app: 'settings', btn: ['Settings'], text: TX('Settings → Access and roles has a new tick for attendees, “See the Community board”: they can then read its notices (never pin, report or change one). An Archives record can also be shared with “The whole church”, which only an Administrator can choose.') },
@@ -259,6 +262,7 @@
     { id: 'petty-cash', btn: ['Petty cash'], who: ['admin', 'pastor', 'rosters', 'kids'], app: 'petty', href: '#/petty', text: TX('Took cash for a spend? Record it at once as “I have the cash – slip to follow”, then add the photo of the slip when you have it.') },
     { id: 'help-ask', btn: ['Help'], who: ['everyone'], app: 'help', href: '#/help', text: TX('Not sure how to do something? Open Help, type or say your question, and get an answer written for you.') },
     { id: 'events-cal', btn: ['Add to my calendar'], who: ['everyone'], app: 'events', href: '#/events', text: TX('Signed up for an event? Open it and tap Add to my calendar – your phone reminds you too.') },
+    { id: 'find-group', btn: ['Midweek Groups', 'Find a group', 'Ask to join'], who: ['everyone'], app: 'life', href: '#/life', text: TX('Not in a Midweek Group yet? Open Midweek Groups and look at Find a group: the groups that are looking for new people are there, each with Ask to join.') },
     { id: 'study-past', btn: ['Past studies'], who: ['everyone'], app: 'life', href: '#/life', text: TX('Missed a Midweek Group? Its page keeps Past studies, with the notes for each week.') },
     { id: 'board-help', who: ['everyone'], app: 'board', href: '#/board', text: TX('Tap a note on the Community board to see all of it and write privately to the person who pinned it.') },
     { id: 'market-photos', who: ['everyone'], app: 'market', href: '#/market', text: TX('Listing something on the Marketplace? Add up to three photos – Church & Trellis makes them small, so they cost little data.') },

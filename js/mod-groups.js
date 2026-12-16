@@ -23,12 +23,14 @@
     if (window.CustomGroups) n += CustomGroups.forPerson(S.list('customGroups'), u.id, H.can('*')).length;
     return n;
   }
+  /** What is waiting in one kind of group (e.g. people asking to join a Midweek Group): its badge, if it has one. */
+  function waiting(m) { try { return m.badge ? +m.badge(H.user()) || 0 : 0; } catch (e) { return 0; } }
   /** The tabs at the top of the Groups page and of each kind of group's page. */
   function tabs(active) {
-    var t = [['groups', T('My groups')]].concat(H.groupMods().map(function (m) { return [m.id, T(m.name)]; }));
+    var t = [['groups', T('My groups')]].concat(H.groupMods().map(function (m) { return [m.id, T(m.name), waiting(m)]; }));
     return '<nav class="seg me-tabs groups-tabs" aria-label="' + esc(label()) + '">' + t.map(function (x) {
       var on = x[0] === active;
-      return '<a href="#/' + x[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</a>';
+      return '<a href="#/' + x[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(x[1]) + (x[2] ? ' <span class="badge" aria-label="' + esc(T('{n} new', { n: x[2] })) + '">' + (x[2] > 99 ? '99+' : x[2]) + '</span>' : '') + '</a>';
     }).join('') + '</nav>';
   }
   function render() {
@@ -42,6 +44,7 @@
     id: 'groups', desc: 'Care Groups, Midweek Groups and Leadership in one place', icon: PEOPLE, tint: '#3E6E8E',
     show: function () { return H.groupMods().length > 0 || !!(window.CustomGroupsUI && CustomGroupsUI.show()); },
     render: function () { return render(); },
+    badge: function () { return H.groupMods().reduce(function (n, m) { return n + waiting(m); }, 0); },   // e.g. people asking to join a Midweek Group
     stat: function (u) { var n = count(u); return n ? TN('{n} group', '{n} groups', n) : T(this.desc); },
     tabs: tabs
   };

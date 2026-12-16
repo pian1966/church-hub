@@ -8,8 +8,8 @@ Settings → Apps (it's off until then).
 For: Administrators, Council members, Librarians and members
 Also asked: Where are the minutes? Can I see my contract? Why is the Archive not on my menu?
 
-Only Administrators and Council members can open, search or manage the Archives. Librarians and other members see a
-notice that access is restricted. An Administrator or Council member can see only the records their role and the
+Only Administrators and Council members can open, search or manage the Archives. Everyone else who signs in sees only the
+documents the church has shared with **The whole church** – a short list to open or download, with nothing to add or change. An Administrator or Council member can see only the records their role and the
 record's own settings allow:
 - records marked for **every Council member**, or for **the whole church** (everyone who signs in, attendees too – only an Administrator can choose that);
 - records for a **leadership group** you serve on (e.g. the Council's minutes, if you are on the Council);

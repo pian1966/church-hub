@@ -1,9 +1,11 @@
 /* Church & Trellis – Archive: the church's records in one safe place – Council minutes, architectural plans, staff contracts,
  * annual appraisals and anything else. Each record has a date, a category, a file (kept in Church & Trellis, up to 15 MB) or a
  * link to where it is kept, and says who can see it. Off until an Administrator switches it on (Settings → Apps).
- * The Archive is part of the Library and is available only to Administrators and Council members; within that group,
- * each record keeps its existing visibility rule (everyone / a leadership group / Administrators and Pastors / private).
- * Administrators add records and see them all.
+ * The Archive is part of the Library. Administrators and Council members see the records their access allows; within that group,
+ * each record keeps its visibility rule (every Council member / a leadership group / Administrators and Pastors / private).
+ * Administrators add records and see them all. A record can be shared with "The whole church" (access 'church', an Administrator's
+ * choice, asked about first): everyone who signs in reads it, and for them the page is a plain shelf of the shared documents
+ * (title, date, folder, open or download) – no adding, no folder tools; a Council member can open one but not change it.
  * Records sit in folders (the church's categories; a folder may be inside another). A folder that sorts by date shows
  * Year → Month folders made from each record's date. Before saving, Church & Trellis says where the record will go and asks
  * about a date that looks wrong; the summary can be switched off on a device (Store.pref 'archiveAsk'), the date
@@ -39,6 +41,19 @@
     return administrator() || councilMember();
   }
   function visible() { var w = who(); return canAccess() ? S.list('archive').filter(function (r) { return A.sees(r, w); }) : []; }
+  /** The documents the whole church may read – all that anyone outside the Administrators and the Council sees. */
+  function shared() { var w = who(); return S.list('archive').filter(function (r) { return r.access === 'church' && A.sees(r, w); }).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }); }
+  /** May this person open this record's file or link? Administrators and Council members (by its rule), anyone for a whole-church document. */
+  function reads(r) { return !!r && A.sees(r, who()) && (canAccess() || r.access === 'church'); }
+  /** Only an Administrator changes a whole-church document (a Council member can read it, nothing more). */
+  function mayChange(r) { return keeper() && (r.access !== 'church' || administrator()); }
+  /** The shelf: for everyone who is not an Administrator or on the Council – the documents the church has shared, nothing to add or change. */
+  function shelf(tabs) {
+    var list = shared(), loading = S.needed && !S.needed('archive');
+    var head = '<div class="page-head"><div><h1>' + T('Archives') + '</h1><p class="lead">' + T('Documents the church has shared with everyone.') + '</p></div></div>' + tabs;
+    if (!list.length) return head + '<div class="empty ar-empty">' + H.icon(BOX, 34) + '<p>' + (loading ? T('Loading…') : T('The church has not shared any documents here yet.')) + '</p></div>';
+    return head + '<div class="list ar-docs ar-shelf">' + list.map(function (r) { return item(r, false, true); }).join('') + '</div>';
+  }
   function cats() { return A.cats(S.settings()); }
   function catName(id) { var c = A.cat(S.settings(), id); return c ? T(c.name) : T('Other records'); }
   /** Folders in the order of the tree, each with its path ("Plans › Hall extension"), for a dropdown. */
@@ -88,12 +103,12 @@
     return '<div class="item rec-item ar-item" data-find="' + esc([r.title, r.note, r.aboutName, r.file ? r.file.name : '', where ? place(r.cat, r.date) : ''].join(' ')) + '">' + badge(r) +
       '<span class="grow ar-body"><b data-own-words>' + esc(r.title) + '</b>' + (where ? '<small class="ar-where-tag">' + H.icon(FOLDER, 13) + ' ' + esc(place(r.cat, r.date)) + '</small>' : '') +
       '<small class="ar-meta">' + bits.map(esc).join(' · ') + '</small>' + (r.note ? (window.RichText && RichText.formatted(r.note) ? '<div class="rich small ar-note" data-own-words>' + RichText.html(r.note) + '</div>' : '<small class="ar-note" data-own-words>' + esc(r.note) + '</small>') : '') +
-      (edit ? '<small class="ar-tags"><span class="tag grey">' + H.icon(H.ICON.lock, 12) + ' ' + esc(accessText(r)) + '</span>' + (r.shownTo ? ' <span class="tag grey">' + esc(T('Shown to {name}', { name: r.aboutName })) + '</span>' : '') + '</small>' : '') + '</span><span class="rec-acts">' +
+      (edit ? '<small class="ar-tags"><span class="tag grey">' + H.icon(r.access === 'church' ? H.ICON.eye : H.ICON.lock, 12) + ' ' + esc(r.access === 'church' ? T('The whole church') : accessText(r)) + '</span>' + (r.shownTo ? ' <span class="tag grey">' + esc(T('Shown to {name}', { name: r.aboutName })) + '</span>' : '') + '</small>' : '') + '</span><span class="rec-acts">' +
       (mayPreview(r) && !S.offline() ? '<button class="btn small primary" data-act="archive:preview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
       (A.embedUrl(r.link) && !S.offline() ? '<button class="btn small primary" data-act="archive:linkpreview" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.eye, 16) + T('Preview') + '</button>' : '') +
       (r.file ? '<button class="btn small" data-act="archive:open" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.download, 16) + T('Download') + '</button>' : '') +
       (A.link(r.link) ? '<a class="btn small" href="' + esc(A.link(r.link)) + '" target="_blank" rel="noopener noreferrer" data-act="archive:link" data-id="' + esc(r.id) + '">' + H.icon(H.ICON.link, 16) + T('Open the link') + '</a>' : '') +
-      (edit ? '<button class="icon-btn ghost" data-act="archive:edit" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Edit {name}', { name: r.title })) + '" title="' + esc(T('Edit')) + '">' + H.icon(PEN, 16) + '</button>' +
+      (edit && mayChange(r) ? '<button class="icon-btn ghost" data-act="archive:edit" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Edit {name}', { name: r.title })) + '" title="' + esc(T('Edit')) + '">' + H.icon(PEN, 16) + '</button>' +
         '<button class="icon-btn ghost" data-act="archive:del" data-id="' + esc(r.id) + '" aria-label="' + esc(T('Delete {name}', { name: r.title })) + '" title="' + esc(T('Delete')) + '">' + H.icon(H.ICON.trash, 16) + '</button>' : '') + '</span></div>';
   }
   /** A date-sorted folder is usually filed monthly: the months of this year with nothing filed yet (up to last month), for the people who file them. */
@@ -155,8 +170,7 @@
   function page(tabs) {
     if (S.need && !administrator()) S.need('archive');   // the "The whole church" documents (Store: one query, when the Archives open)
     tabs = tabs || '';
-    if (!canAccess()) return '<div class="page-head"><div><h1>' + T('Archives') + '</h1></div></div>' + tabs + '<p class="note warn" role="status">' +
-      T('Restricted View — Access restricted to Council members and Administrators only.') + '</p>';
+    if (!canAccess()) return shelf(tabs);
     var edit = keeper(), all = visible(), st = S.settings();
     if (state.folder && !A.cat(st, state.folder)) state.folder = '', state.yr = '', state.mo = 0;
     var f = state.folder ? A.cat(st, state.folder) : null;
@@ -339,6 +353,8 @@
     return '<div class="note warn ar-warn" data-code="' + w.code + '"><span>' + esc(text) + '</span>' + (fix ? ' ' + fix : '') + '</div>';
   }
   /** Shows, in the same dialog, what Church & Trellis is about to do – and any question about the date – before saving. */
+  /** Is this save about to share a document with the whole church (new, or changed to it)? */
+  function sharing(rec, old) { return rec.access === 'church' && !(old && old.access === 'church'); }
   function review(rec, old, file, warns) {
     var box = document.getElementById('ar-check'), formEl = document.getElementById('ar-form'), ft = document.getElementById('ar-foot'); if (!box) return;
     var c = A.cat(S.settings(), rec.cat), to = place(rec.cat, rec.date), from = old ? place(old.cat, old.date) : '', lines = [];
@@ -350,11 +366,12 @@
     if (file) lines.push(T('Keep {file} ({size}) in Church & Trellis.', { file: file.name, size: A.sizeText(file.size) }));
     else if (rec.link && (!old || old.link !== rec.link)) lines.push(T('Keep a link to where it is kept.'));
     if (rec.displayOnApplication && !(old && old.displayOnApplication)) lines.push(T('Show it on the Membership Application Form, where everyone who signs in can read it.'));
-    box.innerHTML = (warns.length ? '<h3 class="ar-check-h">' + T('Please check the date') + '</h3>' + warns.map(function (w) { return warning(w, rec); }).join('') : '') +
+    var share = sharing(rec, old);
+    box.innerHTML = (share ? '<p class="note warn ar-share" role="alert">' + esc(T('Everyone who signs in will be able to read {title}.', { title: rec.title })) + '</p>' : '') + (warns.length ? '<h3 class="ar-check-h">' + T('Please check the date') + '</h3>' + warns.map(function (w) { return warning(w, rec); }).join('') : '') +
       '<h3 class="ar-check-h">' + T('Here’s what Church & Trellis is about to do') + '</h3><ul class="ar-plan">' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
-      (asks() ? '<label class="set-row ar-noask"><span class="set-l"><b>' + T('Don’t show this summary again') + '</b><small>' + T('Save straight away from now on. Church & Trellis will still ask when a date looks wrong. You can switch it back on under More.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="ar-noask" aria-label="' + esc(T('Don’t show this summary again')) + '"></span></label>' : '');
+      (asks() && !share ? '<label class="set-row ar-noask"><span class="set-l"><b>' + T('Don’t show this summary again') + '</b><small>' + T('Save straight away from now on. Church & Trellis will still ask when a date looks wrong. You can switch it back on under More.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="ar-noask" aria-label="' + esc(T('Don’t show this summary again')) + '"></span></label>' : '');
     formEl.hidden = true; box.hidden = false; keyNote(true);
-    ft.innerHTML = '<button class="btn" data-act="archive:back">' + T('Go back and change it') + '</button><button class="btn primary save" data-act="archive:save" data-id="' + esc(old ? old.id : '') + '" data-sure="1">' + T(warns.length ? 'Save anyway' : 'Save') + '</button>';
+    ft.innerHTML = (share ? '<button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' : '') + '<button class="btn" data-act="archive:back">' + T('Go back and change it') + '</button><button class="btn primary save" data-act="archive:save" data-id="' + esc(old ? old.id : '') + '" data-sure="1">' + T(share ? 'Share with the whole church' : warns.length ? 'Save anyway' : 'Save') + '</button>';
     var first = ft.querySelector('.save'); if (first) first.focus();
   }
   /** The "shaded boxes" key means nothing on the summary. */
@@ -372,7 +389,7 @@
     H.modal(H.dialogHead(isNew ? T('New folder') : T('Change this folder'), T('Folders keep the church’s records in order, like folders on a computer.')) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Name') + '<input id="af-name" maxlength="60" value="' + esc(c.name ? T(c.name) : '') + '"></label>' +
       '<label class="field">' + T('Inside') + '<select id="af-parent"><option value="">' + T('At the top of the Archives') + '</option>' + tree(c.id || null).map(function (x) { return opt(x.c.id, x.path, c.parent); }).join('') + '</select></label>' +
-      '<label class="field">' + T('Who can see new documents in it') + '<select id="af-access">' + accessChoices(c.access).map(function (a) { return opt(a[0], T(a[1]), c.access); }).join('') + '</select><small>' + T('Each document can still be changed. Documents already in the folder keep who can see them.') + '</small></label>' +
+      '<label class="field">' + T('Who can see new documents in it') + '<select id="af-access">' + A.ACCESS.filter(function (a) { return a[0] !== 'church'; }).map(function (a) { return opt(a[0], T(a[1]), c.access); }).join('') + '</select><small>' + T('Each document can still be changed. Documents already in the folder keep who can see them.') + '</small></label>' +
       '<label class="set-row"><span class="set-l"><b>' + T('Sort by year and month') + '</b><small>' + T('Church & Trellis puts each document into a year and a month by its date – for meetings held every month. Nobody has to make the year and month folders.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="af-bydate"' + (c.byDate ? ' checked' : '') + ' aria-label="' + esc(T('Sort by year and month')) + '"></span></label>' +
       '<p id="af-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot">' + (isNew ? '' : '<button class="btn ar-del" data-act="archive:folderdel" data-id="' + esc(c.id) + '"' + (used || inner ? ' disabled title="' + esc(T('Move or delete what is in it first.')) + '"' : '') + '>' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button><span class="grow"></span>') +
@@ -420,7 +437,7 @@
         }
         form({ cat: c.id, access: c.access, date: date });
       },
-      edit: function (el) { var r = S.get('archive', el.dataset.id); if (r && keeper()) form(r); },
+      edit: function (el) { var r = S.get('archive', el.dataset.id); if (r && mayChange(r)) form(r); },
       save: function (el) {
         if (!keeper()) return;
         var old = el.dataset.id ? S.get('archive', el.dataset.id) : null, err = document.getElementById('ar-err');
@@ -442,7 +459,7 @@
         if (!el.dataset.sure) {
           var fc = A.cat(S.settings(), rec.cat), warns = A.checkDate({ date: rec.date, title: rec.title, fileName: file ? file.name : (old && old.file ? old.file.name : ''), today: H.today(),
             byDate: !!(fc && fc.byDate), recs: S.list('archive').filter(function (x) { return x.cat === rec.cat; }), id: rec.id });
-          if (warns.length || asks() || el.dataset.review) { err.hidden = true; review(rec, old, file, warns); return; }
+          if (warns.length || asks() || el.dataset.review || sharing(rec, old)) { err.hidden = true; review(rec, old, file, warns); return; }
         } else if (document.getElementById('ar-noask') && document.getElementById('ar-noask').checked) S.pref('archiveAsk', 'off');
         var why = (old ? 'Changed the archive record “' : 'Added to the archive: “') + rec.title + '” (' + place(rec.cat, rec.date) + '; seen by: ' + rec.access + (rec.shownTo ? ' and the person it is about' : '') + ')';
         var done = function () { H.closeModal(); H.render(); H.toast(T('Saved')); if (file && !S.isLive()) H.toast(T('The demo keeps files only until you close the page.')); };
@@ -466,14 +483,14 @@
         }).then(syncRecord).then(done, fail);
       },
       del: function (el) {
-        var r = S.get('archive', el.dataset.id); if (!r || !keeper() || !H.confirmBtn(el, '✕?')) return;
+        var r = S.get('archive', el.dataset.id); if (!r || !mayChange(r) || !H.confirmBtn(el, '✕?')) return;
         if (r.displayOnApplication && !administrator()) { H.toast(T('Only an Administrator can remove a document displayed on the membership form.'), true); return; }
         var remove = r.displayOnApplication ? S.removeApplicationDocument(r.id, r.file && r.file.parts) : Promise.resolve();
         remove.then(function () { S.remove('archive', r.id, 'Deleted the archive record “' + r.title + '” (' + catName(r.cat) + ')'); H.render(); H.toast(T('Deleted')); })
           .catch(function (e) { console.error(e); H.toast(T('Couldn’t remove the document from the membership form. Please try again.'), true); });
       },
       open: function (el) {
-        var r = S.get('archive', el.dataset.id); if (!canAccess() || !r || !r.file || !A.sees(r, who())) return;
+        var r = S.get('archive', el.dataset.id); if (!r || !r.file || !reads(r)) return;
         downloadRecord(r);
       },
       preview: function (el) {
@@ -486,13 +503,13 @@
       },
       linkpreview: function (el) {
         var r = S.get('archive', el.dataset.id);
-        if (canAccess() && r && A.sees(r, who()) && A.embedUrl(r.link)) linkedPreviewDialog(r);
+        if (reads(r) && A.embedUrl(r.link)) linkedPreviewDialog(r);
       },
       previewdownload: function (el) {
         var r = S.get('archive', el.dataset.id);
         if (canAccess() && r && mayPreview(r)) downloadRecord(r);
       },
-      link: function (el) { var r = S.get('archive', el.dataset.id); if (canAccess() && r && A.sees(r, who())) logOpen(r); },   // the link itself opens in a new tab
+      link: function (el) { var r = S.get('archive', el.dataset.id); if (reads(r)) logOpen(r); },   // the link itself opens in a new tab
       storageinfo: function () { storageDialog(); },
       go: function (el) {
         state.folder = el.dataset.folder || ''; state.yr = el.dataset.yr || ''; state.mo = +el.dataset.mo || 0; state.q = '';

@@ -3,7 +3,7 @@
 The Community board is a corkboard of sticky notes: ask for help, offer it, share a notice or say thank you. A keeper checks
 every notice before anyone else sees it. The church switches it on in **Settings → Apps** (it's off until then). Church Partners,
 staff and leaders can see and use it. Attenders (people who only come along) can read it, but not pin, report or change a notice,
-only if the church ticks **See the Community board** in **Settings → Access and roles** (Attendees); it is off until then.
+only if the church ticks **See the Community board** in **Settings → Access and roles** (Attendees); it is off until then. An attender sees the approved notices, the church's note and the **Show only…** filter, with no **Pin a notice** button, **My notices** tab or report button, and they see the latest three on Home. When you pin a notice you are told **Attendees can see this too.** if the church has ticked it. When an Administrator first ticks it, they are warned how many notices are already on the board, since those were pinned when only Church Partners could see them.
 
 ## How do I put a notice on the board?
 For: Everyone

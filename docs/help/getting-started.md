@@ -212,11 +212,11 @@ There is no separate switch for birthdays and anniversaries. Church & Trellis sh
 name of people who agreed to the **Church directory**. To be left out, change your **Church directory** choice under **Me → Consent**.
 
 ## What is "Birthdays and anniversaries this week" on Home?
-For: Pastors, Administrators, Carers, Group leaders
+For: Pastors, Administrators, Church Partners, Carers, Group leaders
 Also asked: Upcoming birthdays. Who has a birthday soon? Birthday list. Anniversaries this week. May be a hard day.
 
 Home shows the birthdays and wedding anniversaries of the next seven days, soonest first. Pastors and Administrators see everyone;
-carers and Midweek Group leaders see the people in the groups they lead who agreed to share their birthday with the group. Pastors and Administrators can tap **Send a message** on any line, on the day or ahead of it – it opens a message to that person (or to both of a couple on a wedding anniversary) with a warm greeting ready to send or change. People who haven’t agreed to share are not listed.
+carers and Midweek Group leaders see the people in the groups they lead who agreed to share their birthday with the group. Pastors and Administrators can tap **Send a message** on any line, on the day or ahead of it – it opens a message to that person (or to both of a couple on a wedding anniversary) with a warm greeting ready to send or change. Church Partners (and attendees, when the church ticks **See the church directory** for them) see the people in the church directory: one line each, with **Birthday** or **Wedding anniversary** and the day, never a year or an age. A husband and wife the directory names as each other appear on one line. A name opens the person’s page in the directory; there is no **Send a message** button. People who haven’t agreed to share are not listed.
 
 Pastors also see **May be a hard day**: someone whose husband or wife has died, on the anniversary of the death or of their
 wedding – a call or a visit may mean a lot. Only Pastors see it, and each time it is shown it is written in the audit log.

@@ -719,7 +719,7 @@ module.exports = async function (ctx) {
   await finish(s);
   console.log('The staff member a contract is about:');
   s = await as('lerato.khumalo@example.com');
-  check((await sees(s)) === 'nn' && (await s.text()).includes('Restricted View — Access restricted to Council members and Administrators only.'), 'a standard member sees the restricted notice and no archive records');
+  check((await sees(s)) === 'nn' && (await s.text()).includes('The church has not shared any documents here yet.'), 'a standard member sees only what the church has shared, and no archive records');
   check(!(await s.page.$('[data-act="archive:preview"]')) && await deniedPreview(s, ar) && await deniedArchive(s, ar),
   'a standard member cannot preview, query, or download archive contents directly');
   await s.go('library/all');
@@ -730,7 +730,7 @@ module.exports = async function (ctx) {
   await finish(s);
   console.log('Someone else (Basic access), who is a librarian:');
   s = await as('megan.smith@example.com');
-  check((await sees(s)) === 'nn' && !!(await s.page.$('nav a[href="#/library"]')) && !(await s.page.$('nav a[href="#/archive"]')) && (await s.text()).includes('Restricted View — Access restricted to Council members and Administrators only.'), 'a librarian sees the locked Archives tab and restricted notice, not records');
+  check((await sees(s)) === 'nn' && !!(await s.page.$('nav a[href="#/library"]')) && !(await s.page.$('nav a[href="#/archive"]')) && (await s.text()).includes('The church has not shared any documents here yet.'), 'a librarian sees the Archives shelf (nothing shared yet), not records');
   check(await deniedPreview(s, ar) && await deniedArchive(s, ar),
     'a librarian cannot query, preview, or download archive contents directly');
   await s.go('library/all'); await s.page.waitForTimeout(400); t = await s.text();
@@ -762,10 +762,10 @@ module.exports = async function (ctx) {
   await finish(s);
   console.log('A Pastor, and the Senior Pastor:');
   s = await as('pieter.vanwyk@example.com');
-  check((await sees(s)) === 'nn' && (await s.text()).includes('Restricted View — Access restricted to Council members and Administrators only.'), 'a Pastor who is not a Council member sees only the restricted notice');
+  check((await sees(s)) === 'nn' && (await s.text()).includes('The church has not shared any documents here yet.'), 'a Pastor who is not a Council member sees only the shelf of shared documents');
   await finish(s);
   s = await as('pieter.vanwyk@example.com', 'p03');
-  check((await sees(s)) === 'nn' && (await s.text()).includes('Restricted View — Access restricted to Council members and Administrators only.') && !(await s.page.$('[data-act="archive:add"]')), 'Senior Pastor status alone does not grant Archive access or editing');
+  check((await sees(s)) === 'nn' && (await s.text()).includes('The church has not shared any documents here yet.') && !(await s.page.$('[data-act="archive:add"]')), 'Senior Pastor status alone does not grant Archive access or editing');
   await s.go('library/all'); await s.page.waitForTimeout(300);
   check(!!(await s.page.$('[data-act="library:libs"]')) && !(await s.page.$('[data-act="library:add"]')) && !!(await s.page.$('[data-act="library:policy"]')), 'the Senior Pastor chooses the librarians and may change the policy, without being a librarian');
   await click(s, '[data-act="library:libs"]'); await fill(s, '.cg-q[data-for="lib-libs"]', 'tim jac'); await s.page.waitForTimeout(400); await click(s, '.cg-hits .cg-pick'); await s.settle();
@@ -1139,5 +1139,46 @@ module.exports = async function (ctx) {
   box = await s.page.$eval('#rv-box', e => e.textContent);
   check(/4\.3/.test(box) && /3 ratings/.test(box) && !/Clare Jacobs|David Smith|Kavi Govender|A clear, warm book/.test(box) && /shown only to church members/.test(box), 'an attendee, with the names switch off, sees the stars and the count but no reviews or names, and is told why');
   check((await s.page.evaluate(() => Store.stats().reads.by.bookReviews || 0)) <= 1, '…only their own review is looked for (one read), not everyone’s – nothing is refused (checked below)');
+  await finish(s);
+  /* ---------- The whole church: one document the church shares with everyone who signs in (16 Dec 2026) ---------- */
+  console.log('Archives: a document shared with the whole church:');
+  const wcSeed = on(seedDocs());
+  wcSeed['archive/wc1'] = { title: 'Church constitution', cat: 'minutes', date: '2026-10-13', access: 'church', link: 'https://example.org/constitution', _at: 1 };
+  wcSeed['leaderBodies/lbW'] = { name: 'Church Council', open: true, memberIds: ['p14'], names: { p14: 'Tim Jacobs' }, seats: { p14: { role: 'Chair', roles: ['Chair'], title: '', portfolios: [], kind: '', from: '2024-01-01', to: '' } }, past: [] };
+  wcSeed['archive/wc2'] = { title: 'Staff contract', cat: 'contracts', date: '2026-10-14', access: 'admin', link: 'https://example.org/contract', _at: 1 };
+  // Linda (Administrator) shares a new document with the whole church: asked first
+  s = await session('linda.pillay@example.com', wcSeed); await s.go('archive');
+  check(/The whole church/.test(await s.page.textContent('#ar-results')) && !!(await s.page.$('[data-act="archive:edit"][data-id="wc1"]')), 'an Administrator sees the “The whole church” tag and can change it');
+  await click(s, '[data-act="archive:add"]'); await s.page.waitForSelector('#ar-title');
+  check((await s.page.$$eval('#ar-access option', o => o.map(x => x.value))).includes('church'), '“The whole church” is offered to an Administrator in Who can see it');
+  await fill(s, '#ar-title', 'Parking plan'); await fill(s, '#ar-date', '2026-10-13'); await fill(s, '#ar-link', 'https://example.org/parking');
+  await select(s, '#ar-access', 'church'); await click(s, '[data-act="archive:save"]');
+  await s.page.waitForSelector('#ar-check:not([hidden])');
+  check(/Everyone who signs in will be able to read Parking plan\./.test(await s.page.textContent('#ar-check')), 'sharing with the whole church asks first, naming the document');
+  check(!!(await s.page.$('#ar-foot [data-act="archive:save"][data-sure]')) && !(await s.page.$('#ar-noask')), '…with Share with the whole church, and no way to switch the question off');
+  await click(s, '#ar-foot [data-act="archive:save"][data-sure]'); await s.settle();
+  docs = await s.docsNow(); check(!!find(docs, 'archive', d => d.title === 'Parking plan' && d.access === 'church'), '…and then it is saved for the whole church');
+  await finish(s);
+  // a folder never offers it
+  s = await session('linda.pillay@example.com', wcSeed); await s.go('archive');
+  const folderBtn = await s.page.$('[data-act="archive:folder"], [data-act="archive:folders"], [data-act="archive:newfolder"]');
+  if (folderBtn) { await folderBtn.click(); await s.page.waitForTimeout(300); const opts = await s.page.$$eval('#modal select option', o => o.map(x => x.value)); check(!opts.includes('church'), 'a folder’s “Who can see new documents in it” never offers “The whole church”'); }
+  await finish(s);
+  // a Council member can open it but not change it
+  s = await session('tim.jacobs@example.com', wcSeed); await s.go('library/archives'); await s.page.waitForTimeout(400); await goTo(s, 'wc1'); await s.page.waitForTimeout(300);
+  check(/The whole church/.test(await s.text()) && !(await s.page.$('[data-act="archive:edit"][data-id="wc1"]')) && !(await s.page.$('[data-act="archive:delete"][data-id="wc1"], [data-act="archive:del"][data-id="wc1"]')), 'a Council member sees a whole-church document, with no edit or delete on it');
+  await finish(s);
+  // a Church Partner and an attendee see only the shared document, on Library → Archives
+  for (const who of ['sipho.dlamini@example.com', 'jason.naidoo@example.com']) {
+    s = await session(who, wcSeed); await s.go('library'); await s.page.waitForSelector('[data-act="library:section"][data-section="archives"]');
+    check(!(await s.page.$('[data-act="library:section"][data-section="archives"] .lock, [data-act="library:section"][data-section="archives"][disabled]')), 'the Archives tab has no lock for ' + who.split('.')[0]);
+    await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForSelector('.page-head');
+    t = await s.text();
+    check(/Church constitution/.test(t) && !/Staff contract/.test(t) && !(await s.page.$('[data-act="archive:add"]')) && !(await s.page.$('[data-act="archive:edit"]')), '…and the page lists only the shared document, with no add or edit (' + who.split('.')[0] + ')');
+    await finish(s);
+  }
+  const bareSeed = on(seedDocs());
+  s = await session('jason.naidoo@example.com', bareSeed); await s.go('library'); await s.page.click('[data-act="library:section"][data-section="archives"]'); await s.page.waitForSelector('.page-head');
+  check(/The church has not shared any documents here yet\./.test(await s.text()), 'with nothing shared, it says so in one friendly line');
   await finish(s);
 };

@@ -4,6 +4,7 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
+- ✅ **Members see more – the screens** (0.157.0; 16 Dec 2026, branch `members-see-more-screens`, Sonnet 5.5, effort medium): attendees with "See the Community board" read the board (no Pin, My notices or report; Home and Me show the latest three; a warning with the notice count when an Administrator first ticks it); Church Partners, and attendees with "See the church directory", get Birthdays and anniversaries this week on Home from the directory (day only, a couple on one line from `Celebrate.partners`); Library → Archives is open to everyone, listing only documents shared with "The whole church", which only an Administrator can choose (asked first); "Every Council member" is the new wording of the old choice. Words in five languages, help pages, What's new, brochures, setup tool and tests.
 - ✅ **Members see more – rules and data** (0.156.9; 16 Dec 2026, branch `members-see-more-opus`, project document `claude/members-see-more-opus-prompt.md`; design `claude/members-see-notice-board-fable.md`
   sections 3, 5 and 7): (A) **attendees may read the Community board**, by a new tick in Settings → Attendees ("See the Community board", `attendeeCan` `board`,
   off until ticked): live and sorted notices only, never their own, never the Marketplace, no pinning, changing, reporting or taking down (`seesItem`, `Access` part

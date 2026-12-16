@@ -92,5 +92,36 @@ module.exports = async function (ctx) {
   check(!(await s.page.$('[data-act="board:contact"]')) && !(await s.page.$('[data-act="board:report"]')), '…and nothing to write to the poster or report');
   await s.page.keyboard.press('Escape');
   await s.go('home'); check(/Latest on the Community board/.test(await s.text()), '…and Home shows the latest notices');
+  await s.page.click('[data-act="board:hidecard"]'); await s.settle();
+  check(!/Latest on the Community board/.test(await s.text()), '…and “Hide this from my Home” works for an attendee too');
+  await s.go('board'); t = await s.text();
+  check(/Notices from the church family\. A keeper checks each one first\./.test(t) && !/My notices|Waiting for approval/.test(t), '…the lead says the notices are from the church family, with no My notices or Waiting tab');
+  await finish(s);
+  // An attendee reads an empty board: one friendly line, no button
+  const bare = Object.assign({}, ticked); Object.keys(bare).forEach(k => { if (k.startsWith('board/')) delete bare[k]; });
+  s = await session('jason.naidoo@example.com', bare);
+  await s.go('board'); t = await s.text();
+  check(/Notices from the church family will appear here\./.test(t) && !(await s.page.$('.cork-empty .btn')) && !(await s.page.$('[data-act="board:pin"]')), 'an empty board says one friendly thing to an attendee, with no button');
+  await finish(s);
+  // A Church Partner pinning a notice is told attendees can see it too, only once the church lets them
+  s = await session('tim.jacobs@example.com', ticked);
+  await s.go('board'); await s.page.click('[data-act="board:pin"]'); await s.page.waitForSelector('#bd-title');
+  check(/Attendees can see this too\./.test(await s.page.textContent('#modal')), 'the pin window says “Attendees can see this too.” when the tick is on');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', seed);
+  await s.go('board'); await s.page.click('[data-act="board:pin"]'); await s.page.waitForSelector('#bd-title');
+  check(!/Attendees can see this too\./.test(await s.page.textContent('#modal')), '…and says nothing about it when the tick is off');
+  await finish(s);
+  // Linda ticks "See the Community board": asked first, because notices are already on the board
+  s = await session('linda.pillay@example.com', seed);
+  await s.go('settings/attendees'); await s.page.waitForSelector('.st-att[value="board"]');
+  await s.page.check('.st-att[value="board"]'); await s.page.click('[data-act="settings:attendees"]');
+  await s.page.waitForSelector('[data-act="settings:attendeesgo"]');
+  check(/notices are on the board now\. They were pinned when only Church Partners could see them/.test(await s.page.textContent('#modal')), 'switching the board on for attendees asks first, saying how many notices they would read');
+  await s.page.click('#modal [data-act="hub:close"]'); await s.settle();
+  docs = await s.docsNow(); check(!(((docs['settings/church'] || {}).attendeeCan) || []).includes('board'), '…Cancel saves nothing about it');
+  await s.page.click('[data-act="settings:attendees"]'); await s.page.waitForSelector('[data-act="settings:attendeesgo"]');
+  await s.page.click('[data-act="settings:attendeesgo"]'); await s.settle();
+  docs = await s.docsNow(); check((docs['settings/church'].attendeeCan || []).includes('board'), '…“Let attendees see the board” saves the tick');
   await finish(s);
 };

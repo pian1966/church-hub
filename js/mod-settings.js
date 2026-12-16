@@ -89,13 +89,17 @@
   function sectionOf(id) { var all = shown(); if (MERGED[id]) id = 'access'; return all.filter(function (x) { return x[0] === id; })[0] || all[0]; }
   /** Settings → Attendees: what people on Basic access who aren't Church Partners (or staff) may see and do (settings.attendeeCan). */
   var ATTENDEE_ROWS = Access.ATTENDEE_ROWS;   // js/access.js
+  /** "See the Community board" is offered only while the Community board is switched on in Settings → Apps. */
+  function attRowShown(r) { return r[0] !== 'board' || H.isOn('board'); }
+  /** How many notices are on the board now (live or sorted) – what attendees would start to read. */
+  function boardNotices() { return S.list('board').filter(function (x) { return x.status === 'live' || x.status === 'done'; }).length; }
   function renderAttendees(st) {
     var on = Msg.attendeeCan(st), ppl = S.find('people', function (p) { return p.active !== false && p.familyRole !== 'child' && (p.appRole || 'member') === 'member' && !!p.email; });
     var att = ppl.filter(function (p) { return !Msg.partnerLevel(p); }).length, par = ppl.length - att;
     return '<section class="panel" id="st-att" data-noauto><h2>' + T('Attendees') + '</h2>' +
       '<p class="hint" style="margin-top:0">' + esc(T('People on Basic access who aren’t Church Partners or staff – usually people who come to church and have the app. Church Partners on Basic access get {access} automatically: they see the church directory and can reply to messages.', { access: H.partnerAccess() })) + '</p>' +
       (S.find('people', function () { return true; }).some(function (p) { return p.appRole; }) ? '<p class="hint">' + esc(T('Now: {a} attendees and {p} Church Partners on Basic access who can sign in.', { a: att, p: par })) + '</p>' : '') +
-      '<div class="set-rows">' + ATTENDEE_ROWS.map(function (r) {
+      '<div class="set-rows">' + ATTENDEE_ROWS.filter(attRowShown).map(function (r) {
         return '<label class="set-row"><span class="set-l"><b>' + esc(T(r[1])) + '</b><small>' + esc(T(r[2])) + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" class="st-att" value="' + r[0] + '"' + (on.indexOf(r[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(T(r[1])) + '"></span></label>';
       }).join('') + '</div>' +
       '<p class="hint">' + T('Everyone always sees their own details, the rosters they are on and the messages sent to them.') + '</p>' +
@@ -892,9 +896,23 @@
       },
       attendees: function () {
         if (limited() && !H.isRector()) return;
-        var on = [].map.call(document.querySelectorAll('.st-att:checked'), function (c) { return c.value; });
+        var on = [].map.call(document.querySelectorAll('.st-att:checked'), function (c) { return c.value; }), was = Msg.attendeeCan(S.settings());
+        if (!document.querySelector('.st-att[value="board"]') && was.indexOf('board') >= 0) on.push('board');   // the row is hidden while the board is off: keep what was chosen
+        var n = on.indexOf('board') >= 0 && was.indexOf('board') < 0 ? boardNotices() : 0;
+        if (n) {   // switching the board on for attendees: say what they will be able to read, and let the church think again
+          H.modal(H.dialogHead(T('Let attendees see the board?'), '') + '<div class="dlg-body"><p>' + esc(T('{n} notices are on the board now. They were pinned when only Church Partners could see them. Attendees will be able to read them, with the names and any phone numbers on them.', { n: n })) + '</p></div>' +
+            '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="settings:attendeesgo" data-on="' + esc(on.join(',')) + '">' + T('Let attendees see the board') + '</button></div>', T('Let attendees see the board?'));
+          return;
+        }
         S.setAttendeeCan(on, 'What attendees may do: ' + (on.join(', ') || 'nothing beyond their own page and messages'));
         H.render(); H.toast(T('Saved'));
+      },
+      /** The warning's "Let attendees see the board": save the ticks that were chosen. */
+      attendeesgo: function (el) {
+        if (limited() && !H.isRector()) return;
+        var on = (el.dataset.on || '').split(',').filter(function (v) { return Access.ATTENDEE_OPTIONS.indexOf(v) >= 0; });
+        S.setAttendeeCan(on, 'What attendees may do: ' + (on.join(', ') || 'nothing beyond their own page and messages') + ' (the church was told how many notices they would read)');
+        H.closeModal(); H.render(); H.toast(T('Saved'));
       },
       ministerroles: function () {
         if (!H.can('*') && !H.can('settings.manage')) return;

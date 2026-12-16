@@ -168,7 +168,7 @@
     if (n) buttons.push(['borrowed', 'Items I have borrowed', '', n]);
     if (libraryOn()) buttons.push(['library', 'Library', '']);
     if (libraryOn() && librarian()) buttons.push(['reviews', 'Reviews', active !== 'reviews' && RV.newDot() ? '<span class="rv-dot" role="img" aria-label="' + esc(T('New reviews')) + '"></span>' : '']);
-    if (H.isOn('archive')) buttons.push(['archives', 'Archives', ArchiveUI.canAccess() ? '' : H.icon(H.ICON.lock, 14)]);
+    if (H.isOn('archive')) buttons.push(['archives', 'Archives', '']);   // open to everyone: the shared documents (the page decides what each person sees)
     if (buttons.length < 2) return '';
     // The app's usual tab bar (as on Messages, Rosters, Me…), under the page's title
     return '<nav class="seg lib-section" aria-label="' + esc(T('Library')) + '">' + buttons.map(function (b) {

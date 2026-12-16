@@ -18,8 +18,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.156';
+  var NEWS_FOR = '0.157';
   var NEWS = [
+    { date: '2026-12-16', who: ['everyone'], not: ['attendee'], app: 'people', text: TX('Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.') },
+    { date: '2026-12-16', who: ['attendee'], app: 'board', btn: ['Community board'], text: TX('The Community board is now open to you: you can read the notices the church family has pinned. Look for it in the menu.') },
     { date: '2026-12-16', who: ['admin', 'senior'], app: 'settings', btn: ['Settings'], text: TX('Settings → Access and roles has a new tick for attendees, “See the Community board”: they can then read its notices (never pin, report or change one). An Archives record can also be shared with “The whole church”, which only an Administrator can choose.') },
     { date: '2026-12-16', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: Add from the paper list now has an “i” that explains what the paper list is.') },
     { date: '2026-12-16', who: ['admin', 'pastor', 'carer'], app: 'visits', btn: ['Pastoral care'], text: TX('The Seriously ill list now shows the church secretary and Care Group leaders the name, how serious it is, where the person is, since when and the date of the last visit, and the care entry itself is closed to them.') },
@@ -296,6 +298,8 @@
     { id: 'senior-viewas', btn: ['View as…'], who: ['senior'], text: TX('As Senior Pastor you can use View as… to see Church & Trellis the way another role sees it.') },
     // Staff who see the People list
     { id: 'people-search', btn: ['Advanced search'], who: ['staffwork'], app: 'people', href: '#/people', text: TX('Advanced search on People finds people by almost anything – their age, a birthday coming up, the service they serve at.') },
+    // Everyone who signs in: documents the church shares
+    { id: 'archive-shared', who: ['everyone'], app: 'library', href: '#/library/archives', text: TX('Documents the church shares with everyone are under Library → Archives, open to anyone who signs in.') },
     // Administrators and Council members (who open the Archives)
     { id: 'archive-search', who: ['archivist'], app: 'library', href: '#/library/archives', text: TX('Searching the Archives looks through every folder at once, and shows where each document is filed.') },
     // Administrators

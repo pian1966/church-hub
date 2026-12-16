@@ -502,8 +502,7 @@ Church Center-style member app (first part done: Me + Android app, Oct 2026), di
   - ⬜ Fluent speakers to check the new wording in every language (drafted by Claude), including the 0.54 words (terms of
     office, library reminders, formatting buttons)
   - ⬜ Formatting (0.54): use it for other documents shown in the app – the privacy notice, help pages, the church's own notices
-- ⬜ **Archives – "The whole church", the screens** (rules and data built 0.156.6, decided 16 Dec 2026): everyone who signs in may open the Archives page and read whole-church documents (today only Administrators and Council members open it); hide every write button for them; the Sonnet step `claude/members-see-more-screens-sonnet-prompt.md`, handover `docs/architecture/handover/members-see-more-sonnet.md`
-- ⬜ **Community board and Marketplace – what's next** (built in 0.97.0; plan: `docs/COMMUNITY-PLAN.md`): attendees may **see** the board, not post – a tick in Settings → Attendees, off until ticked (decided 16 Dec 2026, rules and data built 0.156.6; the screens – a warning when the tick is switched on, a look at phone width – are the Sonnet step `claude/members-see-more-screens-sonnet-prompt.md`); decide whether Thank-you notes need a keeper, and whether
+- ⬜ **Community board and Marketplace – what's next** (built in 0.97.0; plan: `docs/COMMUNITY-PLAN.md`): attendees may **see** the board, not post – a tick in Settings → Attendees, off until ticked (built 0.156.6 and 0.157.0); decide whether Thank-you notes need a keeper, and whether
   30 days is right; *Check after posting* for people whose notices are always approved; *To lend* in the Marketplace; keepers
   told of each new item in Messages too (today: Home's to-do list and a badge); fluent speakers to check the new words
 - ⬜ **Finances – budget and "are we on track?"** (plan: `docs/FINANCE-PLAN.md`): the Treasurer imports the year's budget from

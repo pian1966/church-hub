@@ -160,6 +160,7 @@ var Store = (function () {
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
+    if (c === 'archive' && !isAdmin() && (obj.access === 'church' || (obj.id && (get('archive', obj.id) || {}).access === 'church'))) { tell('Only Administrators can share a record with the whole church or change one that is.'); return obj; }
     var brandNew = !obj.id; if (brandNew) obj.id = uid(c.slice(0, 2));
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
@@ -2514,6 +2515,11 @@ var Store = (function () {
       // Community board and Marketplace (js/community.js): Church Partners and staff, never attendees, once switched on –
       // what is live or sorted/sold, their own, and everything for keepers (firestore.rules seesItem, keepsPart)
       var partnerHere = role() !== 'attendee' && (role() !== 'member' || (!!mine && (!window.Msg || Msg.partnerLevel(mine))));
+      // An attendee with the "board" tick in Settings → Attendees (off until ticked; decided 16 Dec 2026) reads only what is live or sorted on
+      // the Community board – never their own (they post nothing), never the Marketplace (firestore.rules seesItem)
+      if (me && !partnerHere && role() === 'member' && (st.modules || {}).board === true && window.Msg && Msg.attendeeCan(st).indexOf('board') >= 0) {
+        want['board:live'] = c('board').where('status', '==', 'live'); want['board:done'] = c('board').where('status', '==', 'done');
+      }
       ['board', 'market'].forEach(function (pt) {
         if (!me || !partnerHere || (st.modules || {})[pt] !== true) return;
         var chosen = (st.keepers || {})[pt], keeps = !previewRole && (Array.isArray(chosen) ? chosen.indexOf(me) >= 0 : is('admin', 'pastor') || (st.rosterExtra || []).indexOf(me) >= 0);
@@ -2702,6 +2708,10 @@ var Store = (function () {
         if (is('admin')) out.libraryDuplicateIgnores = fs.collection('libraryDuplicateIgnores');
         else if (previewLib || (!previewRole && me && (st.librarianIds || []).indexOf(me) >= 0)) out['libraryDuplicateIgnores:all'] = fs.collection('libraryDuplicateIgnores');
       }
+      // The Archives' "The whole church" documents (access church): every signed-in person reads them (firestore.rules seesRecord), asked for
+      // when the Archives page opens and not at every start. Administrators already have every record (extras()). Cost: one query – one read
+      // per such document, or one read if there are none – the first time the page opens in a visit; after that only what changes.
+      if (c === 'archive' && me && !previewRole && !is('admin') && ((st.modules || {}).archive === true || (st.modules || {}).library === true)) out['archive:church'] = fs.collection('archive').where('access', '==', 'church');
       return out;
     }
     function need(c) {
@@ -2803,7 +2813,7 @@ var Store = (function () {
     }
     /** Has a list asked for with need() arrived? (Lists that are always loaded: true.) */
     function needed(c) { return !LAZY_LISTS[c] || !!(lazyWait[c] && lazyWait[c].ready); }
-    var LAZY_LISTS = { books: 1 };
+    var LAZY_LISTS = { books: 1, archive: 1 };
     function stopLazy() {
       Object.keys(lazySubs).forEach(function (k) { try { lazySubs[k](); } catch (e) {} delete raw[k]; }); lazySubs = {}; lazyWait = {};
       delete raw.libraryCatalogue; catSt = { mode: '', at: 0, asking: null, ok: false, auto: false, checkedAt: catSt.checkedAt || 0 }; serverSeen = {};

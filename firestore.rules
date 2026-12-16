@@ -17,7 +17,7 @@ rules_version = '2';
 //   (only people who agreed to be in it).
 // - Basic access comes in two kinds, decided by the person's category (automatically): Church Partners (and staff) get
 //   Church Partner access; everyone else on Basic access is an attendee, who sees and does only what Settings > Attendees
-//   allows (settings attendeeCan: names, directory, write, reply; ['names', 'write'] if the church hasn't chosen).
+//   allows (settings attendeeCan: names, directory, write, reply, board; ['names', 'write'] if the church hasn't chosen).
 // - Members with no email: an Administrator gives a person a single-use sign-in code (invites/{code}, 14 days). The member's
 //   phone signs in "anonymously" to read it, then chooses a 6-digit PIN: the account gets a made-up address that only Church & Trellis
 //   uses (<number>-<v>@pin.church-hub.invalid, number = their cellphone number, or "c" and a 6-digit church number) with the PIN
@@ -257,7 +257,7 @@ service cloud.firestore {
           && request.resource.data.get('librarianReviewedAt', '').size() <= 40)
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendeeCan'])
-          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply']))
+          && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply', 'board']))
         // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
         || (rector() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
           && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
@@ -1547,6 +1547,8 @@ service cloud.firestore {
         || (also().size() > 1 && archivePreviewMember(also()[1]))
         || (also().size() > 2 && archivePreviewMember(also()[2])));
     }
+    // access 'church' (The whole church): everyone who signs in reads it; only an Administrator writes it. It is left out of recordAllows on
+    // purpose, so a Council member cannot make, change, delete or attach a file to one (okRecord keeps shownTo off it, which would let them).
     // Past the Administrator/Council gate: does the record's own access let this person see it? (Kept apart from the gate,
     // so a rule checks the costly Council membership only once - Firestore allows 1000 steps per request.)
     function recordAllows(d) {
@@ -1556,15 +1558,15 @@ service cloud.firestore {
         || (d.get('bodyId', '') != '' && anyone() && meIn(get(pettyRef('leaderBodies', d.bodyId)).data.get('memberIds', [])))
         || mine(d.get('shownTo', ''));
     }
-    function seesRecord(d) { return admin() || (councilMember() && recordAllows(d)); }
+    function seesRecord(d) { return admin() || (d.get('access', '') == 'church' && anyone()) || (councilMember() && recordAllows(d)); }
     // Council members manage only records they may see, and can't change one into something they couldn't see
     // (e.g. open up a private staff contract to themselves).
     match /archive/{id} {
       function okRecord(d) {
         return okReqStr(d.title, 150)
-          && d.access in ['all', 'body', 'office', 'private']
+          && d.access in ['all', 'body', 'office', 'private', 'church']
           && d.get('bodyId', '') is string && (d.access == 'body') == (d.get('bodyId', '') != '')
-          && d.get('shownTo', '') is string && (d.get('shownTo', '') == '' || d.shownTo == d.get('aboutId', ''))
+          && d.get('shownTo', '') is string && (d.get('shownTo', '') == '' || (d.shownTo == d.get('aboutId', '') && d.access != 'church'))
           && d.get('displayOnApplication', false) is bool;
       }
       // A record's file: as managesRecord, but never a record shown on the membership form (Administrators only)
@@ -1913,7 +1915,9 @@ service cloud.firestore {
     // until then. Who may do what is decided in js/access.js; write the rules to match it (and tests/fake-firebase.js,
     // tests/rules.test.mjs) when the part is built.
     // ---------- Community board and Marketplace (js/community.js; docs/COMMUNITY-PLAN.md parts 2 and 3) ----------
-    // Church Partners and staff (never attendees) see what is live and pin their own; it waits for a keeper first. Keepers
+    // Church Partners and staff see what is live and pin their own; it waits for a keeper first. Attendees never pin, change, report or
+    // delete; with the "board" tick in Settings > Attendees (attendeeCan, off until ticked) they read the Community board's live and done
+    // notices, and never the Marketplace. Keepers
     // (js/access.js JOBS.keepers): the people in settings keepers.board / keepers.market once the church chooses, until then
     // the Administrators, the Pastors and the church secretary (settings rosterExtra); a keeper is never an attendee.
     // status: waiting -> live (approved, for 30 days), change (asked for a change), declined; done = sorted / sold.
@@ -1942,7 +1946,7 @@ service cloud.firestore {
             && okStr(d, 'area', 60)
             && d.get('photos', 0) is int && d.get('photos', 0) <= 3 && okStr(d, 'thumb', 60000));
     }
-    function seesItem(p, d) { return communityPerson() && (d.status in ['live', 'done'] || isMe(d.personId) || keepsPart(p)); }
+    function seesItem(p, d) { return (p == 'board' && d.status in ['live', 'done'] && anyone() && attendeeCan('board')) || (communityPerson() && (d.status in ['live', 'done'] || isMe(d.personId) || keepsPart(p))); }
     // Cheap checks first, and the long one (okCommunity) last: Firestore allows 1000 steps per request.
     function newItem(p, d) {
       return d.status == 'waiting' && d.get('note', '') == '' && d.get('renews', 0) == 0 && d.get('reports', []).size() == 0

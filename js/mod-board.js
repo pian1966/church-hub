@@ -40,7 +40,7 @@
   function emptyBoard() {
     return '<div class="cork cork-empty"><div class="note k-notice lonely" style="--tilt:-2deg;--c:' + colour('notice') + '"><span class="pin" style="--pin:#D9480F" aria-hidden="true"></span>' +
       '<b class="note-t">' + T('The board is empty.') + '</b><span class="note-b">' + T('Be the first to pin a notice!') + '</span>' +
-      '<button class="btn primary small" data-act="board:pin">' + T('Pin a notice') + '</button></div></div>';
+      (H.can('board.post') ? '<button class="btn primary small" data-act="board:pin">' + T('Pin a notice') + '</button>' : '') + '</div></div>';
   }
 
   /* ---------- the page ---------- */
@@ -53,7 +53,7 @@
     if (tab === 'mine' && !mine.length) tab = '';
     var more = U.manager() ? H.menu(T('More'), ['<button class="btn ghost" data-act="board:keepers">' + T('Keepers…') + '</button>', '<button class="btn ghost" data-act="board:notetext">' + T('The note on the board…') + '</button>']) : '';
     var html = '<div class="page-head"><div><h1>' + T('Community board') + '</h1><p class="lead">' + T('Ask for help, offer it, or say thank you. A keeper checks each notice first.') + '</p></div>' +
-      '<div class="btns">' + more + '<button class="btn primary" data-act="board:pin">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Pin a notice') + '</button></div></div>';
+      '<div class="btns">' + more + (H.can('board.post') ? '<button class="btn primary" data-act="board:pin">' + H.icon('M12 5v14M5 12h14', 16) + ' ' + T('Pin a notice') + '</button>' : '') + '</div></div>';
     if (mine.length || keeper) html += '<nav class="seg cm-seg"><a href="#/board"' + (tab === '' ? ' class="on"' : '') + '>' + T('Board') + '</a>' +
       (mine.length ? '<a href="#/board/mine"' + (tab === 'mine' ? ' class="on"' : '') + '>' + T('My notices') + '</a>' : '') +
       (keeper ? '<a href="#/board/waiting"' + (tab === 'waiting' ? ' class="on"' : '') + '>' + T('Waiting for approval') + (waitingN ? ' <span class="badge">' + waitingN + '</span>' : '') + '</a>' : '') + '</nav>';

@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import rostering from './rules-rostering.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
+import members from './rules-members.mjs';
 const Petty = createRequire(import.meta.url)('../js/petty.js');
 
 // "Download only what changed" (roadmap 032): the app stamps every save to these lists with _at (the server's time) and leaves
@@ -1251,6 +1252,8 @@ await t('what attendees may do: Administrators and the Senior Pastor set it; req
   await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: 'p02' }));
   await can(db.pastor.doc('settings/church').update({ attendeeCan: ['names', 'write'] }));
   await cannot(db.pastor.doc('settings/church').update({ attendeeCan: ['everything'] }));
+  await can(db.pastor.doc('settings/church').update({ attendeeCan: ['names', 'write', 'board'] }));   // the Community board tick (16 Dec 2026)
+  await cannot(db.pastor.doc('settings/church').update({ attendeeCan: ['names', 'board', 'market'] })); await cannot(db.pastor.doc('settings/church').update({ attendeeCan: ['names', 'Board'] }));
   await cannot(db.pastor.doc('settings/church').update({ churchName: 'Mine' }));
   await can(db.pastor.doc('partnerInfo/requirements').set({ text: 'Be 18 or older', link: '', updatedAt: 'x', by: 'Thandi' }));
   await cannot(db.member.doc('partnerInfo/requirements').set({ text: 'x' }));
@@ -2013,6 +2016,13 @@ await visits({ t, can, cannot, at: stampNow, ago: days => firebase.firestore.Tim
   inc: n => firebase.firestore.FieldValue.increment(n), del: () => firebase.firestore.FieldValue.delete(), peek,
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) { const ref = ctx.firestore().doc(p); await (docs[p] === null ? ref.delete() : ref.set(docs[p])); } }) });
+
+// What attendees and Church Partners may now read: the Community board tick and "The whole church" in the Archives (tests/rules-members.mjs;
+// the same checks run against the copy in tests/fake-firebase.js). It seeds its own church settings, so it runs before the rostering checks.
+console.log('Members see more');
+await members({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+  user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.

@@ -65,6 +65,8 @@
   function folderAdmin() { return H.can('settings.manage') && !S.preview(); }
   function bodies() { return S.list('leaderBodies').slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }); }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+  /** The "Who can see it" choices: "The whole church" is offered to Administrators only (or where a record already has it). */
+  function accessChoices(cur) { return A.ACCESS.filter(function (a) { return a[0] !== 'church' || administrator() || cur === 'church'; }); }
   function accessText(r) {
     var b = r.bodyId ? S.get('leaderBodies', r.bodyId) : null, a = A.ACCESS.filter(function (x) { return x[0] === r.access; })[0];
     return r.access === 'body' ? (b ? b.name : T('The members of a leadership group')) : T(a ? a[1] : 'Administrators and the Senior Pastor only');
@@ -151,6 +153,7 @@
     return html;
   }
   function page(tabs) {
+    if (S.need && !administrator()) S.need('archive');   // the "The whole church" documents (Store: one query, when the Archives open)
     tabs = tabs || '';
     if (!canAccess()) return '<div class="page-head"><div><h1>' + T('Archives') + '</h1></div></div>' + tabs + '<p class="note warn" role="status">' +
       T('Restricted View — Access restricted to Council members and Administrators only.') + '</p>';
@@ -203,7 +206,7 @@
       '<div class="two"><label class="field req">' + T('Folder') + '<select id="ar-cat"' + (isNew ? ' data-new="1"' : '') + '>' + folders + (r.cat && !A.cat(S.settings(), r.cat) ? opt(r.cat, T('Other records'), r.cat) : '') + '</select></label>' +
       '<label class="field req">' + T('Date') + '<input type="date" id="ar-date" value="' + esc(r.date || H.today()) + '"></label></div>' +
       '<p class="hint ar-where" id="ar-where" aria-live="polite"></p>' +
-      '<label class="field req">' + T('Who can see it') + '<select id="ar-access">' + A.ACCESS.map(function (a) { return opt(a[0], T(a[1]), r.access); }).join('') + '</select><small>' + T('Administrators see every record. Council members see records allowed by their access.') + '</small></label>' +
+      '<label class="field req">' + T('Who can see it') + '<select id="ar-access">' + accessChoices(r.access).map(function (a) { return opt(a[0], T(a[1]), r.access); }).join('') + '</select><small>' + T('Administrators see every record. Council members see records allowed by their access.') + '</small></label>' +
       '<div id="ar-body-wrap"><label class="field req">' + T('Leadership group') + '<select id="ar-body"><option value="">' + T('Choose…') + '</option>' + bs.map(function (b) { return opt(b.id, b.name, r.bodyId || (isNew && council ? council.id : '')); }).join('') + '</select>' +
       '<small>' + T('Leadership groups are set up on the Leadership page.') + '</small></label></div>' +
       '<div id="ar-about-wrap"><label class="field">' + T('The staff member it is about') + '<select id="ar-about"><option value="">' + T('No one') + '</option>' + staff(r.aboutId).map(function (p) { return opt(p.id, H.name(p), r.aboutId); }).join('') + '</select></label>' +
@@ -233,8 +236,8 @@
     a.href = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
     a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
-  function logOpen(r) { if (r.access !== 'all') S.audit('Opened the archive record “' + r.title + '” (' + catName(r.cat) + ')', 'archive/' + r.id); }
-  function logPreview(r) { if (r.access !== 'all') S.audit('Previewed the archive record “' + r.title + '” (' + catName(r.cat) + ')', 'archive/' + r.id); }
+  function logOpen(r) { if (r.access !== 'all' && r.access !== 'church') S.audit('Opened the archive record “' + r.title + '” (' + catName(r.cat) + ')', 'archive/' + r.id); }
+  function logPreview(r) { if (r.access !== 'all' && r.access !== 'church') S.audit('Previewed the archive record “' + r.title + '” (' + catName(r.cat) + ')', 'archive/' + r.id); }
   function downloadRecord(r) {
     H.busy(T('Fetching the file…'), function () {
       return S.loadFile(r.id, r.file.parts).then(function (parts) { saveAs(r.file.name, r.file.type, A.join(parts)); logOpen(r); });
@@ -369,7 +372,7 @@
     H.modal(H.dialogHead(isNew ? T('New folder') : T('Change this folder'), T('Folders keep the church’s records in order, like folders on a computer.')) + '<div class="dlg-body">' +
       '<label class="field req">' + T('Name') + '<input id="af-name" maxlength="60" value="' + esc(c.name ? T(c.name) : '') + '"></label>' +
       '<label class="field">' + T('Inside') + '<select id="af-parent"><option value="">' + T('At the top of the Archives') + '</option>' + tree(c.id || null).map(function (x) { return opt(x.c.id, x.path, c.parent); }).join('') + '</select></label>' +
-      '<label class="field">' + T('Who can see new documents in it') + '<select id="af-access">' + A.ACCESS.map(function (a) { return opt(a[0], T(a[1]), c.access); }).join('') + '</select><small>' + T('Each document can still be changed. Documents already in the folder keep who can see them.') + '</small></label>' +
+      '<label class="field">' + T('Who can see new documents in it') + '<select id="af-access">' + accessChoices(c.access).map(function (a) { return opt(a[0], T(a[1]), c.access); }).join('') + '</select><small>' + T('Each document can still be changed. Documents already in the folder keep who can see them.') + '</small></label>' +
       '<label class="set-row"><span class="set-l"><b>' + T('Sort by year and month') + '</b><small>' + T('Church & Trellis puts each document into a year and a month by its date – for meetings held every month. Nobody has to make the year and month folders.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="af-bydate"' + (c.byDate ? ' checked' : '') + ' aria-label="' + esc(T('Sort by year and month')) + '"></span></label>' +
       '<p id="af-err" class="note bad" hidden></p></div>' +
       '<div class="dlg-foot">' + (isNew ? '' : '<button class="btn ar-del" data-act="archive:folderdel" data-id="' + esc(c.id) + '"' + (used || inner ? ' disabled title="' + esc(T('Move or delete what is in it first.')) + '"' : '') + '>' + H.icon(H.ICON.trash, 16) + T('Delete') + '</button><span class="grow"></span>') +

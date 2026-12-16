@@ -175,11 +175,13 @@ var CommunityUI = (function () {
   /** Someone else's: write to them, and report it (keepers also get their decision buttons when it is waiting). */
   function otherButtons(part, x) {
     var b = [];
-    if (C.isLive(x, now()) && messagesOn()) b.push('<button class="btn primary" data-act="' + part + ':contact" data-id="' + esc(x.id) + '">' + H.icon('M4 5h16v11H8l-4 4z', 16) + ' ' + esc(T(W(part, 'contact'))) + '</button>');
+    // An attendee with the board tick only reads (firestore.rules seesItem): nothing to write to the poster, and nothing to report
+    var posts = H.can(part + '.post');
+    if (posts && C.isLive(x, now()) && messagesOn()) b.push('<button class="btn primary" data-act="' + part + ':contact" data-id="' + esc(x.id) + '">' + H.icon('M4 5h16v11H8l-4 4z', 16) + ' ' + esc(T(W(part, 'contact'))) + '</button>');
     if (x.status === 'waiting' && keeper(part)) ['approve', 'change', 'decline'].forEach(function (a, i) {
       b.push('<button class="btn' + (i || b.length ? '' : ' primary') + '" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="' + a + '">' + (a === 'approve' ? T('Approve') : a === 'change' ? T('Ask for a change') : T('Decline')) + '</button>');
     });
-    if (C.isLive(x, now())) b.push(H.menu('⋯', ['<button class="btn ghost" data-act="' + part + ':report" data-id="' + esc(x.id) + '">' + T('Report to the keepers') + '</button>'].concat(keeper(part) ?
+    if (posts && C.isLive(x, now())) b.push(H.menu('⋯', ['<button class="btn ghost" data-act="' + part + ':report" data-id="' + esc(x.id) + '">' + T('Report to the keepers') + '</button>'].concat(keeper(part) ?
       ['<button class="btn ghost" data-act="' + part + ':decide" data-id="' + esc(x.id) + '" data-a="decline">' + T('Take it down') + '</button>'] : []), 'row-menu', T('More')));
     return b.join('');
   }

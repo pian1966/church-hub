@@ -15,8 +15,8 @@ From the rules and data step (0.157.1, branch `find-midweek-group-opus-55`, thre
 | `Store.lifeList()` | `{ groupId: { name, day, time, freq, where, leaders } }` – the listed groups. `day` is 0–6 (Sunday = 0) or `''`; `freq` is `weekly`, `fortnightly`, `monthly` or `''`; `where` is `{ home: true, town }`, `{ place, address }` or `null`; `leaders` is text ("Lee Leader, Amy Co"). An empty object when nothing is listed or the list hasn't arrived. |
 | `Store.lifeAsk(groupId, note, words)` | Ask to join (the person using the app). `note`: up to 300 characters. `words`: `{ title, body }` for the note to the Office, **already translated** – e.g. `T('Asking to join a group')` and `T('{name} asked to join {group}', …)`. Resolves with the request's id; **rejects with a kind English sentence** for someone under 18, a group not in the list, or a request already waiting – show it with `T()` (add those three sentences to the words). An answered request is replaced. |
 | `Store.lifeAskWithdraw(groupId)` | Withdraw one's own request. |
-| `Store.lifeAsks()` | Every request this phone holds (the rules decide which: one's own; a leader's groups'; all of them for Administrators, Pastors and the church secretary), each `{ id, groupId, personId, name, note, status: 'asked' \| 'added' \| 'notnow', reply, by, createdAt, updatedAt, canAnswer }`. `canAnswer` comes from `Access.answersAsks`. |
-| `Store.lifeAnswer(id, 'added' \| 'notnow', reply)` | Answer. `added` puts the person in the group and marks the request **in one write**; `notnow` sends `reply` (a kind sentence, up to 300 characters) back. Rejects for someone who may not answer. |
+| `Store.lifeAsks()` | Every request this phone holds (the rules decide which: one's own; a leader's groups'; all of them for Administrators, Pastors and the church secretary), each `{ id, groupId, personId, name, note, status: 'asked' \| 'added' \| 'notnow', reply, by, createdAt, updatedAt, canAnswer }`. `name` is **the church's own name** for the person (their record, or every adult's name on a leader's phone; 0.157.2), the name their app sent only when this phone holds neither – show it as it is. `canAnswer` comes from `Access.answersAsks`. |
+| `Store.lifeAnswer(id, 'added' \| 'notnow', reply)` | Answer. `added` puts the person in the group under the church's name for them and marks the request **in one write**; `notnow` sends `reply` (a kind sentence, up to 300 characters) back. **Rejects with a kind English sentence**, writing nothing – show it with `T()` and add each to the words: "Only the group’s leaders, an Administrator or a Pastor can answer this.", "This request is no longer there.", "Choose Add to the group or Not now.", and from 0.157.2 "Please ask the church office to add this person." (a leader's phone doesn't find them among the adults' names, or the phone knows they are under 18) and "The church’s list of names hasn’t arrived yet. Please try again in a moment." (a leader's phone, names not here yet). |
 | `Store.syncLifeList()` | Not for screens: Administrators' and Pastors' apps call it themselves when a Midweek Group changes and once a session. |
 
 The group's own switch is `listed: true` on the Midweek Group (`careGroups`, type `life`): save it as the "when and where" window saves
@@ -61,6 +61,11 @@ the rest (`S.put('lifeGroups', x, …)`). Its leaders, Administrators and Pastor
 - Words: every new line in the five languages and Sesotho (`js/i18n/life.js`, `js/lang/st.js`), a help answer
   (`docs/help/midweek-groups.md`: it says Find a group is "planned but not built yet" – change it), What's new, the setup tool and the
   brochures as `CLAUDE.md` says.
+
+## Since 0.157.2 (step 3d, find-group-fixes)
+
+- Deleting a Midweek Group deletes its requests, and a deletion request deletes the person's: a screen does nothing for either.
+- In the demo, `Store.lifeList()` is worked out from the groups, so Find a group has a list before anyone saves a group.
 
 ## Not done here (for you or later)
 

@@ -175,4 +175,65 @@ module.exports = async function (ctx) {
   await s.page.click('#modal .cg-pick[data-id="' + one.id + '"]'); await s.settle(); docs = await s.docsNow();
   check(docs['careGroups/lg2'].memberIds.includes(one.id), '…and the person they choose is added to the group');
   await finish(s);
+
+  // Find a Midweek Group: the Architect's three fixes after PR 590 (step 3d, find-group-fixes)
+  const findSeed = () => {
+    const d = seedDocs();
+    d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { life: true });
+    d['careGroups/lgF'] = { type: 'life', name: 'Friday group', leaderIds: ['p14'], memberIds: ['p14'], names: { p14: 'Tim Jacobs' }, listed: true };
+    d['settings/lifeList'] = { groups: { lgF: { name: 'Friday group', day: '', time: '', freq: '', where: null, leaders: 'Tim Jacobs' } } };
+    d['lifeLeaders/all'] = { ids: ['p14', 'p18'] };
+    return d;
+  };
+  const ask = (gid, pid, name) => ({ groupId: gid, personId: pid, name: name, note: '', status: 'asked', createdAt: '2026-12-01 10:00' });
+  const answer = (x, id) => x.page.evaluate(i => Store.lifeAnswer(i, 'added').then(() => 'ok', e => e.message), id);
+
+  console.log('Find a Midweek Group – adding the person the church knows (a leader):');
+  const fs1 = findSeed();
+  fs1['pickNames/p17'] = { firstName: 'Megan', lastName: 'Smith', preferredName: '' };
+  fs1['pickNames/p18'] = { firstName: 'David', lastName: 'Smith', preferredName: '' };
+  fs1['lifeAsks/lgF_p17'] = ask('lgF', 'p17', 'Someone Else');
+  fs1['lifeAsks/lgF_p19'] = ask('lgF', 'p19', 'Sam Peters');
+  s = await session('tim.jacobs@example.com', fs1); await s.go('life');
+  await s.page.waitForFunction(() => Store.lifeAsks().length >= 2 && Store.list('pickNames').length >= 2, null, { timeout: 8000 });
+  check(await s.page.evaluate(() => (Store.lifeAsks().find(a => a.personId === 'p17') || {}).name) === 'Megan Smith', 'a request shows the church’s own name for the person, not the name their app sent');
+  check(await answer(s, 'lgF_p19') === 'Please ask the church office to add this person.', 'a leader can’t add someone who isn’t among the adults’ names: they are sent to the church office');
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['careGroups/lgF'].memberIds.includes('p19') && docs['lifeAsks/lgF_p19'].status === 'asked', '…and nothing is written');
+  check(await answer(s, 'lgF_p17') === 'ok', 'Add to the group works for someone the church knows');
+  await s.settle(); docs = await s.docsNow();
+  check(docs['careGroups/lgF'].memberIds.includes('p17') && docs['careGroups/lgF'].names.p17 === 'Megan Smith' && docs['lifeAsks/lgF_p17'].status === 'added', '…and files them under the church’s name for them');
+  await finish(s);
+
+  console.log('Find a Midweek Group – nothing left behind (an Administrator):');
+  const fs2 = findSeed();
+  fs2['careGroups/lgG'] = { type: 'life', name: 'Ending soon', leaderIds: ['p18'], memberIds: ['p18'], names: { p18: 'David Smith' } };
+  fs2['lifeAsks/lgG_p17'] = ask('lgG', 'p17', 'Megan Smith');
+  fs2['lifeAsks/lgF_p12'] = ask('lgF', 'p12', 'Aisha Naidoo');
+  fs2['lifeAsks/lgF_p19'] = ask('lgF', 'p19', 'Sam Peters');
+  fs2['lifeAsks/lgX_p17'] = ask('lgX', 'p17', 'Megan Smith');
+  s = await session('linda.pillay@example.com', fs2); await s.go('life');
+  await s.page.waitForFunction(() => Store.lifeAsks().length >= 3, null, { timeout: 8000 });
+  check(await answer(s, 'lgF_p12') === 'Please ask the church office to add this person.', 'an Administrator’s phone knows someone is under 18 and won’t add them');
+  await s.settle(); docs = await s.docsNow();
+  check(!docs['careGroups/lgF'].memberIds.includes('p12'), '…and nothing is written');
+  await s.page.evaluate(() => Store.lifeTidy()); await s.page.waitForTimeout(4500); await s.settle(); docs = await s.docsNow();
+  check(!docs['lifeAsks/lgX_p17'] && !!docs['lifeAsks/lgF_p19'], 'tidying on an Administrator’s phone removes a request whose group no longer exists (and leaves waiting ones)');
+  await s.page.evaluate(() => Store.remove('lifeGroups', 'lgG', 'Deleted a midweek group')); await s.settle(); docs = await s.docsNow();
+  check(!docs['careGroups/lgG'] && !docs['lifeAsks/lgG_p17'], 'deleting a Midweek Group deletes its requests too');
+  await s.page.evaluate(() => Store.purge('p19')); await s.settle(); docs = await s.docsNow();
+  check(!docs['lifeAsks/lgF_p19'] && !!docs['lifeAsks/lgF_p12'], 'deleting a person’s information on request deletes their requests too, and only theirs');
+  await finish(s);
+
+  console.log('Find a Midweek Group – the list worked out after it is read (an Administrator, slow connection):');
+  const fs3 = findSeed();
+  delete fs3['settings/lifeList'];
+  fs3['careGroups/lgS'] = { type: 'life', name: 'Slow group', leaderIds: ['p18'], memberIds: ['p18'], names: { p18: 'David Smith' } };
+  s = await session('linda.pillay@example.com', fs3);
+  await s.page.evaluate(() => { window.__fake.slowGet = /^settings\/lifeList$/; });
+  await s.page.waitForFunction(() => (window.__fake.serverGets['settings/lifeList'] || 0) >= 1, null, { timeout: 10000 });
+  await s.page.evaluate(() => firebase.firestore().doc('careGroups/lgS').update({ listed: true })); await s.page.waitForTimeout(300);   // a leader's switch arrives while the list is being read
+  await s.page.evaluate(() => window.__fake.letGet()); await s.settle(); docs = await s.docsNow();
+  check(!!docs['settings/lifeList'] && !!docs['settings/lifeList'].groups.lgS && !!docs['settings/lifeList'].groups.lgF, 'the once-a-session check works the list out after the stored one is read, so a change that arrived meanwhile is in it');
+  await finish(s);
 };

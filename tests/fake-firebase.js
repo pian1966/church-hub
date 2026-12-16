@@ -1572,8 +1572,12 @@
     if (!cache) F.serverGets[p] = (F.serverGets[p] || 0) + 1;   // what the database was asked for (a cover from the device's copy isn't)
     if (cache && F.noCache && F.noCache.test(p)) { var miss = new Error('Failed to get document from cache.'); miss.code = 'unavailable'; return Promise.reject(miss); }
     if (!cache && F.failGet && F.failGet.test(p)) { var gone = new Error('Failed to get document because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: the database can't be reached
-    return new Promise(function (res, rej) { setTimeout(function () { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); }, 0); });
+    var answer = function (res, rej) { var now = currentUser; currentUser = who; var ok = canRead(p, docs[p]); currentUser = now; ok ? res(new DocSnap(p)) : rej(denied('get ' + p)); };
+    // A test can make some reads slow (F.slowGet, a RegExp of document names; F.letGet() answers them, from the database as it is then)
+    if (!cache && F.slowGet && F.slowGet.test(p)) return new Promise(function (res, rej) { (F.slowGets = F.slowGets || []).push(function () { answer(res, rej); }); });
+    return new Promise(function (res, rej) { setTimeout(function () { answer(res, rej); }, 0); });
   };
+  F.letGet = function () { var l = F.slowGets || []; F.slowGets = []; F.slowGet = null; l.forEach(function (f) { f(); }); };
   DocRef.prototype.set = function (data, opts) { return apply([opts && opts.merge ? { path: this.path, merge: data } : { path: this.path, data: data }]); };
   /** set(…, { merge: true }): maps are merged box by box, everything else is replaced (as in Firestore). */
   function mergeIn(was, add) {

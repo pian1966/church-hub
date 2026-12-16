@@ -14,8 +14,21 @@ console.log('Who sees what (the same answers as firestore.rules)');
     'forGroup and forList wait for consent; closing empties both');
   ok(V.canSeeEntry(who('p', { pastor: true }), e0) && V.canSeeEntry(who('co'), e0) && V.canSeeEntry(who('vis'), e0) && !V.canSeeEntry(who('ld'), e0),
     'before consent: the pastors, the coordinator and the named visitor – not the group\'s leaders');
-  ok(V.canSeeEntry(who('ld'), e) && V.canSeeEntry(who('ld2'), e) && !V.canSeeEntry(who('ld'), e4) && V.canSeeEntry(who('sec'), e) && !V.canSeeEntry(who('sec'), e4),
-    'every Care Group leader and the secretary see care levels 1 and 2; not another group\'s level 4');
+  ok(V.canSeeEntry(who('ld'), e) && !V.canSeeEntry(who('ld2'), e) && !V.canSeeEntry(who('ld'), e4) && !V.canSeeEntry(who('sec'), e) && !V.canSeeEntry(who('sec'), e4),
+    'the caring group\'s leader sees the entry; another group\'s leader and the secretary do not, even at care levels 1 and 2 (D3)');
+  ok(V.canSeeIll(who('ld')) && V.canSeeIll(who('ld2')) && V.canSeeIll(who('sec')) && V.canSeeIll(who('p', { pastor: true })) && V.canSeeIll(who('co'))
+    && !V.canSeeIll(who('vis')) && !V.canSeeIll(who('ml')) && !V.canSeeIll(who('ca')) && !V.canSeeIll(who('m')) && !V.canSeeIll(who('ad', { staff: true })),
+    'the Seriously ill list\'s small record: the team, the secretary and every Care Group leader; not a named visitor, a Midweek Group leader, a communion assistant, a member or staff');
+  const vIll = { pid: 'x1', gid: 'g1', ill: true, createdBy: 'vis', by: ['vis'] };
+  ok(V.canSeeVisit(who('ld2'), vIll, e) && V.canSeeVisit(who('sec'), vIll, e) && !V.canSeeVisit(who('sec'), Object.assign({}, vIll, { ill: false }), e),
+    'the visits made while someone is on the list stay readable by the secretary and every leader (the owner\'s answer, 12 Dec 2026)');
+  const rec = V.illRecord(Object.assign({}, e, { card: { name: 'Ida Ill', ini: 'II' }, where: 'hospital', place: 'pl1', ward: 'Ward 3', why: 'ill', last: '2026-12-10', kin: 'A son' }));
+  ok(JSON.stringify(rec) === JSON.stringify({ name: 'Ida Ill', level: 2, where: 'hospital', place: 'pl1', since: '2026-12-01', last: '2026-12-10' }),
+    'illRecord: exactly six values from the entry (name, care level as a number, where, place, since, last) – never the ward, the reason or the next of kin');
+  const bare = V.illRecord(entry({ level: 1, since: undefined }));
+  ok(bare && bare.name === '' && bare.place === '' && bare.since === '' && bare.last === '' && bare.level === 1 && Object.keys(bare).length === 6, 'illRecord: empty texts where the entry has none');
+  ok(V.illRecord(e0) === null && V.illRecord(e4) === null && V.illRecord(entry({ open: false })) === null && V.illRecord(entry({ level: 3 })) === null && V.illRecord(null) === null,
+    'illRecord: nothing for someone not on the list (no consent, care level 3 or 4, closed)');
   ok(!V.canSeeEntry(who('ml'), e) && !V.canSeeEntry(who('ca'), e) && !V.canSeeEntry(who('m'), e), 'a Midweek Group leader, a communion assistant, a member: nothing');
   const n = (privacy, more) => Object.assign({ pid: 'x1', gid: 'g1', privacy, writerRole: 'other', createdBy: 'vis', about: '' }, more);
   ok(V.canReadNote(who('ld'), n(1), e) && V.canReadNote(who('ld'), n(2), e) && !V.canReadNote(who('ld'), n(3), e) && !V.canReadNote(who('ld'), n(1, { writerRole: 'pastor', createdBy: 'p' }), e),

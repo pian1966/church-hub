@@ -56,7 +56,16 @@ var Visits = (function () {
     var sh = !!e && e.open === true && (e.consent === 'person' || e.consent === 'kin');
     return { forGroup: sh ? e.gid || '' : '', forList: sh && (e.level === 1 || e.level === 2) };
   }
-  function canSeeEntry(w, e) { return !!e && (team(w) || named(w, e) || leads(w, e.forGroup) || (e.forList === true && (secretary(w) || leader(w)))); }
+  // The secretary and every Care Group leader read the Seriously ill list as its own small record (careIll, decision D3), never the entry
+  function canSeeEntry(w, e) { return !!e && (team(w) || named(w, e) || leads(w, e.forGroup)); }
+  function canSeeIll(w) { return team(w) || secretary(w) || leader(w); }
+  /** The Seriously ill list's small record (careIll/{person}) for an entry on the list (share(e).forList), else null: exactly these six,
+   *  as the rules compare them with the entry (firestore.rules okI) – the care level a number, the rest texts, '' when the entry has none. */
+  function illRecord(e) {
+    if (!e || !share(e).forList) return null;
+    var s = function (x) { return typeof x === 'string' ? x : ''; };
+    return { name: s((e.card || {}).name), level: e.level, where: s(e.where), place: s(e.place), since: s(e.since), last: s(e.last) };
+  }
   function canSeeVisit(w, v, e) {
     return !!v && (team(w) || inList(w, [v.createdBy]) || inList(w, v.by) || leads(w, v.gid) || (v.ill === true && (secretary(w) || leader(w))) || named(w, e));
   }
@@ -430,7 +439,7 @@ var Visits = (function () {
     KINDS: KINDS, WHERE: WHERE, CLOSED_WHY: CLOSED_WHY, NEEDS: NEEDS, PRIVACY: PRIVACY, LEVELS: LEVELS, TIMES: TIMES, LOAD: LOAD, CODES: CODES, STAT_KEYS: STAT_KEYS, SENTENCES: SENTENCES,
     add: add, addMonths: addMonths, mondayOf: mondayOf, nextMonday: nextMonday, tsMs: tsMs,
     coord: coord, team: team, named: named, leads: leads, leader: leader, secretary: secretary, concernContact: concernContact, communion: communion,
-    share: share, canSeeEntry: canSeeEntry, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
+    share: share, canSeeEntry: canSeeEntry, canSeeIll: canSeeIll, illRecord: illRecord, canSeeVisit: canSeeVisit, canReadNote: canReadNote, canSeeNeed: canSeeNeed, mayRecord: mayRecord,
     mayTouch: mayTouch, mayManage: mayManage, visitGroup: visitGroup, secondAdult: secondAdult, under18: under18, declineWarning: declineWarning, reopen: reopen, reopenWarning: reopenWarning,
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,

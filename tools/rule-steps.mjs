@@ -10,11 +10,15 @@
  * It fails (exit 1) when a path takes more than 900 steps, or when the pastoral care line makes an ordinary reply in Messages dearer by
  * more than 5 (docs/PASTORAL-VISITS-PLAN.md section 7.2). Made-up people only. Add a path to PATHS for a new closest path.
  * L (a petty cash spend) and M (a Community board notice) were added by rules-room step 1a (docs/architecture/handover/rules-room-plan.md).
+ * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
+ * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  */
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
+import { createRequire } from 'node:module';
+const Visits = createRequire(import.meta.url)('../js/visits.js');
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const TERM = 'request.time != null';
@@ -58,11 +62,12 @@ const FOUR = { 'roles/four@example.com': { role: 'member', personId: 'q1', also:
   'people/q1': P('Ada', 'Four'), 'people/q2': P('Bo', 'Four'), 'people/q3': P('Cy', 'Four'), 'people/q4': P('Di', 'Four') };
 const church = { churchName: 'Test church', seniorPastorId: 'r1', careCoordIds: ['c1'], communionIds: [], careConcernIds: ['w1'], secretaryIds: ['s1'],
   carers: { visits: ['q4'] }, careRemindOn: true, attendeeCan: ['names', 'write'] };
-const entry = more => Object.assign({ open: true, level: 2, why: 'ill', where: 'home', gid: 'g1', visitors: ['v1'], consent: 'person', forGroup: 'g1', forList: true, due: '2027-01-05',
-  log: ['2026-12-11 c1 added'] }, more);
+const entry = more => Object.assign({ open: true, level: 2, why: 'ill', since: '2026-12-01', where: 'home', gid: 'g1', visitors: ['v1'], consent: 'person', forGroup: 'g1', forList: true,
+  due: '2027-01-05', card: { name: 'Ida Ill', ini: 'II' }, log: ['2026-12-11 c1 added'] }, more);
+const ill = (e, ch) => Visits.illRecord(Object.assign({}, e, ch));   // the small record beside an entry on the list (D3)
 const base = () => Object.assign({ 'settings/church': church, 'settings/careLeads': { ids: ['l1'] }, 'roles/coord@example.com': { role: 'member', personId: 'c1' },
   'roles/robot@example.com': { role: 'robot', uid: 'uid-robot@example.com' }, 'people/s1': P('Sam', 'Sender'), 'people/x1': P('Ida', 'Ill', { email: 'ida@example.com' }),
-  'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1', 'q4'], memberIds: ['l1', 'q4', 'x1'] }, 'care/x1': entry(), 'careDue/x1': { items: ['late:2027-01-06:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-05' } }, FOUR);
+  'careGroups/g1': { name: 'Hilltop', leaderIds: ['l1', 'q4'], memberIds: ['l1', 'q4', 'x1'] }, 'care/x1': entry(), 'careIll/x1': ill(entry()), 'careDue/x1': { items: ['late:2027-01-06:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-05' } }, FOUR);
 const visit = (by, more) => Object.assign({ pid: 'x1', hh: 'hx1', gid: 'g1', day: today, ym, kind: 'visit', where: 'home', by: [by], createdBy: by, writerRole: 'other', createdAt: at(),
   ill: true, hasNote: true, notePrivacy: 1 }, more);
 const note = (v, privacy, more) => Object.assign({ v, pid: 'x1', gid: 'g1', privacy, writerRole: 'other', createdBy: 'q4', createdAt: at(), text: 'Made-up', about: '' }, more);
@@ -78,14 +83,14 @@ const PATHS = [
       'archivePreviewMembers/q4': { name: 'Di Four' } }),
     run: db => batch(db('four@example.com'), [['set', 'visits/b1', visit('q4')], ['set', 'visitNotes/b1', note('b1', 1)], ['set', 'visitNotes/b1_c', note('b1', 3)],
       ['set', 'careFlags/b1', { kind: 'concern', at: at(), by: 'q4', open: true }]]) },
-  { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry and its timetable', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
+  { id: 'C', what: 'write 2 by a named visitor (the fourth on one sign-in): the entry, its timetable and its small record (a new last visit)', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
     seed: () => Object.assign(base(), { 'care/x1': entry({ visitors: ['q4'] }), 'careDue/x1': { items: [], to: ['q4'], ini: 'II', due: '2027-01-05' } }),
-    run: db => batch(db('four@example.com'), [['update', 'care/x1', { last: today, lastKind: 'visit', lastBy: 'q4', due: '2027-01-12' }],
-      ['set', 'careDue/x1', { items: ['late:2027-01-13:q4'], to: ['q4'], ini: 'II', due: '2027-01-12' }]]) },
-  { id: 'D', what: 'the coordinator changes an entry (and its timetable)', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
+    run: db => batch(db('four@example.com'), [['update', 'care/x1', { last: today, lastKind: 'visit', lastBy: 'q4', due: '2027-01-12', _at: at() }],
+      ['set', 'careDue/x1', { items: ['late:2027-01-13:q4'], to: ['q4'], ini: 'II', due: '2027-01-12' }], ['set', 'careIll/x1', ill(entry(), { last: today })]]) },
+  { id: 'D', what: 'the coordinator changes an entry (care level 2 to 3): the entry, its timetable, and its small record removed', anchor: '      allow create, update: if signedIn() && okAt() && wr(',
     seed: () => base(),
-    run: db => batch(db('coord@example.com'), [['update', 'care/x1', { level: 3, forList: false, levelOn: today, due: '2027-01-20', log: ['2026-12-11 c1 added', '2026-12-12 c1 level 2>3'] }],
-      ['set', 'careDue/x1', { items: ['late:2027-01-21:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-20' }]]) },
+    run: db => batch(db('coord@example.com'), [['update', 'care/x1', { level: 3, forList: false, levelOn: today, due: '2027-01-20', log: ['2026-12-11 c1 added', '2026-12-12 c1 level 2>3'], _at: at() }],
+      ['set', 'careDue/x1', { items: ['late:2027-01-21:v1'], to: ['v1', 'q4'], ini: 'II', due: '2027-01-20' }], ['delete', 'careIll/x1']]) },
   { id: 'E', what: 'a Care Group leader (the fourth on one sign-in) lists the notes about one person', anchor: ['match /visitNotes/{id}', '      allow read: if signedIn() && rd('],
     seed: () => Object.assign(base(), { 'visits/e1': visit('v1'), 'visitNotes/e1': note('e1', 1, { createdBy: 'v1' }) }),
     run: db => db('four@example.com').collection('visitNotes').where('gid', '==', 'g1').where('about', '==', '').where('writerRole', '==', 'other').where('privacy', 'in', [1, 2]).get() },

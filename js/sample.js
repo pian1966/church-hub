@@ -181,6 +181,11 @@ function makeSampleData() {
     })
   };
 
+  // Pastoral care (js/visits.js): two made-up people on the care list – Sam on the Seriously ill list (care level 2), Elsa housebound (care level 4: not on it)
+  var care = [
+    { id: 'p19', open: true, level: 2, why: 'ill', where: 'hospital', place: '', ward: 'Ward 4', visitors: ['p17'], consent: 'person', forList: true, forGroup: '', gid: '', comm: false, two: false, last: off(-3), lastBy: 'p17', due: off(4), card: { name: 'Sam Peters', ini: 'SP' }, log: [] },
+    { id: 'p24', open: true, level: 4, why: 'housebound', where: 'home', place: '', ward: '', visitors: ['p17'], consent: 'kin', forList: false, forGroup: '', gid: '', comm: true, two: false, last: off(-20), lastBy: 'p17', due: off(-2), card: { name: 'Elsa van der Merwe', ini: 'EV' }, log: [] }
+  ];
   return {
     version: 1,
     settings: {
@@ -224,10 +229,9 @@ function makeSampleData() {
       { id: 'pe6', tin: 'pt2', type: 'topup', amount: 50000, what: '', category: '', date: off(-20), by: 'p05', status: 'approved', keeperOk: 'p05', secondOk: '', note: '', step: 1, createdAt: off(-20) + ' 09:00' }
     ],
     // Pastoral care (js/visits.js; off until switched on in Settings → Apps): two made-up people on the care list, one visit and one need
-    care: [
-      { id: 'p19', open: true, level: 2, why: 'ill', where: 'hospital', place: '', ward: 'Ward 4', visitors: ['p17'], consent: 'person', forList: true, forGroup: '', gid: '', comm: false, two: false, last: off(-3), lastBy: 'p17', due: off(4), card: { name: 'Sam Peters', ini: 'SP' }, log: [] },
-      { id: 'p24', open: true, level: 4, why: 'housebound', where: 'home', place: '', ward: '', visitors: ['p17'], consent: 'kin', forList: true, forGroup: '', gid: '', comm: true, two: false, last: off(-20), lastBy: 'p17', due: off(-2), card: { name: 'Elsa van der Merwe', ini: 'EV' }, log: [] }
-    ],
+    care: care,
+    // The Seriously ill list's small records (decision D3), made from the entries by the app's own rule, so the two never disagree
+    careIll: care.map(function (e) { var r = typeof Visits !== 'undefined' ? Visits.illRecord(e) : null; return r ? Object.assign({ id: e.id }, r) : null; }).filter(Boolean),
     visits: [{ id: 'sv1', pid: 'p19', day: off(-3), kind: 'visit', where: 'hospital', createdBy: 'p17', by: [], privacy: 1, ill: true, gid: '', writerRole: 'other', voided: false }],
     visitNotes: [{ id: 'sv1', pid: 'p19', text: 'A made-up note: we prayed together.', privacy: 1, createdBy: 'p17', writerRole: 'other', gid: '', about: '' }],
     careTeam: [{ id: 'p17', since: off(-120), trained: off(-110), check: off(-100), renew: off(260), state: 'active' }],

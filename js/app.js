@@ -1697,7 +1697,7 @@ var Hub = (function () {
   var BURGER = 'M4 6h16M4 12h16M4 18h16';
   function menu(label, items, cls, aria) {
     var row = label === '⋯', plain = row || label === T('More');
-    if (Polish.count(items) < 4) return Polish.actions(items, row, cls, row ? aria : label);
+    if (Polish.count(items) < 4 && !(cls && /(^| )keep( |$)/.test(cls))) return Polish.actions(items, row, cls, row ? aria : label);   // cls 'keep': the ☰ stays even with three or fewer (Pastoral care keeps its page buttons to two)
     var name = aria || (row ? T('More') : label);
     return '<details class="menu' + (cls ? ' ' + cls : '') + '"><summary class="' + (row ? 'icon-btn ghost' : 'btn burger') + '"' + (plain ? ' aria-label="' + esc(name) + '" title="' + esc(name) + '"' : '') + '>' +
       icon(BURGER, 18) + (plain ? '' : '<span>' + esc(label) + '</span>') + '</summary><div class="menu-list" role="menu">' + Polish.withIcons(items) + '</div></details>';

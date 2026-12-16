@@ -4,7 +4,7 @@
  * calendar button. The date box itself stays in the page and keeps the value as YYYY-MM-DD, so the code reading it
  * (and the browser tests filling it) don't change.
  * Typed dates are read day first (South Africa): 03/04/1990 is 3 April. Month names in English, Afrikaans and the
- * language being used. `parse` is a rule only, tested by tests/datebox.test.js. */
+ * language being used. `parse` is a rule only, tested by tests/datebox.test.js. A date box marked `data-calendar-only` is left alone (no typed box). */
 (function (global) {
   'use strict';
   var MONTHS = [['jan'], ['feb'], ['mar', 'mrt', 'maa'], ['apr'], ['may', 'mei'], ['jun'], ['jul'], ['aug'], ['sep'], ['oct', 'okt'], ['nov'], ['dec', 'des']];
@@ -49,7 +49,10 @@
     return build(+nums[yi], mon, +nums[1 - yi], thisYear);
   }
 
-  var api = { parse: parse };
+  /** Does this date box get a typed box next to it? Yes, unless the page marks it data-calendar-only (a button of its own opens the calendar). */
+  function wantsTyped(el) { return !(el && el.hasAttribute && el.hasAttribute('data-calendar-only')); }
+
+  var api = { parse: parse, wantsTyped: wantsTyped };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   global.DateBox = api;
 
@@ -65,7 +68,7 @@
   }
 
   function enhance(cal) {
-    if (cal.dataset.typed) return;
+    if (cal.dataset.typed || !wantsTyped(cal)) return;
     cal.dataset.typed = '1';
     var had = document.activeElement === cal;   // focused before this ran (it runs just after the page is drawn)
     var wrap = document.createElement('span'), box = document.createElement('input');

@@ -96,9 +96,9 @@
       var isNew = Msg.isUnread(m, u.id, manager()) || justRead[m.id];
       var reply = Msg.mayReply(m, who(), data()) ? '<button class="btn small" data-act="messages:reply" data-id="' + esc(m.id) + '">' + T('Reply') + '</button>' : '';
       var pc = m.about === 'petty' && window.PettyUI ? PettyUI.note(m) : m.kind === 'visits' && window.VisitsUI ? VisitsUI.note(m) : null;   // Petty cash (js/mod-petty.js): in the reader's language, with the way to it
-      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
+      var roster = m.kind === 'roster' ? rosterPart(m) : m.about === 'partnerApp' ? appPart(m) : m.about === 'lifeAsk' ? lifeAskPart(m) : m.about === 'study' ? studyPart(m) : m.kind === 'event' ? eventPart(m)
         : pc ? '<p class="msg-body">' + bodyHtml(pc.body) + '</p><p style="margin:8px 0 0">' + pc.open + '</p>' : '';
-      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
+      return '<article class="msg in' + (isNew ? ' new' : '') + '" data-id="' + esc(m.id) + '"><div class="msg-top"><b>' + esc(m.about === 'partnerApp' ? T('Partnership application') : m.about === 'lifeAsk' ? T('Asking to join a group') : pc ? pc.title : roster && m.kind === 'roster' ? rosterTitle(m) : m.title || audName(m.kind, m.audience)) + '</b></div>' +
         '<div class="msg-who">' + (m.kind === 'visits' ? T('From {name}', { name: 'Church & Trellis' }) : T('From {name}', { name: esc(m.fromId === 'robot' ? 'Church & Trellis' : m.fromName || T('Someone')) }) + ' · ' + T('To {who}', { who: audLong(m) })) + '</div>' +
         replyContext(m) + (roster || '<p class="msg-body">' + bodyHtml(m.body) + '</p>') + '<div class="msg-foot">' + reply + '<span class="msg-time">' + esc(when(m.createdAt)) + '</span></div></article>';
     }).join('') + '</section>';
@@ -123,6 +123,12 @@
   function appPart(m) {
     return '<p class="msg-body">' + esc(T('{name} has applied to become a Church Partner.', { name: m.fromName || T('Someone') })) + '</p>' +
       '<p style="margin:8px 0 0"><a class="btn small" href="#/people/applications">' + T('Open the applications') + '</a></p>';
+  }
+  /** Someone asked to join a Midweek Group (sent to the Office by their own app, Store.lifeAsk): in the reader's language, with the way to the
+   *  "Asking to join" list. The note carries no group, so there is no link to one. */
+  function lifeAskPart(m) {
+    return '<p class="msg-body">' + esc(T('{name} asked to join a group.', { name: m.fromName || T('Someone') })) + '</p>' +
+      '<p style="margin:8px 0 0"><a class="btn small" href="#/life">' + T('Open the requests') + '</a></p>';
   }
   /* ---------- Roster messages (sent by Rosters: js/mod-rosters.js) ---------- */
   /** The heading, in the reader's language. */

@@ -1688,6 +1688,9 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 .ar-folder .ic { transition: transform .2s var(--ease-spring, ease); } .ar-folder:hover .ic { transform: scale(1.06) rotate(-3deg); }
 /* Midweek Groups online: this week's links (js/mod-life.js) */
 .st-block { margin: 10px 0 4px; }
+/* Find a group (js/mod-life.js): a card for each group, then its one button; the people asking to join */
+.lf-card { padding: 14px 0; } .lf-card:first-of-type { padding-top: 6px; } .lf-card + .lf-card { border-top: 1px solid var(--line-2); } .lf-card .btns { margin-top: 10px; }
+.lf-note { font-style: italic; overflow-wrap: anywhere; } .lf-ask .btns { flex-wrap: wrap; } .lf-answer { margin-bottom: 14px; }
 .st-next { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #3E7D5A 8%, var(--surface)); border: 1px solid color-mix(in srgb, #3E7D5A 18%, var(--line)); margin-bottom: 8px; }
 .st-next .btns { margin-top: 8px; }
 .st-links { flex-wrap: wrap; align-items: center; }

@@ -110,6 +110,7 @@
     if (day !== '' || time || freq) x.when = { day: day === '' ? '' : +day, time: time, freq: freq }; else delete x.when;
     var place = val('lgd-place').slice(0, 80), addr = val('lgd-addr').slice(0, 200);
     if (atHost) x.venue = { atHost: true }; else if (place || addr) x.venue = { place: place, address: addr }; else delete x.venue;
+    var listed = document.getElementById('lgd-listed'); if (listed && listed.checked) x.listed = true; else delete x.listed;   // Show in Find a group: off until switched on
     var roles = {};
     Array.prototype.forEach.call(document.querySelectorAll('.lgd-co:checked'), function (c) { roles[c.value] = 'coleader'; });
     if (host) roles[host] = 'host';
@@ -134,10 +135,17 @@
       '<fieldset class="field"><legend class="field-l">' + T('Venue') + '</legend><label class="check"><input type="radio" name="lgd-where" value="host"' + (v.atHost ? ' checked' : '') + '><span>' + T('At the host’s home') + '</span></label>' +
         '<label class="check"><input type="radio" name="lgd-where" value="other"' + (!v.atHost ? ' checked' : '') + '><span>' + T('Somewhere else') + '</span></label></fieldset>' +
       '<div id="lgd-other"' + (v.atHost ? ' hidden' : '') + '><label class="field">' + T('Place') + '<input id="lgd-place" maxlength="80" value="' + esc(v.place || '') + '" placeholder="' + esc(T('e.g. Church hall, or a coffee shop')) + '"></label>' +
-        '<label class="field">' + T('Address') + '<input id="lgd-addr" maxlength="200" value="' + esc(v.address || '') + '"><small>' + T('A map link is shown next to it, so people can find their way.') + '</small></label></div>' +
+        '<label class="field">' + T('Address') + '<input id="lgd-addr" maxlength="200" value="' + esc(v.address || '') + '"><small>' + T('A map link is shown next to it, so people can find their way.') + '</small></label>' +
+        '<p class="hint" id="lgd-warn" hidden>' + T('This address is shown to everyone who signs in. For a home, choose At the host’s home.') + '</p></div>' +
+      '<label class="check" id="lgd-listed-row"><input type="checkbox" id="lgd-listed"' + (g.listed === true ? ' checked' : '') + '><span><b>' + T('Show in Find a group') + '</b><br><small class="muted">' + T('Everyone who signs in sees the group’s name, day, time, leaders and where it meets. A home’s address is never shown, only the town. The list updates the next time the church office opens Church & Trellis.') + '</small></span></label>' +
       (others.length ? '<fieldset class="field"><legend class="field-l">' + T('Co-leaders') + '</legend>' + others.map(function (id) { return '<label class="check"><input type="checkbox" class="lgd-co" value="' + esc(id) + '"' + (roleOf(g, id) === 'coleader' ? ' checked' : '') + '><span>' + esc(nm(id)) + '</span></label>'; }).join('') + '<small>' + T('They help the leaders. Only leaders can add and remove people.') + '</small></fieldset>' : '') +
       '</div><div class="dlg-foot"><button class="btn primary save" data-act="life:savedetails" data-id="' + esc(g.id) + '">' + T('Done') + '</button></div>', T('When and where'));
-    document.getElementById('lgd-body').addEventListener('change', function (ev) { if (ev.target.name === 'lgd-where') document.getElementById('lgd-other').hidden = ev.target.value !== 'other'; });
+    var warn = function () {   // under the address: it is shown to everyone who signs in, if the group is in Find a group
+      var on = document.getElementById('lgd-listed').checked, other = (document.querySelector('input[name="lgd-where"]:checked') || {}).value === 'other';
+      document.getElementById('lgd-warn').hidden = !(on && other && document.getElementById('lgd-addr').value.trim());
+    };
+    document.getElementById('lgd-body').addEventListener('change', function (ev) { if (ev.target.name === 'lgd-where') document.getElementById('lgd-other').hidden = ev.target.value !== 'other'; warn(); });
+    document.getElementById('lgd-addr').addEventListener('input', warn); warn();
   }
   function tools(g, canName, canDelete) {
     return '<span class="cg-tools">' +
@@ -229,6 +237,141 @@
     }).join('') + '</section>';
   }
 
+  /* ---------- Find a group, Ask to join, and the leaders' side (docs/GROUPS-PLAN.md step 3, decided 16 Dec 2026;
+   * docs/architecture/handover/find-midweek-group-sonnet.md). The list is Store.lifeList() (no members, never a home's street); the requests
+   * are Store.lifeAsks(). Who may see or answer a request is only ever Access (answersAsks, seesAsks, mayAskToJoin) or a request's own
+   * canAnswer – never worked out here. ---------- */
+  var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
+  var REFUSALS = [TX('Please sign in first.'), TX('Please ask a parent or the church office to help you join a group.'), TX('This group isn’t taking new people just now.'),
+    TX('You have already asked to join this group.'), TX('This request is no longer there.'), TX('Choose Add to the group or Not now.'), TX('Only the group’s leaders, an Administrator or a Pastor can answer this.'),
+    TX('Please ask the church office to add this person.'), TX('The church’s list of names hasn’t arrived yet. Please try again in a moment.')];
+  /** A kind sentence from the store, in the person's language; anything else (a connection that failed) in one friendly line. */
+  function refusal(e) { var m = e && e.message; return REFUSALS.indexOf(m) >= 0 ? T(m) : T('Sorry, that didn’t work. Please try again.'); }
+  function who() { var u = me(); return { kind: Access.kindOf((u && u.appRole) || 'member', H.attendee()), ids: S.preview() || !S.myIds ? [] : S.myIds() }; }
+  function allAsks() { return on() && S.lifeAsks ? S.lifeAsks() : []; }
+  /** Requests still waiting (for one group, or all), oldest first. */
+  function waiting(gid) { return allAsks().filter(function (a) { return a.status === 'asked' && (!gid || a.groupId === gid); }).sort(function (a, b) { return String(a.createdAt || '') < String(b.createdAt || '') ? -1 : 1; }); }
+  function myAsk(gid) { var u = me(); return u ? allAsks().filter(function (a) { return a.groupId === gid && a.personId === u.id; })[0] || null : null; }
+  function myAnswers() { var u = me(); return u ? allAsks().filter(function (a) { return a.personId === u.id && a.status !== 'asked'; }) : []; }
+  /** The church office (Administrators, Pastors, the church secretary) – asked of Access with no groups, so leaders alone don't count. */
+  function officeSees() { return !!me() && on() && Access.seesAsks(who(), S.settings() || {}, []); }
+  /** Do they see requests at all (a line under To do, a badge)? The office, and anyone who leads a Midweek Group. */
+  function seesAsks() { var u = me(); return !!u && on() && !S.preview() && Access.seesAsks(who(), S.settings() || {}, mine(u.id)); }
+  /** The requests this person is shown: the ones they may answer, and – for the office – every one waiting. */
+  function toAnswer() { var off = officeSees(); return seesAsks() ? waiting().filter(function (a) { return a.canAnswer || off; }) : []; }
+  function groupName(gid) { return (S.get('lifeGroups', gid) || (S.lifeList ? S.lifeList()[gid] : null) || {}).name || T('a Midweek Group'); }
+  function askDate(a) { return H.fmt(String(a.createdAt || '').slice(0, 10), true); }
+  function todayIso() { return new Date().toISOString().slice(0, 10); }
+  var NOT_NOW = TX('Thank you for asking. The group is full at the moment; the church office can help you find another.');
+
+  /** "Tuesday · 19:00 · Every week" for a group in the list. */
+  function listWhen(g) {
+    var bits = [];
+    if (g.day !== '' && g.day !== undefined && DAYS[+g.day]) bits.push(esc(T(DAYS[+g.day])));
+    if (g.time) bits.push(esc(g.time));
+    if (g.freq && FREQ[g.freq]) bits.push(esc(T(FREQ[g.freq])));
+    return bits.join(' · ');
+  }
+  /** Where a listed group meets: a home shows only its town (never a street); another place as typed, with the map link. '' for no place yet. */
+  function listWhere(w) {
+    if (!w) return '';
+    if (w.home) return esc(w.town ? T('At a home in {town}', { town: w.town }) : T('At a home'));
+    return esc(w.place || '') + (w.place && w.address ? ': ' : '') + (w.address ? esc(w.address) + ' ' + H.mapLink(w.address) : '');
+  }
+  var CLOCK = 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', PIN = 'M12 21s-7-6.3-7-11a7 7 0 0 1 14 0c0 4.7-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
+  /** One group in Find a group: what the list holds, then its one button (Ask to join), or where the person stands. */
+  function findCard(id, g, mineIds, p) {
+    var a = myAsk(id), inIt = mineIds.indexOf(id) >= 0 || (a && a.status === 'added'), kid = !Access.mayAskToJoin(p, todayIso()), when = listWhen(g), where = listWhere(g.where), state = '', btn = '';
+    if (!inIt) {
+      if (a && a.status === 'asked') {
+        state = '<p class="lf-state small" style="margin:8px 0 0">' + esc(T('You asked to join on {date}', { date: askDate(a) })) + '</p>';
+        btn = '<button class="btn small" data-act="life:askwithdraw" data-g="' + esc(id) + '">' + T('Withdraw') + '</button>';
+      } else {
+        if (a && a.status === 'notnow') state = '<p class="note info lf-answer" style="margin:8px 0 0">' + esc(a.reply || T(NOT_NOW)) + '</p>';
+        if (kid) state += '<p class="muted small" style="margin:8px 0 0">' + T('Ask a parent, or the church office, about joining.') + '</p>';
+        else btn = '<button class="btn primary small" data-act="life:askjoin" data-g="' + esc(id) + '">' + T('Ask to join') + '</button>';
+      }
+    }
+    return '<div class="lf-card" data-g="' + esc(id) + '"><b data-own-words>' + esc(g.name || '') + '</b>' + (inIt ? ' <span class="tag ok">' + T('You’re in this group') + '</span>' : '') +
+      '<p class="lg-meets small" style="margin:4px 0 0">' + (when ? H.icon(CLOCK, 14) + ' ' + when : '') + (when && where ? '<br>' : '') + (where ? H.icon(PIN, 14) + ' ' + where : '') +
+        (g.leaders ? (when || where ? '<br>' : '') + esc(T('Led by {name}', { name: g.leaders })) : '') + '</p>' + state + (btn ? '<div class="btns">' + btn + '</div>' : '') + '</div>';
+  }
+  /** Midweek Groups → Find a group: a card for each group in the list, for everyone who signs in. */
+  function findPanel(u) {
+    if (!u || !on()) return '';
+    if (S.need) S.need('lifeList');   // one read, the first time in a visit; the page is drawn again when it arrives
+    var arrived = !S.needed || S.needed('lifeList'), list = S.lifeList(), ids = Object.keys(list).sort(function (a, b) { return String(list[a].name).localeCompare(String(list[b].name)); });
+    var p = S.get('people', u.id) || u, mineIds = mine(u.id).map(function (g) { return g.id; });
+    return '<section class="panel lf-find" id="life-find"><h2>' + T('Find a group') + '</h2>' +
+      (!arrived ? '<p class="muted small">' + T('Loading…') + '</p>' : !ids.length ? '<p class="empty">' + T('No groups are looking for new people just now. Please ask the church office.') + '</p>'
+        : '<p class="hint">' + T('Groups that are looking for new people. Ask to join, and the group’s leaders will answer.') + '</p>' + ids.map(function (id) { return findCard(id, list[id], mineIds, p); }).join('')) + '</section>';
+  }
+  /** Does Find a group have nothing to offer yet (still arriving, or nothing listed)? Then the page needn't say "nothing here" twice. */
+  function findHasCards() { return !!(S.needed ? S.needed('lifeList') : true) && Object.keys(S.lifeList()).length > 0; }
+
+  /** A person waiting to be answered: the name, the note and the date; Add to the group and Not now… where they may answer. */
+  function askRow(a, withGroup) {
+    return '<div class="item lf-ask" data-id="' + esc(a.id) + '" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><b>' + esc(a.name || T('Someone')) + '</b>' +
+      '<small>' + (withGroup ? '<span data-own-words>' + esc(groupName(a.groupId)) + '</span> · ' : '') + esc(askDate(a)) + '</small>' + (a.note ? '<small class="lf-note">“' + esc(a.note) + '”</small>' : '') + '</span>' +
+      (a.canAnswer ? '<span class="btns"><button class="btn primary small" data-act="life:askadd" data-id="' + esc(a.id) + '">' + T('Add to the group') + '</button><button class="btn small" data-act="life:asknotnow" data-id="' + esc(a.id) + '">' + T('Not now…') + '</button></span>' : '') + '</div>';
+  }
+  /** On a group's panel: the people asking to join it (its leaders, Administrators and Pastors). */
+  function asksBlock(g) {
+    var list = waiting(g.id).filter(function (a) { return a.canAnswer; }); if (!list.length) return '';
+    return '<div class="lf-asks"><h3 class="small" style="margin:12px 0 4px">' + T('Asking to join') + '</h3><div class="list">' + list.map(function (a) { return askRow(a, false); }).join('') + '</div></div>';
+  }
+  /** On the Midweek Groups page, for the office: every request waiting, in one list. The church secretary has no buttons. */
+  function officePanel() {
+    if (!officeSees()) return '';
+    var list = waiting(); if (!list.length) return '';
+    return '<section class="panel lf-office" id="life-asks"><h2>' + T('Asking to join') + '</h2>' + (list.some(function (a) { return !a.canAnswer; }) ? '<p class="hint">' + T('A leader or a Pastor will answer.') + '</p>' : '') +
+      '<div class="list">' + list.map(function (a) { return askRow(a, true); }).join('') + '</div></section>';
+  }
+  /** Beside the group's name: it is in Find a group (for those who may switch it). */
+  function listedTag(g) { return g.listed === true && (manager() || leaderOf(g.id)) ? ' <span class="tag ok">' + T('In Find a group') + '</span>' : ''; }
+  /** Ask to join: the group's name, a short note, Send and Cancel. */
+  function askDialog(gid) {
+    var g = S.lifeList()[gid]; if (!g || !me()) return;
+    H.modal(H.dialogHead(T('Ask to join'), g.name) + '<div class="dlg-body"><label class="field">' + T('A short note for the group’s leaders') + '<textarea id="aj-note" rows="3" maxlength="300"></textarea><small>' + T('The group’s leaders and the church office will read this.') + '</small></label>' +
+      '<p id="aj-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="life:asksend" data-g="' + esc(gid) + '">' + T('Send') + '</button></div>', T('Ask to join'));
+    var n = document.getElementById('aj-note'); if (n) n.focus();
+  }
+  /** Not now…: a kind sentence ready to change, then Send. */
+  function notNowDialog(id) {
+    var a = S.lifeAsks().filter(function (x) { return x.id === id; })[0]; if (!a || !a.canAnswer) return;
+    H.modal(H.dialogHead(T('Not now'), a.name || '') + '<div class="dlg-body"><label class="field">' + T('Your reply') + '<textarea id="nn-reply" rows="4" maxlength="300">' + esc(T(NOT_NOW)) + '</textarea></label>' +
+      '<p id="nn-err" class="note bad" hidden></p></div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="life:asknotnowsend" data-id="' + esc(id) + '">' + T('Send') + '</button></div>', T('Not now'));
+    var r = document.getElementById('nn-reply'); if (r) r.focus();
+  }
+  /** On Me: the answer to a request, as an answer to an offer to serve is shown – with OK to put it away. */
+  function answers() {
+    var u = me(); if (!u || !on() || S.preview()) return '';
+    var list = myAnswers(); if (!list.length) return '';
+    if (S.need && list.some(function (a) { return !S.get('lifeGroups', a.groupId); })) S.need('lifeList');   // the group's name, for someone not in it
+    return list.map(function (a, i) {
+      var name = groupName(a.groupId);
+      return '<div class="note info offer-answer lf-answer" data-g="' + esc(a.groupId) + '">' + (a.status === 'added'
+        ? '<b>' + esc(T('You’re in this group') + ': ') + '<span data-own-words>' + esc(name) + '</span></b><p>' + T('You have been added. You will find the group under My groups.') + '</p>'
+        : '<b>' + esc(T('Not now: {group}', { group: name })) + '</b><p>' + esc(T('Reply: “{text}”', { text: a.reply || T(NOT_NOW) })) + '</p>') +
+        '<span class="btns"><button class="btn small" data-act="life:askwithdraw" data-g="' + esc(a.groupId) + '">' + T('OK') + '</button>' + (i === 0 && list.length > 1 ? ' <span class="muted small">' + esc(TN('and {n} more', 'and {n} more', list.length - 1)) + '</span>' : '') + '</span></div>';
+    }).slice(0, 1).join('');
+  }
+  /** Someone in no Midweek Group: a small card (on Me and on Groups → My groups) that opens Find a group. */
+  function findCardSmall() {
+    return '<div class="grid2 me-groups" style="margin-top:16px"><section class="panel lf-find-small"><h2>' + T('Find a Midweek Group') + '</h2><p class="hint">' + T('Not in a Midweek Group yet? See which groups are looking for new people.') + '</p>' +
+      '<div class="btns"><a class="btn" href="#/life">' + T('Find a Midweek Group') + '</a></div></section></div>';
+  }
+  /** Home's To do: the people asking to join – a line for each group the person may answer, one line for the office when they only read. */
+  function askTodos(u) {
+    if (!u || !on() || S.preview() || !seesAsks()) return [];
+    var by = {}, out = [], rest = 0;
+    toAnswer().forEach(function (a) { if (a.canAnswer) (by[a.groupId] = by[a.groupId] || []).push(a); else rest++; });
+    Object.keys(by).forEach(function (gid) { out.push({ text: TN('{n} person asks to join {group}', '{n} people ask to join {group}', by[gid].length, { group: groupName(gid) }), href: '#/life/' + encodeURIComponent(gid), tag: T('Midweek Groups') }); });
+    if (rest) out.push({ text: TN('{n} person asks to join a Midweek Group', '{n} people ask to join a Midweek Group', rest), href: '#/life', tag: T('Midweek Groups') });
+    return out;
+  }
+  function askBadge() { return seesAsks() ? toAnswer().length : 0; }
+
   /* ---------- a member's own life groups (Life groups page and their Me page) ---------- */
   function oneGroup(g, u) {
     var lead = Care.isLeader(g, u.id), cards = {};
@@ -248,7 +391,7 @@
         '<small>' + (bits.length ? bits.join(' · ') : (cards[pid] ? T('Details not shared') : T('Details appear when they next sign in'))) + '</small></span>' +
         (lead && !you && !isL ? '<button class="icon-btn ghost" data-act="life:mineout" data-g="' + esc(g.id) + '" data-id="' + esc(pid) + '" aria-label="' + esc(T('Take {name} out of the group', { name: name })) + '" title="' + esc(T('Take {name} out of the group', { name: name })) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
     });
-    return '<section class="panel my-life" id="life-' + esc(g.id) + '" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2>' + meets(g, cards) + '</div>' + tools(g, lead, false) + '</div>' + studyBlock(g) +
+    return '<section class="panel my-life" id="life-' + esc(g.id) + '" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2>' + (lead ? listedTag(g) : '') + meets(g, cards) + '</div>' + tools(g, lead, false) + '</div>' + studyBlock(g) + (lead ? asksBlock(g) : '') +
       '<p class="hint" style="margin:4px 0 10px">' + T('People in your Midweek Group see your details only if you are in the church directory (under Consent).') + '</p>' +
       folded('my-' + g.id, g, ids, function (pid, i) { return rows[ids.indexOf(pid)]; }, function (pid) { return (g.names || {})[pid] || (cards[pid] ? ((cards[pid].preferredName || cards[pid].firstName || '') + ' ' + (cards[pid].lastName || '')).trim() : ''); },
         lead ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="life:mineadd" data-g="' + esc(g.id) + '">' + H.icon(H.ICON.plus, 16) + T('Add someone to the group') + '</button></div>' : '') + '</section>';
@@ -257,7 +400,9 @@
   /** On the Me page: their life groups, if they are in any (and life groups are switched on). */
   function mePanel() {
     var u = me(); if (!u || !on() || S.previewCare()) return '';
-    var html = minePanels(u); return html ? '<h2 class="sect-h">' + T('My Midweek Groups') + '</h2><div id="my-life" class="grid2">' + html + '</div>' : '';
+    var html = minePanels(u);
+    if (!html) return H.groupMods().some(function (m) { return m.id === 'life'; }) ? findCardSmall() : '';   // in no Midweek Group: a way to Find a group
+    return '<h2 class="sect-h">' + T('My Midweek Groups') + '</h2><div id="my-life" class="grid2">' + html + '</div>';
   }
   /** The tags on a person: Life group or Group leader, with each group's name – for Administrators and Pastors, and on your own page. */
   function tag(p) {
@@ -270,11 +415,11 @@
     var gs = groups(), inAny = {}, finder = window.CareUI && CareUI.finder;
     gs.forEach(function (g) { (g.memberIds || []).forEach(function (m) { (inAny[m] = inAny[m] || []).push(g.name); }); });
     return '<div class="page-head"><div><h1>' + T('Midweek Groups') + '</h1><p class="lead">' + T('Bible studies, life groups, Connect Groups and other Midweek Groups. A person can be in more than one. Members see each other’s photo, phone, email, address and birthday if they are in the church directory. Group leaders can name their group and add and remove members.') + '</p></div></div>' +
-      openPanel(me()) + '<section class="panel"><h2>' + T('Add a Midweek Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lg-new" placeholder="' + esc(T('e.g. Tuesday Bible study')) + '"></label><button class="btn primary" data-act="life:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
+      openPanel(me()) + officePanel() + findPanel(me()) + '<section class="panel"><h2>' + T('Add a Midweek Group') + '</h2><div class="row" style="gap:10px;flex-wrap:wrap"><label class="field req grow" style="margin:0">' + T('Name') + '<input id="lg-new" placeholder="' + esc(T('e.g. Tuesday Bible study')) + '"></label><button class="btn primary" data-act="life:addgroup" style="align-self:end">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button></div></section>' +
       (gs.length ? '<div class="grid2">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: (g.names || {})[id] || T('Someone'), lastName: '' }; }).sort(function (a, b) {
           var la = Care.isLeader(g, a.id) ? 0 : 1, lb = Care.isLeader(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
-        return '<section class="panel lg-panel" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2><span class="muted small">' + TN('{n} person', '{n} people', ms.length) + '</span>' + meets(g) + '</div>' + tools(g, true, true) + '</div>' + studyBlock(g) +
+        return '<section class="panel lg-panel" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2><span class="muted small">' + TN('{n} person', '{n} people', ms.length) + '</span>' + listedTag(g) + meets(g) + '</div>' + tools(g, true, true) + '</div>' + studyBlock(g) + asksBlock(g) +
           folded('lg-' + g.id, g, ms.map(function (p) { return p.id; }), function (id) {
             var p = ms.filter(function (x) { return x.id === id; })[0], isL = Care.isLeader(g, p.id);
             return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + (isL ? leaderTag() : roleTag(g, p.id)) + (p.familyRole === 'child' ? ' <span class="tag grey">' + T('Child') + '</span>' : '') + '</span>' +
@@ -286,8 +431,8 @@
   }
   function memberPage() {
     var u = me(), html = u ? minePanels(u) : '';
-    return '<div class="page-head"><div><h1>' + T('Midweek Groups') + '</h1></div></div>' + openPanel(u) +
-      (html ? '<div id="my-life" class="grid2">' + html + '</div>' : '<p class="empty">' + T('You’re not in a Midweek Group yet. Ask the church office or a group leader to add you.') + '</p>');
+    return '<div class="page-head"><div><h1>' + T('Midweek Groups') + '</h1></div></div>' + openPanel(u) + officePanel() + findPanel(u) +
+      (html ? '<div id="my-life" class="grid2">' + html + '</div>' : findHasCards() ? '<p class="empty">' + T('You’re not in a Midweek Group yet. Ask the church office or a group leader to add you.') + '</p>' : '');
   }
   function leaderOf(gid) { var u = me(), g = S.get('lifeGroups', gid); return g && u && Care.isLeader(g, u.id) ? g : null; }
 
@@ -322,7 +467,34 @@
     /** After signing in: keep my own cards in my life groups up to date (leaders may have added me). */
     signedIn: function (u) { if (u && on() && !manager() && mine(u.id).length) sync(u.id); },
     homeCard: homeCard,
+    todos: askTodos, badge: askBadge,   // the people asking to join: a line under To do on Home, a badge
+    after: function (p) {   // #/life/<group>: the To do line opens that group
+      var gid = p && p[0]; if (!gid) return;
+      var el = Array.prototype.filter.call(document.querySelectorAll('[data-g]'), function (e) { return e.dataset.g === gid && /(^| )(lg-panel|my-life)( |$)/.test(e.className); })[0];
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+    },
     actions: {
+      /* Find a group, Ask to join, and the leaders' side */
+      askjoin: function (el) { askDialog(el.dataset.g); },
+      asksend: function (el) {
+        var u = me(), gid = el.dataset.g, g = S.lifeList()[gid], p = u && S.get('people', u.id), err = document.getElementById('aj-err'); if (!u || !g) return;
+        var nm = window.Msg && p ? Msg.nameOf(p) : H.name(p || u), note = (document.getElementById('aj-note').value || '').trim().slice(0, 300);
+        el.disabled = true;
+        S.lifeAsk(gid, note, { title: T('Asking to join a group'), body: T('{name} asked to join {group}', { name: nm, group: g.name }) }).then(function () {
+          H.closeModal(); H.render(); H.toast(T('Asked. You will see the answer here.'));
+        }, function (e) { el.disabled = false; if (err) { err.textContent = refusal(e); err.hidden = false; } });
+      },
+      askwithdraw: function (el) { S.lifeAskWithdraw(el.dataset.g).then(function () { H.render(); }, function (e) { H.toast(refusal(e), true); }); },
+      askadd: function (el) {
+        var a = S.lifeAsks().filter(function (x) { return x.id === el.dataset.id; })[0], nm = a ? a.name : '';
+        S.lifeAnswer(el.dataset.id, 'added').then(function () { H.render(); H.toast(T('{name} added to the group', { name: nm || T('Someone') })); }, function (e) { H.toast(refusal(e), true); });
+      },
+      asknotnow: function (el) { notNowDialog(el.dataset.id); },
+      asknotnowsend: function (el) {
+        var r = document.getElementById('nn-reply'), err = document.getElementById('nn-err'); el.disabled = true;
+        S.lifeAnswer(el.dataset.id, 'notnow', (r ? r.value : '').trim()).then(function () { H.closeModal(); H.render(); H.toast(T('Reply sent')); },
+          function (e) { el.disabled = false; if (err) { err.textContent = refusal(e); err.hidden = false; } });
+      },
       post: function (el) { postDialog(el.dataset.g, el.dataset.id); },
       savepost: function (el) {
         var g = S.get('lifeGroups', el.dataset.g), u = me(); if (!g || !poster(g)) return;
@@ -408,5 +580,5 @@
     }
   });
   /** leaveAll: after a death, out of every life group. */
-  window.LifeUI = { setGroups: function (p, want, why) { return saveChanges(p, Care.setGroups(S.list('lifeGroups'), p, want || {}), why); }, mePanel: mePanel, tag: tag, sync: sync, leaveAll: function (p, why) { return saveChanges(p, Care.setGroups(S.list('lifeGroups'), p, {}), why); } };
+  window.LifeUI = { answers: answers, setGroups: function (p, want, why) { return saveChanges(p, Care.setGroups(S.list('lifeGroups'), p, want || {}), why); }, mePanel: mePanel, tag: tag, sync: sync, leaveAll: function (p, why) { return saveChanges(p, Care.setGroups(S.list('lifeGroups'), p, {}), why); } };
 })();

@@ -1,6 +1,6 @@
 # Plan: Life groups / Bible studies / small groups (and switching each kind of group on or off)
 
-Status: step 1 built (0.40.0, Nov 2026); steps 2–5 to do. The church's decisions are in **Decided** below.
+Status: step 1 built (0.40.0, Nov 2026); step 2 (meeting day, time and host) built; **step 3 being built as decided on 16 Dec 2026** (rules and data 0.157.1, screens next); steps 4–5 to do. The church's decisions are in **Decided** below.
 
 ## Decided (9 Nov 2026)
 - Christ Church Howick keeps **care groups and adds life groups** – each kind switched on or off on its own.
@@ -11,6 +11,20 @@ Status: step 1 built (0.40.0, Nov 2026); steps 2–5 to do. The church's decisio
   consent). A life group's member cards follow that consent; someone who hasn't given it shows by name only.
 - The map shows the **exact meeting place** to everyone signed in. Whoever enters a host's home as the meeting place ticks
   that the host agreed to it being shown.
+
+## Decided (16 Dec 2026) – step 3, Find a Midweek Group and Ask to join (design: project document `claude/find-midweek-group-design-fable.md`, section 7)
+These replace section 4 below where they differ.
+1. **A list of Midweek Groups for everyone who signs in**, attendees too. Only groups that a leader, an Administrator or a Pastor has
+   switched on (`listed`). No members' names.
+2. **The list is kept by the apps of Administrators and Pastors** (one record, `settings/lifeList`), as the leaders' list is. A leader's
+   change reaches it the next time one of them has the app open. That delay is accepted.
+3. **A home's address is never in the list.** For a group that meets at the host's home the list holds only the town. (This replaces,
+   for this list, the 9 Nov 2026 decision that the exact meeting place is shown; the map, step 4, will need the same question.)
+4. **Ask to join, now.** The request (`lifeAsks/{groupId_personId}`) goes to the group's leaders, and the office is told:
+   Administrators, Pastors and the church secretary.
+5. **Leaders, Administrators and Pastors answer**: add to the group, or not now with a kind sentence. The church secretary reads
+   requests but does not answer them.
+6. **Under-18s are not offered Ask to join.**
 
 ## What the church asked for
 - A second kind of group beside care groups: Bible studies, small groups, life groups, midweek groups – the church
@@ -105,7 +119,9 @@ open: true        // taking new people (shown on Find a group); false = full or 
    `tests/app/care.js`.
 2. **Meeting details and host** – `meets`, `open`, leaders may edit them; shown on the group page and on Me.
    Rules + `plan()` + fake-firebase POLICY + `rules.test.mjs` together.
-3. **Find a group and Ask to join** – `groupsOpen`, `groupRequests`, the list, the Home to-dos, the Me card.
+3. **Find a group and Ask to join** – being built as decided on 16 Dec 2026 (above): `settings/lifeList` (not `groupsOpen`) and
+   `lifeAsks` (not `groupRequests`); rules and data 0.157.1 (`docs/architecture/handover/find-midweek-group-sonnet.md`), then the list,
+   the Home to-dos and the Me card.
 4. **The map** – Leaflet in `assets/`, placing pins (search, or tap the map), the "host agreed" tick.
 5. **Every Church Partner in a group** – the to-do, Suggest by area per type, the figures on Church at a glance.
 6. Later (Phase 4): attendance at each meeting, and a leader's short report after a meeting.

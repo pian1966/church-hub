@@ -78,7 +78,8 @@ var Care = (function () {
   function leaderMayChange(before, after, pid) {
     if (!before || !after || !isLeader(before, pid)) return false;
     var same = function (k) { return JSON.stringify(before[k] || null) === JSON.stringify(after[k] || null); };
-    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas') && (after.memberIds || []).indexOf(pid) >= 0 &&
+    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas')
+      && (before.type === 'life' || same('listed')) && (after.memberIds || []).indexOf(pid) >= 0 &&
       (after.leaderIds || []).every(function (l) { return (after.memberIds || []).indexOf(l) >= 0; });
   }
   /** People in more than one group. */
@@ -215,6 +216,30 @@ var Care = (function () {
     return { clear: clear.sort(byName), unclear: unclear.sort(byName) };
   }
 
-  return { suggest: suggest, areasOf: areasOf, CONSENT: CONSENT, FIELDS: FIELDS, groupOf: groupOf, groupsOf: groupsOf, setGroups: setGroups, takeOut: takeOut, isLeader: isLeader, place: place, card: card, leaderMayChange: leaderMayChange, inSeveral: inSeveral, nameOf: nameOf };
+  /* ---------- Find a Midweek Group (decided 16 Dec 2026; docs/GROUPS-PLAN.md step 3) ----------
+   * settings/lifeList = { groups: { <groupId>: { name, day, time, freq, where, leaders } }, updatedAt }: every Midweek Group that a leader,
+   * an Administrator or a Pastor has switched on (listed: true), for everyone who signs in. No members, and never a home's street: a group
+   * at the host's home shows only { home: true, town }, the town from the host's own address (which only Administrators' and Pastors' apps
+   * hold). Somewhere else: the place and address as typed. leaders: the leaders' names as text. */
+  /** The town of an address: its town box only. Never guessed from the street lines – a one-line address's last part can be an estate,
+   *  a complex or the street itself ("Unit 4, 12 Oak Rd"), and a home's street is never in the list. No town box: no town. */
+  function townText(a) { return String((a || {}).city || '').trim().slice(0, 80); }
+  /** The list's groups, from the Midweek Groups (type life) and a way to look up a person (for the host's town and the leaders' names). */
+  function findList(groups, personOf) {
+    var out = {}, who = personOf || function () { return null; };
+    (groups || []).forEach(function (g) {
+      if (!g || !g.id || g.type !== 'life' || g.listed !== true) return;
+      var w = g.when || {}, v = g.venue || {}, where = null;
+      if (v.atHost) {
+        var host = (g.memberIds || []).filter(function (id) { return ((g.roles || {})[id] || '') === 'host'; })[0];
+        where = { home: true, town: host ? townText((who(host) || {}).address) : '' };
+      } else if (v.place || v.address) where = { place: String(v.place || '').slice(0, 80), address: String(v.address || '').slice(0, 200) };
+      var leaders = (g.leaderIds || []).map(function (id) { var p = who(id); return (g.names || {})[id] || (p ? nameOf(p) : ''); }).filter(Boolean);
+      out[g.id] = { name: String(g.name || '').slice(0, 80), day: w.day === undefined || w.day === '' ? '' : +w.day, time: String(w.time || ''), freq: String(w.freq || ''),
+        where: where, leaders: leaders.join(', ').slice(0, 300) };
+    });
+    return out;
+  }
+  return { findList: findList, townText: townText, suggest: suggest, areasOf: areasOf, CONSENT: CONSENT, FIELDS: FIELDS, groupOf: groupOf, groupsOf: groupsOf, setGroups: setGroups, takeOut: takeOut, isLeader: isLeader, place: place, card: card, leaderMayChange: leaderMayChange, inSeveral: inSeveral, nameOf: nameOf };
 })();
 if (typeof module !== 'undefined') module.exports = Care;

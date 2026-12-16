@@ -204,5 +204,7 @@ ok(M.readers(rm).read.join() === 'e' && M.readers(rm).unread.join() === 'd,f', '
 }
 const on = M.officeNotice('partnerApp', { id: 'p16', firstName: 'Hope', lastName: 'Ndlovu' }, 'Partnership application', 'Hope Ndlovu has applied to become a Church Partner.');
 ok(on.kind === 'office' && on.about === 'partnerApp' && on.to.length === 0 && on.fromId === 'p16' && on.readBy.join() === 'p16' && M.officeNotice('other', { id: 'x' }, 't', 'b').error, 'a partnership application tells the office (Administrators and Pastors)');
+const ln = M.officeNotice('lifeAsk', { id: 'p16', firstName: 'Hope', lastName: 'Ndlovu' }, 'Asking to join a group', 'Hope Ndlovu asked to join Tuesday group');
+ok(ln.kind === 'office' && ln.about === 'lifeAsk' && ln.to.length === 0 && ln.fromId === 'p16', 'asking to join a Midweek Group tells the office too');
 if (fails) { console.log('\n' + fails + ' test(s) FAILED'); process.exit(1); }
 console.log('\nAll message tests passed');

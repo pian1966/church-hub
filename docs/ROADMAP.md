@@ -410,7 +410,8 @@ Groups and attendance, kids check-in on a tablet with medical alerts and leader 
 - ⬜ **Volunteer groups** (noted 5 Dec 2026): decide how volunteers are grouped, so an Administrator can contact or send material to everyone in a set – all volunteers together, by department, or by position (for example reader, usher, sound). Open: who may send to each group; whether a person can be in more than one group (a department and a position, say); whether a group follows the roster automatically or is set by hand. Ties to group email (Phase 5).
 - ⬜ **Should an adopted serving team appear under Groups?** (noted 5 Dec 2026): not decided. It would let the team be messaged or emailed as a group. Check how Groups and serving teams are stored today before deciding.
 - ⬜ Life groups / Bible studies / small groups beside care groups, each kind switched on or off – full plan in `docs/GROUPS-PLAN.md`:
-  Step 1 is built (0.40.0); next: 2. meeting day, time and host; 3. Find a group and Ask to join; 4. a map of where
+  Step 1 is built (0.40.0); next: 2. meeting day, time and host; 3. Find a group and Ask to join (rules and data built 0.157.1; the screens
+  next: `docs/architecture/handover/find-midweek-group-sonnet.md`); 4. a map of where
   groups meet; 5. a to-do so every Church Partner is in a group
 - ⬜ Midweek Groups online (built in 0.99.0): a phone notification when the links arrive or the day comes (with push notifications,
   Phase 5); the Wednesday Bible study to start using it instead of WhatsApp (Settings → Apps → Midweek Groups on, the group and

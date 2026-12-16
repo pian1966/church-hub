@@ -216,14 +216,14 @@ var Msg = (function () {
 
   /**
    * A note to the church office (Administrators and Pastors) that Church & Trellis sends for someone, e.g. about: 'partnerApp' –
-   * they applied to become a Church Partner. Sent even by attendees who may not write to the Office themselves.
+   * they applied to become a Church Partner – or 'lifeAsk' – they asked to join a Midweek Group. Sent even by attendees who may not write to the Office themselves.
    */
   function officeNotice(about, from, title, body) {
     if (NOTICES.indexOf(about) < 0 || !from || !from.id) return { error: 'kind' };
     return { kind: 'office', groupId: '', audience: '', about: about, title: String(title || '').slice(0, MAX_TITLE), body: String(body || '').trim().slice(0, MAX_BODY),
       fromId: from.id, fromName: nameOf(from), to: [], deliveredBy: [from.id], readBy: [from.id] };
   }
-  var NOTICES = ['partnerApp'];
+  var NOTICES = ['partnerApp', 'lifeAsk'];   // lifeAsk: someone asked to join a Midweek Group (sent by their own app; firestore.rules mayWriteTo)
 
   function newestFirst(a, b) { return String(a.createdAt || '') < String(b.createdAt || '') ? 1 : String(a.createdAt || '') > String(b.createdAt || '') ? -1 : 0; }
   /** Messages sent to this person, newest first; managers also receive the Office channel. */

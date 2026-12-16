@@ -78,7 +78,8 @@ var Care = (function () {
   function leaderMayChange(before, after, pid) {
     if (!before || !after || !isLeader(before, pid)) return false;
     var same = function (k) { return JSON.stringify(before[k] || null) === JSON.stringify(after[k] || null); };
-    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas') && (after.memberIds || []).indexOf(pid) >= 0 &&
+    return (same('name') || (before.type === 'life' && String(after.name || '').trim() !== '')) && same('type') && same('leaderIds') && same('areas')
+      && (before.type === 'life' || same('listed')) && (after.memberIds || []).indexOf(pid) >= 0 &&
       (after.leaderIds || []).every(function (l) { return (after.memberIds || []).indexOf(l) >= 0; });
   }
   /** People in more than one group. */
@@ -220,13 +221,9 @@ var Care = (function () {
    * an Administrator or a Pastor has switched on (listed: true), for everyone who signs in. No members, and never a home's street: a group
    * at the host's home shows only { home: true, town }, the town from the host's own address (which only Administrators' and Pastors' apps
    * hold). Somewhere else: the place and address as typed. leaders: the leaders' names as text. */
-  /** The town of an address: its town box, or the last part after a comma of a one-line address – never the street. */
-  function townText(a) {
-    a = a || {};
-    var city = String(a.city || '').trim(); if (city) return city.slice(0, 80);
-    var parts = [a.street, a.street2].join(',').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    return parts.length > 1 ? parts[parts.length - 1].slice(0, 80) : '';
-  }
+  /** The town of an address: its town box only. Never guessed from the street lines – a one-line address's last part can be an estate,
+   *  a complex or the street itself ("Unit 4, 12 Oak Rd"), and a home's street is never in the list. No town box: no town. */
+  function townText(a) { return String((a || {}).city || '').trim().slice(0, 80); }
   /** The list's groups, from the Midweek Groups (type life) and a way to look up a person (for the host's town and the leaders' names). */
   function findList(groups, personOf) {
     var out = {}, who = personOf || function () { return null; };

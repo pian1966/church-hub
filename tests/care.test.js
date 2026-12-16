@@ -131,10 +131,12 @@ const fl = C.findList([
 ok(JSON.stringify(Object.keys(fl).sort()) === '["A","B","F","G","H"]', 'find a group: only Midweek Groups switched on (listed: true) – not a Care Group, not one switched off');
 ok(JSON.stringify(fl.A) === JSON.stringify({ name: 'Group A', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Leo Leader' }), '…at the host’s home: only the town, from the host’s address');
 ok(!/Secret|Hidden|3245|m1|Mo Member|Hope/.test(JSON.stringify(fl)), '…never a home’s street, estate or postal code, a member or the host’s name');
-ok(fl.F.where.town === 'Merrivale' && fl.G.where.town === '', '…a one-line address gives the part after the comma; no host chosen: no town');
+ok(fl.F.where.town === '' && fl.G.where.town === '' && !/Merrivale|Quiet/.test(JSON.stringify(fl.F)), '…a one-line address with no town box gives no town (its last part may be an estate or the street); no host chosen: no town');
 ok(JSON.stringify(fl.B.where) === JSON.stringify({ place: 'Church hall', address: '1 Main Rd, Howick' }) && fl.B.day === '' && fl.B.time === '', '…somewhere else: the place and address as typed');
 ok(fl.H.where === null && fl.H.leaders === 'Leo Leader', '…no place yet: where is empty; a leader with no name known is left out');
-ok(C.townText({ street: '5 Oak Rd' }) === '' && C.townText({ city: ' Howick ' }) === 'Howick', 'a street alone is never taken for a town');
+ok(C.townText({ street: '5 Oak Rd' }) === '' && C.townText({ street: 'Unit 4, 12 Oak Rd' }) === '' && C.townText({ city: ' Howick ' }) === 'Howick', 'a street is never taken for a town');
+const lgL = { type: 'life', leaderIds: ['l1'], memberIds: ['l1'] }, cgL = { leaderIds: ['l1'], memberIds: ['l1'] };
+ok(C.leaderMayChange(lgL, Object.assign({}, lgL, { listed: true }), 'l1') && !C.leaderMayChange(cgL, Object.assign({}, cgL, { listed: true }), 'l1'), 'a Midweek Group’s leader may switch “listed”; a Care Group’s leader may not (firestore.rules)');
 
 if (fails) { console.log('\n' + fails + ' care group test(s) FAILED'); process.exit(1); }
 console.log('\nAll care group tests passed');

@@ -113,7 +113,7 @@ Members see their own family (and give consent for their children), smart lists 
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        Done 15 Dec 2026: the lab project `church-trellis-rules-lab` has its own key (`FIREBASE_LAB_KEY`), the workflow
        `.github/workflows/rules-lab.yml` ran on pull request 572 and printed the true compiled size (242,469 bytes, the same as the live rules),
-       Details: project document `claude/rules-lab-setup-guide.md`. Still for the owner, if not yet done: add "Rules lab" to "Protect main"'s required checks so it blocks a merge.
+       Details: project document `claude/rules-lab-setup-guide.md`. "Rules lab" is also in "Protect main"'s required checks (owner, 16 Dec 2026), so it blocks a merge.
     4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
        reminders by email (Opus; the Architect reads each).
     5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high).

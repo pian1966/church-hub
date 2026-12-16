@@ -4,7 +4,7 @@ Finished work, moved here from `docs/ROADMAP.md` so the roadmap stays short. Nob
 Church Hub; it is the history. Newest entries at the bottom of each section; add a line here when you tick something off.
 
 ## Phase 1 – Foundation
-- ✅ **Members see more – rules and data** (0.156.4; 16 Dec 2026, branch `members-see-more-opus`, project document `claude/members-see-more-opus-prompt.md`; design `claude/members-see-notice-board-fable.md`
+- ✅ **Members see more – rules and data** (0.156.5; 16 Dec 2026, branch `members-see-more-opus`, project document `claude/members-see-more-opus-prompt.md`; design `claude/members-see-notice-board-fable.md`
   sections 3, 5 and 7): (A) **attendees may read the Community board**, by a new tick in Settings → Attendees ("See the Community board", `attendeeCan` `board`,
   off until ticked): live and sorted notices only, never their own, never the Marketplace, no pinning, changing, reporting or taking down (`seesItem`, `Access` part
   `board.view` with a `tick`, `extras()` asks for `board` live and done); (C) **"The whole church"** is a fifth "Who can see it" choice on an Archives record
@@ -13,6 +13,7 @@ Church Hub; it is the history. Newest entries at the bottom of each section; add
   now worded "Every Council member". The whole-church records are fetched when the Archives page opens (`Store.need('archive')`), not at every start. Smallest screen
   guards only (no Pin a notice, write or report for someone who cannot post; "The whole church" offered to Administrators only). New shared rules checks
   `tests/rules-members.mjs` (run on the emulator and on the copy). The screens: `docs/architecture/handover/members-see-more-sonnet.md`. Not yet read by the Architect.
+- ✅ **Pastoral care: care entry screens** (0.156.4; 16 Dec 2026, branch `care-entry-screens`, project document `claude/care-entry-screens-sonnet-prompt.md`): (1) Next of kin’s name, in a care entry and in Record a visit, is now a find-someone box (type part of a name and pick); a name that is not in the church directory can be used as typed; still saved as plain text (`kin`, 60 characters), shown as a tag with Change. (2) Keep for safeguarding has an **i** and a plainer line saying nothing about the person is deleted until a pastor unticks it (the yearly pastor reminder in the plan is not built, so it is not claimed). (3) What they need: kind chips with icons, one text box, then a calendar-only **By when** button and **Add** (off until a kind is chosen); `data-calendar-only` on a date box keeps the typed date box away (`js/datebox.js`, `DateBox.wantsTyped`). (4) **Add someone** is a button in the Pastoral care header (not shown while the empty list shows its own); the ☰ keeps the paper list, WhatsApp and Settings (`Hub.menu` takes the class `keep` to keep the ☰ with three items or fewer). Words: `docs/architecture/handover/care-entry-screens-words.md`.
 - ✅ **Pastoral care: the Seriously ill list's own small record – rules and data** (0.156.3; 16 Dec 2026, branch `rules-room-2-d3`, rules room
   step 2b, pull request 577, project documents `claude/rules-room-2-d3-opus-prompt.md` and `claude/rules-room-2-d3-status.md`; decision D3,
   design `docs/architecture/handover/d3-ill-list-design.md`): each person on the list has `careIll/{person}` – name, care level, where, place,

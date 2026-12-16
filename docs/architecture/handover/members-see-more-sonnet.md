@@ -1,6 +1,6 @@
 # Handover: the screens after "members-see-more" (for Sonnet)
 
-Written 16 Dec 2026 by the Opus step `members-see-more` (0.156.4). Design and the owner's answers: the project document
+Written 16 Dec 2026 by the Opus step `members-see-more` (0.156.5). Design and the owner's answers: the project document
 `claude/members-see-notice-board-fable.md` (sections 3, 5 and 7). The prompt for the screens is
 `claude/members-see-more-screens-sonnet-prompt.md`; run it once this step is merged and the Architect has read it.
 

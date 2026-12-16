@@ -10,7 +10,7 @@ var VisitsParts = (function () {
     home: 'M3 11l9-8 9 8M5 10v10h14V10', hospital: 'M4 21V6l8-3 8 3v15M9 12h6M12 9v6', phone: 'M6 3h4l2 5-2.500 1.500a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2',
     church: 'M12 2v5M10 4.500h4M5 21V12l7-5 7 5v9zM10 21v-5h4v5', pin: 'M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
     user: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6', lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-    cal: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5z', ok: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6', quiet: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01'
+    cal: 'M8 3v4M16 3v4M3 9h18M5 5h14v16H5z', meal: 'M7 3v6a2 2 0 0 0 4 0V3M9 11v10M17 21V3c-2.500 1.500-3 4-3 7h3', lift: 'M3 16l1.500-5a2 2 0 0 1 1.900-1.500h11.200a2 2 0 0 1 1.900 1.500L21 16M3 16h18v3H3zM7 19v2M17 19v2', errand: 'M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2', cup: 'M7 4h10v4a5 5 0 0 1-10 0zM12 13v6M8 21h8', ok: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6', quiet: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01'
   };
   var V = { draft: null, board: { open: {} }, refOpen: {}, undo: null, careOf: {}, tab: '' };   // what the screens remember between redraws (never the records themselves)
   function me() { return H.user() || {}; }

@@ -107,7 +107,7 @@ Members see their own family (and give consent for their children), smart lists 
        released it (ruleset `f561264f-db79-4705-a8ed-db1088624404`): **4,793 true bytes saved for 923 tokens, 5.19 for each token
        removed** (the whole file is 5.363 a token). **Step 1 is finished, and D3 may start** (allowed 1,300 bytes).
     2. ✅ **D3**, the Seriously ill list's own small record: **done** (designed 12 Dec 2026, `docs/architecture/handover/d3-ill-list-design.md`;
-       2b rules and data 0.156.3, pull request 577; 2d the screens 0.156.4, branch `rules-room-2-d3-screens`; 2c, the Architect's read, is still to do).
+       2b rules and data 0.156.3, pull request 577; 2d the screens 0.156.5, branch `rules-room-2-d3-screens`; 2c, the Architect's read, is still to do).
        Tokens 45,213 to 45,432, Pastoral care 35,866 to 37,043 bytes. Owner's answers 12 Dec 2026: visits kept as today, the list shows the care level with Urgent first.
     3. **The lab**: a check on every pull request that changes the rules, released there for real with the true size printed (Sonnet, medium).
        Done 15 Dec 2026: the lab project `church-trellis-rules-lab` has its own key (`FIREBASE_LAB_KEY`), the workflow
@@ -141,6 +141,9 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Notes fetched without a copy on the phone** (decision D4): a note someone opens stays in their phone's offline copy until they sign
     out, as every private record does today. Fetch notes so that no copy is kept (and say so in POPIA).
   - ⬜ **Left from step 6** (Opus; `visits-screens-opus.md` items 13–17): Count again for the coordinator, keeping the Council report's three boxes and the fuel figure, `careTally/last` keyed by `familyId`, a way in for Council members.
+  - ⬜ **Yearly reminder for pastors about what is kept for safeguarding** (plan section 10; found 16 Dec 2026 while writing the Keep for safeguarding tooltip): the plan says the pastors are reminded once a year to look at what is held. Nothing sends it yet, so the screens do not promise it. Build it (a Church health line or a Messages note, counts only) and then add the sentence back to the tooltip and `docs/help/pastoral-care.md`.
+  - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
+  - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
   - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
     reads timetables of codes, dates and initials, never the care list, and opens one address at a time.

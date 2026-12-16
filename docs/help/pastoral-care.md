@@ -35,7 +35,7 @@ you chose a setting that includes them. A person's care level (1 to 4) is how un
 For: Pastors, Coordinators
 Also asked: Put someone on the care list. Care level. Name a visitor.
 
-On **Pastoral care** choose **More → Add someone**, find the person and choose **How are they?**, then **Add to the care list**. Open their
+On **Pastoral care** choose **Add someone** (next to **Record a visit**), find the person and choose **How are they?**, then **Add to the care list**. Open their
 card to say where they are (home, hospital, care home and so on), name up to four visitors, choose the Care Group that looks after them,
 and add the dates that make reminders (a planned operation, coming home from hospital, a death in the family). Tick each reminder off as
 it is done. If a visitor already has a lot of people on their list, Church & Trellis tells you, but it is up to you.
@@ -50,6 +50,29 @@ Only if the person, or their next of kin, has agreed. The card shows **Is it all
 said no, only the pastors and the coordinator see the entry. The prayer team is told only with agreement, and only the words that were
 agreed: use **Tell the prayer team**.
 
+When you choose **Their next of kin agreed**, a box asks for **Next of kin’s name**. Type part of their name and pick them from the church’s
+list, or, if they are not in the church, choose the last row, **Use “…” (not in the church directory)**, to use the name exactly as you typed it.
+The name is kept as plain text. Once chosen it shows as a small tag with **Change**.
+
+## What does Keep for safeguarding do?
+For: Pastors
+Also asked: Safeguarding. Keep a care record. Stop records being deleted. Hold.
+
+Safeguarding means keeping people safe, especially children and vulnerable adults. Normally everything about someone’s care is deleted a set
+time after their care ends (up to five years; the church chooses it in **Settings → Pastoral care**). If you tick **Keep everything about this person**
+on their card, nothing about them is deleted: not their entry, their visits, their notes or what they need. It stays until a pastor unticks it.
+Tick it when there is a safeguarding concern, a complaint or an investigation, so that the records are still there if they are needed. Only pastors see this box.
+The **i** beside **Keep for safeguarding** says the same.
+
+## How do I say what someone needs?
+For: Pastors, Coordinators
+Also asked: A meal. A lift. An errand. What they need. By when.
+
+Open their card and look under **What they need**. Choose what is needed (**A meal**, **A lift**, **An errand**, **A minister**, **Communion** or
+**Something else**), write a few words (no health details), and tap **Add**. **Add** stays off until you have chosen what is needed. To say by when,
+tap **By when** and pick the day from the calendar; the button then shows the day, and the **×** next to it clears it. A date is not needed.
+The need appears in the list above, where you can give it to a helper and tick it **Done**.
+
 ## What do I do when someone's care ends?
 For: Pastors, Coordinators
 Also asked: Close their care. Declined. Moved away. Recovered.
@@ -57,13 +80,13 @@ Also asked: Close their care. Declined. Moved away. Recovered.
 Open the card and choose **Close their care**, then say why. Closing stops the reminders. Their visitors no longer see the entry, and
 the notes are deleted after the time set in Settings. If you close it as **Asked not to be listed** for a current member, you are asked
 to confirm first, because their records are deleted after 30 days. For someone under 18, check with their parent or guardian.
-Pastors can instead choose **Keep for safeguarding**, so that nothing about the person is deleted until a pastor lets it go.
+Pastors can instead tick **Keep for safeguarding** on the card (see below), so that nothing about the person is deleted until a pastor unticks it.
 
 ## Can someone's care be reopened?
 For: Pastors, Coordinators
 Also asked: Reopen their care. Put someone back on the care list. They are unwell again.
 
-Yes. On the person's page under **Care**, choose **Add to the care list** (or **Reopen their care**), or find them with **More → Add someone**.
+Yes. On the person's page under **Care**, choose **Add to the care list** (or **Reopen their care**), or find them with **Add someone**.
 Church & Trellis says that their care was closed and why, and the button becomes **Reopen their care**. Choose **How are they?** (it starts at
 the care level their care ended at) and tap **Reopen their care**. Their visits and notes are as they were; name their visitors again on the
 next page. If they had asked not to be on the care list, reopen it only if they now want care, and record their consent again.

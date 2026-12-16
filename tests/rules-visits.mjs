@@ -446,4 +446,16 @@ export default async function (x) {
     await can(admin.doc('visitPlaces/pl4').set({ name: 'Made-up Hospice', kind: 'carehome' })); await can(admin.doc('visitPlaces/pl2').delete());
     await can(coord.doc('visitPlaces/pl3').delete()); await can(admin.doc('visitPlaces/pl3').set({ name: 'Made-up Home', kind: 'carehome' }));   // and Undo puts it back
   });
+
+  // ---------- From the Architect's read of pull request 569 (claude/care-save-look-first-read-fable.md): what Store.careSave relies on ----------
+  await t('pastoral care (0.154.5): looking before writing – no entry is "no such record" for the team; a referral linked alone; one date removed', async () => {
+    await seed({ 'care/p130': null, 'care/p131': entry({ level: 3, visitors: [] }), 'careDue/p131': due(['p91']) });
+    for (const db of [pastor, coord]) { await x.can(db.doc('care/p130').get()); if ((await db.doc('care/p130').get()).exists) throw new Error('care/p130 should not exist'); }
+    for (const db of [vis, sec, mem]) await x.cannot(db.doc('care/p130').get());                 // a refusal, never "no such record", to anyone else
+    const ref = { id: 'p98_20261215_0', from: 'p98', at: today };
+    await can(coord.doc('care/p131').update({ ref, log: ['2026-12-11 p91 added', '2026-12-15 p91 referral linked'], updatedAt: today }));   // Store.careAlready
+    await can(pastor.doc('careTeam/p92').set({ check: del() }, { merge: true }));               // Store.careTeamSave: one date taken off
+    const tm = await peek('careTeam/p92');
+    if (!tm || tm.check !== undefined || tm.since !== '2026-01-01' || tm.renew !== '2027-06-01' || tm.state !== 'active') throw new Error('removing one date changed the others: ' + JSON.stringify(tm));
+  });
 }

@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.156';
   var NEWS = [
+    { date: '2026-12-16', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: Add from the paper list now has an “i” that explains what the paper list is.') },
     { date: '2026-12-16', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX('Pastoral care: Add someone is now a button on the page, next of kin’s name can be found by typing part of it, “What they need” is easier to fill in on a phone, and Keep for safeguarding now explains what it does.') },
     { date: '2026-12-15', who: ['admin'], app: 'settings', btn: ['Settings'], text: TX('Settings → General now has Currency: Church & Trellis suggests one from your country, you confirm it, and amounts on Petty cash, the Subscription page and reports show the right symbol.') },
     { date: '2026-12-15', who: ['admin', 'pastor'], app: 'visits', btn: ['Pastoral care'], text: TX("Pastoral care now says so when someone is already on the care list or their care was closed before: you are asked before they are reopened, and nothing about their care changes by mistake.") },

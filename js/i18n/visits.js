@@ -602,4 +602,6 @@ I18n.rows([
   ["Pick the day it is needed by (optional)", "Kies die dag waarteen dit nodig is (opsioneel)", "Khetha usuku okudingeka ngalo (ngokuzithandela)", "Khetha usuku elifuneka ngalo (ngokuzithandela)"],
   ["Clear the date", "Maak die datum skoon", "Sula usuku", "Cima umhla"],
   ["By when", "Teen wanneer", "Ngaphambi kwini", "Ngaphambi kwini"],
+  ["What is the paper list?", "Wat is die papierlys?", "Iyini uhlu lwephepha?", "Yintoni uluhlu lwephepha?"],
+  ["The paper list is the church’s own written record of the people it looks after: who is unwell, housebound or bereaved. Type it in here once, when you start. After that, use Add someone.", "Die papierlys is die kerk se eie geskrewe rekord van die mense vir wie dit sorg: wie siek, tuisgebonde of rouklaend is. Tik dit hier een keer in wanneer jy begin. Daarna gebruik jy Voeg iemand by.", "Uhlu lwephepha yirekhodi elibhaliwe lebandla labantu elibanakekelayo: abagulayo, abahlala ekhaya noma abasevalelwe. Lubhale lapha kanye, uma uqala. Ngemva kwalokho sebenzisa Engeza umuntu.", "Uluhlu lwephepha yirekhodi ebhalwe yicawa yabantu ekhathalele bona: abagulayo, abahlala ekhaya okanye abasexhalabile. Luchwetheze apha kanye, xa uqala. Emva koko sebenzisa Yongeza umntu."],
 ]);

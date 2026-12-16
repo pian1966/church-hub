@@ -145,7 +145,7 @@ Also asked: Team page. Training. Safeguarding check. Take a break. Paper list.
 On **Pastoral care → Team** choose **Add a pastoral visitor**. Each visitor shows how many people they have and three dates: **Trained on**,
 **Safeguarding check done** and **Check to be renewed by**. They save by themselves. A check past its renewal date is marked in words as well
 as colour. If the list has not arrived yet, a date you type changes only that date (and there is no **Undo**, because Church & Trellis cannot
-know what to put back). To bring in the list you keep on paper, choose **More → Add from the paper list**. Each person leaves the list as
+know what to put back). To bring in the list you keep on paper, choose **More → Add from the paper list**. The paper list is the church’s own written record of the people it looks after; you type it in once, when you start (the **i** at the top of the dialog says so). Each person leaves the list as
 they are added. Someone already on the care list is named and left as they are, and their **Last visited** is not recorded; someone whose care was
 closed before is named with **Reopen their care** beside them.
 

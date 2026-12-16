@@ -247,7 +247,12 @@ module.exports = async function (ctx) {
   await s.close();
 
   // a Care Group leader: My group and the Seriously ill list (name, where, since when, last visit – and nothing to open)
-  s = await session('johan.vandermerwe@example.com', d, phone); await s.page.waitForTimeout(300); await s.go('visits/group'); await s.page.waitForTimeout(700);
+  // two more people on the list, made up (not in People, so the list shows the names on their small records)
+  const dIll = Object.assign({}, d, {
+    'careIll/px1': { name: 'Zola Testperson', level: 1, where: 'home', place: '', since: '2026-12-01', last: '' },
+    'careIll/px2': { name: 'Abel Testperson', level: 2, where: 'hospital', place: 'plH', since: '2026-12-03', last: '2026-12-10' },
+    'visitPlaces/plH': { name: 'Hilltop Clinic' } });
+  s = await session('johan.vandermerwe@example.com', dIll, phone); await s.page.waitForTimeout(300); await s.go('visits/group'); await s.page.waitForTimeout(700);
   t = await s.text(); await shot(s, 'group');
   check(/Hilltop/.test(t) && /I visited/.test(t), 'a Care Group leader sees My group, with a one-tap I visited');
   check(await wide(s), 'My group fits at 390 px');
@@ -255,11 +260,18 @@ module.exports = async function (ctx) {
   check(/Sam Peters/.test(t) && /Hospital/.test(t) && !/Ward 4/.test(t) && !/0820000001/.test(t), 'the Seriously ill list shows the name and where, and nothing more (no ward, no phone)');
   check(await s.page.locator('.v-ill-row [data-act], .v-ill-row a').count() === 0, '… and there is nothing on it to open');
   check(await wide(s), 'the Seriously ill list fits at 390 px');
+  const order = ['Zola Testperson', 'Abel Testperson', 'Sam Peters'].map(n => t.indexOf(n));
+  check(/Urgent/.test(t) && /Seriously ill/.test(t) && order.every(i => i >= 0) && order[0] < order[1] && order[1] < order[2], '… each row says its care level, Urgent comes first, and each group is in name order');
+  check(/Since/.test(t) && /Last visited/.test(t) && /Not visited yet/.test(t) && /Hilltop Clinic/.test(t) && !/Ward 4/.test(t) && !/the reason|Unwell/.test(t), '… with where, since when and the last visit (and no ward or reason)');
+  await s.go('people/p/p19'); await s.page.waitForTimeout(800); t = await s.text();
+  check(/Seriously ill/.test(t) && /Hospital/.test(t) && !/Ward 4/.test(t) && await s.page.locator('#v-care-p19 [data-act="visits:entry"]').count() === 0, 'a Care Group leader of another group sees the care level and where on the person\'s page, and cannot open the entry');
+  await s.page.click('[data-act="visits:timeline"]').catch(() => {}); await s.page.waitForTimeout(900); t = await s.text();
+  check(/Hospital visit|Visit/.test(t) && !/we prayed together/.test(t), '… and Show their visits still works (the visits, never a note)');
   await s.close();
 
   // the secretary: the Seriously ill list is the whole page
   s = await session('lerato.khumalo@example.com', d, phone); await s.go('visits'); await s.page.waitForTimeout(700); t = await s.text();
-  check(/Sam Peters/.test(t) && /Since/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('[data-act="visits:entry"]').count() === 0, 'the secretary sees the Seriously ill list and can open nothing more');
+  check(/Sam Peters/.test(t) && /Seriously ill/.test(t) && /Since/.test(t) && await s.page.locator('[data-act="visits:record"]').count() === 0 && await s.page.locator('[data-act="visits:entry"]').count() === 0, 'the secretary sees the Seriously ill list and can open nothing more');
   await s.close();
 
   // a communion assistant sees only the round, and can tick someone off

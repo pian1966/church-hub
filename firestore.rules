@@ -231,10 +231,6 @@ service cloud.firestore {
       }
       allow create, update: if doc == 'careLeads' && isRole(['admin', 'pastor']) && okAt() && request.resource.data.keys().hasOnly(['ids', 'updatedAt', '_at'])
         && request.resource.data.ids.size() <= 200;
-      // Find a Midweek Group (16 Dec 2026): the list of groups switched on, kept by Administrators' and Pastors' apps
-      // (Store.syncLifeList). Everyone signed in reads it with the rest of the settings - no read rule of its own. A home's
-      // street is never in it: a group at the host's home carries only the town (docs/GROUPS-PLAN.md step 3).
-      allow create, update: if doc == 'lifeList' && isRole(['admin', 'pastor']) && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
       // A Pastor with "settings" may change everything except what Pastors can do, what the Senior Pastor can do,
       // and who the Senior Pastor is (only an Administrator sets those)
       // The Senior Pastor may choose the librarians and record the review date, and what attendees may do, and change nothing else here
@@ -267,6 +263,12 @@ service cloud.firestore {
           && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
           && request.resource.data.get('pettySelfApprove', false) is bool
           && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
+      // Find a Midweek Group (16 Dec 2026): the list of groups switched on, kept by Administrators' and Pastors' apps
+      // (Store.syncLifeList). Everyone signed in reads it with the rest of the settings - no read rule of its own. A home's
+      // street is never in it: a group at the host's home carries only the town (docs/GROUPS-PLAN.md step 3).
+      // Last on purpose: a write of the church's own settings matches an earlier line, so it never pays for this one
+      // (put beside careLeads it cost paths G and H about 6 steps each - tools/rule-steps.mjs).
+      allow create, update: if doc == 'lifeList' && isRole(['admin', 'pastor']) && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
     }
     // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
     match /brochures/{id} {

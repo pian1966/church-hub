@@ -33,9 +33,11 @@ service cloud.firestore {
     // tests/access.test.js counts them. Firebase also refuses rules whose compiled size is 256,000 bytes or more ("Total size of
     // compiled executables", seen 11 Dec 2026 at 260,373): code counts, comments don't. tools/rules-size.mjs estimates it.
     // The first true reading (12 Dec 2026) was 247,075 bytes for 46,101 tokens. 0.152.1 (rules-room-1b) writes a check once where
-    // it was repeated: pettyRef(c, id) is the address of any record (outside Messages, Pastoral care, settings and the reminder
-    // robot's records, which stay as they were), existing helpers stand where their bodies were written out, and a check repeated
-    // inside one block is a helper in that block. tools/rules-size.mjs --check proves every change stands for the text it replaced.
+    // it was repeated: pettyRef(c, id) is the address of any record (outside settings, which stay as they were), existing helpers
+    // stand where their bodies were written out, and a check repeated inside one block is a helper in that block. 0.158.x
+    // (one-shape-notes-1) did the same in Messages, Pastoral care and the reminder robot's records; three addresses in Messages stay
+    // written out on purpose (msgRef, the sender's own record in okMessage, the service in dayNote: the paths nearest the step limit).
+    // tools/rules-size.mjs --check proves every change stands for the text it replaced.
     // ---------- shared checks, written once to keep the compiled size down (tools/rules-size.mjs --expand puts them back) ----------
     // m.k, if there, is text of at most n characters
     function okStr(m, k, n) { return m.get(k, '') is string && m.get(k, '').size() <= n; }
@@ -808,7 +810,7 @@ service cloud.firestore {
       function leaderFor(d) {
         let pos = d.get('smsPos', '');
         return anyone() && pos != '' && d.get('smsTeam', '') != '' && positionData(pos).teamId == d.smsTeam && leadsTeam(d.smsTeam)
-          && exists(/databases/$(database)/documents/skills/$(pid + '_' + pos));
+          && exists(pettyRef('skills', pid + '_' + pos));
       }
       function okChoice(d, was) {
         return okPrefs(d) && ((mine(pid) && (smsSame(d, was) || smsOn(d, was, 'me') || smsOff(d, was)))
@@ -822,7 +824,7 @@ service cloud.firestore {
     }
     match /remindTo/{pid} {
       function writer() { return mine(pid) || isRole(['admin', 'pastor', 'rosters']); }
-      function prefsRef() { return /databases/$(database)/documents/remindPrefs/$(pid); }
+      function prefsRef() { return pettyRef('remindPrefs', pid); }
       // Exactly what js/remind.js copyFor makes from People (p) and the choices (c); never for someone who has left or died (Remind.gone:
       // active false, or the category is Deceased or Former member; the date of death is in details, and sets the category too)
       function okCopy(d, p, c) {
@@ -836,14 +838,14 @@ service cloud.firestore {
       }
       // A replacement chain is asking this person to take the turn now
       function asksNow(tid) {
-        let w = /databases/$(database)/documents/serveSwaps/$(tid);
+        let w = pettyRef('serveSwaps', tid);
         return exists(w) && get(w).data.get('mode', '') == 'next' && get(w).data.status == 'asked' && get(w).data.toId == pid;
       }
       // The turn the robot is about to remind them of, as it is now: published, its service not cancelled and its day not past, and
       // theirs and not declined - within 8 days, or still unanswered (for a nudge) - or a turn a chain is asking them to take now
       function aboutTurn(tid) {
-        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
-        let sv = get(/databases/$(database)/documents/services/$(t.serviceId)).data;
+        let t = get(pettyRef('assignments', tid)).data;
+        let sv = get(pettyRef('services', t.serviceId)).data;
         let day = sv.date;
         let ms = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis();
         let now = request.time.toMillis();
@@ -852,7 +854,7 @@ service cloud.firestore {
       }
       allow get: if mine(pid);
       // Pastoral care (care_<careDue id>): named on the timetable, reminders on
-      function careAbout(x) { return pid in get(/databases/$(database)/documents/careDue/$(x)).data.get('to', []) && churchSettings().get('careRemindOn', false) == true; }
+      function careAbout(x) { return pid in get(pettyRef('careDue', x)).data.get('to', []) && churchSettings().get('careRemindOn', false) == true; }
       function about(ft) { return ft.matches('care_.+') ? careAbout(ft[5:ft.size()]) : aboutTurn(ft); }
       allow get: if robot() && resource.data.get('forTurn', '') != '' && request.time < resource.data.forAt + duration.value(10, 'm')
         && about(resource.data.forTurn) && okCopy(resource.data, get(personRef(pid)).data, exists(prefsRef()) ? get(prefsRef()).data : {});
@@ -877,16 +879,16 @@ service cloud.firestore {
       // Every SMS noted here is counted in this month's smsUse in the same write (whose own rule keeps it within the limit)
       function smsCounted(d, was) {
         let k = d.get('sms', []).size() - was.get('sms', []).size();
-        let u = /databases/$(database)/documents/smsUse/$(noteMonth());
+        let u = pettyRef('smsUse', noteMonth());
         return k == 0 || getAfter(u).data.get('sent', 0) == (exists(u) ? get(u).data.get('sent', 0) : 0) + k;
       }
       function okNote(d, was) {
-        let t = get(/databases/$(database)/documents/assignments/$(tid)).data;
+        let t = get(pettyRef('assignments', tid)).data;
         return d.keys().hasOnly(['personId', 'teamId', 'date', 'mail', 'sms', 'fail', 'v', '_at'])
           && grows('mail', d, was) && grows('sms', d, was) && grows('fail', d, was) && d.get('v', 0) == was.get('v', 0) + 1
           && !d.get('mail', []).hasAny(d.get('sms', [])) && plainItems(d)
           && shownTurn(t) && d.get('personId', '') == t.personId && d.get('teamId', '') == t.get('teamId', '')
-          && d.get('date', '') == get(/databases/$(database)/documents/services/$(t.serviceId)).data.date && smsCounted(d, was);
+          && d.get('date', '') == get(pettyRef('services', t.serviceId)).data.date && smsCounted(d, was);
       }
       function past30(d) { let day = d.get('date', '2000-01-01'); return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis() + 2592000000 < request.time.toMillis(); }
       allow read: if robot() || rosterer() || mine(resource.data.get('personId', '')) || (anyone() && resource.data.get('teamId', '') != '' && leadsTeam(resource.data.teamId)) || rector();
@@ -970,7 +972,6 @@ service cloud.firestore {
       // Read by the people it went to, its sender, Administrators and Pastors. Recipients can add themselves to
       // deliveredBy and readBy; Administrators and Pastors can add their own status to Office messages.
       // The sender, Administrators and Pastors may delete it.
-      function msgGroupRef(gid) { return /databases/$(database)/documents/msgGroups/$(gid); }
       function mayTrackMessage(m) { return meIn(m.get('to', [])) || (m.kind == 'office' && manager() && !isMe(m.fromId)); }
       function minister(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'pastor'; }
       function msgRef(id) { return /databases/$(database)/documents/messages/$(id); }
@@ -1005,11 +1006,10 @@ service cloud.firestore {
       }
       // A private message to the person who pinned a notice or listed something (Community board, Marketplace: about, aboutId):
       // from anyone who sees it while it is live ("I can help", "I'm interested"), or from a keeper about their decision.
-      function itemRef(p, id) { return /databases/$(database)/documents/$(p)/$(id); }
       function aboutItem(m, mine) {
         return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == ''   // about is board or market (maySendTo)
           && m.get('aboutId', '') is string && m.get('aboutId', '') != '' && !(m.to[0] in mine)
-          && aboutPoster(m.about, get(itemRef(m.about, m.aboutId)).data, m.to[0]);
+          && aboutPoster(m.about, get(pettyRef(m.about, m.aboutId)).data, m.to[0]);
       }
       function aboutPoster(p, x, to0) { return x.personId == to0 && ((x.status == 'live' && !attendee()) || keepsPart(p)); }   // anyone() is already checked
       // Roster messages (kind roster): a roster coordinator or Administrator tells volunteers they are on the roster or
@@ -1037,7 +1037,7 @@ service cloud.firestore {
       // The people who hear that someone can't make a turn: the roster team, and the leaders of that turn's team
       function hearsTurn(id) {
         let tid = turnData(id).get('teamId', '');   // none, or a team that is gone: the roster team only
-        return churchSettings().get('rosterTeam', []).concat(tid != '' && exists(/databases/$(database)/documents/teams/$(tid)) ? teamData(tid).get('leaderIds', []) : []);
+        return churchSettings().get('rosterTeam', []).concat(tid != '' && exists(pettyRef('teams', tid)) ? teamData(tid).get('leaderIds', []) : []);
       }
       // Messages to and from team leaders, one person at a time (joined: to the leaders). turns[0] says what it is about.
       //   ask, off - a leader tells someone about a late change to their own team's roster, in a month that has been published (its
@@ -1051,15 +1051,15 @@ service cloud.firestore {
       function leaderNote(m, k, mid) {
         let id = m.turns[0];
         return k in ['ask', 'off'] ? m.to.size() == 1 && m.turns.size() == 1
-            && (k == 'ask' || exists(/databases/$(database)/documents/assignments/$(id)) ? leaderTells(turnData(id), m.to[0])
-              : leaderTold(get(/databases/$(database)/documents/goneStaff/$('assignments~' + id)).data, m.to[0]))
+            && (k == 'ask' || exists(pettyRef('assignments', id)) ? leaderTells(turnData(id), m.to[0])
+              : leaderTold(get(pettyRef('goneStaff', 'assignments~' + id)).data, m.to[0]))
           : (k == 'lead' ? m.to.size() == 1 && (rosterer() || anyTeamLeader()) && m.to[0] in allLeaders().concat(churchSettings().get('rosterTeam', []))
-          : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(/databases/$(database)/documents/serveOffers/$(id)).data, m.to[0])
-          : ((k == 'joined' || (k == 'welcome' && mid == 'welcome_' + id)) && skillNote(m, k, get(/databases/$(database)/documents/skills/$(id)).data))));
+          : (k == 'offer' ? m.to.size() == 1 && answersOffer(get(pettyRef('serveOffers', id)).data, m.to[0])
+          : ((k == 'joined' || (k == 'welcome' && mid == 'welcome_' + id)) && skillNote(m, k, get(pettyRef('skills', id)).data))));
       }
       function leaderTells(t, to0) {
         return t.personId == to0 && shownTurn(t) && t.get('teamId', '') != '' && rostersTeam(t.teamId) && rosterSwitch('allowLeaderPostPublishEdits')
-          && get(/databases/$(database)/documents/rosterPeriods/$(t.periodId)).data.state == 'published';   // no record: refused
+          && get(pettyRef('rosterPeriods', t.periodId)).data.state == 'published';   // no record: refused
       }
       function leaderTold(g, to0) { return g.get('teamId', '') != '' && g.personId == to0 && rostersTeam(g.teamId) && rosterSwitch('allowLeaderPostPublishEdits'); }
       function answersOffer(o, to0) { return o.personId == to0 && (rosterer() || (o.get('teamId', '') != '' && leadsTeam(o.teamId))); }
@@ -1083,7 +1083,7 @@ service cloud.firestore {
       }
       // "Are you away soon?" (awayask) from a team's leader: about their own team's ask (turns = [its id]), to people it asked
       function awayNote(m, tn) {
-        let q = get(/databases/$(database)/documents/awayAsks/$(tn[0])).data;
+        let q = get(pettyRef('awayAsks', tn[0])).data;
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
       // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
@@ -1103,7 +1103,7 @@ service cloud.firestore {
       function offNote(m, mid) {
         let w = mid.split('_')[1];
         let t = turnData(m.turns[0]);
-        let rp = get(/databases/$(database)/documents/remindPrefs/$(m.fromId)).data;
+        let rp = get(pettyRef('remindPrefs', m.fromId)).data;
         return w in ['email', 'sms'] && mid == 'ro_' + w + '_' + m.fromId + '_' + utcDay()
           && t.personId == m.fromId && shownTurn(t) && t.get('status', '') != 'declined'
           && m.to.hasOnly(churchSettings().get('rosterTeam', [])) && !(m.fromId in m.to)
@@ -1129,8 +1129,8 @@ service cloud.firestore {
           || manager()
           || mayDirect(m, mine)
           || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
-          || (m.kind == 'group' && meIn(get(msgGroupRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(msgGroupRef(m.groupId)).data.get('memberIds', []).concat(get(msgGroupRef(m.groupId)).data.get('leaderIds', []))))
-          || (m.kind == 'leaders' && meIn(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(/databases/$(database)/documents/leaderBodies/$(m.groupId)).data.get('memberIds', []))));
+          || (m.kind == 'group' && meIn(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(pettyRef('msgGroups', m.groupId)).data.get('memberIds', []).concat(get(pettyRef('msgGroups', m.groupId)).data.get('leaderIds', []))))
+          || (m.kind == 'leaders' && meIn(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', [])) && m.to.hasOnly(get(pettyRef('leaderBodies', m.groupId)).data.get('memberIds', []))));
       }
       // Roster messages are checked on their own (fewer steps: Firestore allows only so many per request). A roster message is near
       // Firestore's 1000 steps for some sign-ins (a cancelled service told by the church secretary; the kept-id check on the allow line took
@@ -1157,7 +1157,7 @@ service cloud.firestore {
           && b[0:10] > string(request.time.year() - 18) + (request.time.month() < 10 ? '-0' : '-') + string(request.time.month()) + (request.time.day() < 10 ? '-0' : '-') + string(request.time.day());
       }
       function minor(p, id) {
-        let dp = /databases/$(database)/documents/details/$(id);
+        let dp = pettyRef('details', id);
         return p.get('familyRole', '') == 'child' || (exists(dp) && bornAfter(get(dp).data.get('birthDate', '')));
       }
       // To the librarians (kind library; js/messages.js): from anyone signed in, to exactly the librarians in the settings
@@ -1284,10 +1284,10 @@ service cloud.firestore {
           && m.get('deliveredBy', []) == [] && m.get('readBy', []) == [] && isMe(m.fromId) && m.to.size() == 1 && m.care is string && m.get('on', '').size() <= 60
           && m.get('createdAt', '').matches('[0-9T:.Z+-]{0,40}') && m.get('updatedAt', '').matches('[0-9T:.Z+-]{0,40}')
           && (to0 == m.fromId && id.matches('pc_' + m.care + '_[0-9]{8}_' + to0) && m.care.matches('[a-z0-9]{1,8}')
-            || m.care == 'help' && id == 'pc_help_' + m.on && pcHelp(get(/databases/$(database)/documents/careNeeds/$(m.on)).data, to0, pcWho())
-            || m.care == 'ack' && id == 'pc_ack_' + m.on && to0 == get(/databases/$(database)/documents/careRefs/$(m.on)).data.from
+            || m.care == 'help' && id == 'pc_help_' + m.on && pcHelp(get(pettyRef('careNeeds', m.on)).data, to0, pcWho())
+            || m.care == 'ack' && id == 'pc_ack_' + m.on && to0 == get(pettyRef('careRefs', m.on)).data.from
               && (pcTeam(pcWho()) || meIn(churchSettings().get('secretaryIds', [])))
-            || m.care == 'done' && id == 'pc_done_' + m.on && to0 == get(/databases/$(database)/documents/visits/$(m.on)).data.createdBy && isRole(['pastor'])
+            || m.care == 'done' && id == 'pc_done_' + m.on && to0 == get(pettyRef('visits', m.on)).data.createdBy && isRole(['pastor'])
             || m.care == 'clist' && id.matches('pc_clist_(in|out|same)_[0-9]+_' + to0) && admin());
       }
       function pcHelp(n, to0, w) { return to0 == n.who && (pcTeam(w) || isMe(n.createdBy) || pcNamed(w, pcEntry(n.pid)) || pcLeads(w, n.gid)); }
@@ -2447,14 +2447,14 @@ service cloud.firestore {
     function pcWho() { let a = access(); return { 'ids': [a.get('personId', '')].concat(a.get('also', [])).removeAll(['']), 'r': a.get('roles', [a.get('role', '')]), 'st': churchSettings() }; }
     function pcCoord(w) { return w.ids.hasAny(w.st.get('careCoordIds', [])); }
     function pcTeam(w) { return 'pastor' in w.r || pcCoord(w); }
-    function pcEntry(pid) { return get(/databases/$(database)/documents/care/$(pid)).data; }
+    function pcEntry(pid) { return get(pettyRef('care', pid)).data; }
     // in, one id at a time, so an array-contains list can be proved
     function pcNamed(w, e) { let v = e.get('visitors', []); return w.ids.size() > 0 && w.ids[0] in v || w.ids.size() > 1 && w.ids[1] in v || w.ids.size() > 2 && w.ids[2] in v || w.ids.size() > 3 && w.ids[3] in v; }
     function pcLeads(w, g) { return g is string && g != '' && w.ids.hasAny(get(careRef(g)).data.get('leaderIds', [])); }
     match /care/{pid} {
-      function due() { return /databases/$(database)/documents/careDue/$(pid); }
+      function due() { return pettyRef('careDue', pid); }
       // The Seriously ill list's small record (D3): on the list, exactly these six from the entry; off it, none
-      function ill() { return /databases/$(database)/documents/careIll/$(pid); }
+      function ill() { return pettyRef('careIll', pid); }
       function okI(d) {
         return d.forList ? getAfter(ill()).data == {'name': d.get('card', {}).get('name', ''), 'level': d.level, 'where': d.where, 'place': d.get('place', ''),
           'since': d.since, 'last': d.get('last', '')} : !existsAfter(ill());
@@ -2493,7 +2493,7 @@ service cloud.firestore {
     // The Seriously ill list's small record (D3): the team, the secretary, every Care Group leader. Written or removed only in the same
     // write as its entry: stamped now (its own rule, okI, then checks the record), or deleted now (its delete rule refuses to leave one)
     match /careIll/{pid} {
-      function c() { return /databases/$(database)/documents/care/$(pid); }
+      function c() { return pettyRef('care', pid); }
       function rd(w) { return pcTeam(w) || w.ids.hasAny(w.st.get('secretaryIds', []).concat(get(/databases/$(database)/documents/settings/careLeads).data.get('ids', []))); }
       allow read: if signedIn() && rd(pcWho());
       allow write: if existsAfter(c()) ? getAfter(c()).data._at == request.time : exists(c());
@@ -2501,7 +2501,7 @@ service cloud.firestore {
     // Timetables, no words: an entry's, a person's (u_<id>), the church's
     match /careDue/{id} {
       function own(w) { return id.matches('u_.+') && id[2:id.size()] in w.ids; }
-      function ent() { return getAfter(/databases/$(database)/documents/care/$(id)).data; }
+      function ent() { return getAfter(pettyRef('care', id)).data; }
       function okD(d, w) {
         return d.keys().hasOnly(['items', 'to', 'ini', 'due', '_at']) && d.items.size() <= 60 && d.items.join(',').size() <= 3000
           && d.items.join(',').matches('[A-Za-z0-9:_,-]*') && d.to.size() <= 30 && d.get('ini', '').matches('[A-Z]{0,4}')
@@ -2526,7 +2526,7 @@ service cloud.firestore {
       }
       // Council last (dearest); over 60 days old: the team only
       function okNew(d, w) {
-        let hasEntry = exists(/databases/$(database)/documents/care/$(d.pid));   // e is {} when there is no entry (the console refuses a bare null)
+        let hasEntry = exists(pettyRef('care', d.pid));   // e is {} when there is no entry (the console refuses a bare null)
         let e = hasEntry ? pcEntry(d.pid) : {};
         let g = d.gid != '' ? get(careRef(d.gid)).data : (hasEntry && e.get('gid', '') != '' ? get(careRef(e.gid)).data : {});
         let team = pcTeam(w);
@@ -2536,7 +2536,7 @@ service cloud.firestore {
           && (team || dayOf(d) > request.time - duration.value(60, 'd'))
           && (team || w.r.hasAny(['admin', 'rosters', 'kids']) || (hasEntry && w.ids.hasAny(e.get('visitors', [])))
             || (d.kind == 'communion' && !d.hasNote && w.ids.hasAny(w.st.get('communionIds', []))
-              && d.pid in get(/databases/$(database)/documents/careRounds/$(d.ym)).data.get('rows', {}))
+              && d.pid in get(pettyRef('careRounds', d.ym)).data.get('rows', {}))
             || (w.ids.hasAny(g.get('leaderIds', [])) && d.pid in g.get('memberIds', [])) || councilMember());
       }
       function rd(v, w) {
@@ -2555,7 +2555,7 @@ service cloud.firestore {
         && (request.resource.data.day == resource.data.day || dayOf(request.resource.data) > request.time - duration.value(60, 'd') || pcTeam(pcWho()));
       allow update: if signedIn() && onlyChanges(['void']) && okVoid(request.resource.data.get('void', null), pcWho());
       function past(e) { return e.open == false && request.time > e.closedAt + (e.closedWhy == 'declined' ? duration.value(30, 'd') : keep()); }
-      allow delete: if exists(/databases/$(database)/documents/care/$(resource.data.pid))
+      allow delete: if exists(pettyRef('care', resource.data.pid))
         ? pcEntry(resource.data.pid).get('hold', false) != true && (may('privacy') || (signedIn() && pcTeam(pcWho()) && past(pcEntry(resource.data.pid))))
         : may('privacy') || (signedIn() && pcTeam(pcWho()) && request.time > resource.data.createdAt + keep());
     }
@@ -2563,7 +2563,7 @@ service cloud.firestore {
     match /visitNotes/{id} {
       function mc(w) { return w.ids.hasAny(w.st.get('careConcernIds', [])) && !('pastor' in w.r); }
       function okNote(d) {
-        let v = getAfter(/databases/$(database)/documents/visits/$(d.v)).data;
+        let v = getAfter(pettyRef('visits', d.v)).data;
         return d.keys().hasOnly(['v', 'pid', 'gid', 'privacy', 'writerRole', 'createdBy', 'createdAt', 'text', 'hold', 'about', '_at'])
           && (id == d.v ? d.about == '' : (id == d.v + '_c' && d.about == '' || id == d.v + '_m' && d.about == 'minister') && d.privacy == 3)
           && d.privacy in [1, 2, 3] && d.text.size() > 0 && d.text.size() <= 2000 && request.time < v.createdAt + duration.value(24, 'h')
@@ -2580,7 +2580,7 @@ service cloud.firestore {
         && okNote(request.resource.data);
       allow update: if signedIn() && onlyChanges(['hold']) && request.resource.data.hold is bool && (resource.data.about == 'minister' ? mc(pcWho()) : 'pastor' in pcWho().r);
       allow delete: if (resource.data.about == 'minister' ? signedIn() && mc(pcWho()) : may('privacy') && resource.data.get('hold', false) != true)
-        || (signedIn() && pcTeam(pcWho()) && resource.data.get('hold', false) != true && !existsAfter(/databases/$(database)/documents/visits/$(resource.data.v))
+        || (signedIn() && pcTeam(pcWho()) && resource.data.get('hold', false) != true && !existsAfter(pettyRef('visits', resource.data.v))
           && (resource.data.about != 'minister' || request.time > resource.data.createdAt + duration.value(30 * churchSettings().get('visitsKeep', 60), 'd')));
     }
     match /careNeeds/{id} {
@@ -2597,7 +2597,7 @@ service cloud.firestore {
         && request.resource.data.pid == resource.data.pid && request.resource.data.createdBy == resource.data.createdBy;
       allow update: if signedIn() && resource.data.who in pcWho().ids && onlyChanges(['done', 'doneBy', 'doneOn']) && request.resource.data.done is bool
         && request.resource.data.doneBy in pcWho().ids;
-      allow delete: if may('privacy') || (signedIn() && pcTeam(pcWho()) && (!exists(/databases/$(database)/documents/care/$(resource.data.pid)) || pcEntry(resource.data.pid).open == false));
+      allow delete: if may('privacy') || (signedIn() && pcTeam(pcWho()) && (!exists(pettyRef('care', resource.data.pid)) || pcEntry(resource.data.pid).open == false));
     }
     // Someone is unwell: 5 a day; the sender reads nothing back
     match /careRefs/{id} {
@@ -2617,8 +2617,8 @@ service cloud.firestore {
       function by(k, w) { return k == 'minister' ? w.ids.hasAny(w.st.get('careConcernIds', [])) && !('pastor' in w.r) : k == 'concern' ? 'pastor' in w.r
         : pcTeam(w) || w.ids.hasAny(w.st.get('secretaryIds', [])); }
       function okF(d, w) {
-        return d.at == request.time && d.by in w.ids && d.open == true && d.keys().hasOnly(['kind', 'at', 'by', 'open', '_at']) && (d.kind == 'ref' ? getAfter(/databases/$(database)/documents/careRefs/$(id)).data.from == d.by
-          : d.kind in ['concern', 'minister'] && getAfter(/databases/$(database)/documents/visitNotes/$(id + (d.kind == 'concern' ? '_c' : '_m'))).data.createdBy == d.by);
+        return d.at == request.time && d.by in w.ids && d.open == true && d.keys().hasOnly(['kind', 'at', 'by', 'open', '_at']) && (d.kind == 'ref' ? getAfter(pettyRef('careRefs', id)).data.from == d.by
+          : d.kind in ['concern', 'minister'] && getAfter(pettyRef('visitNotes', id + (d.kind == 'concern' ? '_c' : '_m'))).data.createdBy == d.by);
       }
       function rd(f, w) { return (f.kind == 'minister' && (f.by in w.ids || by('minister', w))) || (f.kind != 'minister' && 'pastor' in w.r) || (f.kind == 'ref' && by('ref', w)); }
       allow create: if signedIn() && okAt() && okF(request.resource.data, pcWho());
@@ -2678,7 +2678,7 @@ service cloud.firestore {
       }
       allow read: if signedIn() && pcTeam(pcWho());
       allow create, update: if signedIn() && okAt()
-        && okT(request.resource.data, resource == null ? {} : resource.data, get(/databases/$(database)/documents/visits/$(request.resource.data.v)).data, pcWho());
+        && okT(request.resource.data, resource == null ? {} : resource.data, get(pettyRef('visits', request.resource.data.v)).data, pcWho());
     }
     // ---------- end of Pastoral care and visits ----------
 

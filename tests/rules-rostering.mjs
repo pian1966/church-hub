@@ -760,6 +760,10 @@ export default async function (x) {
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ to: ['p53'] }))); await cannot(bot.doc('messages/chain_rr63_2').set(r()));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromId: 'p05' }))); await cannot(bot.doc('messages/x1').set(r({ roster: 'remind' })));
     await cannot(bot.doc('messages/chain_rr63_1').set(r({ fromName: 'The office' })));                     // no sender name either
+    // The shared "no words" check (firestore.rules bare, one-shape-notes-1): each of its eight parts refuses on its own
+    const keep = x.keep || (n => n);
+    for (const o of [{ title: 'Please' }, { body: 'Please' }, { fromName: keep('The office') }, { audience: 'Office' }, { deliveredBy: ['p61'] },
+      { readBy: ['p61'] }, { createdAt: '2026-12-10a' }, { updatedAt: '2026-12-10T06:00 Sunday' }]) await cannot(bot.doc('messages/chain_rr63_1').set(r(o)));
     await can(bot.doc('messages/chain_rr63_1').set(r())); await cannot(bot.doc('messages/chain_rr63_1').set(r()));
     await can(bot.doc('messages/chain_rr63_1').get()); await can(rem.doc('messages/chain_rr63_1').get()); await can(bot.doc('messages/chain_rr63_9').get());   // one that isn't there yet
     await cannot(bot.doc('messages/rr_first_rr61_p61').get());                                               // it reads only its own

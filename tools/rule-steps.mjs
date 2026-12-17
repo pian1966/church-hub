@@ -13,8 +13,12 @@
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
+ * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
+ * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
+ * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
+ *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
@@ -22,6 +26,10 @@ import { createRequire } from 'node:module';
 const Visits = createRequire(import.meta.url)('../js/visits.js');
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+// TEMPORARY (one-shape-notes-1, removed before the pull request is read): main's rules beside them, so GitHub's run reports both
+const TEMP_BASE = new URL('./rule-steps-base.rules', import.meta.url);
+const BASE_FILE = process.argv[2] || (existsSync(TEMP_BASE) ? TEMP_BASE : '');
+const BASE = BASE_FILE ? readFileSync(BASE_FILE, 'utf8') : '';
 const TERM = 'request.time != null';
 // A balanced tree of "&&" (Firebase refuses a long flat chain as too complex to evaluate safely)
 const tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')';
@@ -133,7 +141,25 @@ const PATHS = [
   { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
     seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },
       'careGroups/lg1': { type: 'life', name: 'Tuesday group', leaderIds: ['l1'], memberIds: ['l1'], listed: true } }),
-    run: db => db('four@example.com').doc('lifeAsks/lg1_q4').set({ groupId: 'lg1', personId: 'q4', name: 'Di Four', note: 'May I come?', status: 'asked', createdAt: today + ' 10:00' }) }
+    run: db => db('four@example.com').doc('lifeAsks/lg1_q4').set({ groupId: 'lg1', personId: 'q4', name: 'Di Four', note: 'May I come?', status: 'asked', createdAt: today + ' 10:00' }) },
+  // O to Q (one-shape-notes-1). O: a Care Group leader (the fourth on one sign-in; not on the care team, not the need's writer, not a named
+  // visitor, so every way in pcHelp is asked and the last one, leading the group, says yes) asks the need's helper to help
+  { id: 'O', what: 'a pastoral care "help" note from a Care Group leader, the fourth person on one sign-in', anchor: "      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(",
+    seed: () => Object.assign(base(), { 'careNeeds/n5': { pid: 'x1', gid: 'g1', kind: 'meal', who: 'v1', by: '2027-01-10', text: 'Made-up', done: false, createdBy: 'c1', createdAt: today } }),
+    run: db => db('four@example.com').doc('messages/pc_help_n5').set({ kind: 'visits', care: 'help', on: 'n5', fromId: 'q4', to: ['v1'], title: '', body: '', fromName: '', audience: '',
+      deliveredBy: [], readBy: [] }) },
+  // P: under 18 by a birth date in their details record (the dearer way: not marked as a child), no children's minister named, so the
+  // librarians and the church secretary
+  { id: 'P', what: 'a message to the librarians from someone under 18, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { librarianIds: ['lb1'] }),
+      'details/q4': { birthDate: (new Date().getUTCFullYear() - 12) + today.slice(4) } }),
+    run: db => db('four@example.com').doc('messages/p1').set({ kind: 'library', fromId: 'q4', fromName: 'Di Four', to: ['lb1', 's1'], title: '', body: 'Is the book back yet?',
+      audience: 'secretary', deliveredBy: ['q4'], readBy: ['q4'] }) },
+  // Q: the robot moves a chain on and asks the next person (here the fourth person on one sign-in)
+  { id: 'Q', what: 'the robot\'s "can you take this place" note', anchor: '      allow create: if robot() && okAt() && robotNote(',
+    seed: () => Object.assign(base(), { 'serveSwaps/qa1': { mode: 'next', status: 'asked', fromId: 's1', toId: 'q4', asked: ['p1'], teamId: 'kt', serviceId: 'k1', positionId: 'kp' } }),
+    run: db => db('robot@example.com').doc('messages/chain_qa1_1').set({ kind: 'roster', roster: 'cover', turns: ['qa1'], fromId: 'robot', to: ['q4'], title: '', body: '', fromName: '',
+      audience: '', deliveredBy: [], readBy: [] }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
@@ -142,9 +168,11 @@ const per = 1000 / (cal + 1);   // the cost of one term (the request itself cost
 console.log('Calibration: ' + cal + ' terms fit, about ' + per.toFixed(2) + ' steps each');
 let bad = 0;
 const steps = n => n < 0 ? 'FAILS without padding' : Math.round(1000 - n * per);
+if (BASE) console.log('Each path on the other rules (' + String(BASE_FILE).split('/').pop() + '), then on these, and the change:');
 for (const p of PATHS) {
   const n = await fits(RULES, p), s = steps(n);
-  console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
+  if (BASE) { const b = steps(await fits(BASE, p)); console.log(p.id + '  ' + String(b).padStart(5) + ' ' + String(s).padStart(5) + (typeof b === 'number' && typeof s === 'number' ? String((s - b > 0 ? '+' : '') + (s - b)).padStart(5) : '') + '  ' + p.what); }
+  else console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
   if (n < 0 || s > 900) bad++;
 }
 // Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5)

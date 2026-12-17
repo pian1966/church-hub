@@ -242,6 +242,10 @@ export default async function (x) {
     await cannot(vis.doc('messages/pc_late_' + ymd + '_p92x').set(m('p92')));
     await cannot(vis.doc('messages/pc_visit_' + ymd + '_p92').set(m('p92', { care: 'visit', body: 'Ida is very ill' })));   // words
     await cannot(vis.doc('messages/pc_late_' + ymd + '_p93').set(m('p93')));                      // to someone else
+    // The shared "no words" check (firestore.rules bare, one-shape-notes-1): each of its eight parts refuses on its own, then the note goes
+    for (const o of [{ title: 'Ida' }, { body: 'Ida is very ill' }, { fromName: keep('Val') }, { audience: 'Carers' }, { deliveredBy: ['p92'] },
+      { readBy: ['p92'] }, { createdAt: '2026-12-10a' }, { updatedAt: '2026-12-10T06:00 Sunday' }]) await cannot(vis.doc('messages/pc_soon_' + ymd + '_p92').set(m('p92', Object.assign({ care: 'soon' }, o))));
+    await can(vis.doc('messages/pc_soon_' + ymd + '_p92').set(m('p92', { care: 'soon', createdAt: '2026-12-10T06:00:00+02:00', updatedAt: '2026-12-10T06:00:00.000Z' })));
     await can(vis.doc('messages/pc_help_n1').set(m('p98', { care: 'help', on: 'n1' })));          // asked to help: the need's helper
     await cannot(vis.doc('messages/pc_help_n1x').set(m('p93', { care: 'help', on: 'n1' })));
     await can(pastor.doc('messages/pc_done_v1').set(m('p92', { care: 'done', on: 'v1', fromId: 'p90' })));

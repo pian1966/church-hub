@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.158';
   var NEWS = [
+    { date: '2026-12-17', who: ['admin', 'pastor'], app: 'visits', btn: ['Settings'], text: TX('Pastoral care reminders can now go by email too: once the robot is set up, switch them on in Settings → Reminders → Pastoral care. Each person gets only their own reminders, with initials only.') },
     { date: '2026-12-16', who: ['everyone'], app: 'life', btn: ['Midweek Groups', 'Ask to join'], text: TX('Midweek Groups now has Find a group: see which groups are looking for new people – when they meet, where and who leads them – and tap Ask to join. The answer comes back to you on Me.') },
     { date: '2026-12-16', who: ['lifelead'], app: 'life', btn: ['When and where', 'Add to the group'], text: TX('Group leaders: in When and where, switch on Show in Find a group to let people find your group. People who ask to join appear on your group with Add to the group and Not now…, and under To do on Home.') },
     { date: '2026-12-16', who: ['admin', 'pastor'], app: 'life', btn: ['Midweek Groups'], text: TX('People asking to join a Midweek Group now come to the church office: Administrators and Pastors see every request under Midweek Groups → Asking to join, and can add the person or answer Not now. The church secretary sees the list too, but cannot answer.') },

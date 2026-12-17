@@ -542,7 +542,7 @@ var Store = (function () {
         var before = was || prev; if (before && !Remind.gone(before)) dropRemindCopy(obj.id);
         return;
       }
-      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);
+      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && (reminders().remindOn || (settings() || {}).careRemindOn === true)) syncRemindCopy(obj.id);
       if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
     } catch (e) { console.error('reminders', e); }
   }
@@ -4187,13 +4187,14 @@ var Store = (function () {
     if (on) m.on = on;
     return { how: 'set', path: 'messages/' + id, data: m };
   }
-  /** What a timetable needs to know about an entry: the coordinator and deputy, the Rector, the caring group's leaders, its open needs. */
-  function careCtx(e) {
+  /** What a timetable needs to know about an entry: the coordinator and deputy, the Rector, the caring group's leaders, its open needs.
+   *  needs: that person's open needs when the phone has just asked for them (careFollow); otherwise the ones this phone holds. */
+  function careCtx(e, needs) {
     var st = settings() || {}, g = e && e.gid ? get('careGroups', e.gid) : null;
     return { coordIds: st.careCoordIds || [], rector: st.seniorPastorId || '', leaderIds: g && g.type !== 'life' ? g.leaderIds || [] : [],
-      needs: all('careNeeds').filter(function (n) { return n.pid === (e && e.id) && !n.done; }) };
+      needs: (needs || all('careNeeds')).filter(function (n) { return n.pid === (e && e.id) && !n.done; }) };
   }
-  function careDueOp(e) { var t = Visits.schedule(e, settings(), careCtx(e)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
+  function careDueOp(e, needs) { var t = Visits.schedule(e, settings(), careCtx(e, needs)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
   /** The Seriously ill list's small record (careIll/{person}; decision D3), in the same write as every write of its entry: set (whole,
    *  never merged) while the entry is on the list, deleted when it is not. The rules compare it with the entry word for word. */
   function careIllOp(e) { var r = Visits.illRecord(e); return r ? { how: 'set', path: 'careIll/' + e.id, data: r } : { how: 'delete', path: 'careIll/' + e.id }; }
@@ -4238,23 +4239,28 @@ var Store = (function () {
       var look = fresh || have || !LIVE ? Promise.resolve(have) : Live.careGet('care/' + pid, true).catch(function (x) { throw careLookFailed(x); });
       return look.then(function (was) {
         if (was && was.open === false && !(changes && changes.open === true)) { var shut = new Error('closed'); shut.code = 'closed'; shut.closedWhy = was.closedWhy || ''; return Promise.reject(shut); }
-        if (was && was.open !== false && opts && opts.add) return careAlready(pid, was, changes);
-        return careWrite(pid, was, changes, what);
+        // On a phone that holds none of the person's needs (a named visitor: a follow-up day, consent), they are asked for first, so the
+        // timetable keeps every helper's "the day before" line; null (can't be had, or not needed) writes it as before – never refused
+        // or held up for a reminder. Decided on the entry as it was, which is what this phone's lists were loaded for.
+        return careNeedsFor(pid, was).then(function (needs) {
+          if (was && was.open !== false && opts && opts.add) return careAlready(pid, was, changes, needs);
+          return careWrite(pid, was, changes, what, needs);
+        });
       });
     });
   }
   /** An add that met an open entry: a referral is linked (ref, with a log line), nothing else about their care changes. Written with the
    *  entry's timetable and its small record (as every write of an entry is), so it is not refused when the timetable is out of step. */
-  function careAlready(pid, was, changes) {
+  function careAlready(pid, was, changes, needs) {
     var out = function () { var e = copy(was); delete e._at; e.id = pid; e.already = true; return e; };
     if (!(changes && changes.ref) || (was.ref && was.ref.id === changes.ref.id)) return Promise.resolve(out());
     var data = { ref: copy(changes.ref), log: Visits.logAdd(was.log, Visits.logLine(careToday(), careMe(), 'referral linked')), updatedAt: now() };
     var e = Object.assign(copy(was), data); e.id = pid;
-    return careOps([{ how: 'update', path: 'care/' + pid, data: data }, careDueOp(e), careIllOp(e)]).then(function () {
+    return careOps([{ how: 'update', path: 'care/' + pid, data: data }, careDueOp(e, needs), careIllOp(e)]).then(function () {
       var e = out(); e.ref = data.ref; e.log = data.log; e.updatedAt = data.updatedAt; return e;
     });
   }
-  function careWrite(pid, was, changes, what) {
+  function careWrite(pid, was, changes, what, needs) {
     var st = settings() || {}, me = careMe(), today = careToday();
     // open: true on a closed entry reopens it: a new time on the care list (Visits.reopen says what starts again)
     var re = changes && changes.open === true ? Visits.reopen(was, today, changes.level) : null;
@@ -4270,7 +4276,7 @@ var Store = (function () {
     var data = {}; Object.keys(e).forEach(function (k) { if (k !== 'id' && (!was || JSON.stringify(was[k]) !== JSON.stringify(e[k]))) data[k] = e[k]; });
     if (was) ['closedAt'].forEach(function (k) { delete data[k]; });
     if (re) re.drop.forEach(function (k) { data[k] = { __del: true }; });
-    return careOps([{ how: was ? 'update' : 'set', path: 'care/' + pid, data: data }, careDueOp(e), careIllOp(e)]).then(function () {
+    return careOps([{ how: was ? 'update' : 'set', path: 'care/' + pid, data: data }, careDueOp(e, needs), careIllOp(e)]).then(function () {
       // The audit log names no person and no change (Administrators read it); the entry's own log keeps the detail
       if (re) audit('Pastoral care: an entry was reopened', 'care');
       else if (!was || ['level', 'visitors', 'consent'].some(function (k) { return changes && changes[k] !== undefined; })) audit(was ? 'Pastoral care: an entry was changed' : 'Pastoral care: an entry was added', 'care');
@@ -4344,20 +4350,41 @@ var Store = (function () {
     };
     return tryAt(0).then(function () { var saved = copy(visit); saved.id = id; careFollow(saved); return id; });
   }
+  /** That person's open needs, asked for on a phone that holds none of them (a named visitor who is neither on the team nor the leader of
+   *  the entry's group: plan() fetches needs only for those): resolves the list, or null when the phone already holds them, in the demo,
+   *  or when the question fails (offline, refused) – then the phone's own (none) are used, as before. The rules let a named visitor read
+   *  those needs; the list asks by pid, from which they prove it (tests/rules-visits.mjs). Used for the timetable only: nothing found here
+   *  is kept on the phone or shown. One read more per visit such a visitor records. */
+  function careNeedsFor(pid, e) {
+    var w = careWho();
+    if (!LIVE || !e || Visits.team(w) || Visits.leads(w, e.forGroup)) return Promise.resolve(null);
+    return Live.careQuery('careNeeds', [['pid', '==', pid], ['done', '==', false]]).catch(function () { return null; });
+  }
+  /** Write 2 of the latest visit to each person, while it is on its way (careFollow): Record a visit waits for it before it saves a need
+   *  or a change to the entry, so the last timetable written is one that has seen every need. Resolves when it has landed or given up. */
+  var careFollows = {};
+  function careFollowed(pid) { return careFollows[pid] || Promise.resolve(); }
   /** Writes 2 and 3 of a visit (safe to repeat): the entry and its timetable, then the counts. Quiet: a refusal is left for Count again. */
   function careFollow(v) {
     var e = get('care', v.pid), st = settings() || {}, me = careMe(), jobs = [];
     var minister = isPastor() || (st.ministers || []).indexOf(me) >= 0;
     if (e && e.open) {
       // Write 2: the entry, its timetable and its small record (a new last visit); refused while the phone's copy is behind: once more,
-      // from a fresh copy; then quiet, as before (Count again puts it right)
-      jobs.push(careOnce(v.pid, function (fresh) {
-        var x = fresh ? fresh.e : e; if (!x || x.open !== true) return Promise.resolve();
-        x = Object.assign({}, x, { id: v.pid });
-        var ch = Visits.afterVisit(x, v, st, minister); if (!ch) return Promise.resolve();
-        ch.updatedAt = now(); var after = Object.assign({}, x, ch);
-        return careOps([{ how: 'update', path: 'care/' + v.pid, data: ch }, careDueOp(after), careIllOp(after)]);
-      }).catch(function () {}));
+      // from a fresh copy; then quiet, as before (Count again puts it right). On a phone that holds none of the person's needs, they are
+      // asked for first, so the timetable keeps a helper's "the day before" line; if they can't be had, it is written as before – a
+      // visit is never held up or lost for the sake of a reminder (the visit itself is write 1, already saved)
+      var w2 = careNeedsFor(v.pid, e).then(function (needs) {
+        return careOnce(v.pid, function (fresh) {
+          var x = fresh ? fresh.e : e; if (!x || x.open !== true) return Promise.resolve();
+          x = Object.assign({}, x, { id: v.pid });
+          var ch = Visits.afterVisit(x, v, st, minister); if (!ch) return Promise.resolve();
+          ch.updatedAt = now(); var after = Object.assign({}, x, ch);
+          return careOps([{ how: 'update', path: 'care/' + v.pid, data: ch }, careDueOp(after, needs), careIllOp(after)]);
+        });
+      }).catch(function () {});
+      careFollows[v.pid] = w2;
+      w2.then(function () { if (careFollows[v.pid] === w2) delete careFollows[v.pid]; });
+      jobs.push(w2);
     }
     // One set with merge each: it makes the record if there is none and only ever adds one – never a whole record that could replace the
     // month's counts or every household's last visit
@@ -4372,7 +4399,9 @@ var Store = (function () {
   /** A mistake is voided with a reason (never deleted from a phone); only a pastor clears a void. */
   function visitVoid(id, why) { return careOps([{ how: 'update', path: 'visits/' + id, data: { void: { by: careMe(), why: String(why || '').slice(0, 300), at: '__now__' } } }]).then(function () { audit('Pastoral care: a visit voided', 'care'); }); }
   function visitUnvoid(id) { return careOps([{ how: 'update', path: 'visits/' + id, data: { void: { __del: true } } }]).then(function () { audit('Pastoral care: a void cleared', 'care'); }); }
-  /** A need (a meal, a lift): saved with the entry's timetable again; a newly named helper is told (pc_help) once the database has it. */
+  /** A need (a meal, a lift): saved first, then the entry's timetable again; a newly named helper is told (pc_help) once the database has it.
+   *  On a phone that holds none of the person's needs (a named visitor), they are asked for once the need itself has landed, so the
+   *  timetable has every helper's "the day before" line, this one's too; if they can't be had, the timetable is written as before. */
   function needSave(need) {
     var was = need.id ? get('careNeeds', need.id) : null, id = need.id || uid('nd'), e = get('care', need.pid);
     var d = Object.assign({ pid: need.pid, gid: e ? e.forGroup || '' : '', kind: need.kind, who: need.who || '', by: need.by || '', text: need.text || '', done: !!need.done, createdBy: was ? was.createdBy : careMe(), createdAt: was ? was.createdAt : now() },
@@ -4389,7 +4418,7 @@ var Store = (function () {
     var ops = [op];
     return careOps(ops).then(function () {
       var after = [];
-      if (e && e.open) after.push(careOps([careDueOp(e)]).catch(function () {}));
+      if (e && e.open) after.push(careNeedsFor(need.pid, e).then(function (needs) { return careOps([careDueOp(e, needs)]); }).catch(function () {}));
       if (d.who && (!was || was.who !== d.who)) after.push(careOps([careNote('pc_help_' + id, 'help', d.who, id)]).catch(function () {}));
       return Promise.all(after).then(function () { return id; });
     });
@@ -4706,8 +4735,8 @@ var Store = (function () {
   /** With the roster timer (js/mod-rosters.js): this person's own timetable and the church's (the team), kept right – written only when a
    *  fingerprint on this device differs – and today's reminders to themselves in Messages (no words). Quiet: nothing is shown if refused. */
   var careTickedFp = {};
-  function careTick() {
-    var st = settings() || {}, me = careMe(), today = careToday();
+  function careTick(lang) {
+    var st = settings() || {}, me = careMe(), today = careToday(), church = null;
     if (!me || (st.modules || {}).visits !== true || previewRole || (LIVE && offline())) return Promise.resolve();
     var w = careWho(), visitor = ((st.carers || {}).visits || []).some(function (x) { return w.ids.indexOf(x) >= 0; });
     var own = Visits.ownSchedule(me, { visitor: visitor, team: get('careTeam', me) }, today), jobs = [];
@@ -4721,9 +4750,25 @@ var Store = (function () {
     }
     if (Visits.team(w)) {
       var pastors = all('people').filter(function (p) { return p.appRole === 'pastor' && p.active !== false; }).map(function (p) { return p.id; });
-      keep('careDue/_church', Visits.churchSchedule(st, today, { pastorIds: pastors, ministerIds: (st.ministers || pastors) }));
+      // settings.ministers holds { id, name } (kept by Administrators' apps): only the ids go on a timetable (the rules refuse anything else)
+      var mins = (st.ministers || []).map(function (m) { return m && typeof m === 'object' ? m.id : m; }).filter(Boolean);
+      church = Visits.churchSchedule(st, today, { pastorIds: pastors, ministerIds: mins.length ? mins : pastors });
+      keep('careDue/_church', church);
     }
     var tables = [own].concat(all('care').filter(function (e) { return e.open; }).map(function (e) { return Visits.schedule(e, st, careCtx(e)); }));
+    // Pastoral care reminders by email (careRemindOn; robot/care-reminders.js): the robot's copy of this person's address, and – on an app
+    // that may keep other people's (Administrators, Pastors, Roster coordinators; never on a shared computer) – the copies of everyone the
+    // timetables it can work out name, and of whoever is told about a concern or a referral. Each written only when it differs from what
+    // this device last wrote (syncRemindCopy); someone who has left or died never gets one (Remind.copyFor).
+    if (st.careRemindOn === true) {
+      syncRemindCopy(me, lang === undefined ? undefined : String(lang || '').slice(0, 10));
+      if (remindOffice() && !(LIVE && Live.sharedComputer())) {
+        var named = {}, mark = function (p) { if (p && typeof p === 'string') named[p] = 1; };
+        tables.concat(church ? [church] : []).forEach(function (t) { ((t && t.to) || []).forEach(mark); });
+        ['concern', 'minister', 'ref'].forEach(function (k) { Visits.flagTo(k, st).forEach(mark); });
+        Object.keys(named).forEach(function (pid) { if (myIds().indexOf(pid) < 0) syncRemindCopy(pid); });
+      }
+    }
     var have = {}; all('messages').forEach(function (m) { have[m.id] = 1; });
     Visits.remindersFor(me, tables, today).forEach(function (r) { if (!have[r.id]) jobs.push(careOps([careNote(r.id, r.care, me)]).catch(function () {})); });
     var admin = LIVE ? (Live.session() || {}).role === 'admin' : (user || {}).appRole === 'admin';
@@ -4786,7 +4831,7 @@ var Store = (function () {
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
-    careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
+    careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
     roundMake: roundMake, roundTick: roundTick, careMonthSave: careMonthSave, placeSave: placeSave, placeRemove: placeRemove, careMyCounts: careMyCounts, careFind: careFind, careLeadsSync: careLeadsSync, lifeList: lifeList, syncLifeList: syncLifeList, lifeAsk: lifeAsk, lifeAskWithdraw: lifeAskWithdraw, lifeAnswer: lifeAnswer, lifeAsks: lifeAsks, lifeTidy: lifeTidy, careConcernSave: careConcernSave,
     careConcernOk: careConcernOk, careOpen: careOpen, careGet: careGet, careTick: careTick, careSweep: careSweep, stats: stats, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, load: load, reset: reset, list: list, get: get, find: find, put: put, remove: remove, purge: purge, audit: audit, uid: uid, now: now,

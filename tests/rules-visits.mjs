@@ -405,6 +405,16 @@ export default async function (x) {
     await cannot(list(pastor, 'visitNotes', ['pid', '==', 'p117']));                                  // a pastor's list must say about == ''
   });
 
+  await t('pastoral care: a named visitor can list the open needs of their own person, not another\'s (Store.careNeedsFor, before the timetable)', async () => {
+    await seed({ 'care/p130': entry(), 'careDue/p130': due(['p92', 'p91']), 'care/p131': entry({ visitors: [] }), 'careDue/p131': due(['p91']),
+      'careNeeds/n30': { pid: 'p130', gid: 'g9', kind: 'meal', who: 'p98', by: '2027-01-10', text: 'Soup', done: false, createdBy: 'p91', createdAt: at() },
+      'careNeeds/n31': { pid: 'p131', gid: 'g9', kind: 'lift', who: 'p98', by: '2027-01-10', text: '', done: false, createdBy: 'p91', createdAt: at() } });
+    await can(list(vis, 'careNeeds', ['pid', '==', 'p130'], ['done', '==', false]));      // named on p130's entry: as the app asks
+    await cannot(list(vis, 'careNeeds', ['pid', '==', 'p131'], ['done', '==', false]));   // not named on p131's
+    await cannot(list(vis, 'careNeeds', ['done', '==', false]));                          // never everyone's
+    await cannot(list(lead8, 'careNeeds', ['pid', '==', 'p130'], ['done', '==', false])); // another group's leader, not named
+  });
+
   await t('pastoral care: every list the app asks for, as it asks for it', async () => {
     await seed({ 'careNeeds/n7': { pid: 'p117', gid: 'g9', kind: 'meal', who: 'p98', by: '2027-01-01', text: 'Soup', done: false, createdBy: 'p90', createdAt: at() },
       'careNeeds/n8': { pid: 'p117', gid: 'g9', kind: 'lift', who: 'p98', by: '2027-01-01', text: '', done: false, createdBy: 'p90', createdAt: at() },

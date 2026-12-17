@@ -865,9 +865,12 @@ The screens come in later steps; this section says what the data layer keeps and
   Pastors and Administrators are asked every year whether the list is still right.
 - **Reminders:** Messages reminders are written by each person's own app to themselves and carry no words (a code, a date, a record's id);
   the screen makes the sentence with initials. Reminder timetables (`careDue`) hold codes, dates, person ids and initials only. The email
-  robot (a later step) reads only those timetables, the flags (`careFlags`: a kind, a time, who raised it, whether it is still open) and its
-  own notes (`careSent`), and one person's address at a time (`remindTo`, only while that timetable names them and the church has switched
-  care reminders on). It never reads the care list, visits, notes, needs, referrals, returns or People.
+  robot (`robot/care-reminders.js`, 0.158.2) reads only those timetables, the flags (`careFlags`: a kind, a time, who raised it, whether it is
+  still open) and its own notes (`careSent`: keys of what went, kept 2 months), and one person's address at a time (`remindTo`, only while that
+  timetable names them and the church has switched care reminders on; never for someone who has left or died). It never reads the care list,
+  visits, notes, needs, referrals, returns or People. Its emails carry initials and days of the week only – no name, place, care level or
+  reason – go to one person each, never to a group or the prayer team, and a concern about a minister is never emailed to a pastor. While care
+  reminders are on, a Pastor's app keeps the copies of the addresses of the people the timetables name (exactly what People says).
 - **Version history keeps nothing of pastoral care** (it is read by Administrators and Pastors and would carry notes to people who may not
   read them). Each entry keeps its own short log of changes (date, who, what – letters and digits only). The Undo bar works on the device.
 - **On the phone:** what someone may read is kept in their phone's offline copy, as every other record is. **A note opened on a phone stays

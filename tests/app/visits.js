@@ -382,4 +382,92 @@ module.exports = async function (ctx) {
   await s.settle(); d = await s.docsNow(); await s.close();
   check(!d['care/p09'] && !d['careIll/p09'] && Array.isArray(r) && r.indexOf('delete careIll/p09') >= 0, 'a deletion request removes the entry and its small record in one write, without reading');
   check(!Object.keys(d).some(k => /^history\//.test(k) && d[k].c === 'careIll'), 'version history keeps nothing of the small record');
+
+  // ---- What the email robot leans on (robot/care-reminders.js; docs/architecture/handover/visits-robot-opus.md) ----
+  // Pastoral care reminders switched on; settings.ministers as Administrators' apps keep it ({ id, name })
+  const seed2 = seedDocs(), st2 = seed2['settings/church'] || {};
+  seed2['settings/church'] = Object.assign({}, st2, { modules: Object.assign({}, st2.modules || {}, { visits: true, messages: true }), seniorPastorId: 'p02',
+    careCoordIds: ['p14'], carers: { visits: ['p17'] }, careConcernIds: ['p21'], secretaryIds: ['p06'], careRemindOn: true, ministers: [{ id: 'p02', name: 'Thandi Mokoena' }] });
+  seed2['careGroups/gv'] = { name: 'Hilltop', leaderIds: ['p23'], memberIds: ['p23', 'p19', 'p24', 'p16'] }; seed2['settings/careLeads'] = { ids: ['p23'] };
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10), today2 = new Date().toISOString().slice(0, 10);
+  s = await session('thandi.mokoena@example.com', seed2); await s.go('home');
+  r = await run(s, async (by) => {
+    const F = window.__fake, wait = (ms) => new Promise(x => setTimeout(x, ms));
+    await Store.careSave('p24', { level: 3, why: 'ill', consent: 'person', visitors: ['p17'], card: { name: 'Elsa Example' } }, 'added');
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await wait(100);
+    await Store.needSave({ pid: 'p24', kind: 'meal', who: 'p06', by, text: '' });
+    for (let i = 0; i < 50 && !((F.docs['careDue/p24'] || {}).items || []).some(x => /^help:/.test(x)); i++) await wait(100);
+    await Store.careTick('en');
+    for (let i = 0; i < 50 && !(F.docs['careDue/_church'] && F.docs['remindTo/p17']); i++) await wait(100);
+    await wait(300); return 'ok';
+  }, tomorrow);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  const ch2 = d['careDue/_church'] || {};
+  check(r === 'ok' && (ch2.to || []).indexOf('p02') >= 0 && (ch2.items || []).every(x => /^[A-Za-z0-9:_-]+$/.test(x)) && (ch2.to || []).every(x => typeof x === 'string'),
+    'the church\'s timetable is written with the ministers\' ids only, so the rules accept it and the robot can reach the pastors about a concern' + (ch2.to ? '' : ' (it was not written)'));
+  check(((d['careDue/p24'] || {}).items || []).indexOf('help:' + today2 + ':p06') >= 0 && ((d['careDue/p24'] || {}).to || []).indexOf('p06') >= 0,
+    'a pastor names a helper on a need: their "the day before" line is on the entry\'s timetable');
+  check(!!d['remindTo/p17'] && !!d['remindTo/p06'] && !!d['remindTo/p02'] && d['remindTo/p17'].email === (d['people/p17'] || {}).email,
+    'pastoral care reminders on: a pastor\'s app makes the robot\'s copies of the addresses of the people the timetables name, exactly as People says');
+  // The helper's "the day before" line (Way 1, visits-robot-read-fable.md V4). Megan is a named visitor, not a leader: her phone holds
+  // none of the needs, so before her visit rewrites the timetable it asks for that person's open needs – the line and the helper stay
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  r = await run(s, async (day) => {
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
+    const seen = Store.list('careNeeds').length, id = await Store.visitSave({ pid: 'p24', day, kind: 'visit', where: 'home' }, null, null);
+    await new Promise(x => setTimeout(x, 600)); return seen + ',' + !!id;
+  }, today2);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(r === '0,true' && d['care/p24'].last === today2 && ((d['careDue/p24'] || {}).items || []).indexOf('help:' + today2 + ':p06') >= 0 && ((d['careDue/p24'] || {}).to || []).indexOf('p06') >= 0,
+    'a named visitor who is not the group\'s leader records a visit: her phone holds no needs, asks for that person\'s open needs, and the helper\'s "the day before" line and the helper stay on the timetable' + (r === '0,true' ? '' : ' (' + r + ')'));
+  // …and when that question can't be answered (offline, refused), the visit is saved all the same – never held up for a reminder
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  r = await run(s, async (day) => {
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
+    window.__fake.failList = /^careNeeds$/;
+    const id = await Store.visitSave({ pid: 'p24', day, kind: 'call', where: 'phone' }, null, null);
+    await new Promise(x => setTimeout(x, 600)); window.__fake.failList = null; return id || '';
+  }, today2);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(!!r && !!d['visits/' + r] && d['visits/' + r].pid === 'p24' && d['care/p24'].open === true,
+    '…and when her phone cannot get the needs, the visit is still saved');
+  // The rest of Record a visit (visits-robot-second-read-fable.md V5): Megan records a visit with a new need for a second helper and a
+  // follow-up day, through the dialog itself. Each later save asks for the needs again, and they are saved one after another with the
+  // change to the entry last, so the timetable keeps the first helper's line, gains the second's, and has her "record" line
+  const in2 = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), megan = (Object.keys(d).filter(k => /^people\//.test(k) && d[k].email === 'megan.smith@example.com')[0] || 'people/p17').split('/')[1];
+  const recordWith = async (fail, follow) => {
+    s = await session('megan.smith@example.com', d); await s.go('visits'); await s.page.waitForTimeout(500);
+    await s.page.evaluate(async ([day, by, follow, fail]) => {
+      for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
+      VisitsParts.V.draft = { pids: ['p24'], day, time: '', kind: 'visit', where: 'home', place: '', by: [], privacy: 1, note: '', concernOn: false, concern: '', minister: false, two: '', followDay: follow,
+        needs: [{ kind: 'lift', who: 'p21', by, text: '' }], consent: '', kin: '', pray: '', prayText: '', step: 0 };
+      if (fail) window.__fake.failList = /^careNeeds$/;
+    }, [today2, in2(2), follow, fail]);
+    await s.page.click('[data-act="visits:record"]'); await s.page.waitForSelector('#v-rec');
+    await s.page.click('[data-act="visits:send"]');
+    await s.page.waitForFunction(() => !document.getElementById('v-rec'), null, { timeout: 15000 }).catch(() => {});
+    await s.settle(); await s.page.waitForTimeout(600);
+    const gone = await s.page.evaluate(() => { window.__fake.failList = null; return !document.getElementById('v-rec'); });
+    d = await s.docsNow(); await s.close(); return gone;
+  };
+  let closed = await recordWith(false, in2(1)), due2 = d['careDue/p24'] || {}, lifts = Object.keys(d).filter(k => /^careNeeds\//.test(k) && d[k].who === 'p21');
+  check(closed && lifts.length === 1 && d['care/p24'].plan === in2(1) && (due2.items || []).indexOf('help:' + today2 + ':p06') >= 0 && (due2.items || []).indexOf('help:' + in2(1) + ':p21') >= 0 &&
+    (due2.to || []).indexOf('p06') >= 0 && (due2.to || []).indexOf('p21') >= 0 && (due2.items || []).indexOf('record:' + in2(3) + ':' + megan) >= 0,
+    'Record a visit with a new need for a second helper and a follow-up day: the timetable keeps the first helper\'s line, has the second\'s, both helpers, and her follow-up line' + (closed ? ' (' + JSON.stringify(due2.items || []) + ')' : ' (the dialog did not close)'));
+  // …and when the needs cannot be had, the need and the follow-up day are saved all the same
+  closed = await recordWith(true, in2(4)); lifts = Object.keys(d).filter(k => /^careNeeds\//.test(k) && d[k].who === 'p21');
+  check(closed && lifts.length === 2 && d['care/p24'].plan === in2(4),
+    '…and when her phone cannot get the needs, the new need and the follow-up day are still saved' + (closed ? '' : ' (the dialog did not close)'));
+  // Settings → Reminders → Pastoral care: the one switch, off until switched on; the coordinator (no roster reminders) sees only this
+  const off2 = Object.assign({}, d, { 'settings/church': Object.assign({}, d['settings/church'], { careRemindOn: false }) });
+  s = await session('tim.jacobs@example.com', off2); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-care');
+  let txt2 = await s.page.textContent('main');
+  check(!(await s.page.$('#rm-on')) && !(await s.page.$('#rm-when')) && /initials only/.test(txt2) && /Off/.test(await s.page.textContent('#rm-care')) && /ROSTER-REMINDERS\.md/.test(txt2),
+    'Settings → Reminders → Pastoral care: the coordinator sees only the pastoral care switch, off, with what it sends and the setup line');
+  await s.page.click('[data-act="settings:careremind"]'); await s.settle(); d = await s.docsNow();
+  check(d['settings/church'].careRemindOn === true && /Switch reminders off/.test(await s.page.textContent('#rm-care')), '…switching it on is saved, and shows On');
+  await s.close();
+  s = await session('linda.pillay@example.com', d); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');
+  check(!!(await s.page.$('#rm-care')) && !!(await s.page.$('#rm-when')), 'an Administrator sees it under the roster reminders');
+  await s.close();
 };

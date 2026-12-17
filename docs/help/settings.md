@@ -177,6 +177,20 @@ reminder back until they end. Tap **Save**; a number or time Church & Trellis ca
 **What this does** shows, from what is saved, the days and times for a service on the next Sunday and on Good Friday. Someone who never answers can
 get up to four messages for one service.
 
+## How do I switch on pastoral care reminders by email?
+For: Administrators, Pastors, the pastoral care coordinator, the Rector
+Also asked: Pastoral care emails. Care reminders by email. Visit reminders. Concern email. Referral email. Switch off pastoral care reminders.
+
+Open **Settings → Reminders**. Under **Pastoral care reminders**, tap **Switch reminders on** (tap **Switch reminders off** to stop them). They stay
+off until you do. The same robot as roster reminders sends them, so its setup in `ROSTER-REMINDERS.md` must be done first: its sign-in and the
+Gmail secrets (the page says so too). There is nothing else to set up.
+
+Once they are on, each person gets one email a day with only their own reminders – visits due or overdue, contacts, the Monday list, the
+communion round, the monthly return – with **initials only**, never a name, a place or a reason. A concern or someone telling the church about a
+person is emailed at any hour to the people who must act, saying only that something is waiting; a concern about a minister never goes to a
+pastor. Nothing goes to a group or to the prayer team. Reminders in **Messages** carry on whether this is on or not. Someone who no longer
+wants these emails tells the church office.
+
 ## How do I allow reminders by SMS?
 For: Administrators
 Also asked: SMS limit. Text message reminders. Monthly SMS limit. BulkSMS.

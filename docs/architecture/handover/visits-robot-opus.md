@@ -110,3 +110,90 @@ Open a pull request and **do not merge**: the Architect reads it next.
 - The daily clean-up now deletes a flag with its visit or referral, and a concern contact's app deletes concerns about a minister that were
   dealt with `visitsKeep` months ago. The robot deletes nothing but its own notes (`careSent`, after 2 months).
 
+
+---
+
+## What was built (step 7, 17 Dec 2026, 0.158.1, branch `visits-robot-opus`; Opus 5.5, effort high)
+**No change to `firestore.rules`.** The rules on `main` already allow everything the robot does (another job, "One shape for notes",
+step N1, holds the rules queue).
+
+- `robot/care-reminders.js`, the second step of `.github/workflows/roster-reminders.yml` (`if: always()`, the same secrets). Each run as
+  this brief says, with these choices:
+  - **Who is a pastor**, for a concern: `settings.ministers` (the Pastors, kept by Administrators' apps), the only list of pastors the
+    robot may read. A concern about a minister goes to `careConcernIds` minus those pastors and minus the Rector – and **to nobody while
+    `settings.ministers` is missing or empty**, so a pastor on the concern list can never be emailed by mistake (counted, and the log says
+    why). All of it is `Visits.flagTo` (pure, tested).
+  - **Quiet hours** come from `rosterConfig/main` (`quietFrom`, `quietTo`: Settings → Reminders), not `settings/church`, where they are
+    not kept. It is read only when the day's pass is about to run, so a quiet hour still costs 3 reads.
+  - **The day's pass** uses a new pure `Visits.robotDue(timetables, sentKeys, today, 2)`, not `robotWork`: it keeps which timetable each
+    reminder comes from (for its initials and its key), and a key that includes the timetable – two entries can give the same person
+    `contact:2027-03-09:p5` on the same day, and `robotWork`'s "sent" list of raw items would send only one of them. Window: today and the
+    2 days before (`robotWork` keeps 7, for Messages). `robotWork` is unchanged.
+  - **"Your visits this week"** comes from the entries' timetables: those whose `due` falls this week and whose `late` line names the
+    visitor (`Visits.visitWeek`): "Your visits this week: AK (Tue)". A visitor with none that week gets no email; the item is still noted.
+  - **The Monday list** says "This week’s list is ready." in an email: `Visits.SENTENCES.list` names care levels 1 and 2.
+  - **A referral** says "Someone has asked the church to make contact with a person. Please open Church & Trellis." – not "unwell".
+  - **Flags** older than 31 days are not emailed (the notes of what went are kept 2 months, so none can go twice); flags are listed with
+    `open == true`.
+  - **Claims**: `careSent/{month}.sent` (a map of keys, `flag_<id>_<person>` for flags), written with the note's update time as a
+    precondition; refused → read again once, send only what is still unclaimed. A write whose answer is lost is read back once (as F2 of
+    the roster read). A Gmail sign-in that fails or is missing claims nothing; `day` is then not set when Gmail failed, so the next hour
+    tries again.
+  - `robotStatus/care`: `sentMail`, `failed`, `noCopy`, `flags`, `mailWaiting`, `reads`, `state`, `lastRun`.
+- `robot/remind-kit.js`: the roster robot's sign-in, database, Gmail and words, moved unchanged; both robots require it. The roster
+  robot's 106 tests pass unchanged, and its reads did not change.
+- **The app** (`js/store.js`, `js/mod-settings.js`, `js/mod-rosters.js`):
+  - Settings → Reminders → **Pastoral care reminders** (`careRemindOn`, off). Shown to whoever has `visits.settings` (Administrators,
+    Pastors with the settings tick, the coordinator, the Rector – the rules agree); someone without roster reminders sees only this panel.
+    Such people can now open Settings at all (before, `render` turned away the coordinator even from Settings → Pastoral care).
+  - **Address copies for care**: the robot can only email someone with a `remindTo` copy, and until now copies were made only for people
+    on a roster while roster reminders were on. With `careRemindOn`, `Store.careTick` keeps the person's own copy, and on an
+    Administrator's, Pastor's or Roster coordinator's app the copies of everyone in the `to` of the timetables it can work out (a Pastor's
+    app sees every open entry) and of whoever `Visits.flagTo` names. A people change re-syncs a copy when either kind of reminder is on.
+  - **A bug found and fixed:** `careTick` passed `settings.ministers` (`{ id, name }`) as minister ids, so `careDue/_church` held
+    `[object Object]` and the rules refused it – in a live church the church's timetable was never written, and the robot could not have
+    reached anyone about a flag (nor sent the Monday list or the round). It now passes the ids. Proved by `tests/app/visits.js`.
+
+## The open issue: a helper's "the day before" line – proved, not fixed
+**Fixed in step 7b by Way 1** (the Architect's choice, `claude/visits-robot-read-fable.md` V4): `Store.careNeedsFor` in `careFollow`; no
+rules change; the browser check is turned round. What follows is the brief as written.
+
+**Proved** by `tests/app/visits.js` ("OPEN ISSUE, proved"), against the rules' copy: a Pastor names a helper on a need – the entry's
+timetable gets `help:<day before>:<helper>` and the helper in `to`. Then the named visitor (not the group's leader) records a visit; her
+phone holds no needs (`plan()` asks for needs only for the team and group leaders), so `careDueOp` rewrites the timetable without the
+helper's line and without the helper in `to`. The robot then sends the helper nothing, and could not open their address if it tried. The
+line comes back only at the next write of that entry by a Pastor, the coordinator or the group's leader.
+
+The robot itself needs no rules change. Fixing the timetable does need one of these (the owner or the Architect chooses):
+
+**Way 1 – no rules change (recommended, but check it on the emulator first).** In `careFollow` (write 2 of a visit), on a phone that is
+not the team's and does not lead the entry's group, first ask for that person's open needs – `careNeeds where pid == <person> and done ==
+false` – and pass them to `careCtx` before `careDueOp`. The rules already let a named visitor read those needs (`careNeeds` read:
+`pcNamed(w, pcEntry(n.pid))`). Whether Firestore accepts the *list* depends on it proving that rule from the query's `pid ==` filter; the
+emulator settles it (`tests/rules-visits.mjs`: "a named visitor can list the open needs of their own person, not another's"). One read
+more per visit recorded by such a visitor. If the emulator refuses the list, use Way 2.
+
+**Way 2 – a rules change: 187 bytes of text** (compiled size: run the rules lab). Let named visitors and the entry's group leaders read
+that entry's timetable, and keep its `help` lines when they rewrite it. In `firestore.rules`, `match /careDue/{id}`, replace
+
+```
+      allow read: if robot() || (signedIn() && (pcTeam(pcWho()) || own(pcWho())));
+```
+with
+```
+      allow read: if robot() || (signedIn() && (pcTeam(pcWho()) || own(pcWho()) || (!id.matches('u_.+') && id != '_church' && exists(/databases/$(database)/documents/care/$(id)) && (pcNamed(pcWho(), pcEntry(id)) || pcLeads(pcWho(), pcEntry(id).get('forGroup', ''))))));
+```
+and in `js/store.js` `careFollow`, on such a phone, `get` `careDue/<person>` first and carry its `help:` lines (and their helpers in `to`)
+into the new timetable. The same rule in `tests/fake-firebase.js` (`careDue` read), and in `tests/rules-visits.mjs`: a named visitor and
+the group's leader may get that entry's timetable, not another's, not `_church` and not someone's `u_`; then turn the browser check round.
+Steps: the read gains up to two look-ups (`care/<id>` and the group); measure with `tools/rule-steps.mjs`.
+
+Either way, if helpers' lines ever also go on the helper's own timetable (`careDue/u_<helper>`), `Visits.robotDue` must email the same
+`help` line once (today the key includes the timetable, so it would go twice).
+
+## Still for later (not this step)
+- Church health lines from `robotStatus/care` (counts are written; nothing shows them yet).
+- `Store.setSettings` returns nothing, so `js/visits/settings.js` `put` and `js/visits/team.js` stop with an error after saving (the
+  setting is saved; "Saved." is not shown). Found here, not changed.
+- Someone who helps with pastoral care but serves on no roster has no "By email" choice on their Me page; the email tells them to ask
+  the church office.

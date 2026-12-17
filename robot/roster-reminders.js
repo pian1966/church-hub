@@ -39,103 +39,17 @@
  */
 'use strict';
 const fs = require('fs');
-const path = require('path');
-const { fromValue, toValue } = require('./robot.js');
+const { toValue } = require('./robot.js');
+const Kit = require('./remind-kit.js');
+const { SITE, call, signIn, getDoc, all, fieldFilter, query, commit, docName, setFields, refused, language, words, shortDay, sendMail, mailCheck, mailSignIn, safe } = Kit;
 const Remind = require('../js/remind.js');
 const RosterCore = require('../js/roster.js');
 const log = (...a) => console.log(...a);
 
-const SITE = process.env.SITE_URL || 'https://app.churchandtrellis.com/';
-const AUTH_URL = process.env.AUTH_URL || 'https://identitytoolkit.googleapis.com/v1';
-const FS_URL = process.env.FS_URL || 'https://firestore.googleapis.com/v1';
 const SMS_URL = process.env.SMS_URL || 'https://api.bulksms.com/v1';
 const KEEP_NOTES_DAYS = 30, SMS_MAX = 160;
-let TOKEN = '', CFG = null, READS = 0;
 
-/* ---------- Firestore over REST (as robot/event-mail.js) ---------- */
-function firebaseConfig() {
-  const cfg = fs.readFileSync(process.env.FIREBASE_CONFIG_FILE || path.join(__dirname, '..', 'js', 'firebase-config.js'), 'utf8');
-  const get = (k) => { const m = cfg.match(new RegExp(k + ":\\s*'([^']*)'")); return m ? m[1] : ''; };
-  return { apiKey: get('apiKey'), projectId: get('projectId') };
-}
-/** A request. Errors carry the HTTP status and Google's short status word only – never the message, which can name a record. */
-async function call(url, opts) {
-  const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ 'Content-Type': 'application/json', Referer: SITE }, TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}) }));
-  const text = await res.text(); let j = {}; try { j = text ? JSON.parse(text) : {}; } catch (e) {}
-  if (!res.ok) {
-    const e0 = Array.isArray(j) ? (j[0] || {}).error || {} : j.error || {};
-    const err = new Error('HTTP ' + res.status + (e0.status ? ' ' + String(e0.status).replace(/[^A-Z_]/g, '') : ''));
-    err.status = res.status; err.code = String(e0.status || ''); err.index = /index/i.test(String(e0.message || ''));
-    throw err;
-  }
-  return j;
-}
-async function signIn() {
-  CFG = firebaseConfig();
-  if (!CFG.apiKey || !CFG.projectId) throw new Error('js/firebase-config.js has no Firebase settings yet.');
-  const j = await call(AUTH_URL + '/accounts:signInWithPassword?key=' + CFG.apiKey, { method: 'POST', body: JSON.stringify({ email: process.env.ROBOT_EMAIL, password: process.env.ROBOT_PASSWORD, returnSecureToken: true }) })
-    .catch(e => { throw new Error('The robot couldn’t sign in to Church & Trellis (check ROBOT_EMAIL and ROBOT_PASSWORD). ' + e.message); });
-  TOKEN = j.idToken;
-}
-const dbName = () => 'projects/' + CFG.projectId + '/databases/(default)/documents';
-const docsBase = () => FS_URL + '/' + dbName();
-const fromDoc = (d) => { const o = {}; Object.entries(d.fields || {}).forEach(([k, v]) => { o[k] = fromValue(v); }); o.id = d.name.split('/').pop(); o._updateTime = d.updateTime; return o; };
-const fieldsOf = (o) => { const f = {}; Object.entries(o).forEach(([k, v]) => { if (k !== 'id' && k !== '_updateTime') f[k] = toValue(v); }); return f; };
-/** One record, or null when there is none. A refusal throws (status 403). */
-async function getDoc(p) { READS++; try { return fromDoc(await call(docsBase() + '/' + p)); } catch (e) { if (e.status === 404) return null; throw e; } }
-/** Every document in a collection (a page at a time). */
-async function all(coll) {
-  const out = []; let token = '';
-  do {
-    const j = await call(docsBase() + '/' + coll + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
-    (j.documents || []).forEach(d => out.push(fromDoc(d)));
-    READS += Math.max(1, (j.documents || []).length);
-    token = j.nextPageToken || '';
-  } while (token);
-  return out;
-}
-const fieldFilter = (field, op, value) => ({ fieldFilter: { field: { fieldPath: field }, op, value } });
-/** A query: the documents of coll matching every filter (Firestore charges one read per document, and one for none). */
-async function query(coll, filters) {
-  const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
-  const j = await call(docsBase() + ':runQuery', { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where } }) });
-  const out = (Array.isArray(j) ? j : []).filter(r => r.document).map(r => fromDoc(r.document));
-  READS += Math.max(1, out.length);
-  return out;
-}
-/** Several writes as one (all or nothing): returns the new update times. */
-async function commit(writes) {
-  const j = await call(docsBase() + ':commit', { method: 'POST', body: JSON.stringify({ writes }) });
-  return (j.writeResults || []).map(r => r.updateTime || '');
-}
-const docName = (p) => dbName() + '/' + p;
-/** Set these fields (and only these) on a record; when = its update time as read ('' = it must not exist yet; undefined = no check). */
-function setFields(p, fields, when) {
-  const w = { update: { name: docName(p), fields: fieldsOf(fields) }, updateMask: { fieldPaths: Object.keys(fieldsOf(fields)) } };
-  if (when === '') w.currentDocument = { exists: false }; else if (when) w.currentDocument = { updateTime: when };
-  return w;
-}
-const refused = (e) => e.status === 403 || e.status === 409 || e.code === 'FAILED_PRECONDITION' || e.code === 'ALREADY_EXISTS' || e.code === 'NOT_FOUND' || e.status === 404;
-
-/* ---------- the words, in each person's language (the app's own translations, js/i18n/rosters.js) ---------- */
-let I18n = null;
-function language(lang) {
-  if (!I18n) I18n = require('../js/i18n.js');
-  const code = /^st/.test(lang || '') ? 'st' : String(lang || 'en').replace(/[^a-z-]/gi, '').toLowerCase() || 'en';
-  if (code !== 'en' && !I18n.word(code, 'Events')) { try { require('../js/lang/' + code + '.js'); } catch (e) {} }   // Sesotho and the other languages
-  return code;
-}
-function words(lang) {
-  const code = language(lang);
-  return (s, v) => String(I18n.word(code, s) || s).replace(/\{(\w+)\}/g, (m, k) => v && v[k] !== undefined ? v[k] : m);
-}
-/** "Sun 14 Dec" in the person's language (the app's own short day and month names). */
-function shortDay(iso, lang) {
-  const code = language(lang), was = I18n.get(); I18n.set(code);
-  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
-  const s = I18n.dow()[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + I18n.mon()[d.getUTCMonth()];
-  I18n.set(was); return s;
-}
+/* ---------- Firestore over REST, the words in each person's language, Gmail: robot/remind-kit.js (shared with the care robot) ---------- */
 /** "10am", "9:30am" in English; "10:00" in the other languages. */
 function clock(hhmm, lang) {
   const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ''); if (!m) return '';
@@ -176,32 +90,8 @@ function texts(items, copy, church, lang) {
   return { subject, text, sms };
 }
 
+
 /* ---------- sending ---------- */
-let transport = null;
-async function sendMail(to, subject, text, fromName) {
-  if (process.env.FAKE_MAIL) { fs.appendFileSync(process.env.FAKE_MAIL, JSON.stringify({ to, subject, text, fromName }) + '\n'); return; }
-  if (!transport) {
-    const nodemailer = require('nodemailer');
-    transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
-  }
-  await transport.sendMail({ from: { name: fromName, address: process.env.GMAIL_USER }, to, subject, text });
-}
-/** What a failed verify() means. Nodemailer's error reference (nodemailer.com/errors) marks "the server rejected the provided
- *  credentials or authentication method" with err.code 'EAUTH'; every other code (ECONNECTION, ETIMEDOUT, EDNS, ESOCKET, ETLS…) is
- *  the connection: Gmail didn't answer. */
-function mailCheck(e) { return e && e.code === 'EAUTH' ? 'refused' : 'down'; }
-/** Does Gmail accept the robot's sign-in (GMAIL_USER, GMAIL_APP_PASSWORD)? Sends nothing. 'ok', 'refused' (Gmail said the sign-in is
- *  wrong) or 'down' (anything else: a time-out, a network fault) – never the error's words. */
-async function mailSignIn() {
-  if (process.env.FAKE_MAIL) return process.env.FAKE_MAIL_SIGNIN === 'fail' ? 'refused' : process.env.FAKE_MAIL_SIGNIN === 'down' ? 'down' : 'ok';
-  try {
-    if (!transport) {
-      const nodemailer = require('nodemailer');
-      transport = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
-    }
-    await transport.verify(); return 'ok';
-  } catch (e) { return mailCheck(e); }
-}
 /** Does BulkSMS accept the API token? GET /profile (BulkSMS JSON REST API v1, "Get profile": the account's details, sends nothing).
  *  'ok', 'refused' (401 or 403: the token is wrong or deleted) or 'down' (BulkSMS didn't answer). Nothing from the answer is kept. */
 async function smsSignIn() {
@@ -414,7 +304,7 @@ async function main() {
   if ((st.modules || {}).messages !== false) await moveChains(ctx, c);
   const finish = async (why) => {
     const status = { lastRun: new Date(now).toISOString(), sentMail: c.sentMail, sentSms: c.sentSms, failed: c.failed, noCopy: c.noCopy + c.staleCopy,
-      smsLeft: Remind.smsLeft(cfg, ctx.smsUsed), smsOn: cfg.smsOn, chainsMoved: c.chainsMoved, mailWaiting: c.mailWaiting, smsWaiting: c.smsWaiting, reads: READS, state: why };
+      smsLeft: Remind.smsLeft(cfg, ctx.smsUsed), smsOn: cfg.smsOn, chainsMoved: c.chainsMoved, mailWaiting: c.mailWaiting, smsWaiting: c.smsWaiting, reads: Kit.reads(), state: why };
     await commit([setFields('robotStatus/reminders', status)]).catch(e => log('Couldn’t record the run: ' + e.message));
     log('Roster reminders (' + why + '): ' + c.sentMail + ' by email, ' + c.sentSms + ' by SMS, ' + c.failed + ' failed; ' +
       (c.noCopy + c.staleCopy) + ' copies of an address missing or out of date (' + c.staleCopy + ' out of date); ' + status.smsLeft + ' SMS left this month' + (cfg.smsOn ? '' : ' (SMS is off)') + '.');
@@ -447,7 +337,7 @@ async function main() {
     if (c.tidied) extra.push(c.tidied + ' old notes deleted');
     if (ctx.indexMissing) extra.push('the index for published turns isn’t made yet, so every published turn was read (docs/ROSTER-REMINDERS.md, step 5)');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
-    log('Database reads this run: about ' + READS + '.');
+    log('Database reads this run: about ' + Kit.reads() + '.');
     // A failing run tells the owner (GitHub emails them): nothing went although some failed, the run stopped early, or a sign-in failed.
     // Gmail not answering fails only a run started by hand (the trial hasn't proved the password); on the timetable it waits for the next run
     if ((c.failed && !c.sentMail && !c.sentSms) || c.stopped || ctx.check.mail === 'refused' || ctx.check.sms === 'refused' || (byHand && ctx.check.mail === 'down')) process.exitCode = 1;
@@ -488,7 +378,5 @@ async function main() {
   return finish(c.stopped ? 'stopped early' : 'reminders are on');
 }
 
-/** Nothing from an error that could name a person, a number or an address. */
-const safe = (e) => String((e && e.message) || e).replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/\+?\d[\d\s-]{6,}\d/g, '<number>').slice(0, 200);
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
 module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck };

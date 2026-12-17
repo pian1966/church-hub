@@ -300,6 +300,57 @@ var Visits = (function () {
   };
   function sentence(code, inis) { return { text: SENTENCES[code] || '', list: (inis || []).join(', ') }; }
 
+  /* ---------- the email robot (robot/care-reminders.js; docs/architecture/handover/visits-robot-opus.md) ---------- */
+  /** The robot's note of one reminder (careSent/{month}.sent): <timetable>_<code>_<date>_<person>. The timetable is part of it, because
+   *  two entries can give the same person the same code on the same day ("contact:2027-03-09:p5" twice, about two people). */
+  function sentKey(tid, raw) { return String(tid) + '_' + String(raw).replace(/:/g, '_'); }
+  /** What the robot emails today: { person: [{ t: timetable id, code, day, raw, key, ini }] }, oldest first. Only what is due today or
+   *  in the last `back` days (2: one that never went – the robot was off, Gmail failed – goes a day or two late; older ones are dropped,
+   *  never sent late) – except the two that say "tomorrow" (ON_DAY: help, pray), which go only on their own day: late, "tomorrow" would
+   *  be today or yesterday, so a late one is dropped, never sent and never noted. Only to someone that timetable names (its to), never ccheck (Messages only), never a key in sentKeys, never a
+   *  code it has no words for. timetables: each with its id ({ id, items, to, ini }). Unlike robotWork, it keeps which timetable each comes from, for the initials. */
+  function robotDue(timetables, sentKeys, today, back) {
+    var have = {}, out = {}, seen = {}, from = add(today, -(back === undefined ? 2 : back));
+    (sentKeys || []).forEach(function (k) { have[k] = 1; });
+    (timetables || []).forEach(function (t) {
+      if (!t || !t.id) return;
+      ((t.items) || []).forEach(function (raw) {
+        var x = parseItem(raw), key = sentKey(t.id, raw);
+        if (have[key] || x.code === 'ccheck' || !SENTENCES[x.code] || x.day > today || x.day < from || (ON_DAY[x.code] && x.day !== today) || (t.to || []).indexOf(x.person) < 0) return;
+        if (seen[key]) return; seen[key] = 1;
+        (out[x.person] = out[x.person] || []).push({ t: t.id, code: x.code, day: x.day, raw: raw, key: key, ini: own(t.id) ? '' : String(t.ini || '') });
+      });
+    });
+    Object.keys(out).forEach(function (p) { out[p].sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.key < b.key ? -1 : 1; }); });
+    return out;
+  }
+  /** The reminders whose words say "tomorrow": the robot sends them only on their own day, never late (robotDue). */
+  var ON_DAY = { help: 1, pray: 1 };
+  function own(tid) { return tid === '_church' || /^u_/.test(tid); }
+  /** "Your visits this week" for one visitor: the entries whose next visit falls in the week starting monday and whose overdue line
+   *  names them (late: the day after it is due, to its visitors) – [{ ini, day }] by day. Initials and days only. */
+  function visitWeek(person, timetables, monday) {
+    var out = [], end = add(monday, 6);
+    (timetables || []).forEach(function (t) {
+      if (!t || !t.id || own(t.id) || !t.ini || !t.due || t.due < monday || t.due > end) return;
+      if ((t.items || []).some(function (raw) { var x = parseItem(raw); return x.code === 'late' && x.person === person && x.day === add(t.due, 1); })) out.push({ ini: t.ini, day: t.due });
+    });
+    return out.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.ini < b.ini ? -1 : 1; });
+  }
+  /** Who the robot emails about a flag that is waiting (careFlags): a concern – every pastor (settings.ministers, kept by Administrators'
+   *  apps); a concern about a minister – the concern contacts who are not pastors and not the Rector, and nobody at all while the list of
+   *  pastors is missing (so a pastor on the concern list can never be emailed by mistake); a referral – the coordinator and deputy and the
+   *  Rector. Ids only. */
+  function flagTo(kind, settings) {
+    var s = settings || {}, ids = function (l) { return (Array.isArray(l) ? l : []).map(function (m) { return m && typeof m === 'object' ? m.id : m; }).filter(Boolean); };
+    var pastors = ids(s.ministers), rector = s.seniorPastorId || '', out = [];
+    var keep = function (p) { if (p && out.indexOf(p) < 0) out.push(p); };
+    if (kind === 'concern') pastors.forEach(keep);
+    else if (kind === 'minister') { if (pastors.length) ids(s.careConcernIds).forEach(function (p) { if (pastors.indexOf(p) < 0 && p !== rector) keep(p); }); }
+    else if (kind === 'ref') ids(s.careCoordIds).concat(rector ? [rector] : []).forEach(keep);
+    return out;
+  }
+
   /** The yearly check of the concern contacts: due 12 months after the list was last confirmed, then every 14 days until it is.
    *  ok: settings.careConcernOk ({ on: yyyymmdd as a number, by }); ids: the list. Returns '' or the yyyymmdd of this round (for the
    *  message id). */
@@ -444,7 +495,7 @@ var Visits = (function () {
     times: times, nextDue: nextDue, minDue: minDue, onTime: onTime, overdue: overdue, afterVisit: afterVisit, followUps: followUps, load: load,
     logLine: logLine, logAdd: logAdd, initials: initials, initialsFor: initialsFor,
     item: item, parseItem: parseItem, schedule: schedule, churchSchedule: churchSchedule, ownSchedule: ownSchedule, remindersFor: remindersFor,
-    robotWork: robotWork, sentence: sentence, concernCheckDue: concernCheckDue, concernNotices: concernNotices,
+    robotWork: robotWork, sentence: sentence, sentKey: sentKey, robotDue: robotDue, visitWeek: visitWeek, flagTo: flagTo, concernCheckDue: concernCheckDue, concernNotices: concernNotices,
     measures: measures, statsOf: statsOf, council: council, yearly: yearly, notVisited: notVisited, coverage: coverage,
     roundWeek: roundWeek, roundFor: roundFor, fuzz: fuzz, sweep: sweep, cutoffs: cutoffs, healthLines: healthLines
   };

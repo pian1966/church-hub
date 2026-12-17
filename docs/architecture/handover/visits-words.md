@@ -51,3 +51,23 @@ Never add a care level, a place, an illness or a reason to any of these: the pla
 - Note privacy (`Visits.PRIVACY`): Team, Leader and pastors, Pastors only – asked as "Who may read this?"; never shown as a number.
 - Kinds of visit (`Visits.KINDS`), where (`Visits.WHERE`), why closed (`Visits.CLOSED_WHY`), needs (`Visits.NEEDS`): codes, each needs a label.
 - Church health lines (`Visits.healthLines` ids): careLate, careLoad, careCheck, careReturn, careLeads, careConcernEmpty, careConcernCheck.
+
+## Step 7 – the email robot (0.158.1, branch `visits-robot-opus`)
+New lines, in English, Afrikaans, isiZulu, isiXhosa (`js/i18n/<file>`) and Sesotho (`js/lang/st.js`). The other 21 languages get them
+before the release. The emails also use lines that were already there: "Reminder: {title}", "Pastoral care", "Dear {name},", and the
+reminder sentences of `Visits.SENTENCES` (except the Monday list, below).
+
+| English | Where | File |
+|---|---|---|
+| A concern is waiting for you in Church & Trellis. | the email about a concern (and a concern about a minister: the same words) | `visits.js` |
+| Someone has asked the church to make contact with a person. Please open Church & Trellis. | the email about a referral – no "unwell" or other health word | `visits.js` |
+| This week’s list is ready. | the Monday list in an email (the app's own line names care levels 1 and 2, which an email must never do) | `visits.js` |
+| Please open Church & Trellis for the details. | every care email | `visits.js` |
+| You are getting this email because you help with pastoral care at church. If you no longer want these emails, please tell the church office. | the foot of every care email | `visits.js` |
+| Pastoral care reminders | Settings → Reminders, the panel's heading | `visits.js` |
+| Church & Trellis emails each person the pastoral care reminders that are theirs, once a day, with initials only – never a name, a place or a reason. A concern or a referral is emailed at any hour, saying only that something is waiting. Reminders in Messages don’t need this. | the panel's line | `visits.js` |
+| Before you switch this on, the robot must be set up as in ROSTER-REMINDERS.md: its sign-in and the Gmail secrets. | the panel's setup line | `visits.js` |
+| Roster and pastoral care reminders by Messages, email and SMS | Settings → Reminders in the list of settings (was "Roster reminders by …") | `settings.js` |
+| Pastoral care reminders can now go by email too: … | What's new on Home (Administrators and Pastors) | `tips.js` |
+
+isiZulu, isiXhosa and Sesotho are AI suggestions: a fluent speaker should check them.

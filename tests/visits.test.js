@@ -104,6 +104,12 @@ console.log('Reminders');
   ok(r.length === 1 && r[0].id === 'pc_late_20261211_vis' && r[0].care === 'late', 'their own app writes what is due today, to them: one message a kind a day');
   const w = V.robotWork([s, own], ['late:2026-12-11:vis'], '2026-12-13');
   ok(!w.vis && w.ld.indexOf('late3:2026-12-13:ld') >= 0 && w.h1.indexOf('help:2026-12-13:h1') >= 0, 'the robot: what is due, to each person, never twice');
+  const rd = V.robotDue([Object.assign({ id: 'p1' }, s), Object.assign({ id: 'u_vis' }, own)], [V.sentKey('p1', 'late:2026-12-11:vis')], '2026-12-13');
+  ok(!rd.vis && rd.ld.some(x => x.key === 'p1_late3_2026-12-13_ld' && x.ini === s.ini) && rd.h1.some(x => x.code === 'help'), 'the email robot: the same, keyed by timetable, with its initials');
+  const late = V.robotDue([{ id: 'p2', items: ['help:2026-12-12:h1', 'pray:2026-12-12:co', 'late:2026-12-12:vis', 'help:2026-12-13:h2', 'pray:2026-12-13:co2'], to: ['h1', 'co', 'vis', 'h2', 'co2'], ini: 'AB' }], [], '2026-12-13');
+  ok(!late.h1 && !late.co && late.vis.some(x => x.code === 'late') && late.h2.some(x => x.code === 'help') && late.co2.some(x => x.code === 'pray'),
+    'the email robot: "tomorrow" (help, pray) only on its own day – dated yesterday it is dropped; a late visit from yesterday still goes');
+  ok(V.flagTo('minister', { ministers: [{ id: 'p1' }], careConcernIds: ['p1', 'cw'] }).join() === 'cw', 'a concern about a minister is never emailed to a pastor');
   ok(V.sentence('late', ['II', 'JM']).text === 'A visit is overdue: {list}' && V.sentence('late', ['II', 'JM']).list === 'II, JM' && !/\b(level|hospital|ill|sick)\b/i.test(Object.values(V.SENTENCES).join(' ').replace('Care levels 1 and 2', '')),
     'the words: initials only, no care level, place or reason');
 }

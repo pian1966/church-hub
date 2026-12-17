@@ -770,6 +770,12 @@
         return onlyChanges(b, a, ['hold', '_at']) && typeof a.hold === 'boolean' && (b.about === 'minister' ? pcMc(c) : is(c, ['pastor']));
       } },
     careNeeds: { read: function (c, id, d) { return pcTeam(c) || (!!d && (isMe(c, d.who) || isMe(c, d.createdBy) || pcLeads(c, d.gid) || pcNamed(c, pcEntry(d.pid)))); },
+      // A list the rules can prove from what it asks: the team; a leader by gid; a named visitor by pid (their own person's needs, as a
+      // visitor's phone asks before rewriting the timetable – Store.careNeedsFor); one's own by who or createdBy
+      list: function (c, f) {
+        return pcTeam(c) || pcAsks(f, 'gid', '==', function (g) { return pcLeads(c, g); }) || pcAsks(f, 'pid', '==', function (p) { return !!docs['care/' + p] && pcNamed(c, pcEntry(p)); })
+          || pcAsks(f, 'who', '==', function (v) { return isMe(c, v); }) || pcAsks(f, 'createdBy', '==', function (v) { return isMe(c, v); });
+      },
       write: function (c, op, id, b, a) {
         if (op === 'delete') { var ne = docs['care/' + b.pid]; return may(c, 'privacy') || (pcTeam(c) && (!ne || ne.open === false)); }   // with the entry
         if (op === 'create') return isMe(c, a.createdBy) && pcOkN(a) && pcNeedBy(c, a);
@@ -1605,7 +1611,10 @@
   Query.prototype.startAfter = function (d) { return new Query(this.coll, this.filters, this.order, this.lim, d && d.id); };
   Query.prototype.doc = function (id) { return new DocRef(this.coll + '/' + id); };
   // { source: 'cache' }: the copy on the device – the database itself unless a test froze an older copy (F.freezeCache())
-  Query.prototype.get = function (opts) { try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); } };
+  Query.prototype.get = function (opts) {
+    if (!(opts && opts.source === 'cache') && F.failList && F.failList.test(this.coll)) { var gone = new Error('Failed to get documents because the client is offline.'); gone.code = 'unavailable'; return Promise.reject(gone); }   // a test: a list can't be had
+    try { return Promise.resolve(run(this, opts && opts.source === 'cache' && F.cache ? F.cache : null)); } catch (e) { return Promise.reject(e); }
+  };
   Query.prototype.onSnapshot = function (cb, errCb) { return listen({ query: this, cb: cb, err: errCb }); };
   function matches(q, d, k) {
     var num = function (x) { return x && typeof x === 'object' && 'seconds' in x ? x.seconds : x; };   // a timestamp compares by its time

@@ -147,3 +147,66 @@ Scheduled positions made before about 8 December 2026 need their month written o
 - **Another time zone:** the robot works on South African time. A church elsewhere changes `TZ` in
   `.github/workflows/roster-reminders.yml`; a church outside South Africa also adds a repository variable
   (Settings → Secrets and variables → Actions → **Variables**) `SMS_COUNTRY_CODE` (for example `44`) so numbers like `07…` are read correctly.
+
+---
+
+# Pastoral care reminders by email
+
+Church & Trellis also emails pastoral care reminders, through the **same robot** (a second step of the same hourly job, the same sign-in
+and the same Gmail). **There is nothing new to set up:** no secret, no index. If Steps 1, 3 and 4 above are done, only the switch is left.
+Reminders in **Messages** need none of this: each person's own app writes them (`docs/PASTORAL-VISITS-PLAN.md`, section 9).
+
+## What each person receives, and when
+Every email uses **initials only** (for example "A visit is overdue: SP"), never a name, an address, a hospital or ward, a care level or why
+someone is cared for. One email per person, about their own reminders only, in their own language, from the church's name. **Never to a
+group, and never to the prayer team** (a person tells them, from the care list).
+
+| When | Who | What the email says |
+|---|---|---|
+| **At once, any hour** (quiet hours don't hold these back) | every pastor | "A concern is waiting for you in Church & Trellis." |
+| **At once, any hour** – a concern about a minister | the concern contacts who are **not** pastors – never a pastor, even one on that list | the same words |
+| **At once, any hour** – someone told the church about a person | the coordinator, the deputy and the Rector | "Someone has asked the church to make contact with a person. Please open Church & Trellis." |
+| **Monday** | each visitor | "Your visits this week: AK (Tue)" |
+| **Monday** | the coordinator and the Rector | "This week's list is ready." |
+| **The day after a visit was due** | the visitor | "A visit is overdue: SP" |
+| **3 days after** | the caring group's leaders (or the coordinator), and at care levels 1 and 2 the coordinator and the Rector too | "Still overdue (3 days): SP" |
+| **2 days after a planned visit**, if nothing is recorded | the visitor | "A visit record is missing: SP" |
+| **A week before** a bereavement contact | the named visitor and the Rector | "A contact is due: SP" |
+| **The day before** an operation | the coordinator and the Rector | "Please pray and make contact tomorrow: SP" |
+| **The day before** a need someone offered to help with | the helper | "You are helping tomorrow: SP" |
+| **The week before** the communion round | ministers and communion assistants | "The communion round is next week" |
+| **The 1st and the 4th** of each month | each visitor | "Your monthly return is due" |
+| **A month before** their safeguarding check runs out | the visitor | "Your safeguarding check is due for renewal next month" |
+
+The day's reminders go **once a day**, at the robot's first run after **07:00** and outside the church's quiet hours (Settings →
+Reminders). One that could not go (the robot was off, Gmail failed) goes a day or two late – except the two that say *tomorrow*, which are never sent late; anything older is dropped, never sent late.
+"Is the list of concern contacts still right?" stays in Messages only.
+
+## What the robot reads
+Only the church's settings, the reminder timetables (codes, dates, ids and initials – no names or reasons), the list of flags still waiting
+(a kind and a time), its own notes of what went, and **one person's email address at a time** – only for a timetable that names that
+person, for 10 minutes, and never for someone who has left or died. It **never** reads the care list, visits, notes, needs, referrals,
+returns, People or anyone's messages: the database rules refuse each of them.
+
+## Switch it on
+1. Steps 1, 3 and 4 above must be done (the robot's sign-in, the church's Gmail and the latest rules). If roster reminders by email work,
+   they are.
+2. In Church & Trellis go to **Settings → Reminders** and, under **Pastoral care reminders**, click **Switch reminders on**. An
+   Administrator, the pastoral care coordinator or the Rector can do it.
+3. **Then a Pastor opens Church & Trellis for a few minutes** (not on a computer where **shared or public computer** was ticked). A
+   Pastor's app makes the robot's copies of the email addresses of everyone the reminders name. Everyone else's own app also makes their
+   own copy whenever they open Church & Trellis.
+4. **Check the same day:** Actions → **Roster reminders** → the latest run → the step **Send the pastoral care reminders that are due**.
+   It shows counts only, for example `Pastoral care reminders (reminders are on): 4 emails sent (1 about something waiting), 0 failed; …`.
+
+## How to stop it
+- **For everyone:** Settings → Reminders → Pastoral care reminders → **Switch reminders off**. Nothing more is emailed; Messages carry on.
+- **For one person:** each email says "If you no longer want these emails, please tell the church office." Someone who also serves on a
+  roster can switch **By email** off on their **Me** page (it covers both kinds); otherwise the church office takes them off the pastoral
+  care team or removes the email address on People. Someone marked as left, or whose death is recorded, gets nothing from that moment.
+- **Gmail:** deleting `GMAIL_APP_PASSWORD` stops all reminder emails, roster and pastoral care alike.
+
+## Good to know
+- **Each reminder goes once.** The robot notes it before sending, in a write that fails if another run has changed the note since, so
+  nothing can go twice.
+- **No SMS** for pastoral care in this build.

@@ -145,12 +145,25 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
   - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
-  - ⬜ **Step 8 – the Architect's read of the email robot** (Fable; pull request from branch `visits-robot-opus`, 0.158.1). Built in step 7:
-    `robot/care-reminders.js`, `robot/remind-kit.js`, Settings → Reminders → Pastoral care. Not switched on anywhere yet.
-  - ⬜ **A helper's "the day before" line is dropped** (Opus; proved by `tests/app/visits.js` "OPEN ISSUE, proved"): a named visitor who is
-    not the group's leader records a visit, and the entry's timetable loses the helpers' lines, because that phone sees no needs. Two ways
-    to fix it are written in `docs/architecture/handover/visits-robot-opus.md` ("The open issue"): one without a rules change (to check
-    on the emulator first), one with a rules change of about 190 bytes of text. Waits for the rules queue (step N1 holds it).
+  - ⬜ **Step 8b – the Architect's second read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.1). Built in
+    step 7 and fixed in step 7b (V1 to V4 of `claude/visits-robot-read-fable.md`): `robot/care-reminders.js`, `robot/remind-kit.js`,
+    Settings → Reminders → Pastoral care. Not switched on anywhere yet.
+  - ⬜ **Check whether Messages can show a late *tomorrow* reminder** (Sonnet): the email robot no longer sends "You are helping tomorrow"
+    or "Please pray and make contact tomorrow" late (V1); Messages keep 7 days – can each person's own app (`Store.careTick`,
+    `Visits.remindersFor`) still show one on a later day?
+  - ⬜ **L1 – the church's timetable names at most 30 people** (`churchSchedule`, `js/visits.js`): in a church with many communion
+    assistants, those past the 30th get no "communion round" email, silently. The people told about concerns and referrals come first,
+    so they are never cut.
+  - ⬜ **L2 – the pastoral care reminders switch shows "Saved" even if the database refuses it** (`Store.setSettings` returns nothing; see
+    also the next line but one). The switch shows its true state when the page redraws.
+  - ⬜ **L3 – someone who helps with pastoral care but serves on no roster cannot switch the emails off themselves.** Every email says to
+    tell the church office.
+  - ⬜ **L4 – an email Gmail fails to send is noted as failed and never tried again** – a "concern is waiting" email included. By design
+    (never twice comes first); the person still has it in Messages. A Church health line for failures would close it (see "Church health
+    lines for the care robot" below).
+  - ⬜ **L5 – the care robot's log says "2 old notes deleted" every day**, whether or not there was anything to delete. Only the owner reads it.
+  - ⬜ **L6 – `docs/POPIA.md`: while pastoral care reminders are on, everyone's own app makes a copy of their own address** (as roster
+    reminders do) – one line of wording beside "a Pastor's app keeps the copies".
   - ⬜ **Pastoral care settings say "Saved." again** (Sonnet): `Store.setSettings` returns nothing, so `.then` after it in
     `js/visits/settings.js` (`put`) and `js/visits/team.js` stops with an error after the setting is saved. Make it return a promise.
   - ⬜ **Church health lines for the care robot** (Sonnet): `robotStatus/care` holds counts (`sentMail`, `failed`, `noCopy`, `flags`,

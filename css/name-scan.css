@@ -94,3 +94,6 @@
 .ns-guests output { min-width: 1.4em; text-align: center; font-weight: 700; font-size: 16px; }
 .ns-guests .icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); font-size: 18px; line-height: 1; }
 .ns-guests .icon-btn:disabled { opacity: .4; }
+
+/* Dark: a deep purple tint instead of the pale one */
+html[data-mode=dark] .ns-tile { background: linear-gradient(160deg, hsl(262 32% 19%), var(--surface) 70%); border-color: hsl(262 25% 32%); }

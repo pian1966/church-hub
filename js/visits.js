@@ -306,7 +306,8 @@ var Visits = (function () {
   function sentKey(tid, raw) { return String(tid) + '_' + String(raw).replace(/:/g, '_'); }
   /** What the robot emails today: { person: [{ t: timetable id, code, day, raw, key, ini }] }, oldest first. Only what is due today or
    *  in the last `back` days (2: one that never went – the robot was off, Gmail failed – goes a day or two late; older ones are dropped,
-   *  never sent late), only to someone that timetable names (its to), never ccheck (Messages only), never a key in sentKeys, never a
+   *  never sent late) – except the two that say "tomorrow" (ON_DAY: help, pray), which go only on their own day: late, "tomorrow" would
+   *  be today or yesterday, so a late one is dropped, never sent and never noted. Only to someone that timetable names (its to), never ccheck (Messages only), never a key in sentKeys, never a
    *  code it has no words for. timetables: each with its id ({ id, items, to, ini }). Unlike robotWork, it keeps which timetable each comes from, for the initials. */
   function robotDue(timetables, sentKeys, today, back) {
     var have = {}, out = {}, seen = {}, from = add(today, -(back === undefined ? 2 : back));
@@ -315,7 +316,7 @@ var Visits = (function () {
       if (!t || !t.id) return;
       ((t.items) || []).forEach(function (raw) {
         var x = parseItem(raw), key = sentKey(t.id, raw);
-        if (have[key] || x.code === 'ccheck' || !SENTENCES[x.code] || x.day > today || x.day < from || (t.to || []).indexOf(x.person) < 0) return;
+        if (have[key] || x.code === 'ccheck' || !SENTENCES[x.code] || x.day > today || x.day < from || (ON_DAY[x.code] && x.day !== today) || (t.to || []).indexOf(x.person) < 0) return;
         if (seen[key]) return; seen[key] = 1;
         (out[x.person] = out[x.person] || []).push({ t: t.id, code: x.code, day: x.day, raw: raw, key: key, ini: own(t.id) ? '' : String(t.ini || '') });
       });
@@ -323,6 +324,8 @@ var Visits = (function () {
     Object.keys(out).forEach(function (p) { out[p].sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : a.key < b.key ? -1 : 1; }); });
     return out;
   }
+  /** The reminders whose words say "tomorrow": the robot sends them only on their own day, never late (robotDue). */
+  var ON_DAY = { help: 1, pray: 1 };
   function own(tid) { return tid === '_church' || /^u_/.test(tid); }
   /** "Your visits this week" for one visitor: the entries whose next visit falls in the week starting monday and whose overdue line
    *  names them (late: the day after it is due, to its visitors) – [{ ini, day }] by day. Initials and days only. */

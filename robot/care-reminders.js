@@ -13,7 +13,8 @@
  *      not pastors, never a pastor; a referral: the coordinator, the deputy and the Rector (Visits.flagTo). No name, no initials, no detail;
  *   3. once a day, at 07:00 or later and outside the church's quiet hours (Settings → Reminders, rosterConfig/main), when it hasn't
  *      already today (careSent/{month}.day): lists the timetables (careDue) and works out what is due today or in the last 2 days and
- *      hasn't gone (Visits.robotDue) – one email for each person, initials only;
+ *      hasn't gone (Visits.robotDue) – except the two that say "tomorrow" (help, pray), which are never sent late – one email for each
+ *      person, initials only;
  *   4. for each person: writes which timetable it is about on their copy of an address (remindTo/{person}: forTurn 'care_<timetable>',
  *      forAt the server's time) and opens it – one address at a time, never a list; the rules open it only while that timetable names
  *      them, for 10 minutes, and only while the copy still matches People and their choices (never for someone who has left or died);

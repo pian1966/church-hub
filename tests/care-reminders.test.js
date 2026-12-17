@@ -21,6 +21,9 @@ const tt = [{ id: 'p19', items: ['late:2027-03-08:vis', 'late:2027-03-05:vis', '
 const due = V.robotDue(tt, ['p21_contact_2027-03-08_vis'], '2027-03-08', 2);
 ok(due.vis.map(x => x.key).join() === 'p19_late_2027-03-08_vis,p20_contact_2027-03-08_vis' && !due.x,
   'robotDue: what is due today or in the last 2 days, to someone the timetable names, never ccheck, never a key that went – the same code and day about two people are two reminders');
+const late = V.robotDue([{ id: 'p30', items: ['help:2027-03-07:h1', 'pray:2027-03-07:co', 'late:2027-03-07:vis', 'help:2027-03-06:h1', 'help:2027-03-08:h2', 'pray:2027-03-08:rec'], to: ['h1', 'co', 'vis', 'h2', 'rec'], ini: 'TM' }], [], '2027-03-08', 2);
+ok(!late.h1 && !late.co && late.vis.map(x => x.key).join() === 'p30_late_2027-03-07_vis' && late.h2.length === 1 && late.rec.length === 1,
+  'robotDue: the two that say "tomorrow" (help, pray) go only on their own day – a day or two late they are dropped; a late visit from yesterday still goes');
 ok(V.visitWeek('vis', [{ id: 'p20', items: ['late:2027-03-10:vis'], to: ['vis'], ini: 'AK', due: '2027-03-09' }, { id: 'p22', items: ['late:2027-03-03:vis'], to: ['vis'], ini: 'OD', due: '2027-03-02' },
   { id: 'p23', items: ['late:2027-03-10:co'], to: ['co'], ini: 'NO', due: '2027-03-09' }], '2027-03-08').map(x => x.ini + x.day).join() === 'AK2027-03-09',
   'visitWeek: this week’s visits of this visitor only, initials and day');
@@ -221,6 +224,14 @@ srv.listen(0, '127.0.0.1', async () => {
     reset({ st: { modules: { visits: false }, careRemindOn: true } });
     r = await run(MON9);
     ok(r.mails.length === 0 && pointers.length === 0, 'the Pastoral care app switched off: nothing');
+    reset(); put('careDue/p30', { items: ['help:2027-03-07:h1', 'pray:2027-03-07:co', 'late:2027-03-07:vis', 'help:2027-03-08:h2', 'pray:2027-03-08:rec'], to: ['h1', 'co', 'vis', 'h2', 'rec'], ini: 'TM', due: '2027-03-06' });
+    put('remindTo/h2', { email: 'h2@example.org', mobile: '', name: 'Hal', lang: 'en' });
+    r = await run(MON9);
+    const sentLate = Object.keys(doc('careSent/2027-03').sent || {});
+    ok(!to(r, 'h1').some(m => /TM/.test(m.text)) && !to(r, 'co').some(m => /TM/.test(m.text)) && sentLate.indexOf('p30_help_2027-03-07_h1') < 0 && sentLate.indexOf('p30_pray_2027-03-07_co') < 0,
+      '"tomorrow" a day late: the helper and the coordinator are not told, and it is not noted as sent');
+    ok(to(r, 'h2').some(m => /You are helping tomorrow: TM/.test(m.text)) && to(r, 'rec').some(m => /Please pray and make contact tomorrow: TM/.test(m.text)) && to(r, 'vis').some(m => /TM/.test(m.text)),
+      '… the same lines dated today go, and a late visit from yesterday still goes');
     reset(); delete DB['careDue/p19'];
     r = await run(MON9);
     ok(r.mails.every(m => !/\bSP\b/.test(m.text)) && to(r, 'h1').length === 0, 'a closed entry (its timetable is gone) sends nothing');

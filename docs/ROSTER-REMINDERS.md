@@ -179,7 +179,7 @@ group, and never to the prayer team** (a person tells them, from the care list).
 | **A month before** their safeguarding check runs out | the visitor | "Your safeguarding check is due for renewal next month" |
 
 The day's reminders go **once a day**, at the robot's first run after **07:00** and outside the church's quiet hours (Settings →
-Reminders). One that could not go (the robot was off, Gmail failed) goes a day or two late; anything older is dropped, never sent late.
+Reminders). One that could not go (the robot was off, Gmail failed) goes a day or two late – except the two that say *tomorrow*, which are never sent late; anything older is dropped, never sent late.
 "Is the list of concern contacts still right?" stays in Messages only.
 
 ## What the robot reads

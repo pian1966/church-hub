@@ -18,7 +18,7 @@
  * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
  *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
@@ -26,9 +26,8 @@ import { createRequire } from 'node:module';
 const Visits = createRequire(import.meta.url)('../js/visits.js');
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-// TEMPORARY (one-shape-notes-1, removed before the pull request is read): main's rules beside them, so GitHub's run reports both
-const TEMP_BASE = new URL('./rule-steps-base.rules', import.meta.url);
-const BASE_FILE = process.argv[2] || (existsSync(TEMP_BASE) ? TEMP_BASE : '');
+// Another copy of the rules to measure beside these (node tools/rule-steps.mjs <file>), e.g. git show main:firestore.rules > /tmp/main.rules
+const BASE_FILE = process.argv[2] || '';
 const BASE = BASE_FILE ? readFileSync(BASE_FILE, 'utf8') : '';
 const TERM = 'request.time != null';
 // A balanced tree of "&&" (Firebase refuses a long flat chain as too complex to evaluate safely)

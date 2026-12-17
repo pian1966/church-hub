@@ -237,8 +237,8 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ Team leaders **may see other teams' rosters** (names, positions and dates only, as every volunteer may)
 - ⬜ Team leaders are **tagged on their profile** (as Council members are) and form a **group of their own** in the church, kept
   up to date automatically from the appointments, so Messages can go to "all team leaders" like any other group
-- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a clashing pair of positions) is flagged
-  to the office and to both team leaders
+- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a conflicting pair of positions) is flagged
+  to the office and to both team leaders (designed with conflicts, 17 Dec 2026: `roster-conflicts-design.md` section 7.5)
 - ⬜ A planning rhythm with deadlines (e.g. teams finish by the 15th, the office checks on the 20th), with gentle reminders
 - Who sees what changes: rules and `js/access.js` to the Opus tier (docs/architecture/MODELS.md); screens to Sonnet
 
@@ -266,7 +266,12 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   week), red blocked – with the reason
 - ⬜ Rotating teams (A team / B team, bands taking turns): roster a whole team at once
 - ⬜ "Ask the whole team – first to say yes gets it" for gaps
-- ⬜ Position clashes – already noted above; questions still to ask the owner
+- ⬜ **Conflicts between positions, and doubling up** (the owner's answers and the Architect's design, 17 Dec 2026:
+  `docs/architecture/handover/roster-conflicts-design.md`): every position can be doubled up unless two are set as a conflict;
+  Suggest never breaks a conflict for a volunteer (a roster maker may, after Okay); employed staff and volunteers listed as happy
+  to cover only as a last resort; one service a day for volunteers unless they say yes to more; "staff" means employed staff;
+  overcommitted warnings to department leaders, Roster coordinators and Administrators. Steps T8a (Opus, with an Architect's
+  read) to T8e, after the Teams screens. This replaces "position clashes" above
 
 **Reminders and confirmations**
 - ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at

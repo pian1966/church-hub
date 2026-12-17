@@ -21,8 +21,8 @@
  *            the people chosen under Settings -> Church Services). turns: the assignment ids it is about, so the inbox shows
  *            them in the reader's language with Accept / Can't make it.
  *   event    about an event (js/events.js; never chosen on the Write page): about 'remind' – a reminder 3 days or 1 day before,
- *            written by the person's own Church & Trellis into their own inbox (from and to themselves; it counts as a new
- *            message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
+ *            worked out on the person's own phone (js/notes.js; stored, from and to themselves, by copies before 0.158.5; it counts
+ *            as a new message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
  *   direct   one person: a reply to a message (replyTo: its id) goes back to its sender only; or a new message to a
  *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group); or, about 'petty', a
  *            message Petty cash sends for someone (js/petty.js notices: petty = what it says, aboutId = the entry or the tin) –
@@ -149,10 +149,11 @@ var Msg = (function () {
     return false;
   }
   /** May this person reply to this message (privately, to its sender)? Not to their own, not to one that has no sender;
-   *  it must have come to them (or, for Administrators and Pastors, to the Office). Attendees: only with Settings' 'reply',
+   *  it must have come to them (or, for Administrators and Pastors, to the Office); not to a note the reader's phone worked out
+   *  (local: js/notes.js – the database rules read the message a reply answers). Attendees: only with Settings' 'reply',
    *  or to a minister when they may write. */
   function mayReply(m, who, d) {
-    if (!m || !m.fromId || m.fromId === who.id) return false;
+    if (!m || !m.fromId || m.fromId === who.id || m.local) return false;   // a note the phone worked out (js/notes.js) isn't stored: nothing to answer
     var got = (m.to || []).indexOf(who.id) >= 0 || (!!who.manager && m.kind === 'office');
     if (!got) return false;
     if (who.manager || mayReplyAll(who) || m.kind === 'library') return true;   // a librarian answers a message to the librarians
@@ -217,6 +218,8 @@ var Msg = (function () {
   /**
    * A note to the church office (Administrators and Pastors) that Church & Trellis sends for someone, e.g. about: 'partnerApp' –
    * they applied to become a Church Partner – or 'lifeAsk' – they asked to join a Midweek Group. Sent even by attendees who may not write to the Office themselves.
+   * Administrators' and Pastors' phones also work it out from the request (js/notes.js, the same id: Notes.officeId); it is still
+   * stored, quietly, so a phone on an older copy gets it (one shape for notes, step 2a).
    */
   function officeNotice(about, from, title, body) {
     if (NOTICES.indexOf(about) < 0 || !from || !from.id) return { error: 'kind' };
@@ -230,8 +233,9 @@ var Msg = (function () {
   /** A message that waits for its day (showFrom: Midweek Group links sent "on the day") hasn't arrived yet – except for its sender. */
   function arrived(m, pid, now) { return !m.showFrom || m.fromId === pid || m.showFrom <= (now === undefined ? Date.now() : now); }
   function inbox(messages, pid, office, now) { return (messages || []).filter(function (m) { return ((m.to || []).indexOf(pid) >= 0 || (office && m.kind === 'office' && m.fromId !== pid)) && arrived(m, pid, now); }).sort(newestFirst); }
-  /** Messages this person sent (or, for Administrators and Pastors, everyone's: all = true), newest first. */
-  function sent(messages, pid, all) { return (messages || []).filter(function (m) { return (all || m.fromId === pid) && !selfNote(m); }).sort(newestFirst); }
+  /** Messages this person sent (or, for Administrators and Pastors, everyone's: all = true), newest first. A note the reader's own
+   *  phone worked out (local: js/notes.js) was never sent, so it is only in the inbox. */
+  function sent(messages, pid, all) { return (messages || []).filter(function (m) { return (all || m.fromId === pid) && !selfNote(m) && !m.local; }).sort(newestFirst); }
   /** A reminder written by a person's own Church & Trellis into their own inbox: an event reminder (js/events.js reminder), or a roster
    *  reminder (js/remind.js: soon, answer, the day before, and the leader's "still to answer") – shown as new, never as sent. */
   function selfNote(m) { return !!m && ((m.kind === 'event' && m.about === 'remind') || (m.kind === 'roster' && ['soon', 'answer', 'tomorrow', 'unanswered'].indexOf(m.roster) >= 0 && (m.to || []).length === 1 && m.to[0] === m.fromId)); }

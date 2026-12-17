@@ -49,16 +49,18 @@ module.exports = async function (ctx) {
   docs = await s.docsNow(); const su = docs['eventSignups/' + id + '_p14'];
   check(!!su && su.people.join() === 'p14' && su.guests === 2 && su.email === 'tim.jacobs@example.com' && su.lang === 'en', 'signed up: him and two guests, email reminders to his address');
   check(/You’re going/.test(await s.text()) && /And by email/.test(await s.text()), 'the event says he’s going, with reminders in Messages and by email');
-  // The braai is 2 days away: his own Church & Trellis writes the 3-day reminder into his Messages (once)
-  await s.page.waitForFunction(i => !!window.__fake.docs['messages/er_' + i + '_p14_3'], id, { timeout: 15000 });
-  await s.settle(); docs = await s.docsNow(); const rm = docs['messages/er_' + id + '_p14_3'];
-  check(rm.kind === 'event' && rm.about === 'remind' && rm.to.join() === 'p14' && /Reminder: Youth braai/.test(rm.title) && /in 2 days/.test(rm.body), 'the reminder arrives in his Messages: “Youth braai is in 2 days”');
-  check(!docs['messages/er_ev1_p14_3'], 'nothing yet for the breakfast, 5 days away');
+  // The braai is 2 days away: his own phone works out the 3-day reminder and shows it in his Messages – nothing is written (one shape
+  // for notes, step 2a), under the id an older copy of Church & Trellis would have written it with
+  const rmKey = 'er_' + id + '_p14_3';
+  await s.page.waitForFunction(k => !!Store.get('messages', k), rmKey, { timeout: 15000 });
+  const rm = await s.page.evaluate(k => Store.get('messages', k), rmKey);
+  check(rm.local === true && rm.kind === 'event' && rm.about === 'remind' && rm.to.join() === 'p14' && rm.fromId === 'p14' && /Reminder: Youth braai/.test(rm.title) && /in 2 days/.test(rm.body), 'the reminder is in his Messages, worked out on his phone: “Youth braai is in 2 days”');
+  check(!(await s.page.evaluate(() => !!Store.get('messages', 'er_ev1_p14_3'))), 'nothing yet for the breakfast, 5 days away');
   await s.go('messages'); t = await s.text();
   check(/Reminder: Youth braai/.test(t) && await s.page.isVisible('a[href="#/events/e/' + id + '"]'), 'Messages shows it, with Open the event');
   await s.go('messages/sent'); check(!/Reminder: Youth braai/.test(await s.text()), 'it isn’t listed as a message he sent');
   await s.page.waitForTimeout(3000);
-  docs = await s.docsNow(); check(Object.keys(docs).filter(k => k.startsWith('messages/er_')).length === 1, 'and it is written only once');
+  docs = await s.docsNow(); check(!Object.keys(docs).some(k => k.startsWith('messages/er_')), 'and it is never written to the database');
   await finish(s);
 
   // Sipho, a Roster coordinator – on the staff, not an organiser: sees who's coming, and adds Jason and Priya from a paper sheet

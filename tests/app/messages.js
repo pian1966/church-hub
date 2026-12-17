@@ -282,4 +282,49 @@ module.exports = async function (ctx) {
   s = await session('tim.jacobs@example.com', cs); await s.go('messages'); await s.page.waitForTimeout(400); t = await s.text();
   check(t.includes('No longer needed') && t.includes('no longer needed for this') && !(await s.page.$('[data-act="rosters:reply"][data-id="kTim"]')), 'Tim sees “No longer needed”, with nothing to answer');
   await finish(s);
+
+  /* ---------- Notes a phone works out for itself (one shape for notes, step 2a; js/notes.js) ---------- */
+  console.log('Notes worked out on the phone:');
+  const noteSeed = seedDocs();
+  noteSeed['partnerApps/paW'] = { personId: 'p10', status: 'waiting', createdAt: '2026-12-15 10:00', directory: true };
+  noteSeed['partnerApps/paX'] = { personId: 'p12', status: 'waiting', createdAt: '2026-12-16 11:00', directory: true };
+  noteSeed['messages/on_partnerApp_paW'] = { kind: 'office', groupId: '', audience: '', about: 'partnerApp', title: 'Partnership application', body: 'Stored words', fromId: 'p10', fromName: 'Jason Naidoo', to: [], deliveredBy: ['p10'], readBy: ['p10'], createdAt: '2026-12-15 10:00' };
+  const keptNotes = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('church_hub_notes:') === 0).map(k => localStorage.getItem(k)).join(' '));
+  s = await session('linda.pillay@example.com', noteSeed);
+  const unreadLocal = () => s.page.evaluate(() => Msg.unread(Store.list('messages'), Hub.user().id, true).filter(m => m.local).map(m => m.id).join());
+  check(await unreadLocal() === 'on_partnerApp_paX', 'an Administrator: the application that has no stored notice is worked out on the phone, and new');
+  await s.go('messages'); await s.page.waitForSelector('.msg');
+  const shownIds = await s.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));
+  check(shownIds.filter(x => x === 'on_partnerApp_paW').length === 1 && shownIds.filter(x => x === 'on_partnerApp_paX').length === 1, 'Messages shows each application once – the stored notice in place of the worked-out one with its id');
+  check(!!(await s.page.evaluate(() => Store.get('messages', 'on_partnerApp_paW').local)) === false && /Jason Naidoo has applied/.test(await s.text()) && (await s.page.$$('.msg [data-act="messages:reply"][data-id="on_partnerApp_paX"]')).length === 0, '…the stored one wins; a worked-out note has no Reply (it isn’t stored)');
+  await s.page.waitForTimeout(700);
+  check(await unreadLocal() === '' && /on_partnerApp_paX/.test(await keptNotes(s.page)), 'opening Messages marks it read – kept on this device');
+  await s.page.reload(); await s.page.waitForSelector('.app'); await s.page.waitForTimeout(300);
+  check(await unreadLocal() === '' && (await s.page.evaluate(() => Store.list('messages').some(m => m.id === 'on_partnerApp_paX' && m.local))), '…and still read after a reload');
+  await s.page.evaluate(() => Store.remove('messages', 'on_partnerApp_paX')); await s.settle();
+  check(!(await s.page.evaluate(() => !!Store.get('messages', 'on_partnerApp_paX'))) && /on_partnerApp_paX/.test(await keptNotes(s.page)), 'Delete hides a worked-out note on this device');
+  docs = await s.docsNow();
+  check(!docs['messages/on_partnerApp_paX'] && !(await s.page.evaluate(() => window.__fake.writes)).some(w => w.some(x => /on_partnerApp_paX/.test(x))), '…nothing about a worked-out note is ever written to the database (read, delivered or deleted)');
+  await s.page.evaluate(() => document.querySelector('[data-act="hub:signout"]').click()); await s.page.waitForSelector('[data-act="hub:signoutyes"]');
+  await s.page.click('[data-act="hub:signoutyes"]'); await s.page.waitForSelector('.signin-card'); await s.settle();
+  check(await keptNotes(s.page) === '', 'signing out clears what this device kept about worked-out notes');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', noteSeed);
+  check(!(await s.page.evaluate(() => Store.list('messages').some(m => m.local && m.kind === 'office'))), 'a member is never shown the Office notices');
+  await finish(s);
+  // The demo: worked out too, read kept through a reload
+  {
+    const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());
+    const DEMO = ctx.BASE + '?demo';
+    await page.goto(DEMO); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForSelector('.app');
+    const nid = await page.evaluate(() => { const a = Store.put('partnerApps', { personId: 'p12', status: 'waiting' }); return Notes.officeId('partnerApp', a); });
+    const one = await page.evaluate(id => { const m = Store.get('messages', id); return m && m.local && Msg.isUnread(m, Hub.user().id, true); }, nid);
+    await page.evaluate(id => Store.markRead([id], Hub.user().id), nid);
+    await page.reload(); await page.waitForSelector('.app'); await page.waitForTimeout(300);
+    const still = await page.evaluate(id => { const m = Store.get('messages', id); return !!m && !Msg.isUnread(m, Hub.user().id, true); }, nid);
+    check(one && still && errs.length === 0, 'the demo: an Administrator’s worked-out notice shows, and reading it is kept through a reload' + (errs.length ? ': ' + errs[0] : ''));
+    await context.close();
+  }
 };

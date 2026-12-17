@@ -7,6 +7,12 @@ script, and what I could not run is listed in section 10.
 Read at `main` `c66038b` (0.158.0, pull request 592). Line numbers are that commit's. The request is the project document
 `claude/one-shape-notes-fable-prompt.md`. The Teams answers (part B of the request) are in `teams-design.md`, sections 13 and 14.
 
+**Updated 17 Dec 2026, later the same day (the Architect, Fable 5.2, effort high).** The owner answered section 9: **yes** to all
+three questions of step 2 (own reminders, the Office notices, all seven petty cash notes), and the Library's lock **after**
+Teams. The prompts for N2a and N2b below now carry those answers. Step N1 is built (pull request 597: 45,273 tokens, exactly
+as predicted; true size 243,220) and waits for its read. Position clashes became **conflicts**, with a design of their own
+(`roster-conflicts-design.md`); the budget in section 6 has a row for it.
+
 ## The short version (for a phone)
 
 - **A note is something the app writes for a part of the app** ("your spend is approved", "a place is needed"). A message is words
@@ -18,7 +24,7 @@ Read at `main` `c66038b` (0.158.0, pull request 592). Line numbers are that comm
      One shared check for the envelope, one small check for each part.
 - **It frees about 8,100 bytes, in two steps.** Measured: 246,320 today, 243,300 after step 1, 238,173 after step 2.
   - Step 1 changes nothing for anyone and frees about 3,000. It can start now.
-  - Step 2 frees about 5,100 and needs three yes-or-no answers from you (section 9).
+  - Step 2 frees about 5,100. You answered yes to its three questions on 17 Dec (section 9).
 - **My estimate of 5,000 to 10,000 was made before designing.** The saving does not come from sharing the checks: the checks of who
   may tell whom are the bulk, and they must stay. It comes from **not storing notes that a phone can work out**.
 - **Messages is also full in a second way:** it holds 45 functions and our guard allows 45. No part can add a note the old way.
@@ -295,26 +301,25 @@ Estimate, in the order I recommend for the rules queue. "Allowance" is the most 
 | # | Change | Allowance | Running total | Fits? |
 |---|---|---|---|---|
 | | Today | | 246,320 | |
-| 5 | **One shape, step 1** | −3,020 | 243,300 | Yes |
+| 5 | **One shape, step 1** (built: pull request 597, waiting for its read) | −3,020 | 243,300 | Yes |
 | 6 | **Teams, T2**, with your answers (`teams-design.md` section 13) | +3,500 (new) | 246,800 | Yes, 200 under the stop sign |
 | 7 | **One shape, step 2b** (its app part, 2a, changes no rules and goes in before Teams) | −5,127 | 241,673 | Yes |
 | 8 | The Library's final lock | +500 | 242,173 | Yes |
-| 9 | Task 012, rules versions | +300 | 242,473 | Yes |
-| 10 | Task 011, the public card | +400 | 242,873 | Yes |
-| 11 | Pastoral care reminders by email | +800 | 243,673 | Yes |
-| 12 | Push notifications, step 1 | +3,000 | 246,673 | Yes |
-| 13 | Small Opus jobs: the step-limit fix, a PIN sign-in is for one person | +1,100 at most; the fix should come out below zero | 247,773 | Under the test. **Over the stop sign if every allowance is used in full** |
-| 14 | **The service outline** | +6,000 | 253,773 | **No.** Over the test |
-| 15 | **The song library** | +2,500 | 256,273 | **No.** Over Firebase's limit |
-| 16 | Bible readers | +2,000 | 258,273 | **No** |
+| 9 | **Roster conflicts, T8a** (`roster-conflicts-design.md`; measured 166 to 263) | +300 (new) | 242,473 | Yes |
+| 10 | Task 012, rules versions | +300 | 242,773 | Yes |
+| 11 | Task 011, the public card | +400 | 243,173 | Yes |
+| 12 | Pastoral care reminders by email | +800 | 243,973 | Yes |
+| 13 | Push notifications, step 1 | +3,000 | 246,973 | Yes, by 27 bytes if every allowance is used in full |
+| 14 | Small Opus jobs: the step-limit fix, a PIN sign-in is for one person | +1,100 at most; the fix should come out below zero | 248,073 | Under the test. **Over the stop sign if every allowance is used in full** |
+| 15 | **The service outline** | +6,000 | 254,073 | **No.** Over the test |
+| 16 | **The song library** | +2,500 | 256,573 | **No.** Over Firebase's limit |
+| 17 | Bible readers | +2,000 | 258,573 | **No** |
 
 - **Everything through push fits.** The numbers above are the queue's step numbers; the design was number 4.
-- **The Library's lock** has waited since 16 Dec and is small. If you would rather have it second, it fits there (243,800), and
-  Teams T2 then merges after step 2b instead of before it. Tell me and I change the order.
-- **Without petty cash in step 2** the totals are 3,869 higher from row 7 on: push ends at 250,542, over the test. Push would then
-  be the last thing that fits only if earlier changes come in under their allowances.
-- **Service planning does not fit, even after this design.** It is short by about 3,800 bytes for the outline alone and about
-  8,300 with songs and readers, before the 3,000 kept back for fixes. The ways to find that room, none of them designed here:
+- **The Library's lock** has waited since 16 Dec and is small. **The owner chose (17 Dec): after Teams,** as in the table.
+- **Petty cash is in step 2** (the owner said yes to all seven notes, 17 Dec), so the totals stand as shown.
+- **Service planning does not fit, even after this design.** It is short by about 4,100 bytes for the outline alone and about
+  8,600 with songs and readers, before the 3,000 kept back for fixes. The ways to find that room, none of them designed here:
   1. Simpler rules for the Library's star scores (way G in the rules room plan, 5,000 to 7,000 bytes). It changes what the rules
      refuse, so it is your decision.
   2. One shape for petty cash entries (the second half of roadmap step 5). Not measured yet.
@@ -442,7 +447,7 @@ Architect read before merge: this is the read
 > green and the branch has the latest `main`. Confirm the publish printed "released rules" and the true size. **Not safe:** write
 > exactly what to change, with a fix prompt for Opus, and stop.
 
-### N2a: the prompt (a draft: it waits for the owner's answers in section 9)
+### N2a: the prompt (the owner's answers filled in, 17 Dec 2026)
 
 **Step N2a (one-shape-notes-2a): the app works out the notes a phone can know for itself. No rule changes. Run at Claude Opus 5.5, effort high.**
 
@@ -460,8 +465,9 @@ Architect read before merge: no
 > (`notices`, `noteId`, `noteWords`), and in `js/store.js`: `remindTick`, `noteOnce`, `pettyNote`, `markRead`, `lifeAsk`.
 > **Do not change `firestore.rules`.** If something seems to need it, stop and tell the owner.
 >
-> **The owner's answers:** [Claude fills these in: own reminders yes or no; Office notices yes or no; petty cash all seven, the
-> smaller version, or no.]
+> **The owner's answers (17 Dec 2026): yes to all three.** Own reminders (serving and events) are worked out on the person's
+> phone. The two Office notices are worked out on Administrators' and Pastors' phones. All seven petty cash notes are worked out
+> on the reader's phone.
 >
 > 1. **`js/notes.js`** (pure, with `tests/notes.test.js`; add it to the rules-files list in `CLAUDE.md`): from the records a phone
 >    holds, the notes that phone's person should see, each in **exactly the shape and with exactly the id the stored note has
@@ -496,7 +502,7 @@ Architect read before merge: no
 > green and the branch has the latest `main`. Save `claude/one-shape-notes-2a-status.md`, and tell the owner the version number
 > that Usage → versions must show before step 2b.
 
-### N2b: the prompt (a draft)
+### N2b: the prompt (the owner's answers filled in, 17 Dec 2026)
 
 **Step N2b (one-shape-notes-2b): remove the rules for the notes phones now work out. Run at Claude Opus 5.5, effort medium.**
 
@@ -516,10 +522,11 @@ Rules queue: 7
 > In `match /messages` remove, and nothing else: `selfNote` and its branch in `mayRosterNote`; the four own-reminder codes from the
 > kept-ids line (keep `remindoff`, and keep `rr` and `rl` in the pattern); the "remind" half of `eventNote` and of the `about`
 > list; `to == [d.fromId] ||` in `okMessage`; the two labels `partnerApp` and `lifeAsk` in `mayWriteTo` and `okMessage`; and
-> [if the owner said yes] `pettyNote`, `pettyLowNote`, `pettyEntryNote`, `pettyRound`, `pettyAdminPerson`, `pettyToBoss`, their
+> (the owner said yes to all seven petty cash notes) `pettyNote`, `pettyLowNote`, `pettyEntryNote`, `pettyRound`, `pettyAdminPerson`, `pettyToBoss`, their
 > branch in `maySendTo`, and `petty` in the three lists. Add `petty` to the kept-ids pattern. In `js/`, remove the writers that
 > N2a kept. Change the copy in `tests/fake-firebase.js` and every rules test that expected these notes to be accepted: each is now
-> refused, and a test says so. The design measured 44,319 tokens (238,173) with petty cash and 45,039 (242,042) without.
+> refused, and a test says so. The design measured this step at −954 tokens (about −5,127 bytes): 44,319 tokens (238,173)
+> on `main` as it stood on 17 Dec. Teams (T2) will have merged since, so compare the change, not the total.
 >
 > Rule steps: every path at or below `main`'s. Open the pull request and do not merge. End its description with
 > `Thread: one-shape-notes-2b` and `Architect read: needed`. Save `claude/one-shape-notes-2b-status.md`.
@@ -540,21 +547,22 @@ In one table:
 | Q2: ask to form or join a team; the team's leader and the Administrator are told | about 480 | One more question at each start, only on the phones of people who lead a team | **As chosen**, built on section 2.4: a request the right phones read. Nothing added to Messages |
 | Q8: "1st and 3rd Sunday" as well as "how often" | about 90 | None | **As chosen** |
 | Q11: after a cancelled Sunday the rota carries on | None | None | **As chosen** |
-| Position clashes | **None** | None new | Its own small step after T5 |
-| **Teams in all** | **about 3,300** (was 2,725) | | **After step N1.** Allowance 3,500 |
+| Position clashes | – | – | **Replaced** by conflicts, with a design of their own: `roster-conflicts-design.md` (170 to 260 bytes; steps T8a to T8e after the Teams screens) |
+| Tapping names when asking for a new team (the owner, 17 Dec) | about 86 | None | As chosen |
+| **Teams in all** | **about 3,400** (was 2,725) | | **After step N1.** Allowance 3,500 |
 
 ---
 
 ## 9. What the owner must decide
 
-| # | Question | My recommendation | What it frees |
-|---|---|---|---|
-| 1 | Start step N1 now? | **Yes.** Nothing changes for anyone | 3,020 |
-| 2 | May a person's own reminders (serving, events) be worked out on their phone instead of stored? | **Yes.** They are already made by the person's own app. The only difference: reading one on your phone no longer marks it read on your tablet | 1,032 |
-| 3 | May the two Office notices be worked out on Administrators' and Pastors' phones? | **Yes.** It also closes the free-text door | 226 |
-| 4 | May petty cash notes be worked out on the reader's phone? | **Yes, all seven.** Gains: Pastors, who do not see petty cash, no longer see those titles under All messages; a "waiting" note goes away by itself when dealt with. Loss: once phone notifications are built, these will not make a phone buzz. Smaller version: only the notes to the spender and the low wallet | 3,869 (smaller: 1,360) |
-| 5 | The order in section 6: Teams before the Library's lock? | **Yes**, or say "lock first" | – |
-| 6 | The Teams answers | In `teams-design.md` section 13: all three as chosen | – |
+| # | Question | My recommendation | What it frees | The owner's answer (17 Dec 2026) |
+|---|---|---|---|---|
+| 1 | Start step N1 now? | **Yes.** Nothing changes for anyone | 3,020 | Started: pull request 597, waiting for its read |
+| 2 | May a person's own reminders (serving, events) be worked out on their phone instead of stored? | **Yes.** They are already made by the person's own app. The only difference: reading one on your phone no longer marks it read on your tablet | 1,032 | **Yes** |
+| 3 | May the two Office notices be worked out on Administrators' and Pastors' phones? | **Yes.** It also closes the free-text door | 226 | **Yes** |
+| 4 | May petty cash notes be worked out on the reader's phone? | **Yes, all seven.** Gains: Pastors, who do not see petty cash, no longer see those titles under All messages; a "waiting" note goes away by itself when dealt with. Loss: once phone notifications are built, these will not make a phone buzz. Smaller version: only the notes to the spender and the low wallet | 3,869 (smaller: 1,360) | **Yes** (read as all seven; I said so and the owner did not correct it) |
+| 5 | The order in section 6: Teams before the Library's lock? | **Yes**, or say "lock first" | – | **After Teams** |
+| 6 | The Teams answers | In `teams-design.md` section 13: all three as chosen | – | Band B again when a team stands down; tap names when asking for a new team; conflicts as in `roster-conflicts-design.md` |
 
 ---
 

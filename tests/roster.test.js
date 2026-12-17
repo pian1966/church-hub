@@ -858,6 +858,46 @@ console.log('Trainees in auto-fill');
     const answers = [0, 3, 6].map(answer);
     ok(answers.every(x => x === answers[0]) && answers[0] === 'ga gb ga gb ga gb ga gb', 'the rotation gives the same answer with the history cut at three dates (' + answers.join(' | ') + ')');
   }
+
+  console.log('Teams: two ties in whose turn it is (T2b, F4)');
+  {
+    // 1. An equal wait: the team with the longer rhythm goes first, then order, then name. A weekly band and a monthly youth band:
+    //    the youth band every 4th Sunday (the design's table, 3.4), whichever is first in order.
+    const youth = (order) => team('gy', 'Youth band', ['c1', 'c2', 'c3'], { every: 'monthly', order });
+    [[1, 2], [2, 1]].forEach(([oa, oy]) => {
+      const d = church([A({ every: 'weekly', order: oa }), youth(oy)], svcs(sundays(12)));
+      const got = seq(d, fill(d));
+      ok(got === 'gy ga ga ga gy ga ga ga gy ga ga ga', 'a weekly team (order ' + oa + ') and a monthly team (order ' + oy + ') over 12 Sundays: the monthly team every 4th Sunday (' + got + ')');
+    });
+    const d1 = church([A({ order: 2 }), B({ every: 'monthly', order: 3 })], svcs(sundays(1)));
+    ok(R.lineupDue(d1, 'music', d1.services[0]).map(l => l.id).join() === 'gb,ga', 'neither has served yet: the longer rhythm first, before order');
+    ok(R.lineupDue(church([B(), A()], svcs(sundays(1))), 'music', svcs(sundays(1))[0]).map(l => l.id).join() === 'ga,gb', 'the same rhythm: order, as before');
+
+    // 2. Teams that serve side by side: a tea team and a welcome team (different positions), both every 2 weeks on the same Sundays.
+    //    The third Sunday is cancelled: both skip it, and still serve together afterwards.
+    const tea = team('gt', 'Tea team', ['c1'], { seats: [{ id: 'c1', p: 'voc', n: 'C1' }], order: 1 });
+    const welcome = team('gw', 'Welcome team', ['c3'], { seats: [{ id: 'c3', p: 'pno', n: 'C3' }], order: 2 });
+    const sv = svcs(sundays(8)), off = sv.map((s, i) => i === 2 ? Object.assign({}, s, { cancelled: true }) : s), open = sv.filter((s, i) => i !== 2);
+    let d = church([tea, welcome], off), r = fill(d, open.map(s => s.id));
+    ok(seq(d, r) === 'gt,gw - - - gt,gw - gt,gw -', 'two teams with different positions, the third Sunday cancelled before the roster: both skip it and serve together after (' + seq(d, r) + ')');
+    const dr = Object.assign({}, d, { assignments: r.assignments });
+    ok(R.lineupLast(dr, welcome, sv[3].date) === sv[2].date && R.lineupLast(dr, tea, sv[3].date) === sv[2].date, 'the cancelled Sunday is the turn of both');
+    const made = fill(church([tea, welcome], sv)).assignments.filter(a => [0, 1, 2].some(i => a.serviceId === sv[i].id));
+    d = church([tea, welcome], off, { assignments: made }); r = fill(d, sv.slice(3).map(s => s.id));
+    ok(sv.slice(3).map(s => onAt(r, s.id) || '-').join(' ') === '- gt,gw - gt,gw -', '…and the same when the roster was made before the cancelling');
+    d = church([tea, welcome], open, { cancelled: [off[2]] }); r = fill(d, open.map(s => s.id));
+    ok(open.map(s => onAt(r, s.id) || '-').join(' ') === 'gt,gw - - gt,gw - gt,gw -', '…and when the screens keep the cancelled service out of the plan (data.cancelled)');
+    // Band A and Band B have the same positions: still one at a time after a cancelled Sunday (as the rota-carries-on tests above)
+    d = church([A(), B()], off); r = fill(d, open.map(s => s.id));
+    ok(seq(d, r) === 'ga gb - gb ga gb ga gb', 'Band A and Band B (the same positions): unchanged');
+    // a team with certain Sundays and a team that goes by "how often" with other positions: the second keeps its own Sundays,
+    // also when one of the first team's Sundays is cancelled
+    const first = team('gt', 'Tea team', ['c1'], { seats: [{ id: 'c1', p: 'voc', n: 'C1' }], weeks: '13', every: '', order: 1 });
+    const nine = svcs(sundays(9)), gone = nine.map((s, i) => i === 2 ? Object.assign({}, s, { cancelled: true }) : s);   // 17 Jan, a 3rd Sunday
+    d = church([first, welcome], gone); r = fill(d, nine.filter((s, i) => i !== 2).map(s => s.id));
+    ok(nine.map(s => (onAt(r, s.id).includes('gw') ? 'w' : '-')).join('') === 'w---w-w-w', 'certain Sundays beside "how often" with other positions: the welcome team keeps its own Sundays (' + nine.map(s => onAt(r, s.id) || '-').join(' ') + ')');
+    ok(nine.every((s, i) => i === 2 || onAt(r, s.id).includes('gt') === [1, 3].includes(R.lineupWeek(s.date))), '…and the tea team still serves exactly its 1st and 3rd Sundays');
+  }
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');

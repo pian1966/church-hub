@@ -402,13 +402,16 @@ var RosterCore = (function () {
     return 7 * g;
   }
   function byOrder(a, b) { return ((a.order || 0) - (b.order || 0)) || ((a.name || '') < (b.name || '') ? -1 : (a.name || '') > (b.name || '') ? 1 : 0) || (a.id < b.id ? -1 : 1); }
-  /** The most overdue first: a team that has never served before all others, then days waited against its rhythm, then order, then name. */
+  /** The most overdue first: a team that has never served before all others, then days waited against its rhythm. On an equal wait (or
+   *  neither has served yet) the team with the longer rhythm goes first, so a monthly team after a weekly one serves every 4th Sunday, not
+   *  every 5th (teams-design.md 3.4); then order, then name. */
   function byOverdue(list, last, date) {
     return list.slice().sort(function (a, b) {
       var x = last[a.id], y = last[b.id];
       if (!x !== !y) return x ? 1 : -1;
       var r = x ? daysBetween(y, date) / lineupDays(b) - daysBetween(x, date) / lineupDays(a) : 0;
-      return r || byOrder(a, b);
+      if (Math.abs(r) > 1e-9) return r;
+      return (lineupDays(b) - lineupDays(a)) || byOrder(a, b);
     });
   }
   /** A department's teams, resting ones left out, in their order. */
@@ -419,12 +422,31 @@ var RosterCore = (function () {
    * The department's teams' turns, worked out in date order over its regular services before beforeDate (cancelled ones too), from what
    * is on the roster – nothing is written. Returns { last: { lineupId: date of its last turn }, turns: { date: [lineupIds] }, on: { date:
    * { lineupId: 1 } }, days: [dates] }. A team with certain Sundays owns those dates. Every other date belongs to the most overdue team
-   * that goes by "how often" (and to any other such team that was due and is on it). Where the history begins (no team has had a turn
-   * yet), the team actually on the date owns it. A team takes part only from the day it was made (createdAt).
+   * that goes by "how often", and to every other due one that would fit beside the teams that already have the date (as auto-fill places a
+   * second team: each of its seats has room when theirs are counted against what the position needs), and to any other due one that is
+   * on it. So a tea team and a welcome team that serve together both skip a cancelled Sunday and still serve together after it (Q11).
+   * Where the history begins (no team has had a turn yet), the team actually on the date owns it. A team takes part only from the day it
+   * was made (createdAt).
    */
   function rota(data, departmentId, beforeDate) {
     var special = data.specialSlots || [], ls = lineupsOf(data, departmentId), out = { last: {}, turns: {}, on: {}, days: [] };
     if (!ls.length) return out;
+    var posById = byId(data.positions), learner = {};
+    (data.skills || []).forEach(function (k) { if (k.trainee === true) learner[k.personId + '|' + k.positionId] = 1; });
+    /* Would this team fit beside these teams at the date's services (slots): every seat that counts has room in its position? */
+    var fits = function (l, beside, slots) {
+      return slots.every(function (k) {
+        var used = {}, svc = { slot: k }, at = function (t) { return (t.times || []).indexOf(k) >= 0; };
+        if (!at(l)) return true;
+        return beside.concat([l]).filter(at).every(function (t) {
+          return (t.seats || []).every(function (st) {
+            var pos = posById[st.p]; if (!pos || learner[st.id + '|' + st.p] || !runsAt(pos, svc, special, null)) return true;
+            used[st.p] = (used[st.p] || 0) + 1;
+            return t !== l || used[st.p] <= neededFor(pos, svc);
+          });
+        });
+      });
+    };
     var slots = {}, days = {}, svcDate = {};
     ls.forEach(function (l) { (l.times || []).forEach(function (t) { slots[t] = 1; }); });
     (data.services || []).concat(data.cancelled || []).forEach(function (s) {   // cancelled: services the screens keep out of the plan (still a turn)
@@ -441,9 +463,12 @@ var RosterCore = (function () {
       if (!started) {
         turnsBy.forEach(function (l) { if (actual[l.id]) { turn.push(l.id); started = true; } });
       } else {
-        var due = turnsBy.filter(function (l) { return !out.last[l.id] || daysBetween(out.last[l.id], d) >= lineupDays(l); });
-        if (!turn.length && due.length) turn.push(byOverdue(due, out.last, d)[0].id);
-        due.forEach(function (l) { if (actual[l.id] && turn.indexOf(l.id) < 0) turn.push(l.id); });
+        var due = byOverdue(turnsBy.filter(function (l) { return !out.last[l.id] || daysBetween(out.last[l.id], d) >= lineupDays(l); }), out.last, d);
+        if (!turn.length && due.length) turn.push(due[0].id);
+        due.forEach(function (l) {
+          if (turn.indexOf(l.id) >= 0) return;
+          if (actual[l.id] || fits(l, here.filter(function (x) { return turn.indexOf(x.id) >= 0; }), days[d])) turn.push(l.id);
+        });
       }
       turn.forEach(function (id) { out.last[id] = d; });
       if (turn.length) out.turns[d] = turn;

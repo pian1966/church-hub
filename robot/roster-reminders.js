@@ -63,6 +63,12 @@ function plain(s) {
     .replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^A-Za-z0-9 .,:;!?'"()&+\-\/@#%*=]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** A team's name from its department's lineupNames, as it goes into an email or SMS. A department's leader writes that list and the rules
+ *  check only that it is a map, so: only text, on one line (line breaks and tabs become spaces), at most 60 characters. */
+function lineupName(team, id) {
+  const v = ((team && team.lineupNames) || {})[id];
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
+}
 /**
  * What one person is told, from the turns in this run (items: [{ kind, svc, role, team, lineup }], in date order): { subject, text, sms }.
  * lineup: the name of the team (people who serve together) the turn is part of, from its department's lineupNames – "with Band A".
@@ -241,7 +247,7 @@ async function remind(ctx, c) {
     if (way === 'sms') ctx.smsUsed++;
     const items = p.items.map(it => {
       const turn = turnById[it.turnId], pos = posById[turn.positionId] || {}, team = teamById[turn.teamId || pos.teamId] || {};
-      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '', lineup: turn.lineupId ? String((team.lineupNames || {})[turn.lineupId] || '') : '' };
+      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '', lineup: turn.lineupId ? lineupName(team, turn.lineupId) : '' };
     });
     const msg = texts(items, copy, church, copy.lang), m = { p, to, msg, claimed, way };
     if (way === 'sms') { smses.push(m); if (lost) break; continue; }
@@ -381,4 +387,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
-module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck };
+module.exports = { texts, plain, intl, clock, shortDay, words, safe, mailCheck, lineupName };

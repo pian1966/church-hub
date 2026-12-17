@@ -191,6 +191,8 @@ I18n.rows([
     ['Choose the face', 'Kies die gesig', 'Khetha ubuso', 'Khetha ubuso'],
     ['Drag the photo and zoom in until the face fills the circle.', 'Sleep die foto en zoem in totdat die gesig die sirkel vul.', 'Hudula isithombe bese usondeza kuze kube ubuso bugcwalisa indilinga.', 'Tsala ifoto uze usondeze de ubuso bugcwalise isangqa.'],
     ['Photo to crop', 'Foto om te sny', 'Isithombe sokusika', 'Ifoto yokusika'],
+    ['Choose a new photo', 'Kies ’n nuwe foto', 'Khetha isithombe esisha', 'Khetha ifoto entsha'],
+    ['Drag the photo to move it. Zoom until it looks right.', 'Sleep die foto om dit te skuif. Zoem totdat dit reg lyk.', 'Hudula isithombe ukuze usihambise. Sondeza kuze kubukeke kahle.', 'Tsala ifoto uyisise. Sondeza de ibonakale ilungile.'],
     ['Zoom', 'Zoem', 'Sondeza', 'Sondeza'],
     ['Zoom in', 'Zoem in', 'Sondeza', 'Sondeza'],
     ['Zoom out', 'Zoem uit', 'Hlehlisa', 'Hlehlisa'],

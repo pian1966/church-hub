@@ -4,6 +4,7 @@ I18n.add('st', {
   mon: ["Phe", "Kol", "Ube", "Mme", "Mot", "Jan", "Upu", "Phat", "Lwe", "Dip", "Ngw", "Tsh"],
   dow: ["Son", "Mma", "Bed", "Rar", "Ne", "Hla", "Moq"],
   words: {
+    "Change photo now lets you move and zoom the photo you already have, or choose a new one, before you save. Pinch on a phone, or use the slider, the mouse wheel or the + and − keys.": "Fetola setshwantsho jwale se u lumella ho sisinya le ho hodisa setshwantsho seo u nang le sona, kapa ho kgetha se secha, pele u boloka. Hatella ka menwana e mmedi mohoreng, kapa u sebelise slider, lebili la mouse kapa dikgetsi tsa + le −.",
     "Pastoral care reminders can now go by email too: once the robot is set up, switch them on in Settings → Reminders → Pastoral care. Each person gets only their own reminders, with initials only.": "Dikgopotso tsa tlhokomelo ya boruti jwale di ka ya le ka imeile: ha roboto e se e hlophisitswe, di bule ho Disetting → Dikgopotso → Tlhokomelo ya boruti. Motho e mong le e mong o fumana dikgopotso tsa hae feela, ka ditlhaku tsa pele feela.",
     "Home now shows Birthdays and anniversaries this week (the day only, never a year) for people in the church directory, and the Archives tab in Library now lists documents the church has shared with everyone.": "Lehae jwale le bontša Matsatsi a tsoalo le ditlhokomelo tsa lenyalo beke ena (letsatsi feela, ha ho selemo), bakeng sa batho ba ka bukeng ya kereke, 'me tab ya Archives ho Library jwale e thathamisa ditokomane tseo kereke e di arolelaneng le bohle.",
     "The Community board is now open to you: you can read the notices the church family has pinned. Look for it in the menu.": "Community board jwale e bulehetse wena: o ka bala diteng tseo lelapa la kereke le di fometseng. E batle lethathamong.",
@@ -1987,6 +1988,8 @@ I18n.add('st', {
     "Choose the face": "Kgetha sefahleho",
     "Drag the photo and zoom in until the face fills the circle.": "Hula setshwantsho mme o se hodise ho fihlela sefahleho se tlatsa sedikadikwe.",
     "Photo to crop": "Setshwantsho se lokelang ho kgaolwa",
+    "Choose a new photo": "Kgetha setshwantsho se secha",
+    "Drag the photo to move it. Zoom until it looks right.": "Hula setshwantsho ho se sisinya. Hodisa ho fihlela se shebahala hantle.",
     "Zoom": "Hodisa",
     "Zoom in": "Hodisa",
     "Zoom out": "Fokotsa",

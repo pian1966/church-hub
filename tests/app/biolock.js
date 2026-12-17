@@ -391,7 +391,7 @@ module.exports = async function (ctx) {
   check(text.includes('Keep it private on this phone') && text.includes('isn’t in this version of the Android app yet') && !(await s.page.$('#bio-on')), 'today’s Android app (a WebView) shows one line saying so, and no switch');
   await s.go('home'); await s.page.waitForTimeout(300);
   check(!(await s.page.$('#bio-ask')), '… and Home doesn’t offer it there');
-  check((await s.text()).includes('now works in the Android app too'), 'What’s new on Home tells that older app to install the newest one');
+  check(await s.page.evaluate(() => Tips.NEWS.some(n => (n.who || []).indexOf('oldapp') >= 0 && /now works in the Android app too/.test(I18n.t(n.text) || n.text || ''))), 'What’s new has a line telling that older app to install the newest one (Home shows only the newest two, so this is checked in the list, not on the page)');
   await finish(s);
 
   console.log('In the Android app (Android’s own window asks, not the browser):');

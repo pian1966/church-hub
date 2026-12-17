@@ -202,50 +202,76 @@ var Hub = (function () {
     });
   }
   /**
-   * Choose the part of a picture to keep, e.g. one face in a group photo: drag to move, zoom with the slider (or the mouse
-   * wheel). The circle shows how it will look. → a small square JPEG (320 × 320), or nothing if they cancel.
+   * Choose the part of a picture to keep, e.g. one face in a group photo: drag to move, zoom with the slider, the + and − buttons,
+   * the mouse wheel or a two-finger pinch (arrow keys and + / − on the keyboard). The circle shows how it will look.
+   * source: a file from the phone or computer, or – to adjust a photo already saved – its data: address (opts.current).
+   * "Choose a new photo" in the window swaps the picture. → a small square JPEG (320 × 320), or nothing if they cancel.
    */
-  function cropPhoto(file) {
+  function cropPhoto(source, opts) {
+    opts = opts || {};
     return new Promise(function (ok, fail) {
-      if (!file || !/^image\//.test(file.type)) return fail(new Error('not a picture'));
-      var url = URL.createObjectURL(file), img = new Image();
-      img.onerror = function () { URL.revokeObjectURL(url); fail(new Error('could not read')); };
+      var isData = typeof source === 'string';
+      if (!source || (!isData && !/^image\//.test(source.type))) return fail(new Error('not a picture'));
+      var url = isData ? source : URL.createObjectURL(source), img = new Image();
+      var tidy = function () { if (url && url.indexOf('blob:') === 0) URL.revokeObjectURL(url); };
+      img.onerror = function () { tidy(); fail(new Error('could not read')); };
       img.onload = function () {
-        var W = img.naturalWidth, Hh = img.naturalHeight, V = 600, base = V / Math.min(W, Hh), z = 1, cx = W / 2, cy = Hh / 2, done = false;
-        modal(dialogHead(T('Choose the face'), T('Drag the photo and zoom in until the face fills the circle.')) + '<div class="dlg-body">' +
+        var W, Hh, V = 600, base, z, cx, cy, done = false;
+        var title = opts.current ? T('Change photo') : T('Choose the face');
+        var lead = opts.current ? T('Drag the photo to move it. Zoom until it looks right.') : T('Drag the photo and zoom in until the face fills the circle.');
+        modal(dialogHead(title, lead) + '<div class="dlg-body">' +
           '<div class="crop"><canvas id="crop-c" width="' + V + '" height="' + V + '" aria-label="' + esc(T('Photo to crop')) + '"></canvas><div class="crop-ring" aria-hidden="true"></div></div>' +
           '<div class="crop-zoom"><button type="button" class="icon-btn" id="crop-out" aria-label="' + esc(T('Zoom out')) + '">−</button>' +
           '<input type="range" id="crop-z" min="1" max="8" step="0.01" value="1" aria-label="' + esc(T('Zoom')) + '">' +
-          '<button type="button" class="icon-btn" id="crop-in" aria-label="' + esc(T('Zoom in')) + '">+</button></div></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" id="crop-ok">' + T('Use this photo') + '</button></div>', T('Choose the face'));
+          '<button type="button" class="icon-btn" id="crop-in" aria-label="' + esc(T('Zoom in')) + '">+</button></div>' +
+          '<div class="crop-new"><button type="button" class="btn" id="crop-new">' + T('Choose a new photo') + '</button><input type="file" id="crop-file" accept="image/*" hidden></div></div>' +
+          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" id="crop-ok">' + (opts.current ? T('Save') : T('Use this photo')) + '</button></div>', title);
         var c = document.getElementById('crop-c'), ctx = c.getContext('2d'), zr = document.getElementById('crop-z');
         var clamp = function () { var half = V / 2 / (base * z); cx = Math.min(Math.max(cx, half), W - half); cy = Math.min(Math.max(cy, half), Hh - half); };
         var draw = function () { clamp(); var s = base * z; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, V, V); ctx.drawImage(img, V / 2 - cx * s, V / 2 - cy * s, W * s, Hh * s); };
         var zoomTo = function (nz) { z = Math.min(8, Math.max(1, nz)); zr.value = z; draw(); };
+        var start = function () { W = img.naturalWidth; Hh = img.naturalHeight; base = V / Math.min(W, Hh); z = 1; cx = W / 2; cy = Hh / 2; zr.value = 1; draw(); };
         zr.addEventListener('input', function () { zoomTo(+zr.value); });
         document.getElementById('crop-in').addEventListener('click', function () { zoomTo(z * 1.25); });
         document.getElementById('crop-out').addEventListener('click', function () { zoomTo(z / 1.25); });
         c.addEventListener('wheel', function (e) { e.preventDefault(); zoomTo(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
-        var drag = null;
-        c.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
-        c.addEventListener('pointermove', function (e) {
-          if (!drag) return;
-          var k = V / c.getBoundingClientRect().width / (base * z);
-          cx -= (e.clientX - drag.x) * k; cy -= (e.clientY - drag.y) * k; drag = { x: e.clientX, y: e.clientY }; draw();
+        var pts = {}, pinch = null;   // fingers (or the mouse) on the picture: one moves it, two pinch to zoom
+        var count = function () { return Object.keys(pts).length; };
+        var gap = function () { var k = Object.keys(pts); return Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y) || 1; };
+        c.addEventListener('pointerdown', function (e) {
+          pts[e.pointerId] = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId);
+          pinch = count() === 2 ? { d: gap(), z: z } : null;
         });
-        c.addEventListener('pointerup', function () { drag = null; });
+        c.addEventListener('pointermove', function (e) {
+          var q = pts[e.pointerId]; if (!q) return;
+          if (count() === 2 && pinch) { q.x = e.clientX; q.y = e.clientY; zoomTo(pinch.z * gap() / pinch.d); return; }
+          var k = V / c.getBoundingClientRect().width / (base * z);
+          cx -= (e.clientX - q.x) * k; cy -= (e.clientY - q.y) * k; q.x = e.clientX; q.y = e.clientY; draw();
+        });
+        var up = function (e) { delete pts[e.pointerId]; pinch = null; };
+        c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
         c.addEventListener('keydown', function (e) {   // arrow keys move the photo, + and − zoom
           var step = 20 / (base * z), m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
           if (m) { e.preventDefault(); cx += m[0]; cy += m[1]; draw(); } else if (e.key === '+' || e.key === '=') zoomTo(z * 1.25); else if (e.key === '-') zoomTo(z / 1.25);
         });
         c.tabIndex = 0;
+        var nf = document.getElementById('crop-file');   // a different photo, adjusted in the same window
+        document.getElementById('crop-new').addEventListener('click', function () { nf.click(); });
+        nf.addEventListener('change', function () {
+          var f = nf.files && nf.files[0]; nf.value = ''; if (!f) return;
+          if (!/^image\//.test(f.type)) { toast(T('That file isn’t a picture Church & Trellis can read. Try a JPG or PNG photo.'), true); return; }
+          var u2 = URL.createObjectURL(f), im2 = new Image();
+          im2.onload = function () { tidy(); url = u2; img = im2; start(); c.focus(); };
+          im2.onerror = function () { URL.revokeObjectURL(u2); toast(T('That file isn’t a picture Church & Trellis can read. Try a JPG or PNG photo.'), true); };
+          im2.src = u2;
+        });
         document.getElementById('crop-ok').addEventListener('click', function () {
           if (done) return; done = true;
           var N = 320, out = document.createElement('canvas'), s = base * z * N / V; out.width = N; out.height = N;
           var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, N, N); o.drawImage(img, N / 2 - cx * s, N / 2 - cy * s, W * s, Hh * s);
-          URL.revokeObjectURL(url); closeModal(); ok(out.toDataURL('image/jpeg', 0.82));
+          tidy(); closeModal(); ok(out.toDataURL('image/jpeg', 0.82));
         });
-        draw();
+        start();
       };
       img.src = url;
     });

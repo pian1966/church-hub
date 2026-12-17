@@ -626,7 +626,9 @@ body.is-busy { cursor: progress; }
 .crop-ring { position: absolute; inset: 0; pointer-events: none; border-radius: 12px; box-shadow: inset 0 0 0 9999px rgba(0,0,0,.35); -webkit-mask: radial-gradient(circle at center, transparent 49.5%, #000 50%); mask: radial-gradient(circle at center, transparent 49.5%, #000 50%); }
 .crop-zoom { display: flex; align-items: center; gap: 10px; max-width: 360px; margin: 12px auto 0; }
 .crop-zoom input { flex: 1; }
-.crop-zoom .icon-btn { font-size: 20px; font-weight: 700; min-width: 40px; }
+.crop-zoom .icon-btn { font-size: 20px; font-weight: 700; min-width: 44px; min-height: 44px; }
+.crop-new { max-width: 360px; margin: 14px auto 0; text-align: center; }
+.crop-new .btn { min-height: 44px; }
 /* Advanced search: type part of a field's name above its list */
 /* The field list in Advanced search: a button that opens a list with a box to type in (as in Elvanto) */
 .adv-fpick { position: relative; min-width: 0; }

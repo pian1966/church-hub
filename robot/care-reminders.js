@@ -190,7 +190,7 @@ async function main() {
       'What it had already claimed was sent (or noted as failed); the rest goes at the next run.');
     const extra = [];
     if (c.mailWaiting) extra.push(c.mailWaiting + ' ' + (ctx.check === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)' : ctx.check === 'down' ? 'waiting for Gmail to answer' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)'));
-    if (c.flagsHeld) extra.push(c.flagsHeld + ' concerns about a minister not emailed: the list of pastors isn’t in Settings yet (an Administrator signing in puts it there)');
+    if (c.flagsHeld) extra.push(c.flagsHeld + ' waiting could not be emailed yet: an Administrator needs to open Church & Trellis once');   // never the kind: the log is public
     if (c.claimRefused) extra.push(c.claimRefused + ' already claimed (not sent twice)');
     if (c.noWay) extra.push(c.noWay + ' with no email address');
     if (c.nothingToSay) extra.push(c.nothingToSay + ' with nothing to say today');

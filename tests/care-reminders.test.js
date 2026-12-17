@@ -224,6 +224,10 @@ srv.listen(0, '127.0.0.1', async () => {
     reset({ st: { modules: { visits: false }, careRemindOn: true } });
     r = await run(MON9);
     ok(r.mails.length === 0 && pointers.length === 0, 'the Pastoral care app switched off: nothing');
+    reset({ st: { ministers: [] } });
+    r = await run(MON9);
+    ok(!r.err && !to(r, 'cw').some(m => /A concern is waiting/.test(m.text)) && /1 waiting could not be emailed yet/.test(r.stdout) && !/minister|concern/i.test(r.stdout),
+      'the list of pastors not in Settings yet: a concern about a minister goes to nobody, and the public log says neither "minister" nor "concern"');
     reset(); put('careDue/p30', { items: ['help:2027-03-07:h1', 'pray:2027-03-07:co', 'late:2027-03-07:vis', 'help:2027-03-08:h2', 'pray:2027-03-08:rec'], to: ['h1', 'co', 'vis', 'h2', 'rec'], ini: 'TM', due: '2027-03-06' });
     put('remindTo/h2', { email: 'h2@example.org', mobile: '', name: 'Hal', lang: 'en' });
     r = await run(MON9);

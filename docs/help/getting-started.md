@@ -159,8 +159,10 @@ Go: me
 
 In the Android app or a home-screen icon, Church & Trellis suggests **Add a photo of yourself** if you don't have one – tap
 **Take or choose a photo** (or **Not now** to be asked again in 30 days). On your own page you can also use **Add photo** /
-**Change photo**. Drag and zoom until your face fills the circle (**Choose the face**), then **Use this photo**. Photos
-must be JPG or PNG. Staff can add or change photos on a person's page.
+**Change photo**. Drag and zoom until your face fills the circle, then **Use this photo** (or **Save**). **Change photo** opens the
+photo you have now: move it, zoom with the slider, the **+** and **−** buttons, the mouse wheel or two fingers, or tap **Choose a new
+photo**. Only the small cropped photo is kept, so you can zoom in on it but not bring back parts that were cut off – choose the
+picture again for that. Photos must be JPG or PNG. Staff can add or change photos on a person's page.
 
 ## How do I sign out?
 For: Everyone

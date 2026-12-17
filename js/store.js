@@ -4187,13 +4187,14 @@ var Store = (function () {
     if (on) m.on = on;
     return { how: 'set', path: 'messages/' + id, data: m };
   }
-  /** What a timetable needs to know about an entry: the coordinator and deputy, the Rector, the caring group's leaders, its open needs. */
-  function careCtx(e) {
+  /** What a timetable needs to know about an entry: the coordinator and deputy, the Rector, the caring group's leaders, its open needs.
+   *  needs: that person's open needs when the phone has just asked for them (careFollow); otherwise the ones this phone holds. */
+  function careCtx(e, needs) {
     var st = settings() || {}, g = e && e.gid ? get('careGroups', e.gid) : null;
     return { coordIds: st.careCoordIds || [], rector: st.seniorPastorId || '', leaderIds: g && g.type !== 'life' ? g.leaderIds || [] : [],
-      needs: all('careNeeds').filter(function (n) { return n.pid === (e && e.id) && !n.done; }) };
+      needs: (needs || all('careNeeds')).filter(function (n) { return n.pid === (e && e.id) && !n.done; }) };
   }
-  function careDueOp(e) { var t = Visits.schedule(e, settings(), careCtx(e)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
+  function careDueOp(e, needs) { var t = Visits.schedule(e, settings(), careCtx(e, needs)); return t ? { how: 'set', path: 'careDue/' + e.id, data: t } : { how: 'delete', path: 'careDue/' + e.id }; }
   /** The Seriously ill list's small record (careIll/{person}; decision D3), in the same write as every write of its entry: set (whole,
    *  never merged) while the entry is on the list, deleted when it is not. The rules compare it with the entry word for word. */
   function careIllOp(e) { var r = Visits.illRecord(e); return r ? { how: 'set', path: 'careIll/' + e.id, data: r } : { how: 'delete', path: 'careIll/' + e.id }; }
@@ -4344,19 +4345,33 @@ var Store = (function () {
     };
     return tryAt(0).then(function () { var saved = copy(visit); saved.id = id; careFollow(saved); return id; });
   }
+  /** That person's open needs, asked for on a phone that holds none of them (a named visitor who is neither on the team nor the leader of
+   *  the entry's group: plan() fetches needs only for those): resolves the list, or null when the phone already holds them, in the demo,
+   *  or when the question fails (offline, refused) – then the phone's own (none) are used, as before. The rules let a named visitor read
+   *  those needs; the list asks by pid, from which they prove it (tests/rules-visits.mjs). Used for the timetable only: nothing found here
+   *  is kept on the phone or shown. One read more per visit such a visitor records. */
+  function careNeedsFor(pid, e) {
+    var w = careWho();
+    if (!LIVE || !e || Visits.team(w) || Visits.leads(w, e.forGroup)) return Promise.resolve(null);
+    return Live.careQuery('careNeeds', [['pid', '==', pid], ['done', '==', false]]).catch(function () { return null; });
+  }
   /** Writes 2 and 3 of a visit (safe to repeat): the entry and its timetable, then the counts. Quiet: a refusal is left for Count again. */
   function careFollow(v) {
     var e = get('care', v.pid), st = settings() || {}, me = careMe(), jobs = [];
     var minister = isPastor() || (st.ministers || []).indexOf(me) >= 0;
     if (e && e.open) {
       // Write 2: the entry, its timetable and its small record (a new last visit); refused while the phone's copy is behind: once more,
-      // from a fresh copy; then quiet, as before (Count again puts it right)
-      jobs.push(careOnce(v.pid, function (fresh) {
-        var x = fresh ? fresh.e : e; if (!x || x.open !== true) return Promise.resolve();
-        x = Object.assign({}, x, { id: v.pid });
-        var ch = Visits.afterVisit(x, v, st, minister); if (!ch) return Promise.resolve();
-        ch.updatedAt = now(); var after = Object.assign({}, x, ch);
-        return careOps([{ how: 'update', path: 'care/' + v.pid, data: ch }, careDueOp(after), careIllOp(after)]);
+      // from a fresh copy; then quiet, as before (Count again puts it right). On a phone that holds none of the person's needs, they are
+      // asked for first, so the timetable keeps a helper's "the day before" line; if they can't be had, it is written as before – a
+      // visit is never held up or lost for the sake of a reminder (the visit itself is write 1, already saved)
+      jobs.push(careNeedsFor(v.pid, e).then(function (needs) {
+        return careOnce(v.pid, function (fresh) {
+          var x = fresh ? fresh.e : e; if (!x || x.open !== true) return Promise.resolve();
+          x = Object.assign({}, x, { id: v.pid });
+          var ch = Visits.afterVisit(x, v, st, minister); if (!ch) return Promise.resolve();
+          ch.updatedAt = now(); var after = Object.assign({}, x, ch);
+          return careOps([{ how: 'update', path: 'care/' + v.pid, data: ch }, careDueOp(after, needs), careIllOp(after)]);
+        });
       }).catch(function () {}));
     }
     // One set with merge each: it makes the record if there is none and only ever adds one – never a whole record that could replace the

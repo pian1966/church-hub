@@ -155,6 +155,9 @@ step N1, holds the rules queue).
     reached anyone about a flag (nor sent the Monday list or the round). It now passes the ids. Proved by `tests/app/visits.js`.
 
 ## The open issue: a helper's "the day before" line – proved, not fixed
+**Fixed in step 7b by Way 1** (the Architect's choice, `claude/visits-robot-read-fable.md` V4): `Store.careNeedsFor` in `careFollow`; no
+rules change; the browser check is turned round. What follows is the brief as written.
+
 **Proved** by `tests/app/visits.js` ("OPEN ISSUE, proved"), against the rules' copy: a Pastor names a helper on a need – the entry's
 timetable gets `help:<day before>:<helper>` and the helper in `to`. Then the named visitor (not the group's leader) records a visit; her
 phone holds no needs (`plan()` asks for needs only for the team and group leaders), so `careDueOp` rewrites the timetable without the

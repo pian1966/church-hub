@@ -210,6 +210,3 @@ returns, People or anyone's messages: the database rules refuse each of them.
 - **Each reminder goes once.** The robot notes it before sending, in a write that fails if another run has changed the note since, so
   nothing can go twice.
 - **No SMS** for pastoral care in this build.
-- **Known gap (being fixed):** a helper's "the day before" reminder can be lost if a visitor who is not the group's leader records a visit
-  after the helper was named; a Pastor's or the coordinator's next change to that person's care puts it back
-  (`docs/architecture/handover/visits-robot-opus.md`).

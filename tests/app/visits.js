@@ -409,8 +409,8 @@ module.exports = async function (ctx) {
     'a pastor names a helper on a need: their "the day before" line is on the entry\'s timetable');
   check(!!d['remindTo/p17'] && !!d['remindTo/p06'] && !!d['remindTo/p02'] && d['remindTo/p17'].email === (d['people/p17'] || {}).email,
     'pastoral care reminders on: a pastor\'s app makes the robot\'s copies of the addresses of the people the timetables name, exactly as People says');
-  // The open issue the brief names, proved (not fixed here: the fix is written in visits-robot-opus.md). Megan is a named visitor, not a
-  // leader: her phone cannot see the needs, so the timetable her visit rewrites loses the helper's line – and the helper with it
+  // The helper's "the day before" line (Way 1, visits-robot-read-fable.md V4). Megan is a named visitor, not a leader: her phone holds
+  // none of the needs, so before her visit rewrites the timetable it asks for that person's open needs – the line and the helper stay
   s = await session('megan.smith@example.com', d); await s.go('home');
   r = await run(s, async (day) => {
     for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
@@ -418,8 +418,19 @@ module.exports = async function (ctx) {
     await new Promise(x => setTimeout(x, 600)); return seen + ',' + !!id;
   }, today2);
   await s.settle(); d = await s.docsNow(); await s.close();
-  check(r === '0,true' && d['care/p24'].last === today2 && !((d['careDue/p24'] || {}).items || []).some(x => /^help:/.test(x)) && ((d['careDue/p24'] || {}).to || []).indexOf('p06') < 0,
-    'OPEN ISSUE, proved: a named visitor who is not the group\'s leader records a visit, and the helper\'s "the day before" line is dropped (her phone sees no needs) – turn this check round when it is fixed' + (r === '0,true' ? '' : ' (' + r + ')'));
+  check(r === '0,true' && d['care/p24'].last === today2 && ((d['careDue/p24'] || {}).items || []).indexOf('help:' + today2 + ':p06') >= 0 && ((d['careDue/p24'] || {}).to || []).indexOf('p06') >= 0,
+    'a named visitor who is not the group\'s leader records a visit: her phone holds no needs, asks for that person\'s open needs, and the helper\'s "the day before" line and the helper stay on the timetable' + (r === '0,true' ? '' : ' (' + r + ')'));
+  // …and when that question can't be answered (offline, refused), the visit is saved all the same – never held up for a reminder
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  r = await run(s, async (day) => {
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
+    window.__fake.failList = /^careNeeds$/;
+    const id = await Store.visitSave({ pid: 'p24', day, kind: 'call', where: 'phone' }, null, null);
+    await new Promise(x => setTimeout(x, 600)); window.__fake.failList = null; return id || '';
+  }, today2);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(!!r && !!d['visits/' + r] && d['visits/' + r].pid === 'p24' && d['care/p24'].open === true,
+    '…and when her phone cannot get the needs, the visit is still saved');
   // Settings → Reminders → Pastoral care: the one switch, off until switched on; the coordinator (no roster reminders) sees only this
   const off2 = Object.assign({}, d, { 'settings/church': Object.assign({}, d['settings/church'], { careRemindOn: false }) });
   s = await session('tim.jacobs@example.com', off2); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-care');

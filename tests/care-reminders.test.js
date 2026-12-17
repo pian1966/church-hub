@@ -88,6 +88,10 @@ const srv = http.createServer((req, res) => {
           checkWrite(p, cur ? cur.data : null, next); plan.push([p, next]);
         }
       } catch (e) { return send(e.code, { error: { status: e.status, message: e.message } }); }
+      if (trouble && TROUBLE.other) plan.forEach(([p, next]) => {   // another run's claim of the same keys landed instead (its own mark); this one is lost
+        const was = ((DB[p] || {}).data || {}).sent || {};
+        if (next && next.sent) Object.keys(next.sent).forEach(k => { if (!was[k]) next.sent[k] = TROUBLE.other; });
+      });
       const results = plan.map(([p, next]) => { if (next) put(p, next); else { delete DB[p]; deletes.push(p); } return { updateTime: next ? DB[p].updateTime : 'gone' }; });
       if (trouble) { TROUBLE = null; return send(503, { error: { status: 'UNAVAILABLE', message: 'trouble' } }); }   // written, the answer lost
       return send(200, { writeResults: results });
@@ -254,6 +258,17 @@ srv.listen(0, '127.0.0.1', async () => {
     r = await run(MON9 + 6e4);
     const both = firstMails.concat(r.mails).map(m => m.to + '|' + m.text);
     ok(first >= 1 && first + r.mails.length === 11 && new Set(both).size === both.length, '… the next run sends the rest, nobody twice (' + first + ' + ' + r.mails.length + ')');
+
+    reset(); TROUBLE = { n: 1, other: 42 };
+    r = await run(MON9);
+    const marks = Object.values(doc('careSent/2027-03').sent || {});
+    ok(r.err && r.mails.length === 0 && /stopped early/.test(r.stdout) && /already claimed \(not sent twice\)/.test(r.stdout) && !/answer was lost \(sent\)/.test(r.stdout) && marks.indexOf(42) >= 0,
+      'the answer is lost and the note read back holds the keys with another run’s mark: nothing is sent, and the run ends as stopped');
+    reset(); TROUBLE = { n: 1 };
+    r = await run(MON9);
+    const own = Object.values(doc('careSent/2027-03').sent || {}).filter(v => v !== 1);
+    ok(r.mails.length >= 1 && own.length >= 1 && own.every(v => typeof v === 'number' && v > 1e12) && own.every(v => v === own[0]),
+      '… while its own claim, read back with its own mark (the run’s start time), is sent');
 
     console.log('Gmail');
     reset();

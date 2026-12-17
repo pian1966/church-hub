@@ -99,13 +99,16 @@ function stopOn(e, c) { c.stopped = e && e.status ? e.status : 'no answer'; c.st
  * Claim these keys on this month's note before sending. Returns the keys this run claimed now ([] when another run had them all), or
  * null when it could not (refused twice, or the database's answer was lost and reading it back did not show the claim). A write that
  * fails with anything but a refusal stops the claiming (ctx.c.stopped); if reading the note back shows the claim landed, it counts.
+ * Each key is stored with this run's own mark (ctx.mark, the run's start time in milliseconds), so the read-back accepts a key only when
+ * it holds this run's mark – never another run's claim of the same key. Everywhere else any value counts as "already sent" (older notes
+ * hold 1).
  */
 async function claim(ctx, keys) {
   const c = ctx.c;
   for (let attempt = 0; attempt < 2; attempt++) {
     const cur = ctx.note, sent = Object.assign({}, cur.data.sent || {}), fresh = keys.filter(k => !sent[k] && !ctx.lastKeys[k]);
     if (!fresh.length) return [];
-    fresh.forEach(k => { sent[k] = 1; });
+    fresh.forEach(k => { sent[k] = ctx.mark; });
     try {
       const times = await commit([setFields('careSent/' + ctx.ym, { sent }, cur.at)]);
       ctx.note = { data: Object.assign({}, cur.data, { sent }), at: times[0] || '' };
@@ -113,7 +116,11 @@ async function claim(ctx, keys) {
     } catch (e) {
       if (!refused(e)) {
         stopOn(e, c);   // the write may have been made and only its answer lost: read the note back once
-        try { const back = await readNote(ctx.ym); if (fresh.every(k => (back.data.sent || {})[k])) { ctx.note = back; c.lostAnswer++; return fresh; } }
+        try {
+          const back = await readNote(ctx.ym), got = back.data.sent || {};
+          if (fresh.every(k => got[k] === ctx.mark)) { ctx.note = back; c.lostAnswer++; return fresh; }   // this run's own claim landed
+          if (fresh.some(k => got[k])) c.claimRefused++;   // another run's mark: it is theirs to send, never twice
+        }
         catch (e2) { c.maybeClaimed++; }
         return null;
       }
@@ -172,7 +179,7 @@ async function main() {
   const st = (await getDoc('settings/church')) || {};
   const loc = Remind.local(now), today = loc.date, ym = today.slice(0, 7);
   const church = String(st.churchName || '');
-  const ctx = { c, st, today, ym, church, fromName: process.env.MAIL_FROM_NAME || church || 'Church & Trellis', lastKeys: {},
+  const ctx = { c, st, today, ym, church, fromName: process.env.MAIL_FROM_NAME || church || 'Church & Trellis', lastKeys: {}, mark: Date.now(),
     mailOk: !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)), check: undefined, note: null };
   const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
   if (byHand && ctx.mailOk) await mailReady(ctx);

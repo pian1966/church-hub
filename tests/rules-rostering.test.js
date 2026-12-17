@@ -14,13 +14,15 @@ const wrap = (email, o) => new Proxy(o, { get: (x, k) => typeof x[k] !== 'functi
 const user = email => ({ doc: p => wrap(email, db.doc(p)), collection: c => wrap(email, db.collection(c)), batch: () => wrap(email, db.batch()) });
 let fails = 0, here = 0;
 const settled = p => Promise.resolve(p).then(() => true, e => { if (e.code !== 'permission-denied') throw e; return false; });
-const where = () => ((new Error().stack.split('\n').find(l => /rules-rostering\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
+const where = () => ((new Error().stack.split('\n').find(l => /rules-(rostering|teams-read)\.mjs/.test(l)) || '').match(/mjs:(\d+)/) || [])[1];
 const expect = want => p => { const at = where(); return settled(p).then(got => { here++; if (got !== want) { fails++; console.log('    ✗ line ' + at + ': ' + (want ? 'refused, but should be allowed' : 'allowed, but should be refused')); } }); };
 (async () => {
   const people = { admin: ['linda@example.com', 'p01'], pastor: ['thandi@example.com', 'p02'], kids: ['grace@example.com', 'p04'], rosters: ['sipho@example.com', 'p05'] }, as = {};
   for (const r of Object.keys(people)) { const [email, pid] = people[r]; F.seed({ ['roles/' + email]: { role: r, personId: pid }, ['people/' + pid]: { firstName: 'A', lastName: pid, category: 'Staff' } }); as[r] = user(email); }
   const t = async (name, fn) => { const was = fails; here = 0; await fn(); console.log((fails > was ? '  ✗ ' : '  ✓ ') + name + ' (' + here + ')'); };
-  await (await import('./rules-rostering.mjs')).default({ t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), as });
+  const x = { t, can: expect(true), cannot: expect(false), user, seed: async d => F.seed(d), at: () => window.firebase.firestore.FieldValue.serverTimestamp(), as };
+  await (await import('./rules-rostering.mjs')).default(x);
+  await (await import('./rules-teams-read.mjs')).default(x);   // the Architect's own requests about teams (the read of step T2)
   console.log(fails ? `\n${fails} FAILED` : '\nAll draft-roster and team-leader checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

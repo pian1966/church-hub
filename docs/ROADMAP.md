@@ -115,7 +115,11 @@ Members see their own family (and give consent for their children), smart lists 
        Details: project document `claude/rules-lab-setup-guide.md`. "Rules lab" is also in "Protect main"'s required checks (owner, 16 Dec 2026), so it blocks a merge.
     4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
        reminders by email (Opus; the Architect reads each).
-    5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high).
+    5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high). Designed 17 Dec 2026
+       (`docs/architecture/handover/one-shape-notes-design.md`). **Step 1 built** (0.158.3, branch `one-shape-notes-1`, waiting for the
+       Architect's read N1r): the repeated checks in Messages, the reminder records and Pastoral care written once – nothing decides
+       differently. 45,835 tokens (246,320 estimated) to 45,273 (243,300); Messages 45 functions to 44; the database level stays at 86.
+       Status: project document `claude/one-shape-notes-1-status.md`. Next: N1r, then step 2a (the app works the notes out), then 2b.
     6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is

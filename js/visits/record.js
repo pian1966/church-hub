@@ -130,11 +130,14 @@
       });
     });
     chain.then(function () {
-      // Wait for this phone's copy of the entry to move on before changing it again
-      return e0 && e0.open ? P.whenHeld(function () { var x = P.entry(p0); return x && (x.last || '') >= d.day; }, 5000) : null;
+      // The visit's own change to the entry and its timetable (write 2) first; then wait for this phone's copy of the entry to move on
+      return e0 && e0.open ? S.careFollowed(p0).then(function () { return P.whenHeld(function () { var x = P.entry(p0); return x && (x.last || '') >= d.day; }, 5000); }) : null;
     }).then(function () {
+      // Each of these writes the person's whole timetable, and the last to land wins. So one after another, each started only when the
+      // one before has landed – the needs, then the change to the entry last – and each asks for the needs after the ones before are in:
+      // the last timetable written has seen every need. One that fails does not stop the others; the first failure is shown, as before.
       var jobs = [], e = P.entry(p0);
-      needs.forEach(function (n) { jobs.push(S.needSave({ pid: p0, kind: n.kind, who: n.who, by: n.by, text: n.text, fromVisit: firstId })); });
+      needs.forEach(function (n) { jobs.push(function () { return S.needSave({ pid: p0, kind: n.kind, who: n.who, by: n.by, text: n.text, fromVisit: firstId }); }); });
       if (e && e.open) {
         var ch = {};
         if (d.followDay) ch.plan = d.followDay;
@@ -143,9 +146,12 @@
           if (consent === 'kin') ch.kin = d.kin.slice(0, 60);
           if (d.pray) ch.pray = d.pray; if (d.pray === 'yes') ch.prayText = d.prayText.slice(0, 300);
         }
-        if (Object.keys(ch).length) jobs.push(S.careSave(p0, ch, consent ? 'consent ' + consent : 'follow up').then(function (x) { if (x && x.unlisted) return; }));
+        if (Object.keys(ch).length) jobs.push(function () { return S.careSave(p0, ch, consent ? 'consent ' + consent : 'follow up').then(function (x) { if (x && x.unlisted) return; }); });
       }
-      return Promise.all(jobs);
+      var failed = null;
+      return jobs.reduce(function (at, job) {
+        return at.then(job).catch(function (x) { if (!failed) failed = x || new Error('failed'); });
+      }, Promise.resolve()).then(function () { if (failed) throw failed; });
     }).then(function () {
       V.draft = null; H.closeModal(); H.toast(ids.length > 1 ? T('{n} visits recorded.', { n: ids.length }) : T('Visit recorded.')); H.render();
     }, function (x) { el.disabled = false; P.fail(x); err.textContent = T('The visit was not recorded. Nothing has been lost: it is still here as a draft.'); err.hidden = false; });

@@ -145,10 +145,6 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
   - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
-  - ⬜ **Step 8c – the Architect's third read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.2). Built in
-    step 7, fixed in step 7b (V1 to V4 of `claude/visits-robot-read-fable.md`) and step 7c (V5 and V6 of
-    `claude/visits-robot-second-read-fable.md`): `robot/care-reminders.js`, `robot/remind-kit.js`, Settings → Reminders → Pastoral care.
-    Not switched on anywhere yet.
   - ⬜ **Check whether Messages can show a late *tomorrow* reminder** (Sonnet): the email robot no longer sends "You are helping tomorrow"
     or "Please pray and make contact tomorrow" late (V1); Messages keep 7 days – can each person's own app (`Store.careTick`,
     `Visits.remindersFor`) still show one on a later day?
@@ -170,6 +166,15 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **L8 – not checked, worth a look: a need keeps the Care Group it was made under (`gid`).** If the person's group changes, or consent
     comes later, the new group's leader's phone may not hold the older needs – on the screen or for the timetable. Seen while reading
     (`claude/visits-robot-second-read-fable.md`), not proved; older than pull request #594.
+  - ⬜ **L9 – the public log's counts can tell an insider what kind of flag came in.** In a church that is set up, a concern goes to the
+    pastors and a concern about a minister to the concern contacts, so "N emails sent (N about something waiting); 1 flags open" differs
+    by kind when those lists differ in size. Someone inside the church who reads the Actions log, knows the lists, and got no email
+    themselves could work out that a concern about a minister was raised, and in which hour. No name is shown. Older than this round and
+    not what V6 was about. To decide before other churches switch reminders on: should the hourly log (and `robotStatus/care`) stop
+    counting flags and flag emails? (Opus, small.)
+  - ⬜ **L10 – Record a visit now waits for the visit's follow-on save with no time limit** (`Store.careFollowed`). If the connection drops
+    in the moment between the visit and that save, the dialog stays open until the connection is back instead of closing after 5 seconds.
+    The visit itself is already saved. (Opus, small: a time limit.)
   - ⬜ **Pastoral care settings say "Saved." again** (Sonnet): `Store.setSettings` returns nothing, so `.then` after it in
     `js/visits/settings.js` (`put`) and `js/visits/team.js` stops with an error after the setting is saved. Make it return a promise.
   - ⬜ **Church health lines for the care robot** (Sonnet): `robotStatus/care` holds counts (`sentMail`, `failed`, `noCopy`, `flags`,

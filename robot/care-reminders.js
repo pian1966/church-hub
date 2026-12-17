@@ -1,0 +1,257 @@
+/*
+ * Church & Trellis – the pastoral care reminder robot (docs/PASTORAL-VISITS-PLAN.md section 9; the brief:
+ * docs/architecture/handover/visits-robot-opus.md; set up: docs/ROSTER-REMINDERS.md "Pastoral care reminders").
+ * Runs every hour as the second step of the roster reminders workflow (.github/workflows/roster-reminders.yml), with the same sign-in
+ * and the same Gmail secrets. It sends email only: each person's own app writes their care reminders in Messages (Store.careTick), so
+ * the two can never send the same thing. No SMS in this build.
+ *
+ * Each run, in order:
+ *   1. signs in and reads the church's settings; stops while the Pastoral care app is off or Settings → Reminders → Pastoral care
+ *      (careRemindOn) is off;
+ *   2. every hour, at any hour (quiet hours never hold these back): lists the flags still open (careFlags, open == true) and tells the
+ *      people who must act that something is waiting – a concern: every pastor; a concern about a minister: the concern contacts who are
+ *      not pastors, never a pastor; a referral: the coordinator, the deputy and the Rector (Visits.flagTo). No name, no initials, no detail;
+ *   3. once a day, at 07:00 or later and outside the church's quiet hours (Settings → Reminders, rosterConfig/main), when it hasn't
+ *      already today (careSent/{month}.day): lists the timetables (careDue) and works out what is due today or in the last 2 days and
+ *      hasn't gone (Visits.robotDue) – one email for each person, initials only;
+ *   4. for each person: writes which timetable it is about on their copy of an address (remindTo/{person}: forTurn 'care_<timetable>',
+ *      forAt the server's time) and opens it – one address at a time, never a list; the rules open it only while that timetable names
+ *      them, for 10 minutes, and only while the copy still matches People and their choices (never for someone who has left or died);
+ *   5. claims before sending: adds the keys to careSent/{month}.sent in a write that holds only if the note hasn't changed since it was
+ *      read, so a second run that read the same note is refused and sends nothing;
+ *   6. sends one email for that person (Gmail with an app password), in their language, from the church's name; a failure is noted
+ *      (careSent fail) and counted;
+ *   7. notes that today's reminders went, deletes its own notes more than 2 months old, and writes counts only to robotStatus/care.
+ * It reads nothing else: never the care list, visits, notes, needs, referrals, returns, the team, rounds, counts, reports, People or
+ * anyone's messages (the rules refuse each of them; tests/care-reminders.test.js checks it never asks).
+ *
+ * The repository is public, so the log shows counts only: never names, initials, addresses, dates or ids.
+ *
+ * Env: ROBOT_EMAIL, ROBOT_PASSWORD; GMAIL_USER, GMAIL_APP_PASSWORD; optional MAIL_FROM_NAME (default: the church's name), SITE_URL.
+ *      Without the Gmail secrets nothing is claimed or sent: the log counts what waited, and nothing breaks.
+ *      For tests: AUTH_URL, FS_URL (stand-in servers), FIREBASE_CONFIG_FILE, FAKE_MAIL=<file> (FAKE_MAIL_SIGNIN=fail or down), NOW
+ *      (milliseconds). GITHUB_EVENT_NAME: workflow_dispatch is a run started by hand (it checks the Gmail sign-in even while off).
+ */
+'use strict';
+const Kit = require('./remind-kit.js');
+const { SITE, signIn, getDoc, query, all, fieldFilter, commit, docName, setFields, refused, language, words, sendMail, mailSignIn, safe, toValue } = Kit;
+const Remind = require('../js/remind.js');
+const Visits = require('../js/visits.js');
+const log = (...a) => console.log(...a);
+
+const BACK_DAYS = 2, FLAG_DAYS = 31, KEEP_MONTHS = 2, FROM_HOUR = 7;
+// The order lines appear in an email; flags first. A flag about a minister reads exactly like any other concern.
+const ORDER = ['f_concern', 'f_ref', 'visit', 'late', 'record', 'late3', 'contact', 'pray', 'help', 'list', 'round', 'return', 'check'];
+
+const addMonths = (ym, n) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n, yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; return yy + '-' + String(mm + 1).padStart(2, '0'); };
+
+/* ---------- the words (the app's own, js/i18n/visits.js and common.js, in each person's language) ---------- */
+/** The day of the week, short ("Tue"), in the person's language. */
+function weekday(iso, lang) {
+  const I = Kit.i18n(), code = language(lang), was = I.get(); I.set(code);
+  const s = I.dow()[new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))).getUTCDay()];
+  I.set(was); return s;
+}
+/**
+ * What one person is told: { subject, text }. lines: [{ code, ini, day }] (flags: code 'f_concern' or 'f_ref'); week: [{ ini, day }] for
+ * "Your visits this week". Initials and days of the week only – never a name, a place, a care level or a reason (the sentences are
+ * Visits.sentence's, which are tested for that). Returns null when there is nothing to say (a Monday with no visits this week).
+ */
+function texts(lines, week, copy, church, lang) {
+  const T = words(lang), out = [];
+  ORDER.forEach(code => {
+    const mine = lines.filter(l => l.code === code); if (!mine.length) return;
+    if (code === 'f_concern') return out.push(T('A concern is waiting for you in Church & Trellis.'));
+    if (code === 'f_ref') return out.push(T('Someone has asked the church to make contact with a person. Please open Church & Trellis.'));
+    let inis;
+    if (code === 'visit') { if (!(week || []).length) return; inis = week.map(w => w.ini + ' (' + weekday(w.day, lang) + ')'); }
+    else inis = mine.map(l => l.ini || '–').filter((x, i, a) => a.indexOf(x) === i);
+    if (code === 'list') return out.push(T('This week’s list is ready.'));   // the app's own words name the care levels: never in an email
+    const s = Visits.sentence(code, inis);
+    if (s.text) out.push(T(s.text, { list: s.list }));
+  });
+  if (!out.length) return null;
+  const subject = T('Reminder: {title}', { title: T('Pastoral care') }) + (church ? ' – ' + church : '');
+  const text = (copy.name ? T('Dear {name},', { name: copy.name }) + '\n\n' : '') + out.join('\n') + '\n\n' + T('Please open Church & Trellis for the details.') + '\n' + SITE +
+    '\n\n' + (church || '') + '\n\n' + T('You are getting this email because you help with pastoral care at church. If you no longer want these emails, please tell the church office.');
+  return { subject, text };
+}
+
+/* ---------- the copy of an address, the claim, the email ---------- */
+/** Write which timetable it is about on the person's copy, then open it (within 10 minutes). Tries each timetable that names them
+ *  (their own first). null when it is missing, out of date, or they have left or died (the rules refuse it). */
+async function openCopy(pid, tids, c) {
+  for (const tid of tids) {
+    try {
+      await commit([{ update: { name: docName('remindTo/' + pid), fields: { forTurn: toValue('care_' + tid) } }, updateMask: { fieldPaths: ['forTurn'] },
+        updateTransforms: [{ fieldPath: 'forAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: true } }]);
+    } catch (e) { if (!refused(e)) throw e; continue; }
+    try { const copy = await getDoc('remindTo/' + pid); if (!copy) { c.noCopy++; return null; } return copy; }
+    catch (e) { if (e.status !== 403) throw e; c.staleCopy++; return null; }   // no longer matches People or their choices, or they have gone
+  }
+  c.noCopy++; return null;
+}
+/** This month's note (careSent/{month}), as last read: { data, at } – at '' when there is none yet. */
+async function readNote(ym) { const d = await getDoc('careSent/' + ym); return d ? { data: d, at: d._updateTime || '' } : { data: {}, at: '' }; }
+function stopOn(e, c) { c.stopped = e && e.status ? e.status : 'no answer'; c.stoppedQuota = !!(e && (e.status === 429 || e.code === 'RESOURCE_EXHAUSTED')); }
+/**
+ * Claim these keys on this month's note before sending. Returns the keys this run claimed now ([] when another run had them all), or
+ * null when it could not (refused twice, or the database's answer was lost and reading it back did not show the claim). A write that
+ * fails with anything but a refusal stops the claiming (ctx.c.stopped); if reading the note back shows the claim landed, it counts.
+ */
+async function claim(ctx, keys) {
+  const c = ctx.c;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cur = ctx.note, sent = Object.assign({}, cur.data.sent || {}), fresh = keys.filter(k => !sent[k] && !ctx.lastKeys[k]);
+    if (!fresh.length) return [];
+    fresh.forEach(k => { sent[k] = 1; });
+    try {
+      const times = await commit([setFields('careSent/' + ctx.ym, { sent }, cur.at)]);
+      ctx.note = { data: Object.assign({}, cur.data, { sent }), at: times[0] || '' };
+      return fresh;
+    } catch (e) {
+      if (!refused(e)) {
+        stopOn(e, c);   // the write may have been made and only its answer lost: read the note back once
+        try { const back = await readNote(ctx.ym); if (fresh.every(k => (back.data.sent || {})[k])) { ctx.note = back; c.lostAnswer++; return fresh; } }
+        catch (e2) { c.maybeClaimed++; }
+        return null;
+      }
+      ctx.note = await readNote(ctx.ym);   // refused: another run wrote the note since it was read; look again, once
+    }
+  }
+  return null;
+}
+/** Can email go? The secrets are there and Gmail accepts the sign-in (checked once a run, before anything is claimed). */
+async function mailReady(ctx) {
+  if (!ctx.mailOk) return false;
+  if (ctx.check === undefined) ctx.check = await mailSignIn();
+  return ctx.check === 'ok';
+}
+/**
+ * One email for each person in `who` ({ person: { tids: [timetables that name them], lines: [{ code, ini, day, key }], week } }): open
+ * their copy, claim, send. Stops claiming at database trouble; what was claimed is still sent.
+ */
+async function deliver(ctx, who) {
+  const c = ctx.c, failed = [];
+  for (const pid of Object.keys(who)) {
+    if (c.stopped) break;
+    const p = who[pid], keys = p.lines.map(l => l.key);
+    if (!(await mailReady(ctx))) { c.mailWaiting++; continue; }   // not set up, or Gmail's sign-in failed: nothing claimed
+    if (!texts(p.lines, p.week, {}, '', 'en')) {   // nothing to say (a Monday with no visits this week): noted, so it isn't tried again, and no address opened
+      try { if (await claim(ctx, keys)) c.nothingToSay++; } catch (e) { stopOn(e, c); break; }
+      continue;
+    }
+    let copy;
+    try { copy = await openCopy(pid, p.tids, c); } catch (e) { stopOn(e, c); break; }
+    if (!copy) continue;
+    if (!copy.email) { c.noWay++; continue; }   // a copy with a mobile number only: no SMS in this build
+    let got;
+    try { got = await claim(ctx, keys); } catch (e) { stopOn(e, c); break; }
+    if (got === null) { if (!c.stopped) c.claimRefused++; continue; }
+    if (!got.length) { c.claimRefused++; continue; }   // another run claimed them: never twice
+    const lines = p.lines.filter(l => got.indexOf(l.key) >= 0), msg = texts(lines, p.week, copy, ctx.church, copy.lang);
+    if (!msg) { c.nothingToSay++; continue; }   // what was left after another run's claim has nothing to say
+    try { await sendMail(copy.email, msg.subject, msg.text, ctx.fromName); c.sentMail++; if (lines.some(l => /^f_/.test(l.code))) c.flagMail++; }
+    catch (e) { c.failed++; failed.push(...got); }
+  }
+  if (failed.length) {   // noted on this month's note (Church health can count them); never lose the counts over it
+    try { const fail = (ctx.note.data.fail || []).concat(failed).slice(-500); const t = await commit([setFields('careSent/' + ctx.ym, { fail }, ctx.note.at)]); ctx.note = { data: Object.assign({}, ctx.note.data, { fail }), at: t[0] || '' }; }
+    catch (e) { c.failNoteRefused++; }
+  }
+}
+
+/* ---------- each run ---------- */
+async function main() {
+  if (!process.env.ROBOT_EMAIL || !process.env.ROBOT_PASSWORD) { log('The robot has no Church & Trellis sign-in yet (ROBOT_EMAIL, ROBOT_PASSWORD) – nothing to do. See docs/ROSTER-REMINDERS.md.'); return; }
+  const now = process.env.NOW ? +process.env.NOW : Date.now();
+  const c = { flags: 0, flagsHeld: 0, flagMail: 0, sentMail: 0, failed: 0, noCopy: 0, staleCopy: 0, noWay: 0, mailWaiting: 0, claimRefused: 0, nothingToSay: 0,
+    maybeClaimed: 0, lostAnswer: 0, failNoteRefused: 0, tidied: 0, due: 0, stopped: 0, stoppedQuota: false };
+  await signIn();
+  // 1. The church's settings
+  const st = (await getDoc('settings/church')) || {};
+  const loc = Remind.local(now), today = loc.date, ym = today.slice(0, 7);
+  const church = String(st.churchName || '');
+  const ctx = { c, st, today, ym, church, fromName: process.env.MAIL_FROM_NAME || church || 'Church & Trellis', lastKeys: {},
+    mailOk: !!(process.env.FAKE_MAIL || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)), check: undefined, note: null };
+  const byHand = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  if (byHand && ctx.mailOk) await mailReady(ctx);
+  let dayDone = false;
+  const finish = async (why) => {
+    const status = { lastRun: new Date(now).toISOString(), sentMail: c.sentMail, failed: c.failed, noCopy: c.noCopy + c.staleCopy, flags: c.flags, mailWaiting: c.mailWaiting,
+      reads: Kit.reads(), state: why };
+    await commit([setFields('robotStatus/care', status)]).catch(e => log('Couldn’t record the run: ' + safe(e)));
+    log('Pastoral care reminders (' + why + '): ' + c.sentMail + ' emails sent (' + c.flagMail + ' about something waiting), ' + c.failed + ' failed; ' +
+      (c.noCopy + c.staleCopy) + ' copies of an address missing or out of date (' + c.staleCopy + ' out of date); ' + c.flags + ' flags open' + (dayDone ? '; today’s reminders done' : '') + '.');
+    if (ctx.check === 'refused') log('Gmail refused the robot’s sign-in, so no email was sent. Check the secrets GMAIL_USER (the church’s Gmail address) and GMAIL_APP_PASSWORD (an app password, not the Gmail password itself).');
+    else if (ctx.check === 'down') log('Gmail didn’t answer the sign-in check, so no email was sent this run. It is tried again at the next run.');
+    else if (ctx.check === 'ok' && byHand) log('Gmail sign-in: it works.');
+    if (c.stopped) log('The run stopped early: ' + (c.stoppedQuota ? 'the database’s daily allowance is used up' : 'the database didn’t answer') + ' (' + (typeof c.stopped === 'number' ? 'HTTP ' + c.stopped : 'no answer') + '). ' +
+      'What it had already claimed was sent (or noted as failed); the rest goes at the next run.');
+    const extra = [];
+    if (c.mailWaiting) extra.push(c.mailWaiting + ' ' + (ctx.check === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)' : ctx.check === 'down' ? 'waiting for Gmail to answer' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)'));
+    if (c.flagsHeld) extra.push(c.flagsHeld + ' concerns about a minister not emailed: the list of pastors isn’t in Settings yet (an Administrator signing in puts it there)');
+    if (c.claimRefused) extra.push(c.claimRefused + ' already claimed (not sent twice)');
+    if (c.noWay) extra.push(c.noWay + ' with no email address');
+    if (c.nothingToSay) extra.push(c.nothingToSay + ' with nothing to say today');
+    if (c.lostAnswer) extra.push(c.lostAnswer + ' claimed although the database’s answer was lost (sent)');
+    if (c.maybeClaimed) extra.push(c.maybeClaimed + (c.maybeClaimed === 1 ? ' reminder' : ' reminders') + ' may have been claimed but not sent');
+    if (c.failNoteRefused) extra.push('the failures couldn’t be noted');
+    if (c.tidied) extra.push(c.tidied + ' old notes deleted');
+    if (extra.length) log('Also: ' + extra.join('; ') + '.');
+    log('Database reads this run: about ' + Kit.reads() + '.');
+    if ((c.failed && !c.sentMail) || c.stopped || ctx.check === 'refused' || (byHand && ctx.check === 'down')) process.exitCode = 1;
+  };
+  if ((st.modules || {}).visits !== true) return finish('Pastoral care is switched off');
+  if (st.careRemindOn !== true) return finish('pastoral care reminders are off');
+
+  // 2. Flags, every hour, at any hour
+  const since = new Date(now - FLAG_DAYS * 864e5).toISOString();
+  const flags = (await query('careFlags', [fieldFilter('open', 'EQUAL', { booleanValue: true })]))
+    .filter(f => f.open === true && !f.doneAt && ['concern', 'minister', 'ref'].indexOf(f.kind) >= 0 && String(f.at || '') >= since);   // older ones were told when they came (notes kept 2 months)
+  c.flags = flags.length;
+  ctx.note = await readNote(ym);
+  const lastOf = async () => { if (ctx.lastRead) return; ctx.lastRead = true; const l = await readNote(addMonths(ym, -1)); Object.keys(l.data.sent || {}).forEach(k => { ctx.lastKeys[k] = 1; }); };
+  if (flags.length) {
+    await lastOf();
+    const who = {}, have = Object.assign({}, ctx.lastKeys, ctx.note.data.sent || {});
+    flags.forEach(f => {
+      const to = Visits.flagTo(f.kind, st);
+      if (f.kind === 'minister' && !to.length && !(Array.isArray(st.ministers) && st.ministers.length)) { c.flagsHeld++; return; }
+      to.forEach(pid => {
+        const key = 'flag_' + f.id + '_' + pid; if (have[key]) return;
+        const p = who[pid] = who[pid] || { tids: ['_church'], lines: [], week: [] };
+        p.lines.push({ code: f.kind === 'ref' ? 'f_ref' : 'f_concern', key });
+      });
+    });
+    await deliver(ctx, who);
+  }
+
+  // 3. The day's reminders, once a day: from 07:00, outside quiet hours, not yet today
+  if (c.stopped) return finish('stopped early');
+  if (loc.min < FROM_HOUR * 60) return finish('flags only (before 07:00)');
+  if (ctx.note.data.day === today) { dayDone = true; return finish('flags only (today’s reminders went already)'); }
+  const rc = (await getDoc('rosterConfig/main')) || {};
+  if (Remind.quiet(now, Remind.settings(rc))) return finish('flags only (quiet hours)');
+  await lastOf();
+  const tables = await all('careDue');
+  const sentKeys = Object.keys(ctx.note.data.sent || {}).concat(Object.keys(ctx.lastKeys));
+  const due = Visits.robotDue(tables, sentKeys, today, BACK_DAYS), monday = Visits.mondayOf(today), who = {};
+  Object.keys(due).forEach(pid => {
+    const items = due[pid]; c.due += items.length;
+    const tids = items.map(x => x.t).filter((t, i, a) => a.indexOf(t) === i).sort((a, b) => (b === 'u_' + pid) - (a === 'u_' + pid));
+    who[pid] = { tids, lines: items.map(x => ({ code: x.code, ini: x.ini, day: x.day, key: x.key })), week: items.some(x => x.code === 'visit') ? Visits.visitWeek(pid, tables, monday) : [] };
+  });
+  await deliver(ctx, who);
+  // 4. Today is done (not after database trouble, nor while Gmail's sign-in fails: the next run tries again); old notes go
+  if (!c.stopped && ctx.check !== 'refused' && ctx.check !== 'down') {
+    try { const t = await commit([setFields('careSent/' + ym, { day: today }, ctx.note.at)]); ctx.note = { data: Object.assign({}, ctx.note.data, { day: today }), at: t[0] || '' }; dayDone = true; }
+    catch (e) { if (!refused(e)) stopOn(e, c); }
+    for (let n = KEEP_MONTHS + 1; n <= KEEP_MONTHS + 2 && !c.stopped; n++) {   // more than 2 months old: by its id, without reading
+      try { await commit([{ delete: docName('careSent/' + addMonths(ym, -n)) }]); c.tidied++; } catch (e) { if (!refused(e)) stopOn(e, c); }
+    }
+  }
+  return finish(c.stopped ? 'stopped early' : 'reminders are on');
+}
+
+if (require.main === module) main().catch(e => { console.log('Robot error: ' + safe(e)); process.exit(1); });
+module.exports = { texts, weekday, addMonths, ORDER };

@@ -542,7 +542,7 @@ var Store = (function () {
         var before = was || prev; if (before && !Remind.gone(before)) dropRemindCopy(obj.id);
         return;
       }
-      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && reminders().remindOn) syncRemindCopy(obj.id);
+      if (c === 'people' && (!prev || ['email', 'mobile', 'firstName', 'preferredName'].some(function (k) { return (prev[k] || '') !== (obj[k] || ''); })) && (reminders().remindOn || (settings() || {}).careRemindOn === true)) syncRemindCopy(obj.id);
       if (c === 'blockouts' && obj.personId) syncAwayDates(obj.personId);
     } catch (e) { console.error('reminders', e); }
   }
@@ -4706,8 +4706,8 @@ var Store = (function () {
   /** With the roster timer (js/mod-rosters.js): this person's own timetable and the church's (the team), kept right – written only when a
    *  fingerprint on this device differs – and today's reminders to themselves in Messages (no words). Quiet: nothing is shown if refused. */
   var careTickedFp = {};
-  function careTick() {
-    var st = settings() || {}, me = careMe(), today = careToday();
+  function careTick(lang) {
+    var st = settings() || {}, me = careMe(), today = careToday(), church = null;
     if (!me || (st.modules || {}).visits !== true || previewRole || (LIVE && offline())) return Promise.resolve();
     var w = careWho(), visitor = ((st.carers || {}).visits || []).some(function (x) { return w.ids.indexOf(x) >= 0; });
     var own = Visits.ownSchedule(me, { visitor: visitor, team: get('careTeam', me) }, today), jobs = [];
@@ -4721,9 +4721,25 @@ var Store = (function () {
     }
     if (Visits.team(w)) {
       var pastors = all('people').filter(function (p) { return p.appRole === 'pastor' && p.active !== false; }).map(function (p) { return p.id; });
-      keep('careDue/_church', Visits.churchSchedule(st, today, { pastorIds: pastors, ministerIds: (st.ministers || pastors) }));
+      // settings.ministers holds { id, name } (kept by Administrators' apps): only the ids go on a timetable (the rules refuse anything else)
+      var mins = (st.ministers || []).map(function (m) { return m && typeof m === 'object' ? m.id : m; }).filter(Boolean);
+      church = Visits.churchSchedule(st, today, { pastorIds: pastors, ministerIds: mins.length ? mins : pastors });
+      keep('careDue/_church', church);
     }
     var tables = [own].concat(all('care').filter(function (e) { return e.open; }).map(function (e) { return Visits.schedule(e, st, careCtx(e)); }));
+    // Pastoral care reminders by email (careRemindOn; robot/care-reminders.js): the robot's copy of this person's address, and – on an app
+    // that may keep other people's (Administrators, Pastors, Roster coordinators; never on a shared computer) – the copies of everyone the
+    // timetables it can work out name, and of whoever is told about a concern or a referral. Each written only when it differs from what
+    // this device last wrote (syncRemindCopy); someone who has left or died never gets one (Remind.copyFor).
+    if (st.careRemindOn === true) {
+      syncRemindCopy(me, lang === undefined ? undefined : String(lang || '').slice(0, 10));
+      if (remindOffice() && !(LIVE && Live.sharedComputer())) {
+        var named = {}, mark = function (p) { if (p && typeof p === 'string') named[p] = 1; };
+        tables.concat(church ? [church] : []).forEach(function (t) { ((t && t.to) || []).forEach(mark); });
+        ['concern', 'minister', 'ref'].forEach(function (k) { Visits.flagTo(k, st).forEach(mark); });
+        Object.keys(named).forEach(function (pid) { if (myIds().indexOf(pid) < 0) syncRemindCopy(pid); });
+      }
+    }
     var have = {}; all('messages').forEach(function (m) { have[m.id] = 1; });
     Visits.remindersFor(me, tables, today).forEach(function (r) { if (!have[r.id]) jobs.push(careOps([careNote(r.id, r.care, me)]).catch(function () {})); });
     var admin = LIVE ? (Live.session() || {}).role === 'admin' : (user || {}).appRole === 'admin';

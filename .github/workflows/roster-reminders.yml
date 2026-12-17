@@ -10,6 +10,11 @@
 #   SMS_SENDER (optional)                        – the church's sender name on BulkSMS
 # Missing email or SMS secrets: that way is skipped and the log says so. This repository is public: the log shows counts only.
 # Run workflow (by hand, the trial run): checks the Gmail password and the BulkSMS token even while reminders are off; a wrong one fails the run.
+#
+# A second step sends pastoral care reminders by email (robot/care-reminders.js; set up: docs/ROSTER-REMINDERS.md "Pastoral care
+# reminders") with the same sign-in and Gmail secrets: every hour, a concern or a referral that is waiting; once a day after 07:00, each
+# person's own care reminders, initials only. Nothing goes until Settings → Reminders → Pastoral care is switched on. It runs even when the
+# roster step fails (if: always()), and the roster step never waits for it.
 name: Roster reminders
 
 on:
@@ -53,3 +58,14 @@ jobs:
           SMS_COUNTRY_CODE: ${{ vars.SMS_COUNTRY_CODE }}   # empty: South Africa (27)
           NODE_PATH: /tmp/mailer/node_modules
         run: node robot/roster-reminders.js
+
+      - name: Send the pastoral care reminders that are due
+        if: always()
+        env:
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          NODE_PATH: /tmp/mailer/node_modules
+        run: node robot/care-reminders.js

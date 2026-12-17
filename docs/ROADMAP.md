@@ -145,8 +145,16 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
   - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
-  - ⬜ **Steps 7 and 8 – reminders by email** (Opus, then the Architect's read; `visits-robot-opus.md`): the roster robot's second job. It
-    reads timetables of codes, dates and initials, never the care list, and opens one address at a time.
+  - ⬜ **Step 8 – the Architect's read of the email robot** (Fable; pull request from branch `visits-robot-opus`, 0.158.1). Built in step 7:
+    `robot/care-reminders.js`, `robot/remind-kit.js`, Settings → Reminders → Pastoral care. Not switched on anywhere yet.
+  - ⬜ **A helper's "the day before" line is dropped** (Opus; proved by `tests/app/visits.js` "OPEN ISSUE, proved"): a named visitor who is
+    not the group's leader records a visit, and the entry's timetable loses the helpers' lines, because that phone sees no needs. Two ways
+    to fix it are written in `docs/architecture/handover/visits-robot-opus.md` ("The open issue"): one without a rules change (to check
+    on the emulator first), one with a rules change of about 190 bytes of text. Waits for the rules queue (step N1 holds it).
+  - ⬜ **Pastoral care settings say "Saved." again** (Sonnet): `Store.setSettings` returns nothing, so `.then` after it in
+    `js/visits/settings.js` (`put`) and `js/visits/team.js` stops with an error after the setting is saved. Make it return a promise.
+  - ⬜ **Church health lines for the care robot** (Sonnet): `robotStatus/care` holds counts (`sentMail`, `failed`, `noCopy`, `flags`,
+    `mailWaiting`, `state`); Church health shows none of them yet. One line for "could not be sent" and one for "address missing".
   - ⬜ **Later:** care reminders by SMS (with the roster's monthly limit); the app telling people at once (push notifications); a link
     between the fuel fund and Petty cash; counselling case notes (a separate, more protected system).
 - ⬜ **Security rules: room to grow**: the room each part may use, in compiled bytes, is in `docs/architecture/handover/rules-room-plan.md`

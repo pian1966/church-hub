@@ -440,6 +440,7 @@ I18n.rows([
     ["See where you could help, and offer to join a team", "Sien waar jy kan help, en bied aan om by ’n span aan te sluit", "Bona lapho ungasiza khona, uzinikele ukujoyina ithimba", "Bona apho unganceda khona, uzinikele ukujoyina iqela"],
     ["Reminders", "Herinnerings", "Izikhumbuzo", "Izikhumbuzo"],
     ["Roster reminders by Messages, email and SMS", "Roosterherinnerings per Boodskappe, e-pos en SMS", "Izikhumbuzo zohlelo lokusebenza nge-Milayezo, i-imeyili ne-SMS", "Izikhumbuzo zoludwe lomsebenzi nge-Miyalezo, i-imeyile ne-SMS"],
+    ["Roster and pastoral care reminders by Messages, email and SMS", "Rooster- en pastorale sorg-herinnerings per Boodskappe, e-pos en SMS", "Izikhumbuzo zohlelo lokusebenza nezokwelusa nge-Milayezo, i-imeyili ne-SMS", "Izikhumbuzo zoludwe lomsebenzi nezokwalusa nge-Miyalezo, i-imeyile ne-SMS"],
     ["A nudge", "’n Stootjie", "Isikhumbuzo sokuqala", "Isikhumbuzo sokuqala"],
     ["To people who haven’t answered yet, if they were asked before then.", "Aan mense wat nog nie geantwoord het nie, as hulle voor dit gevra is.", "Kubantu abangakaphenduli, uma bebuzwe ngaphambi kwalokho.", "Kubantu abangekaphenduli, ukuba babuzwe ngaphambi koko."],
     ["The first reminder", "Die eerste herinnering", "Isikhumbuzo sokuqala", "Isikhumbuzo sokuqala"],

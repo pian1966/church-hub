@@ -382,4 +382,54 @@ module.exports = async function (ctx) {
   await s.settle(); d = await s.docsNow(); await s.close();
   check(!d['care/p09'] && !d['careIll/p09'] && Array.isArray(r) && r.indexOf('delete careIll/p09') >= 0, 'a deletion request removes the entry and its small record in one write, without reading');
   check(!Object.keys(d).some(k => /^history\//.test(k) && d[k].c === 'careIll'), 'version history keeps nothing of the small record');
+
+  // ---- What the email robot leans on (robot/care-reminders.js; docs/architecture/handover/visits-robot-opus.md) ----
+  // Pastoral care reminders switched on; settings.ministers as Administrators' apps keep it ({ id, name })
+  const seed2 = seedDocs(), st2 = seed2['settings/church'] || {};
+  seed2['settings/church'] = Object.assign({}, st2, { modules: Object.assign({}, st2.modules || {}, { visits: true, messages: true }), seniorPastorId: 'p02',
+    careCoordIds: ['p14'], carers: { visits: ['p17'] }, careConcernIds: ['p21'], secretaryIds: ['p06'], careRemindOn: true, ministers: [{ id: 'p02', name: 'Thandi Mokoena' }] });
+  seed2['careGroups/gv'] = { name: 'Hilltop', leaderIds: ['p23'], memberIds: ['p23', 'p19', 'p24', 'p16'] }; seed2['settings/careLeads'] = { ids: ['p23'] };
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10), today2 = new Date().toISOString().slice(0, 10);
+  s = await session('thandi.mokoena@example.com', seed2); await s.go('home');
+  r = await run(s, async (by) => {
+    const F = window.__fake, wait = (ms) => new Promise(x => setTimeout(x, ms));
+    await Store.careSave('p24', { level: 3, why: 'ill', consent: 'person', visitors: ['p17'], card: { name: 'Elsa Example' } }, 'added');
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await wait(100);
+    await Store.needSave({ pid: 'p24', kind: 'meal', who: 'p06', by, text: '' });
+    for (let i = 0; i < 50 && !((F.docs['careDue/p24'] || {}).items || []).some(x => /^help:/.test(x)); i++) await wait(100);
+    await Store.careTick('en');
+    for (let i = 0; i < 50 && !(F.docs['careDue/_church'] && F.docs['remindTo/p17']); i++) await wait(100);
+    await wait(300); return 'ok';
+  }, tomorrow);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  const ch2 = d['careDue/_church'] || {};
+  check(r === 'ok' && (ch2.to || []).indexOf('p02') >= 0 && (ch2.items || []).every(x => /^[A-Za-z0-9:_-]+$/.test(x)) && (ch2.to || []).every(x => typeof x === 'string'),
+    'the church\'s timetable is written with the ministers\' ids only, so the rules accept it and the robot can reach the pastors about a concern' + (ch2.to ? '' : ' (it was not written)'));
+  check(((d['careDue/p24'] || {}).items || []).indexOf('help:' + today2 + ':p06') >= 0 && ((d['careDue/p24'] || {}).to || []).indexOf('p06') >= 0,
+    'a pastor names a helper on a need: their "the day before" line is on the entry\'s timetable');
+  check(!!d['remindTo/p17'] && !!d['remindTo/p06'] && !!d['remindTo/p02'] && d['remindTo/p17'].email === (d['people/p17'] || {}).email,
+    'pastoral care reminders on: a pastor\'s app makes the robot\'s copies of the addresses of the people the timetables name, exactly as People says');
+  // The open issue the brief names, proved (not fixed here: the fix is written in visits-robot-opus.md). Megan is a named visitor, not a
+  // leader: her phone cannot see the needs, so the timetable her visit rewrites loses the helper's line – and the helper with it
+  s = await session('megan.smith@example.com', d); await s.go('home');
+  r = await run(s, async (day) => {
+    for (let i = 0; i < 50 && !Store.get('care', 'p24'); i++) await new Promise(x => setTimeout(x, 100));
+    const seen = Store.list('careNeeds').length, id = await Store.visitSave({ pid: 'p24', day, kind: 'visit', where: 'home' }, null, null);
+    await new Promise(x => setTimeout(x, 600)); return seen + ',' + !!id;
+  }, today2);
+  await s.settle(); d = await s.docsNow(); await s.close();
+  check(r === '0,true' && d['care/p24'].last === today2 && !((d['careDue/p24'] || {}).items || []).some(x => /^help:/.test(x)) && ((d['careDue/p24'] || {}).to || []).indexOf('p06') < 0,
+    'OPEN ISSUE, proved: a named visitor who is not the group\'s leader records a visit, and the helper\'s "the day before" line is dropped (her phone sees no needs) – turn this check round when it is fixed' + (r === '0,true' ? '' : ' (' + r + ')'));
+  // Settings → Reminders → Pastoral care: the one switch, off until switched on; the coordinator (no roster reminders) sees only this
+  const off2 = Object.assign({}, d, { 'settings/church': Object.assign({}, d['settings/church'], { careRemindOn: false }) });
+  s = await session('tim.jacobs@example.com', off2); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-care');
+  let txt2 = await s.page.textContent('main');
+  check(!(await s.page.$('#rm-on')) && !(await s.page.$('#rm-when')) && /initials only/.test(txt2) && /Off/.test(await s.page.textContent('#rm-care')) && /ROSTER-REMINDERS\.md/.test(txt2),
+    'Settings → Reminders → Pastoral care: the coordinator sees only the pastoral care switch, off, with what it sends and the setup line');
+  await s.page.click('[data-act="settings:careremind"]'); await s.settle(); d = await s.docsNow();
+  check(d['settings/church'].careRemindOn === true && /Switch reminders off/.test(await s.page.textContent('#rm-care')), '…switching it on is saved, and shows On');
+  await s.close();
+  s = await session('linda.pillay@example.com', d); await s.go('settings/reminders'); await s.page.waitForSelector('#rm-on');
+  check(!!(await s.page.$('#rm-care')) && !!(await s.page.$('#rm-when')), 'an Administrator sees it under the roster reminders');
+  await s.close();
 };

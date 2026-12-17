@@ -1858,7 +1858,7 @@
     if (!H.isOn('messages') || (S.offline && S.offline())) return;
     try { S.remindTick(I18n.get()); } catch (e) { console.error('reminders', e); }
     // Pastoral care (js/visits.js): this person's own care reminders and timetable; for the team, what is past its date (once a day)
-    try { if (S.careTick) { S.careTick(); S.careSweep(); } } catch (e) { console.error('care reminders', e); }
+    try { if (S.careTick) { S.careTick(I18n.get()); S.careSweep(); } } catch (e) { console.error('care reminders', e); }
   }
   var MOD; H.register(MOD = {
     id: 'rosters', name: 'Rosters', desc: 'Who serves when – families kept together', icon: H.ICON.rosters, tint: '#2F6FB3',

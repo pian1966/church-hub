@@ -865,7 +865,7 @@ The screens come in later steps; this section says what the data layer keeps and
   Pastors and Administrators are asked every year whether the list is still right.
 - **Reminders:** Messages reminders are written by each person's own app to themselves and carry no words (a code, a date, a record's id);
   the screen makes the sentence with initials. Reminder timetables (`careDue`) hold codes, dates, person ids and initials only. The email
-  robot (`robot/care-reminders.js`, 0.158.1) reads only those timetables, the flags (`careFlags`: a kind, a time, who raised it, whether it is
+  robot (`robot/care-reminders.js`, 0.158.2) reads only those timetables, the flags (`careFlags`: a kind, a time, who raised it, whether it is
   still open) and its own notes (`careSent`: keys of what went, kept 2 months), and one person's address at a time (`remindTo`, only while that
   timetable names them and the church has switched care reminders on; never for someone who has left or died). It never reads the care list,
   visits, notes, needs, referrals, returns or People. Its emails carry initials and days of the week only – no name, place, care level or

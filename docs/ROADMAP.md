@@ -145,7 +145,7 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
   - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
-  - ⬜ **Step 8c – the Architect's third read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.1). Built in
+  - ⬜ **Step 8c – the Architect's third read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.2). Built in
     step 7, fixed in step 7b (V1 to V4 of `claude/visits-robot-read-fable.md`) and step 7c (V5 and V6 of
     `claude/visits-robot-second-read-fable.md`): `robot/care-reminders.js`, `robot/remind-kit.js`, Settings → Reminders → Pastoral care.
     Not switched on anywhere yet.

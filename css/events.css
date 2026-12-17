@@ -98,3 +98,8 @@
   #print-only.evrep .er-foot { display: flex; justify-content: space-between; gap: 6mm; font-size: 7.5pt; color: #555; margin-top: 4mm; border-top: .5pt solid #ccc; padding-top: 1.5mm; }
 }
 @page eventsA4 { size: A4 portrait; margin: 12mm; }
+
+/* Dark: the pale tints behind event cards (and "you're going") made the grey times unreadable in one corner - use a deep tint of the event's colour instead */
+html[data-mode=dark] .ev-card { --tint: hsl(var(--ev, 18) 38% 17%); border-color: hsl(var(--ev, 18) 30% 30%); }
+html[data-mode=dark] .ev-hero { background: linear-gradient(150deg, hsl(var(--ev, 18) 38% 17%), var(--surface) 70%); }
+html[data-mode=dark] .ev-mine { border-color: hsl(145 30% 28%); background: linear-gradient(150deg, hsl(145 35% 16%), var(--surface) 70%); }

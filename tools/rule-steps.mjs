@@ -13,6 +13,8 @@
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
+ * R to V were added by teams-data (docs/architecture/handover/teams-design.md 7.4): a department's leader saving a team, one of a team's scheduled
+ * positions, a member reading their own team, asking to join a team, and a team's own leader asking for the requests that name them.
  * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
  * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
  * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
@@ -88,6 +90,12 @@ const base = () => Object.assign({ 'settings/church': church, 'settings/careLead
 const visit = (by, more) => Object.assign({ pid: 'x1', hh: 'hx1', gid: 'g1', day: today, ym, kind: 'visit', where: 'home', by: [by], createdBy: by, writerRole: 'other', createdAt: at(),
   ill: true, hasNote: true, notePrivacy: 1 }, more);
 const note = (v, privacy, more) => Object.assign({ v, pid: 'x1', gid: 'g1', privacy, writerRole: 'other', createdBy: 'q4', createdAt: at(), text: 'Made-up', about: '' }, more);
+// Teams (R to V): a department set to Department leaders, led by the fourth person on one sign-in, with its list (teamPools ids)
+const teamSeed = () => ({ 'teams/tdept': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['q4'] }, 'rosterConfig/leaders': { by: { tdept: 'q4' }, lastTeam: 'tdept' },
+  'teamPools/tdept': { ids: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'q4'] }, 'positions/tp1': { teamId: 'tdept', name: 'Vocals' },
+  'rosterConfig/main': { draftsOn: true }, ['rosterPeriods/' + ym]: { state: 'draft', teams: {} }, 'services/tsv': { date: today, time: '10:00', name: 'Morning' } });
+const lineupDoc = more => Object.assign({ kind: 'lineup', name: 'Band A', teamId: 'tdept', memberIds: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'],
+  seats: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'].map(id => ({ id, p: 'tp1', n: id.toUpperCase() + '.' })), times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: 'm1', order: 1, note: '' }, more);
 const batch = (d, ops) => { const b = d.batch(); ops.forEach(([k, p, x]) => k === 'set' ? b.set(d.doc(p), x) : k === 'update' ? b.update(d.doc(p), x) : b.delete(d.doc(p))); return b.commit(); };
 
 const PATHS = [
@@ -167,7 +175,27 @@ const PATHS = [
   { id: 'Q', what: 'the robot\'s "can you take this place" note', anchor: '      allow create: if robot() && okAt() && robotNote(',
     seed: () => Object.assign(base(), { 'serveSwaps/qa1': { mode: 'next', status: 'asked', fromId: 's1', toId: 'q4', asked: ['p1'], teamId: 'kt', serviceId: 'k1', positionId: 'kp' } }),
     run: db => db('robot@example.com').doc('messages/chain_qa1_1').set({ kind: 'roster', roster: 'cover', turns: ['qa1'], fromId: 'robot', to: ['q4'], title: '', body: '', fromName: '',
-      audience: '', deliveredBy: [], readBy: [] }) }
+      audience: '', deliveredBy: [], readBy: [] }) },
+  // R to V (teams-data, teams-design.md 7.4 and 14): a department's leader (the fourth person on one sign-in, the department set to
+  // Department leaders) saves a team with people on its list; puts one of a team's scheduled positions on a date (a team of 8 is 8 such
+  // writes, each checked alone); a member reads their own team; the fourth person asks to join a team; a team's own leader asks for the
+  // requests that name them
+  { id: 'R', what: 'a department\'s leader (the fourth on one sign-in) sets up a team of 8 with people on its list', anchor: "      allow create: if okAt() && (lineup(request.resource.data) ? setsLineup(",
+    seed: () => Object.assign(base(), teamSeed()),
+    run: db => db('four@example.com').doc('groups/ln1').set(lineupDoc()) },
+  { id: 'S', what: 'the same leader puts one of the team\'s scheduled positions on a date (one of 8)', anchor: "      allow create: if anyone() && okAt() && okTurnState(request.resource.data)",
+    seed: () => Object.assign(base(), teamSeed(), { 'groups/ln1': lineupDoc() }),
+    run: db => db('four@example.com').doc('assignments/t1').set({ serviceId: 'tsv', positionId: 'tp1', personId: 'm1', status: 'pending', source: 'manual', reason: 'Team: Band A', state: 'draft',
+      periodId: ym, teamId: 'tdept', updatedBy: 'q4', lineupId: 'ln1' }) },
+  { id: 'T', what: 'a member (the fourth on one sign-in) reads the team they are in', anchor: ['match /groups/{id}', '      allow read: if staff()'],
+    seed: () => Object.assign(base(), teamSeed(), { 'groups/ln2': lineupDoc({ teamId: 'tother', memberIds: ['m1', 'q4'], seats: [{ id: 'm1', p: 'tp1', n: 'M.' }, { id: 'q4', p: 'tp1', n: 'D.' }] }) }),
+    run: db => db('four@example.com').doc('groups/ln2').get() },
+  { id: 'U', what: 'the fourth person on one sign-in asks to join a team', anchor: "      allow create: if rosterer() || (mine(request.resource.data.personId) && okAsk(",
+    seed: () => Object.assign(base(), teamSeed(), { 'groups/ln1': lineupDoc() }),
+    run: db => db('four@example.com').doc('serveOffers/ta1').set({ personId: 'q4', positionId: 'tp1', teamId: 'tdept', kind: 'team', lineupId: 'ln1', leadId: 'm1', note: 'May I join?', status: 'waiting', frequency: '', times: [] }) },
+  { id: 'V', what: 'a team\'s own leader (the fourth on one sign-in) asks for the requests that name them', anchor: ['match /serveOffers/{id}', '      allow read: if rosterer()'],
+    seed: () => Object.assign(base(), teamSeed(), { 'serveOffers/ta2': { personId: 'm1', positionId: 'tp1', teamId: 'tdept', kind: 'team', lineupId: 'ln1', leadId: 'q4', status: 'waiting' } }),
+    run: db => db('four@example.com').collection('serveOffers').where('leadId', '==', 'q4').get() }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

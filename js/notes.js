@@ -12,6 +12,8 @@
  *   - the two Office notices, for Administrators and Pastors only: one for each Church Partner application that is waiting and each
  *     request to join a Midweek Group that is waiting. The words are the app's own, made from the person's name in the reader's
  *     language – never a title or body anyone sent. Ids: on_partnerApp_<application> and on_lifeAsk_<request>_<when it was made>;
+ *   - asking to join a team (or to form one; the owner's Q2): for the church office, the department's leaders and the team's own leader,
+ *     from each waiting request (serveOffers kind 'team'). Id ta_<request>_<reader>. Never stored: the request is the record;
  *   - Petty cash: for each entry and wallet on the phone, the notes Petty.notices sends to this person, decided from how the entry
  *     stands now. A "waiting", "transfer" or "second approval" note shows until it is dealt with; "approved", "sent back" and "paid back"
  *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
@@ -104,6 +106,28 @@ var Notes = (function () {
     return out;
   }
 
+  /* ---------- asking to join a team (teams-design.md 13.1) ---------- */
+  /** The id of the note about a request to join a team, for one reader. */
+  function teamAskId(offer, me) { return 'ta_' + offer.id + '_' + me; }
+  /**
+   * "{name} asks to join {team}" (or to form a new team), from each waiting request (serveOffers kind 'team') this phone holds, for the
+   * church office, the department's leaders and the team's own leader – never for the asker. d = { me, ids (this sign-in's people),
+   * office (the church office), teams (departments), offers, nameOf: fn(personId), T }.
+   */
+  function teamAsks(d, now) {
+    var Rm = R(), T = d.T || fill, out = [], ids = d.ids && d.ids.length ? d.ids : [d.me], depts = byId(d.teams);
+    if (!d.me) return out;
+    (d.offers || []).filter(function (o) { return o && o.id && o.kind === 'team' && o.status === 'waiting' && ids.indexOf(o.personId) < 0; }).forEach(function (o) {
+      var dept = depts[o.teamId] || {}, leads = (dept.leaderIds || []).some(function (x) { return ids.indexOf(x) >= 0; });
+      if (!d.office && !leads && ids.indexOf(o.leadId) < 0) return;
+      var name = (d.nameOf && d.nameOf(o.personId)) || T('Someone'), team = (dept.lineupNames || {})[o.lineupId] || '';
+      out.push(local({ id: teamAskId(o, d.me), kind: 'direct', groupId: '', audience: '', about: 'teamAsk', aboutId: o.id, title: T('Asking to join a team'),
+        body: o.lineupId ? T('{name} asks to join {team}', { name: name, team: team }) : T('{name} asks to form a new team in {department}', { name: name, department: dept.name || '' }),
+        fromId: o.personId, fromName: name, to: [d.me], deliveredBy: [o.personId], readBy: [o.personId] }, Rm.msOf(o.createdAt) || now));
+    });
+    return out;
+  }
+
   /* ---------- Petty cash ---------- */
   function round(e) { return e && e.backNote ? digits(e.decidedAt) : ''; }
   function lowId(tinId, pid) { return 'petty_' + tinId + '_low_' + pid; }
@@ -158,12 +182,12 @@ var Notes = (function () {
   }
 
   /* ---------- everything, and the one list ---------- */
-  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, petty } – each part's data
+  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, teams, petty } – each part's data
    *  as above, or missing when that part is off (or Messages is). */
   function work(d, now) {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
-    take(roster, d.roster); take(events, d.events); take(office, d.office); take(petty, d.petty);
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(petty, d.petty);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     return { notes: out, lowSince: low };
   }
@@ -193,6 +217,6 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

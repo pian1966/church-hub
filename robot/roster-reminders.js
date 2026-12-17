@@ -64,23 +64,25 @@ function plain(s) {
 }
 
 /**
- * What one person is told, from the turns in this run (items: [{ kind, svc, role, team }], in date order): { subject, text, sms }.
+ * What one person is told, from the turns in this run (items: [{ kind, svc, role, team, lineup }], in date order): { subject, text, sms }.
+ * lineup: the name of the team (people who serve together) the turn is part of, from its department's lineupNames – "with Band A".
  * Never a reason, never anyone else: the church's name, the role, the day and time, and "open Church & Trellis to answer or change".
  */
 function texts(items, copy, church, lang) {
   const T = words(lang), first = items[0];
+  const roleOf = (it) => (it.role || T('Serving')) + (it.lineup ? ' ' + T('with {team}', { team: it.lineup }) : '');
   const line = (it) => {
     const when = shortDay(it.svc.date, lang) + (it.svc.time ? ', ' + clock(it.svc.time, lang) : '');
-    const v = { role: it.role || T('Serving'), when };
+    const v = { role: roleOf(it), when };
     return it.kind === 'ask' ? T('Can you take a place serving on {role}, {when}?', v)
       : it.kind === 'first' ? T('You are serving on {role}, {when}.', v) : T('You haven’t answered yet: you are on the roster for {role}, {when}.', v);
   };
   const open = T('Please open Church & Trellis to answer or change.');
   const more = items.length > 1 ? ' ' + T('And {n} more.', { n: items.length - 1 }) : '';
   // SMS: shorten the role, then the church's name, until it fits one message
-  let role = plain(first.role || T('Serving')), name = plain(church), sms = '';
+  let role = plain(roleOf(first)), name = plain(church), sms = '';
   for (let i = 0; i < 80; i++) {
-    sms = plain((name ? name + ': ' : '') + line(Object.assign({}, first, { role })) + more + ' ' + open);
+    sms = plain((name ? name + ': ' : '') + line(Object.assign({}, first, { role, lineup: '' })) + more + ' ' + open);
     if (sms.length <= SMS_MAX) break;
     if (role.length > 12) role = role.slice(0, role.length - 2).trim(); else if (name.length > 12) name = name.slice(0, name.length - 2).trim(); else { sms = sms.slice(0, SMS_MAX); break; }
   }
@@ -239,7 +241,7 @@ async function remind(ctx, c) {
     if (way === 'sms') ctx.smsUsed++;
     const items = p.items.map(it => {
       const turn = turnById[it.turnId], pos = posById[turn.positionId] || {}, team = teamById[turn.teamId || pos.teamId] || {};
-      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '' };
+      return { kind: it.kind, svc: svcById[turn.serviceId], role: pos.name || team.name || '', team: team.name || '', lineup: turn.lineupId ? String((team.lineupNames || {})[turn.lineupId] || '') : '' };
     });
     const msg = texts(items, copy, church, copy.lang), m = { p, to, msg, claimed, way };
     if (way === 'sms') { smses.push(m); if (lost) break; continue; }

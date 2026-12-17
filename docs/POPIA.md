@@ -167,6 +167,20 @@ and those who have died are never invited. The QR code, poster and paper form ca
 - **Sending:** the email goes from the church's own email (everyone in Bcc), or WhatsApp opens on the sender's phone for one
   person at a time – Church & Trellis sends nothing to WhatsApp itself. Giving Basic access is logged in the audit log.
 
+## Teams: people who serve together (0.158.6; `js/roster.js` lineups, `firestore.rules` groups, `docs/architecture/handover/teams-design.md`)
+- A **team** (a `groups` record with `kind: 'lineup'`) records that people serve together in a position each within one department (a band,
+  a tea team), with its services, how often and its own leader. No new kind of personal information: who serves in which position is
+  already in the volunteering and the roster, for the same purpose (making the roster) and on the same basis. It holds ids, short names
+  ("Thandi M.") and positions only – never a contact detail or a reason for being away.
+- Read by the staff, the team's own members (who see each other's short names on Me even where "Who's serving with you" is off – the
+  owner's Q10) and the department's leaders while they roster it. Set up by the church office, or by those leaders with people already
+  serving in the department. A team's **name** and its leader's **id** are also kept on its department (`lineupNames`, `lineupLeads`), which
+  everyone who signs in reads: a label for the roster, and so someone can ask to join without reading the team.
+- **Asking to join or form a team** is an offer to serve (`serveOffers` kind `team`, see below): read also by the team's own leader. A
+  request to form a team lists the people tapped (`withIds`, ids only).
+- Taken out of their teams when someone leaves, dies, is deleted or merged; listed in "export everything held about a person". Nothing about
+  a team goes to the office project or any third party. Version history as for every serving group (Administrators and Pastors).
+
 ## Offers to serve
 When someone offers to serve (the Serve page, or Me → Serving), Church & Trellis keeps which position, how often, at which services, their optional note and the
 roster coordinator's reply. Purpose: planning rosters; basis: the person asked themselves. Only the person, Roster

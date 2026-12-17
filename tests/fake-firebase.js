@@ -213,9 +213,20 @@
         : ['draft', 'ready'].indexOf(periodState(d.periodId)) >= 0 && d.state === 'draft' && d.status === 'pending');
   }
   function okLeaderTurn(c, d) {
-    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt'])
+    return onlyKeys(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt'])
+      && (d.lineupId === undefined || (typeof d.lineupId === 'string' && d.lineupId.length <= 40))
       && isMe(c, d.updatedBy) && (d.askedAt === undefined || Number.isInteger(d.askedAt))
       && typeof d.personId === 'string' && !!d.personId && ['pending', 'accepted', 'declined'].indexOf(d.status) >= 0 && (d.reason === undefined || (typeof d.reason === 'string' && d.reason.length <= 300));
+  }
+  /* Teams (groups with kind lineup; firestore.rules groups okLineup) */
+  function isLineup(d) { return !!d && d.kind === 'lineup'; }
+  function okLineup(d) {
+    var str = function (x, n) { return typeof x === 'string' && x.length > 0 && x.length <= n; };
+    return onlyKeys(d, ['kind', 'name', 'teamId', 'memberIds', 'seats', 'times', 'every', 'weeks', 'ifAway', 'leaderId', 'rest', 'order', 'note', 'createdAt', 'updatedAt'])
+      && str(d.teamId, 40) && str(d.name, 60) && Array.isArray(d.memberIds) && d.memberIds.length <= 12 && Array.isArray(d.seats) && d.seats.length <= 16
+      && Array.isArray(d.times || []) && (d.times || []).length <= 12 && ['weekly', 'fortnightly', 'monthly', 'quarterly'].indexOf(d.every || 'fortnightly') >= 0
+      && typeof (d.weeks || '') === 'string' && /^[1-5]{0,5}$/.test(d.weeks || '') && ['standin', 'short', 'standdown'].indexOf(d.ifAway || 'standin') >= 0
+      && (!d.leaderId || d.memberIds.indexOf(d.leaderId) >= 0) && typeof (d.rest || false) === 'boolean' && typeof (d.note || '') === 'string' && (d.note || '').length <= 300;
   }
   function joinsTeam(c, id, d) {
     var pos = docs['positions/' + d.positionId];
@@ -1053,7 +1064,8 @@
     teams: { read: function (c) { return is(c, ANY) || c.robot; },
       write: function (c, op, id, b, a, after) {
         if (op === 'delete') return rosterer(c) && (!((b || {}).leaderIds || []).length || ledAfter(after, id) === '');
-        if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)) return true;   // the team's own leaders
+        if (op === 'update' && !rosterer(c) && onlyChanges(b, a, ['onDecline', 'lineupNames', 'lineupLeads', 'updatedAt']) && DECLINE.indexOf(a.onDecline || 'leader') >= 0 && rostersTeam(c, id)
+          && isMap(a.lineupNames || {}) && Object.keys(a.lineupNames || {}).length <= 20) return true;   // the team's own leaders
         return (rosterer(c) || (op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt']))) && okTeam(id, a, (b || {}).leaderIds, after);
       } },
     positions: { read: function (c) { return is(c, ANY) || c.robot; },
@@ -1131,10 +1143,19 @@
           return Array.isArray(now) && was.every(function (x) { return now.indexOf(x) >= 0; }) && now.filter(function (x) { return was.indexOf(x) < 0; }).every(function (x) { return isMe(c, x) && (b.people || []).indexOf(x) >= 0; });
         });
       } },
-    groups: { read: function (c, id, d) { return is(c, STAFF) || (is(c, ANY) && !!d && meIn(c, d.memberIds)); },
+    // A team (kind lineup; firestore.rules groups): the roster team, or a leader of its department set to Department leaders with people on
+    // its list; never a member; a serving group never becomes a team nor a team a serving group; only the roster team moves one
+    groups: { read: function (c, id, d) { return is(c, STAFF) || (is(c, ANY) && !!d && (meIn(c, d.memberIds) || (isLineup(d) && rostersTeam(c, d.teamId)))); },
+      // A list is judged by what was asked for: the staff anything; anyone else the groups they are in, or – a department's leader – its teams, kind and department both named
+      list: function (c, f) { return is(c, STAFF) || pcAsks(f, 'memberIds', 'array-contains', function (v) { return isMe(c, v); }) || (pcAsks(f, 'kind', '==', function (v) { return v === 'lineup'; }) && pcAsks(f, 'teamId', '==', function (t) { return rostersTeam(c, t); })); },
       write: function (c, op, id, b, a) {
+        var team = isLineup(op === 'create' ? a : b);
+        if (op !== 'create' && op !== 'delete' && isLineup(a) !== team) return false;
+        if (team && op !== 'delete') return okLineup(a) && (rosterer(c) || (is(c, ANY) && (op === 'create' || a.teamId === b.teamId) && rostersTeam(c, a.teamId)
+          && (a.memberIds || []).every(function (m) { return ((docs['teamPools/' + a.teamId] || {}).ids || []).indexOf(m) >= 0; })));
         if (rosterer(c)) return true;
         if (!is(c, ANY)) return false;
+        if (team) return rostersTeam(c, b.teamId);
         return (op === 'create' || meIn(c, b.memberIds)) && (op === 'delete' || meIn(c, a.memberIds));
       } },
     customGroups: { read: function (c, id, d) { return is(c, ['admin']) || (is(c, ANY) && !!d && (d.visibility === 'church' || meIn(c, d.memberIds || []))); },
@@ -1146,14 +1167,16 @@
           && (a.createdAt === undefined || typeof a.createdAt === 'string')
           && (a.updatedAt === undefined || typeof a.updatedAt === 'string')));
       } },
-    serveOffers: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && (mine(c, d.personId) || (!!d.teamId && leadsTeam(c, d.teamId)))); },
+    serveOffers: { read: function (c, id, d) { return rosterer(c) || rector(c) || (!!d && (mine(c, d.personId) || (!!d.teamId && leadsTeam(c, d.teamId)) || (!!d.leadId && mine(c, d.leadId)))); },
       write: function (c, op, id, b, a) {
         if (rosterer(c)) return true;
         if (op === 'delete') return mine(c, b.personId) || (!!b.teamId && leadsTeam(c, b.teamId));
         if (op === 'update') return !!b.teamId && leadsTeam(c, b.teamId) && onlyChanges(b, a, ['status', 'reply', 'updatedAt']) && a.status === 'declined' && typeof (a.reply || '') === 'string' && (a.reply || '').length <= 500;
-        return mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop'].indexOf(a.kind) >= 0
-          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
-          && (!a.teamId || (a.kind === 'join' && docs['positions/' + a.positionId].teamId === a.teamId));
+        return mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop', 'team'].indexOf(a.kind) >= 0
+          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && (!a.teamId ? a.kind !== 'team' : ['join', 'team'].indexOf(a.kind) >= 0 && docs['positions/' + a.positionId].teamId === a.teamId)
+          && (a.leadId || '') === (a.kind === 'team' && a.lineupId ? docs['groups/' + a.lineupId].leaderId || '' : '')   // a missing team fails
+          && Array.isArray(a.withIds || []) && (a.withIds || []).length <= 11;
       } },
     detailChanges: { read: function (c, id, d) { return may(c, 'people') || (!!d && mine(c, d.personId)); },
       write: function (c, op, id, b, a) {

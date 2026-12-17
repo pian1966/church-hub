@@ -590,5 +590,275 @@ console.log('Trainees in auto-fill');
   ok(plain.assignments.every(a => !a.trainee && !/Learning/.test(a.reason)), 'with no trainees nothing is marked learning');
 }
 
+
+/* ---------- Teams (lineups): docs/architecture/handover/teams-design.md section 10, the E tests ---------- */
+{
+  const T = {};   // a made-up church: Music (vocals, guitar, piano) at 10:00, and a Welcome door; Sundays from 3 Jan 2027
+  const P = (id, f) => ({ id, firstName: f, lastName: 'X', active: true });
+  T.people = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3', 's1', 's2', 's3', 'd1', 'd2', 'l1'].map(id => P(id, id.toUpperCase()));
+  T.positions = [
+    { id: 'voc', teamId: 'music', name: 'Vocals', needed: 1 }, { id: 'gtr', teamId: 'music', name: 'Guitar', needed: 1 },
+    { id: 'pno', teamId: 'music', name: 'Piano', needed: 1 }, { id: 'door', teamId: 'welcome', name: 'Door', needed: 1 }
+  ];
+  const sk = (personId, positionId, frequency = 'weekly', more = {}) => Object.assign({ personId, positionId, frequency }, more);
+  T.skills = [sk('a1', 'voc'), sk('a2', 'gtr'), sk('a3', 'pno'), sk('b1', 'voc'), sk('b2', 'gtr'), sk('b3', 'pno'), sk('c1', 'voc'), sk('c2', 'gtr'), sk('c3', 'pno'),
+    sk('s1', 'voc'), sk('s2', 'gtr'), sk('s3', 'pno'), sk('d1', 'door'), sk('d2', 'door')];
+  const sundays = n => Array.from({ length: n }, (_, i) => R.addDays('2027-01-03', i * 7));
+  const svcs = (dates, time = '10:00') => dates.map(d => ({ id: d + '@' + time, date: d, time, name: 'Morning' }));
+  const team = (id, name, ids, more = {}) => Object.assign({ id, kind: 'lineup', name, teamId: 'music', memberIds: ids, times: ['10:00'], every: 'fortnightly', ifAway: 'standin', order: 0,
+    seats: ids.map((m, i) => ({ id: m, p: ['voc', 'gtr', 'pno'][i], n: m.toUpperCase() })) }, more);
+  const A = (more) => team('ga', 'Band A', ['a1', 'a2', 'a3'], Object.assign({ order: 1 }, more));
+  const B = (more) => team('gb', 'Band B', ['b1', 'b2', 'b3'], Object.assign({ order: 2 }, more));
+  const C = (more) => team('gc', 'Band C', ['c1', 'c2', 'c3'], Object.assign({ order: 3 }, more));
+  const church = (groups, services, more = {}) => Object.assign({ people: T.people, positions: T.positions, skills: T.skills, services, assignments: [], groups, away: [] }, more);
+  const fill = (d, ids) => R.autoFill(d, ids || d.services.map(s => s.id));
+  const onAt = (r, svcId) => [...new Set(r.assignments.filter(a => a.serviceId === svcId && a.lineupId).map(a => a.lineupId))].sort().join(',');
+  const seq = (d, r) => d.services.map(s => onAt(r, s.id) || '-').join(' ');
+  const fillMonths = (d) => {   // the same quarter, filled one month after the other
+    let all = [];
+    ['2027-01', '2027-02', '2027-03'].forEach(m => { const r = R.autoFill(Object.assign({}, d, { assignments: d.assignments.concat(all) }), d.services.filter(s => s.date.startsWith(m)).map(s => s.id)); all = all.concat(r.assignments); });
+    return { assignments: all };
+  };
+
+  console.log('Teams: nothing breaks (tests 1, 2, 28)');
+  {
+    const d = church([], svcs(sundays(4)));
+    const r = fill(d);
+    ok(r.lineups.length === 0 && r.assignments.every(a => !a.lineupId), 'no teams: no team places, nothing marked');
+    const g = Object.assign({}, d, { groups: [A()] });
+    ok(R.groupsOf(g, 'a1', 'together').length === 0 && R.groupsOf(g, 'a1', 'apart').length === 0, 'groupsOf never mistakes a team for together or apart');
+    ok(!R.check(g, g.services.map(s => s.id)).length, 'check says nothing about a team that is not on the roster');
+    ok(R.freqAt({ frequency: 'monthly' }, '10:00') === 'monthly' && R.freqAt(null) === '' && R.freqAt({ frequency: 'break' }) === 'break', 'freqAt reads today\'s frequency');
+    ok(R.servesAt({ times: [] }, '08:00') && R.servesAt({ times: ['10:00'] }, '10:00') && !R.servesAt({ times: ['10:00'] }, '08:00') && !R.servesAt(null, '10:00'), 'servesAt reads today\'s times');
+    ok(R.teamPool(g, 'music', '2027-01-01').groups.length === 0, 'a leader\'s pool leaves teams out');
+  }
+
+  console.log('Teams: rotation (tests 4 to 12)');
+  {
+    let d = church([A()], svcs(sundays(6)));
+    let r = fill(d);
+    ok(seq(d, r) === 'ga - ga - ga -', 'one team every 2 weeks: alternate Sundays (' + seq(d, r) + ')');
+    ok(d.services.filter((s, i) => i % 2).every(s => r.assignments.filter(a => a.serviceId === s.id && a.positionId === 'voc' && !a.lineupId).length === 1), 'the other Sundays are filled one person at a time');
+    ok(r.assignments.filter(a => a.lineupId).every(a => a.reason === 'Team: Band A'), 'the reason says the team');
+    d = church([A(), B()], svcs(sundays(13)));
+    r = fill(d);
+    ok(seq(d, r) === 'ga gb ga gb ga gb ga gb ga gb ga gb ga', 'Band A and Band B take turns over a quarter');
+    ok(seq(d, fillMonths(d)) === seq(d, r), 'the same when the three months are filled one after the other');
+    d = church([A({ every: 'monthly' }), B({ every: 'monthly' }), C({ every: 'monthly' })], svcs(sundays(5)));
+    r = fill(d);
+    ok(seq(d, r) === 'ga gb gc - ga', 'three monthly teams: A, B, C, one Sunday filled singly, then A (' + seq(d, r) + ')');
+    d = church([A({ every: 'weekly' }), team('gy', 'Youth band', ['c1', 'c2', 'c3'], { every: 'monthly', order: 2 })], svcs(sundays(8)));
+    r = fill(d);
+    ok(seq(d, r).split(' ').filter(x => x === 'gy').length === 2 && seq(d, r).split(' ').filter(x => x === 'ga').length === 6, 'a weekly team and a monthly team: the youth band once in four weeks (' + seq(d, r) + ')');
+    // special services
+    d = church([A({ every: 'weekly' })], svcs(sundays(2)).concat([{ id: 'gf', date: '2027-01-08', time: '10:00', slot: 'good-friday', name: 'Good Friday' }]), { specialSlots: ['good-friday'] });
+    r = fill(d);
+    ok(onAt(r, 'gf') === '' && seq(Object.assign({}, d, { services: d.services.slice(0, 2) }), r) === 'ga ga', 'a special service doesn\'t move the rotation; not served unless its times name it');
+    d.groups = [A({ every: 'weekly', times: ['10:00', 'good-friday'] })];
+    d.positions = T.positions.map(p => Object.assign({}, p, { times: ['10:00', 'good-friday'] }));
+    r = fill(d);
+    ok(onAt(r, 'gf') === 'ga', 'a team whose times name the special service serves there');
+    d = church([A({ rest: true })], svcs(sundays(3)));
+    ok(fill(d).assignments.every(a => !a.lineupId), 'a resting team is never placed');
+    // two teams with different positions both serve; Band B never beside Band A
+    const tea = team('gt', 'Tea team', ['c1'], { seats: [{ id: 'c1', p: 'voc', n: 'C1' }], every: 'weekly', order: 1 });
+    const keys = team('gk', 'Keys team', ['c3'], { seats: [{ id: 'c3', p: 'pno', n: 'C3' }], every: 'weekly', order: 2 });
+    d = church([tea, keys], svcs(sundays(1)));
+    ok(onAt(fill(d), d.services[0].id) === 'gk,gt', 'two teams with different positions both serve that day');
+    d = church([A({ every: 'weekly' }), B({ every: 'weekly' })], svcs(sundays(1)));
+    r = fill(d);
+    ok(onAt(r, d.services[0].id) === 'ga' && r.lineups.some(x => x.lineupId === 'gb' && !x.placed), 'Band B is not squeezed in beside Band A');
+    // 8am and 10am on the same Sunday
+    d = church([A({ times: ['08:00', '10:00'] })], svcs(sundays(2), '08:00').concat(svcs(sundays(2), '10:00')));
+    r = fill(d);
+    ok(onAt(r, '2027-01-03@08:00') === 'ga' && onAt(r, '2027-01-03@10:00') === 'ga' && onAt(r, '2027-01-10@10:00') === '', 'a team at 8am and 10am serves at both on its Sunday');
+  }
+
+  console.log('Teams: seats (tests 13 to 17)');
+  {
+    const comm = T.positions.concat([{ id: 'cup', teamId: 'music', name: 'Chalice', needed: 1, communion: true }]);
+    const sv = svcs(sundays(1));
+    let d = church([team('gx', 'Band X', ['a1', 'a2', 'c1'], { seats: [{ id: 'a1', p: 'voc' }, { id: 'a2', p: 'gtr' }, { id: 'c1', p: 'cup' }], every: 'weekly' })], sv,
+      { positions: comm, skills: T.skills.concat([sk('c1', 'cup')]), noCommunion: [sv[0].id] });
+    let seats = R.lineupSeats(d, d.groups[0], sv[0]);
+    ok(seats.find(s => s.id === 'c1').state === 'off' && onAt(fill(d), sv[0].id) === 'gx', 'a communion seat is left out without communion; the rest serves');
+    d = church([team('gx', 'Band X', ['a1', 'b1', 'a2'], { seats: [{ id: 'a1', p: 'voc' }, { id: 'b1', p: 'voc' }, { id: 'a2', p: 'gtr' }], every: 'weekly' })], sv);
+    let r = fill(d);
+    ok(r.assignments.some(a => a.personId === 'a1' && a.lineupId) && !r.assignments.some(a => a.personId === 'b1'), 'one singer needed, two in the team: the first serves');
+    d = church([A({ every: 'weekly' })], sv, { assignments: [{ id: 'h', serviceId: sv[0].id, positionId: 'pno', personId: 's3', status: 'accepted' }] });
+    r = fill(d);
+    ok(r.assignments.filter(a => a.lineupId).map(a => a.personId).sort().join() === 'a1,a2' && !r.assignments.some(a => a.personId === 'a3') && !r.assignments.some(a => a.positionId === 'pno'), 'someone already on Piano by hand: the team serves without its pianist, nobody asked twice');
+    d = church([team('gx', 'Band X', ['a1', 'a2'], { seats: [{ id: 'a1', p: 'voc' }, { id: 'a1', p: 'gtr' }, { id: 'a2', p: 'pno' }], every: 'weekly' })], sv, { skills: T.skills.concat([sk('a1', 'gtr')]) });
+    r = fill(d);
+    ok(r.assignments.filter(a => a.personId === 'a1' && a.lineupId).length === 2 && !R.overcommitted(Object.assign({}, d, { assignments: r.assignments }))['a1'], 'two seats in one team: both, and not flagged for two jobs');
+    ok(!!R.overcommitted(Object.assign({}, d, { groups: [], assignments: r.assignments.map(a => Object.assign({}, a, { lineupId: undefined })) }))['a1'], 'the same two jobs without the team are still flagged');
+    const reasons = [['not in this position', { skills: T.skills.filter(k => !(k.personId === 'a3')) }], ['taking a break', { skills: T.skills.map(k => k.personId === 'a3' ? sk('a3', 'pno', 'break') : k) }],
+      ['serves at other services', { skills: T.skills.map(k => k.personId === 'a3' ? sk('a3', 'pno', 'weekly', { times: ['08:00'] }) : k) }]];
+    reasons.forEach(([why, more]) => { const st = R.lineupSeats(church([A()], sv, more), A(), sv[0]).find(s => s.id === 'a3'); ok(st.state === 'cant' && st.why === why, 'a seat is cant: ' + why); });
+  }
+
+  console.log('Teams: a member away (tests 18 to 22)');
+  {
+    const sv = svcs(sundays(1)), away = [{ personId: 'a3', from: sv[0].date, to: sv[0].date, reason: 'Away' }];
+    let d = church([A({ every: 'weekly' })], sv, { away });
+    let r = fill(d);
+    const si = r.assignments.find(a => a.positionId === 'pno');
+    ok(r.assignments.filter(a => a.lineupId && a.personId !== si.personId).length === 2 && si && si.lineupId === 'ga' && si.reason === 'Standing in with Band A for A3', 'find a stand-in: the others serve; the stand-in carries the team and the reason');
+    d = church([A({ every: 'weekly', ifAway: 'short' })], sv, { away });
+    r = fill(d);
+    const gap = r.gaps.find(g => g.positionId === 'pno');
+    ok(!r.assignments.some(a => a.positionId === 'pno') && gap && gap.missing === 1 && gap.why[0] === 'Band A serves one short: A3 is away', 'serve one short: the place is held empty and listed as a gap with its reason');
+    d = church([A({ every: 'weekly', ifAway: 'standdown' }), B({ every: 'monthly' })], sv, { away });
+    r = fill(d);
+    ok(!r.assignments.some(a => ['a1', 'a2', 'a3'].includes(a.personId)) && onAt(r, sv[0].id) === 'gb', 'the team stands down: nobody from it; the next team is tried');
+    d = church([A({ every: 'weekly', ifAway: 'standdown' })], sv, { away });
+    r = fill(d);
+    ok(!r.assignments.some(a => a.lineupId) && r.assignments.filter(a => a.positionId !== 'door').length === 3, 'with no other team the places are filled one person at a time');
+    const duo = team('gd', 'Duo', ['a1', 'a2'], { seats: [{ id: 'a1', p: 'voc' }, { id: 'a2', p: 'gtr' }], every: 'weekly' });
+    d = church([duo], sv, { away: [{ personId: 'a2', from: sv[0].date, to: sv[0].date }] });
+    ok(!fill(d).assignments.some(a => a.lineupId), 'half away: a duo with one away is not placed');
+    d = church([A({ every: 'weekly' })], sv, { away: away.concat([{ personId: 'a2', from: sv[0].date, to: sv[0].date }]) });
+    r = fill(d);
+    ok(!r.assignments.some(a => a.lineupId) && r.lineups[0].standDown !== false && /half or more/.test(r.lineups[0].why), 'a trio with two away is not placed, whatever it chose');
+    d = church([A({ every: 'weekly' })], sv, { groups: [A({ every: 'weekly' }), { id: 'fam', name: 'Fam', kind: 'together', strength: 'must', memberIds: ['a3', 'd1'] }], away: [{ personId: 'd1', from: sv[0].date, to: sv[0].date }] });
+    ok(R.lineupSeats(d, d.groups[0], sv[0]).find(s => s.id === 'a3').state === 'cant', 'a member in an Always together family that can\'t all serve is cant');
+    d = church([A({ every: 'weekly' }), { id: 'ap', name: 'Apart', kind: 'apart', memberIds: ['a3', 'd1'] }], sv, { assignments: [{ id: 'x', serviceId: sv[0].id, positionId: 'door', personId: 'd1', status: 'accepted' }] });
+    r = fill(d);
+    ok(!r.assignments.some(a => a.personId === 'a3'), 'one in a Keep apart group never meets the other');
+  }
+
+  console.log('Teams: people (tests 23 to 27)');
+  {
+    const sv = svcs(sundays(4));
+    let d = church([A({ every: 'weekly' }), team('gz', 'Band Z', ['a1', 'b2', 'b3'], { order: 2, every: 'weekly' })], sv.slice(0, 1));
+    let r = fill(d);
+    ok(r.assignments.filter(a => a.personId === 'a1').length === 1, 'a person in two teams is never on twice at one service');
+    ok(R.lineupIssues(d, d.groups[0]).some(x => x.kind === 'both' && x.personId === 'a1'), 'lineupIssues flags someone in two teams at the same service');
+    // fairness: a monthly member of a fortnightly team is not also placed alone a week later while others are free
+    const monthly = T.skills.map(k => k.personId === 'a3' ? sk('a3', 'pno', 'monthly') : k);
+    d = church([A()], sv, { skills: monthly });
+    r = fill(d);
+    ok(!r.assignments.some(a => a.personId === 'a3' && !a.lineupId), 'a team\'s turns count for fairness: a monthly member is not also placed alone');
+    d = church([A()], sv, { skills: T.skills.filter(k => /^a/.test(k.personId)) });   // nobody else is free to sing, play or lead
+    r = fill(d);
+    ok(r.assignments.some(a => ['a1', 'a2', 'a3'].includes(a.personId) && !a.lineupId), 'a weekly member of a fortnightly team may be placed alone in between');
+    // overcommitted: the more frequent of the two
+    d = church([A()], sv, { skills: monthly, assignments: [sv[0], sv[2]].map((s, i) => ({ id: 'o' + i, serviceId: s.id, positionId: 'pno', personId: 'a3', status: 'pending', lineupId: 'ga' })) });
+    ok(!R.overcommitted(d)['a3'], 'overcommitted: a team position every 2 weeks is not "too soon" for a monthly member');
+    d.assignments = d.assignments.map(a => Object.assign({}, a, { lineupId: undefined }));
+    ok(!!R.overcommitted(d)['a3'], 'without the team the same two would be flagged');
+    d = church([A()], sv, { people: T.people.map(p => p.id === 'a3' ? Object.assign({}, p, { appRole: 'admin' }) : p), skills: monthly, assignments: [sv[0], sv[1]].map((s, i) => ({ id: 'o' + i, serviceId: s.id, positionId: 'pno', personId: 'a3', status: 'pending' })) });
+    ok(!R.overcommitted(d)['a3'], 'staff are never flagged');
+    // learners
+    const lt = A({ every: 'weekly', seats: [{ id: 'a1', p: 'voc' }, { id: 'a2', p: 'gtr' }, { id: 'a3', p: 'pno' }, { id: 'l1', p: 'pno' }], memberIds: ['a1', 'a2', 'a3', 'l1'] });
+    d = church([lt], sv.slice(0, 1), { skills: T.skills.concat([sk('l1', 'pno', 'weekly', { trainee: true }), sk('c1', 'pno', 'weekly', { trainee: true })]) });
+    r = fill(d);
+    const learn = r.assignments.filter(a => a.trainee);
+    ok(learn.length === 1 && learn[0].personId === 'l1' && learn[0].lineupId === 'ga', 'a learner with a seat goes first, beside the team\'s pianist, marked with the team');
+    ok(r.assignments.filter(a => a.positionId === 'pno' && !a.trainee).length === 1, 'and never fills the place');
+    d = church([lt], sv.slice(0, 1), { skills: T.skills.concat([sk('l1', 'pno', 'weekly', { trainee: true })]), away: [{ personId: 'a2', from: sv[0].date, to: sv[0].date }] });
+    ok(fill(d).assignments.some(a => a.lineupId), 'a learner never counts toward half the team (one of three away still serves)');
+    d = church([lt], sv.slice(0, 1), { skills: T.skills.concat([sk('l1', 'pno', 'weekly', { trainee: true })]), away: [{ personId: 'a3', from: sv[0].date, to: sv[0].date }] });
+    r = fill(d);
+    const pno = r.assignments.filter(a => a.positionId === 'pno');
+    ok(pno.filter(a => !a.trainee).length === 1 && pno.filter(a => a.trainee && a.personId === 'l1').length <= 1 && !pno.some(a => a.personId === 'l1' && !a.trainee), 'the learner is placed only beside an experienced person');
+  }
+
+  console.log('Teams: by hand, check, crews and printing (tests 29, 35, 36)');
+  {
+    const sv = svcs(sundays(2));
+    let d = church([A()], sv, { assignments: [{ id: 'x', serviceId: sv[0].id, positionId: 'voc', personId: 'a1', status: 'accepted', lineupId: 'ga' }, { id: 'y', serviceId: sv[0].id, positionId: 'gtr', personId: 'a2', status: 'accepted', lineupId: 'ga' }],
+      away: [{ personId: 'a2', from: sv[1].date, to: sv[1].date }, { personId: 'a3', from: sv[1].date, to: sv[1].date }] });
+    const p = R.placeLineup(d, A(), sv[1], { byHand: true });
+    ok(p.placed && p.add.length === 1 && p.add[0].personId === 'a1' && p.add[0].lineupId === 'ga' && p.out.length === 2 && p.out.every(o => o.why === 'Away'), 'by hand: no rhythm gate and no half rule; says who could not be placed and why');
+    ok(R.lineupDue(d, 'music', sv[1]).length === 0, 'while auto-fill would not offer the team a week later');
+    const all = d.assignments.concat([{ id: 'z', serviceId: sv[0].id, positionId: 'pno', personId: 's3', status: 'accepted' }]);
+    let w = R.check(Object.assign({}, d, { assignments: d.assignments }), [sv[0].id]);
+    ok(w.some(x => x.lineupId === 'ga' && x.personId === 'a3' && x.text === 'Band A: A3 isn’t with them on ' + sv[0].date), 'check warns when a team is on a date without one of its people');
+    ok(!R.check(Object.assign({}, d, { assignments: all }), [sv[0].id]).some(x => x.lineupId), 'and not when someone has taken the place');
+    const cr = R.crews(d, [sv[0].id]);
+    ok(cr[sv[0].id].list.every(x => x.l === 'ga'), 'crews carries the team on each item');
+    d.teams = [{ id: 'music', name: 'Music', lineupNames: { ga: 'Band A' } }, { id: 'welcome', name: 'Welcome' }];
+    const sh = R.printSheets(d, { from: sv[0].date, to: sv[1].date });
+    const mus = sh[0].teams.find(t => t.teamId === 'music');
+    ok(mus.lineups.length === sh[0].columns.length && mus.lineups[0].join() === 'Band A' && mus.lineups[1].length === 0, 'printSheets gives the department its teams per date');
+    d.assignments = d.assignments.map(a => Object.assign({}, a, { lineupId: undefined }));
+    ok(R.printSheets(d, { from: sv[0].date, to: sv[1].date })[0].teams.every(t => t.lineups.length === 0), 'and nothing for a department without a team on the dates');
+    ok(R.candidates(church([A()], sv), sv[0], 'pno').find(c => c.personId === 'a3').lineups.join() === 'ga', 'candidates say which teams someone has a seat in for that position');
+    const wo = R.lineupWithout(A({ leaderId: 'a1' }), 'a1');
+    ok(wo.memberIds.join() === 'a2,a3' && wo.seats.length === 2 && wo.leaderId === '' && R.lineupWithout(team('g1', 'One', ['a1']), 'a1') === null, 'lineupWithout: out of the team, no longer its leader; null when nobody is left');
+  }
+
+  console.log('Teams: certain Sundays (tests 61 to 63, 65)');
+  {
+    ok(R.lineupWeek('2027-08-01') === 1 && R.lineupWeek('2027-08-08') === 2 && R.lineupWeek('2027-08-29') === 5 && R.lineupWeek('2027-01-31') === 5 && R.lineupWeek('2027-01-07') === 1, 'lineupWeek: a month that starts on a Sunday, and a fifth Sunday');
+    const sv = svcs(sundays(9));   // 3 Jan to 28 Feb 2027 (January has five Sundays)
+    let d = church([A({ weeks: '13', every: '' })], sv);
+    let r = fill(d);
+    ok(sv.every(s => (onAt(r, s.id) === 'ga') === [1, 3].includes(R.lineupWeek(s.date))), 'a team on the 1st and 3rd Sunday serves exactly those, and no other date');
+    d = church([A({ weeks: '13', every: '' }), B({ weeks: '24', every: '' })], sv);
+    r = fill(d);
+    ok(sv.every(s => { const w = R.lineupWeek(s.date), on = onAt(r, s.id); return w === 5 ? on === '' : on === (w % 2 ? 'ga' : 'gb'); }), '1st-and-3rd and 2nd-and-4th never meet; a fifth Sunday is filled singly');
+    d = church([A({ weeks: '135', every: '' })], sv);
+    ok(onAt(fill(d), '2027-01-31@10:00') === 'ga', 'a team that names the 5th serves it');
+    d = church([A({ weeks: '13', every: '' }), B({ every: 'weekly' })], sv);
+    r = fill(d);
+    ok(sv.every(s => onAt(r, s.id) === ([1, 3].includes(R.lineupWeek(s.date)) ? 'ga' : 'gb')), 'certain Sundays first; the team that goes by "how often" takes the rest');
+    const monthly = T.skills.map(k => k.personId === 'a1' ? sk('a1', 'voc', 'monthly') : k);
+    d = church([A({ weeks: '13', every: '' })], sv, { skills: monthly });
+    ok(R.lineupIssues(d, d.groups[0]).some(x => x.kind === 'often' && x.personId === 'a1'), 'certain Sundays that add up to more than a member chose are flagged');
+    d = church([A({ weeks: '1', every: '' })], sv, { skills: monthly });
+    ok(!R.lineupIssues(d, d.groups[0]).some(x => x.kind === 'often'), 'and the 1st Sunday alone is not more than monthly');
+    d = church([A({ every: 'weekly' })], sv, { skills: monthly });
+    ok(R.lineupIssues(d, d.groups[0]).some(x => x.kind === 'often'), 'a weekly team is more than a monthly member chose');
+    d = church([A(), B({ seats: [{ id: 'a1', p: 'voc' }, { id: 'b2', p: 'gtr' }, { id: 'b3', p: 'pno' }], memberIds: ['a1', 'b2', 'b3'], times: ['08:00'] })], sv, { skills: T.skills.map(k => k.personId === 'a1' ? sk('a1', 'voc', 'fortnightly') : k) });
+    ok(d.groups.every(g => R.lineupIssues(d, g).some(x => x.kind === 'often' && x.personId === 'a1')), 'two teams that add up to more than someone chose: flagged on both cards');
+  }
+
+  console.log('Teams: the rota carries on (tests 8, 64, 74, 75)');
+  {
+    const sv = svcs(sundays(8));
+    // a cancelled Sunday, before the roster is made
+    let d = church([A(), B()], sv.map((s, i) => i === 2 ? Object.assign({}, s, { cancelled: true }) : s));
+    let r = fill(d, sv.filter((s, i) => i !== 2).map(s => s.id));
+    ok(seq(d, r) === 'ga gb - gb ga gb ga gb', 'Band A\'s Sunday cancelled before the roster: the rota carries on (' + seq(d, r) + ')');
+    // after the roster was made: Band A's scheduled positions at the cancelled service are the turn
+    const made = fill(church([A(), B()], sv)).assignments.filter(a => a.serviceId === sv[0].id || a.serviceId === sv[1].id || a.serviceId === sv[2].id);
+    d = church([A(), B()], sv.map((s, i) => i === 2 ? Object.assign({}, s, { cancelled: true }) : s), { assignments: made });
+    r = fill(d, sv.slice(3).map(s => s.id));
+    ok(sv.slice(3).map(s => onAt(r, s.id) || '-').join(' ') === 'gb ga gb ga gb', 'after the roster was made: the same');
+    ok(R.lineupLast(d, A(), sv[3].date) === sv[2].date, 'lineupLast gives the cancelled Sunday as Band A\'s turn');
+    const kept = church([A(), B()], sv.filter((x, i) => i !== 2), { cancelled: [Object.assign({}, sv[2], { cancelled: true })] });   // as the screens give it: a cancelled service kept out of the plan
+    r = fill(kept, sv.filter((x, i) => i !== 2).map(x => x.id));
+    ok(sv.filter((x, i) => i !== 2).map(x => onAt(r, x.id) || '-').join(' ') === 'ga gb gb ga gb ga gb', 'a cancelled service the screens keep out of the plan (data.cancelled) still counts as the turn');
+    const pooled = R.fromPool({ people: [], skills: [], groups: [{ id: 'fam', kind: 'together', memberIds: ['a1', 'a2'] }] }, { groups: [A(), { id: 'x', kind: 'apart', memberIds: [] }] });
+    ok(pooled.groups.map(g => g.id).join() === 'fam,ga', 'a leader\'s engine data: the pool\'s groups, plus the teams they read directly');
+    // the same, one month after the other
+    d = church([A(), B()], svcs(sundays(13)).map((s, i) => i === 2 ? Object.assign({}, s, { cancelled: true }) : s));
+    const ids = d.services.filter((s, i) => i !== 2);
+    let mm = [];
+    ['2027-01', '2027-02', '2027-03'].forEach(m => { const x = R.autoFill(Object.assign({}, d, { assignments: mm }), ids.filter(s => s.date.startsWith(m)).map(s => s.id)); mm = mm.concat(x.assignments); });
+    ok(seq(d, { assignments: mm }) === seq(d, fill(d, ids.map(s => s.id))), 'and when the months are filled one after the other');
+    // Band A stands down: Band B steps in, then serves its own Sunday too; then Band A
+    d = church([A({ ifAway: 'standin' }), B()], sv, { away: ['a1', 'a2'].map(p => ({ personId: p, from: sv[2].date, to: sv[2].date })) });
+    r = fill(d);
+    ok(seq(d, r) === 'ga gb gb gb ga gb ga gb', 'Band A stands down: Band B serves that Sunday and the next, then Band A (' + seq(d, r) + ')');
+    const issues = R.lineupIssues(Object.assign({}, d, { assignments: r.assignments }), B());
+    ok(issues.some(x => x.kind === 'twice' && x.date === sv[3].date && x.after === sv[2].date && x.for === 'ga' && x.text === 'Band B serves two Sundays running: it stood in for Band A on ' + sv[2].date), 'lineupIssues: the amber line on the second of two Sundays running');
+    ok(!R.lineupIssues(Object.assign({}, d, { assignments: r.assignments }), A()).some(x => x.kind === 'twice'), 'and none for Band A');
+    // a team put on by hand when it was not due has not used its turn; a swap by hand leaves the calendar where it was
+    let base = fill(church([A(), B()], sv.slice(0, 2))).assignments;   // A, B
+    const extra = R.placeLineup(church([A(), B()], sv, { assignments: base }), B(), sv[2], { byHand: true }).add.map((a, i) => Object.assign({ id: 'h' + i }, a));   // B again on A's Sunday, by hand
+    d = church([A(), B()], sv, { assignments: base.concat(extra) });
+    r = fill(d, sv.slice(3).map(s => s.id));
+    ok(sv.slice(3).map(s => onAt(r, s.id) || '-').join(' ') === 'gb ga gb ga gb', 'a team put on by hand when not due has not used its turn: B still serves its own Sunday next (swap)');
+    // the same answer with the history cut at three different dates
+    const full = fill(church([A(), B()], svcs(sundays(16)))).assignments, s16 = svcs(sundays(16));
+    const answer = cut => { const keep = s16.slice(cut); const dd = church([A(), B()], keep, { assignments: full.filter(a => keep.slice(0, 8 - cut + 0).some(s => s.id === a.serviceId)) }); return keep.slice(8 - cut).map(s => onAt(fill(dd, keep.slice(8 - cut).map(x => x.id)), s.id) || '-').join(' '); };
+    const answers = [0, 3, 6].map(answer);
+    ok(answers.every(x => x === answers[0]) && answers[0] === 'ga gb ga gb ga gb ga gb', 'the rotation gives the same answer with the history cut at three dates (' + answers.join(' | ') + ')');
+  }
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

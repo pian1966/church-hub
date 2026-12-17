@@ -217,7 +217,8 @@ var Access = (function () {
     'rosters.askAway': 'May ask this team for the dates they are away before its roster is due, remind them, and see how many have answered (never the dates)',
     'rosters.reminders': 'May switch automatic roster reminders on or off and choose when they go (the same for the whole church)',
     'rosters.sms': 'May switch roster reminders by SMS on or off and set how many SMS may go each month (SMS cost money)',
-    'rosters.recordSms': 'May record that someone serving on this team agreed to reminders by SMS, or no longer does (never sees their number)'
+    'rosters.recordSms': 'May record that someone serving on this team agreed to reminders by SMS, or no longer does (never sees their number)',
+    'rosters.lineups': 'May set up and change this department’s teams (people who serve together), and answer requests to join one'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
@@ -242,6 +243,8 @@ var Access = (function () {
     if (perm === 'rosters.onDecline') return office || w.kind === 'pastor' || open.length > 0;
     // Catch-up plan step 3 (decided 9 Dec 2026): the team's own leaders while they roster it; the office for any team (firestore.rules awayAsks)
     if (perm === 'rosters.askAway') return office || open.length > 0;
+    // Teams (teams-design.md 6.1, the owner's Q1): the office in every department; a department's leaders while they roster it (firestore.rules groups)
+    if (perm === 'rosters.lineups') return office || open.length > 0;
     if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
     // Roster reminders (catch-up plan step 5, decided 9 Dec 2026; firestore.rules rosterConfig okRosterMain, remindPrefs): the roster team sets
     // them; SMS only an Administrator; an SMS agreement – Administrators, Pastors, Roster coordinators, or the leader of a team the person serves on

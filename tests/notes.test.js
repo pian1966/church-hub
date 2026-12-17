@@ -117,5 +117,23 @@ ok(!N.merge([lowNow], worked).some(m => m.id === 'petty_t1_low_k1'), 'a “walle
 ok(N.merge([lowOld], worked).some(m => m.id === 'petty_t1_low_k1'), '…one from an earlier spell (before the last top-up) does not');
 ok(N.merge([], { notes: [] }).length === 0 && N.merge([legacy], { notes: [] })[0] === legacy, 'nothing worked out: the stored list as it is');
 
+/* ---------- asking to join a team (teams-design.md 13.1) ---------- */
+console.log('Asking to join a team');
+{
+  const teams = [{ id: 'music', name: 'Music', leaderIds: ['d1'], lineupNames: { ga: 'Band A' }, lineupLeads: { ga: 'p54' } }];
+  const ask = { id: 'o1', kind: 'team', personId: 'p51', positionId: 'voc', teamId: 'music', lineupId: 'ga', leadId: 'p54', status: 'waiting', createdAt: '2026-12-17 08:00' };
+  const fresh = { id: 'o2', kind: 'team', personId: 'p51', positionId: 'voc', teamId: 'music', lineupId: '', leadId: '', withIds: ['p52'], status: 'waiting', createdAt: '2026-12-17 09:00' };
+  const td = (o) => Object.assign({ me: 'x', ids: ['x'], office: false, teams, offers: [ask, fresh, { id: 'o3', kind: 'join', personId: 'p51', status: 'waiting' }, Object.assign({}, ask, { id: 'o4', status: 'declined' })], nameOf: id => id === 'p51' ? 'Naledi D.' : '' }, o);
+  let n = N.teamAsks(td({ me: 'p01', office: true }), Date.now());
+  ok(n.length === 2 && n[0].body === 'Naledi D. asks to join Band A' && n[0].id === 'ta_o1_p01' && n[0].to[0] === 'p01' && n[0].local === true && n[0].about === 'teamAsk', 'the church office: "Naledi D. asks to join Band A", one note for each waiting request');
+  ok(n[1].body === 'Naledi D. asks to form a new team in Music', '…and a request to form a new team');
+  ok(N.teamAsks(td({ me: 'd1', ids: ['d1'] }), Date.now()).length === 2, 'the department’s leader is told');
+  n = N.teamAsks(td({ me: 'p54', ids: ['p54'] }), Date.now());
+  ok(n.length === 1 && n[0].aboutId === 'o1', 'the team’s own leader is told about their team only');
+  ok(N.teamAsks(td({ me: 'p52', ids: ['p52'] }), Date.now()).length === 0 && N.teamAsks(td({ me: 'p51', ids: ['p51'], office: true }), Date.now()).length === 0, 'nobody else, and never the asker');
+  const w = N.work({ teams: td({ me: 'p01', office: true }) }, Date.now());
+  ok(w.notes.length === 2, 'Notes.work takes them in');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
 process.exit(fails ? 1 : 0);

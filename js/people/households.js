@@ -193,10 +193,7 @@
         else { a = clone(a); a.personId = keepId; S.put('assignments', a); }
       });
       ['blockouts', 'serveOffers'].forEach(function (c) { r[c].forEach(function (x) { x = clone(x); x.personId = keepId; S.put(c, x); }); });
-      r.groups.forEach(function (g) {
-        g = clone(g); g.memberIds = g.memberIds.map(swap).filter(function (x, i, a) { return a.indexOf(x) === i; });
-        if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g);
-      });
+      if (r.groups.length) S.groupsWithout(dropId, keepId);   // serving groups and teams: the record that stays takes their place
       if (r.leave.length) { r.leave.forEach(function (x) { x.staffId = keepId; }); S.saveLeave('Duplicate: leave of ' + dn + ' moved to ' + kn); }
     }
     H.closeModal(); H.go('people/p/' + keepId); H.toast(T('Fixed: one record for {name}', { name: H.name(kept) }));

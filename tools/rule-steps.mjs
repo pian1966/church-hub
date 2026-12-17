@@ -13,6 +13,10 @@
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
+ * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
+ * pettyRef and writes the "no words" check (bare) and today's date (dayOf) once: a pastoral care "help" note and a message to the librarians
+ * from someone under 18, each from the fourth person on one sign-in, and the robot's "can you take this place" note.
+ *   node tools/rule-steps.mjs [base.rules]   with another copy of the rules (main's, say), every path is measured on both, side by side
  */
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -22,6 +26,9 @@ import { createRequire } from 'node:module';
 const Visits = createRequire(import.meta.url)('../js/visits.js');
 
 const RULES = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+// Another copy of the rules to measure beside these (node tools/rule-steps.mjs <file>), e.g. git show main:firestore.rules > /tmp/main.rules
+const BASE_FILE = process.argv[2] || '';
+const BASE = BASE_FILE ? readFileSync(BASE_FILE, 'utf8') : '';
 const TERM = 'request.time != null';
 // A balanced tree of "&&" (Firebase refuses a long flat chain as too complex to evaluate safely)
 const tree = n => n <= 1 ? TERM : '(' + tree(n >> 1) + ' && ' + tree(n - (n >> 1)) + ')';
@@ -46,13 +53,22 @@ async function tryOnce(rules, path, n) {
     return true;
   } catch (e) { return false; } finally { await env.cleanup(); }
 }
-/** The largest padding with which the request still goes through (-1: it fails even without padding). */
-async function fits(rules, path) {
+/** The largest padding with which the request still goes through (-1: it fails even without padding). top: a padding known to be too
+ * much (no request fits more than the calibration's own, so a path's search stops there: fewer tries, the same answer). */
+async function fits(rules, path, top) {
   if (!(await tryOnce(rules, path, 0))) return -1;
-  let lo = 0, hi = 700;
-  while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
+  let lo = 0, hi = top || 700;
+  if (!top) while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await tryOnce(rules, path, mid)) lo = mid; else hi = mid; }
   return lo;
+}
+// Several searches at once (one-shape-notes-1: three more paths took the GitHub job past its 20 minutes). Each try has a project of its
+// own on the emulator, so they never meet, and a step count doesn't depend on how fast the emulator is: the same answers, sooner.
+const AT_ONCE = 4;
+async function all(jobs) {
+  const out = new Array(jobs.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, jobs.length) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i](); } }));
+  return out;
 }
 
 const at = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -133,7 +149,25 @@ const PATHS = [
   { id: 'N', what: 'the fourth person on one sign-in asks to join a Midweek Group in the list', anchor: "      allow create: if mine(request.resource.data.personId) && onlyKeys(['groupId'",
     seed: () => Object.assign(base(), { 'settings/lifeList': { groups: { lg1: { name: 'Tuesday group', day: 2, time: '19:00', freq: 'weekly', where: { home: true, town: 'Hilton' }, leaders: 'Lee' } }, updatedAt: today },
       'careGroups/lg1': { type: 'life', name: 'Tuesday group', leaderIds: ['l1'], memberIds: ['l1'], listed: true } }),
-    run: db => db('four@example.com').doc('lifeAsks/lg1_q4').set({ groupId: 'lg1', personId: 'q4', name: 'Di Four', note: 'May I come?', status: 'asked', createdAt: today + ' 10:00' }) }
+    run: db => db('four@example.com').doc('lifeAsks/lg1_q4').set({ groupId: 'lg1', personId: 'q4', name: 'Di Four', note: 'May I come?', status: 'asked', createdAt: today + ' 10:00' }) },
+  // O to Q (one-shape-notes-1). O: a Care Group leader (the fourth on one sign-in; not on the care team, not the need's writer, not a named
+  // visitor, so every way in pcHelp is asked and the last one, leading the group, says yes) asks the need's helper to help
+  { id: 'O', what: 'a pastoral care "help" note from a Care Group leader, the fourth person on one sign-in', anchor: "      allow create: if id.matches('pc_[a-z0-9]+_.+') && anyone() && okAt() && pcNote(",
+    seed: () => Object.assign(base(), { 'careNeeds/n5': { pid: 'x1', gid: 'g1', kind: 'meal', who: 'v1', by: '2027-01-10', text: 'Made-up', done: false, createdBy: 'c1', createdAt: today } }),
+    run: db => db('four@example.com').doc('messages/pc_help_n5').set({ kind: 'visits', care: 'help', on: 'n5', fromId: 'q4', to: ['v1'], title: '', body: '', fromName: '', audience: '',
+      deliveredBy: [], readBy: [] }) },
+  // P: under 18 by a birth date in their details record (the dearer way: not marked as a child), no children's minister named, so the
+  // librarians and the church secretary
+  { id: 'P', what: 'a message to the librarians from someone under 18, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
+    seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { librarianIds: ['lb1'] }),
+      'details/q4': { birthDate: (new Date().getUTCFullYear() - 12) + today.slice(4) } }),
+    run: db => db('four@example.com').doc('messages/p1').set({ kind: 'library', fromId: 'q4', fromName: 'Di Four', to: ['lb1', 's1'], title: '', body: 'Is the book back yet?',
+      audience: 'secretary', deliveredBy: ['q4'], readBy: ['q4'] }) },
+  // Q: the robot moves a chain on and asks the next person (here the fourth person on one sign-in)
+  { id: 'Q', what: 'the robot\'s "can you take this place" note', anchor: '      allow create: if robot() && okAt() && robotNote(',
+    seed: () => Object.assign(base(), { 'serveSwaps/qa1': { mode: 'next', status: 'asked', fromId: 's1', toId: 'q4', asked: ['p1'], teamId: 'kt', serviceId: 'k1', positionId: 'kp' } }),
+    run: db => db('robot@example.com').doc('messages/chain_qa1_1').set({ kind: 'roster', roster: 'cover', turns: ['qa1'], fromId: 'robot', to: ['q4'], title: '', body: '', fromName: '',
+      audience: '', deliveredBy: [], readBy: [] }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),
@@ -142,14 +176,19 @@ const per = 1000 / (cal + 1);   // the cost of one term (the request itself cost
 console.log('Calibration: ' + cal + ' terms fit, about ' + per.toFixed(2) + ' steps each');
 let bad = 0;
 const steps = n => n < 0 ? 'FAILS without padding' : Math.round(1000 - n * per);
-for (const p of PATHS) {
-  const n = await fits(RULES, p), s = steps(n);
-  console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
-  if (n < 0 || s > 900) bad++;
-}
-// Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5)
+const top = cal + 1;
+// Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5); measured with the rest
 const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|ro|pc)_", "^(chain|needed|rr|rl|ro)_");
-const a0 = await fits(before, PATHS[0]), a1 = await fits(RULES, PATHS[0]), grew = Math.round((a0 - a1) * per);
+const ours = all(PATHS.map(p => () => fits(RULES, p, top)).concat(BASE ? PATHS.map(p => () => fits(BASE, p, top)) : [], [() => fits(before, PATHS[0], top)]));
+const got = await ours, mine = got.slice(0, PATHS.length), theirs = BASE ? got.slice(PATHS.length, 2 * PATHS.length) : [], a0 = got[got.length - 1];
+if (BASE) console.log('Each path on the other rules (' + String(BASE_FILE).split('/').pop() + '), then on these, and the change:');
+PATHS.forEach((p, i) => {
+  const n = mine[i], s = steps(n);
+  if (BASE) { const b = steps(theirs[i]); console.log(p.id + '  ' + String(b).padStart(5) + ' ' + String(s).padStart(5) + (typeof b === 'number' && typeof s === 'number' ? String((s - b > 0 ? '+' : '') + (s - b)).padStart(5) : '') + '  ' + p.what); }
+  else console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
+  if (n < 0 || s > 900) bad++;
+});
+const grew = Math.round((a0 - mine[0]) * per);
 console.log('A without the pastoral care line: ' + steps(a0) + ' – the line adds about ' + grew + ' steps (limit 5)');
 if (grew > 5) bad++;
 console.log(bad ? '\nA path is too close to the limit (or failed): see docs/PASTORAL-VISITS-PLAN.md section 7.2' : '\nEvery path is within its limit');

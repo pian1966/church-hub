@@ -37,7 +37,10 @@ export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pe
   'inBody', 'seniorId', 'posterChanges', 'othersChange', 'bodyRef', 'archiveRef', 'listingRef', 'periodRef', 'bookPath', 'bookRef',
   'ratingsPath', 'pettyEntryRef', 'pettyRef', 'personRef', 'turnData', 'mine', 'rosterer', 'leaveAll', 'rector',
   'offerLead', 'adminWrites', 'smallWrite', 'keepsLeaders', 'noteOurs', 'pettyOkState', 'pettyNewAsk', 'okSignup',
-  'writtenNow', 'mailedOk'];
+  'writtenNow', 'mailedOk',
+  // one-shape-notes-1: Messages' two copies of pettyRef, folded into it (old file only): itemRef, msgGroupRef. The addresses written out
+  // in Messages, the reminder robot's records and Pastoral care now go through pettyRef too (three in Messages stay written out).
+  'itemRef', 'msgGroupRef'];
 
 /** The text with // comments (outside quotes) taken out. */
 export function uncomment(text) {

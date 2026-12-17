@@ -54,13 +54,22 @@ async function tryOnce(rules, path, n) {
     return true;
   } catch (e) { return false; } finally { await env.cleanup(); }
 }
-/** The largest padding with which the request still goes through (-1: it fails even without padding). */
-async function fits(rules, path) {
+/** The largest padding with which the request still goes through (-1: it fails even without padding). top: a padding known to be too
+ * much (no request fits more than the calibration's own, so a path's search stops there: fewer tries, the same answer). */
+async function fits(rules, path, top) {
   if (!(await tryOnce(rules, path, 0))) return -1;
-  let lo = 0, hi = 700;
-  while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
+  let lo = 0, hi = top || 700;
+  if (!top) while (await tryOnce(rules, path, hi)) { lo = hi; hi += 700; if (hi > 5000) return hi; }
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (await tryOnce(rules, path, mid)) lo = mid; else hi = mid; }
   return lo;
+}
+// Several searches at once (one-shape-notes-1: three more paths took the GitHub job past its 20 minutes). Each try has a project of its
+// own on the emulator, so they never meet, and a step count doesn't depend on how fast the emulator is: the same answers, sooner.
+const AT_ONCE = 4;
+async function all(jobs) {
+  const out = new Array(jobs.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, jobs.length) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i](); } }));
+  return out;
 }
 
 const at = () => firebase.firestore.FieldValue.serverTimestamp();
@@ -168,16 +177,19 @@ const per = 1000 / (cal + 1);   // the cost of one term (the request itself cost
 console.log('Calibration: ' + cal + ' terms fit, about ' + per.toFixed(2) + ' steps each');
 let bad = 0;
 const steps = n => n < 0 ? 'FAILS without padding' : Math.round(1000 - n * per);
+const top = cal + 1;
+// Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5); measured with the rest
+const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|ro|pc)_", "^(chain|needed|rr|rl|ro)_");
+const ours = all(PATHS.map(p => () => fits(RULES, p, top)).concat(BASE ? PATHS.map(p => () => fits(BASE, p, top)) : [], [() => fits(before, PATHS[0], top)]));
+const got = await ours, mine = got.slice(0, PATHS.length), theirs = BASE ? got.slice(PATHS.length, 2 * PATHS.length) : [], a0 = got[got.length - 1];
 if (BASE) console.log('Each path on the other rules (' + String(BASE_FILE).split('/').pop() + '), then on these, and the change:');
-for (const p of PATHS) {
-  const n = await fits(RULES, p), s = steps(n);
-  if (BASE) { const b = steps(await fits(BASE, p)); console.log(p.id + '  ' + String(b).padStart(5) + ' ' + String(s).padStart(5) + (typeof b === 'number' && typeof s === 'number' ? String((s - b > 0 ? '+' : '') + (s - b)).padStart(5) : '') + '  ' + p.what); }
+PATHS.forEach((p, i) => {
+  const n = mine[i], s = steps(n);
+  if (BASE) { const b = steps(theirs[i]); console.log(p.id + '  ' + String(b).padStart(5) + ' ' + String(s).padStart(5) + (typeof b === 'number' && typeof s === 'number' ? String((s - b > 0 ? '+' : '') + (s - b)).padStart(5) : '') + '  ' + p.what); }
   else console.log(p.id + '  ' + String(s).padStart(5) + '  ' + p.what);
   if (n < 0 || s > 900) bad++;
-}
-// Path A without the pastoral care line in Messages: what that line costs an ordinary reply (at most 5)
-const before = RULES.replace(/      allow create: if id\.matches\('pc_\[a-z0-9\]\+_\.\+'\)[^\n]*\n/, '').replace("^(chain|needed|rr|rl|ro|pc)_", "^(chain|needed|rr|rl|ro)_");
-const a0 = await fits(before, PATHS[0]), a1 = await fits(RULES, PATHS[0]), grew = Math.round((a0 - a1) * per);
+});
+const grew = Math.round((a0 - mine[0]) * per);
 console.log('A without the pastoral care line: ' + steps(a0) + ' – the line adds about ' + grew + ' steps (limit 5)');
 if (grew > 5) bad++;
 console.log(bad ? '\nA path is too close to the limit (or failed): see docs/PASTORAL-VISITS-PLAN.md section 7.2' : '\nEvery path is within its limit');

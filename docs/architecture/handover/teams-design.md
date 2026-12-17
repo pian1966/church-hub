@@ -1,6 +1,10 @@
 # Teams – people who serve together within a department: the design
 
 **Written by the Architect (Fable 5.2), 15 Dec 2026. A design only: nothing is built and no code, rule or test was changed.**
+**Updated by the Architect (Fable 5.2), 17 Dec 2026, with the owner's answers to Q1 to Q11 and the position-clash answers
+(project document `claude/teams-answers-17-dec-2026.md`).** Three answers differ from the recommendation (Q2, Q8, Q11): section 13
+says what each costs and how it is built, and section 14 lists what the build prompts now need. The sections they change (2.1, 2.3,
+3.1, 3.4, 5.2 to 5.4, 6, 7, 8.1, 9, 10 and 11) are brought up to date below. Still a design only: nothing is built.
 Checked against `main` at 0.155.1 (`019f3a7`): `js/roster.js`, `js/mod-rosters.js`, `js/serving.js`, `js/store.js`, `js/access.js`,
 `firestore.rules`, `js/history.js`, `js/people/profile.js`, `js/mod-me.js`, `js/mod-import.js`, `js/sample.js`, `docs/ROSTERING-PLAN.md`
 and section 7 of `departments-design.md`. The request and the step prompts are in the project documents
@@ -32,9 +36,13 @@ team gets a name of its own: a **lineup** (a fixed set of people, each in a name
 5. **A team's rhythm decides when the team serves. A person's own "how often" decides the rest of their serving.** A break and days
    away always win over the team. The design reads a person's choice through two small functions, so teams and "how often at each
    service" can be built in either order.
-6. **The security rules fit.** Measured with `tools/rules-size.mjs` on a full draft of the change: about 245,500 bytes, from 242,789
-   today. The test's limit is 250,000 and Firebase refuses 256,000.
-7. **Eleven decisions for the owner** are in section 11, each with a recommendation. Nothing is built until they are answered.
+6. **The security rules fit, after step N1 of "One shape for notes".** With the owner's answers teams need about 3,300 bytes
+   (allowance 3,500): about 246,600 from 243,300 (section 7.3). The stop sign is 247,000, the test's limit 250,000, and Firebase
+   refuses 256,000.
+7. **The owner answered all eleven decisions on 17 Dec 2026** (section 11). A volunteer may ask to join or form a team (Q2), a
+   team may serve on certain Sundays of the month (Q8), and after a cancelled Sunday the rota carries on (Q11): section 13.
+8. **Position clashes** (same service only, warn only, set for each clash) need no rule bytes and are a small step of their own
+   after the Teams screens: section 13.4.
 
 ---
 
@@ -122,6 +130,10 @@ groups/{id}
   times      ['10:00']                     the regular services it serves at (the same keys a position's times use)
   every      'fortnightly'                 its rhythm: weekly | fortnightly | monthly | quarterly (the shared list in
                                            Serving.FREQUENCIES, without "Emergency only")
+  weeks      '13' or ''                    Q8: certain Sundays of the month instead of a rhythm. Each digit 1 to 5 is one
+                                           Sunday ('13' = the 1st and 3rd; 5 = the fifth, when there is one). '' or left
+                                           out: the team goes by `every`. Kept as short text, not a list: about 90 bytes of
+                                           rules instead of about 320
   ifAway     'standin'                     when a member can't serve: standin | short | standdown (section 3.3)
   leaderId   'p1' or ''                    the team's own leader: one of its members, or nobody
   rest       true                          taking a break: kept, never placed (left out when not resting)
@@ -139,7 +151,8 @@ Two small additions elsewhere:
 `crews/{serviceId}` items gain an optional `l` (the lineup's id) beside `id`, `n`, `p`, `t`, so "Who's serving with you" can group a
 team. `teamPools` does **not** grow: lineups are left out of the copy (a leader reads their department's teams directly, section 6).
 
-Nothing is added to `skills`, `positions`, `rosterPeriods` or `serveOffers`.
+Nothing is added to `skills` or `rosterPeriods`. Since the owner's answers: `serveOffers` gains a kind `team` with `lineupId` and
+`leadId` (Q2, section 13.1), and `positions` may carry `clash` (position clashes, section 13.4).
 
 ### 2.2 Why extend `groups`, and not a new collection
 
@@ -165,8 +178,8 @@ risks of extending `groups` are closed by the rules (section 7) and by the order
 - **A position the team has nobody for is not stored.** The roster fills it one person at a time (section 3.7).
 - **`every` uses the shared list,** so there is still one list of "how often" in the app. "Emergency only" makes no sense for a team;
   a team that is not serving for a while is `rest: true`.
-- **No pattern such as "1st and 3rd Sunday".** Rotation covers the owner's example and Band A / Band B without one (section 3.4). A
-  later step can add `weeks: [1, 3]` without changing anything here (Q8).
+- **"1st and 3rd Sunday" is `weeks`, beside `every`** (Q8, answered 17 Dec 2026). A team has one or the other. Rotation still
+  covers the owner's example and Band A / Band B with nothing to choose (section 3.4).
 - **`lineupId` on the scheduled position, not a list of dates on the team.** A team's turn is then exactly what is on the roster:
   drafts, publishing, "I can't make it", taking someone's place and printing all keep working on the same records as today.
 
@@ -211,8 +224,9 @@ Everything here is pure and tested, as the engine is today. **A church with no l
 | Function | Gives back |
 |---|---|
 | `lineupsOf(data, departmentId)` | The department's lineups from `data.groups`, resting ones left out |
-| `lineupLast(data, lineup, beforeDate)` | The last date before `beforeDate` on which a scheduled position at a **regular** service carried this `lineupId` (not declined, not a learner), or `''` |
-| `lineupDue(data, departmentId, svc)` | The lineups that may serve at this service, the most overdue first (section 3.4) |
+| `lineupLast(data, lineup, beforeDate)` | The last date before `beforeDate` on which a scheduled position at a **regular** service carried this `lineupId` (not declined, not a learner), or `''`. **A cancelled regular service counts** (Q11): the team that was on it, or, when no roster had been made for it, the team that was due (section 3.4) |
+| `lineupWeek(date)` | Which one of its weekday in the month a date is: 1 to 5 (Q8) |
+| `lineupDue(data, departmentId, svc)` | The lineups that may serve at this service: first the teams whose `weeks` names this Sunday, then the others, the most overdue first (section 3.4) |
 | `lineupSeats(data, lineup, svc)` | Each seat with its state: `ok`, `cant` (with the plain reason), `taken`, `off` or `learner` (section 3.3) |
 | `placeLineup(data, lineup, svc, opts)` | `{ placed, add: [scheduled positions], out: [{ id, p, why }], open: [positions waiting for a stand-in], held: [positions left empty on purpose], why }` – for auto-fill and for the one tap |
 | `lineupWithout(lineup, personId)` | The lineup without that person, or `null` when nobody is left |
@@ -275,7 +289,12 @@ it is not already on that service, and it is **due**:
 - never served, or
 - at least its rhythm's days since `lineupLast` (the shared `FREQ_DAYS`: weekly 7, every 2 weeks 14, monthly 28, quarterly 84).
 
-Among those, **the most overdue goes first**: days waited divided by its rhythm's days; a team that has never served before all others;
+**A team with certain Sundays (`weeks`, Q8) is due on exactly those dates and on no others**: the 1st and 3rd time its service's
+weekday falls in the month, say. It does not wait its turn, and it is tried before the teams that take turns. Two such teams that
+name the same Sunday are tried in `order`; the second is placed only if every one of its seats still has room (section 3.2). The
+Sundays no such team takes are shared by the teams that go by "how often", as below.
+
+Among the teams that go by "how often", **the most overdue goes first**: days waited divided by its rhythm's days; a team that has never served before all others;
 then `order`; then name. This is the same idea the engine already uses for people ("longest wait first"), so it is fair and it can be
 explained in one line: "Band A: last served 2 weeks before."
 
@@ -285,7 +304,9 @@ explained in one line: "Band A: last served 2 weeks before."
 | Band A and Band B, both every 2 weeks | A, B, A, B … |
 | Three teams, monthly | A, B, C, then the fourth Sunday one person at a time, then A again (28 days) |
 | Band A weekly, a youth band monthly | The youth band once every four weeks, Band A the rest |
-| Band A's Sunday is cancelled | A cancelled service is left out of the engine, so it is not a turn. Band A has then waited longest and serves next (Q11) |
+| Band A's Sunday is cancelled | **The rota carries on (Q11, answered 17 Dec 2026).** The cancelled Sunday counts as Band A's turn, so Band B serves the next Sunday and Band A the one after. If the roster had already been made, Band A's scheduled positions at the cancelled service are the turn. If it had not, `lineupLast` works out which team was due that day, in date order, from what the phone holds. Nothing is written for it |
+| Band A serves the 1st and 3rd Sunday, Band B the 2nd and 4th | Exactly those dates. A fifth Sunday is filled one person at a time, unless a team names the 5th. A cancelled Sunday is simply missed |
+| Band A stands down because half of it is away (section 3.3) | That is not a cancelled Sunday. Band B steps in, and Band A, which has not served, is first the Sunday after: the two swap, and the rota goes on from there |
 | A quarter filled in one go | The same answers as three months filled one after the other: the rotation reads what is already on the roster, drafts included |
 
 Special services (Good Friday, Christmas) never move the Sunday rotation: `lineupLast` reads regular services only, and a team serves at
@@ -388,7 +409,8 @@ frequent of their own choice and the team's rhythm; a break is never overridden.
    needs nothing more.
 6. **The two designs share no field names.** This one uses `kind: 'lineup'`, `seats`, `every`, `ifAway`, `leaderId`, `rest`, `order`,
    `lineupId`, `lineupNames`, and `l` on a crews item. The other should avoid them.
-7. **A change request** (`serveOffers`: join, change, stop) is about a person's own choice and never about a team.
+7. **A change request** (`serveOffers`: join, change, stop) is about a person's own choice and never about a team. A request to join a
+   team is a kind of its own (`team`, section 13.1) and never changes that choice.
 
 With these, either can be built first. **Not at the same time:** both edit `js/roster.js`, `js/store.js` and `firestore.rules`, and
 each needs rule size (section 7.3).
@@ -436,7 +458,7 @@ One window, top to bottom. Not a wizard.
 | 1 | **Name** | A suggestion ("Music team A", then B …), so no typing is needed |
 | 2 | **Who is in it?** Each position of the department as a row; under it the people who hold that position, as name chips. Tap a chip to seat them, tap again to take them out. Someone "Emergency only" or on a break shows that under the name | Nobody |
 | 3 | **Which services?** Service chips in their colours | Ticked when the department runs at one service only |
-| 4 | **How often?** Weekly · Every 2 weeks · Monthly · Quarterly | Every 2 weeks |
+| 4 | **How often?** Weekly · Every 2 weeks · Monthly · Quarterly · **Certain Sundays** (Q8). Choosing the last shows five chips, 1st to 5th: tap the Sundays the team serves | Every 2 weeks |
 | 5 | **If someone is away** Find a stand-in · Serve one short · The team stands down, each with one line underneath | Find a stand-in |
 | 6 | **Team leader** The people chosen in 2, as chips, and "Nobody" | Nobody |
 
@@ -464,13 +486,21 @@ To change your team, ask Thandi M. or the church office.
 
 - All of it comes from the team's own record, which the person's phone already asks for, and from their own scheduled positions.
 - Each scheduled position of the team says "with Band A". **Yes**, **Yes to all** and **I can't make it** are exactly as today.
-- No **Leave team** button in the first build (Q2): the last line says who to ask.
+- No **Leave team** button in the first build: the last line says who to ask.
+- Someone who has asked to join a team sees, under their scheduled positions: "You asked to join Band A. Waiting for an answer."
+  with **Withdraw** (Q2, section 13.1).
+- A team's own leader sees on their team's card: "Naledi D. asks to join" with her note, and "Talk to {department leader} or the
+  church office": they can read it, not answer it (Q6).
 
 ### 5.4 Serve
 
 Serve is where someone finds a place to serve. A department's card gains one line when it has teams, from the department's
-`lineupNames`: "Some people here serve in teams (Band A, Band B). Once you've joined, {leader or the church office} can add you to
-one." No new button (Q2).
+`lineupNames`: "Some people here serve in teams (Band A, Band B)."
+
+**For someone who already serves in that department, the line ends with a button: Ask to join a team** (Q2, answered 17 Dec 2026).
+One small window: the department's teams as chips and **A new team**; a note ("Who would you like to serve with?", 300
+characters); one main button, **Ask**. Underneath: "{the team's leader, the department's leaders} and the church office will see
+this. Nothing changes until one of them answers." Someone who does not serve in the department yet joins it first, the usual way.
 
 ### 5.5 Putting a team on a date in one tap (the roster, and My department)
 
@@ -545,7 +575,7 @@ Counted from the page already open (Rosters → Departments, the roster, or Me).
 | A department's leaders, in a department the office rosters | No | No |
 | **A team's own leader** (Q6) | No. They are named on the card; they hold no extra rights in the first build | No |
 | Pastors without the tick, Children's ministry | No | No |
-| A volunteer | No. Not even a team they are in (Q2) | No |
+| A volunteer | No. Not even a team they are in. **They may ask** to join one or to form one (Q2, section 13.1); the office or the department's leaders answer | No |
 
 In code: one new permission in `Access.TEAM_PERMS`, `rosters.lineups` ("May set up and change this department's teams"), true for the
 office and for a department's leaders while the department is set to `leaders`. Putting a team on a date asks the permissions that
@@ -562,6 +592,7 @@ by a leader once the office's app has next been open; the office itself can do i
 |---|---|
 | A team's record: its name, department, members' short names and positions, services, rhythm, leader, note | Staff (as for every serving group today); **the team's own members**; **the department's leaders** while they roster it |
 | A team's **name** on the roster, the printed roster and Serve | Everyone who can see the roster or the department today. A label only |
+| A request to join or form a team: who asked, for which team and position, their note | The asker; the church office; the department's leaders (as for every offer to join today); **and the leader of the team asked for** (new). Nobody else |
 | Which people are on a date | Exactly as today: the published roster, for everyone who may see it. A team adds nothing a volunteer could not already see there |
 | Contact details | **Nobody new.** A team holds ids, short names ("Thandi M.") and positions. No phone number, email or address is in it, and no leader rule touches People |
 | Why someone is away | Nobody new. A leader's card says "is away" with dates only, from the leader's list, as today |
@@ -578,8 +609,9 @@ list already holds what a seat needs: who is in which position, how often, the s
 
 ### 6.4 A volunteer asking to form or join a team
 
-Not as a button in the first build (Q2). Me → Serving and Serve say who to ask. A real request ("Ask to join Band A", answered by the
-leader or the office) would be a new kind of `serveOffers` with its own rules, about 400 to 600 bytes that are better kept for now.
+**Built with the first release (Q2, answered 17 Dec 2026): section 13.1.** It is a new kind of the request that exists
+(`serveOffers`), read by the people who may answer it and by the team's leader. Their phones work the note out; nothing is added to
+Messages. About 480 bytes of rules.
 
 ### 6.5 Privacy (POPIA)
 
@@ -631,6 +663,23 @@ Two more small changes:
 - **`teams`:** a department's leaders may change only `onDecline` today (508). Add `lineupNames` (a map of at most 20) to that one
   rule, so a leader who makes a team can label it. The office may already write any field of a department.
 
+Since the owner's answers, two more:
+
+- **`groups`, `okLineup`:** `weeks` is text of at most five digits, each 1 to 5 (`d.get('weeks', '').matches('[1-5]{0,5}')`).
+- **`serveOffers`** (Q2; a sketch for Opus, not final):
+
+```
+function leadOf(l) { return l == '' ? '' : get(pettyRef('groups', l)).data.get('leaderId', ''); }
+read:    … || (offerLead()) || mine(resource.data.get('leadId', '')) || rector();      // before rector(), and with get(…, '')
+create:  kind in ['join', 'change', 'stop', 'team']; the allowed fields gain 'lineupId' and 'leadId';
+         request.resource.data.get('leadId', '') == leadOf(request.resource.data.get('lineupId', ''));
+         the department must be the position's own for 'team' as for 'join'
+update, delete: unchanged. The team's leader reads; only the office and the department's leaders answer or remove
+```
+
+  What it guarantees: only the person asks, for themselves; the team's leader named on a request is truly that team's leader, so
+  nobody can make a request readable by someone else; a team's leader cannot change or delete it.
+
 `crews` and `teamPools` need no rule change. No new collection, so the history and deleted-record lists stay as they are.
 
 ### 7.2 Limits other than size
@@ -654,6 +703,22 @@ Two more small changes:
 
 Firebase refuses 256,000; `tests/access.test.js` keeps the estimate at or under 250,000. **It fits.** The true compiled size could not
 be read in this session (no Google key), so the rules lab is the real test, as always.
+
+**Brought up to date, 17 Dec 2026.** `main` has grown since (D3, members see more, Find a Midweek Group): it measures 246,320 at
+0.158.0, 680 bytes under the stop sign of 247,000. With the owner's answers:
+
+| | About, compiled |
+|---|---|
+| Teams as measured above (the office and department leaders) | +2,725 |
+| Q2: ask to join or form a team (measured on a sketch: 89 tokens) | +478 |
+| Q8: certain Sundays, kept as short text (17 tokens) | +91 |
+| Q11, position clashes | 0 |
+| **Teams in all** | **about +3,300. Allowance: 3,500** |
+| `main` after step N1 of "One shape for notes" (`one-shape-notes-design.md`) | 243,300 |
+| **With teams** | **about 246,600; at most 246,800** |
+
+**So T2 starts after step N1 is merged, not before** (today it would end near 249,800: under the test, but well past the stop
+sign). T2 stops and tells the owner if the estimate would pass **247,000**.
 
 **What could make it not fit:** "how often at each service" also needs rule size, and its design is not written. If both together would
 pass 250,000, whichever is built second **stops and tells the owner**. The cheapest things to give up, in order: the field list in
@@ -681,6 +746,8 @@ team), on the free plan: 50,000 reads and 20,000 writes a day. The app keeps wha
 | A volunteer in a team | **0** (their team came with "the groups I am in", which they already ask) |
 | The church office | **0** (they already hold every serving group) |
 | A department leader who rosters their department | 1 per such department on a fresh load, plus one per team that changed |
+| A team's own leader who is neither in the church office nor a leader of that department | 1 at each start: "the requests that name me as the team's leader" (Q2). An empty answer still counts as one. For 30 teams, about 90 a day |
+| Someone asking to join a team | 0 (their own offers are already asked for) |
 | The reminders robot | 0 (it already reads departments, where the names are) |
 
 Rostering itself costs the same as today. A team's scheduled positions are the same records as a single person's, written once each;
@@ -714,6 +781,7 @@ Opus counts all of this again against the real code in T2 and says where it diff
 |---|---|
 | **The message when a roster is published** | One per person, as today. Each line for a team's scheduled position adds "with {team}": "Sun 12 Jan · 10am · Guitar · with Band A". Drawn from the scheduled position's `lineupId` and the department's `lineupNames`, both already on the phone |
 | **Reminders** (the nudge 7 days before, 4 days, 2 days, the note the day before) | The same timing and the same people. The words add "with {team}". Nothing is sent to "the team" as a whole. The robot already reads departments, so the name costs it nothing. No reminder on a day the person is away, as today |
+| **Asking to join or form a team** (Q2) | No message is stored. The request is a record the church office, the department's leaders and the team's leader already read (or, for the team's leader, now ask for), and each of their phones works out the note "Naledi D. asks to join Band A" in Messages, as `one-shape-notes-design.md` section 2.4 sets out. **Not now** uses the answer to an offer that exists today (the roster note `offer`): no new rule. Until phone notifications are built nobody can tell the difference; after that, this note will not make a phone buzz |
 | **Being added to or taken out of a team** | **No automatic message in the first build.** The person sees the team on Me → Serving at once, and hears with the first published roster as usual. Roster messages are checked very tightly by the rules and are near Firestore's step limit; a new kind of note would cost about 400 bytes and a careful read. The office can write to the members through Messages wherever they may already write to them |
 | **I can't make it** (a published roster) | The department's own setting, exactly as today: **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. The note to the department's leader and the office names the team: "Naledi can't serve: Piano · Band A · 12 Jan". The reason goes only where it goes today |
 | **The cover chain** (Ask the next free person) | Unchanged: 3 people, 24 hours each, 6 hours within 3 days. Who may be asked is still `coverFor`: free people in that position. The person who says yes takes the scheduled position **with its `lineupId`**, so they show as serving with the team that day. They are not added to the team |
@@ -742,7 +810,7 @@ the real rules and the copy), V = screens (`tests/app/rostering.js`, `tests/app/
 5. E Band A and Band B, every 2 weeks: A, B, A, B over a quarter; the same when the three months are filled one after the other.
 6. E Three monthly teams: A, B, C, a Sunday filled singly, then A.
 7. E A weekly team and a monthly team in one department.
-8. E A cancelled Sunday: the team that missed serves next.
+8. E A cancelled Sunday: **the rota carries on** (Q11). Band A's Sunday is cancelled; Band B serves next, then Band A. The same whether the roster was made before the Sunday was cancelled or not, and the same when the months are filled one after the other.
 9. E A special service doesn't move the rotation; a team serves there only when its `times` names it.
 10. E A resting team is never placed.
 11. E Two teams with different positions in one department both serve on a day; Band B is not placed beside Band A.
@@ -791,7 +859,7 @@ the real rules and the copy), V = screens (`tests/app/rostering.js`, `tests/app/
 44. R A leader's scheduled position with a `lineupId` is allowed; one of 41 characters is refused.
 45. R A leader changes `lineupNames` and `onDecline` on their own department and nothing else.
 46. R A draft scheduled position of a team stays unreadable for a volunteer and a partner (the existing test still runs).
-47. R Rule size at or under 250,000; `tools/rule-steps.mjs` for a leader's save and for a team of 8 put on a date.
+47. R Rule size at or under the stop sign of 247,000 (section 7.3); `tools/rule-steps.mjs` for a leader's save and for a team of 8 put on a date.
 
 **Screens**
 48. V The Teams strip shows inside its department; no empty section where there is none.
@@ -808,11 +876,44 @@ the real rules and the copy), V = screens (`tests/app/rostering.js`, `tests/app/
 59. P The printed roster and the PDF have the **Team** row, in words, and no row for a department without a team.
 60. V Everything above at 390px in English, isiXhosa and Sesotho.
 
+**The owner's answers (17 Dec 2026)**
+61. E Certain Sundays: a team with `weeks: '13'` serves the 1st and 3rd time its service's weekday falls in each month, and on no other date; `lineupWeek` is right for a month that starts on a Sunday and for a fifth Sunday.
+62. E A 1st-and-3rd team and a 2nd-and-4th team never meet; a fifth Sunday is filled one person at a time; a team that names the 5th serves it.
+63. E A team with certain Sundays and a team that goes by "how often" in one department: the first has its Sundays, the second takes turns on the rest.
+64. E A team that stands down is first the Sunday after; that is not counted as a turn.
+65. E `lineupIssues` flags certain Sundays that add up to more than a member chose.
+66. S Asking to join: the request is saved with the team's leader as `leadId`; **Add to the team** saves the team and removes the request in one batch; **Not now** keeps it with the reply; withdrawing removes it.
+67. R A volunteer asks to join a team in a department of a position named on the request; a request for someone else, with a field not on the list, or with a `leadId` that is not that team's leader is refused.
+68. R The team's leader reads a request that names them, by get and by the list question, and cannot change or delete it; another team's leader and an ordinary member cannot read it; the Rector still reads every offer, also one saved before `leadId` existed.
+69. R `weeks` of `'13'` and `''` are accepted; `'6'`, `'ab'` and six digits are refused.
+70. R Rule steps for the fourth person on one sign-in asking to join a team.
+71. V Serve: **Ask to join a team** shows only to someone who serves in that department; the window offers the teams and **A new team**; the asker sees "Waiting for an answer" and **Withdraw** on Me → Serving.
+72. V The church office and a department's leader see the request on the team's card with **Add to the team** and **Not now**; a team's own leader sees it with no buttons.
+73. V The New team window: **Certain Sundays** shows the five chips; the card reads "1st and 3rd Sunday".
+
 ---
 
 ## 11. Owner's decisions
 
 Each in plain words, with a recommendation. The build prompts in section 12 are written for the recommended answers.
+
+**Answered by the owner on 17 Dec 2026.** Eight as recommended; three changed (marked), costed in section 13.
+
+| # | The owner's answer |
+|---|---|
+| Q1 | The church office everywhere; a department's leaders too, for their own department and only with people already serving in it |
+| Q2 | **Changed.** Yes: a volunteer may ask to form or join a team. The team's leader and the Administrator get the message |
+| Q3 | Each team chooses: find a stand-in, serve one short, or stand down. Half or more away: it stands down |
+| Q4 | Yes, in more than one team, with an amber warning when it adds up to more than they chose |
+| Q5 | One or several services |
+| Q6 | A team may have its own leader ("Team leader"), with no extra rights in the first build |
+| Q7 | Its own name; the app suggests "{Department} team A" |
+| Q8 | **Changed.** "How often" **and also** "1st and 3rd Sunday" |
+| Q9 | The team's rhythm for the team's dates; the person's own choice for the rest; amber when a team asks for more than someone chose |
+| Q10 | Yes: team members see each other's names on Me even where "Who's serving with you" is off |
+| Q11 | **Changed.** Carry on as normal: the next team in the rota serves |
+
+The table below is the questions as they were asked on 15 Dec 2026.
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -838,6 +939,9 @@ Two things that are **not** questions, so there is no doubt:
 ## 12. The build prompts
 
 Also saved, word for word, as the project document `claude/teams-build-prompts.md`.
+
+**Read these prompts together with section 14**, which lists what each needs since the owner's answers. The prompts below are as
+written on 15 Dec 2026, for the recommended answers.
 
 ### The order
 
@@ -1008,6 +1112,249 @@ Step T7 (teams-help): help answers for teams, checked against the screens, plus 
 
 ---
 
+## 13. The owner's answers that differ, and position clashes (the Architect, 17 Dec 2026)
+
+Checked against `main` at 0.158.0 (`c66038b`). Rule bytes are measured with `tools/rules-size.mjs` on sketches of the changed
+lines; nothing was compiled or run. "Reads" is on the free plan (50,000 a day).
+
+| | Rule bytes | Reads | Screens | Advice |
+|---|---|---|---|---|
+| **Q2** Ask to form or join a team | about 480 | 1 at each start, only for a team's own leader | One button, one small window, one line on three cards | **As chosen** |
+| **Q8** Certain Sundays | about 90 | None | Five chips in the New team window | **As chosen** |
+| **Q11** The rota carries on | None | None | None | **As chosen** |
+| **Position clashes** | **None** | None new | One row on a position's window | A small step of its own (T8) |
+
+### 13.1 Q2: a volunteer may ask to form or join a team
+
+**What you chose:** a volunteer may ask, and the team's leader and the Administrator get the message.
+**What I had advised:** no button yet, because a request built the old way costs 400 to 600 bytes for its own rules, and another
+400 or so for a new kind of message.
+
+**What it costs built on "One shape for notes" (`one-shape-notes-design.md`, section 2.4): about 480 bytes, and nothing in
+Messages.** A request is a record that the right people read; their phones work the note out.
+
+| | |
+|---|---|
+| **Who may ask** | Someone who already serves in that department. Someone new joins the department first, the usual way, so the owner's rule of 8 Dec 2026 holds: nobody is put in a team who has not offered |
+| **Where** | Serve, on the department's card: **Ask to join a team** (section 5.4) |
+| **What is saved** | One `serveOffers` record: `kind: 'team'`, the person, their position, the department, `lineupId` (the team; `''` for a new team), `leadId` (that team's leader, if it has one), a note of at most 300 characters, `status: 'waiting'` |
+| **Who sees it** | The asker. The church office, which includes every Administrator. The department's leaders. The Rector, who reads every offer. And, new, the team's own leader |
+| **How they hear** | In Messages, as a note each phone works out from the request: "Naledi D. asks to join Band A". It opens the team's card. Also on the team's card itself |
+| **Who answers** | Whoever may set up teams in that department (Q1): the church office, or the department's leaders where they roster it. **Add to the team** puts the person in their position in the team and removes the request, in one save. **Not now** keeps the request with a short reply, and the asker is told with the answer-to-an-offer message that exists today |
+| **The team's own leader** | Reads it and is told. Cannot answer: Q6 gave a team's leader no rights in the first build. The card says who to talk to |
+| **Asking to form a new team** | The same window with **A new team** chosen. The note says who they would like to serve with. No picking of people: a volunteer does not see the department's list |
+| **Withdrawing** | The asker, on Me → Serving, as for any offer today |
+| **Left behind?** | A request is removed when it is answered with Add, when the asker withdraws and when the team is deleted. T2 checks that a person's offers are removed when their information is deleted, and adds it if not |
+
+**Reads.** Nothing for the asker, the office or a department's leaders: they already ask for these records. A team's own leader who
+is not one of those asks one more question at each start. For 30 teams and three openings a day that is about 90 reads, under
+0.2% of the day's allowance. A phone asks only when its person is named leader of a team, which it knows from the teams it
+already holds.
+
+**Three things to know.**
+- The rules check that the department is the position's own. They do not check that the asker holds that position: the screen
+  offers the button only where they do, and nobody enters a team without the office or a leader adding them, where the list of
+  who serves in the department is checked (section 6.1).
+- A request keeps the leader it named when it was made. If the team gets a new leader while a request waits, the new leader does
+  not see that one. The office and the department's leaders still do.
+- Once phone notifications are built, a note worked out on a phone does not make it buzz. If that matters for these requests, a
+  stored note can be added then, for about 400 bytes.
+
+**A smaller version, if room is short:** leave the team's leader out (they hear from the department's leader). About 40 bytes
+instead of 480. I do not advise it: you asked that the team's leader hears, and 480 bytes fits.
+
+### 13.2 Q8: "1st and 3rd Sunday" as well as "how often"
+
+**What you chose:** both. **What I had advised:** "how often" only, the rest later.
+
+| | |
+|---|---|
+| **How it is kept** | `weeks: '13'` on the team (section 2.1). One digit for each Sunday of the month, 1 to 5 |
+| **What "Sunday" means** | The service's own weekday. For a Wednesday service, the 1st and 3rd Wednesday |
+| **What the roster does** | A team with certain Sundays is due on exactly those dates, and is tried before the teams that take turns (section 3.4). The other Sundays go to the teams that go by "how often", or are filled one person at a time |
+| **A fifth Sunday** | Nobody's, unless a team ticks the 5th. Filled one person at a time |
+| **A cancelled Sunday** | The team misses it. Nothing to work out |
+| **By hand** | Unchanged: a person may still put any team on any date |
+| **Warnings** | The amber line of Q9 also counts certain Sundays: two Sundays a month is more than "monthly" |
+| **Screen** | One more chip under **How often?**, **Certain Sundays**, which shows five chips. The owner's own example (every second week) is still 6 taps; "1st and 3rd" is 3 more |
+| **Rule bytes** | About 90, as short text. A list would be about 320 |
+| **Reads** | None |
+
+**Advice: as chosen.** It is cheap, and the church already thinks this way (communion on the 1st Sunday at 10am and the 2nd at
+8am and 5pm).
+
+### 13.3 Q11: after a cancelled Sunday, the rota carries on
+
+**What you chose:** the next team in the rota serves. **What I had advised:** the team that missed out serves next.
+
+It needs no rule, no read and no screen. It changes one thing in the roster engine (section 3.4):
+
+- **A cancelled regular service counts as the turn of the team that was due.** If the roster had been made, the team's scheduled
+  positions at that service are the turn. If it had not, the engine works out which team was due on that date, in date order,
+  from the services and scheduled positions the phone already holds. Nothing is written down for it.
+- So: Band A, Band B, *(Band A's Sunday cancelled)*, Band B, Band A.
+- A team with certain Sundays simply misses a cancelled one.
+
+I had written on 15 Dec that this choice "would need the pattern in Q8". It does not: the engine can replay the missed turn.
+
+**A team that stands down is different, and I have kept it as designed:** when half a team is away, the next team steps in and
+the team that stood down is first the Sunday after. Your answer was about a cancelled Sunday. If you want the calendar to rule
+there too (the team that stepped in then serves twice running), say so: it is one line in the engine.
+
+**Advice: as chosen.**
+
+### 13.4 Position clashes (roadmap line 186; held since 30 Nov 2026)
+
+**Your answers:** same service only; warn only, do not block; set for each clash: everyone, staff only, or congregation only.
+
+| | |
+|---|---|
+| **How it is kept** | On the two positions themselves: `clash: { '<the other position>': 'all' \| 'staff' \| 'others' }`. A clash counts when either position names the other |
+| **Why there** | Every phone already reads positions, and the church office may already write any part of a position (the rule has no list of fields). So **no rule bytes and no new read**. The roster settings record has a strict list of fields: putting clashes there would cost rule size |
+| **Same service only** | Checked for one person's scheduled positions at one service. Two services on one Sunday never clash |
+| **Warn only** | An amber line in the check before publishing, in the window that offers people for a place, and on the grid: "Naledi is on Sound and Reading at the same service. These clash." Nothing is refused, and a roster with a clash can be published |
+| **Suggest (auto-fill)** | Unchanged: it never gives one person two positions at one service today |
+| **For whom** | **Everyone**; **Staff only** (Administrators, Pastors, Roster coordinators, Children's ministry: the roster's existing list of staff); **Congregation only** (everyone else) |
+| **Today's general warning** ("Rostered for two jobs at the same service", never for staff) | Stays. Where a clash is set for that pair, the clash's own line replaces it, and it applies to staff when set so |
+| **Teams** | A person with two seats in one team is normally not flagged for two jobs (section 3.11). If those two positions clash for them, the team's card shows the amber line all the same |
+| **Screen** | Rosters → Positions, in a position's window: **Clashes with**, the other positions as chips; tap one and choose for whom. No new page |
+| **Who sees it** | Everyone who reads positions can read that two positions clash. It names no person |
+
+**Build.** One small step after the Teams screens, so two sessions never edit the roster pages at once: **T8**, section 14. It
+needs no change to `firestore.rules` or `js/store.js`, so no Architect's read.
+
+### 13.5 May Teams be built before "One shape for notes"?
+
+**After its first step, before its last.**
+
+- Today `main` is 680 bytes under the stop sign. Teams needs about 3,300. So T2 waits for step N1 (which changes nothing for
+  anyone and frees about 3,000).
+- Step N2a (the app works notes out; no rule change) goes before T2 as well, because both edit `js/store.js` and because T2's
+  "asks to join" note is one more note worked out on the phone. If N2a is not built when T2 starts, the request still shows on the
+  cards, and the note in Messages follows with N2a.
+- Step N2b (the rules for the notes no longer stored are removed) comes after T2 and T3. It waits a week for phones to update
+  anyway.
+
+The order: **N1 → N1r → N2a → T2 → T3 → N2b → N2br**, then T4 to T8 beside the rest of the rules queue.
+
+---
+
+## 14. What the build prompts now need (for `claude/teams-build-prompts.md`)
+
+Paste this under "The order" in the project document. The prompts there stay as written; each step also does what is listed here.
+
+### For every step
+
+- **Needs first:** step N1 of "One shape for notes" (`one-shape-notes-1`) merged. T2 also after `one-shape-notes-2a`.
+- **The rule size line in T2 changes:** the design now measures about 246,600 with teams, from 243,300. **Stop and tell the owner
+  if the estimate would pass 247,000** (it said 250,000). Allowance: 3,500 bytes.
+- Read sections 13 and 14 of `docs/architecture/handover/teams-design.md` as well as the sections each prompt names.
+
+### The owner's decisions (this replaces "[Claude fills these in …]" in T2)
+
+- Q1: the church office everywhere; a department's leaders too, for their own department, only with people already serving in it.
+- Q2: a volunteer may ask to join a team or to form one. The team's leader and the church office are told. Section 13.1.
+- Q3: each team chooses: find a stand-in, serve one short, or stand down. Half or more away: it stands down.
+- Q4: a person may be in more than one team; amber when it adds up to more than they chose.
+- Q5: one or several services.
+- Q6: a team may have its own leader, with no extra rights. They read requests to join their team; they do not answer them.
+- Q7: its own name; the app suggests "{Department} team A".
+- Q8: "how often", or certain Sundays of the month (`weeks`). Section 13.2.
+- Q9: the team's rhythm for the team's dates; the person's own choice for the rest; amber when a team asks more than someone chose.
+- Q10: team members see each other's names on Me even where "Who's serving with you" is off.
+- Q11: after a cancelled Sunday the rota carries on. A team that stands down is first the Sunday after. Section 13.3.
+
+### T2 (teams-data) also builds
+
+1. **`js/roster.js`**, tests first: `lineupWeek(date)`; `lineupDue` puts the teams whose `weeks` names the date first, and never
+   places such a team on another date by itself; `lineupLast` counts a cancelled regular service as the turn of the team that was on
+   it or, with no roster made, of the team that was due (replayed in date order, nothing written); `lineupIssues` counts certain
+   Sundays against a member's own choice. Tests 8 (changed) and 61 to 65.
+2. **`js/store.js`:** `askLineup(positionId, lineupId, note)` (the person's own request; `leadId` read from the team),
+   `answerLineupAsk(offerId, 'add' | 'notnow', reply)` (`add`: the team saved with the person in their position, and the request
+   removed, in one batch; only where `Hub.can('rosters.lineups', departmentId)`), withdrawing through what exists; `plan()`: a
+   person named leader of a team, who is not in the church office and does not lead its department, asks for
+   `serveOffers` where `leadId` is them; a team's requests are removed when the team is deleted. Test 66.
+3. **`js/notes.js`** (if step N2a has made it): the note "{name} asks to join {team}", worked out for the church office, the
+   department's leaders and the team's leader from a waiting request. If it does not exist yet, leave a line in the handover.
+4. **`firestore.rules`**, the copy and the tests: `weeks` in `okLineup`; `serveOffers` as sketched in section 7.1. The read for
+   `leadId` goes **before** `rector()` and uses `get('leadId', '')`, so an offer saved before the field existed is still read by
+   everyone who reads it today. Tests 67 to 70.
+5. **Prove and report, with the three in section 7.4:** the team leader's list question (`leadId` equal to their own id) passes in
+   the emulator and in the Rules lab; `tools/rule-steps.mjs` for the fourth person on one sign-in asking to join a team.
+6. **Demo data:** one waiting request to join Band B.
+
+### T3 (teams-read) also checks, with its own requests
+
+- `weeks`: `'13'` accepted; `'6'`, `'ab'` and six digits refused.
+- A request for someone else, or naming a leader who is not that team's leader, is refused. The team's leader reads the request
+  and cannot change or delete it. Another team's leader cannot read it. The Rector reads an offer that has no `leadId`.
+- With made-up data: Band A's Sunday is cancelled, before and after the roster is made: Band B serves next both times. A team on
+  the 1st and 3rd Sunday is never placed on the 2nd. A team that stood down is first the Sunday after.
+
+### T4 (teams-screens-a) also builds
+
+- **The New team window:** the chip **Certain Sundays** and its five chips (section 5.2). The team's card says "1st and 3rd Sunday"
+  where it says "Every 2 weeks" for the others.
+- **Serve:** **Ask to join a team** and its window (section 5.4), only for `Hub.can` as the handover names it.
+- **Me → Serving:** the asker's waiting line with **Withdraw**; a team leader's card shows who asks (section 5.3).
+- **Rosters → Departments and My department:** on a team's card, "Naledi D. asks to join" with **Add to the team** and **Not now**
+  (a short reply), shown as buttons only to whoever may set up teams there.
+- Tests 71 to 73. Count the taps: asking is 3 (the button, a team, **Ask**).
+- The What's new line and the Did you know? tip name asking to join.
+
+### T5 (teams-screens-b)
+
+- The quiet "due next" mark follows `lineupDue`, so a team with certain Sundays is marked on its Sundays.
+- The summary after **Suggest** says, where it applies, "{team} serves the 1st and 3rd Sunday".
+- Nothing extra for a cancelled Sunday: the engine has done it.
+
+### T6 (teams-words)
+
+- More lines to check. The words for "1st" to "5th Sunday" and "Certain Sundays" need a fluent speaker in isiZulu, isiXhosa and
+  Sesotho: list them first in `teams-fluent-review.md`.
+
+### T7 (teams-help)
+
+- **How do I join a team?** now describes **Ask to join a team**, who sees the request and who answers.
+- **How do two teams take turns?** adds certain Sundays, and what happens after a cancelled Sunday.
+- A new answer: **What does "Certain Sundays" mean?**
+
+### T8 (position-clashes): a new step, after T6 is merged
+
+**Step T8 (position-clashes): say which positions clash at one service, and warn when someone is on both. Run at Claude Sonnet 5.5, effort high.**
+
+```
+Thread: position-clashes
+Parent: teams-build
+Needs first: teams-words
+Not at the same time as: teams-help, rostering-easier
+Branch: position-clashes
+Architect read before merge: no
+```
+
+> Say which model and effort you are running at. Read "Ground rules for every step" in `claude/rostering-easier-prompts.md` and
+> section 13.4 of `docs/architecture/handover/teams-design.md`. Work on branch `position-clashes` from the latest `main`.
+> **Do not change `firestore.rules` or `js/store.js`.** If something seems to need either, stop and tell the owner.
+>
+> 1. **`js/roster.js`** (pure; tests first in `tests/roster.test.js`): `clashFor(positions, a, b, person)` gives `''` or the reason,
+>    reading `clash` from either position and the person's access role for **Staff only** and **Congregation only** (the existing
+>    list of staff). `check` adds one amber warning for each person on two clashing positions at one service. `overcommitted`
+>    keeps "Rostered for two jobs at the same service" except where a clash is set for that pair. `candidates` marks a person
+>    amber, never red, when the place would clash. `lineupIssues` flags a member whose two seats clash. Auto-fill is unchanged.
+> 2. **Rosters → Positions**, in a position's window: **Clashes with**: the other positions as chips; tapping one offers
+>    **Everyone · Staff only · Congregation only · No clash**. Saved as you go, on both positions, through `Store.put`.
+> 3. The amber line on the grid, in the window that offers people, and in the check before publishing. Never a block.
+> 4. Words in the five main languages; a help answer **"What is a position clash?"**; a What's new line for people who make
+>    rosters; the last version number, or the middle one if you judge it a feature.
+>
+> Tests: two positions that clash for everyone, for staff only and for the congregation only; the same two at different services
+> never clash; a roster with a clash can still be published; a clash set on one position only still counts. Check at 390px. Run
+> the full browser test. End the pull request's description with `Thread: position-clashes` and `Architect read: not needed`.
+> Merge when every check is green and the branch has the latest `main`. Save `claude/position-clashes-status.md` to the project.
+
+---
+
 ## What must not change
 
 - Serving together: families, friends and keep apart, on screen, in the rules for their members, and in the engine.
@@ -1018,3 +1365,5 @@ Step T7 (teams-help): help answers for teams, checked against the screens, plus 
 - Trainees never count toward the number a position needs.
 - No contact details, and no reason for being away, to a department's leader or to a team's members.
 - The words: schedule, request, scheduled position, the church office. Never "turn" on a screen.
+- Asking to join a team changes nothing by itself: only the church office or the department's leaders put a person in a team.
+- A position clash only ever warns. It never refuses a save and never stops a roster being published.

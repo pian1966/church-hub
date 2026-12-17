@@ -145,9 +145,10 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **Pastoral care: the Dates section and Record a visit's follow-up rows** (owner may ask for the same chips-and-calendar-button treatment as What they need; Record a visit's follow-up still uses the old `.v-need` row).
   - ⬜ **Pastoral care: should Add from the paper list be on the page too?** (asked in the pull request for `care-entry-screens`; it is still under ☰.)
   - ⬜ **Pastoral care's browser tests are unsteady on GitHub** (Sonnet, medium): in Browser D, "would now visit 7 people" and "naming a visitor who already has six people shows a gentle warning" each failed once on 12 Dec 2026 and passed on a re-run, on pull requests that don't touch Pastoral care. Make the tests in `tests/app/visits.js` wait for their data, as `1bddcc6` did for one of them.
-  - ⬜ **Step 8b – the Architect's second read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.1). Built in
-    step 7 and fixed in step 7b (V1 to V4 of `claude/visits-robot-read-fable.md`): `robot/care-reminders.js`, `robot/remind-kit.js`,
-    Settings → Reminders → Pastoral care. Not switched on anywhere yet.
+  - ⬜ **Step 8c – the Architect's third read of the email robot** (Fable; pull request #594, branch `visits-robot-opus`, 0.158.1). Built in
+    step 7, fixed in step 7b (V1 to V4 of `claude/visits-robot-read-fable.md`) and step 7c (V5 and V6 of
+    `claude/visits-robot-second-read-fable.md`): `robot/care-reminders.js`, `robot/remind-kit.js`, Settings → Reminders → Pastoral care.
+    Not switched on anywhere yet.
   - ⬜ **Check whether Messages can show a late *tomorrow* reminder** (Sonnet): the email robot no longer sends "You are helping tomorrow"
     or "Please pray and make contact tomorrow" late (V1); Messages keep 7 days – can each person's own app (`Store.careTick`,
     `Visits.remindersFor`) still show one on a later day?
@@ -164,6 +165,11 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **L5 – the care robot's log says "2 old notes deleted" every day**, whether or not there was anything to delete. Only the owner reads it.
   - ⬜ **L6 – `docs/POPIA.md`: while pastoral care reminders are on, everyone's own app makes a copy of their own address** (as roster
     reminders do) – one line of wording beside "a Pastor's app keeps the copies".
+  - ⬜ **L7 – a helper named today for tomorrow, after the day's reminders have gone (after 07:00), gets no "You are helping tomorrow"
+    email**: today's pass is over, and tomorrow the line is dropped as late (V1). They are told in Messages the moment they are named.
+  - ⬜ **L8 – not checked, worth a look: a need keeps the Care Group it was made under (`gid`).** If the person's group changes, or consent
+    comes later, the new group's leader's phone may not hold the older needs – on the screen or for the timetable. Seen while reading
+    (`claude/visits-robot-second-read-fable.md`), not proved; older than pull request #594.
   - ⬜ **Pastoral care settings say "Saved." again** (Sonnet): `Store.setSettings` returns nothing, so `.then` after it in
     `js/visits/settings.js` (`put`) and `js/visits/team.js` stops with an error after the setting is saved. Make it return a promise.
   - ⬜ **Church health lines for the care robot** (Sonnet): `robotStatus/care` holds counts (`sentMail`, `failed`, `noCopy`, `flags`,

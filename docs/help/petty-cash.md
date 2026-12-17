@@ -199,7 +199,9 @@ the Keeper spent it), and the Keepers and Administrators when cash is to be move
 Administrators and Council members are asked once the first approval is given. You are told when your spend is approved, sent back
 (with the note) or paid back, and the Keepers and Administrators when a wallet goes below its low amount. Nobody is told about their own
 change, and nobody is told twice. A spend saved without the internet is told about when it is sent. Tap **Open it** in the message to
-see the spend. You can reply to a message like any other.
+see the spend. Your own phone also makes these messages from the spend itself, so you see one even if it was never sent to you:
+**approved**, **sent back** and **paid back** show for 14 days, a waiting spend until it is dealt with, and a low wallet while it is low.
+You can reply to a message like any other, except one your own phone made (it has no **Reply** button).
 
 ## Who can see petty cash?
 For: Everyone

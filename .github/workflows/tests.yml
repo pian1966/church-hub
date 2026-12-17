@@ -123,6 +123,8 @@ jobs:
         run: node tests/events.test.js && node tests/event-mail.test.js && node tests/name-list.test.js
       - name: Roster reminders (what is due when), the reminder robot and the pastoral care reminder robot
         run: node tests/remind.test.js && node tests/roster-reminders.test.js && node tests/care-reminders.test.js
+      - name: Notes a phone works out for itself (one shape for notes, step 2a)
+        run: node tests/notes.test.js
       - name: Pastoral care and visits (js/visits.js, and the rules' copy)
         run: node tests/visits.test.js && node tests/rules-visits.test.js
       - name: Keep the database emulator between runs

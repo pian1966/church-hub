@@ -344,6 +344,15 @@ nobody connects a Google account, and what is in the meeting or the document sta
   (Sent → Read by …). The names come from records the sender may already see, or the group's own list of names.
   Sending and deleting are in the audit log (to whom and how many – not what the message says). The Write page asks people
   not to put private or medical details in a message to a group.
+- Notes worked out on the phone (0.158.5, one shape for notes step 2a; `js/notes.js`): some notes are no longer kept in the
+  database at all, because the reader's own phone can make them from records it already loads – a person's own roster and event
+  reminders, a team leader's "still to answer", Petty cash's notes, and, on Administrators' and Pastors' phones, the two Office
+  notices (someone applied to become a Church Partner; someone asked to join a Midweek Group). An Office notice is made from the
+  request (the application or `lifeAsks` record they already load) in the app's own words with the person's name – never a title
+  or text anyone sent. Nothing new is collected or kept anywhere; what the phone keeps is which of these notes were read or
+  "deleted" (hidden), as record numbers, for that sign-in only – never on a shared or public computer – and it is cleared at
+  sign-out, when the device's copy is wiped, on a deletion request and when "shared or public computer" is ticked. Until step 2b
+  the Petty cash and Office notes are also still written, so phones on older copies still get them.
 - To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
 
 ## Leadership groups (the Council, elders, leaders)
@@ -496,8 +505,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   and roles), as pictures for Church Partners, who can't download them. Every print and download is in the audit log, and the
   page itself says to keep it safe and shred it after the event.
 - Kept on a sign-up: who signed up, the names of those coming, how many guests, the language for emails, and an email address
-  **only** if the person ticked *Email me reminders too* (consent, for that event only). The reminder in Messages is written by
-  the person's own app into their own inbox.
+  **only** if the person ticked *Email me reminders too* (consent, for that event only). The reminder in Messages is worked out on
+  the person's own phone from the event and their sign-up, and is no longer kept in the database (0.158.5, one shape for notes
+  step 2a; ones written by older copies stay until deleted). Read or not is kept on that phone (record numbers only).
 - The email robot (`robot/event-mail.js`, GitHub Actions) reads events and sign-ups, sends the reminders through the church's
   Gmail and notes which went (`mailed`); it can change nothing else, and its public log has counts only.
 - How long: sign-ups are deleted 30 days after the event, events a year after (`Events.staleSignup`, `staleEvent`, run when an
@@ -595,7 +605,11 @@ nobody connects a Google account, and what is in the meeting or the document sta
   `pettyNote`). The message itself holds only a title ("A petty cash spend is waiting for you") and which entry or tin it is about –
   no amount, no description, no names – because Administrators and Pastors can read every message and Pastors don't see petty
   cash. The amount, what it was for and who spent it are shown only when the reader, who may see that entry, opens Messages. Never
-  the slip photo. **Purpose and basis:** the same as the entries.
+  the slip photo. **Purpose and basis:** the same as the entries. From 0.158.5 (one shape for notes, step 2a) the reader's own phone also
+  works each of these notes out from the entry or tin it already holds – nothing new is kept, and nobody gets a note about an entry their
+  phone may not load. They are still written as well, for now, so a phone on an older copy still gets them; step 2b stops writing
+  them, and then they are no longer kept in the database. Read or not, for a worked-out note, is kept on that phone only (record
+  numbers), and cleared at sign-out.
 - **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or
   download a report, which names who spent what. Each print and download goes to the audit log. A printed or downloaded copy is
   outside the app: keep it with the church's financial records.
@@ -807,7 +821,10 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   interest as the roster). The choice stays theirs. At most once a day for each way (its id is made from what it is about; the database rules check it).
 - **What a reminder says.** The turn: the team or role, the day, the time and the church's name, and how to answer. The day-before message (in Messages only,
   never email or SMS) says what and when: "Tomorrow, Sun 14 Dec, you are serving at 10:00 as Reader."  **Never a reason for declining** (the
-  reminder robot can't read one) and nothing about anyone else. Reminders in Messages are written by each person's own app, to themselves. The robot's own
+  reminder robot can't read one) and nothing about anyone else. Reminders in Messages (and a team leader's "still to answer") are worked out on each person's own phone from the scheduled
+  positions it already holds, and are no longer kept in the database (0.158.5, one shape for notes step 2a; ones written by older copies stay until
+  deleted). Read or not is kept on that phone only, for that sign-in (record numbers, never names; never on a shared or public computer), and is
+  cleared at sign-out. The robot's own
   messages carry no words at all (no title, text or sender name; their dates are dates only), and the ids of these messages are kept for them: nobody can
   take one first with another message.
 - **Who delivers it.** The church's own accounts: Google (the church's Gmail) receives the email address and the email, and BulkSMS receives the mobile

@@ -46,6 +46,19 @@ module.exports = async function (ctx) {
   check(Object.keys(docs).filter(k => k.startsWith('messages/petty_pe3_')).length === 2, 'and nothing twice');
   check(docs['pettyNames/p05'] && docs['pettyNames/p05'].name === 'Sipho Dlamini' && docs['pettyNames/p02'] && docs['pettyNames/p02'].name === 'Thandi Mokoena',
     'the names on the records are kept with them (his own, and those the Keeper can see)');
+  // One shape for notes, step 2a: her own phone also works the "paid back" note out from the entry – shown once beside the stored one
+  {
+    const paidDocs = JSON.parse(JSON.stringify(docs));
+    let th = await session('thandi.mokoena@example.com', paidDocs); await th.go('messages'); await th.page.waitForSelector('.msg');
+    let shown = await th.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));
+    check(shown.filter(x => x === 'petty_pe3_paid_p02').length === 1 && !(await th.page.evaluate(() => Store.get('messages', 'petty_pe3_paid_p02').local)), 'the spender: the stored “paid back” note and the one her phone works out (the same id) show once – the stored one');
+    await finish(th);
+    delete paidDocs['messages/petty_pe3_paid_p02'];
+    th = await session('thandi.mokoena@example.com', paidDocs); await th.go('messages'); await th.page.waitForSelector('.msg');
+    shown = await th.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));
+    check(shown.filter(x => x === 'petty_pe3_paid_p02').length === 1 && (await th.page.evaluate(() => Store.get('messages', 'petty_pe3_paid_p02').local)) === true && /paid back/i.test(await th.text()), '…and with no stored one (a phone on an older copy didn’t send it), her phone still shows it, worked out from the entry');
+    await finish(th);
+  }
   // Top up
   await s.go('petty'); await s.page.click('.pc-tin [data-act="petty:topup"][data-tin="pt1"]'); await s.page.waitForSelector('#pc-amt');
   await s.page.fill('#pc-amt', '200'); await s.page.fill('#pc-note', 'From the Sunday plate'); await s.page.click('[data-act="petty:topupsave"]'); await s.settle();

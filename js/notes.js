@@ -1,0 +1,198 @@
+/*
+ * Church & Trellis – notes a phone works out for itself (one shape for notes, step 2a; docs/architecture/handover/one-shape-notes-design.md).
+ * Pure: nothing here reads or writes the database. Tested: tests/notes.test.js.
+ *
+ * A note is something the app writes for a part of the app ("you are serving soon", "your spend is approved"). Where the reader's own
+ * phone already holds the record a note is about, the phone makes the note itself and Messages shows it like any other. Each note
+ * here has exactly the shape and the id the stored note has had (so a stored copy and a worked-out one are shown once: the stored one
+ * wins), plus local: true. The owner's answers of 17 Dec 2026:
+ *   - own roster reminders (soon, please answer, tomorrow) and a leader's "still to answer" – Remind.toWrite / message, leaderNotices /
+ *     notice, as if nothing were stored yet (so only the latest one due for each service day);
+ *   - own event reminders, 3 days and 1 day before – Events.toRemind / reminder;
+ *   - the two Office notices, for Administrators and Pastors only: one for each Church Partner application that is waiting and each
+ *     request to join a Midweek Group that is waiting. The words are the app's own, made from the person's name in the reader's
+ *     language – never a title or body anyone sent. Ids: on_partnerApp_<application> and on_lifeAsk_<request>_<when it was made>;
+ *   - Petty cash: for each entry and wallet on the phone, the notes Petty.notices sends to this person, decided from how the entry
+ *     stands now. A "waiting", "transfer" or "second approval" note shows until it is dealt with; "approved", "sent back" and "paid back"
+ *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
+ * Nothing is worked out for a record the phone does not hold, so nobody sees a note about a record they may not see.
+ * Read or not, and hidden, are kept on the device by Store (js/store.js workedOut); a worked-out note cannot be deleted.
+ * POPIA: nothing new is kept anywhere – these notes are made from records the reader may already see.
+ */
+var Notes = (function () {
+  'use strict';
+  var DAY = 864e5, SHOW_DAYS = 14;
+  function lib(name, file) { return typeof window !== 'undefined' && window[name] ? window[name] : typeof globalThis !== 'undefined' && globalThis[name] ? globalThis[name] : require(file); }
+  function R() { return lib('Remind', './remind.js'); }
+  function E() { return lib('Events', './events.js'); }
+  function P() { return lib('Petty', './petty.js'); }
+  function M() { return lib('Msg', './messages.js'); }
+  function fill(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v && v[k] !== undefined ? v[k] : m; }); }
+  function byId(list) { var m = {}; (list || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
+  /** A time as the app stores it: 'yyyy-mm-dd HH:MM' (UTC). */
+  function stamp(ms) { return new Date(ms).toISOString().slice(0, 16).replace('T', ' '); }
+  function local(m, ms) { m.local = true; m.createdAt = stamp(ms); m.updatedAt = m.createdAt; return m; }
+  function digits(x) { return String(x || '').replace(/[^0-9]/g, ''); }
+
+  /* ---------- own roster reminders and a leader's "still to answer" ---------- */
+  /**
+   * d = { me, ids (this sign-in's people), name (the reader's name), turns (published), services, periods, teams, positions, away
+   * (their own dates away), cfg (rosterConfig/main), rosterTeam, offsetMin, dayWords: fn({ kind, date, turns }) → the day-before words }.
+   */
+  function roster(d, now) {
+    var Rm = R(), out = [], svcs = byId(d.services), months = byId(d.periods), turns = byId(d.turns), s = Rm.settings(d.cfg);
+    if (!d.me || !s.remindOn) return out;
+    Rm.toWrite(d.me, { turns: d.turns, services: d.services, periods: d.periods, away: d.away, cfg: d.cfg, offsetMin: d.offsetMin }, now, []).forEach(function (x) {
+      var at = now;
+      x.turns.forEach(function (t) {
+        var p = Rm.plan(t, { svc: svcs[t.serviceId], period: months[t.periodId], away: d.away, cfg: d.cfg, offsetMin: d.offsetMin }, now).filter(function (y) { return y.kind === x.kind; })[0];
+        if (p && p.at < at) at = p.at;
+      });
+      out.push(local(Rm.message(x, d.me, d.name, x.kind === 'day' && d.dayWords ? d.dayWords(x) : ''), at));
+    });
+    Rm.leaderNotices(d.ids && d.ids.length ? d.ids : [d.me], { turns: d.turns, services: d.services, teams: d.teams, positions: d.positions, cfg: d.cfg, rosterTeam: d.rosterTeam, offsetMin: d.offsetMin }, now, []).forEach(function (n) {
+      var at = now;
+      n.turns.forEach(function (id) {
+        var t = turns[id], svc = t && svcs[t.serviceId]; if (!svc) return;
+        var m = Rm.moments(svc, s, d.offsetMin), when = Rm.outOfQuiet(m.last > m.first ? m.last : m.first, s, d.offsetMin);
+        if (when < at) at = when;
+      });
+      out.push(local(Rm.notice(n, d.me, d.name), at));
+    });
+    return out;
+  }
+
+  /* ---------- own event reminders ---------- */
+  /** d = { me, events, signups, T (the reader's words), fmtDate }. Its words are made as at the moment it became due (or when they
+   *  signed up, if later), so they do not change while it is shown. */
+  function events(d, now) {
+    var Ev = E(), Rm = R(), out = [];
+    if (!d.me) return out;
+    Ev.toRemind(d.events, d.signups, d.me, [], now).forEach(function (x) {
+      var e = x.event, su = Ev.mine(d.signups, e.id, d.me), at = Ev.startOf({ date: e.date, time: '00:00' }) - x.r * DAY, joined = Rm.msOf(su && su.createdAt);
+      if (joined > at) at = joined;
+      if (!(at <= now)) at = now;
+      out.push(local(Ev.reminder(e, d.me, x.r, at, d.T || fill, d.fmtDate), at));
+    });
+    return out;
+  }
+
+  /* ---------- the two Office notices (Administrators and Pastors) ---------- */
+  /** The id of an Office notice, made from the request it is about (so the asker's app writes it once, and a new request after an
+   *  answered one gets its own). */
+  function officeId(about, rec) { return 'on_' + about + '_' + rec.id + (about === 'lifeAsk' ? '_' + digits(rec.createdAt) : ''); }
+  /** d = { me, manager (an Administrator or a Pastor), partnerApps, lifeAsks, groups (Midweek Groups), nameOf: fn(personId) → their
+   *  name as this phone knows it, T }. */
+  function office(d, now) {
+    var Ms = M(), Rm = R(), T = d.T || fill, out = [], groups = byId(d.groups);
+    if (!d.me || !d.manager) return out;
+    var add = function (about, rec, name, title, body) {
+      if (!rec || !rec.id || !rec.personId || rec.personId === d.me) return;
+      var m = Ms.officeNotice(about, { id: rec.personId, firstName: name, lastName: '' }, title, body);
+      if (m.error) return;
+      m.id = officeId(about, rec);
+      out.push(local(m, Rm.msOf(rec.createdAt) || now));
+    };
+    (d.partnerApps || []).filter(function (a) { return a && a.status === 'waiting'; }).forEach(function (a) {
+      var name = (d.nameOf && d.nameOf(a.personId)) || T('Someone');
+      add('partnerApp', a, name, T('Partnership application'), T('{name} has applied to become a Church Partner.', { name: name }));
+    });
+    (d.lifeAsks || []).filter(function (a) { return a && a.status === 'asked'; }).forEach(function (a) {
+      var name = (d.nameOf && d.nameOf(a.personId)) || String(a.name || '') || T('Someone'), g = groups[a.groupId];
+      add('lifeAsk', a, name, T('Asking to join a group'), T('{name} asked to join {group}', { name: name, group: g ? g.name || '' : '' }));
+    });
+    return out;
+  }
+
+  /* ---------- Petty cash ---------- */
+  function round(e) { return e && e.backNote ? digits(e.decidedAt) : ''; }
+  function lowId(tinId, pid) { return 'petty_' + tinId + '_low_' + pid; }
+  /**
+   * d = { me, name (the reader's), entries, tins (those on the phone), settings, keepers, admins, council (person ids, as
+   * js/mod-petty.js finds them), nameOf: fn(personId), T }. Returns { notes, lowSince: { tinId: the step after which its wallet went
+   * low this time } } – Store uses lowSince to show a stored "wallet low" note in place of the worked-out one.
+   */
+  function petty(d, now) {
+    var Pt = P(), Rm = R(), T = d.T || fill, me = d.me, out = [], since = {}, st = d.settings, tins = byId(d.tins);
+    if (!me) return { notes: out, lowSince: since };
+    var has = function (ids) { return (ids || []).indexOf(me) >= 0; };
+    var but = function (ids, not) { return (ids || []).filter(function (x) { return x && not.indexOf(x) < 0; }); };
+    var keepers = d.keepers || [], admins = d.admins || [], council = d.council || [];
+    var fresh = function (e) { var ms = Rm.msOf(e.decidedAt); return !!ms && now - ms <= SHOW_DAYS * DAY; };
+    var add = function (note, about, from, id, ms) {
+      if (from && from === me) return;   // nobody is told about their own change
+      var w = Pt.noteWords(note, about); if (!w) return;
+      out.push(local({ id: id, kind: 'direct', groupId: '', audience: String(d.name || ''), about: 'petty', aboutId: about.id, petty: note,
+        title: T(w.title).slice(0, 120), body: T('Open Petty cash to see it.'), fromId: from || '', fromName: from && d.nameOf ? String(d.nameOf(from) || '') : '',
+        to: [me], deliveredBy: from ? [from] : [], readBy: from ? [from] : [] }, ms || now));
+    };
+    var made = function (e) { return Rm.msOf(e.updatedAt) || Rm.msOf(e.createdAt) || now; };
+    (d.entries || []).forEach(function (e) {
+      if (!e || !e.id) return;
+      var tin = tins[e.tin] || null, over = Pt.level(st) < (e.amount || 0), id = function (note) { return Pt.noteId(e.id, note, me, round(e)); };
+      if (e.status === 'waiting') {
+        if (e.type === 'spend' && !e.keeperOk && !(Pt.selfOk(tin, st) && !over)) {
+          var k = but(keepers, [e.by]);
+          if (has(k.length ? k : but(admins, [e.by]))) add('waiting', e, e.by, id('waiting'), made(e));
+        }
+        if (e.type === 'transfer' && !e.keeperOk && has(but(keepers.concat(admins), [e.by]))) add('transfer', e, e.by, id('transfer'), made(e));
+        if (e.keeperOk && !e.secondOk && e.type !== 'adjust' && over && has(but(admins.concat(council), [e.by, e.keeperOk]))) add('second', e, e.keeperOk, id('second'), made(e));
+      }
+      if (e.by !== me || !fresh(e)) return;
+      if (e.status === 'approved' && e.type !== 'topup') add('approved', e, e.secondOk || e.keeperOk || '', id('approved'), Rm.msOf(e.decidedAt));
+      if (e.status === 'sent-back') add('back', e, '', id('back'), Rm.msOf(e.decidedAt));
+      if (e.status === 'reimbursed') add('paid', e, e.paidBy || '', id('paid'), Rm.msOf(e.decidedAt));
+    });
+    (d.tins || []).forEach(function (t) {
+      if (!t || !t.id || !(typeof t.low === 'number' && t.low > 0) || !(typeof t.cash === 'number' && t.cash < t.low) || !has(keepers.concat(admins))) return;
+      var up = 0;   // the last entry on the phone that put cash into this wallet: the low spell began after it
+      (d.entries || []).forEach(function (e) {
+        if (!e || e.status !== 'approved') return;
+        var s = e.type === 'transfer' && e.toTin === t.id ? e.toStep : e.tin === t.id && (e.type === 'topup' || (e.type === 'adjust' && e.kind === 'over')) ? e.step : 0;
+        if (typeof s === 'number' && s > up) up = s;
+      });
+      since[t.id] = up;
+      add('low', Object.assign({}, t), '', lowId(t.id, me), Rm.msOf(t.updatedAt) || now);
+    });
+    return { notes: out, lowSince: since };
+  }
+
+  /* ---------- everything, and the one list ---------- */
+  /** All the notes this phone works out for its person: { notes, lowSince }. d = { roster, events, office, petty } – each part's data
+   *  as above, or missing when that part is off (or Messages is). */
+  function work(d, now) {
+    d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
+    var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
+    take(roster, d.roster); take(events, d.events); take(office, d.office); take(petty, d.petty);
+    var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
+    return { notes: out, lowSince: low };
+  }
+  /** Does this stored note stand for that worked-out one, though their ids differ? An Office notice stored by an older phone (any id:
+   *  the same kind, about and person, within an hour), or a "wallet low" note stored in this low spell (its step after lowSince). */
+  function standsFor(s, w, lowSince) {
+    if (!s || !w) return false;
+    if (w.kind === 'office' && s.kind === 'office' && s.about === w.about && s.fromId === w.fromId) {
+      var R0 = R(), a = R0.msOf(s.createdAt), b = R0.msOf(w.createdAt);
+      return !!a && !!b && Math.abs(a - b) <= 36e5;
+    }
+    if (w.about === 'petty' && w.petty === 'low' && s.about === 'petty' && s.petty === 'low' && s.aboutId === w.aboutId && (s.to || []).indexOf(w.to[0]) >= 0) {
+      var head = 'petty_' + s.aboutId + '_low', id = String(s.id || ''), step = id.indexOf(head) === 0 ? parseInt(id.slice(head.length), 10) : NaN;
+      return isFinite(step) && step > ((lowSince || {})[s.aboutId] || 0);
+    }
+    return false;
+  }
+  /** The one list: the stored messages and the worked-out notes, a stored one winning when both have the same id (or stand for the
+   *  same thing). worked: work()'s answer. */
+  function merge(stored, worked) {
+    var s = stored || [], w = (worked && worked.notes) || [], ids = {};
+    s.forEach(function (m) { if (m && m.id) ids[m.id] = 1; });
+    var extra = w.filter(function (x) {
+      if (ids[x.id]) return false;
+      return !s.some(function (m) { return standsFor(m, x, worked.lowSince); });
+    });
+    return extra.length ? s.concat(extra) : s;
+  }
+
+  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+})();
+if (typeof module !== 'undefined') module.exports = Notes;

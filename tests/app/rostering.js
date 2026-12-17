@@ -701,12 +701,24 @@ module.exports = async function (ctx) {
   await s.settle(); docs = await s.docsNow();
   check(!Object.keys(docs).some(k => k.startsWith('messages/rr_')) && !docs['remindTo/p14'], '…not a message, not a copy for the robot');
   await finish(s);
-  s = await session('tim.jacobs@example.com', remindSeed(true));
+  // One shape for notes, step 2a: their own reminders are worked out on their own phone and shown in Messages – never written.
+  // Two reminders due (two services): before 2a, opening the app wrote two messages; now none.
+  let pick2 = null;
+  for (let n = 1; n <= 8 && !pick2; n++) {
+    const svc = { id: 'svRm2', date: dayN(n), time: '08:00' };
+    if (svc.date !== pick.svc.date && Remind.due({ id: 'rmTim2', serviceId: 'svRm2', personId: 'p14', status: 'pending', state: 'published' }, { svc, cfg: { remindOn: true } }, Date.now(), [])) pick2 = svc;
+  }
+  const twoSeed = remindSeed(true);
+  if (pick2) { twoSeed['services/svRm2'] = { date: pick2.date, time: '08:00', name: 'Early service' }; twoSeed['assignments/rmTim2'] = { serviceId: 'svRm2', positionId: 'door', personId: 'p14', status: 'pending', state: 'published', teamId: 'welcome', periodId: pick2.date.slice(0, 7) }; }
+  s = await session('tim.jacobs@example.com', twoSeed);
   const wrote = await s.page.evaluate(() => Store.remindTick('en')); await s.settle(); docs = await s.docsNow();
-  const rmId = 'messages/' + Remind.messageId(pick.k, pick.svc.date, 'p14');   // one per person, kind and service day
-  check(wrote >= 1 && !!docs[rmId] && docs[rmId].to.join() === 'p14' && docs[rmId].fromId === 'p14' && docs[rmId].kind === 'roster', 'reminders on: their own reminder, from them to their own Messages');
+  const rmId = Remind.messageId(pick.k, pick.svc.date, 'p14');   // one per person, kind and service day: the id an older copy wrote
+  const shownRm = await s.page.evaluate(k => Store.get('messages', k), rmId), ownRm = await s.page.evaluate(() => Store.list('messages').filter(m => m.local && m.kind === 'roster' && m.to.join() === 'p14').length);
+  const msgWrites = (await s.page.evaluate(() => window.__fake.writes)).filter(w => w.some(x => /^messages\//.test(x))).length;
+  check(wrote === 0 && !!shownRm && shownRm.local === true && shownRm.to.join() === 'p14' && shownRm.fromId === 'p14' && shownRm.kind === 'roster', 'reminders on: their own reminder is in their Messages, worked out on their phone (the same id an older copy wrote)');
+  check(ownRm === (pick2 ? 2 : 1) && msgWrites === 0 && !Object.keys(docs).some(k => k.startsWith('messages/rr_')), '…with ' + ownRm + ' reminders due, opening the app writes no message at all (before step 2a: one write for each)');
   check(!!docs['remindTo/p14'] && docs['remindTo/p14'].email === docs['people/p14'].email && docs['remindTo/p14'].mobile === '' && docs['remindTo/p14'].lang === 'en', '…and the robot’s copy of their email address, never their number');
-  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'never twice');
+  check(await s.page.evaluate(() => Store.remindTick('en')) === 0, 'never written later either');
   await s.page.evaluate(() => Store.setRemindPrefs('p14', { email: false })); await s.settle(); docs = await s.docsNow();
   check(docs['remindPrefs/p14'].email === false && !docs['remindTo/p14'], 'email switched off: the robot’s copy goes');
   const offId = 'messages/ro_email_p14_' + new Date().toISOString().slice(0, 10), offN = docs[offId];

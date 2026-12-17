@@ -1,0 +1,121 @@
+/* Tests for js/notes.js (notes a phone works out for itself; one shape for notes, step 2a). Run: node tests/notes.test.js */
+'use strict';
+const N = require('../js/notes.js'), Remind = require('../js/remind.js'), Events = require('../js/events.js'), Petty = require('../js/petty.js'), Msg = require('../js/messages.js');
+let fails = 0;
+function ok(c, what) { if (!c) { fails++; console.log('  ✗ ' + what); } else console.log('  ✓ ' + what); }
+const ids = list => list.map(m => m.id).sort().join();
+
+/* ---------- own roster reminders ---------- */
+console.log('Own roster reminders');
+const svc = { id: 's1', date: '2026-12-20', time: '09:30', name: 'Morning' }, cfg = { remindOn: true };
+const turn = { id: 'a1', serviceId: 's1', positionId: 'door', teamId: 'welcome', personId: 'p1', status: 'pending', state: 'published', periodId: '2026-12', askedAt: '2026-12-01 08:00' };
+const rd = (o) => Object.assign({ me: 'p1', ids: ['p1'], name: 'Pat One', turns: [turn], services: [svc], periods: [], teams: [{ id: 'welcome', leaderIds: ['p9'], rosteredBy: 'leaders' }], positions: [{ id: 'door', teamId: 'welcome', name: 'Door' }], away: [], cfg, rosterTeam: ['p8'], dayWords: () => 'Tomorrow, Sat 19 Dec, you are serving at 09:30 as Door.' }, o || {});
+const wed = Date.UTC(2026, 11, 17, 12, 0);   // Thursday 17 Dec, 14:00 in South Africa: the first reminder (Wednesday 10:00) is due
+let got = N.roster(rd(), wed);
+const want = Remind.toWrite('p1', { turns: [turn], services: [svc], periods: [], away: [], cfg }, wed, []).map(x => Remind.message(x, 'p1', 'Pat One', ''));
+ok(got.length === 1 && got[0].id === 'rr_first_2026-12-20_p1' && got[0].id === want[0].id, 'the first reminder: the same id Remind.message makes today (rr_first_<service day>_<person>)');
+const same = Object.assign({}, got[0]); delete same.local; delete same.createdAt; delete same.updatedAt;
+ok(JSON.stringify(same) === JSON.stringify(want[0]) && got[0].local === true, '…and exactly the same shape, marked local');
+ok(got[0].createdAt === '2026-12-16 08:00', '…dated when it became due (Wednesday 10:00 South African time), not when the phone looked');
+ok(N.roster(rd({ cfg: { remindOn: false } }), wed).length === 0, 'reminders switched off: nothing');
+ok(N.roster(rd({ me: 'p2', ids: ['p2'] }), wed).length === 0, 'someone else’s scheduled position: nothing for them');
+ok(N.roster(rd({ turns: [Object.assign({}, turn, { status: 'declined' })] }), wed).length === 0, 'a declined turn: nothing');
+const sat = Date.UTC(2026, 11, 19, 15, 0);   // Saturday 17:00: the day before has come
+got = N.roster(rd(), sat);
+ok(got.some(m => m.id === 'rr_day_2026-12-20_p1' && m.roster === 'tomorrow' && /Tomorrow, Sat 19 Dec/.test(m.body)), 'the day before: roster tomorrow, its words from the phone (dayWords)');
+ok(!got.some(m => /^rr_first/.test(m.id)), '…and only the latest one due (as Remind.toWrite with nothing stored)');
+ok(N.roster(rd(), Date.UTC(2026, 11, 20, 8, 0)).filter(m => /^rr_/.test(m.id)).length === 0, 'once the service has started: gone');
+console.log('A leader’s “still to answer”');
+const fri = Date.UTC(2026, 11, 18, 12, 0);   // after the final reminder (Friday 10:00)
+got = N.roster(rd({ me: 'p9', ids: ['p9'], name: 'Leader Nine' }), fri);
+const wantL = Remind.leaderNotices(['p9'], { turns: [turn], services: [svc], teams: rd().teams, positions: rd().positions, cfg, rosterTeam: ['p8'] }, fri, []).map(n => Remind.notice(n, 'p9', 'Leader Nine'));
+ok(got.length === 1 && got[0].id === wantL[0].id && got[0].roster === 'unanswered' && got[0].turns.join() === 'a1' && got[0].to.join() === 'p9', 'the team’s leader: the same id as Remind.notice (rl_<week>_<person>), listing who');
+ok(N.roster(rd({ me: 'p8', ids: ['p8'] }), fri).length === 0, 'the roster team is not told when the team’s own leaders roster it');
+ok(N.roster(rd({ me: 'p9', ids: ['p9'], turns: [Object.assign({}, turn, { status: 'accepted' })] }), fri).length === 0, 'once they say yes: nothing to tell');
+
+/* ---------- own event reminders ---------- */
+console.log('Own event reminders');
+const ev = { id: 'ev1', title: 'Youth braai', date: '2026-12-19', time: '17:00', signup: true, status: 'live', place: 'Hall' };
+const su = { id: 'ev1_p1', eventId: 'ev1', by: 'p1', people: ['p1'], guests: 0, createdAt: '2026-12-10 09:00' };
+const ed = (o) => Object.assign({ me: 'p1', events: [ev], signups: [su] }, o || {});
+got = N.events(ed(), wed);
+ok(got.length === 1 && got[0].id === Events.reminderId('ev1', 'p1', 3) && got[0].kind === 'event' && got[0].about === 'remind' && got[0].to.join() === 'p1' && got[0].fromId === 'p1', 'the 3-day reminder: the same id Events makes today (er_<event>_<person>_3), from and to themselves');
+ok(/Reminder: Youth braai/.test(got[0].title) && /in 3 days/.test(got[0].body), '…its words as at the moment it became due (“in 3 days”)');
+ok(N.events(ed({ signups: [Object.assign({}, su, { createdAt: '2026-12-17 08:00' })] }), wed)[0].body.includes('in 2 days'), '…or as when they signed up, if that was later (“in 2 days”)');
+ok(N.events(ed({ me: 'p2' }), wed).length === 0, 'not signed up: nothing');
+ok(N.events(ed({ events: [Object.assign({}, ev, { status: 'cancelled' })] }), wed).length === 0, 'a cancelled event: nothing');
+ok(N.events(ed(), Date.UTC(2026, 11, 18, 12, 0))[0].id === Events.reminderId('ev1', 'p1', 1), 'the day before: the 1-day reminder, only the latest');
+
+/* ---------- the two Office notices ---------- */
+console.log('The two Office notices');
+const apps = [{ id: 'pa1', personId: 'p5', status: 'waiting', createdAt: '2026-12-15 10:00', story: 'Something private' }, { id: 'pa2', personId: 'p7', status: 'accepted', createdAt: '2026-12-01 10:00' }];
+const asks = [{ id: 'lg1_p6', groupId: 'lg1', personId: 'p6', name: 'Six Sent', note: 'Free words', status: 'asked', createdAt: '2026-12-16 08:00' }, { id: 'lg1_p4', groupId: 'lg1', personId: 'p4', status: 'added', createdAt: '2026-12-02 08:00' }];
+const names = { p5: 'Fiona Five', p6: 'Sipho Six' };
+const od = (o) => Object.assign({ me: 'a1', manager: true, partnerApps: apps, lifeAsks: asks, groups: [{ id: 'lg1', name: 'Friday group' }], nameOf: id => names[id] || '' }, o || {});
+got = N.office(od(), wed);
+const pa = got.find(m => m.about === 'partnerApp'), la = got.find(m => m.about === 'lifeAsk');
+ok(got.length === 2 && pa.id === 'on_partnerApp_pa1' && la.id === 'on_lifeAsk_lg1_p6_202612160800', 'one for each application and request still waiting; ids made from what each is about');
+const shape = Msg.officeNotice('partnerApp', { id: 'p5', firstName: 'Fiona Five' }, 'x', 'y');
+ok(Object.keys(shape).every(k => k in pa) && pa.kind === 'office' && pa.to.length === 0 && pa.fromId === 'p5' && pa.fromName === 'Fiona Five' && pa.local === true, '…in the shape Msg.officeNotice makes, from the person who asked, to the Office');
+ok(pa.body === 'Fiona Five has applied to become a Church Partner.' && la.body === 'Sipho Six asked to join Friday group' && la.title === 'Asking to join a group', '…the app’s own words, with the name as this phone knows it');
+ok(!JSON.stringify(got).includes('Something private') && !JSON.stringify(got).includes('Free words'), '…never words anyone wrote');
+ok(N.office(od({ manager: false }), wed).length === 0, 'not an Administrator or a Pastor: nothing');
+ok(N.office(od({ me: 'p5' }), wed).every(m => m.fromId !== 'p5'), 'a Pastor’s own application: not told about it');
+ok(N.officeId('lifeAsk', asks[0]) === la.id && N.officeId('partnerApp', apps[0]) === pa.id, 'officeId gives the id the asker’s app writes the stored notice under');
+
+/* ---------- Petty cash ---------- */
+console.log('Petty cash');
+const settings = { keepers: { petty: ['k1'] } }, keepers = ['k1'], admins = ['ad'], council = ['c1'];
+const tin = { id: 't1', name: 'Office tin', users: ['p1'], low: 5000, cash: 3000, steps: 9, updatedAt: '2026-12-16 09:00' };
+const recent = '2026-12-15 08:00', old = '2026-11-20 08:00';
+const entries = [
+  { id: 'e1', tin: 't1', type: 'spend', kind: 'cash', amount: 1000, by: 'p1', status: 'waiting', updatedAt: recent },
+  { id: 'e2', tin: 't1', type: 'spend', kind: 'paid', amount: 60000, by: 'p1', status: 'waiting', keeperOk: 'k1', updatedAt: recent },
+  { id: 'e3', tin: 't1', type: 'spend', kind: 'cash', amount: 2000, by: 'p1', status: 'approved', keeperOk: 'k1', decidedAt: recent },
+  { id: 'e4', tin: 't1', type: 'spend', kind: 'cash', amount: 500, by: 'p1', status: 'sent-back', backNote: 'Retake the photo', decidedAt: '2026-12-16 07:30' },
+  { id: 'e5', tin: 't1', type: 'spend', kind: 'paid', amount: 700, by: 'p1', status: 'reimbursed', paidBy: 'k1', decidedAt: old },
+  { id: 'e6', tin: 't1', toTin: 't2', type: 'transfer', amount: 4000, by: 'k1', status: 'waiting', note: 'Float', updatedAt: recent },
+  { id: 'e7', tin: 't1', type: 'topup', amount: 10000, by: 'k1', status: 'approved', step: 5, decidedAt: old }
+];
+const pd = (me, o) => Object.assign({ me, name: 'Reader', entries, tins: [tin], settings, keepers, admins, council, nameOf: id => ({ p1: 'Pat One', k1: 'Kim Keeper' })[id] || '' }, o || {});
+const P = (me, o) => N.petty(pd(me, o), wed).notes;
+// What Petty.notices sends to one person for a change from prev to next made by who
+const told = (prev, next, who, pid, tins) => Petty.notices(prev, next, { id: who, ids: [who] }, { settings, tin, keepers, admins, council, tins: tins || {} }).filter(n => n.to === pid).map(n => n.id);
+const k1 = P('k1'), p1 = P('p1'), ad = P('ad'), c1 = P('c1');
+ok(k1.some(m => m.id === told({ status: 'cash-out' }, entries[0], 'p1', 'k1')[0] && m.petty === 'waiting' && m.fromId === 'p1'), 'waiting → the Keeper: the id Petty.notices gives (petty_e1_waiting_k1), from the spender');
+ok(!ad.some(m => m.petty === 'waiting'), '…not the Administrators while there is a Keeper');
+ok(P('ad', { keepers: [] }).some(m => m.id === 'petty_e1_waiting_ad'), '…an Administrator when there is no Keeper');
+const sec = told(Object.assign({}, entries[1], { keeperOk: '' }), entries[1], 'k1', 'ad')[0];
+ok(ad.some(m => m.id === sec && m.petty === 'second' && m.fromId === 'k1') && c1.some(m => m.id === 'petty_e2_second_c1') && !k1.some(m => m.petty === 'second'), 'a second approval → Administrators and Council members (not the first approver): the same id');
+ok(p1.some(m => m.id === told(Object.assign({}, entries[2], { status: 'waiting' }), entries[2], 'k1', 'p1')[0] && m.petty === 'approved' && m.fromId === 'k1' && m.fromName === 'Kim Keeper'), 'approved → the spender, from the approver, for 14 days: the same id');
+const back = told(Object.assign({}, entries[3], { status: 'waiting', backNote: '' }), entries[3], 'k1', 'p1')[0];
+ok(p1.some(m => m.id === back && m.petty === 'back') && /^petty_e4_back_\d{12}_p1$/.test(back), 'sent back → the spender, with its round in the id (as Petty.notices): ' + back);
+ok(!p1.some(m => m.aboutId === 'e5'), 'paid back more than 14 days ago: gone');
+ok(N.petty(pd('p1'), Date.UTC(2026, 11, 20, 12)).notes.some(m => m.id === 'petty_e3_approved_p1') && !N.petty(pd('p1'), Date.UTC(2027, 0, 5, 12)).notes.some(m => m.aboutId === 'e3'), '…approved: shown within 14 days of the decision, not after');
+ok(ad.some(m => m.id === told(null, entries[5], 'k1', 'ad')[0] && m.petty === 'transfer') && !k1.some(m => m.petty === 'transfer'), 'a transfer → the Keepers and Administrators, not whoever recorded it: the same id');
+ok(k1.some(m => m.id === 'petty_t1_low_k1' && m.petty === 'low' && m.aboutId === 't1') && ad.some(m => m.id === 'petty_t1_low_ad') && !p1.some(m => m.petty === 'low'), 'a low wallet → its Keepers and Administrators, once, with no step number in the id');
+ok(N.petty(pd('k1'), wed).lowSince.t1 === 5, '…and the step of the last top-up on the phone, after which it went low');
+ok(!P('k1', { tins: [Object.assign({}, tin, { cash: 9000 })] }).some(m => m.petty === 'low'), 'not low any more: gone');
+ok(!k1.some(m => m.aboutId === 'e1' && m.petty !== 'waiting') && !p1.some(m => m.petty === 'waiting'), 'nobody is told about their own change');
+ok(P('p1', { entries: [], tins: [] }).length === 0 && P('x9').length === 0, 'nothing for a person whose phone does not hold the record, or who may not be told');
+const e1note = k1.find(m => m.aboutId === 'e1');
+ok(['kind', 'groupId', 'audience', 'about', 'aboutId', 'petty', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy'].every(k => k in e1note) && e1note.kind === 'direct' && e1note.body === 'Open Petty cash to see it.' && e1note.to.join() === 'k1', 'the shape js/mod-petty.js stores: kind direct, about petty, one person');
+
+/* ---------- the one list ---------- */
+console.log('The one list');
+const worked = N.work({ office: od(), petty: pd('k1') }, wed);
+ok(worked.notes.length >= 4 && worked.notes.every(m => m.local === true), 'work(): every part, each note marked local');
+const storedSame = Object.assign({}, worked.notes.find(m => m.id === 'petty_e1_waiting_k1'), { local: undefined, readBy: ['p1', 'k1'] });
+let list = N.merge([storedSame], worked);
+ok(list.filter(m => m.id === 'petty_e1_waiting_k1').length === 1 && list.find(m => m.id === 'petty_e1_waiting_k1').readBy.includes('k1'), 'a stored note and a worked-out one with the same id: shown once – the stored one');
+const legacy = { id: 'msRandom1', kind: 'office', about: 'partnerApp', fromId: 'p5', to: [], createdAt: '2026-12-15 10:00' };
+list = N.merge([legacy], worked);
+ok(!list.some(m => m.id === 'on_partnerApp_pa1') && list.some(m => m.id === 'msRandom1'), 'an Office notice an older phone stored under any id stands for the worked-out one (same person and kind, within the hour)');
+ok(N.merge([Object.assign({}, legacy, { createdAt: '2026-12-01 10:00' })], worked).some(m => m.id === 'on_partnerApp_pa1'), '…but not one from another time');
+const lowNow = { id: 'petty_t1_low9_k1', about: 'petty', petty: 'low', aboutId: 't1', to: ['k1'] }, lowOld = { id: 'petty_t1_low3_k1', about: 'petty', petty: 'low', aboutId: 't1', to: ['k1'] };
+ok(!N.merge([lowNow], worked).some(m => m.id === 'petty_t1_low_k1'), 'a “wallet low” note stored in this low spell stands for the worked-out one');
+ok(N.merge([lowOld], worked).some(m => m.id === 'petty_t1_low_k1'), '…one from an earlier spell (before the last top-up) does not');
+ok(N.merge([], { notes: [] }).length === 0 && N.merge([legacy], { notes: [] })[0] === legacy, 'nothing worked out: the stored list as it is');
+
+console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
+process.exit(fails ? 1 : 0);

@@ -7,7 +7,7 @@
  * paper sheet (Add people; js/events.js add). The sign-up is in that person's name, so they see it and get the reminders.
  * A whole sheet: From a sheet takes a photo (or the names typed or said) and matches every name (js/name-scan.js, js/name-list.js).
  * Someone not in People yet: Administrators and Pastors add them there and then (an Attender in a household of their own).
- * Reminders: in Messages always – each person's own Church & Trellis writes theirs on the day it is due (remind() below);
+ * Reminders: in Messages always – each person's own phone works theirs out on the day it is due (js/notes.js; nothing is written);
  * by email for those who ticked "Email me reminders too" – the email robot sends those (robot/event-mail.js).
  * POPIA: docs/POPIA.md "Events". */
 (function () {
@@ -15,7 +15,7 @@
   var H = Hub, S = Store, E = Events, T = I18n.t, TN = I18n.tn, esc = H.esc;
   var CAL = 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4';
   var PRINTER = 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z';
-  var state = { tab: '', tidied: false, written: {}, timer: null, pick: {}, rep: null };
+  var state = { tab: '', tidied: false, pick: {}, rep: null };
   var ERR = { title: 'Give the event a name.', date: 'Choose the day.', time: 'Choose the time it starts.', end: 'It must end after it starts.',
     closes: 'Sign-up must close on or before the day of the event.', past: 'That is in the past.', people: 'Choose who is coming.',
     guests: 'That is more guests than this event allows.', email: 'Check the email address.', closed: 'Sign-up for this event has closed.' };
@@ -75,7 +75,6 @@
   function render(parts) {
     var tab = (parts && parts[0]) || '', org = organiser(), t = now();
     if (org && !state.tidied) { state.tidied = true; setTimeout(tidy, 1200); }
-    remindSoon();
     if (tab === 'e' && parts[1]) return eventPage(parts[1]);
     var all = events(), up = E.upcoming(all, t), mine = up.filter(function (e) { return mySignup(e); }), past = org ? E.past(all, t) : [];
     if (tab === 'mine' && !mine.length) tab = '';
@@ -283,7 +282,6 @@
     S.put('eventSignups', x, audit((old ? 'changed a sign-up for ' : 'signed up for ') + e.title));
     H.closeModal(); H.render();
     H.toast(old ? T('Saved') : T('Wonderful – see you there! We’ll remind you 3 days and 1 day before.'));
-    remindSoon();
   }
   function leave(el) {
     var e = S.get('events', el.dataset.id), s = e && mySignup(e); if (!s || !H.confirmBtn(el, T('Yes, I can’t come'))) return;
@@ -529,20 +527,9 @@
     S.setSettings({ organisers: o }, audit(what)); organisersDialog();
   }
 
-  /* ---------- reminders in Messages: 3 days and 1 day before ---------- */
-  // Each person's own Church & Trellis writes their reminder into their inbox once it is due (fixed id: never twice). There is
-  // no server, so a reminder arrives when the app is next open – on Home, Messages or anywhere – and the menu badge shows it.
-  function remind() {
-    var u = me();
-    if (!u || S.preview() || !H.isOn('events') || !H.isOn('messages') || (S.offline && S.offline())) return;
-    var have = S.list('messages').map(function (m) { return m.id; }).concat(Object.keys(state.written));
-    E.toRemind(events(), signups(), u.id, have, now()).forEach(function (x) {
-      var m = E.reminder(x.event, u.id, x.r, now(), T, function (d) { return H.fmt(d, true); });
-      state.written[m.id] = 1;
-      S.put('messages', m);
-    });
-  }
-  function remindSoon() { clearTimeout(state.timer); state.timer = setTimeout(remind, 2500); }
+  /* ---------- reminders in Messages: 3 days and 1 day before ----------
+   * Worked out on each person's own phone from the event and their sign-up (js/notes.js, Store's list of messages): nothing is
+   * written (one shape for notes, step 2a). The same id as before (Events.reminderId), so one written by an older copy shows once. */
 
   /* ---------- tidying (organisers; POPIA: kept no longer than needed) ---------- */
   function tidy() {
@@ -555,7 +542,6 @@
   /* ---------- Home: what's coming up ---------- */
   function homeCard() {
     if (!H.can('events.view')) return '';
-    remindSoon();
     var t = now(), soon = E.upcoming(events(), t).filter(function (e) { return e.status !== 'cancelled' && E.startOf(e) - t < 45 * 864e5; }).slice(0, 2);
     if (!soon.length) return '';
     return '<section class="panel ev-home"><div class="cm-home-h"><h2>' + H.icon(CAL, 18) + ' ' + T('Coming up') + '</h2></div>' + grid(soon) +
@@ -566,7 +552,6 @@
     id: 'events', name: 'Events', desc: 'Church events people sign up for, with reminders 3 days and 1 day before', tint: '#7A4FD0', optIn: true, roles: [], perm: 'events.view',
     icon: CAL,
     stat: function () { var n = E.upcoming(events(), now()).filter(function (e) { return e.status !== 'cancelled'; }).length; return n ? TN('{n} coming up', '{n} coming up', n) : T('Church events people sign up for, with reminders 3 days and 1 day before'); },
-    signedIn: function () { remindSoon(); if (!state.iv) state.iv = setInterval(remind, 15 * 60000); },
     homeCard: homeCard,
     render: render,
     actions: {

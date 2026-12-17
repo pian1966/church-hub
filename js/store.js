@@ -75,7 +75,7 @@ var Store = (function () {
     save(); rememberAll();
     return outdated && !fresh;
   }
-  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); save(); changed(); }
+  function reset(sampleFactory) { if (LIVE) return; var mark = db && db.sampleMark; db = sampleFactory(); db.sampleMark = mark || ''; COLLECTIONS.forEach(function (c) { if (!db[c]) db[c] = []; }); snapLeave(); rememberAll(); lateWipe('demo'); noteWipe('demo'); save(); changed(); }
   function snapLeave() { leaveSnap = {}; ((db && db.leave && db.leave.requests) || []).forEach(function (r) { if (!r.synthetic) leaveSnap[r.id] = JSON.stringify(r); }); }
 
   function all(c) { return (db && db[c]) || []; }
@@ -102,6 +102,7 @@ var Store = (function () {
   }
   function list(c) {
     if (c === 'archive') return all(c).filter(archiveSees);
+    if (c === 'messages') return messagesNow();   // with the notes this phone works out (workedOut)
     var k = KIND[c]; if (!k) return all(c);
     if (k[0] === 'careGroups') return all('careGroups').filter(function (g) { return isLife(g) === k[1]; });
     var life = lifeIds(); return all('careShare').filter(function (x) { return !!life[x.groupId] === k[1]; });
@@ -109,7 +110,9 @@ var Store = (function () {
   /** One record by id. Pages ask for thousands of these (a household, a position, a person), so each collection keeps a
    *  look-up table, made again when the collection's list is replaced or grows; a hit is checked against the list itself. */
   var byIdCache = {};
-  function get(c, id) {
+  function get(c, id) { return c === 'messages' ? getRaw(c, id) || workedGet(id) : getRaw(c, id); }
+  /** One stored record (for messages: never a worked-out note). */
+  function getRaw(c, id) {
     if (c === 'archive') return all(c).filter(function (r) { return r.id === id && archiveSees(r); })[0] || null;
     if (KIND[c]) return list(c).filter(function (x) { return x.id === id; })[0] || null;   // care / life groups: small lists, split by kind
     var arr = all(c), ix = byIdCache[c];
@@ -120,7 +123,7 @@ var Store = (function () {
     var k = ix.at[id], x = k === undefined ? null : arr[k];
     if (x && x.id === id) return x;
     if (k === undefined && ix.len === arr.length) return null;
-    delete byIdCache[c]; return list(c).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
+    delete byIdCache[c]; return (c === 'messages' ? all(c) : list(c)).filter(function (y) { return y.id === id; })[0] || null;   // the list changed in place: look the slow way, table made afresh next time
   }
   function find(c, fn) { return list(c).filter(fn); }
   /* Roster changes made after publishing that nobody has been told about yet (js/mod-rosters.js: Send updates / Keep quiet). Kept
@@ -179,6 +182,7 @@ var Store = (function () {
     return obj;
   }
   function remove(c, id, auditText) {
+    if (c === 'messages' && workedGet(id)) { if (!blocked()) noteHide(id); return; }   // a worked-out note isn't stored: hidden on this device
     if (blocked(real(c), get(c, id))) return;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return; }
     var prev = get(c, id); c = real(c);
@@ -382,8 +386,8 @@ var Store = (function () {
     return put('awayAsks', q, 'Asked ' + ids.length + ' volunteers about days away ' + due.from + ' to ' + due.to);
   }
   /* ---------- roster reminders (catch-up plan step 5; the rules of what is due when: js/remind.js; firestore.rules "Roster reminders";
-   * POPIA "Roster reminders"). Messages: each person's own app writes their reminders into their own inbox (remindTick, fixed ids, so
-   * never twice), as event reminders are. Email and SMS: the reminder robot (step 6), which reads the church's settings and everyone's
+   * POPIA "Roster reminders"). Messages: each person's own phone works their reminders out (js/notes.js, workedOut; nothing is
+   * written since 0.158.5), as event reminders are. Email and SMS: the reminder robot (step 6), which reads the church's settings and everyone's
    * choices (remindPrefs) and opens one person's address at a time (remindTo) – the copy this part keeps in step with People.
    * Nothing at all is sent until the roster team switches reminders on (rosterConfig/main remindOn; Settings → Reminders, step 7). ---------- */
   /** The church's reminder settings, with the defaults filled in (Remind.settings). */
@@ -462,7 +466,7 @@ var Store = (function () {
       ways.forEach(function (w) {
         var say = w === 'email' ? '{name} has switched off reminders by email.' : '{name} has switched off reminders by SMS.';
         var m = Remind.offNote(w, pid, name, turns, rosterTeam(), Date.now(), T ? T(say, { name: name }) : say.replace('{name}', name));
-        if (m && !get('messages', m.id)) { put('messages', m); n++; }
+        if (m && !getRaw('messages', m.id)) { put('messages', m); n++; }
       });
       return n;
     } catch (e) { console.error('reminders', e); return 0; }
@@ -556,28 +560,18 @@ var Store = (function () {
     });
     return Remind.dayText(label, items, I ? I.t : null);
   }
-  var remindWritten = {};
   /**
-   * Called by the app every so often (js/mod-rosters.js): this person's own reminders into their own Messages, the "still to answer"
-   * message for a team's leaders (or the roster team) once the last reminder has gone, their own copy for the robot, and – the roster
-   * team's app – the copies of everyone serving soon. lang: the language the app is in (for the robot's emails). Returns how many
-   * messages it wrote. Nothing while reminders are off, offline, or viewing as someone else.
+   * Called by the app every so often (js/mod-rosters.js): this person's own copy for the robot, and – the roster team's app – the
+   * copies of everyone serving soon. lang: the language the app is in (for the robot's emails). Their own reminders and a leader's
+   * "still to answer" are no longer written (one shape for notes, step 2a): this phone works them out from the scheduled positions it
+   * holds and shows them in Messages (workedOut, js/notes.js). Returns how many messages it wrote: none. Nothing while reminders are
+   * off, offline, or viewing as someone else.
    */
   function remindTick(lang) {
     if (!user || previewRole || offline() || (LIVE && Live.quotaView()) || !reminders().remindOn) return 0;
-    var me = user.id, t = Date.now(), cfg = rosterConfig(), shown = all('assignments').filter(function (a) { return !RosterCore.isDraft(a); });
-    var have = all('messages').map(function (m) { return m.id; }).concat(Object.keys(remindWritten)), n = 0;
-    var away = all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; });
-    var write = function (m) { remindWritten[m.id] = 1; n++; var id = m.id; put('messages', m); return id; };
-    Remind.toWrite(me, { turns: shown, services: all('services'), periods: all('rosterPeriods'), away: away, cfg: cfg }, t, have).forEach(function (x) {
-      write(Remind.message(x, me, personName(me), x.kind === 'day' ? dayBeforeWords(x) : ''));
-    });
-    Remind.leaderNotices(myIds(), { turns: shown, services: all('services'), teams: all('teams'), positions: all('positions'), cfg: cfg, rosterTeam: rosterTeam() }, t, have).forEach(function (x) {
-      write(Remind.notice(x, me, personName(me)));
-    });
-    syncRemindCopy(me, lang === undefined ? undefined : String(lang || '').slice(0, 10));
+    syncRemindCopy(user.id, lang === undefined ? undefined : String(lang || '').slice(0, 10));
     syncRemindCopies();
-    return n;
+    return 0;
   }
   /** A team's leaders (person ids) and who makes its roster ('office' or 'leaders'): Administrators, Pastors and Roster coordinators. */
   function setTeamLeaders(teamId, ids, rosteredBy) {
@@ -628,11 +622,106 @@ var Store = (function () {
   /** A message whose id is made from what it is about, so the database refuses it when it was already sent – quietly, as nothing went
    *  wrong (Petty cash's notes, the welcome to a team). Resolves true when it was sent. Never waits on the phone. */
   function noteOnce(m, auditText) {
-    if (quietNo() || !m || !m.id || get('messages', m.id)) return Promise.resolve(false);
+    if (quietNo() || !m || !m.id || getRaw('messages', m.id)) return Promise.resolve(false);   // stored already (a worked-out note with its id doesn't count)
     var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
     var keep = function () { db.messages = all('messages').filter(function (x) { return x.id !== o.id; }).concat([o]); if (auditText) audit(auditText, 'messages/' + o.id); save(); changed(); return true; };
     return LIVE ? Live.quietWrite('messages/' + o.id, o).then(function (sent) { return sent ? keep() : false; }) : Promise.resolve(keep());
   }
+  /* ---------- Notes this phone works out for itself (js/notes.js; one shape for notes, step 2a; docs/POPIA.md "Messages") ----------
+   * Messages, the menu's count and Home all read list('messages'): the stored messages plus the notes this phone works out from
+   * records it already holds – own roster and event reminders, a leader's "still to answer", the two Office notices (Administrators
+   * and Pastors), and Petty cash's notes – a stored one winning when both have the same id (Notes.merge). Nothing is worked out while
+   * viewing as someone else, or while Messages is off. Read or not, and "deleted" (hidden: a worked-out note can't be deleted), are
+   * kept on this device for one sign-in and person – ids only – never on a shared or public computer (in memory only there), and
+   * cleared with the device's other kept data at sign-out, a wipe, a purge and the shared-computer tick (noteWipe). */
+  var NOTE_KEY = 'church_hub_notes:', noteHere = {}, workMemo = null;
+  function noteKey() {
+    if (!user || previewRole) return '';
+    if (!LIVE) return NOTE_KEY + 'demo:' + user.id;
+    return Live.session() ? NOTE_KEY + Live.session().email + ':' + user.id : '';
+  }
+  /** { read: [ids], hidden: [ids] } for the worked-out notes; call with one to keep it (the newest 300 of each). */
+  function noteSeen(next) {
+    var k = noteKey(), none = { read: [], hidden: [] }; if (!k) return none;
+    if (next) {
+      var keep = { read: (next.read || []).slice(-300), hidden: (next.hidden || []).slice(-300) };
+      noteHere[k] = keep; workMemo = null;
+      if (lateOnDevice()) try { localStorage.setItem(k, JSON.stringify(keep)); delete noteHere[k]; } catch (e) { /* no room: this page keeps it */ }
+    }
+    if (noteHere[k]) return copy(noteHere[k]);
+    if (!lateOnDevice()) return none;
+    try { var x = JSON.parse(localStorage.getItem(k) || 'null'); return x && Array.isArray(x.read) && Array.isArray(x.hidden) ? x : none; } catch (e) { return none; }
+  }
+  /** Forget them: for one sign-in (email), one person (pid), or all of them. */
+  function noteWipe(email, pid) {
+    var start = NOTE_KEY + (email ? email + ':' : ''), hit = function (k) { return k.indexOf(start) === 0 && (!pid || k.slice(-pid.length - 1) === ':' + pid); };
+    Object.keys(noteHere).forEach(function (k) { if (hit(k)) delete noteHere[k]; });
+    try { Object.keys(localStorage).forEach(function (k) { if (hit(k)) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
+    workMemo = null;
+  }
+  function partOn(id) {
+    if (typeof Hub !== 'undefined' && Hub.isOn) return Hub.isOn(id);
+    var on = ((settings() || {}).modules || {}); return id === 'petty' ? on.petty === true : on[id] !== false;
+  }
+  /** What js/notes.js needs, part by part (a part left out when it, or Messages, is off). */
+  function noteData() {
+    if (!user || previewRole || typeof Notes === 'undefined' || !db || !partOn('messages')) return null;
+    var me = user.id, I = typeof I18n !== 'undefined' ? I18n : null, T = I ? I.t : null, name = personName(me), d = {};
+    var fmt = typeof Hub !== 'undefined' && Hub.fmt ? function (x) { return Hub.fmt(x, true); } : null;
+    var nameOf = function (id) { var p = get('people', id) || get('pickNames', id), n = get('pettyNames', id); return p ? Msg.nameOf(p) : n ? n.name || '' : ''; };
+    if (reminders().remindOn) {
+      var shown = all('assignments').filter(function (a) { return !RosterCore.isDraft(a); });
+      d.roster = { me: me, ids: myIds(), name: name, turns: shown, services: all('services'), periods: all('rosterPeriods'), teams: all('teams'), positions: all('positions'),
+        away: all('blockouts').concat(all('away')).filter(function (b) { return b.personId === me; }), cfg: rosterConfig(), rosterTeam: rosterTeam(), dayWords: dayBeforeWords };
+    }
+    if (partOn('events')) d.events = { me: me, events: all('events'), signups: all('eventSignups'), T: T, fmtDate: fmt };
+    if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };
+    if (partOn('petty') && typeof Petty !== 'undefined') {
+      var st = settings() || {}, ap = pettyApprovers(), alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
+      var add = function (out, ids) { (ids || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); return out; };
+      var admins = add(ap.admins, all('people').filter(function (p) { return p.appRole === 'admin' && alive(p); }).map(function (p) { return p.id; }));   // as js/mod-petty.js finds them
+      var council = ap.council; all('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) add(council, b.memberIds); });
+      d.petty = { me: me, name: name, entries: all('pettyEntries'), tins: all('pettyTins'), settings: st, keepers: Petty.keepers(st), admins: admins, council: council, nameOf: nameOf, T: T };
+    }
+    return d;
+  }
+  /** The worked-out notes as this person has them on this device: read ones carry them in readBy, hidden ones are left out. Kept
+   *  until anything changes (or the minute turns, as reminders come due with the clock). */
+  function workedOut() {
+    var t = Date.now(), lang = typeof I18n !== 'undefined' && I18n.get ? I18n.get() : '', key = rev + ':' + Math.floor(t / 6e4) + ':' + (user ? user.id : '') + ':' + previewRole + ':' + lang;
+    if (workMemo && workMemo.key === key) return workMemo.w;
+    var d = noteData(), w = d ? Notes.work(d, t) : { notes: [], lowSince: {} };
+    if (w.notes.length) {
+      var seen = noteSeen(), read = {}, hid = {}, me = user.id;
+      seen.read.forEach(function (id) { read[id] = 1; }); seen.hidden.forEach(function (id) { hid[id] = 1; });
+      w.notes = w.notes.filter(function (m) { return !hid[m.id]; });
+      w.notes.forEach(function (m) { if (read[m.id] && m.readBy.indexOf(me) < 0) m.readBy = m.readBy.concat([me]); });
+    }
+    workMemo = { key: key, w: w };
+    return w;
+  }
+  var mergeMemo = null;
+  /** Stored messages and worked-out notes, as one list (Notes.merge). */
+  function messagesNow() {
+    var s = all('messages'), w = workedOut();
+    if (mergeMemo && mergeMemo.s === s && mergeMemo.len === s.length && mergeMemo.w === w) return mergeMemo.out;
+    mergeMemo = { s: s, len: s.length, w: w, out: w.notes.length ? Notes.merge(s, w) : s };
+    return mergeMemo.out;
+  }
+  /** A worked-out note shown now (not one that is stored), or null. */
+  function workedGet(id) {
+    if (!id || getRaw('messages', id)) return null;
+    return messagesNow().filter(function (m) { return m.id === id && m.local; })[0] || null;
+  }
+  /** Reminders come due with the clock, not with a change: every few minutes, if the worked-out notes are not the ones last shown,
+   *  the screens are told (the menu's count, Home, Messages). */
+  var noteIdsShown = '';
+  function noteClock() {
+    try { var ids = workedOut().notes.map(function (m) { return m.id; }).sort().join(); if (ids !== noteIdsShown) { var first = noteIdsShown === '' && !ids; noteIdsShown = ids; if (!first) changed(); } } catch (e) { console.error('notes', e); }
+  }
+  if (typeof window !== 'undefined' && typeof setInterval === 'function') setInterval(noteClock, 3 * 6e4);
+  /** "Delete" on a worked-out note: hidden on this device. */
+  function noteHide(id) { var s = noteSeen(); if (s.hidden.indexOf(id) < 0) { s.hidden.push(id); noteSeen(s); } changed(); }
   /** Why someone can't make a turn, for the people their message went to (Pastors can open every message, so it isn't in it).
    *  Call with the saved 'declined' message. */
   function saveDeclineNote(message, text) {
@@ -650,6 +739,7 @@ var Store = (function () {
     if (db.history) db.history = db.history.filter(function (e) { return !(e.c === 'people' && e.rid === personId); });   // their earlier versions too
     if (LIVE) Live.purge(personId);
     lifeAsksDrop(function (a) { return a.personId !== personId; });   // their requests to join a Midweek Group
+    noteWipe('', personId);   // what this device kept about their worked-out notes
     try { if (typeof BioLock !== 'undefined' && user && (user.id === personId || (LIVE && Live.session() && Live.session().household.some(function (h) { return h.personId === personId; })))) BioLock.forget(localStorage, 'purge'); } catch (x) {}   // their own deletion: nothing of theirs stays on this device
     save();
   }
@@ -1577,7 +1667,7 @@ var Store = (function () {
     function wipe() {
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
       try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0 || k.indexOf('church_hub_remind:') === 0) localStorage.removeItem(k); }); } catch (x) {}
-      coverSeen = null;
+      coverSeen = null; noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
       var old = fs;
@@ -1618,7 +1708,7 @@ var Store = (function () {
     function outTell() { var n = outbox.length; outListeners.forEach(function (fn) { try { fn(n); } catch (x) { console.error(x); } }); }
     function outClear(email) {
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(OUT_KEY) === 0 && (!email || k === OUT_KEY + email)) localStorage.removeItem(k); }); } catch (x) {}
-      lateWipe(email);
+      lateWipe(email); noteWipe(email);
       outbox = []; outTell();
     }
     function queue(path, data) {
@@ -1685,7 +1775,8 @@ var Store = (function () {
     /** A shared or public computer: keep no copy of the church's records on it (and so no saving offline). Chosen at sign-in. */
     function setShared(on) {
       try { if (on) localStorage.setItem(SHARED_KEY, '1'); else localStorage.removeItem(SHARED_KEY); } catch (x) {}
-      try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}   // never a fingerprint and face lock on a shared or public computer
+      try { if (on && typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'shared'); } catch (x) {}
+      if (on) noteWipe();   // a shared or public computer keeps nothing about worked-out notes (noteSeen keeps them in memory there)   // never a fingerprint and face lock on a shared or public computer
       if (on && auth && auth.setPersistence && fb.auth.Auth && fb.auth.Auth.Persistence) auth.setPersistence(fb.auth.Auth.Persistence.SESSION).catch(function () {});
       return on && !session ? wipe() : Promise.resolve();   // signed in already: nothing more is kept, and sign-out wipes the copy
     }
@@ -4593,9 +4684,11 @@ var Store = (function () {
     return clear.then(function () { return careOps([{ how: 'set', path: 'lifeAsks/' + id, data: rec }]); }).then(function () {
       if (!LIVE) { var a = copy(rec); a.id = id; db.lifeAsks = all('lifeAsks').filter(function (x) { return x.id !== id; }).concat([a]); save(); changed(); }
       audit('Asked to join the midweek group ' + g.name, 'lifeAsks/' + id);
-      // the Office hears of it in Messages (Administrators and Pastors), even from an attendee who may not write to the Office
+      // the Office hears of it in Messages (Administrators and Pastors), even from an attendee who may not write to the Office. Their
+      // phones also work it out from the request (js/notes.js); it is still stored, quietly and once (its id is made from the request),
+      // so a phone on an older copy of Church & Trellis gets it too (one shape for notes, step 2a)
       var w = words || {}, msg = Msg.officeNotice('lifeAsk', p, w.title || 'Asking to join a group', w.body || (name + ' asked to join ' + g.name));
-      if (!msg.error && ((settings() || {}).modules || {}).messages !== false) put('messages', msg, 'Told the church office about a request to join a midweek group');
+      if (!msg.error && ((settings() || {}).modules || {}).messages !== false) { msg.id = Notes.officeId('lifeAsk', { id: id, createdAt: rec.createdAt }); noteOnce(msg, 'Told the church office about a request to join a midweek group'); }
       return id;
     });
   }
@@ -4894,14 +4987,18 @@ var Store = (function () {
     /** The signed-in person opened these messages (ids): they count as read on every device, and the sender sees it.
      *  Not while viewing as someone else (an Administrator's looking doesn't count as the person reading). */
     markRead: function (ids, pid) {
-      if (previewRole || !pid || (LIVE && offline())) return;
-      var any = false;
+      if (previewRole || !pid) return;
+      var any = false, seen = null, away = LIVE && offline();
       (ids || []).forEach(function (id) {
-        var m = get('messages', id), office = m && m.kind === 'office' && m.fromId !== pid && (isAdmin() || isPastor());
+        var w = workedGet(id);
+        if (w) { seen = seen || noteSeen(); if (seen.read.indexOf(id) < 0) seen.read.push(id); return; }   // a worked-out note: read on this device (offline too)
+        if (away) return;
+        var m = getRaw('messages', id), office = m && m.kind === 'office' && m.fromId !== pid && (isAdmin() || isPastor());
         if (!m || (m.readBy || []).indexOf(pid) >= 0 || ((m.to || []).indexOf(pid) < 0 && !office)) return;
         m.readBy = (m.readBy || []).concat([pid]); any = true;
         if (LIVE) Live.markRead(id);
       });
+      if (seen) { noteSeen(seen); if (!any) changed(); }
       if (any) { save(); changed(); }
     },
     /** The signed-in person's device received these messages; only recipients and Office managers may mark them delivered. */
@@ -4909,7 +5006,7 @@ var Store = (function () {
       if (previewRole || !pid || (LIVE && offline())) return;
       var any = false;
       (ids || []).forEach(function (id) {
-        var m = get('messages', id), office = m && m.kind === 'office' && m.fromId !== pid && (isAdmin() || isPastor());
+        var m = getRaw('messages', id), office = m && m.kind === 'office' && m.fromId !== pid && (isAdmin() || isPastor());   // a worked-out note has nobody to tell
         if (!m || (m.deliveredBy || []).indexOf(pid) >= 0 || ((m.to || []).indexOf(pid) < 0 && !office)) return;
         m.deliveredBy = (m.deliveredBy || []).concat([pid]); any = true;
         if (LIVE) Live.markDelivered(id);

@@ -127,6 +127,51 @@ module.exports = async function (ctx) {
     await context.close();
   }
 
+  /* ---------- people who leave one team at the same moment (T3d, G1): each removal starts from the team the earlier one left ----------
+   * Called in a loop, as Import's "remove the people brought in" does. In live mode and in the demo: (a) two of Band A's four, one its
+   * leader; (b) every member of a team; (c) one person leaves two teams of one department while another leaves one of them; (d) one record
+   * merged into another while a third person leaves the same team. */
+  const leaveTogether = async () => {
+    const mk = (name, seats, leaderId) => Store.saveLineup({ teamId: 'worship', name: name, seats: seats, leaderId: leaderId || '', times: ['09:30'] }).then(g => g.id);
+    const t = () => Store.get('teams', 'worship'), g = id => Store.get('groups', id);
+    const out = (id, p) => !g(id).memberIds.includes(p) && !g(id).seats.some(x => x.id === p);
+    const together = (ids, keep) => { const ps = []; ids.forEach(id => ps.push(keep && keep[id] ? Store.groupsWithout(id, keep[id]) : Store.groupsWithout(id))); return Promise.all(ps); };
+    await Store.saveLineup(Object.assign({}, g('gbanda'), { leaderId: 'p22' }));
+    const led = t().lineupLeads.gbanda === 'p22';
+    await together(['p22', 'p24']);
+    const a = led && !!g('gbanda') && out('gbanda', 'p22') && out('gbanda', 'p24') && g('gbanda').memberIds.join() === 'p15,p03' && g('gbanda').leaderId === '' && !('gbanda' in (t().lineupLeads || {}));
+    const four = await mk('Four', [{ id: 'p09', p: 'keys' }, { id: 'p10', p: 'guitar' }, { id: 'p11', p: 'vocals' }, { id: 'p12', p: 'vocals' }], 'p10');
+    const fourMade = t().lineupLeads[four] === 'p10' && !!t().lineupNames[four];
+    await together(['p09', 'p10', 'p11', 'p12']);
+    const b = fourMade && !g(four) && !(four in t().lineupNames) && !(four in (t().lineupLeads || {}));
+    const trio = await mk('Trio', [{ id: 'p26', p: 'keys' }, { id: 'p18', p: 'vocals' }, { id: 'p08', p: 'guitar' }]), pair = await mk('Pair', [{ id: 'p26', p: 'keys' }, { id: 'p19', p: 'vocals' }]);
+    await together(['p26', 'p18']);
+    const c = !!g(trio) && g(trio).memberIds.join() === 'p08' && !!g(pair) && g(pair).memberIds.join() === 'p19' && !!t().lineupNames[trio] && !!t().lineupNames[pair];
+    const mg = await mk('Merge', [{ id: 'p01', p: 'keys' }, { id: 'p05', p: 'vocals' }, { id: 'p07', p: 'guitar' }], 'p05');
+    await together(['p05', 'p07'], { p05: 'p25' });
+    const d = !!g(mg) && g(mg).memberIds.join() === 'p01,p25' && g(mg).seats.some(x => x.id === 'p25' && x.p === 'vocals') && out(mg, 'p05') && out(mg, 'p07') && g(mg).leaderId === 'p25' && t().lineupLeads[mg] === 'p25';
+    return { a, b, c, d, four, trio, pair, mg };
+  };
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar');
+  let g1 = await s.page.evaluate(leaveTogether); await s.settle(); docs = await s.docsNow();
+  const dg = docs['teams/worship'], gd = id => docs['groups/' + id];
+  check(g1.a && gd('gbanda').memberIds.join() === 'p15,p03' && !gd('gbanda').seats.some(x => x.id === 'p22' || x.id === 'p24') && gd('gbanda').leaderId === '' && !('gbanda' in (dg.lineupLeads || {})),
+    'two of a team’s four leave at the same moment, one its leader: neither is in the team, it has no leader, and its department no longer names them, on the database and on the phone (T3d G1, a)');
+  check(g1.b && !gd(g1.four) && !(g1.four in dg.lineupNames) && !(g1.four in (dg.lineupLeads || {})), 'every member of a team leaves at the same moment: the team is deleted, and its name and leader leave its department (G1, b)');
+  check(g1.c && gd(g1.trio).memberIds.join() === 'p08' && gd(g1.pair).memberIds.join() === 'p19', 'one person leaves two teams while another leaves one of them: all three changes hold (G1, c)');
+  check(g1.d && gd(g1.mg).memberIds.join() === 'p01,p25' && gd(g1.mg).leaderId === 'p25' && dg.lineupLeads[g1.mg] === 'p25', 'one record merged into another while a third person leaves the same team: the other record has the seat, and the leaver is out (G1, d)');
+  await finish(s);
+  {
+    const context = await browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.abort());
+    await page.goto(BASE + '?demo'); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForTimeout(200);
+    g1 = await page.evaluate(leaveTogether);
+    check(g1.a && g1.b && g1.c && g1.d && !errs.length, 'the demo: the same four (G1, a, b, c and d; ' + JSON.stringify({ a: g1.a, b: g1.b, c: g1.c, d: g1.d }) + ')' + (errs.length ? ': ' + errs[0] : ''));
+    await context.close();
+  }
+
   /* ---------- a department's leader puts a team on a date and one write is refused (T2b, F2): nothing of the team stays ----------
    * Band A has a seat on the sound desk, a position of Tech, which this leader (Worship) may not roster: that one write is refused. */
   const half = seedDocs();
@@ -146,6 +191,21 @@ module.exports = async function (ctx) {
   check(f2.err && /none of it was/.test(f2.err) && (f2.left || []).length === 0 && stayed.length === 0 && (await s.page.evaluate(() => Store.list('assignments').filter(a => a.serviceId === 'svJan').length)) === 0,
     'one of a leader’s writes for a team is refused: the ones already saved are taken off again, nothing of the team stays on that service, and it says so plainly (T2b F2; ' + JSON.stringify(f2) + ')');
   s.errs.length = 0; await s.page.evaluate(() => { window.__fake.denied.length = 0; });   // that refusal was the point
+  await finish(s);
+
+  /* ---------- …and taking them off is refused too (T3d, G2): the ones left on are listed once on this phone ----------
+   * The month is published the moment the first refusal lands (leaders may not change a published month here), so the take-offs are refused. */
+  s = await session('tim.jacobs@example.com', half);
+  check(await wait(s, () => !!Store.get('groups', 'gbanda') && !!Store.get('rosterPeriods', '2031-01')), 'a department’s leader holds the team and the draft month (G2)');
+  await s.page.evaluate(() => { const d = window.__fake.denied, push = d.push.bind(d); d.push = function (w) { window.__fake.docs['rosterPeriods/2031-01'].state = 'published'; return push(w); }; });
+  const g2 = await s.page.evaluate(d => Store.putLineupOn('gbanda', 'svJan', d).then(r => ({ ok: r.added.length }), e => ({ err: e.message, left: e.left || [] })), engine);
+  await s.settle(); docs = await s.docsNow();
+  const onDb = Object.keys(docs).filter(k => k.startsWith('assignments/') && docs[k] && docs[k].serviceId === 'svJan').map(k => k.slice(12)).sort();
+  const onPhone = await s.page.evaluate(() => Store.list('assignments').filter(a => a.serviceId === 'svJan').map(a => a.id));
+  check(g2.err && new RegExp(' ' + g2.left.length + ' of them couldn’t be taken off again').test(g2.err) && g2.left.length > 0 && g2.left.slice().sort().join() === onDb.join()
+    && onPhone.length === onDb.length && onDb.every(id => onPhone.filter(x => x === id).length === 1),
+    'taking the team off is refused too: the message says how many are still on, e.left names exactly those on the database, and this phone lists each of them once (T3d G2; ' + JSON.stringify({ err: g2.err, left: g2.left.length, db: onDb.length, phone: onPhone.length }) + ')');
+  s.errs.length = 0; await s.page.evaluate(() => { window.__fake.denied.length = 0; });   // those refusals were the point
   await finish(s);
 
   /* ---------- answering a request filed under another department is refused (T2b, F3) ---------- */

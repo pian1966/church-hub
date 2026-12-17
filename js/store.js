@@ -736,7 +736,7 @@ var Store = (function () {
       turns.forEach(function (t) { remindAfter('assignments', t, null, null); });
       return { added: turns, plan: plan };
     }, function (e) {   // a leader's write was refused: the saved ones were taken off again; any that couldn't be are kept in this phone's list (e.left)
-      var left = turns.filter(function (t) { return (e.left || []).indexOf(t.id) >= 0; });
+      var left = turns.filter(function (t) { return (e.left || []).indexOf(t.id) >= 0 && !get('assignments', t.id); });   // only those this phone's list doesn't already hold (it heard its own writes: G2)
       if (left.length) { db.assignments = all('assignments').concat(left); save(); changed(); }
       throw e;
     });
@@ -800,7 +800,8 @@ var Store = (function () {
   /**
    * Someone left, died, was deleted or merged into another record (keepId): out of every serving group and team. A serving group with
    * fewer than two left goes, as always. A team: RosterCore.lineupWithout (no longer its leader); a team with nobody left is deleted, one
-   * with one person left is kept (its card says so). With keepId the other record takes their place instead. Resolves once every team's
+   * with one person left is kept (its card says so). With keepId the other record takes their place instead. What is left is worked out
+   * when the save's turn comes (lineupLeaving), so several people may be removed at the same moment. Resolves once every team's
    * save has finished (they run one after the other within a department: lineupTurn); a refused one is only logged, as before.
    */
   function groupsWithout(personId, keepId) {
@@ -808,20 +809,31 @@ var Store = (function () {
     all('groups').slice().forEach(function (g) {
       var inIt = (g.memberIds || []).indexOf(personId) >= 0 || (g.seats || []).some(function (st) { return st.id === personId; });
       if (!inIt) return;
-      if (g.kind === 'lineup') {
-        if (keepId) {
-          var x = copy(g); x.seats = (x.seats || []).map(function (st) { return st.id === personId ? Object.assign({}, st, { id: keepId, n: shortOf(get('people', keepId)) || st.n }) : st; });
-          if (x.leaderId === personId) x.leaderId = keepId;
-          saves.push(saveLineup(x).catch(function (e) { console.warn('team', e && e.message); })); return;
-        }
-        var left = RosterCore.lineupWithout(g, personId);
-        saves.push((left ? saveLineup(left) : removeLineup(g.id)).catch(function (e) { console.warn('team', e && e.message); }));
+      if (g.kind === 'lineup') {   // what is left is worked out when the save's turn comes, from the team as the earlier saves left it (G1)
+        saves.push(lineupTurn([g.teamId], function () { return lineupLeaving(g.id, personId, keepId); }).catch(function (e) { console.warn('team', e && e.message); }));
         return;
       }
       g = copy(g); g.memberIds = g.memberIds.map(function (m) { return m === personId ? keepId || null : m; }).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
       if (g.memberIds.length < 2) remove('groups', g.id); else put('groups', g);
     });
     return Promise.all(saves).then(function () {});
+  }
+  /**
+   * groupsWithout's save for one team, in its department's turn: the team read again (gone: nothing to do), then what is left of it
+   * (RosterCore.lineupWithout, or with keepId the other record in their seats), saved or deleted straight away. Two people leaving one team
+   * at the same moment (Import's unimport) are then both out of it: the second starts from the team the first save left. Never calls
+   * saveLineup or removeLineup, which would wait for this very turn.
+   */
+  function lineupLeaving(id, personId, keepId) {
+    var g = get('groups', id); if (!g || g.kind !== 'lineup') return Promise.resolve();
+    if ((g.memberIds || []).indexOf(personId) < 0 && !(g.seats || []).some(function (st) { return st.id === personId; })) return Promise.resolve();
+    if (keepId) {
+      var x = copy(g); x.seats = (x.seats || []).map(function (st) { return st.id === personId ? Object.assign({}, st, { id: keepId, n: shortOf(get('people', keepId)) || st.n }) : st; });
+      if (x.leaderId === personId) x.leaderId = keepId;
+      return saveLineupNow(x);
+    }
+    var left = RosterCore.lineupWithout(g, personId);
+    return left ? saveLineupNow(left) : removeLineupNow(id);
   }
   /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
    *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices

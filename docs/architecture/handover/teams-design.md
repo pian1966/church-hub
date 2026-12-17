@@ -213,6 +213,7 @@ save".
 | A position is deleted | Its seats are dropped the next time the team is saved; until then the roster skips them and the team's card shows an amber line |
 | A person is taken off a position (`skills` removed) | Their seat stays but counts as "can't serve" (section 3.3). Amber line: "{name} is no longer in {position}" |
 | A person leaves, dies, or is merged away | `RosterCore.lineupWithout(lineup, personId)`: out of `memberIds` and `seats`; `leaderId` cleared if it was them. A team with nobody left is deleted; a team with one person left is kept and shown amber (deleting it would lose its rhythm and services) |
+| Several people leave the same team at the same moment (Import's "remove the people brought in") | Each removal is worked out when its save's turn comes, from the team as the earlier removal left it (`Store.groupsWithout`, T3d), so every one of them is out; if all leave, the team is deleted |
 | Two departments are joined (`Serving.mergeTeam`) | The teams move to the department that remains, with their names |
 | A team is changed or deleted | Scheduled positions already on the roster stay as they are. A deleted team's `lineupId` then points at nothing and those positions read as ordinary ones |
 | A team is renamed | One write to the team and one to its department's `lineupNames`. The roster shows the new name everywhere; a PDF already downloaded keeps the old one |

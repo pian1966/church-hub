@@ -118,7 +118,9 @@ Members see their own family (and give consent for their children), smart lists 
     5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high). Designed 17 Dec 2026
        (`docs/architecture/handover/one-shape-notes-design.md`). **Step 1 built** (0.158.3, branch `one-shape-notes-1`, waiting for the
        Architect's read N1r): the repeated checks in Messages, the reminder records and Pastoral care written once – nothing decides
-       differently. 45,835 tokens (246,320 estimated) to 45,273 (243,300); Messages 45 functions to 44; the database level stays at 86.
+       differently. 45,835 tokens (246,320 estimated) to 45,273 (243,300); true size from the Rules lab 243,220 bytes (245,865 after PR 590);
+       Messages 45 functions to 44; the database level stays at 86. Rule steps: A 820 as on `main`; B to K up 0 to 12; new paths
+       O 892 (a pastoral care "help" note, the fourth on one sign-in: 886 on `main`, the closest of all to the tool's 900), P 671, Q 353.
        Status: project document `claude/one-shape-notes-1-status.md`. Next: N1r, then step 2a (the app works the notes out), then 2b.
     6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day

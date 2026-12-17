@@ -172,7 +172,7 @@ async function deliver(ctx, who) {
 async function main() {
   if (!process.env.ROBOT_EMAIL || !process.env.ROBOT_PASSWORD) { log('The robot has no Church & Trellis sign-in yet (ROBOT_EMAIL, ROBOT_PASSWORD) – nothing to do. See docs/ROSTER-REMINDERS.md.'); return; }
   const now = process.env.NOW ? +process.env.NOW : Date.now();
-  const c = { flags: 0, flagsHeld: 0, flagMail: 0, sentMail: 0, failed: 0, noCopy: 0, staleCopy: 0, noWay: 0, mailWaiting: 0, claimRefused: 0, nothingToSay: 0,
+  const c = { flags: 0, flagMail: 0, sentMail: 0, failed: 0, noCopy: 0, staleCopy: 0, noWay: 0, mailWaiting: 0, claimRefused: 0, nothingToSay: 0,
     maybeClaimed: 0, lostAnswer: 0, failNoteRefused: 0, tidied: 0, due: 0, stopped: 0, stoppedQuota: false };
   await signIn();
   // 1. The church's settings
@@ -197,7 +197,6 @@ async function main() {
       'What it had already claimed was sent (or noted as failed); the rest goes at the next run.');
     const extra = [];
     if (c.mailWaiting) extra.push(c.mailWaiting + ' ' + (ctx.check === 'refused' ? 'waiting for the Gmail sign-in to work (GMAIL_USER, GMAIL_APP_PASSWORD)' : ctx.check === 'down' ? 'waiting for Gmail to answer' : 'waiting for email to be set up (GMAIL_USER, GMAIL_APP_PASSWORD)'));
-    if (c.flagsHeld) extra.push(c.flagsHeld + ' waiting could not be emailed yet: an Administrator needs to open Church & Trellis once');   // never the kind: the log is public
     if (c.claimRefused) extra.push(c.claimRefused + ' already claimed (not sent twice)');
     if (c.noWay) extra.push(c.noWay + ' with no email address');
     if (c.nothingToSay) extra.push(c.nothingToSay + ' with nothing to say today');
@@ -206,11 +205,15 @@ async function main() {
     if (c.failNoteRefused) extra.push('the failures couldn’t be noted');
     if (c.tidied) extra.push(c.tidied + ' old notes deleted');
     if (extra.length) log('Also: ' + extra.join('; ') + '.');
+    // About the settings, never about what is waiting: printed on every run with reminders on while the list is missing, whatever flags
+    // are open (the log is public, and so is this code – a line that came only with one kind of flag would tell what is waiting)
+    if (ctx.noPastors) log('The list of pastors isn’t in Settings yet: an Administrator needs to open Church & Trellis once.');
     log('Database reads this run: about ' + Kit.reads() + '.');
     if ((c.failed && !c.sentMail) || c.stopped || ctx.check === 'refused' || (byHand && ctx.check === 'down')) process.exitCode = 1;
   };
   if ((st.modules || {}).visits !== true) return finish('Pastoral care is switched off');
   if (st.careRemindOn !== true) return finish('pastoral care reminders are off');
+  ctx.noPastors = !(Array.isArray(st.ministers) && st.ministers.length);   // Administrators' apps keep it (settings.ministers)
 
   // 2. Flags, every hour, at any hour
   const since = new Date(now - FLAG_DAYS * 864e5).toISOString();
@@ -224,7 +227,6 @@ async function main() {
     const who = {}, have = Object.assign({}, ctx.lastKeys, ctx.note.data.sent || {});
     flags.forEach(f => {
       const to = Visits.flagTo(f.kind, st);
-      if (f.kind === 'minister' && !to.length && !(Array.isArray(st.ministers) && st.ministers.length)) { c.flagsHeld++; return; }
       to.forEach(pid => {
         const key = 'flag_' + f.id + '_' + pid; if (have[key]) return;
         const p = who[pid] = who[pid] || { tids: ['_church'], lines: [], week: [] };

@@ -116,12 +116,12 @@ Members see their own family (and give consent for their children), smart lists 
     4. **What is waiting**, each within its allowance: the Library's final lock, tasks 012 and 011, push notifications step 1, the care
        reminders by email (Opus; the Architect reads each).
     5. **One shape for notes** in Messages, then petty cash entries (the Architect designs; Opus, high). Designed 17 Dec 2026
-       (`docs/architecture/handover/one-shape-notes-design.md`). **Step 1 built** (0.158.3, branch `one-shape-notes-1`, waiting for the
-       Architect's read N1r): the repeated checks in Messages, the reminder records and Pastoral care written once – nothing decides
+       (`docs/architecture/handover/one-shape-notes-design.md`). **Step 1 built** (0.158.4, branch `one-shape-notes-1`, read by the
+       Architect, N1r: safe): the repeated checks in Messages, the reminder records and Pastoral care written once – nothing decides
        differently. 45,835 tokens (246,320 estimated) to 45,273 (243,300); true size from the Rules lab 243,220 bytes (245,865 after PR 590);
        Messages 45 functions to 44; the database level stays at 86. Rule steps: A 820 as on `main`; B to K up 0 to 12; new paths
        O 892 (a pastoral care "help" note, the fourth on one sign-in: 886 on `main`, the closest of all to the tool's 900), P 671, Q 353.
-       Status: project document `claude/one-shape-notes-1-status.md`. Next: N1r, then step 2a (the app works the notes out), then 2b.
+       Status: project document `claude/one-shape-notes-1-status.md`. Next: step 2a (the app works the notes out), then 2b.
     6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
@@ -243,8 +243,8 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ Team leaders **may see other teams' rosters** (names, positions and dates only, as every volunteer may)
 - ⬜ Team leaders are **tagged on their profile** (as Council members are) and form a **group of their own** in the church, kept
   up to date automatically from the appointments, so Messages can go to "all team leaders" like any other group
-- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a clashing pair of positions) is flagged
-  to the office and to both team leaders
+- ⬜ The office keeps the whole picture: a person put on two teams at the same service (or a conflicting pair of positions) is flagged
+  to the office and to both team leaders (designed with conflicts, 17 Dec 2026: `roster-conflicts-design.md` section 7.5)
 - ⬜ A planning rhythm with deadlines (e.g. teams finish by the 15th, the office checks on the 20th), with gentle reminders
 - Who sees what changes: rules and `js/access.js` to the Opus tier (docs/architecture/MODELS.md); screens to Sonnet
 
@@ -272,7 +272,12 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   week), red blocked – with the reason
 - ⬜ Rotating teams (A team / B team, bands taking turns): roster a whole team at once
 - ⬜ "Ask the whole team – first to say yes gets it" for gaps
-- ⬜ Position clashes – already noted above; questions still to ask the owner
+- ⬜ **Conflicts between positions, and doubling up** (the owner's answers and the Architect's design, 17 Dec 2026:
+  `docs/architecture/handover/roster-conflicts-design.md`): every position can be doubled up unless two are set as a conflict;
+  Suggest never breaks a conflict for a volunteer (a roster maker may, after Okay); employed staff and volunteers listed as happy
+  to cover only as a last resort; one service a day for volunteers unless they say yes to more; "staff" means employed staff;
+  overcommitted warnings to department leaders, Roster coordinators and Administrators. Steps T8a (Opus, with an Architect's
+  read) to T8e, after the Teams screens. This replaces "position clashes" above
 
 **Reminders and confirmations**
 - ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at

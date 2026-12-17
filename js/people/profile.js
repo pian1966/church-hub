@@ -522,7 +522,18 @@
       if (window.CareUI) CareUI.sync(p.id);   // their care group card shows the address
       H.render(); H.toast(T('Address copied'));
     },
-    photo: function () { var f = document.getElementById('pp-photo'); if (f) f.click(); },
+    photo: function (el) {
+      // A photo already there opens in the adjust window (move, zoom, or choose a new one); no photo yet goes straight to choosing one
+      var p = S.get('people', el.dataset.id), f = document.getElementById('pp-photo');
+      if (!p || !canPhoto(p)) return;
+      if (!p.photo) { if (f) f.click(); return; }
+      S.photo(p.id).then(function (d) {
+        if (!/^data:image\/(jpeg|png|webp);base64,/.test(d || '')) { if (f) f.click(); return; }
+        return H.cropPhoto(d, { current: true }).then(function (data) {
+          return S.setPhoto(p.id, data, 'Changed the photo of ' + H.name(p)).then(function () { H.render(); H.toast(T('Photo saved')); });
+        });
+      }).catch(function () { H.toast(T('That file isn’t a picture Church & Trellis can read. Try a JPG or PNG photo.'), true); });
+    },
     nophoto: function (el) {
         var p = S.get('people', el.dataset.id); if (!p) return;
         S.setPhoto(p.id, null, 'Removed the photo of ' + H.name(p)).then(function () { H.render(); H.toast(T('Photo removed')); });

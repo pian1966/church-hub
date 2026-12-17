@@ -153,7 +153,7 @@ jobs:
           - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading,biolock' }
           - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
           - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,dates' }
-          - { name: D, parts: 'partners,people-details,signin,life,support,events,languages,petty,currency-symbol,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search,wallet-tooltips' }
+          - { name: D, parts: 'partners,people-details,photo-adjust,signin,life,support,events,languages,petty,currency-symbol,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search,wallet-tooltips' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -514,7 +514,8 @@ service cloud.firestore {
       allow create: if rosterer() && okAt() && okTeam(id, request.resource.data, []);
       allow update: if (rosterer() || (isRole(['pastor']) && onlyChanges(['leaderIds', 'rosteredBy', 'onDecline', 'updatedAt'])))
         && okAt() && okTeam(id, request.resource.data, resource.data.get('leaderIds', []));
-      allow update: if anyone() && onlyChanges(['onDecline', 'updatedAt']) && request.resource.data.get('onDecline', 'leader') in ['leader', 'next', 'team'] && rostersTeam(id);
+      allow update: if anyone() && onlyChanges(['onDecline', 'lineupNames', 'lineupLeads', 'updatedAt']) && request.resource.data.get('onDecline', 'leader') in ['leader', 'next', 'team']
+        && request.resource.data.get('lineupNames', {}) is map && request.resource.data.get('lineupNames', {}).size() <= 20 && rostersTeam(id);
       allow delete: if rosterer() && (resource == null || resource.data.get('leaderIds', []) == [] || ledAfter(id) == '');
     }
     match /positions/{id} {
@@ -621,10 +622,10 @@ service cloud.firestore {
       function hasTeam(d) { return d.get('teamId', '') is string && d.get('teamId', '') != '' && d.get('periodId', '') is string && d.get('periodId', '') != ''; }
       // updatedBy: who last set who serves on this turn. A leader's change always says which leader; a volunteer's answer leaves it
       function okLeaderTurn(d) {
-        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'createdAt', 'updatedAt', '_at'])
+        return keysOnly(d, ['serviceId', 'positionId', 'personId', 'status', 'source', 'reason', 'cover', 'coverNames', 'state', 'periodId', 'teamId', 'declinedAt', 'trainee', 'askedAt', 'updatedBy', 'lineupId', 'createdAt', 'updatedAt', '_at'])
           && d.get('updatedBy', '') != '' && d.updatedBy in myIds() && d.get('askedAt', 0) is int
           && d.personId is string && d.personId != '' && d.status in ['pending', 'accepted', 'declined']
-          && okStr(d, 'reason', 300);
+          && okStr(d, 'reason', 300) && okStr(d, 'lineupId', 40);
       }
       // Drafts: the staff and the team leaders only (leaders see every team's, so clashes stay visible). Everyone else must ask
       // for published turns (where state == published), their own included. A list is judged by what was asked for, and a box
@@ -905,12 +906,30 @@ service cloud.firestore {
       allow delete: if admin();
     }
     // Serve together / keep apart. Members may set up groups they are part of.
+    // A team (kind lineup; js/roster.js, teams-design.md section 7): only the roster team, or a leader of its department while the
+    // department is set to Department leaders, with people on the department's list (teamPools ids). Never a member, not even their
+    // own team; a serving group never becomes a team, nor a team a serving group; only the roster team moves one to another department.
     match /groups/{id} {
-      allow read: if staff() || (anyone() && meIn(resource.data.memberIds));
-      allow create: if (rosterer() || (anyone() && meIn(request.resource.data.memberIds))) && okAt();
-      allow update: if (rosterer()
-        || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds))) && okAt();
-      allow delete: if rosterer() || (anyone() && meIn(resource.data.memberIds));
+      function lineup(d) { return d.get('kind', '') == 'lineup'; }
+      function okLineup(d) {
+        return keysOnly(d, ['kind', 'name', 'teamId', 'memberIds', 'seats', 'times', 'every', 'weeks', 'ifAway', 'leaderId', 'rest', 'order', 'note', 'createdAt', 'updatedAt', '_at'])
+          && okReqStr(d.teamId, 40) && okReqStr(d.name, 60) && d.memberIds is list && d.memberIds.size() <= 12
+          && d.seats is list && d.seats.size() <= 16 && d.get('times', []) is list && d.get('times', []).size() <= 12
+          && d.get('every', 'fortnightly') in ['weekly', 'fortnightly', 'monthly', 'quarterly'] && d.get('weeks', '') is string && d.get('weeks', '').matches('[1-5]{0,5}')
+          && d.get('ifAway', 'standin') in ['standin', 'short', 'standdown'] && (d.get('leaderId', '') == '' || d.leaderId in d.memberIds)
+          && d.get('rest', false) is bool && okStr(d, 'note', 300);
+      }
+      function setsLineup(d) {
+        return okLineup(d) && (rosterer() || (anyone() && rostersTeam(d.teamId)
+          && d.memberIds.hasOnly(get(/databases/$(database)/documents/teamPools/$(d.teamId)).data.get('ids', []))));
+      }
+      allow read: if staff() || (anyone() && meIn(resource.data.memberIds)) || (lineup(resource.data) && anyone() && rostersTeam(resource.data.teamId));
+      allow create: if okAt() && (lineup(request.resource.data) ? setsLineup(request.resource.data)
+        : rosterer() || (anyone() && meIn(request.resource.data.memberIds)));
+      allow update: if okAt() && (lineup(resource.data)
+        ? lineup(request.resource.data) && (rosterer() || request.resource.data.teamId == resource.data.teamId) && setsLineup(request.resource.data)
+        : !lineup(request.resource.data) && (rosterer() || (anyone() && meIn(resource.data.memberIds) && meIn(request.resource.data.memberIds))));
+      allow delete: if rosterer() || (anyone() && (lineup(resource.data) ? rostersTeam(resource.data.teamId) : meIn(resource.data.memberIds)));
     }
     // Administrator-managed groups contain membership IDs only, never contact details.
     match /customGroups/{id} {
@@ -1358,14 +1377,17 @@ service cloud.firestore {
       // A leader of the offer's team (an offer to a team of its own)
       function offerLead() { return resource.data.get('teamId', '') != '' && anyone() && leadsTeam(resource.data.teamId); }
       // teamId (offers to join only): that team's leaders see the offer too, say "not now" (with a reply), or say yes - they
-      // add the person to the team (skills) and the offer goes
-      allow read: if rosterer() || mine(resource.data.personId) || (offerLead()) || rector();
-      allow create: if rosterer()
-        || (mine(request.resource.data.personId) && request.resource.data.status == 'waiting'
-            && request.resource.data.kind in ['join', 'change', 'stop']
-            && onlyKeys(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'createdAt', 'updatedAt'])
-            && (request.resource.data.get('teamId', '') == ''
-              || (request.resource.data.kind == 'join' && request.resource.data.teamId == positionData(request.resource.data.positionId).teamId)));
+      // add the person to the team (skills) and the offer goes. Kind team (teams-design.md 13.1): asking to join a team (lineupId) or
+      // to form one (lineupId '', the people tapped in withIds); leadId is that team's own leader, who reads it and can't change it.
+      function okAsk(d) {
+        return d.status == 'waiting' && d.kind in ['join', 'change', 'stop', 'team']
+          && onlyKeys(['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && (d.get('teamId', '') == '' ? d.kind != 'team' : d.kind in ['join', 'team'] && d.teamId == positionData(d.positionId).teamId)
+          && d.get('leadId', '') == (d.kind == 'team' && d.get('lineupId', '') != '' ? get(/databases/$(database)/documents/groups/$(d.lineupId)).data.get('leaderId', '') : '')
+          && d.get('withIds', []) is list && d.get('withIds', []).size() <= 11;
+      }
+      allow read: if rosterer() || mine(resource.data.personId) || (offerLead()) || mine(resource.data.get('leadId', '')) || rector();
+      allow create: if rosterer() || (mine(request.resource.data.personId) && okAsk(request.resource.data));
       allow update: if rosterer()
         || (offerLead() && onlyChanges(['status', 'reply', 'updatedAt'])
             && request.resource.data.status == 'declined' && okStr(request.resource.data, 'reply', 500));

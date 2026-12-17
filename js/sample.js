@@ -125,8 +125,21 @@ function makeSampleData() {
     { id: 'g3', name: 'Sam & Kavi', kind: 'together', strength: 'prefer', memberIds: ['p19', 'p20'], note: 'Friends who like to serve on the door together.' },
     { id: 'g4', name: 'Megan & David Smith', kind: 'apart', strength: 'must', memberIds: ['p17', 'p18'], note: 'One stays with the baby.' }
   ];
+  // Teams (people who serve together within a department; teams-design.md): two bands in Worship that take turns every 2 weeks.
+  // One of Band B's singers is away on one of its Sundays, and Band B's keys player chose monthly – so its card has something to show.
+  var short = function (id) { var p = people.filter(function (q) { return q.id === id; })[0] || {}; return ((p.preferredName || p.firstName || '') + (p.lastName ? ' ' + p.lastName.charAt(0) + '.' : '')).trim(); };
+  var band = function (id, name, order, seats, leaderId) {
+    seats = seats.map(function (x) { return { id: x[0], p: x[1], n: short(x[0]) }; });
+    return { id: id, kind: 'lineup', name: name, teamId: 'worship', order: order, memberIds: seats.map(function (x) { return x.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), seats: seats,
+      times: ['09:30'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: leaderId || '', note: '', createdAt: off(-30) + ' 09:00' };
+  };
+  groups.push(band('gbanda', 'Band A', 1, [['p15', 'keys'], ['p03', 'guitar'], ['p22', 'vocals'], ['p24', 'vocals']], ''),
+    band('gbandb', 'Band B', 2, [['p02', 'keys'], ['p21', 'guitar'], ['p17', 'vocals'], ['p06', 'vocals']], 'p21'));
+  teams.forEach(function (t) { if (t.id === 'worship') { t.lineupNames = { gbanda: 'Band A', gbandb: 'Band B' }; t.lineupLeads = { gbandb: 'p21' }; } });
   // An offer to serve, waiting for the roster coordinator (Rosters → Teams)
-  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' }];
+  var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' },
+    // …and someone asking to join Band B (a team; its leader reads it, the church office answers)
+    { id: 'so2', personId: 'p24', positionId: 'vocals', teamId: 'worship', kind: 'team', lineupId: 'gbandb', leadId: 'p21', note: 'I’d love to sing with Band B as well.', status: 'waiting', frequency: '', times: [], createdAt: off(-2) + ' 18:00' }];
   var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '09:30', name: 'Morning service' }; });
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
@@ -138,7 +151,8 @@ function makeSampleData() {
   ];
   var blockouts = [
     { id: 'b1', personId: 'p19', from: sundays[4], to: sundays[4], reason: 'Away: family wedding' },
-    { id: 'b2', personId: 'p26', from: sundays[2], to: sundays[3], reason: 'Away: work travel' }
+    { id: 'b2', personId: 'p26', from: sundays[2], to: sundays[3], reason: 'Away: work travel' },
+    { id: 'b3', personId: 'p06', from: sundays[5], to: sundays[5], reason: 'Away: visiting family' }   // on one of Band B's Sundays
   ];
   var notes = [{ id: 'n1', personId: 'p10', text: 'Moved from Durban in September. Looking for a home group near Howick.', by: 'Thandi Mokoena', at: off(-12) }];
 

@@ -357,15 +357,18 @@ var Serving = (function () {
   /**
    * Fold one team into another (a second Music department into the first): its positions move across, and one with the same
    * name as a position already there is joined to it – its people and their turns on the roster go with them, nobody twice.
-   * → { positions: [positions to save], removePositions: [ids], skills: [skills to save], removeSkills: [ids], assignments: [to save] }
+   * The department's teams (groups with kind 'lineup') move with it, their seats following any position that was joined, and their names
+   * join the remaining department's lineupNames (teams-design.md 2.6). groups, teams: every serving group, and the departments (optional).
+   * → { positions: [positions to save], removePositions: [ids], skills: [skills to save], removeSkills: [ids], assignments: [to save],
+   *     groups: [teams to save], lineupNames, lineupLeads: the remaining department's names and team leaders (null when no team moved) }
    */
-  function mergeTeam(from, to, positions, skills, assignments) {
-    var out = { positions: [], removePositions: [], skills: [], removeSkills: [], assignments: [] };
+  function mergeTeam(from, to, positions, skills, assignments, groups, teams) {
+    var out = { positions: [], removePositions: [], skills: [], removeSkills: [], assignments: [], groups: [], lineupNames: null, lineupLeads: null }, remap = {};
     var theirs = (positions || []).filter(function (p) { return p.teamId === to; });
     (positions || []).filter(function (p) { return p.teamId === from; }).forEach(function (p) {
       var same = theirs.filter(function (q) { return norm(q.name) === norm(p.name); })[0];
       if (!same) { out.positions.push(Object.assign({}, p, { teamId: to })); return; }
-      out.removePositions.push(p.id);
+      out.removePositions.push(p.id); remap[p.id] = same.id;
       // Keep the larger number at every service: the usual one, and any service with its own number (neededBy).
       var need = Math.max(p.needed || 1, same.needed || 1), by = {}, slots = {};
       [p, same].forEach(function (q) { Object.keys(q.neededBy || {}).forEach(function (k) { slots[k] = 1; }); });
@@ -384,6 +387,19 @@ var Serving = (function () {
       });
       (assignments || []).filter(function (a) { return a.positionId === p.id; }).forEach(function (a) { out.assignments.push(Object.assign({}, a, { positionId: same.id })); });
     });
+    var moved = (groups || []).filter(function (g) { return g.kind === 'lineup' && g.teamId === from; });
+    if (moved.length) {
+      var dept = function (id) { return (teams || []).filter(function (t) { return t.id === id; })[0] || {}; };
+      var names = Object.assign({}, dept(to).lineupNames || {}), fromNames = dept(from).lineupNames || {}, leads = Object.assign({}, dept(to).lineupLeads || {});
+      moved.forEach(function (g) {
+        var seen = {};
+        out.groups.push(Object.assign({}, g, { teamId: to, seats: (g.seats || []).map(function (st) { return Object.assign({}, st, { p: remap[st.p] || st.p }); })
+          .filter(function (st) { var k = st.id + '|' + st.p; if (seen[k]) return false; seen[k] = 1; return true; }) }));
+        names[g.id] = fromNames[g.id] || g.name || '';
+        if (g.leaderId) leads[g.id] = g.leaderId;
+      });
+      out.lineupNames = names; out.lineupLeads = leads;
+    }
     return out;
   }
 

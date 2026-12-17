@@ -119,6 +119,8 @@ export default async function (x) {
     await can(lead.doc('assignments/L1').set(mine())); await can(lead.doc('assignments/L1').update({ personId: 'p54', updatedAt: 'x' }));
     await can(lead.doc('assignments/L1a').set(mine({ askedAt: 1765000000000 }))); await cannot(lead.doc('assignments/L1b').set(mine({ askedAt: 'last week' })));   // when they were asked (reminders)
     await can(lead.doc('assignments/L1a').delete());
+    await can(lead.doc('assignments/L1t').set(mine({ lineupId: 'gteam1' }))); await can(lead.doc('assignments/L1t').delete());   // part of a team's turn (teams-design.md 7.1)
+    await cannot(lead.doc('assignments/L1u').set(mine({ lineupId: 'x'.repeat(41) })));
     await cannot(lead.doc('assignments/L2').set(mine({ positionId: 'rdoor', teamId: 'rwel' })));     // Welcomers isn't theirs
     await cannot(lead.doc('assignments/L3').set(mine({ positionId: 'rdoor' })));                     // …nor by calling it Sound
     await cannot(lead.doc('assignments/L4').set(mine({ periodId: '2027-02' }))); await cannot(lead.doc('assignments/L5').set(mine({ serviceId: 'rfeb' })));   // the service's own month
@@ -861,5 +863,86 @@ export default async function (x) {
     await can(lead.doc('teamPools/raway').get()); await can(lead.collection('awayAsks').where('teamId', '==', 'raway').get());
     // The roster team is untouched
     for (const c of Object.keys(VOL)) await can(rosters.collection(c).get());
+  });
+  await t('rosters: teams – the roster team, or a department’s leader with people on its list; never a member, and a family group as today', async () => {
+    await seed({ 'teams/rband': { name: 'Music', rosteredBy: 'leaders', leaderIds: ['p50'] }, 'teams/rboff': { name: 'Hospitality', rosteredBy: 'office', leaderIds: ['p52'] },
+      'teamPools/rband': { ids: ['p50', 'p51', 'p54'], people: [], skills: [], away: [], groups: [] }, 'teamPools/rboff': { ids: ['p51', 'p52'], people: [], skills: [], away: [], groups: [] },
+      'positions/rvoc': { teamId: 'rband', name: 'Vocals' }, 'positions/rtray': { teamId: 'rboff', name: 'Tea tray' },
+      'groups/gfam': { name: 'Family', kind: 'together', strength: 'prefer', memberIds: ['p51', 'p54'] } });
+    const L = (o) => Object.assign({ kind: 'lineup', name: 'Band A', teamId: 'rband', memberIds: ['p51', 'p54'], seats: [{ id: 'p51', p: 'rvoc', n: 'A p51' }, { id: 'p54', p: 'rvoc', n: 'A p54' }],
+      times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: 'p54', order: 1, note: '' }, o);
+    const rector = user('rector@example.com');
+    // a department's leader (set to Department leaders): makes, changes and deletes a team of their own department, with people on its list
+    await can(lead.doc('groups/lnA').set(L())); await can(lead.doc('groups/lnA').update({ every: 'weekly', updatedAt: 'x' }));
+    await can(lead.doc('groups/lnB').set(L({ name: 'Band B', leaderId: '' }))); await can(lead.doc('groups/lnB').delete());
+    // …but not someone who isn't on the list, another department, a department the office rosters, or as a volunteer who leads nothing
+    await cannot(lead.doc('groups/ln1').set(L({ memberIds: ['p51', 'p53'], leaderId: '' })));
+    await cannot(lead.doc('groups/ln2').set(L({ teamId: 'rboff', memberIds: ['p51'], leaderId: '' })));
+    await cannot(lead2.doc('groups/ln3').set(L({ teamId: 'rboff', memberIds: ['p51'], leaderId: '' })));
+    await cannot(vol.doc('groups/ln4').set(L()));
+    // a member reads the team they are in, and can't change or delete it
+    await can(vol.doc('groups/lnA').get()); await can(mate.doc('groups/lnA').get()); await cannot(visitor.doc('groups/lnA').get());
+    await cannot(vol.doc('groups/lnA').update({ name: 'Our band' })); await cannot(vol.doc('groups/lnA').delete());
+    // a family group works exactly as today for its members
+    await can(vol.doc('groups/gfam').update({ name: 'Family (8am)' })); await can(vol.doc('groups/gfam2').set({ name: 'Us', kind: 'together', strength: 'must', memberIds: ['p51', 'p53'] }));
+    await can(vol.doc('groups/gfam2').delete());
+    // a serving group never becomes a team, a team never a serving group, and a leader never moves a team to another department
+    await cannot(rosters.doc('groups/gfam').update({ kind: 'lineup', teamId: 'rband', seats: [], every: 'weekly' }));
+    await cannot(lead.doc('groups/gfam').update(L()));
+    await cannot(rosters.doc('groups/lnA').update({ kind: 'together' })); await cannot(lead.doc('groups/lnA').update({ teamId: 'raway' }));
+    // malformed values: refused for the roster team too
+    await can(rosters.doc('groups/lnC').set(L({ name: 'Band C' }))); await can(rosters.doc('groups/lnC').delete());
+    for (const bad of [{ every: 'daily' }, { memberIds: Array.from({ length: 13 }, (_, i) => 'p' + i) }, { seats: Array(17).fill({ id: 'p51', p: 'rvoc' }) }, { name: 'x'.repeat(61) },
+      { leaderId: 'p53' }, { colour: 'blue' }, { ifAway: 'cancel' }, { teamId: '' }, { weeks: '6' }, { weeks: 'ab' }, { weeks: '123451' }]) await cannot(admin.doc('groups/lnBad').set(L(bad)));
+    await can(admin.doc('groups/lnW').set(L({ weeks: '13' }))); await can(admin.doc('groups/lnW').update({ weeks: '' }));   // certain Sundays (Q8)
+    // a leader's list question: kind and department, both named
+    await can(lead.collection('groups').where('kind', '==', 'lineup').where('teamId', '==', 'rband').get());
+    await cannot(lead.collection('groups').where('kind', '==', 'lineup').where('teamId', '==', 'rboff').get());
+    await cannot(lead.collection('groups').where('teamId', '==', 'rband').get());
+    await cannot(lead2.collection('groups').where('kind', '==', 'lineup').where('teamId', '==', 'rboff').get());   // the office rosters it
+    await can(lead.doc('groups/lnW').get()); await cannot(lead2.doc('groups/lnW').get());
+    // the department's names for its teams: its leader changes lineupNames and onDecline, nothing else; not on a department the office rosters
+    await can(lead.doc('teams/rband').update({ lineupNames: { lnA: 'Band A' }, onDecline: 'next', updatedAt: 'x' }));
+    await cannot(lead.doc('teams/rband').update({ lineupNames: { lnA: 'Band A' }, name: 'Worship' }));
+    await cannot(lead.doc('teams/rband').update({ lineupNames: Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['g' + i, 'T' + i])) }));
+    await cannot(lead2.doc('teams/rboff').update({ lineupNames: { x: 'Tea team' } }));
+    // the team and its name in one batch, as Store.saveLineup sends them
+    const b = lead.batch(); b.set(lead.doc('groups/lnD'), L({ name: 'Band D', leaderId: '' })); b.update(lead.doc('teams/rband'), { lineupNames: { lnA: 'Band A', lnD: 'Band D' } }); await can(b.commit());
+    // only the roster team moves a team to the department that remains when two are joined
+    await can(rosters.doc('groups/lnD').update({ teamId: 'rboff', memberIds: ['p51'], seats: [{ id: 'p51', p: 'rtray', n: 'A p51' }] }));
+    // asking to join a team (kind team): only for oneself, in the position's department, naming that team's own leader
+    const ask = (o) => Object.assign({ personId: 'p51', positionId: 'rvoc', teamId: 'rband', kind: 'team', lineupId: 'lnA', leadId: 'p54', note: 'I sing too', status: 'waiting', frequency: '', times: [] }, o);
+    await can(vol.doc('serveOffers/ta1').set(ask()));
+    await can(vol.doc('serveOffers/ta2').set(ask({ lineupId: '', leadId: '', withIds: Array.from({ length: 11 }, (_, i) => 'p' + i) })));   // a new team: the people tapped
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ lineupId: '', leadId: '', withIds: Array.from({ length: 12 }, (_, i) => 'p' + i) })));
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ lineupId: '', leadId: '', withIds: 'p52' })));
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ personId: 'p54' })));                 // for someone else
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ leadId: 'p52' })));                   // a leader who isn't that team's leader
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ leadId: '' })));
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ urgent: true })));                    // a field not on the list
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ teamId: 'rboff' })));                 // not the position's department
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ teamId: '' })));
+    await cannot(vol.doc('serveOffers/ta3').set(ask({ kind: 'join', lineupId: '', leadId: 'p54' })));   // only a request to join a team names a leader
+    await can(vol.doc('serveOffers/ta4').set(ask({ kind: 'join', lineupId: '', leadId: '' })));         // an offer to join, as today
+    // the team's own leader reads it (one by one, and asking for the ones that name them), and can't change or delete it
+    await can(mate.doc('serveOffers/ta1').get()); await can(mate.collection('serveOffers').where('leadId', '==', 'p54').get());
+    await cannot(mate.doc('serveOffers/ta1').update({ status: 'declined', reply: 'Not now', updatedAt: 'x' })); await cannot(mate.doc('serveOffers/ta1').delete());
+    await cannot(mate.doc('serveOffers/ta2').get()); await cannot(lead2.doc('serveOffers/ta1').get()); await cannot(visitor.doc('serveOffers/ta1').get());
+    await cannot(visitor.collection('serveOffers').where('leadId', '==', 'p54').get());
+    // the department's leader answers it; the Rector reads every offer, one from before leadId too
+    await can(lead.doc('serveOffers/ta1').get()); await can(lead.doc('serveOffers/ta1').update({ status: 'declined', reply: 'Not this term', updatedAt: 'x' }));
+    await seed({ 'serveOffers/told': { personId: 'p51', positionId: 'rvoc', teamId: 'rband', kind: 'join', status: 'waiting' } });
+    await can(rector.doc('serveOffers/told').get()); await can(rector.doc('serveOffers/ta1').get());
+    // "Add to the team": the team saved with the person, and the request gone, in one batch
+    const add = lead.batch(); add.update(lead.doc('groups/lnA'), { memberIds: ['p51', 'p54'], updatedAt: 'y' }); add.delete(lead.doc('serveOffers/ta1')); await can(add.commit());
+    // the same checks on a shared sign-in (four people, the leader of Music fourth): within Firestore's steps
+    await can(home.doc('groups/lnH').set(L({ name: 'Band H', leaderId: '' }))); await can(home.collection('groups').where('kind', '==', 'lineup').where('teamId', '==', 'rband').get());
+  });
+
+  await t('rosters: teams – the fourth person on one sign-in asks to join a team, within Firestore\'s steps', async () => {
+    await seed({ 'roles/quad@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 'p51'] } });
+    const quad = user('quad@example.com');
+    await can(quad.doc('serveOffers/tq1').set({ personId: 'p51', positionId: 'rvoc', teamId: 'rband', kind: 'team', lineupId: 'lnA', leadId: 'p54', note: '', status: 'waiting', frequency: '', times: [] }));
+    await can(quad.doc('serveOffers/tq1').get());
   });
 }

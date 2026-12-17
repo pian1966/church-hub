@@ -376,7 +376,7 @@
           S.remove('people', p.id);
         });
         var gone = {}; go.forEach(function (p) { gone[p.id] = 1; });
-        S.list('groups').slice().forEach(function (g) { if (g.memberIds.some(function (m) { return gone[m]; })) { var left = g.memberIds.filter(function (m) { return !gone[m]; }); if (left.length < 2) S.remove('groups', g.id); else { g = JSON.parse(JSON.stringify(g)); g.memberIds = left; S.put('groups', g); } } });
+        Object.keys(gone).forEach(function (id) { S.groupsWithout(id); });   // serving groups, and teams
         S.find('families', function (f) { return f.elvantoId && !S.find('people', function (p) { return p.familyId === f.id; }).length; }).forEach(function (f) { S.remove('families', f.id); });
         S.audit('Removed ' + go.length + ' people brought in from Elvanto, to import again' + (keep.length ? ' (kept ' + keep.length + ' with app access or staff details)' : ''), 'people');
         H.render(); H.toast((keep.length ? T('{n} removed, {k} kept – now import the file again', { n: go.length, k: keep.length }) : T('{n} removed – now import the file again', { n: go.length })));

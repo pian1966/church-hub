@@ -42,7 +42,7 @@
     S.find('awayAsks', function (q) { return ['people', 'free', 'away'].some(function (k) { return (q[k] || []).indexOf(p.id) >= 0; }); }).forEach(function (q) {
       q = JSON.parse(JSON.stringify(q)); ['people', 'free', 'away'].forEach(function (k) { q[k] = (q[k] || []).filter(function (m) { return m !== p.id; }); }); S.put('awayAsks', q);
     });
-    S.list('groups').slice().forEach(function (g) { if ((g.memberIds || []).indexOf(p.id) >= 0) { g = JSON.parse(JSON.stringify(g)); g.memberIds = g.memberIds.filter(function (m) { return m !== p.id; }); if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g); } });
+    S.groupsWithout(p.id);   // serving groups, and teams
     [['careGroups', 'careShare'], ['lifeGroups', 'lifeShare']].forEach(function (k) {   // care groups and life groups
       S.list(k[0]).slice().forEach(function (g) {
         if ((g.memberIds || []).indexOf(p.id) < 0) return;

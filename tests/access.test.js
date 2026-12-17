@@ -229,6 +229,9 @@ console.log('Team leaders');
   ok(A.teamAllows('rosters.askAway', kavi, [sound]) && !A.teamAllows('rosters.askAway', kavi, [wel]) && !A.teamAllows('rosters.askAway', anja, [wel]) && A.teamAllows('rosters.askAway', { kind: 'rosters', ids: ['sipho'] }, [wel])
     && !A.teamAllows('rosters.askAway', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.askAway', { kind: 'partner', ids: ['tim'] }, all),
     'asking a team for days away: its leaders for a team they roster; the office (a Roster coordinator) for the rest; not a Pastor without the rosters tick, nor a volunteer');
+  ok(A.teamAllows('rosters.lineups', kavi, [sound]) && !A.teamAllows('rosters.lineups', kavi, [wel]) && !A.teamAllows('rosters.lineups', anja, [wel]) && A.teamAllows('rosters.lineups', { kind: 'rosters', ids: ['sipho'] }, [wel])
+    && A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, [wel]) && !A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.lineups', { kind: 'partner', ids: ['tim'] }, all),
+    'teams: the office in every department; a department’s leaders while they roster it; not a Pastor without the tick, nor a volunteer (teams-design.md 6.1)');
   ok(A.teamAllows('rosters.reminders', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.reminders', kavi, all) && !A.teamAllows('rosters.reminders', { kind: 'pastor', ids: ['t'] }, all)
     && A.teamAllows('rosters.sms', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.sms', { kind: 'rosters', ids: ['sipho'] }, all),
     'reminders: the roster team says when they go; only an Administrator switches SMS on or sets its limit');

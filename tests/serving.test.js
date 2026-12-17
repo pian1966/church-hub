@@ -86,6 +86,10 @@ ok(mg.removePositions.join() === 'b' && mg.positions.map(p => p.id + p.teamId + 
 ok(mg.removeSkills.join() === 'k2' && mg.skills.map(k => k.id + k.positionId).join() === 'k3a' && mg.assignments.map(a => a.positionId).join() === 'a', 'its people and their turns go with it, nobody twice');
 
 const NP = [{ id: 'd1', teamId: 'w1', name: 'Door', needed: 1, neededBy: { '10:00': 2 } }, { id: 'd2', teamId: 'w2', name: 'Door', needed: 1, neededBy: { '17:00': 3 } }];
+const lg = S.mergeTeam('m2', 'm1', MP, MK, [], [{ id: 'L', kind: 'lineup', teamId: 'm2', name: 'Band B', memberIds: ['p2'], seats: [{ id: 'p2', p: 'b', n: 'P2' }] }, { id: 'F', kind: 'together', memberIds: ['p2'] }],
+  [{ id: 'm1', lineupNames: { K: 'Band A' } }, { id: 'm2', lineupNames: { L: 'Band B' } }]);
+ok(lg.groups.length === 1 && lg.groups[0].teamId === 'm1' && lg.groups[0].seats[0].p === 'a', 'joining two departments moves their teams, seats following a joined position');
+ok(lg.lineupNames.K === 'Band A' && lg.lineupNames.L === 'Band B' && S.mergeTeam('m2', 'm1', MP, MK, []).lineupNames === null, 'and their names join the remaining department; nothing when no team moved');
 const nm = S.mergeTeam('w2', 'w1', NP, [], []), kept = nm.positions[0] || {};
 ok(nm.removePositions.join() === 'd2' && kept.id === 'd1' && kept.needed === 1 && kept.neededBy && kept.neededBy['10:00'] === 2 && kept.neededBy['17:00'] === 3, 'merging keeps each service’s own number (2 at the 10am, 3 at the 5pm)');
 const nm2 = S.mergeTeam('w2', 'w1', [{ id: 'e1', teamId: 'w1', name: 'Keys', needed: 2, neededBy: { '08:00': 1 } }, { id: 'e2', teamId: 'w2', name: 'Keys', needed: 1 }], [], []);

@@ -12,6 +12,7 @@ import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 import { createRequire } from 'node:module';
 import rostering from './rules-rostering.mjs';
+import teamsRead from './rules-teams-read.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2034,9 +2035,11 @@ await life({ t, can, cannot, as: { admin: as('admin'), pastor: as('pastor'), ros
 
 // Draft rosters and team leaders (tests/rules-rostering.mjs; the same checks run against the copy in tests/fake-firebase.js).
 // Last, as they switch drafts on for the whole test church, which can't be undone.
-await rostering({ t, can, cannot, at: stampNow, keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
+const rosteringX = { t, can, cannot, at: stampNow, keep: KEEP, as: { admin: as('admin'), pastor: as('pastor'), rosters: as('rosters'), kids: as('kids') },
   user: email => env.authenticatedContext('uid-' + email, { email, email_verified: true }).firestore(),
-  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) });
+  seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) };
+await rostering(rosteringX);
+await teamsRead(rosteringX);   // teams: the Architect's own requests (the read of step T2), with its own made-up church; it runs last
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

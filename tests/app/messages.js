@@ -285,7 +285,7 @@ module.exports = async function (ctx) {
 
   /* ---------- Notes a phone works out for itself (one shape for notes, step 2a; js/notes.js) ---------- */
   console.log('Notes worked out on the phone:');
-  const noteSeed = seedDocs();
+  const noteSeed = seedDocs(); delete noteSeed['serveOffers/so2'];   // the demo's request to join Band B has a note of its own (tests/app/teams.js)
   noteSeed['partnerApps/paW'] = { personId: 'p10', status: 'waiting', createdAt: '2026-12-15 10:00', directory: true };
   noteSeed['partnerApps/paX'] = { personId: 'p12', status: 'waiting', createdAt: '2026-12-16 11:00', directory: true };
   noteSeed['messages/on_partnerApp_paW'] = { kind: 'office', groupId: '', audience: '', about: 'partnerApp', title: 'Partnership application', body: 'Stored words', fromId: 'p10', fromName: 'Jason Naidoo', to: [], deliveredBy: ['p10'], readBy: ['p10'], createdAt: '2026-12-15 10:00' };

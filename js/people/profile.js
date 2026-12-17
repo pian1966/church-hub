@@ -294,7 +294,7 @@
   function volunteerPanel(p, me) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
-    var gr = S.find('groups', function (g) { return g.memberIds.indexOf(p.id) >= 0; });
+    var gr = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is shown with its screens (T4)
     var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(Serving.freqShort(k.frequency)) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteerView() && !me) return '';
@@ -464,11 +464,7 @@
     S.find('skills', function (k) { return k.personId === id; }).forEach(function (k) { S.remove('skills', k.id); });
     S.find('serveOffers', function (o) { return o.personId === id; }).forEach(function (o) { S.remove('serveOffers', o.id); });
     S.find('blockouts', function (b) { return b.personId === id && b.to >= d; }).forEach(function (b) { S.remove('blockouts', b.id); });
-    S.list('groups').slice().forEach(function (g) {
-      if (g.memberIds.indexOf(id) < 0) return;
-      g = JSON.parse(JSON.stringify(g)); g.memberIds = g.memberIds.filter(function (m) { return m !== id; });
-      if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g);
-    });
+    S.groupsWithout(id);   // serving groups, and teams (a team keeps going without them)
     var lv = S.leave(), cancelled = 0;
     if (lv) lv.requests.forEach(function (r) { if (r.staffId === id && r.end >= d && (r.status === 'Pending' || r.status === 'Approved') && !r.synthetic) { r.status = 'Cancelled'; r.cancelledBy = H.name(H.user()); cancelled++; } });
     if (cancelled) S.saveLeave();

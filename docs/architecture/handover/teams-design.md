@@ -149,6 +149,7 @@ Two small additions elsewhere:
 | Where | Field | Why |
 |---|---|---|
 | `teams/{departmentId}` | `lineupNames: { groupId: 'Band A' }` (at most 20) | A team's **name only**, where everyone already reads it. A volunteer who is not in the team cannot read the team's record, but may see the roster. This lets the roster say "Band A" above its people without one extra read. No person is named in it |
+| `teams/{departmentId}` | `lineupLeads: { groupId: personId }` (built in T2) | The team's **leader's id only**, beside its name and saved in the same write. Someone asking to join is not in the team, so cannot read it to find its leader, whom the rules insist the request names (13.1). An id, never a name or a contact detail; the department's own leaders are shown the same way (`leaderIds`). The rules check a request against the team itself, never against this list. A new leader makes every phone read the department once, as a rename does |
 | `assignments/{id}` | `lineupId: groupId` | Marks a scheduled position as part of a team's turn. It is how the roster knows a team is on a date, when it last served, and whose stand-in someone is |
 
 `crews/{serviceId}` items gain an optional `l` (the lineup's id) beside `id`, `n`, `p`, `t`, so "Who's serving with you" can group a
@@ -316,7 +317,22 @@ explained in one line: "Band A: last served 2 weeks before."
 A team that stands in for another, or is put on by hand when it was not due, has not used its own turn. So a cancelled Sunday, a
 team standing down and a swap by hand all leave the calendar where it was. The engine works this out in date order. Where the
 phone's history begins, the team actually on the first service owns that turn. **T2 proves the answer is the same wherever the
-history starts** (the same months with the history cut at three different dates).
+history starts** (the same months with the history cut at three different dates). **The one exception** (found in T2, accepted in T3):
+when the history begins exactly on a Sunday where a team stood in for another, or was swapped on by hand, that Sunday is taken as the
+team's own turn, because the phone cannot know who was due before it.
+
+**Two ties, settled in T2b** (the Architect's read; the rule and the table above had disagreed, and the design never said what happens
+to two teams that serve side by side):
+
+1. **An equal wait.** When two teams have waited the same number of their own rhythms, or neither has served yet, the team with the
+   **longer** rhythm goes first; then `order`; then name. So a weekly band and a monthly youth band give the youth band every 4th
+   Sunday, as the table says, whichever is first in `order` (without this, a weekly band first in order made it every 5th).
+2. **Teams that serve side by side.** A date's turn goes to the most overdue team that is due, **and to every other due team that would
+   fit beside the teams that already have the date**: each of its seats at that day's services still has room when the seats of the
+   teams already given the turn are counted against what the position needs (`neededFor`; a learner's seat does not count). This is
+   the same idea auto-fill uses to place a second team (3.2). So a tea team and a welcome team both skip a cancelled Sunday and still
+   serve together after it (Q11), and a team that goes by "how often" keeps its own Sundays beside a team with certain Sundays. Band A
+   and Band B (the same positions) are unchanged. A due team actually on the date still has its turn, as before.
 
 Special services (Good Friday, Christmas) never move the Sunday rotation: `lineupLast` reads regular services only, and a team serves at
 a special service only when its `times` names it. The rhythm is a firm gate for auto-fill only. A person may always put a team on a
@@ -661,7 +677,9 @@ What these guarantee:
 
 1. **A volunteer cannot make, change or delete a team,** not even one they are in. They read their own.
 2. **A family or friends group works exactly as today** for its members.
-3. **A serving group cannot be turned into a team, or a team into a serving group, and a team cannot move department.**
+3. **A serving group cannot be turned into a team, or a team into a serving group.** A team moves to another department only when the
+   church office joins two departments (`Serving.mergeTeam`, 2.6): the office may change a team's `teamId`, a department's leader never
+   (as built in T2; the sketch above said "same teamId" for everyone, which would have stopped the join).
 4. **A department's leader writes only their own department's teams,** only while the department is set to Department leaders, and
    only with people on the department's list.
 5. **Malformed or over-long values are refused,** for the office too.
@@ -674,7 +692,9 @@ Two more small changes:
   40). The office's writes are not field-checked today, and a volunteer's answer and taking someone's place change other fields only,
   so nothing else moves.
 - **`teams`:** a department's leaders may change only `onDecline` today (508). Add `lineupNames` (a map of at most 20) to that one
-  rule, so a leader who makes a team can label it. The office may already write any field of a department.
+  rule, so a leader who makes a team can label it. The office may already write any field of a department. **As built (T2):**
+  `lineupLeads` too (section 2.1: a request must name the team's real leader, and someone not in the team cannot read the team), so a
+  leader changes only `onDecline`, `lineupNames` and `lineupLeads` on their own department.
 
 Since the owner's answers, two more:
 
@@ -696,6 +716,17 @@ update, delete: unchanged. The team's leader reads; only the office and the depa
   nobody can make a request readable by someone else; a team's leader cannot change or delete it.
 
 `crews` and `teamPools` need no rule change. No new collection, so the history and deleted-record lists stay as they are.
+
+#### For the next rules step (after N2b)
+
+Three loose ends found by the Architect's read of T2 (`claude/teams-read-fable.md`), all low risk; about 300 bytes together, so they
+wait for the room N2b frees (step T3c, teams-rules-tidy):
+
+| # | What the rules allow today | Why it is low risk | The check to add |
+|---|---|---|---|
+| 1 | A department's leader may write anything into `lineupLeads` on their own department | Only their own department; the rules never trust this list | A map of at most 20, as `lineupNames` |
+| 2 | A request (`serveOffers`, kind `team`) may name any serving group as its team, or a team of another department, so a person can make **their own** request readable by one person of their choosing | Only the asker's own request and note are shown; nobody enters a team this way | The named group is a team (`kind == 'lineup'`) of the request's own department (`teamId == d.teamId`), the group read once |
+| 3 | A team's `order` may be something other than a number | It only sorts teams | `order` is a number |
 
 ### 7.2 Limits other than size
 
@@ -762,8 +793,8 @@ team), on the free plan: 50,000 reads and 20,000 writes a day. The app keeps wha
 | A volunteer who is not in a team | **0** |
 | A volunteer in a team | **0** (their team came with "the groups I am in", which they already ask) |
 | The church office | **0** (they already hold every serving group) |
-| A department leader who rosters their department | 1 per such department on a fresh load, plus one per team that changed |
-| A team's own leader who is neither in the church office nor a leader of that department | 1 at each start: "the requests that name me as the team's leader" (Q2). An empty answer still counts as one. For 30 teams, about 90 a day |
+| A department leader who rosters their department | Their department's teams at each start: one read for each team, at least one (T2 measured "1 per department on a fresh load"; the Architect's read found it is at each start). About 90 a day for the made-up church |
+| A team's own leader who is neither in the church office nor a leader of that department | 1 at each start: "the requests that name me as the team's leader" (Q2). An empty answer still counts as one. For 30 teams, about 90 a day. Asked only when the person signed in leads a team, not someone else on a shared sign-in (T2b) |
 | Someone asking to join a team | 0 (their own offers are already asked for) |
 | The reminders robot | 0 (it already reads departments, where the names are) |
 
@@ -774,10 +805,11 @@ Rostering itself costs the same as today. A team's scheduled positions are the s
 
 | Action | Writes | Reads on other phones, once each, when they next open |
 |---|---|---|
-| Make or rename one team | 2 (the team; its department's `lineupNames`), plus the audit line and the version history the app writes for any such save: about 5 | The team: each office phone 1, each member 1. The department: **every phone 1**, as for any change to a department today |
+| Make or rename one team | 2 (the team; its department's `lineupNames` and `lineupLeads`), plus the audit line, plus the version history for Administrators and Pastors only: 3 to 4 (T2, counted against the code) | The team: each office phone 1, each member 1. The department: **every phone 1**, as for any change to a department today |
 | Set up all 30 teams (say across 10 departments) | About 150 | Office phones 30 each. The 140 members 1 or 2 each: about 200. **Every phone, up to 10 changed departments: up to 5,000**, spread over the days people next open the app |
 | Change who is in a team | About 3 | The team only: office phones and its members |
-| Put a team of 5 on a date | 5, in one batch | The same as rostering 5 people today |
+| Put a team of 5 on a date | 5 plus 1 audit line. The church office: one batch. A department's leader: one write each (each checked alone, 7.2); if one is refused, the ones saved are taken off again (T2b), up to 5 more | The same as rostering 5 people today |
+| Ask to join a team / Add to the team | 1 plus the audit line / 2 (the team, the request gone) plus audit and history | The team's readers, as for a change |
 | Fill a quarter (13 Sundays) for one department with two teams of 5 | About 65 | The same as today for 65 scheduled positions |
 
 The one cost worth knowing is the department record: a team's name lives there so that everyone can see it without a read, and so a
@@ -786,7 +818,7 @@ once. Renaming a team later costs up to 500 reads, once.
 
 ### 8.3 Size
 
-A team's record is about 600 bytes. A department's `lineupNames` adds about 30 bytes a team. A scheduled position grows by about 30 bytes.
+A team's record is about 600 bytes. A department's `lineupNames` adds about 30 bytes a team, and `lineupLeads` about 30 more for each team with a leader (T2). A scheduled position grows by about 30 bytes.
 
 Opus counts all of this again against the real code in T2 and says where it differs.
 

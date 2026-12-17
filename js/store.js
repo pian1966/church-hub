@@ -602,6 +602,227 @@ var Store = (function () {
       save(); changed(); return k;
     });
   }
+  /* ---------- teams: people who serve together within a department (docs/architecture/handover/teams-design.md) ----------
+   * A team is a groups record with kind 'lineup' (js/roster.js says what the roster does with it; firestore.rules who may change it).
+   * Its name, and its leader's id, are also kept on its department (lineupNames, lineupLeads) so the roster can say "with Band A" and a
+   * volunteer can ask to join without reading the team: always saved in the same write as the team, so the two never drift apart. */
+  var LINEUP_KEYS = ['kind', 'name', 'teamId', 'memberIds', 'seats', 'times', 'every', 'weeks', 'ifAway', 'leaderId', 'rest', 'order', 'note', 'createdAt', 'updatedAt'];
+  function shortOf(p) { var f = ((p && (p.preferredName || p.firstName)) || '').trim(), l = ((p && p.lastName) || '').trim(); return (f + (l ? ' ' + l.charAt(0) + '.' : '')).trim(); }
+  /** May the signed-in person set up and change this department's teams (Access rosters.lineups): the church office, or the department's
+   *  leaders while they roster it (firestore.rules groups says the same). */
+  function mayLineups(deptId) {
+    if (previewRole || !user) return false;
+    if (rosterOffice()) return true;
+    var t = get('teams', deptId);
+    return !!t && t.rosteredBy === 'leaders' && Access.leadsTeam(t, myIds());
+  }
+  /** A team as the rules accept it: only its own fields, everyone in it once (memberIds from the seats), a leader who is in it. */
+  function lineupShape(l) {
+    var g = {}; LINEUP_KEYS.forEach(function (k) { if (l[k] !== undefined) g[k] = copy(l[k]); });
+    g.kind = 'lineup'; g.name = String(l.name || '').trim().slice(0, 60); g.teamId = l.teamId;
+    var seen = {};
+    g.seats = (l.seats || []).filter(function (st) { var k = st && st.id && st.p ? st.id + '|' + st.p : ''; if (!k || seen[k]) return false; seen[k] = 1; return true; }).slice(0, 16).map(function (st) {
+      var p = get('people', st.id); return { id: st.id, p: st.p, n: String(st.n || (p ? shortOf(p) : '')).slice(0, 60) };
+    });
+    g.memberIds = g.seats.map(function (st) { return st.id; }).filter(function (id, i, a) { return a.indexOf(id) === i; }).slice(0, 12);
+    g.times = (l.times || []).slice(0, 12);
+    g.every = RosterCore.LINEUP_EVERY.indexOf(l.every) >= 0 ? l.every : 'fortnightly';
+    g.weeks = /^[1-5]{0,5}$/.test(l.weeks || '') ? (l.weeks || '').split('').filter(function (d, i, a) { return a.indexOf(d) === i; }).sort().join('') : '';
+    g.ifAway = RosterCore.IF_AWAY.indexOf(l.ifAway) >= 0 ? l.ifAway : 'standin';
+    g.leaderId = g.memberIds.indexOf(l.leaderId) >= 0 ? l.leaderId : '';
+    if (l.rest === true) g.rest = true; else delete g.rest;
+    g.order = typeof l.order === 'number' ? l.order : 0;
+    g.note = String(l.note || '').slice(0, 300);
+    return g;
+  }
+  /**
+   * Saves that work out a department's lineupNames and lineupLeads run one after the other for that department (saveLineup, removeLineup,
+   * answerLineupAsk): each works the names out only when its turn comes, from the department as the earlier save left it. Two at once
+   * would each start from the names as they were, and the second would put back what the first took away (someone who was the last in two
+   * teams of one department, or led two, leaving: groupsWithout). depts: the departments the save touches; fn: the save. Resolves as fn.
+   */
+  var lineupQueue = {};
+  function lineupTurn(depts, fn) {
+    depts = depts.filter(function (d, i, a) { return d && a.indexOf(d) === i; });
+    var p = Promise.all(depts.map(function (d) { return lineupQueue[d]; })).then(function () { return fn(); });
+    var tail = p.then(function () {}, function () {});
+    depts.forEach(function (d) { lineupQueue[d] = tail; });
+    tail.then(function () { depts.forEach(function (d) { if (lineupQueue[d] === tail) delete lineupQueue[d]; }); });
+    return p;
+  }
+  /** The department's lineupNames and lineupLeads with this team as it now is (or without it: g null); null when nothing changes. */
+  function lineupLabels(deptId, id, g) {
+    var t = get('teams', deptId); if (!t) return null;
+    var names = Object.assign({}, t.lineupNames || {}), leads = Object.assign({}, t.lineupLeads || {});
+    if (g) { names[id] = g.name; if (g.leaderId) leads[id] = g.leaderId; else delete leads[id]; } else { delete names[id]; delete leads[id]; }
+    if (JSON.stringify(names) === JSON.stringify(t.lineupNames || {}) && JSON.stringify(leads) === JSON.stringify(t.lineupLeads || {})) return null;
+    return { lineupNames: names, lineupLeads: leads };
+  }
+  /**
+   * Save a team (new or changed) with its department's names, in one write (Rosters → Departments; the church office, or the department's
+   * leaders while they roster it, with people already serving there). Resolves the saved team. Changing a team never changes what is
+   * already on the roster. Only the church office moves a team to another department. Runs after any earlier save to its department(s).
+   */
+  function saveLineup(l) {
+    var at = l && l.id ? get('groups', l.id) : null;
+    return lineupTurn([l && l.teamId, at && at.teamId], function () { return saveLineupNow(l); });
+  }
+  function saveLineupNow(l) {
+    if (blocked('groups')) return refuse('view only');
+    if (!l || !l.teamId || !get('teams', l.teamId)) return refuse('That didn’t work – please try again');
+    if (!mayLineups(l.teamId)) return refuse('Only the church office or this department’s leaders can change its teams.');
+    var was = l.id ? get('groups', l.id) : null;
+    if (l.id && (!was || was.kind !== 'lineup')) return refuse('That didn’t work – please try again');
+    if (was && was.teamId !== l.teamId && !rosterOffice()) return refuse('Only the church office can move a team to another department.');
+    var g = lineupShape(l); if (!g.name || !g.memberIds.length) return refuse('A team needs a name and at least one person.');
+    g.id = l.id || uid('gr'); g.createdAt = (was && was.createdAt) || now(); g.updatedAt = now();
+    var labels = lineupLabels(g.teamId, g.id, g), off = was && was.teamId !== g.teamId ? lineupLabels(was.teamId, g.id, null) : null;
+    var hist = keepsHistory('groups') ? lastSaved('groups', g.id, was) : null;
+    return (LIVE ? Live.lineupWrite(g, labels ? [{ id: g.teamId, data: labels }].concat(off ? [{ id: was.teamId, data: off }] : []) : off ? [{ id: was.teamId, data: off }] : [], []) : Promise.resolve()).then(function () {
+      db.groups = all('groups').filter(function (x) { return x.id !== g.id; }).concat([g]);
+      [[g.teamId, labels], [was && was.teamId, off]].forEach(function (x) { var t = x[1] && get('teams', x[0]); if (t) db.teams = all('teams').map(function (y) { return y.id === t.id ? Object.assign({}, y, x[1]) : y; }); });
+      if (keepsHistory('groups')) { versioned('groups', hist, g); remember('groups', g); }
+      audit((was ? 'Changed the team ' : 'Set up the team ') + g.name, 'groups/' + g.id);
+      save(); changed(); return g;
+    });
+  }
+  /** Delete a team: its name leaves its department in the same write, and its waiting requests to join go too. What is already on the roster stays. */
+  function removeLineup(id) {
+    var at = get('groups', id);
+    return lineupTurn([at && at.teamId], function () { return removeLineupNow(id); });
+  }
+  function removeLineupNow(id) {
+    if (blocked('groups')) return refuse('view only');
+    var g = get('groups', id); if (!g || g.kind !== 'lineup') return refuse('That didn’t work – please try again');
+    if (!mayLineups(g.teamId)) return refuse('Only the church office or this department’s leaders can change its teams.');
+    var labels = lineupLabels(g.teamId, id, null), asks = all('serveOffers').filter(function (o) { return o.kind === 'team' && o.lineupId === id; }).map(function (o) { return o.id; });
+    var hist = keepsHistory('groups') ? lastSaved('groups', id, g) : null;
+    return (LIVE ? Live.lineupWrite(null, labels ? [{ id: g.teamId, data: labels }] : [], ['groups/' + id].concat(asks.map(function (x) { return 'serveOffers/' + x; }))) : Promise.resolve()).then(function () {
+      db.groups = all('groups').filter(function (x) { return x.id !== id; });
+      db.serveOffers = all('serveOffers').filter(function (o) { return asks.indexOf(o.id) < 0; });
+      if (labels) db.teams = all('teams').map(function (y) { return y.id === g.teamId ? Object.assign({}, y, labels) : y; });
+      if (hist) { versioned('groups', hist, null); delete shadow['groups/' + id]; }
+      audit('Deleted the team ' + g.name, 'groups/' + id);
+      save(); changed(); return true;
+    });
+  }
+  /**
+   * Put a whole team on one service (the one tap; teams-design.md 3.8): RosterCore.placeLineup by hand – no rhythm, no "half the team" –
+   * and the scheduled positions it gives are saved together, each exactly as a single one is today (its department, month and draft or
+   * published state, turnFields), so drafts and "changes waiting" behave as they always have. data: the engine data the screen already
+   * uses (the office's, or a leader's from their list); left out, this device's own. Resolves { added: [scheduled positions], plan }:
+   * the screen tells people (or keeps the change under Send updates) as it does for one person, and says who couldn't be placed.
+   * Rejects with a plain message when any of it is refused; nothing of the team then stays on, unless e.left (ids) says some couldn't be
+   * taken off again (those stay in this phone's list, so the screen can show them and say so).
+   */
+  function putLineupOn(lineupId, serviceId, data) {
+    if (blocked('assignments')) return refuse('view only');
+    var g = get('groups', lineupId), sv = get('services', serviceId); if (!g || g.kind !== 'lineup' || !sv) return refuse('That didn’t work – please try again');
+    if (!rosterOffice() && !(mayLineups(g.teamId) && RosterCore.canLeaderEdit(get('teams', g.teamId), rosterConfig(), get('rosterPeriods', RosterCore.monthOf(sv.date)))))
+      return refuse('Only the church office or this department’s leaders can change its roster.');
+    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: all('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [] };
+    var plan = RosterCore.placeLineup(d, g, sv, { byHand: true });
+    if (!plan.placed || !plan.add.length) return Promise.resolve({ added: [], plan: plan });
+    var turns = plan.add.map(function (a) {
+      var t = { id: uid('as'), serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: 'manual', reason: a.reason || '' };
+      if (a.trainee) t.trainee = true; if (a.lineupId) t.lineupId = a.lineupId;
+      turnFields(t, true); t.createdAt = t.updatedAt = now();
+      return t;
+    });
+    return (LIVE ? Live.turnsWrite(turns) : Promise.resolve()).then(function () {
+      db.assignments = all('assignments').concat(turns);
+      audit('Put the team ' + g.name + ' on the roster (' + turns.length + ')', 'groups/' + g.id);
+      save(); changed();
+      turns.forEach(function (t) { remindAfter('assignments', t, null, null); });
+      return { added: turns, plan: plan };
+    }, function (e) {   // a leader's write was refused: the saved ones were taken off again; any that couldn't be are kept in this phone's list (e.left)
+      var left = turns.filter(function (t) { return (e.left || []).indexOf(t.id) >= 0; });
+      if (left.length) { db.assignments = all('assignments').concat(left); save(); changed(); }
+      throw e;
+    });
+  }
+  /** Take a team off one service: only the scheduled positions that carry its lineupId there (each leaves its own note, as removeServices). Resolves the turns taken off. */
+  function takeLineupOff(lineupId, serviceId) {
+    if (blocked('assignments')) return refuse('view only');
+    var g = get('groups', lineupId), turns = all('assignments').filter(function (a) { return a.lineupId === lineupId && a.serviceId === serviceId; });
+    if (!turns.length) return Promise.resolve([]);
+    var ids = turns.map(function (a) { return a.id; });
+    return (LIVE ? Live.dropTurns(ids) : Promise.resolve()).then(function () {
+      db.assignments = all('assignments').filter(function (a) { return ids.indexOf(a.id) < 0; });
+      audit('Took the team ' + ((g && g.name) || '') + ' off the roster (' + ids.length + ')', 'assignments');
+      save(); changed(); return turns;
+    });
+  }
+  /**
+   * Ask to join a team, or to form one (lineupId '', with the people tapped: withIds, at most 11) – the person's own request
+   * (serveOffers kind 'team'; teams-design.md 13.1). The team's leader (from its department's lineupLeads) is named on it, so they read it
+   * too. Only the church office or the department's leaders answer. Withdrawing: remove it, as any offer.
+   */
+  function askLineup(positionId, lineupId, note, withIds) {
+    if (blocked('serveOffers') || !user) return refuse('view only');
+    var pos = get('positions', positionId); if (!pos || !pos.teamId) return refuse('That didn’t work – please try again');
+    var dept = get('teams', pos.teamId) || {}, g = lineupId ? get('groups', lineupId) : null;
+    var o = { personId: user.id, positionId: positionId, teamId: pos.teamId, kind: 'team', lineupId: lineupId || '', leadId: lineupId ? ((g && g.leaderId) || (dept.lineupLeads || {})[lineupId] || '') : '',
+      note: String(note || '').trim().slice(0, 300), status: 'waiting', frequency: '', times: [] };
+    if (!lineupId) o.withIds = (withIds || []).filter(function (x, i, a) { return x && a.indexOf(x) === i && x !== user.id; }).slice(0, 11);
+    return Promise.resolve(put('serveOffers', o, lineupId ? 'Asked to join a team' : 'Asked to form a team'));
+  }
+  /**
+   * Answer a request to join a team (the church office, or the department's leaders while they roster it): 'add' puts the person in the
+   * team in their position and removes the request, in one write; 'notnow' keeps it, declined, with a short reply (the screen tells the
+   * person with the answer-to-an-offer message that exists today). A request to form a new team is answered by setting the team up
+   * (saveLineup) and then removing the request. Resolves the team, or the request.
+   */
+  function answerLineupAsk(offerId, how, reply) {
+    if (blocked('serveOffers')) return refuse('view only');
+    var o = get('serveOffers', offerId); if (!o || o.kind !== 'team') return refuse('That didn’t work – please try again');
+    if (!mayLineups(o.teamId)) return refuse('Only the church office or this department’s leaders can answer this.');
+    if (how === 'notnow') return Promise.resolve(put('serveOffers', Object.assign({}, o, { status: 'declined', reply: String(reply || '').trim().slice(0, 500) }), 'Said not now to joining a team'));
+    return lineupTurn([o.teamId], function () { return addFromAsk(offerId); });
+  }
+  /** answerLineupAsk's "Add to the team", in its department's turn: the request and the team as they are by then. */
+  function addFromAsk(offerId) {
+    var o = get('serveOffers', offerId); if (!o || o.kind !== 'team') return refuse('That didn’t work – please try again');
+    var was = get('groups', o.lineupId); if (!was || was.kind !== 'lineup' || was.teamId !== o.teamId) return refuse('That didn’t work – please try again');   // a request filed under another department
+    var seats = (was.seats || []).slice();
+    if (!seats.some(function (st) { return st.id === o.personId && st.p === o.positionId; })) seats.push({ id: o.personId, p: o.positionId });
+    var g = lineupShape(Object.assign({}, was, { seats: seats })); g.id = was.id; g.createdAt = was.createdAt || now(); g.updatedAt = now();
+    if (g.memberIds.indexOf(o.personId) < 0) return refuse('A team holds at most 12 people.');
+    var hist = keepsHistory('groups') ? lastSaved('groups', g.id, was) : null;
+    return (LIVE ? Live.lineupWrite(g, [], ['serveOffers/' + o.id]) : Promise.resolve()).then(function () {
+      db.groups = all('groups').filter(function (x) { return x.id !== g.id; }).concat([g]);
+      db.serveOffers = all('serveOffers').filter(function (x) { return x.id !== o.id; });
+      if (keepsHistory('groups')) { versioned('groups', hist, g); remember('groups', g); }
+      audit('Added someone to the team ' + g.name, 'groups/' + g.id);
+      save(); changed(); return g;
+    });
+  }
+  /**
+   * Someone left, died, was deleted or merged into another record (keepId): out of every serving group and team. A serving group with
+   * fewer than two left goes, as always. A team: RosterCore.lineupWithout (no longer its leader); a team with nobody left is deleted, one
+   * with one person left is kept (its card says so). With keepId the other record takes their place instead. Resolves once every team's
+   * save has finished (they run one after the other within a department: lineupTurn); a refused one is only logged, as before.
+   */
+  function groupsWithout(personId, keepId) {
+    var saves = [];
+    all('groups').slice().forEach(function (g) {
+      var inIt = (g.memberIds || []).indexOf(personId) >= 0 || (g.seats || []).some(function (st) { return st.id === personId; });
+      if (!inIt) return;
+      if (g.kind === 'lineup') {
+        if (keepId) {
+          var x = copy(g); x.seats = (x.seats || []).map(function (st) { return st.id === personId ? Object.assign({}, st, { id: keepId, n: shortOf(get('people', keepId)) || st.n }) : st; });
+          if (x.leaderId === personId) x.leaderId = keepId;
+          saves.push(saveLineup(x).catch(function (e) { console.warn('team', e && e.message); })); return;
+        }
+        var left = RosterCore.lineupWithout(g, personId);
+        saves.push((left ? saveLineup(left) : removeLineup(g.id)).catch(function (e) { console.warn('team', e && e.message); }));
+        return;
+      }
+      g = copy(g); g.memberIds = g.memberIds.map(function (m) { return m === personId ? keepId || null : m; }).filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+      if (g.memberIds.length < 2) remove('groups', g.id); else put('groups', g);
+    });
+    return Promise.all(saves).then(function () {});
+  }
   /** Delete services (the roster team). Each one's turns go first, drafts too, and the service only once they are all gone – so no turn
    *  is ever left pointing at a service that isn't there. Not one batch: every turn leaves its own note for the other devices
    *  (goneNote), which takes a look-up each, and Firestore allows 20 in a batch. If it stops halfway the service is still there:
@@ -676,6 +897,7 @@ var Store = (function () {
     }
     if (partOn('events')) d.events = { me: me, events: all('events'), signups: all('eventSignups'), T: T, fmtDate: fmt };
     if (isAdmin() || isPastor()) d.office = { me: me, manager: true, partnerApps: all('partnerApps'), lifeAsks: partOn('life') ? all('lifeAsks') : [], groups: list('lifeGroups'), nameOf: nameOf, T: T };
+    if (all('serveOffers').some(function (o) { return o.kind === 'team'; })) d.teams = { me: me, ids: myIds(), office: rosterOffice(), teams: all('teams'), offers: all('serveOffers'), nameOf: nameOf, T: T };   // asking to join a team
     if (partOn('petty') && typeof Petty !== 'undefined') {
       var st = settings() || {}, ap = pettyApprovers(), alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
       var add = function (out, ids) { (ids || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(x); }); return out; };
@@ -1542,6 +1764,51 @@ var Store = (function () {
       return b.commit().catch(function (e) { delete local[path]; err(e, 'save this'); });
     }
     function rosterLeadersRef() { return doc('rosterConfig/leaders'); }
+    /** A team and its department's names in one write (saveLineup, removeLineup, answerLineupAsk): g – the team to save (or null);
+     *  depts – [{ id, data: { lineupNames, lineupLeads } }]; drop – paths to delete (a team leaves its note for other devices). */
+    function lineupWrite(g, depts, drop) {
+      var b = fs.batch(), sets = {};
+      if (g) { var p = 'groups/' + g.id; sets[p] = clean(g); b.set(doc(p), stamped(p, clean(g))); }
+      (depts || []).forEach(function (x) { var p = 'teams/' + x.id; b.update(doc(p), stamped(p, clean(x.data))); });
+      (drop || []).forEach(function (p) {
+        var c = p.split('/');
+        b.delete(doc(p));
+        if (stamps(p) && known(p) !== null) b.set(doc(GONE_TIER[c[0]] + '/' + c[0] + '~' + c[1]), { c: c[0], id: c[1], _at: serverTime() });
+      });
+      lastWrite = Date.now(); stats.writes += (g ? 1 : 0) + (depts || []).length + (drop || []).length;
+      return b.commit().then(function () {
+        Object.keys(sets).forEach(function (p) { local[p] = sets[p]; });
+        (drop || []).forEach(function (p) { local[p] = null; });
+        (depts || []).forEach(function (x) { var p = 'teams/' + x.id; if (local[p]) local[p] = Object.assign({}, local[p], clean(x.data)); });
+      }, function (e) { err(e, 'save this'); throw e; });
+    }
+    /** Several new scheduled positions (putLineupOn): the church office in one write; a department's leader one write each, so each is
+     *  checked alone as today and none comes near Firestore's limits for one request (teams-design.md 7.2). If any of a leader's writes is
+     *  refused, the ones that were saved are taken off again, so no half team is left on the date, and it rejects with a plain message.
+     *  If taking them off fails too, the error carries left: the ids still on the roster (this phone's list keeps them; putLineupOn). */
+    function turnsWrite(turns) {
+      if (!rosterer()) {
+        var saved = [];
+        return Promise.all(turns.map(function (t) {
+          var p = 'assignments/' + t.id; lastWrite = Date.now(); stats.writes++;
+          return doc(p).set(stamped(p, clean(t))).then(function () { local[p] = clean(t); saved.push(t.id); }, function (e) { return { refused: e }; });
+        })).then(function (res) {
+          var bad = res.filter(function (r) { return r && r.refused; })[0];
+          if (!bad) return;
+          err(bad.refused, 'save this');
+          return Promise.all(saved.map(function (id) { return dropTurns([id]).then(function () { return ''; }, function () { return id; }); })).then(function (still) {
+            var left = still.filter(Boolean), e = new Error(left.length
+              ? 'Only part of the team could be put on, and ' + left.length + ' of them couldn’t be taken off again. Please check this service.'
+              : 'The whole team couldn’t be put on, so none of it was. Please try again.');
+            e.left = left; e.code = bad.refused && bad.refused.code; throw e;
+          });
+        });
+      }
+      var b = fs.batch();
+      turns.forEach(function (t) { var p = 'assignments/' + t.id; b.set(doc(p), stamped(p, clean(t))); });
+      lastWrite = Date.now(); stats.writes += turns.length;
+      return b.commit().then(function () { turns.forEach(function (t) { local['assignments/' + t.id] = clean(t); }); }, function (e) { err(e, 'save this'); throw e; });
+    }
     /** Someone's offer becomes their place on the team, in one write (acceptJoin). */
     function joinTeam(k, offerId) {
       var p = 'skills/' + k.id, q = 'serveOffers/' + offerId, b = fs.batch();
@@ -2420,7 +2687,7 @@ var Store = (function () {
     function arrived(s, m, snap, first, total) {
       stats.snaps++; stats.sizes[s.key] = Object.keys(m).length;
       if (s.key === 'careGroups' && !is('admin', 'pastor')) shares(Object.keys(m));
-      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key === 'teams' || s.key === 'rosterConfig' || s.key.indexOf('leaderBodies') === 0) extras();
+      if (s.key === 'settings' || s.key === 'people' || s.key === 'careGroups' || s.key === 'teams' || s.key === 'rosterConfig' || s.key === 'groups' || s.key.indexOf('leaderBodies') === 0) extras();
       if (s.key === 'settings') { careAll(m.church); if (!is('admin', 'pastor') && raw.careGroups) shares(Object.keys(raw.careGroups)); }
       if (!snap.metadata || !snap.metadata.hasPendingWrites) forget(s.coll);
       if (first) firstDone(total);
@@ -2572,7 +2839,14 @@ var Store = (function () {
           // …their team's list, and their team's "Are you away soon?" asks (who was asked and who has answered – never dates)
           ledTeams(true).forEach(function (t) { want['teamPools:' + t] = fs.doc('teamPools/' + t); want['awayAsks:' + t] = c('awayAsks').where('teamId', '==', t); });
         }
+        // …and the teams (people who serve together) of each department they roster: kind and department both named (firestore.rules groups)
+        if (!staffNow) ledTeams(true).forEach(function (t) { want['groups:lineups:' + t] = c('groups').where('kind', '==', 'lineup').where('teamId', '==', t); });
       }
+      // A team's own leader, who is neither in the church office nor a leader of its department: the requests to join their team
+      // (serveOffers that name them as leadId; teams-design.md 13.1). Known from the teams this phone already holds: one question. Asked
+      // only for the person signed in (me), so only when they lead the team – not someone else on a shared sign-in.
+      if (me && !rosterer() && !rectorNow() && arr('groups').some(function (g) { return g.kind === 'lineup' && g.leaderId === me && led.indexOf(g.teamId) < 0; }))
+        want['serveOffers:lead'] = c('serveOffers').where('leadId', '==', me);
       // Why someone can't make a turn: the people their message went to (Administrators: all, to clear old ones)
       if (me && !previewRole) {
         if (is('admin')) want['declineNotes:all'] = c('declineNotes');
@@ -3072,13 +3346,13 @@ var Store = (function () {
       var bro = role() === 'admin' ? raw.brochure : raw['brochure:rector'];   // the Rector's copy is asked for in extras()
       db.brochures = bro && bro.church ? copy(bro.church) : {};
       if (db.settings) delete db.settings.brochures;
-      ['families', 'teams', 'positions', 'services', 'skills', 'groups', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
+      ['families', 'teams', 'positions', 'services', 'skills', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
       // The Library: from its pages and what is on loan, while the pages are in use; otherwise the books themselves (catSt)
       db.books = catOn() ? Library.booksFromPages(raw.libraryCatalogue || {}, (outRec() || {}).o) : arr('books');
       db.libraryStats.forEach(function (x) { if (x.at !== undefined) x.at = stampText(x.at); });   // the screens see plain times
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));
       db.libraryDuplicateIgnores = Object.keys(ignoredDuplicates).map(function (id) { var o = copy(ignoredDuplicates[id]); o.id = id; return o; });
-      ['rosterPeriods', 'teamPools', 'declineNotes', 'serveOffers'].forEach(function (c) {   // each may be asked for in parts (plan(), extras())
+      ['rosterPeriods', 'teamPools', 'declineNotes', 'serveOffers', 'groups'].forEach(function (c) {   // each may be asked for in parts (plan(), extras())
         var m = merged.apply(null, Object.keys(raw).filter(function (k) { return k === c || k.indexOf(c + ':') === 0; }));
         db[c] = Object.keys(m).map(function (id) { var o = copy(m[id]); o.id = id; return o; });
       });
@@ -4188,7 +4462,7 @@ var Store = (function () {
       auditPage: auditPage, auditFor: auditFor, auditMore: function () { return auditMore; }, auditLoaded: function () { return !!raw.audit; },
       need: need, needed: needed,
       aiAsk: aiAsk,
-      rosterer: rosterer, joinTeam: joinTeam, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
+      rosterer: rosterer, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
       careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
@@ -4931,7 +5205,9 @@ var Store = (function () {
     rosterConfig: rosterConfig, myIds: myIds, setRosterDue: setRosterDue,
     // Roster reminders (js/remind.js): settings, each person's choices, the robot's copy of addresses, the app's own reminders
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
-    acceptJoin: acceptJoin, removeServices: removeServices, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    acceptJoin: acceptJoin, removeServices: removeServices,
+    // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
+    mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

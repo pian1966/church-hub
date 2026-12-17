@@ -112,7 +112,7 @@
     S.find('detailChanges', function (c) { return c.personId === p.id; }).forEach(function (c) { S.remove('detailChanges', c.id); });   // changes they asked for
     S.find('wordIdeas', function (w) { return w.personId === p.id; }).forEach(function (w) { S.remove('wordIdeas', w.id); });   // translation suggestions
     S.find('partnerApps', function (a) { return a.personId === p.id; }).forEach(function (a) { S.remove('partnerApps', a.id); });   // partnership applications
-    S.list('groups').forEach(function (g) { if (g.memberIds.indexOf(p.id) >= 0) { g.memberIds = g.memberIds.filter(function (m) { return m !== p.id; }); if (g.memberIds.length < 2) S.remove('groups', g.id); else S.put('groups', g); } });
+    S.groupsWithout(p.id);   // serving groups, and teams
     S.put('people', { id: p.id, firstName: 'Deleted', lastName: 'person', active: false, appRole: 'member', familyRole: p.familyRole, category: 'Deleted', deletedAt: H.today(), staff: p.staff ? { category: p.staff.category, start: p.staff.start } : undefined },
       'Deleted the personal information of ' + name + ' (kept anonymous serving and leave statistics)');
     if (forget) S.reviewsForget(p.id); else S.reviewsUnname(p.id);   // after their record is saved: the rules wait for it

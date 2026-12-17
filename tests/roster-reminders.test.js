@@ -19,6 +19,15 @@ ok(one.sms === "St Example's: You are serving on Sound desk, Sun 14 Mar, 10am. P
 const long = M.texts([{ kind: 'last', svc: { date: '2027-03-14', time: '09:30' }, role: 'The person who looks after the projector, the slides and the live stream' },
   { kind: 'first', svc: { date: '2027-03-21', time: '09:30' }, role: 'Welcome' }], {}, 'The Anglican Church of Christ the King in a Very Long Place', 'zu');
 ok(long.sms.length <= 160 && /^[A-Za-z0-9 .,:;!?'"()&+\-\/@#%*=]+$/.test(long.sms), 'always one message of plain letters (160 at most), in any language');
+const band = M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Guitar', lineup: 'Band A' }, { kind: 'first', svc: { date: '2027-03-21', time: '10:00' }, role: 'Guitar', lineup: 'Band A' }], { name: 'Anna' }, 'St Example’s', 'en');
+ok(/You are serving on Guitar with Band A, Sun 14 Mar, 10am\./.test(band.text) && /Guitar with Band A, Sun 14 Mar/.test(band.sms) && band.sms.length <= 160, 'part of a team: the email and the SMS say "with Band A" (the department’s name for it)');
+ok(!/with/.test(one.text), 'and nothing extra for an ordinary turn');
+{
+  const dept = { lineupNames: { gl: 'Band A\nClick here: example.org\r\n' + 'x'.repeat(80), gn: 42, go: { a: 1 }, gs: '  Youth\tband  ' } };
+  const nm = M.lineupName(dept, 'gl'), long2 = M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Guitar', lineup: nm }], { name: 'Anna' }, 'St Example’s', 'en');
+  ok(nm.length <= 60 && !/[\r\n]/.test(nm) && nm.startsWith('Band A Click here') && M.lineupName(dept, 'gn') === '' && M.lineupName(dept, 'go') === '' && M.lineupName(dept, 'gx') === '' && M.lineupName({}, 'gl') === '' && M.lineupName(dept, 'gs') === 'Youth band'
+    && /serving on Guitar with Band A Click here: example\.org x+, Sun 14 Mar/.test(long2.text) && long2.sms.length <= 160, 'a team’s name in the email and SMS (a department’s leader writes it): only text, one line, at most 60 characters (T2b F5)');
+}
 ok(/Liewe Anna/.test(M.texts([{ kind: 'first', svc: { date: '2027-03-14', time: '10:00' }, role: 'Klank' }], { name: 'Anna' }, 'X', 'af').text), 'the email in the person’s language');
 ok(M.intl('082 111 0002', '27') === '+27821110002' && M.intl('+27 82 111 0002', '27') === '+27821110002' && M.intl('0027821110002', '27') === '+27821110002' && M.intl('12345', '27') === '', 'mobile numbers in +27 form; anything else is not used');
 ok(!/\d{7}|@/.test(M.safe(new Error('x 082 111 0002 anna@example.org'))), 'an error in the log never shows a number or an address');

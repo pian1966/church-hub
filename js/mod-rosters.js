@@ -9,6 +9,7 @@
   function keepTurn(a, source) {
     var t = { serviceId: a.serviceId, positionId: a.positionId, personId: a.personId, status: 'pending', source: source, reason: a.reason };
     if (a.trainee) t.trainee = true;
+    if (a.lineupId) t.lineupId = a.lineupId;   // part of a team's turn: the rotation reads it
     return t;
   }
   function manager() { return H.can('rosters.manage') || H.can('*'); }
@@ -532,7 +533,8 @@
     all.forEach(function (s) { if (R.isCancelled(s)) off[s.id] = true; });
     return { people: S.list('people'), positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), skills: S.list('skills'), services: svcs,
       assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }).concat(extra || []), groups: S.list('groups'), away: awayList(), specialSlots: specialIds(),
-      noCommunion: svcs.filter(function (s) { return !Serving.hasCommunion(s, st); }).map(function (s) { return s.id; }) };
+      noCommunion: svcs.filter(function (s) { return !Serving.hasCommunion(s, st); }).map(function (s) { return s.id; }),
+      cancelled: all.filter(function (s) { return R.isCancelled(s); }) };   // teams: a cancelled Sunday still counts as the turn of the team that was due (js/roster.js rota)
   }
   function orderedPositions() {
     var t = teams().map(function (x) { return x.id; }), all = S.list('positions');
@@ -1207,7 +1209,7 @@
   function slotDialog(a) {
     var p = person(a.personId), s = S.get('services', a.serviceId), po = pos(a.positionId);
     var isPreview = state.preview && state.preview.assignments.indexOf(a) >= 0;
-    var groups = S.find('groups', function (g) { return g.memberIds.indexOf(a.personId) >= 0; });
+    var groups = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(a.personId) >= 0; });   // a team (kind lineup) is neither
     H.modal(H.dialogHead(H.name(p), po.name + ' · ' + H.fmt(s.date, true) + ' ' + s.time) + '<div class="dlg-body">' +
       (a.reason ? '<p class="note info">' + esc(a.reason) + '</p>' : '') +
       groups.map(function (g) { return '<p class="hint">' + esc(T(g.kind === 'together' ? 'Serves together with {names}.' : 'Kept apart from {names}.', { names: g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(person(m)); }).join(', ') })) + '</p>'; }).join('') +
@@ -1606,7 +1608,8 @@
       var st = S.settings(), all = S.list('services'), svcs = all.filter(function (x) { return !R.isCancelled(x); }), off = {};
       all.forEach(function (x) { if (R.isCancelled(x)) off[x.id] = true; });
       return R.fromPool(S.get('teamPools', t.id), { positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), services: svcs,
-        assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }), specialSlots: specialIds(), noCommunion: svcs.filter(function (x) { return !Serving.hasCommunion(x, st); }).map(function (x) { return x.id; }) });
+        assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }), specialSlots: specialIds(), noCommunion: svcs.filter(function (x) { return !Serving.hasCommunion(x, st); }).map(function (x) { return x.id; }),
+        groups: S.list('groups'), cancelled: all.filter(function (x) { return R.isCancelled(x); }) });   // the teams of their department, which they read directly
     })();
     return { full: base, own: Object.assign({}, base, { positions: base.positions.filter(function (p) { return p.teamId === t.id; }) }) };
   }
@@ -1771,7 +1774,7 @@
 
   /* ---------- serving together / apart ---------- */
   function renderTogether() {
-    var gs = S.list('groups'), me = H.user();
+    var gs = S.find('groups', function (g) { return g.kind === 'together' || g.kind === 'apart'; }), me = H.user();   // Serving together only: a team (kind lineup) is shown in its department
     var mine = manager() ? gs : gs.filter(function (g) { return g.memberIds.indexOf(me.id) >= 0; });
     var html = head(T('Serving together'), T('Families and friends who want to serve at the same service – and people who mustn’t serve at the same time.'),
       '<button class="btn primary" data-act="rosters:group" data-kind="together">' + H.icon(H.ICON.link, 18) + (manager() ? T('Serve together') : T('Ask to serve with someone')) + '</button>' +
@@ -2003,9 +2006,11 @@
       teammerge: function (el) { mergeDialog(team(el.dataset.id)); },
       teammergego: function (el) {
         var from = team(el.dataset.id), to = team(document.getElementById('tm-to').value); if (!from || !to || from.id === to.id) return;
-        var m = Serving.mergeTeam(from.id, to.id, S.list('positions'), S.list('skills'), S.list('assignments'));
+        var m = Serving.mergeTeam(from.id, to.id, S.list('positions'), S.list('skills'), S.list('assignments'), S.list('groups'), S.list('teams'));
         H.busy(T('Joining the departments…'), function () {
           m.positions.forEach(function (p) { S.put('positions', p); });
+          m.groups.forEach(function (g) { S.put('groups', g); });   // the department's teams move with it (teams-design.md 2.6)
+          if (m.lineupNames) S.put('teams', Object.assign({}, to, { lineupNames: m.lineupNames, lineupLeads: m.lineupLeads }));
           // Coming turns say which team they are for: the one their role is in now
           S.find('assignments', function (a) { var sv = S.get('services', a.serviceId); return a.teamId === from.id && sv && sv.date >= H.today() && !m.assignments.some(function (x) { return x.id === a.id; }); }).forEach(function (a) { S.put('assignments', a); });
           m.skills.forEach(function (k) { S.put('skills', k); });

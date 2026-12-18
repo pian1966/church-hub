@@ -5709,7 +5709,7 @@ I18n.add('st', {
     "This month is not a draft.": "Khoeli ena ha se moralo.",
     "Only this team’s leaders or the roster team can do this.": "Ke baetapele ba sehlopha sena kapa sehlopha sa lenane feela ba ka etsang sena.",
     "Departments that aren’t ready yet": "Mafapha a ntseng a sa loka",
-    "People in two departments at the same time": "Batho mafapheng a mabedi ka nako e le nngwe",
+    "People on two positions that conflict": "Batho ditulong tse pedi tse thulanang",
     "Places still empty": "Libaka tse sa ntse li le feela",
     "Everything looks good. Publishing tells each person about their schedule in one message.": "Ntho tsohle e shebahala hantle. Ho phatlalatsa ho tsebisa motho ka mong ka lenane la hae molaetsa o le mong.",
     "Worth a look before you publish – you can still publish if you are happy.": "Ho lokela ho sheba pele u phatlalatsa – u ntse u ka phatlalatsa haeba u khotsofetse.",

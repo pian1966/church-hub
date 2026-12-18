@@ -164,6 +164,7 @@ var Store = (function () {
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
     if (c === 'assignments') turnFields(obj, brandNew);
+    if (c === 'people' && !LIVE) employedMark(obj);   // the employed mark follows the staff details in the same save (live: Live.putPerson)
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
     var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
     obj.updatedAt = now();
@@ -604,8 +605,21 @@ var Store = (function () {
    * (firestore.rules people: the person sets serveMany either way and may only take serveDouble off). Screens ask Hub.can('rosters.conflicts'),
    * ('rosters.cover') and ('rosters.okay', departmentId) and call only these. */
   /** Employed staff: people set up in Leave whose Leave category tracks leave (LeaveCore.tracksLeave decides). Everyone else is a volunteer
-   *  on the roster, whatever their access in the app. [person ids] */
-  function staffIds() { return RosterCore.staffIds(all('people'), typeof LeaveCore !== 'undefined' ? LeaveCore.tracksLeave : null); }
+   *  on the roster, whatever their access in the app. [person ids]. Only Administrators and Pastors hold the staff details (details/{id}),
+   *  so their apps read them; every other phone reads the yes-or-no mark on the person's card (employed), which those two keep true
+   *  (employedMark, employedSweep). RosterCore.staffIds makes the choice. */
+  function leaveRule() { return typeof LeaveCore !== 'undefined' ? LeaveCore.tracksLeave : null; }
+  function holdsStaff() { return isAdmin() || isPastor(); }
+  function staffIds() { return RosterCore.staffIds(all('people'), leaveRule(), !holdsStaff()); }
+  /** Set or remove the mark on a person's record from their staff details, on an Administrator's or a Pastor's app only (they hold them):
+   *  every other writer carries the stored value as it is. Changes the record in place; true when the mark changed. */
+  function employedMark(p) {
+    if (!p || !holdsStaff()) return false;
+    var want = RosterCore.employed(p, leaveRule());
+    if (want === null || (p.employed === true) === want) return false;
+    if (want) p.employed = true; else delete p.employed;
+    return true;
+  }
   /** What the roster engine needs besides the roster itself: { staffIds, rosterDouble } (the church's switch, settings.rosterDouble). */
   function rosterExtras() { return { staffIds: staffIds(), rosterDouble: !!(db && db.settings && db.settings.rosterDouble === true) }; }
   /** Set or clear a conflict between two positions, saved on both in one write. Whoever may change positions today (the church office).
@@ -640,7 +654,7 @@ var Store = (function () {
     return Promise.resolve(put('people', x, (on ? 'Said yes to' : 'Said no to') + ' more than one service a day'));
   }
   /** Happy to cover: an Administrator lists a volunteer (on) or takes them off; the person themselves may only take themselves off. */
-  function setCover(personId, on) {
+  function setServeDouble(personId, on) {
     var p = get('people', personId); if (!p) return refuse('That didn’t work – please try again');
     var self = myIds().indexOf(personId) >= 0;
     if (on ? !isAdmin() : !(isAdmin() || self)) return refuse(on ? 'Only an Administrator can list someone as happy to cover.' : 'That didn’t work – please try again');
@@ -1611,7 +1625,10 @@ var Store = (function () {
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
       'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
-      'serveMany', 'serveDouble'];   // roster-conflicts-design.md: on the person's own record, so their phone and the rules see them (noCelebrate: kept as it is, never saved any more)
+      'serveMany', 'serveDouble', 'employed'];
+    // serveMany, serveDouble (roster-conflicts-design.md): on the person's own record, so their phone and the rules see them (noCelebrate: kept as
+    // it is, never saved any more). employed: employed staff, yes or no (present only when true), kept by Administrators' and Pastors' apps from
+    // details' staff and read by every other phone (Store.staffIds); the rules let nobody else set or clear it
     var DIRECTORY = 'Church directory';
     var fb = null, auth = null, fs = null, session = null, onState = null, unsubs = [], raw = {}, pending = 0, ready = false, lastWrite = 0;
     /** For About → Speed check (Administrators): how long loading took and how much the database sent and was sent. */
@@ -1902,6 +1919,26 @@ var Store = (function () {
       try { if (localStorage.getItem(k) === day) return; localStorage.setItem(k, day); } catch (e) { /* private window */ }
       var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
       all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
+    }
+    /** The employed mark (people/{id}.employed), put right once a session on an Administrator's or a Pastor's app: each card whose mark
+     *  differs from what the staff details say (RosterCore.employed) is written with the mark set or removed, and nothing else changes.
+     *  Quietly: no version, no Undo, no line in the log, no other record. Only once every list has arrived (the staff details are in
+     *  details/{id}: a list still on its way must never clear a mark). Writes nothing when every card agrees. Returns how many it wrote. */
+    var employedSwept = false;
+    function employedSweep() {
+      if (employedSwept || !session || previewRole || !is('admin', 'pastor') || !ready || quotaLoad || offlineNow() || typeof LeaveCore === 'undefined') return 0;
+      employedSwept = true;
+      var n = 0;
+      all('people').forEach(function (p) {
+        var card = known('people/' + p.id); if (!card || !known('details/' + p.id)) return;
+        var want = RosterCore.employed(p, LeaveCore.tracksLeave);
+        if (want === null || (card.employed === true) === want) return;
+        var next = copy(card); delete next._at;
+        if (want) next.employed = true; else delete next.employed;
+        if (want) p.employed = true; else delete p.employed;
+        write('people/' + p.id, next); n++;
+      });
+      return n;
     }
     /** The teams this person leads, as the rules see it (their sign-in may be shared); none while viewing as another role. */
     function ledTeams(openOnly) {
@@ -3296,6 +3333,8 @@ var Store = (function () {
       syncSave();
       if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
+      // Employed staff, yes or no, on each person's card for the phones that don't hold the staff details (Store.staffIds): put right once a session
+      if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
       var careDir = careForMembers(db.settings) || Object.keys(raw.directory || {}).some(function (id) { return raw.directory[id].care; });
@@ -3509,6 +3548,7 @@ var Store = (function () {
       return { card: copy(card), det: copy(det), med: copy(med) };
     }
     function putPerson(p) {
+      employedMark(p);   // an Administrator's or a Pastor's app sets or removes the employed mark from staff; everyone else carries it as it is
       // Compare with what the database holds (screens often change the record in place before saving it).
       var a = split(p), was = { card: known('people/' + p.id), det: known('details/' + p.id), med: known('medical/' + p.id) }, mine = p.id === session.personId;
       if (session.role === 'admin' && mine && p.appRole !== 'admin') { p.appRole = 'admin'; a.card.appRole = 'admin'; err({}, 'remove your own Administrator access – ask another Administrator'); }
@@ -5267,7 +5307,7 @@ var Store = (function () {
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
-    staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setCover: setCover, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

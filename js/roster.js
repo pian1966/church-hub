@@ -105,12 +105,21 @@ var RosterCore = (function () {
     var p = byId((data && data.people) || [])[personId] || {};
     return { staff: ((data && data.staffIds) || []).indexOf(personId) >= 0, cover: p.serveDouble === true, many: p.serveMany === true };
   }
-  /** Employed staff, for data.staffIds: people set up in Leave (staff) whose Leave category tracks leave, active, not binned or merged and
-   *  not marked as having died. tracksLeave: LeaveCore.tracksLeave (asked, never copied: its rule lives in js/leave-core.js). */
-  function staffIds(people, tracksLeave) {
+  /** The yes-or-no mark on a person's card (people/{id}.employed, present only when true): set up in Leave (staff) with a Leave category
+   *  that tracks leave – nothing else about Leave. Worked out only on a phone that holds the staff details (an Administrator's or a
+   *  Pastor's). tracksLeave: LeaveCore.tracksLeave (asked, never copied). true / false, or null when it can't be worked out (no rule). */
+  function employed(p, tracksLeave) {
+    if (!p) return false;
+    if (typeof tracksLeave !== 'function') return null;
+    return !!p.staff && !!tracksLeave({ level: p.staff.category });
+  }
+  /** Employed staff, for data.staffIds: active, not binned or merged and not marked as having died, and – fromMark false – set up in Leave
+   *  with leave tracked (employed() above, from the staff details: Administrators' and Pastors' phones) or – fromMark true – carrying the
+   *  mark on their card (every other phone: Roster coordinators, Children's ministry, a department's leader). Store.staffIds chooses. */
+  function staffIds(people, tracksLeave, fromMark) {
     return (people || []).filter(function (p) {
-      return !!p && !!p.staff && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased' && p.category !== 'Deleted'
-        && typeof tracksLeave === 'function' && tracksLeave({ level: p.staff.category });
+      return !!p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased' && p.category !== 'Deleted'
+        && (fromMark ? p.employed === true : employed(p, tracksLeave) === true);
     }).map(function (p) { return p.id; }).sort();
   }
   /** "Tea duty conflicts with Drums": why a person can't take this position beside the one they hold. */
@@ -1350,19 +1359,28 @@ var RosterCore = (function () {
   /**
    * The check before a month is published, across every team (drafts count – they are about to become real):
    *   waiting  teams their leaders roster that haven't marked their part ready;
-   *   twice    people on two teams at the same service [{ personId, serviceId, teamIds }];
+   *   twice    a person holding two positions at one service that conflict (conflict(), over data.allPositions || data.positions), in any
+   *            departments, the same one too: one line for each person and service [{ personId, serviceId, teamIds, positions: [a, b] }].
+   *            Doubling up without a conflict is allowed (roster-conflicts-design.md) and isn't listed;
    *   empty    places still empty [{ serviceId, positionId, missing }] (a trainee never fills one).
    * ok = nothing to look at. data as for autoFill, plus teams; periods: the rosterPeriods records.
    */
   function greenLight(data, periods, ym) {
     var period = (periods || []).filter(function (x) { return x.id === ym; })[0] || null, posById = byId(data.positions), all = data.assignments || [];
+    var everyPos = byId(data.allPositions || data.positions);
     var svcs = (data.services || []).filter(function (s) { return monthOf(s.date) === ym && !isCancelled(s); }).sort(byWhen);
     var waiting = teamStates(period, data.teams).filter(function (x) { return x.state !== 'ready'; }).map(function (x) { return x.teamId; });
     var twice = [], empty = [];
     svcs.forEach(function (s) {
       var live = all.filter(function (a) { return a.serviceId === s.id && a.status !== 'declined'; }), by = {};
-      live.forEach(function (a) { var t = a.teamId || (posById[a.positionId] || {}).teamId || ''; (by[a.personId] = by[a.personId] || []); if (by[a.personId].indexOf(t) < 0) by[a.personId].push(t); });
-      Object.keys(by).forEach(function (pid) { if (by[pid].length > 1) twice.push({ personId: pid, serviceId: s.id, teamIds: by[pid] }); });
+      live.forEach(function (a) { var held = (by[a.personId] = by[a.personId] || {}); if (!held[a.positionId]) held[a.positionId] = a.teamId || (everyPos[a.positionId] || {}).teamId || ''; });
+      Object.keys(by).forEach(function (pid) {
+        var ids = Object.keys(by[pid]).sort(), pair = null;
+        ids.forEach(function (a, i) { ids.slice(i + 1).forEach(function (b) { if (!pair && conflict(everyPos, a, b)) pair = [a, b]; }); });
+        if (!pair) return;
+        var teamIds = pair.map(function (id) { return by[pid][id]; }).filter(function (t, i, l) { return l.indexOf(t) === i; });
+        twice.push({ personId: pid, serviceId: s.id, teamIds: teamIds, positions: pair });
+      });
       (data.positions || []).forEach(function (pos) {
         if (!runsAt(pos, s, data.specialSlots, data.noCommunion)) return;
         var n = live.filter(function (a) { return a.positionId === pos.id && !a.trainee; }).length, need = neededFor(pos, s);
@@ -1373,7 +1391,7 @@ var RosterCore = (function () {
   }
 
   return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
-    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds,
+    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds, employed: employed,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,

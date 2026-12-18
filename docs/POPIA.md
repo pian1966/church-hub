@@ -771,12 +771,19 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
 - **Conflicts between positions, employed staff, and two yes-or-no boxes** (roster-conflicts-data, Dec 2026; `docs/architecture/handover/roster-conflicts-design.md`):
   - *Which positions conflict* (`positions.clash`): about positions, never about a person. Read by everyone who reads positions.
-  - *Employed staff* on the roster are worked out from what Leave already holds (set up in Leave, with leave tracked) – nothing new is stored.
+  - *Employed staff* (`people.employed`, step T8a-2): a yes-or-no mark on the person's card, present only when yes. It says only that they are set up in
+    Leave with leave tracked – **nothing about leave**: not the category, the start date, the work days, any request or balance. Purpose: making rosters
+    (employed staff may be scheduled where a volunteer would not be, and are never flagged as overcommitted). It is worked out, never typed: Administrators'
+    and Pastors' apps keep it in step with the staff details they already hold (in the same save, and once a session, quietly – no version history, no
+    log line, since it repeats what Leave already says). Read by the person, and by Administrators, Pastors, Roster coordinators and Children's ministry,
+    who read people's cards today – the reason it is on the card: those last two don't read the staff details. Nobody can set or clear it on their own
+    record (the database rules refuse it); it is copied nowhere else (not the directory, names, contacts or messages), and removed with the record.
+    Lawful basis: the church's legitimate interest in organising its staff and volunteers.
   - *More than one service a day* (`people.serveMany`): the person's own yes or no to being scheduled at more than one service on the same day. Their own
     choice, on their own record; Administrators and Pastors may change it for them, as any detail.
   - *Happy to cover* (`people.serveDouble`): an Administrator lists a volunteer who is willing to cover two positions that conflict when nobody else can.
-    Lawful basis: the church's legitimate interest in filling the roster; the person sees it on Me and can take themselves off in one tap. Nobody can
-    list themselves (the database rules refuse it).
+    Lawful basis: the church's legitimate interest in filling the roster; the person sees it on Me and can take themselves off (**Take me off** asks
+    once). Nobody can list themselves (the database rules refuse it), so taking oneself off offers no Undo: only the church office can list them again.
   - Purpose of both boxes: making rosters. Not special personal information. Read by the person, and by Administrators, Pastors, Roster coordinators and
     Children's ministry (who read people's records today). Kept on the person's record, so Version history shows who changed them and when; removed with
     the record.

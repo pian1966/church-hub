@@ -559,7 +559,23 @@ console.log('Months, teams ready, and the check before publishing');
   ] });
   const g = R.greenLight(d, [{ id: '2026-11', state: 'draft', teams: {} }], '2026-11');
   ok(g.state === 'draft' && g.waiting.join() === 'welcome' && !g.ok, 'a team its leaders roster that isn’t ready is waiting');
-  ok(g.twice.length === 1 && g.twice[0].personId === 'p1' && g.twice[0].teamIds.join() === 'welcome,hosp', 'a person on two teams at one service is found');
+  // Doubling up is allowed (roster-conflicts-design.md): only two positions that conflict are listed, in any departments (T8a-2, F4)
+  ok(!g.twice.length, 'a person on two departments at one service, with no conflict: not listed');
+  const gx = (pos, extra) => R.greenLight(Object.assign({}, d, { positions: pos }, extra || {}), [{ id: '2026-11', state: 'draft', teams: { welcome: 'ready' } }], '2026-11');
+  const clashing = positions.map(p => p.id === 'tea' ? Object.assign({}, p, { clash: ['door'] }) : p);
+  const c2 = gx(clashing);
+  ok(c2.twice.length === 1 && c2.twice[0].personId === 'p1' && c2.twice[0].serviceId === 's0' && c2.twice[0].teamIds.join() === 'welcome,hosp' && c2.twice[0].positions.join() === 'door,tea' && !c2.ok,
+    '…with a conflict between their two positions (two departments): listed, with both positions, and not ok');
+  const oneDept = d.assignments.concat([{ id: 'b5', serviceId: 's0', positionId: 'greet', personId: 'p3', status: 'pending', teamId: 'welcome', state: 'draft' }]);
+  const greet = positions.concat([{ id: 'greet', teamId: 'welcome', name: 'Greeter', needed: 1 }]);
+  ok(!gx(greet, { assignments: oneDept }).twice.length, 'two positions in one department, no conflict: not listed');
+  const c1 = gx(greet.map(p => p.id === 'greet' ? Object.assign({}, p, { clash: ['door'] }) : p), { assignments: oneDept });
+  ok(c1.twice.length === 1 && c1.twice[0].personId === 'p3' && c1.twice[0].teamIds.join() === 'welcome' && c1.twice[0].positions.join() === 'door,greet' && !c1.ok, '…with a conflict (one department): listed, and not ok');
+  ok(gx(clashing, { allPositions: positions, positions: clashing.filter(p => p.id !== 'door') }).twice.length === 0 && gx(positions, { allPositions: clashing }).twice.length === 1,
+    'the conflict is read from every position when the screens pass allPositions (a leader’s own list may hold only theirs)');
+  const okOnly = R.greenLight(Object.assign({}, d, { services: [services[0]], teams: [teams[0]], assignments: d.assignments.filter(a => a.status !== 'declined').concat([{ id: 'b6', serviceId: 's0', positionId: 'kids', personId: 'p9', status: 'pending', teamId: 'kids' }]) }),
+    [{ id: '2026-11', state: 'ready', teams: { welcome: 'ready' } }], '2026-11');
+  ok(okOnly.ok && !okOnly.twice.length, 'a double-up without a conflict doesn’t stop “Everything looks good”');
   ok(g.empty.some(e => e.serviceId === 's1' && e.positionId === 'door' && e.missing === 2) && !g.empty.some(e => e.serviceId === 's0' && e.positionId === 'door'), 'empty places are counted; a filled one isn’t');
   ok(g.empty.some(e => e.serviceId === 's0' && e.positionId === 'kids' && e.missing === 1), 'someone who said no leaves their place empty');
   ok(R.greenLight(Object.assign({}, d, { teams: [] }), [], '2027-01').ok === true && R.greenLight(d, [], '2027-01').state === 'published', 'a month with nothing to check is fine, and with no record it is published');
@@ -1194,6 +1210,14 @@ console.log('Trainees in auto-fill');
     ];
     ok(R.staffIds(people, LeaveCore.tracksLeave).join() === 'a,f', 'set up in Leave with leave tracked: yes; Leave’s Administrator category, left, binned, died, or only app access: no');
     ok(R.staffIds(people).length === 0, 'without LeaveCore’s own rule nobody counts (it is asked, never copied)');
+    // The yes-or-no mark on the person's card (employed), for phones that don't hold the staff details (T8a-2, F1)
+    ok(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => R.employed(people.find(p => p.id === id), LeaveCore.tracksLeave)).join() === 'true,false,true,true,false,true,true',
+      'the mark means set up in Leave with leave tracked, and nothing else (who has left, been binned or died is filtered where the list is read)');
+    ok(R.employed(people[0]) === null && R.employed(null, LeaveCore.tracksLeave) === false, '…without LeaveCore’s rule it can’t be worked out (null), so nothing is changed');
+    const marked = people.map(p => Object.assign({}, p, { staff: undefined }, R.employed(p, LeaveCore.tracksLeave) ? { employed: true } : {}));
+    ok(R.staffIds(marked, LeaveCore.tracksLeave, true).join() === 'a,f', 'read from the mark: the same people, with the same filters');
+    ok(R.staffIds(marked, LeaveCore.tracksLeave).length === 0 && R.staffIds(people, LeaveCore.tracksLeave, true).length === 0, 'the staff details are read only on a phone that holds them, the mark only on one that doesn’t');
+    ok(R.staffIds(marked.concat([P('h', 'Says so', { employed: 'yes' })]), null, true).join() === 'a,f', '…only a true mark counts, and LeaveCore isn’t needed to read it');
   }
 
   console.log('Conflicts: a department’s list is rewritten only when a mark changes (test 19)');

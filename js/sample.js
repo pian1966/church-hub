@@ -57,6 +57,9 @@ function makeSampleData() {
       keyDates: [], active: true, appRole: staff ? r[9] : 'member', source: 'sample', createdAt: off(-(P.length - i) * 25) + ' 09:00'
     };
     if (staff) p.staff = { category: r[6], start: (yr - r[7]) + '-02-01', workDays: '' };
+    // Employed staff, yes or no, on the card as an Administrator's app writes it (js/roster.js employed: set up in Leave, and Leave tracks
+    // their leave – everyone but Leave's Administrator category), so Roster coordinators' and Children's ministry phones know too
+    if (staff && !/^administrators?$/i.test(r[6].trim())) p.employed = true;
     if (r[0] === 'p10') p.keyDates = [{ label: 'First visit', date: off(-20) }];
     if (r[0] === 'p14') p.keyDates = [{ label: 'Baptised', date: '2015-04-05' }, { label: 'Wedding anniversary', date: '2008-11-22' }];
     return p;

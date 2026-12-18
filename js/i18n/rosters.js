@@ -634,7 +634,7 @@ I18n.rows([
     ["This month is not a draft.", "Hierdie maand is nie ’n konsep nie.", "Le nyanga ayisona okusalungiswayo.", "Le nyanga ayiyondlela yoyilo."],
     ["Only this team’s leaders or the roster team can do this.", "Net hierdie span se leiers of die roosterspan kan dit doen.", "Abaholi beli qembu noma iqembu lohlelo kuphela abangakwenza lokhu.", "Abakhokheli beli qela okanye iqela loludwe kuphela abanokwenza oku."],
     ["Departments that aren’t ready yet", "Departemente wat nog nie gereed is nie", "Iminyango engakalungi", "Amasebe angekalungi"],
-    ["People in two departments at the same time", "Mense in twee departemente terselfdertyd", "Abantu eminyangweni emibili ngesikhathi esisodwa", "Abantu emasebeni amabini ngexesha elinye"],
+    ["People on two positions that conflict", "Mense op twee posisies wat bots", "Abantu abakwizikhundla ezimbili ezingqubuzanayo", "Abantu abakwizikhundla ezimbini ezingqubanayo"],
     ["Places still empty", "Plekke wat nog leeg is", "Izindawo ezisalambile", "Iindawo ezisengenanto"],
     ["Everything looks good. Publishing tells each person about their schedule in one message.", "Alles lyk goed. Publisering lig elke persoon in oor hul rooster in een boodskap.", "Konke kubukeka kuhle. Ukushicilela kuzisa umuntu ngamunye ngohlelo lwakhe ngomyalezo owodwa.", "Yonke into ibonakala ilungile. Ukupapasha kuzisa umntu ngamnye ngoludwe lwakhe ngomyalezo omnye."],
     ["Worth a look before you publish – you can still publish if you are happy.", "Die moeite werd om na te kyk voor jy publiseer – jy kan steeds publiseer as jy tevrede is.", "Kufanele ukubheke ngaphambi kokushicilela – ungashicilela uma wanelisekile.", "Kufanelekile ukukhangela phambi kokupapasha – ungapapasha ukuba uyanelisekile."],

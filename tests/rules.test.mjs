@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import rostering from './rules-rostering.mjs';
 import teamsRead from './rules-teams-read.mjs';
 import conflictsRead from './rules-conflicts-read.mjs';
+import employed from './rules-employed.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2071,6 +2072,7 @@ const rosteringX = { t, can, cannot, at: stampNow, keep: KEEP, as: { admin: as('
 await rostering(rosteringX);
 await teamsRead(rosteringX);   // teams: the Architect's own requests (the read of step T2), with its own made-up church; it runs last
 await conflictsRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // roster conflicts: the Architect's own requests (the read of step T8a), with its own made-up people
+await employed(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // the employed mark on a person's card (T8a-2, F1): no rule changed for it
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

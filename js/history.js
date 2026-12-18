@@ -28,7 +28,7 @@ var History = (function () {
   /** Never copied into a version. */
   var SKIP = ['updatedAt', 'createdAt', 'medical', 'photo', 'idNumber', 'pin', 'pinHash'];
   /** Worked out on the phone from other records (the directory, the access list), not changed by anyone: never copied or compared. */
-  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay'];
+  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed'];   // employed: from the staff details (js/roster.js employed)
 
   function covered(c) { return Object.prototype.hasOwnProperty.call(COVER, c); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -154,6 +154,15 @@ var History = (function () {
     var t = stack[stack.length - 1]; nowMs = nowMs === undefined ? Date.now() : nowMs;
     return t && nowMs - t.ms <= UNDO_MIN * 60000 ? t.e : null;
   }
+  /** May this device take the change back? office: the signed-in person is an Administrator or a Pastor. A change to a person's record
+   *  that names happy to cover (serveDouble) only for them: the person may take themselves off but never put themselves back on
+   *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). Every other change: yes. */
+  function mayUndo(e, office) {
+    if (!e) return false;
+    return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
+  }
+  /** Take a version off the Undo list (a change that may not be undone joined it: the same id, saved minutes apart). */
+  function undoDrop(id) { stack = stack.filter(function (t) { return t.e.id !== id; }); }
   function undoPop() { var t = stack.pop(); return t ? t.e : null; }
   function undoClear() { stack = []; }
   function undoSize() { return stack.length; }
@@ -176,6 +185,6 @@ var History = (function () {
 
   return { COVER: COVER, SKIP: SKIP, NOISE: NOISE, cutoff: cutoff, KEEP_DAYS: KEEP_DAYS, KEEP_LAST: KEEP_LAST, MERGE_MIN: MERGE_MIN, UNDO_MIN: UNDO_MIN, covered: covered, strip: strip, changed: changed,
     entry: entry, merge: merge, forRecord: forRecord, prune: prune, moved: moved, restore: restore,
-    undoPush: undoPush, undoPeek: undoPeek, undoPop: undoPop, undoClear: undoClear, undoSize: undoSize, fieldLabel: fieldLabel, listFields: listFields };
+    undoPush: undoPush, undoPeek: undoPeek, undoPop: undoPop, mayUndo: mayUndo, undoDrop: undoDrop, undoClear: undoClear, undoSize: undoSize, fieldLabel: fieldLabel, listFields: listFields };
 })();
 if (typeof module !== 'undefined') module.exports = History;

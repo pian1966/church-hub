@@ -470,7 +470,11 @@ var Serving = (function () {
     return out;
   }
   /** The services an answer means: [] when it is all of the role's services (as skills and offers keep it). */
-  function timesFor(chosen, slotsOfRole) { return !chosen || (slotsOfRole || []).length < 2 ? [] : [chosen]; }
+  function timesFor(chosen, slotsOfRole) {
+    var c = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [], all = (slotsOfRole || []).map(function (x) { return x.id; });
+    c = c.filter(function (id) { return all.indexOf(id) >= 0; });
+    return all.length < 2 || !c.length || c.length === all.length ? [] : c;
+  }
 
   /* ---------- after joining a team: a welcome with three things to do ---------- */
   var WELCOME = [TX('Add any days you’re away.'), TX('Answer your requests with Yes or I can’t make it.'), TX('Ask your department leader what to expect on your first Sunday.')];

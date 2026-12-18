@@ -251,6 +251,7 @@
         (o ? '<button class="btn small" data-act="me:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button>' :
           '<button class="btn small" data-act="me:change" data-p="' + esc(k.positionId) + '">' + T('Change') + '</button>') + '</div>';
     }).join('') + '</div></section>';
+    html += ConflictsUI.meBlocks();   // By service, more than one service a day, happy to cover (js/conflicts-ui.js)
     // Offers to join a team that are still waiting
     var asked = myOffers().filter(function (o) { return o.status === 'waiting' && skillPos.indexOf(o.positionId) < 0; });
     if (asked.length) html += '<section class="block"><h2>' + T('Waiting for an answer') + '</h2><div class="list">' + asked.map(function (o) {

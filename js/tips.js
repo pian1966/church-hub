@@ -18,8 +18,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.159';
+  var NEWS_FOR = '0.160';
   var NEWS = [
+    { date: '2026-12-18', who: ['admin', 'rosters'], app: 'rosters', btn: ['Departments', 'Conflicts'], text: TX('Rosters → Departments now has Conflicts: tap ☰ beside a position, then Conflicts with…, for two positions one person can’t do at the same service. When you add someone by hand to both, you are asked for an Okay, and Fill the gaps for me never does it for a volunteer. Administrators can also list volunteers as Happy to cover.') },
+    { date: '2026-12-18', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Me → Serving now shows your positions by service, and a switch if you are happy to serve at more than one service on the same day. Serve lets you choose more than one service when you offer to help.') },
     { date: '2026-12-18', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Who may be overcommitted on the roster has changed: employed staff (set up in Leave) are never marked, while Administrators, Pastors and Roster coordinators who aren’t employed now can be. Two positions at one service are no longer marked, but a volunteer at more than one service on the same day is.') },
     { date: '2026-12-18', who: ['rosters', 'admin'], app: 'rosters', btn: ['Rosters'], text: TX('On the roster, tap a team’s name under a date to put the whole team on that Sunday in one tap, and tap it again to take it off. Teams also show on the leader’s page and the printed roster, and messages say “with” the team’s name.') },
     { date: '2026-12-18', who: ['everyone'], app: 'serve', btn: ['Serve', 'Ask to join a team'], text: TX('If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.') },
@@ -256,6 +258,7 @@
   ];
 
   var TIPS = [
+    { id: 'conflicts', btn: ['Rosters', 'Departments', 'Conflicts'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → Departments, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.') },
     { id: 'team-ask', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.') },
     { id: 'team-turns', btn: ['Rosters', 'Departments', 'New team'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two bands in one department? Make each one a team (Rosters → Departments → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.') },
     { id: 'bio-lock', btn: ['Me'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Worried about someone picking up your phone? Under Me, Keep it private on this phone asks for your fingerprint or face when you open Church & Trellis.') },

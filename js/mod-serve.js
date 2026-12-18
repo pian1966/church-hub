@@ -56,11 +56,12 @@
   function joinDialog(c) {
     var title = c.open ? T('Offer to join') : T('Ask to join');
     var usual = mySkills().map(function (k) { return k.times && k.times.length === 1 ? k.times[0] : ''; }).filter(function (id) { return id && c.slots.some(function (x) { return x.id === id; }); })[0] || '';
-    var opt = function (v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; };
+    var opt = function (v, label, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(label) + '</option>'; };   // how often
     H.modal(H.dialogHead(title, c.pos.name + ' · ' + c.team.name) + '<div class="dlg-body">' +
       '<label class="field">' + T('How often could you serve?') + '<select id="sv-f" data-plain>' + Serving.FREQUENCIES.map(function (f) { return opt(f[0], T(f[1]), f[0] === Serving.USUAL_FREQ); }).join('') + '</select></label>' +
-      (c.slots.length > 1 ? '<label class="field">' + T('Which service?') + '<select id="sv-t" data-plain>' + opt('', T('Any of them'), !usual) +
-        c.slots.map(function (x) { return opt(x.id, Serving.slotLabel(x.id, S.settings()), usual === x.id); }).join('') + '</select></label>' : '') +
+      (c.slots.length > 1 ? '<div class="field"><span class="fl">' + T('Which services?') + '</span><div class="pchips" id="sv-t" role="group" aria-label="' + esc(T('Which services?')) + '">' +
+        c.slots.map(function (x) { var on = !usual || usual === x.id; return '<button type="button" class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="serve:svc" data-v="' + esc(x.id) + '">' + esc(Serving.slotLabel(x.id, S.settings())) + '</button>'; }).join('') +
+        '</div><small class="hint">' + T('Tap each service you could serve at.') + '</small></div><p id="sv-err" class="note bad" hidden></p>' : '') +
       (c.open ? '' : '<p class="hint">' + esc(askedFirst(c)) + '</p>') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="serve:send" data-p="' + esc(c.pos.id) + '">' + title + '</button></div>', title);
   }
@@ -75,8 +76,11 @@
 
   function send(positionId) {
     var c = card(positionId), u = me(); if (!c) return H.closeModal();
-    var f = document.getElementById('sv-f').value, sel = document.getElementById('sv-t');
-    var times = Serving.timesFor(sel ? sel.value : '', c.slots);
+    var f = document.getElementById('sv-f').value, box = document.getElementById('sv-t');
+    // The services they ticked: every one of the role's services is kept as [] (as skills and offers have always kept it)
+    var chosen = box ? [].map.call(box.querySelectorAll('.pchip[aria-pressed="true"]'), function (x) { return x.dataset.v; }) : [];
+    if (box && !chosen.length) { var er = document.getElementById('sv-err'); er.textContent = T('Please tick at least one service.'); er.hidden = false; return; }
+    var times = Serving.timesFor(chosen, c.slots);
     // One offer per role: an earlier answer is replaced
     myOffers().filter(function (o) { return o.positionId === positionId; }).forEach(function (o) { S.remove('serveOffers', o.id); });
     var role = c.pos.name + ' · ' + c.team.name;
@@ -103,6 +107,7 @@
     actions: {
       join: function (el) { var c = card(el.dataset.p); if (c) joinDialog(c); },
       send: function (el) { send(el.dataset.p); },
+      svc: function (el) { var on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', on); el.classList.toggle('on', on); var er = document.getElementById('sv-err'); if (er) er.hidden = true; },
       withdraw: function (el) { S.remove('serveOffers', el.dataset.id); H.render(); }
     }
   });

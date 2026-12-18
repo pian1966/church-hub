@@ -6788,6 +6788,68 @@ I18n.add('st', {
     "In {team}": "Ho {team}",   // needs a fluent speaker
     "Teams with someone missing": "Dihlopha tse nang le motho ea haellang",   // needs a fluent speaker
     "On the roster, tap a team’s name under a date to put the whole team on that Sunday in one tap, and tap it again to take it off. Teams also show on the leader’s page and the printed roster, and messages say “with” the team’s name.": "Lenaneng la ba sebeletsang, tobetsa lebitso la sehlopha tlas’a letsatsi ho kenya sehlopha sohle ka Sontaha seo ka ho tobetsa hang, ’me u tobetse hape ho se tlosa. Dihlopha le tsona di hlaha leqepheng la moetapele le lenaneng le hatisitsoeng, ’me melaetsa e re “le” lebitso la sehlopha.",   // needs a fluent speaker
+    "Conflicts with": "E hanyetsana le",   // needs a fluent speaker
+    "{position} and {other}": "{position} le {other}",   // needs a fluent speaker
+    "Tap each position that one person can’t do at the same service as {position}. Tap again to clear it. It is saved as you go.": "Tobetsa boemo bo bong le bo bong boo motho a le mong a sa kang a bo etsa tshebeletsong e le nngwe le {position}. Tobetsa hape ho bo tlosa. Bo bolokwa ha o ntse o tsoela pele.",   // needs a fluent speaker
+    "There are no other positions yet.": "Ha ho boemo bo bong hajoale.",   // needs a fluent speaker
+    "Conflicts": "Ditshitiso",   // needs a fluent speaker
+    "Two positions one person can’t do at the same service, such as Tea duty and Drums. Suggest never breaks a conflict for a volunteer.": "Mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe, jwalo ka Tee le Meropa. Tlhahiso ha e ke e senya khanyetso bakeng sa moithaopi.",   // needs a fluent speaker
+    "Remove this conflict": "Tlosa khanyetso ena",   // needs a fluent speaker
+    "More for {pair}": "Tse ding tsa {pair}",   // needs a fluent speaker
+    "No conflicts yet. Add one when two positions can’t be done by the same person at the same service.": "Ha ho khanyetso hajoale. Kenya e nngwe ha mebaka e mmedi e sa kang ya etswa ke motho a le mong tshebeletsong e le nngwe.",   // needs a fluent speaker
+    "Add a conflict": "Kenya khanyetso",   // needs a fluent speaker
+    "Add conflict": "Kenya khanyetso",   // needs a fluent speaker
+    "Let Suggest give one person more than one position at a service": "E lumelle Tlhahiso hore e fe motho a le mong boemo bo fetang bo bong tshebeletsong",   // needs a fluent speaker
+    "It will never break a conflict for a volunteer, and it keeps volunteers to one service a day unless they said yes to more.": "E ke ke ya senya khanyetso bakeng sa moithaopi, ’me e boloka baithaopi tshebeletsong e le nngwe ka letsatsi ntle le haebaba ile ba dumela ho e meng.",   // needs a fluent speaker
+    "Volunteers you trust to cover two positions that conflict when nobody else can. Suggest asks them last.": "Baithaopi bao u ba tsebang hore ba ka koahela mebaka e mmedi e hanyetsanang ha ho se na e mong ya ka kgonang. Tlhahiso e ba kopa qetellong.",   // needs a fluent speaker
+    "Take {name} off Happy to cover": "Tlosa {name} ho Ke thabela ho koahela",   // needs a fluent speaker
+    "Tap to take them off": "Tobetsa ho ba tlosa",   // needs a fluent speaker
+    "Nobody is listed yet.": "Ha ho motho ya ngotsweng lenaneng hajoale.",   // needs a fluent speaker
+    "Add someone who is happy to cover": "Kenya motho ya thabelang ho koahela",   // needs a fluent speaker
+    "They are told on their Me page and can take themselves off.": "Ba tsebiswa leqepheng la bona la Nna ’me ba ka iphelisa bona ka bobona.",   // needs a fluent speaker
+    "Two positions one person can’t do at the same service": "Mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe",   // needs a fluent speaker
+    "Choose a position": "Kgetha boemo",   // needs a fluent speaker
+    "By service": "Ka tshebeletso",   // needs a fluent speaker
+    "As staff you may be scheduled at each service you chose.": "E le mosebeletsi o ka beha tshebeletsong e nngwe le e nngwe eo o e kgethileng.",   // needs a fluent speaker
+    "I’m happy to serve at more than one service on the same day": "Ke thabela ho sebeletsa ditshebeletsong tse fetang e le nngwe ka letsatsi le le leng",   // needs a fluent speaker
+    "On: you may be scheduled at more than one service on the same day.": "E bulehile: o ka beha ditshebeletsong tse fetang e le nngwe ka letsatsi le le leng.",   // needs a fluent speaker
+    "Off: you are only ever scheduled at one service a day.": "E koetswe: o lula o behwa tshebeletsong e le nngwe feela ka letsatsi.",   // needs a fluent speaker
+    "The church office listed you as happy to cover two positions that conflict, when nobody else can.": "Ofisi ya kereke e u ngotse lenaneng e le ya thabelang ho koahela mebaka e mmedi e hanyetsanang ha ho se na e mong ya ka kgonang.",   // needs a fluent speaker
+    "Take me off": "Ntlose",   // needs a fluent speaker
+    "{positions} conflict. Put {name} on both at {service}?": "{positions} di a hanyetsana. Beha {name} ho tsona ka bobedi ho {service}?",   // needs a fluent speaker
+    "{name} is already scheduled at {service} that day and hasn’t said yes to more than one service. Put them on at {now} as well?": "{name} o se a behilwe ho {service} letsatsing leo ’me ha a dumele ho sebeletsa ditshebeletsong tse fetang e le nngwe. A behwe le ho {now}?",   // needs a fluent speaker
+    "Only the church office or this department’s leaders can do that.": "Ke ofisi ya kereke kapa baetapele ba lefapha lena feela ba ka etsang seo.",   // needs a fluent speaker
+    "These positions conflict": "Mebaka ena e a hanyetsana",   // needs a fluent speaker
+    "More than one service that day": "Tshebeletso e fetang e le nngwe letsatsing leo",   // needs a fluent speaker
+    "You can do this, but the roster will mark them.": "O ka etsa sena, empa lenane le tla ba tshwaya.",   // needs a fluent speaker
+    "You can do this. They can say yes to it themselves on their Me page.": "O ka etsa sena. Ba ka dumela ka bobona leqepheng la bona la Nna.",   // needs a fluent speaker
+    "Okay": "Ho lokile",   // needs a fluent speaker
+    "{name} is on {positions} at {service} on {date}.": "{name} o ho {positions} ho {service} ka {date}.",   // needs a fluent speaker
+    "They conflict; nobody else was free.": "Di a hanyetsana; ha ho e mong ya neng a lokolohile.",   // needs a fluent speaker
+    "{n} person may be overcommitted on the {month} roster": "Motho o {n} a ka ba le boikarabelo bo bongata lenaneng la {month}",   // needs a fluent speaker
+    "{n} people may be overcommitted on the {month} roster": "Batho ba {n} ba ka ba le boikarabelo bo bongata lenaneng la {month}",   // needs a fluent speaker
+    "Please choose both positions.": "Ka kopo kgetha mebaka ka bobedi.",   // needs a fluent speaker
+    "Choose two different positions.": "Kgetha mebaka e mmedi e fapaneng.",   // needs a fluent speaker
+    "Those two already conflict.": "Tse pedi tseo di se di hanyetsana.",   // needs a fluent speaker
+    "{pair} now conflict": "{pair} di hanyetsana jwale",   // needs a fluent speaker
+    "Conflict removed": "Khanyetso e tlositswe",   // needs a fluent speaker
+    "Suggest may now give one person more than one position at a service": "Tlhahiso jwale e ka fa motho a le mong boemo bo fetang bo bong tshebeletsong",   // needs a fluent speaker
+    "Suggest gives each person one position at a service again": "Tlhahiso e boetse e fa motho e mong le e mong boemo bo le bong tshebeletsong",   // needs a fluent speaker
+    "Choose who to add first": "Qala ka ho kgetha ya tla kenngwa",   // needs a fluent speaker
+    "{name} is happy to cover": "{name} o thabela ho koahela",   // needs a fluent speaker
+    "{name} is off the list": "{name} ha a sa le lenaneng",   // needs a fluent speaker
+    "Take yourself off?": "Iphelise?",   // needs a fluent speaker
+    "Take yourself off? Only the church office can put you back on.": "Iphelise? Ke ofisi ya kereke feela e ka u kenyang hape.",   // needs a fluent speaker
+    "You are off the list. Ask the church office if you change your mind.": "O ntshitswe lenaneng. Botsa ofisi ya kereke haeba o fetola monahano.",   // needs a fluent speaker
+    "People at more than one service on a day": "Batho ditshebeletsong tse fetang e le nngwe ka letsatsi",   // needs a fluent speaker
+    "Needs an Okay": "E hloka Ho lokile",   // needs a fluent speaker
+    "Conflicts with…": "E hanyetsana le…",   // needs a fluent speaker
+    "Add with an Okay…": "Kenya ka Ho lokile…",   // needs a fluent speaker
+    "Tap each service you could serve at.": "Tobetsa tshebeletso e nngwe le e nngwe eo o ka sebeletsang ho yona.",   // needs a fluent speaker
+    "Positions one person can’t do at the same service as this one": "Mebaka eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe le ona ona",   // needs a fluent speaker
+    "Rosters → Departments now has Conflicts: tap ☰ beside a position, then Conflicts with…, for two positions one person can’t do at the same service. When you add someone by hand to both, you are asked for an Okay, and Fill the gaps for me never does it for a volunteer. Administrators can also list volunteers as Happy to cover.": "Mananeo → Mafapha jwale a na le Ditshitiso: tobetsa ☰ haufi le boemo, ebe o tobetsa E hanyetsana le…, bakeng sa mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe. Ha o kenya motho ka letsoho ho tsona ka bobedi, o kopuwa Ho lokile, ’me Tlatsa mekoti bakeng sa ka mohla ha e etse jwalo ho moithaopi. Batsamaisi ba ka ngola baithaopi e le ba thabelang ho koahela.",   // needs a fluent speaker
+    "Me → Serving now shows your positions by service, and a switch if you are happy to serve at more than one service on the same day. Serve lets you choose more than one service when you offer to help.": "Nna → Ho sebeletsa jwale ho bontsha mebaka ya hao ka tshebeletso, le switjhi haeba o thabela ho sebeletsa ditshebeletsong tse fetang e le nngwe ka letsatsi le le leng. Sebeletsa e o lumella ho kgetha tshebeletso e fetang e le nngwe ha o iketsetsa ho thusa.",   // needs a fluent speaker
+    "Two positions that one person can’t do at the same service, such as Tea duty and Drums? Tap ☰ beside either under Rosters → Departments, then Conflicts with…. The roster then asks you for an Okay before it puts one person on both.": "Mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe, jwalo ka Tee le Meropa? Tobetsa ☰ haufi le e nngwe tlasa Mananeo → Mafapha, ebe E hanyetsana le…. Lenane le tla u kopa Ho lokile pele le beha motho a le mong ho tsona ka bobedi.",   // needs a fluent speaker
 },
 
 });

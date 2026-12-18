@@ -135,5 +135,18 @@ console.log('Asking to join a team');
   ok(w.notes.length === 2, 'Notes.work takes them in');
 }
 
+/* ---------- people who may be overcommitted (step T8c) ---------- */
+console.log('May be overcommitted');
+{
+  const d = { me: 'p01', ym: '2031-01', month: 'January 2031', n: 3 };
+  let n = N.over(d, Date.now());
+  ok(n.length === 1 && n[0].id === 'oc_203101_p01' && n[0].local === true && n[0].about === 'overcommitted' && n[0].to[0] === 'p01' && n[0].fromId === 'robot', 'one note, with the shape of a stored one, for the reader only');
+  ok(n[0].body === '3 people may be overcommitted on the January 2031 roster' && N.over({ me: 'p01', ym: '2031-01', month: 'January 2031', n: 1 }, 0)[0].body === '1 person may be overcommitted on the January 2031 roster', '…in words, a count and never names');
+  ok(N.over({ me: 'p01', ym: '2031-01', n: 0 }, 0).length === 0 && N.over({ ym: '2031-01', n: 2 }, 0).length === 0, 'nobody flagged, or nobody reading: no note');
+  ok(N.work({ over: d }, Date.now()).notes.length === 1, 'Notes.work takes it in');
+  N.provide('over', () => d);
+  ok(N.work({}, Date.now()).notes.length === 1 && N.work({ over: null }, Date.now()).notes.length === 0, 'the screens can supply it (Notes.provide); an explicit answer of none wins');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
 process.exit(fails ? 1 : 0);

@@ -150,5 +150,9 @@ ok(cur.aka.length === 5 && cur.aka.join() === 'N3,N4,N5,N6,N7' && cur.name === '
 const d1 = rn('department', dept('dept-music', 'Music'), 'Worship', [dept('dept-music', 'Music'), dept('dept-hospitality', 'Hospitality')]).record;
 ok(d1.name === 'Worship' && d1.aka.join() === 'Music', 'a department rename works the same way (its own record in the list doesn’t count as a clash)');
 
+const three = [{ id: '08:00' }, { id: '10:00' }, { id: '17:00' }];
+ok(S.timesFor(['08:00', '10:00'], three).join() === '08:00,10:00' && S.timesFor(['08:00', '10:00', '17:00'], three).length === 0 && S.timesFor([], three).length === 0 && S.timesFor('10:00', three).join() === '10:00' && S.timesFor('', three).length === 0 && S.timesFor(['08:00'], [{ id: '08:00' }]).length === 0,
+  'Serve: two of three services can be chosen; all, none or a single-service position is kept as “every service” (an empty list)');
+
 if (fails) { console.log('\n' + fails + ' serving test(s) FAILED'); process.exit(1); }
 console.log('\nAll serving tests passed');

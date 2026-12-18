@@ -519,16 +519,20 @@ console.log('Who could fill a place: green, amber, red (a leader’s list)');
   ] });
   // roster-conflicts-design.md 4.1 (17 Dec 2026): a volunteer at another service that day who hasn't said yes to more than one service a day
   // is red, still on offer with an Okay (ask: 'day'); with their yes (serveMany) it is the amber warning it always was
+  // switched off (as it arrives): still the amber warning, still addable, now with overcommitted()'s reason
   const dl = R.candidates(day, two[1], 'door'), dat = id => dl.find(c => c.personId === id) || {};
-  ok(dat('p10').level === 'red' && dat('p10').ask === 'day' && !/serving/.test(dat('p10').why), 'a volunteer on another department’s draft at another service the same day: red, with an Okay to ask (ask: day), never called “serving”');
-  ok(dat('p1').level === 'red' && dat('p1').ask === 'day', 'a published turn at another service the same day: the same');
-  const manyDay = Object.assign({}, day, { people: day.people.map(p => ['p10', 'p1', 'p4'].includes(p.id) ? Object.assign({}, p, { serveMany: true }) : p) });
+  ok(dat('p10').level === 'amber' && !dat('p10').ask && dat('p10').elsewhere.length === 1 && /more than one service/.test(dat('p10').why) && !/serving/.test(dat('p10').why), 'switch off: a volunteer on another department’s draft at another service the same day is amber, with the reason, never called “serving”, and no Okay needed');
+  ok(dat('p1').level === 'amber' && !dat('p1').ask && /more than one service/.test(dat('p1').why), '…and a published turn at another service the same day is now a warning too');
+  const dOn = R.candidates(Object.assign({}, day, { rosterDouble: true }), two[1], 'door'), don = id => dOn.find(c => c.personId === id) || {};
+  ok(don('p10').level === 'red' && don('p10').ask === 'day' && !/serving/.test(don('p10').why), 'switched on: red, with an Okay to ask (ask: day), never called “serving”');
+  ok(don('p1').level === 'red' && don('p1').ask === 'day', '…the same for a published turn');
+  const manyDay = Object.assign({}, day, { rosterDouble: true, people: day.people.map(p => ['p10', 'p1', 'p4'].includes(p.id) ? Object.assign({}, p, { serveMany: true }) : p) });
   const ml = R.candidates(manyDay, two[1], 'door'), mat = id => ml.find(c => c.personId === id) || {};
   ok(mat('p10').level === 'amber' && mat('p10').elsewhere.length === 1 && mat('p10').elsewhere[0].teamId === 'hosp' && mat('p10').elsewhere[0].turnId === 'd1' && mat('p10').elsewhere[0].serviceId === 'm8' && mat('p10').elsewhere[0].draft === true,
     'with their yes to several services: someone on another team’s draft at another service the same day is amber, with the team, the turn, the service and that it is a draft');
   ok(mat('p10').why === '', '…and the reason never says they are “serving” – it is only a draft');
   ok(mat('p1').level === 'green' && mat('p1').elsewhere.length === 0, '…and a published turn at another service the same day is not a warning');
-  const staffDay = Object.assign({}, day, { staffIds: ['p1'] });
+  const staffDay = Object.assign({}, day, { staffIds: ['p1'], rosterDouble: true });
   ok(R.candidates(staffDay, two[1], 'door').find(c => c.personId === 'p1').level === 'green', 'employed staff at another service the same day: no warning');
   ok(dat('p3').level === 'green' && dat('p3').elsewhere.length === 0, 'a draft on another day is not a warning');
   ok(dat('p5').level !== 'amber' || dat('p5').elsewhere.length === 0, 'a draft someone said no to is not a warning');
@@ -1116,8 +1120,10 @@ console.log('Trainees in auto-fill');
     ok(b.level === 'red' && b.ask === 'conflict', '…for staff too (by hand it is always an Okay)');
     const gr = read.find(c => c.personId === 'g'), mr = read.find(c => c.personId === 'm');
     ok(gr.level === 'amber' && gr.why === 'Also on Tea duty at this service' && !gr.ask, 'a double-up with no conflict: amber, “Also on Tea duty at this service”');
-    ok(mr.level === 'red' && mr.ask === 'day', 'a second service they haven’t said yes to: red, with ask “day”');
-    const mm = R.candidates(Object.assign({}, d, { people: people.map(p => p.id === 'm' ? P('m', 'Mary', { serveMany: true }) : p) }), s10, 'read').find(c => c.personId === 'm');
+    ok(mr.level === 'amber' && !mr.ask && /more than one service/.test(mr.why), 'switch off: a second service they haven’t said yes to is an amber warning, still addable');
+  const onRead = R.candidates(Object.assign({}, d, { rosterDouble: true }), s10, 'read').find(c => c.personId === 'm');
+  ok(onRead.level === 'red' && onRead.ask === 'day', 'switched on: red, with ask “day”');
+    const mm = R.candidates(Object.assign({}, d, { rosterDouble: true, people: people.map(p => p.id === 'm' ? P('m', 'Mary', { serveMany: true }) : p) }), s10, 'read').find(c => c.personId === 'm');
     ok(mm.level !== 'red' && !mm.ask, '…with their yes: no Okay needed');
     const same = R.candidates(Object.assign({}, d, { assignments: [{ id: 'z', serviceId: s10.id, positionId: 'read', personId: 'g', status: 'pending' }] }), s10, 'read').find(c => c.personId === 'g');
     ok(same.level === 'red' && !same.ask, 'already in this very position: red, and nothing to ask');

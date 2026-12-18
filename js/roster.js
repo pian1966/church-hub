@@ -1314,7 +1314,9 @@ var RosterCore = (function () {
       else {
         var mine = here.filter(function (a) { return a.personId === pid && live(a); }), fx = flexOf(data, pid);
         var clash = mine.filter(function (a) { return conflict(posById, a.positionId, positionId); })[0];
-        var dayElse = !fx.staff && !fx.many && all.some(function (a) { var s = svcById[a.serviceId]; return a.personId === pid && live(a) && a.serviceId !== svc.id && !!s && s.date === svc.date; });
+        // a second service that day without their yes: only once the church has switched the new rules on (until then it is the amber
+        // warning it always was, with overcommitted()'s reason – so nobody is blocked before the Okay exists on the screens)
+        var dayElse = data.rosterDouble === true && !fx.staff && !fx.many && all.some(function (a) { var s = svcById[a.serviceId]; return a.personId === pid && live(a) && a.serviceId !== svc.id && !!s && s.date === svc.date; });
         // roster-conflicts-design.md 4.1 and 7.4: a conflict, or a second service they haven't said yes to, is red but stays on offer –
         // ask: the screen asks for an Okay first (an Administrator or a roster maker may then put them on, also themselves)
         if (mine.some(function (a) { return a.positionId === positionId; })) red(T('already in this position at this service'));
@@ -1326,7 +1328,8 @@ var RosterCore = (function () {
           c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id, serviceId: a.serviceId, draft: isDraft(a) }; })
             .concat(draftsThatDay(data, pid, svc.date, myTeam, { exceptService: svc.id }).map(function (e) { return Object.assign(e, { draft: true }); }));
           if (c.elsewhere.length) c.level = 'amber';
-          if (mine.length) c.why = T('Also on {position} at this service', { position: mine.map(function (a) { return (posById[a.positionId] || {}).name || ''; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).join(', ') });
+          // a real (published) place there: say which; a draft is only ever "is on a draft for…" (the screen says it from elsewhere)
+          if (mine.some(function (a) { return !isDraft(a); })) c.why = T('Also on {position} at this service', { position: mine.map(function (a) { return (posById[a.positionId] || {}).name || ''; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).join(', ') });
           if (!mine.length) {
             var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
             var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];

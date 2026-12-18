@@ -224,7 +224,7 @@ async function icon(Comp, color, px = 256) {
   {
     const mods = [
       [Lu.LuUsers, 'People', 'Households, consent, name badges, membership applications'],
-      [Lu.LuCalendarCheck, 'Rosters', 'Fills the gaps fairly, keeps families together'],
+      [Lu.LuCalendarCheck, 'Rosters', 'Fills the gaps fairly, keeps families together, never doubles up conflicting positions'],
       [Lu.LuMessageCircle, 'Messages', 'Chat-style news and replies, with read ticks'],
       [Lu.LuUsersRound, 'Groups', 'Care Groups, Midweek Groups and leadership'],
       [Lu.LuPlane, 'Staff leave', 'Allowances, approvals, public holidays'],

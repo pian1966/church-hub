@@ -430,6 +430,51 @@ var Serving = (function () {
     var t = (skill && skill.times) || [];
     return positionSlots(pos, settings).filter(function (x) { return !t.length || t.indexOf(x.id) >= 0; });
   }
+  /**
+   * People grouped by where they serve, for a list such as "who hasn't replied": service → department → position → people.
+   * ids: person ids. data: { skills, positions, teams (the departments), settings, nameOf(id) → the name shown (people are sorted by it,
+   * so by first name) }. Display only: it reads nothing, and counts nobody twice in the same place.
+   * Returns { groups, people, many }:
+   *   groups: [{ slot, departments: [{ team, positions: [{ position, ids }] }] }] in service (time) order, regular services first;
+   *           then, last, { slot: null, ids } for anyone with no service, department or position ("Not yet placed") – never dropped;
+   *   people: how many different people are listed; many: true when someone appears in more than one place.
+   */
+  function placePeople(ids, data) {
+    var d = data || {}, settings = d.settings, nameOf = d.nameOf || function (id) { return String(id); };
+    var byName = function (a, b) { var x = nameOf(a), y = nameOf(b); return x < y ? -1 : x > y ? 1 : 0; };
+    var posById = {}, rank = {}, slotAt = {};
+    (d.positions || []).forEach(function (p) { posById[p.id] = p; });
+    orderTeams(d.teams).forEach(function (t, i) { rank[t.id] = i; });
+    var slotList = allSlots(settings).map(function (x, i) { return [x, i]; }).sort(function (a, b) {
+      return (a[0].special ? 1 : 0) - (b[0].special ? 1 : 0) || (a[0].time < b[0].time ? -1 : a[0].time > b[0].time ? 1 : 0) || a[1] - b[1];
+    }).map(function (x) { return x[0]; });
+    slotList.forEach(function (x) { slotAt[x.id] = x; });
+    var cells = {}, loose = [], seen = {}, places = 0, placed = 0;
+    (ids || []).forEach(function (id) {
+      if (!id || seen[id]) return; seen[id] = 1;
+      var here = 0;
+      (d.skills || []).forEach(function (k) {
+        var p = k.personId === id ? posById[k.positionId] : null;
+        if (!p || rank[p.teamId] === undefined) return;
+        skillSlots(k, p, settings).forEach(function (x) {
+          var a = (cells[x.id] = cells[x.id] || {}), b = (a[p.teamId] = a[p.teamId] || {}), c = (b[p.id] = b[p.id] || []);
+          if (c.indexOf(id) < 0) { c.push(id); here++; }
+        });
+      });
+      if (here) { placed++; places += here; } else loose.push(id);
+    });
+    var groups = slotList.filter(function (x) { return cells[x.id]; }).map(function (x) {
+      var depts = Object.keys(cells[x.id]).sort(function (a, b) { return rank[a] - rank[b]; }).map(function (tid) {
+        var team = (d.teams || []).filter(function (t) { return t.id === tid; })[0];
+        return { team: team, positions: Object.keys(cells[x.id][tid]).map(function (pid) { return posById[pid]; }).sort(function (a, b) {
+          var p = String(a.name || '').toLowerCase(), q = String(b.name || '').toLowerCase(); return p < q ? -1 : p > q ? 1 : 0;
+        }).map(function (p) { return { position: p, ids: cells[x.id][tid][p.id].slice().sort(byName) }; }) };
+      });
+      return { slot: slotAt[x.id], departments: depts };
+    });
+    if (loose.length) groups.push({ slot: null, ids: loose.sort(byName) });
+    return { groups: groups, people: placed + loose.length, many: places > placed };
+  }
   /** Does this volunteer serve in their position at that service? */
   function servesAt(skill, pos, slot) { var t = (skill && skill.times) || []; return !!pos && runsAtSlot(pos, slot) && (!t.length || t.indexOf(slot.id) >= 0); }
   /** Who can fill a position, counted by how often: { all, weekly, monthly, backup } – at one service, or at any when slot is empty. */
@@ -488,7 +533,7 @@ var Serving = (function () {
 
   return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
     serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
-    freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, servesAt: servesAt, fillCount: fillCount,
+    freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, placePeople: placePeople, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,
     specialSlots: specialSlots, addSpecialSlot: addSpecialSlot, removeSlot: removeSlot, findSpecial: findSpecial, themeOf: themeOf, moodsOf: moodsOf,
     runsAtSlot: runsAtSlot, toggleTimes: toggleTimes, structure: structure, updateSlot: updateSlot, DEPARTMENTS: DEPARTMENTS, missing: missing, timeLabel: timeLabel, findPosition: findPosition, rename: rename, NAME_MAX: NAME_MAX, teamRank: teamRank,

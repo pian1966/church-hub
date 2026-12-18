@@ -154,5 +154,28 @@ const three = [{ id: '08:00' }, { id: '10:00' }, { id: '17:00' }];
 ok(S.timesFor(['08:00', '10:00'], three).join() === '08:00,10:00' && S.timesFor(['08:00', '10:00', '17:00'], three).length === 0 && S.timesFor([], three).length === 0 && S.timesFor('10:00', three).join() === '10:00' && S.timesFor('', three).length === 0 && S.timesFor(['08:00'], [{ id: '08:00' }]).length === 0,
   'Serve: two of three services can be chosen; all, none or a single-service position is kept as “every service” (an empty list)');
 
+// Who hasn't replied, grouped: service → department → position → names (placePeople; display only)
+{
+  const teams = [{ id: 'hosp', name: 'Hospitality', order: 2 }, { id: 'music', name: 'Music', order: 1 }];
+  const positions = [{ id: 'piano', name: 'Piano', teamId: 'music', times: ['08:00', '10:00'] }, { id: 'welc', name: 'Welcoming', teamId: 'hosp', times: ['10:00'] },
+    { id: 'band', name: 'Band', teamId: 'music', times: [] }, { id: 'orphan', name: 'Orphan', teamId: 'gone', times: [] }];
+  const k = (personId, positionId, extra) => Object.assign({ id: 'k' + personId + positionId, personId, positionId, frequency: 'weekly' }, extra);
+  const skills = [k('anna', 'piano'), k('peter', 'piano', { times: ['08:00'] }), k('thandi', 'welc'), k('anna', 'welc'), k('lone', 'orphan')];
+  const names = { anna: 'Anna S.', peter: 'Peter M.', thandi: 'Thandi N.', lone: 'Lindiwe L.', nobody: 'Zed Z.' };
+  const gp = S.placePeople(['thandi', 'peter', 'anna', 'lone', 'nobody', 'anna'], { skills, positions, teams, settings: {}, nameOf: id => names[id] });
+  const line = (g) => g.departments.map(d => d.team.name + ' > ' + d.positions.map(q => q.position.name + ': ' + q.ids.map(id => names[id]).join(', ')).join('; ')).join(' | ');
+  ok(gp.groups.map(g => g.slot ? g.slot.label : 'none').join() === '8am,10am,none', 'grouped list: services in time order (no empty 5pm), the “not yet placed” group last');
+  ok(line(gp.groups[0]) === 'Music > Piano: Anna S., Peter M.', 'grouped list: 8am has Music › Piano with names in first-name order');
+  ok(gp.groups[1].departments.map(d => d.team.name).join() === 'Music,Hospitality', 'grouped list: departments in the church’s own order (Music before Hospitality)');
+  ok(gp.groups[1].departments[1].positions[0].ids.map(id => names[id]).join() === 'Anna S.,Thandi N.', 'grouped list: Welcoming at 10am lists Anna and Thandi');
+  const last = gp.groups[gp.groups.length - 1];
+  ok(last.slot === null && last.ids.map(id => names[id]).join() === 'Lindiwe L.,Zed Z.', 'grouped list: someone with no position, or whose department is gone, is in “not yet placed”, never dropped');
+  ok(gp.people === 5 && gp.many === true, 'grouped list: five different people (Anna given twice counts once), and “more than once” is true because Anna is in two places');
+  const one = S.placePeople(['peter'], { skills, positions, teams, settings: {}, nameOf: id => names[id] });
+  ok(one.many === false && one.groups.length === 1, 'grouped list: nobody appears twice → “more than once” is false');
+  ok(S.placePeople([], { skills, positions, teams, settings: {} }).groups.length === 0, 'grouped list: nobody waiting → nothing');
+  ok(S.placePeople(['anna'], { skills: [], positions, teams, settings: {} }).groups[0].slot === null, 'grouped list: a phone that holds no skills puts everyone in “not yet placed”');
+}
+
 if (fails) { console.log('\n' + fails + ' serving test(s) FAILED'); process.exit(1); }
 console.log('\nAll serving tests passed');

@@ -5903,7 +5903,9 @@ I18n.add('st', {
     "Tap a book’s title in the Library to see its rating and reviews, and tap Write a review to add yours.": "Tobetsa sehlooho sa buka Laeborareng ho bona tekanyo le ditlhahlobo tsa yona, ’me o tobetse Ngola tlhahlobo ho eketsa ya hao.",
     "A review that is unkind or unhelpful? On the Library’s Reviews tab, hide it – its rating stops counting – or delete it.": "Tlhahlobo e sa mamelleng kapa e sa thuseng? E pate tabeng ya Ditlhahlobo ya Laeborari – tekanyo ya yona e emisa ho balwa – kapa o e hlakole.",
     "Ask volunteers when they’ll be away": "Botsa baithaopi hore ba tla ba siyo neng",
-    "Departments: {names}. Everyone who serves in these departments is asked for their dates away.": "Mafapha: {names}. Mang kapa mang ya sebeletsang mafapheng ana o botswa matsatsi ao a tla be a le siyo ka wona.",
+    "Departments: {names}. Everyone who serves in them is asked for their dates away.": "Mafapha: {names}. Mang kapa mang ya sebeletsang ho ona o botswa matsatsi ao a tla be a le siyo ka wona.",   // needs a fluent speaker
+    "Not yet placed": "Ba so behwe",   // needs a fluent speaker
+    "Some people appear more than once because they serve in more than one place.": "Batho ba bang ba bonahala makgetlo a fetang le leng hobane ba sebeletsa libakeng tse fetang le leng.",   // needs a fluent speaker
     "{n} person hasn’t replied yet": "{n} motho ha a so arabe",
     "{n} people haven’t replied yet": "{n} batho ha ba so arabe",
     "The roster for {months} is due on {date}. The church office needs replies by then.": "Lenane la {months} le lokela ho phethwa ka {date}. Ofisi ya kereke e hloka dikarabo ka nako eo.",

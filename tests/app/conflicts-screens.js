@@ -147,10 +147,11 @@ module.exports = async function (ctx) {
   };
   s = await session('tim.jacobs@example.com', base(leaderSeed)); await s.go('rosters/team/tech'); await s.settle();
   await s.page.evaluate(() => { const b = document.querySelector('.ro-arrow.next'); });
-  let tries = 0; while (!(await s.page.$('.chip.gap[data-act="rosters:lassign"][data-s="csA"][data-p="proj"]')) && tries++ < 4) { const nx = await s.page.$('[data-act="rosters:lmonth"][data-d="1"]'); if (!nx) break; await nx.click(); await s.settle(); }
-  const gap = await s.page.$('.chip.gap[data-act="rosters:lassign"][data-s="csA"][data-p="proj"]');
-  if (gap) {
-    await gap.click(); await s.page.waitForSelector('#modal .cand');
+  await s.page.waitForSelector('.chip.gap[data-act="rosters:lassign"][data-s="csA"][data-p="proj"]', { timeout: 4000 }).catch(() => {});
+  let tries = 0; while (!(await s.page.$('.chip.gap[data-act="rosters:lassign"][data-s="csA"][data-p="proj"]')) && tries++ < 4) { if (!(await s.page.$('[data-act="rosters:lmonth"][data-d="1"]'))) break; await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle(); }
+  const gapSel = '.chip.gap[data-act="rosters:lassign"][data-s="csA"][data-p="proj"]';
+  if (await s.page.$(gapSel)) {
+    await s.page.click(gapSel); await s.page.waitForSelector('#modal .cand');
     check(!!(await s.page.$('#modal [data-act="rosters:cfokay"][data-person="p20"]')), '29 a department leader’s list: the person with a conflict is red, with an Add with an Okay… button');
     await s.page.click('#modal [data-act="rosters:cfokay"][data-person="p20"]'); await s.page.waitForSelector('#modal .cf-ask');
     await s.page.click('#modal [data-act="rosters:lpickgo"]'); await s.settle(); docs = await s.docsNow();

@@ -6,6 +6,8 @@
 > the history of the decisions and still use the old word; where one quotes a screen, read it with the new words. "Team" is kept for a
 > group of people who always serve together (not built yet). See `docs/architecture/handover/departments-design.md`.
 
+> **Teams (18 Dec 2026, 0.159.3):** people who serve together in one department, such as a band, taking turns by themselves, are designed in `docs/architecture/handover/teams-design.md` and built (steps T2 to T7); their help answers are on the Rosters, Serve and Me help pages. A team is a *lineup* in code and is not a department or a Serving together group.
+
 One roster engine, two ways of working: the **office** rosters everyone, or **team leaders** roster their own teams. Nobody hears anything
 until the roster is **published**. Most of the engine already exists (`js/roster.js`); Phase 1 adds the publishing steps, safe per-team leader
 permissions, a proper decline flow and a Serve page. The owner answered all eight open questions on 7 December 2026 (see "Decisions").

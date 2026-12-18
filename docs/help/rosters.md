@@ -235,9 +235,11 @@ time**.
 
 ## What is a department? What is a position?
 For: Everyone
-Also asked: What does department mean? Difference between a department and a position. What is Welcome or Music? What is a position?
+Also asked: What does department mean? Difference between a department and a position. Difference between a department and a team. What is Welcome or Music? What is a position?
 
 A **department** holds the positions people serve in at a service, such as Welcome or Music. A **position** is one job in a department, such as Greeter or Piano. A person can serve in more than one position, in different departments and at different services. Roster coordinators and Administrators set departments and positions up under **Rosters → Departments**.
+
+A department is not a team. A department holds positions; a **team** is a few of the people serving in one department who serve together as a band does (see **What is a team?**). **Serving together** is a third thing: it only keeps people at the same service, or apart, and does not put anyone in a position.
 
 ## How do I set up departments and positions?
 For: Roster coordinators, Administrators
@@ -310,7 +312,7 @@ If you are asked too often, you can serve less often on **Me → Serving** (see 
 
 ## How do I keep people together, or apart?
 For: Roster coordinators, Administrators (members can ask to serve with someone)
-Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time.
+Also asked: Married couple on the same Sunday. Parents shouldn't serve at the same time. Difference between serving together and a team.
 
 Open **Rosters → Serving together**.
 - **Serve together**: choose at least two people and how important it is – **Always together** (rostered together or not
@@ -318,6 +320,8 @@ Open **Rosters → Serving together**.
 - **Keep apart**: they will never be rostered at the same service – e.g. parents taking turns with a baby.
 
 Members can tap **Ask to serve with someone** there, or use **Serve with family or friends** on the Me page.
+
+This is not a team. **Serving together** keeps people at the same service (or at different ones) and puts nobody in a position. A **team** is a few people in one department who each hold a named position and serve as one, on a rhythm of their own (see **What is a team?**).
 
 ## Can volunteers see who else is serving at their service?
 For: Administrators, Roster coordinators
@@ -391,20 +395,96 @@ Leave and days away are separate and were already the Senior Pastor's to see (se
 
 ## What is a team?
 For: Everyone who serves, Roster coordinators, Administrators, Pastors, department leaders
-Also asked: What is a band on the roster? People who always serve together. Serve with the same people every time. Ask to join a team. Set up a team. New team. Add to the team. Team leader. Certain Sundays. Take a break. Who is in my team?
+Also asked: What is a band on the roster? Difference between a team and a department. Difference between a team and Serving together. People who always serve together. Serve with the same people every time. Who is in my team? Team leader.
 
-A team is a few people who serve together in one department, such as a worship band. A team has its own services and a rhythm (**Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly**, or **Certain Sundays**, where you tap the Sundays it serves, such as the 1st and 3rd), and a choice for when someone is away: **Find a stand-in**, **Serve one short** or **The team stands down**. When a roster is filled, the team whose turn it is is offered first. Nobody is told anything until a roster is published.
+A **team** is a few people who serve together in one department, each in their own position: for example a singer, a guitarist and a pianist who play as a band. It is not a department (**Worship** or **Hospitality** hold the positions that anyone may serve in; a team is made up of some of the people already serving in one) and it is not **Serving together** (which only keeps people at the same service, such as a family sharing a car, or two people kept apart; it does not give anyone a position). A team puts each person in a named position, has its own services and rhythm, and goes on the roster as one.
 
-The church office, and a department's leaders while they roster it, set teams up on **Rosters → Departments** (or **My department**): under **Teams**, tap **New team**, tap the people in their positions and the services, then **Create team**. Tap a team's card to change it (it saves as you go), and use ☰ for **Take a break** (then **Serve again**) or **Delete team**. Deleting asks first, and scheduled positions already on a roster stay.
+What happens next: when you tap **Fill the gaps for me**, the team whose turn it is is offered first, and the places left are filled one person at a time. You can also put a team on a Sunday yourself (see **How do I put a team on a Sunday?**). Nobody is told anything until a roster is published.
 
-If you serve, **Me → Serving** shows your team, the people you serve with and your position. On **Serve**, **Ask to join a team** lets you choose a team in your department, or **A new team** with the people you would like to serve with. The team's leader and the church office see your request, and nothing changes until one of them answers: on the team's card they tap **Add to the team** or **Not now**. Until then you can see it on **Me → Serving**, and **Take back** withdraws it.
+Who sees it: the church office, the department's leaders while they roster it, and the team's own members can see the team, who is in it and where. Everyone who can see the roster sees the team's name (**with Band A**) and nothing more than the names, positions and dates they could already see. No phone numbers or reasons for being away are in a team.
 
-## How do I put a team on a date?
+How to change it: see **How do I set up a team?**. Only the church office and a department's leaders (where they roster that department) can set up, change or remove a team. A volunteer cannot, but can ask (see **How do I join a team?** on the Serve page).
+
+Who is told: nobody, when a team is made or changed. Someone put in a team sees it at once on **Me → Serving**, and hears about their Sundays when the roster is published, like everyone else.
+
+## How do I set up a team?
+For: Roster coordinators, Administrators, department leaders
+Also asked: New team. Create a team. Make a band. Add someone to a team. Take someone out of a team. Change a team. Take a break. Delete a team. Team leader. Rhythm of a team.
+
+Open **Rosters → Departments** (the church office), or **My department** (a department's leaders, where they roster the department). Under **Teams** tap **New team**. In the window, from top to bottom:
+- **Name**: a name is suggested (for example *Worship team A*), so you don't have to type one.
+- **Who is in it?**: under each position, tap the names of the people who serve in it. Tap a name again to take the person out. Only people who already serve in that department are shown; someone new joins the department first, in the usual way.
+- **Which services?**: tap **8am**, **10am** or **5pm**. A department that runs at one service has it already chosen.
+- **How often?**: **Weekly**, **Every 2 weeks** (chosen for you), **Monthly**, **Quarterly** or **Certain Sundays** (see **What does "Certain Sundays" mean?**).
+- **If someone is away**: **Find a stand-in**, **Serve one short** or **The team stands down** (see **What happens when someone in a team is away?**).
+- **Team leader**: one of the people in the team, or **Nobody**. A team's leader has no extra rights: they can read a request to join their team, but the church office or the department's leaders answer it.
+
+Tap **Create team**. Under the button it says that the team will be offered first when the roster is filled and that nobody is told until a roster is published.
+
+What happens next: the team shows as a card under **Teams**, with its services, rhythm, people, leader and **Next:** the date it is due. A line in amber with ⚠ on the card means something needs a look, for example that someone is **asked more often than they chose**, or has taken a break. It is a warning only; nothing is stopped.
+
+To change a team, tap its card. The window opens again and saves as you go (there is no Save button): tap **Done** when you have finished. Use ☰ for **Take a break** (the team is not offered while it rests; the card says **Taking a break**; **Serve again** brings it back) or **Delete team**, which asks first. Deleting a team leaves everyone in their positions, and scheduled positions already on a roster stay.
+
+Who sees it and who is told: see **What is a team?**. Nothing is sent to anyone when you create, change, rest or delete a team.
+
+## How do I put a team on a Sunday?
 For: Roster coordinators, Administrators, department leaders
 Also asked: Roster a whole band at once. Put Band A on Sunday. Take a team off a Sunday. Swap one team for another. Why does the roster say "with Band A"? Undo putting a team on.
 
-On the roster grid (**Rosters**) a department that has teams has a **Teams** row, with each team as a small button under each date. A department's leader sees the same buttons under each service on **My department**. Tap a team's name under a date and the whole team goes on that date, in their positions, in one tap. The team whose turn it is next has a small dot. A bar at the bottom says who is on, and who could not be placed and why (someone away, no room left), and **Undo** takes the team off again.
+On the roster grid (**Rosters**) a department that has teams has a **Teams** row, with each team as a small button under each date. A department's leader sees the same buttons under each service on **My department**. Tap a team's name under a date and the whole team goes on that date, in their positions, in one tap. The team whose turn it is next has a small dot. A bar at the bottom says who is on, and who could not be placed and why (for example someone away, or no room left), and **Undo** takes the team off again.
 
-In a month that is still a draft, nobody is told. In a month that is already published, the change waits under **Send updates**, as it does for one person. To take a team off, tap its name again, then **Take {team} off**; only that team's positions on that date go. To put the other team on instead, tap the other team's name and then **Swap**.
+What happens next: in a month that is still a draft, nobody is told. In a month that is already published, the change waits under **Send updates**, as it does for one person, and nobody is told until you send it. To take a team off, tap its name again, then **Take {team} off**; only that team's positions on that date go. To put the other team on instead, tap the other team's name and then **Swap**.
 
-A line in amber under a date means the team is serving two Sundays running, or served sooner than its rhythm allows. It is a warning only; nothing is stopped. Messages, reminders and the printed roster say "with" the team's name, and the printed roster has a **Team** row at the top of the department's block.
+A line in amber under a date means the team is serving two Sundays running, or served sooner than its rhythm allows. It is a warning only.
+
+Who sees it: whoever can see the roster sees the team's name and the people on it. Messages, reminders and the printed roster say "with" the team's name, and the printed roster has a **Team** row at the top of the department's block. Only the church office, and a department's leaders where they may change that roster, can put a team on or take it off.
+
+## How do two teams take turns?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Band A and Band B. Whose turn is it? Rota of teams. Teams that alternate. A cancelled Sunday and the rota. Two Sundays running. Why is a team marked with a dot?
+
+Two teams in one department take turns by themselves; you don't type in a pattern. Each team has its own rhythm (for example **Every 2 weeks**), and when a roster is filled the team that has waited longest for its turn, measured against its own rhythm, is offered first. Band A and Band B, both **Every 2 weeks**, give A, B, A, B. The team whose turn is next has a small dot under its name on the roster, and **Next:** on its card. Two teams with different positions (a tea team and a welcome team, say) can both serve on the same Sunday; two bands in the same positions cannot.
+
+Some things you may wonder about:
+- **A Sunday is cancelled:** it still counts as the turn of the team that was due. If Band A's Sunday is cancelled, Band B serves the next Sunday, and Band A the one after.
+- **A team stands down:** it has used its turn. If Band A stands down, Band B serves that Sunday, and then Band B's own Sunday as well. The roster shows an amber line under the second Sunday (for example "Band B serves two Sundays running"), with **Swap** beside it if you would rather change it.
+- **You put a team on by hand:** this does not move the rota. Whose turn it is never depends on who actually served.
+- **A team with Certain Sundays** is due on exactly those Sundays, and is tried before the teams that take turns (see **What does "Certain Sundays" mean?**).
+
+What happens next: **Fill the gaps for me** puts the team whose turn it is on first, and the other places are filled one person at a time. The summary afterwards says what happened to each team. Nobody is told until the roster is published. Anyone who can change a roster can see the dots and the amber lines; only the church office and a department's leaders where they roster the department can put a team on or take it off.
+
+## What does "Certain Sundays" mean?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Serve on the 1st and 3rd Sunday. A team on the first Sunday of the month. Communion Sunday band. Pick the Sundays for a team.
+
+Under **How often?** in a team's window, **Certain Sundays** lets you choose the Sundays of the month the team serves instead of a rhythm. Tap **1st**, **2nd**, **3rd**, **4th** or **5th** (**Tap the Sundays the team serves**). The team's card then says, for example, "1st and 3rd Sunday".
+
+What it means: the team is due on exactly those Sundays and on no others. "Sunday" means the day of the team's service: for a Wednesday service, the 1st and 3rd Wednesday. When a roster is filled, a team with certain Sundays is offered first on its own dates. The other Sundays go to the teams that take turns, or are filled one person at a time. A fifth Sunday belongs to nobody unless a team ticks **5th**. A cancelled Sunday is simply missed by that team. You can still put any team on any date by hand.
+
+An amber line on a team's card tells you if the team is asked more often than someone chose (two Sundays a month is more than "monthly"). It is a warning only. Nobody is told anything when you choose certain Sundays; people hear when a roster is published.
+
+## What happens when someone in a team is away?
+For: Everyone who serves, Roster coordinators, Administrators, department leaders
+Also asked: A band member is on holiday. Team stands down. Find a stand-in. Serve one short. Half the team is away. Someone in the team can't make it.
+
+It depends on when. While a roster is being made, each team chooses what happens when someone is away (days away, a break, or already serving elsewhere that Sunday), under **If someone is away**:
+- **Find a stand-in**: someone else in the same position fills the place. They do not join the team, and the reason beside their name says who they are standing in for.
+- **Serve one short**: the place stays empty and the rest of the team serves. The place is still listed as a gap, so nobody is surprised.
+- **The team stands down**: the next team is asked instead. The members may still be asked on their own.
+
+If half or more of the team can't serve, the team is not put on whatever it chose, and the summary after **Fill the gaps for me** says so. Nobody is told while the roster is a draft.
+
+After a roster is published, nothing happens by itself to a team, because other people have already said yes. The person who can't make it taps **I can't make it**, and the department's setting **When someone can't make it** applies (see that answer): **Tell my leader**, **Ask the next free person** or **Ask everyone in this position**. Someone who says yes takes the place, as for any other place, and is not added to the team. The church office or a leader can put another team on for that Sunday by hand (see **How do I put a team on a Sunday?**).
+
+Who sees it: why someone is away goes only where it goes today. A team's card says who has taken a break, never why.
+
+## Can a person be in two teams?
+For: Roster coordinators, Administrators, department leaders, Everyone who serves
+Also asked: Same person in Band A and Band B. Two bands. Am I in more than one team? Asked more often than they chose.
+
+Yes. A person can be in more than one team: two bands in one department, or a team in each of two departments. The team's rhythm decides when the team serves, and the person's own choice of how often (**Me → Serving**) decides the rest of their serving. Joining a team never changes that choice. A break and days away always win over the team.
+
+What happens next: if two teams add up to more than the person chose, the team's card shows an amber line, for example "Elsa is asked more often than they chose for Vocals", or "Elsa is also in Band B at the same service". It is a warning only: nothing is stopped. Please ask the person first. A person can be placed only once at a service, so when both teams serve the same service, the second treats them as unable to serve and follows its choice under **If someone is away**.
+
+Who sees it: the amber line is on the team's card, which the church office, the department's leaders and the team's members can see. To change it, take the person out of one team (tap their name in the team's window) or change the team's rhythm. Nobody is told when you do; the person sees their teams on **Me → Serving**.
+

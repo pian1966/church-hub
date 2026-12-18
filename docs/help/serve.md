@@ -32,6 +32,20 @@ Also asked: Welcome message. What do I do next? First Sunday.
 You see three things to do: add any days you're away, answer your requests with **Yes** or **I can't make it**, and ask your department
 leader what to expect on your first Sunday. Your leader or the roster coordinator can send the same as a welcome in **Messages**.
 
+## How do I join a team?
+For: Everyone who serves
+Also asked: Ask to join a team. Join the band. Start a new team. Serve with other people in my department. Who answers a request to join a team? Take back a request to join a team.
+
+A team is a few people who serve together in one department, such as a band (see **What is a team?** on the Rosters page). You can't put yourself in one: you ask, and someone answers. You can ask only in a department where you already serve. If you are new to the department, join a position first (see above).
+
+On **Serve**, a department that has teams says "Some people here serve in teams" and names them. If you serve in it, the card has **Ask to join a team**. Tap it, then under **Which team?** tap a team, or **A new team**. For **A new team**, tap the people you would like to serve with under **Who would you like to serve with?** (these are names from the published roster; if your church doesn't show them, write a note instead). **Add a note** is there if you want to say more. Tap **Ask**.
+
+What happens next: nothing changes until someone answers. The window says who will see your request: the team's leader (if it has one), the department's leaders and the church office, or the church office alone for a new team. They see "{your name} asks to join {team}" in **Messages** and on the team's card. The team's leader can read your request but can't answer it; the church office, or the department's leaders where they roster the department, tap **Add to the team** or **Not now**.
+
+Until then, **Me → Serving** shows "You asked to join {team}" with **Waiting for an answer**, and **Take back** withdraws it. When you are added, you get a message ("Good news about {role}: you are now in {team}") and the team appears under **My teams** on **Me → Serving**. If the answer is **Not now**, you get their short reply. For a new team, they open the **New team** window with the people you named already in place.
+
+Joining a team never changes how often you chose to serve; see **How do I serve more or less often, or stop serving somewhere?** on the Me page.
+
 ## How do I choose which roles people may join at once?
 For: Roster coordinators, Administrators
 Also asked: Open roles. Approval. Child-protection check setting. How people join.

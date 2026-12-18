@@ -170,3 +170,12 @@ Sesotho has the same problem with its concords (for example "{team} se sebeletsa
 - `Swap`: "Ruil" → "Verruil" (the button word).
 - isiZulu `Take off the team`: "Susa ethimbeni" → "Susa eqenjini" (ithimba is the Leave Manager word, not the team word; the line is marked for a fluent speaker).
 
+
+## 6. Added in T7 (teams-help, 18 Dec 2026): one Did you know? tip
+
+Needs a fluent speaker in isiZulu, isiXhosa and Sesotho (Afrikaans was written by the step).
+
+- English: Two bands in one department? Make each one a team (Rosters → Departments → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.
+- isiZulu: Amaqembu amabili emnyangweni owodwa? Enza ngalinye iqembu (Uhlelo lokusebenza → Iminyango → Iqembu elisha). Athatha izikhathi ngokwawo, futhi ukuthinta kanye ngaphansi kosuku kubeka iqembu ngeSonto.
+- isiXhosa: Amaqela amabini kwisebe elinye? Yenza ngalinye iqela (Uludwe lomsebenzi → Amasebe → Iqela elitsha). Athatha ithuba ngokwawo, kwaye ukuchukumisa kanye phantsi komhla kubeka iqela ngeCawa.
+- Sesotho: Dihlopha tse pedi lefapheng le le leng? Etsa e nngwe le e nngwe sehlopha (Manane a tshebeletso → Mafapha → Sehlopha seseng). Di nka dikhato ka bodi, mme ho tobetsa hang tlasa letsatsi ho beha sehlopha ka Sontaha.

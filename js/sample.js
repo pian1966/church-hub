@@ -57,6 +57,9 @@ function makeSampleData() {
       keyDates: [], active: true, appRole: staff ? r[9] : 'member', source: 'sample', createdAt: off(-(P.length - i) * 25) + ' 09:00'
     };
     if (staff) p.staff = { category: r[6], start: (yr - r[7]) + '-02-01', workDays: '' };
+    // Employed staff, yes or no, on the card as an Administrator's app writes it (js/roster.js employed: set up in Leave, and Leave tracks
+    // their leave – everyone but Leave's Administrator category), so Roster coordinators' and Children's ministry phones know too
+    if (staff && !/^administrators?$/i.test(r[6].trim())) p.employed = true;
     if (r[0] === 'p10') p.keyDates = [{ label: 'First visit', date: off(-20) }];
     if (r[0] === 'p14') p.keyDates = [{ label: 'Baptised', date: '2015-04-05' }, { label: 'Wedding anniversary', date: '2008-11-22' }];
     return p;
@@ -100,15 +103,20 @@ function makeSampleData() {
     if (p.medical) add('Children’s medical notes', true);
   });
 
-  var teams = [['welcome', 'Welcome'], ['worship', 'Worship'], ['tech', 'Technical'], ['kids', 'Children'], ['hosp', 'Hospitality']]
+  var teams = [['welcome', 'Welcome'], ['worship', 'Worship'], ['tech', 'Technical'], ['kids', 'Children'], ['hosp', 'Hospitality'], ['word', 'Readings and prayers']]
     .map(function (t) { return { id: t[0], name: t[1] }; });
   var positions = [
     ['door', 'welcome', 'Door', 2], ['greet', 'welcome', 'Greeter', 1],
     ['keys', 'worship', 'Keys', 1], ['guitar', 'worship', 'Guitar', 1], ['vocals', 'worship', 'Vocals', 2],
     ['sound', 'tech', 'Sound desk', 1], ['proj', 'tech', 'Projection', 1],
     ['ss', 'kids', 'Sunday School', 2],
-    ['tea', 'hosp', 'Tea & coffee', 2]
+    ['tea', 'hosp', 'Tea & coffee', 2],
+    ['read', 'word', 'Reading', 1], ['prayer', 'word', 'Prayer', 1]
   ].map(function (p) { return { id: p[0], teamId: p[1], name: p[2], needed: p[3] }; });
+  // Conflicts between positions (roster-conflicts-design.md, the owner's example): one person can't do both at the same service. Tea & coffee
+  // conflicts with Vocals, Guitar and Greeter; Reading with Prayer and Sound desk. Saved on both positions, as the screens do.
+  var clash = { tea: ['vocals', 'guitar', 'greet'], read: ['prayer', 'sound'] };
+  Object.keys(clash).forEach(function (a) { clash[a].forEach(function (b) { positions.forEach(function (p) { if (p.id === a || p.id === b) p.clash = (p.clash || []).concat([p.id === a ? b : a]); }); }); });
   // How people join from the Serve page: anyone may join the greeters; Sunday School needs a check first
   positions.forEach(function (p) { if (p.id === 'greet') p.signup = 'open'; if (p.id === 'ss') p.requirements = ['child-protection']; });
   var S = function (personId, positionId, f) { return { id: 'k' + personId + positionId, personId: personId, positionId: positionId, frequency: f || 'fortnightly' }; };
@@ -117,8 +125,16 @@ function makeSampleData() {
     S('p02', 'keys', 'monthly'), S('p15', 'keys'), S('p03', 'guitar'), S('p21', 'guitar'), S('p22', 'vocals'), S('p24', 'vocals'), S('p17', 'vocals'), S('p06', 'vocals'),
     S('p08', 'sound', 'weekly'), S('p14', 'sound'), S('p16', 'proj'), S('p26', 'proj'),
     S('p04', 'ss'), S('p17', 'ss'), S('p18', 'ss'), S('p27', 'ss'), S('p09', 'ss'),
-    S('p11', 'tea'), S('p24', 'tea'), S('p25', 'tea'), S('p07', 'tea', 'monthly'), S('p22', 'tea')
+    S('p11', 'tea'), S('p24', 'tea'), S('p25', 'tea'), S('p07', 'tea', 'monthly'), S('p22', 'tea'),
+    // Readings and prayers. Kavi serves on several positions (Door, Tea & coffee, Reading, Prayer); Ruan, employed staff, reads too (Reading conflicts
+    // with his Sound desk, so Suggest gives him both only as a last resort); Musa prays at 9:30 and reads at 17:00 (he said yes to more than one service a day)
+    S('p20', 'tea'), S('p20', 'read'), S('p20', 'prayer', 'monthly'), S('p25', 'read'), S('p27', 'read', 'monthly'), S('p23', 'prayer', 'monthly'), S('p08', 'read', 'monthly'),
+    Object.assign(S('p29', 'prayer'), { times: ['09:30'] }), Object.assign(S('p29', 'read'), { times: ['17:00'] })
   ];
+  people.forEach(function (p) {
+    if (p.id === 'p29') p.serveMany = true;    // Musa: his own yes to more than one service a day (Me)
+    if (p.id === 'p22') p.serveDouble = true;  // Ayanda: listed by an Administrator as happy to cover two positions that conflict (Vocals and Tea & coffee)
+  });
   var groups = [
     { id: 'g1', name: 'Naidoo family', kind: 'together', strength: 'must', memberIds: ['p10', 'p11'], note: 'Jason and Priya share one car.' },
     { id: 'g2', name: 'Tim & Liam Jacobs (father and son)', kind: 'together', strength: 'must', memberIds: ['p14', 'p16'], note: 'Liam is learning projection with his dad.' },
@@ -141,6 +157,7 @@ function makeSampleData() {
     // …and someone asking to join Band B (a team; its leader reads it, the church office answers)
     { id: 'so2', personId: 'p24', positionId: 'vocals', teamId: 'worship', kind: 'team', lineupId: 'gbandb', leadId: 'p21', note: 'I’d love to sing with Band B as well.', status: 'waiting', frequency: '', times: [], createdAt: off(-2) + ' 18:00' }];
   var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '09:30', name: 'Morning service' }; });
+  services.push({ id: 'sv10', date: sundays[7], time: '17:00', name: 'Evening service' });   // one evening service: Musa is signed up at both
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
     // two past Sundays, so fair turns have history

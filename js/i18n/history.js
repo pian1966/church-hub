@@ -7,6 +7,8 @@ I18n.rows([
     ['Changes saved.', 'Veranderinge gestoor.', 'Izinguquko zigciniwe.', 'Utshintsho lugcinwe.'],
     ['Someone has changed this since. Undo anyway?', 'Iemand het dit sedertdien verander. Tog ontdoen?', 'Omunye uyishintshile kusukela lapho. Buyisa noma kunjalo?', 'Umntu uyitshintshile emva koko. Buyisela nokuba kunjalo?'],
     ['Undone.', 'Ontdoen.', 'Kubuyisiwe.', 'Kubuyisiwe.'],
+    ["More than one service a day", "Meer as een diens per dag", "Izinkonzo ezingaphezu kweyodwa ngosuku", "Iinkonzo ezingaphezu kwenye ngemini"],
+    ["Happy to cover", "Bereid om in te staan", "Uyathanda ukumela", "Uyavuya ukugcwalisa"],
     ['Put back', 'Teruggesit', 'Kubuyiselwe', 'Kubuyiselwe'],
     ['Put back.', 'Teruggesit.', 'Kubuyiselwe.', 'Kubuyiselwe.'],
     ['Changed {what}', 'Het {what} verander', 'Kushintshe {what}', 'Kutshintshe {what}'],

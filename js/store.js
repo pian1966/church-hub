@@ -164,6 +164,7 @@ var Store = (function () {
     if (c === 'lifeGroups') obj.type = 'life';
     c = real(c);
     if (c === 'assignments') turnFields(obj, brandNew);
+    if (c === 'people' && !LIVE) employedMark(obj);   // the employed mark follows the staff details in the same save (live: Live.putPerson)
     var arr = all(c), i = arr.findIndex(function (x) { return x.id === obj.id; }), prev = i >= 0 ? copy(arr[i]) : null;
     var was = keepsHistory(c) ? lastSaved(c, obj.id, prev) : null;   // before Live.put, which changes what "the database holds"
     obj.updatedAt = now();
@@ -598,6 +599,71 @@ var Store = (function () {
       save(); changed(); return k;
     });
   }
+  /* ---------- conflicts between positions, employed staff, happy to cover, several services a day ----------
+   * docs/architecture/handover/roster-conflicts-design.md. Conflicts are kept on the two positions (clash: [ids]); employed staff are worked
+   * out, never stored; happy to cover (serveDouble) and several services a day (serveMany) are two yes-or-no boxes on the person's own record
+   * (firestore.rules people: the person sets serveMany either way and may only take serveDouble off). Screens ask Hub.can('rosters.conflicts'),
+   * ('rosters.cover') and ('rosters.okay', departmentId) and call only these. */
+  /** Employed staff: people set up in Leave whose Leave category tracks leave (LeaveCore.tracksLeave decides). Everyone else is a volunteer
+   *  on the roster, whatever their access in the app. [person ids]. Only Administrators and Pastors hold the staff details (details/{id}),
+   *  so their apps read them; every other phone reads the yes-or-no mark on the person's card (employed), which those two keep true
+   *  (employedMark, employedSweep). RosterCore.staffIds makes the choice. */
+  function leaveRule() { return typeof LeaveCore !== 'undefined' ? LeaveCore.tracksLeave : null; }
+  function holdsStaff() { return isAdmin() || isPastor(); }
+  function staffIds() { return RosterCore.staffIds(all('people'), leaveRule(), !holdsStaff()); }
+  /** Set or remove the mark on a person's record from their staff details, on an Administrator's or a Pastor's app only (they hold them):
+   *  every other writer carries the stored value as it is. Changes the record in place; true when the mark changed. */
+  function employedMark(p) {
+    if (!p || !holdsStaff()) return false;
+    var want = RosterCore.employed(p, leaveRule());
+    if (want === null || (p.employed === true) === want) return false;
+    if (want) p.employed = true; else delete p.employed;
+    return true;
+  }
+  /** What the roster engine needs besides the roster itself: { staffIds, rosterDouble } (the church's switch, settings.rosterDouble). */
+  function rosterExtras() { return { staffIds: staffIds(), rosterDouble: !!(db && db.settings && db.settings.rosterDouble === true) }; }
+  /** Set or clear a conflict between two positions, saved on both in one write. Whoever may change positions today (the church office).
+   *  Resolves [a, b] as saved. */
+  function setConflict(aId, bId, on) {
+    if (blocked('positions')) return refuse('view only');
+    var a = get('positions', aId), b = get('positions', bId);
+    if (!a || !b || aId === bId) return refuse('That didn’t work – please try again');
+    if (!rosterOffice()) return refuse('Only the church office can set which positions conflict.');
+    var mark = function (p, other) {
+      var x = copy(p), l = (x.clash || []).filter(function (id) { return id !== other && !!get('positions', id); });   // positions since deleted drop out too
+      if (on) l.push(other);
+      if (l.length) x.clash = l; else delete x.clash;
+      x.updatedAt = now(); return x;
+    };
+    var na = mark(a, bId), nb = mark(b, aId);
+    var ha = keepsHistory('positions') ? lastSaved('positions', aId, a) : null, hb = keepsHistory('positions') ? lastSaved('positions', bId, b) : null;
+    return (LIVE ? Live.pairWrite('positions', [na, nb]) : Promise.resolve()).then(function () {
+      db.positions = all('positions').map(function (p) { return p.id === aId ? na : p.id === bId ? nb : p; });
+      if (keepsHistory('positions')) { versioned('positions', ha, na); remember('positions', na); versioned('positions', hb, nb); remember('positions', nb); }
+      audit((on ? 'Set ' : 'Cleared ') + 'a conflict: ' + (a.name || aId) + ' and ' + (b.name || bId), 'positions/' + aId);
+      save(); changed(); return [na, nb];
+    });
+  }
+  /** The signed-in person's own yes (or no) to being scheduled at more than one service on the same day (Me). */
+  function setServeMany(on) {
+    if (!user) return refuse('That didn’t work – please try again');
+    var p = get('people', user.id); if (!p) return refuse('That didn’t work – please try again');
+    if ((p.serveMany === true) === !!on) return Promise.resolve(p);
+    var x = copy(p); x.serveMany = !!on;
+    if (blocked('people', x)) return refuse('view only');
+    return Promise.resolve(put('people', x, (on ? 'Said yes to' : 'Said no to') + ' more than one service a day'));
+  }
+  /** Happy to cover: an Administrator lists a volunteer (on) or takes them off; the person themselves may only take themselves off. */
+  function setServeDouble(personId, on) {
+    var p = get('people', personId); if (!p) return refuse('That didn’t work – please try again');
+    var self = myIds().indexOf(personId) >= 0;
+    if (on ? !isAdmin() : !(isAdmin() || self)) return refuse(on ? 'Only an Administrator can list someone as happy to cover.' : 'That didn’t work – please try again');
+    if ((p.serveDouble === true) === !!on) return Promise.resolve(p);
+    var x = copy(p); x.serveDouble = !!on;
+    if (blocked('people', x)) return refuse('view only');
+    return Promise.resolve(put('people', x, on ? 'Listed as happy to cover' : self && !isAdmin() ? 'Took themselves off happy to cover' : 'Taken off happy to cover'));
+  }
+
   /* ---------- teams: people who serve together within a department (docs/architecture/handover/teams-design.md) ----------
    * A team is a groups record with kind 'lineup' (js/roster.js says what the roster does with it; firestore.rules who may change it).
    * Its name, and its leader's id, are also kept on its department (lineupNames, lineupLeads) so the roster can say "with Band A" and a
@@ -716,7 +782,8 @@ var Store = (function () {
     var g = get('groups', lineupId), sv = get('services', serviceId); if (!g || g.kind !== 'lineup' || !sv) return refuse('That didn’t work – please try again');
     if (!rosterOffice() && !(mayLineups(g.teamId) && RosterCore.canLeaderEdit(get('teams', g.teamId), rosterConfig(), get('rosterPeriods', RosterCore.monthOf(sv.date)))))
       return refuse('Only the church office or this department’s leaders can change its roster.');
-    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: all('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [] };
+    var d = data || { people: all('people'), positions: all('positions'), skills: all('skills'), services: all('services'), assignments: all('assignments'), groups: all('groups'), away: all('blockouts').map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from, reason: 'Away' }; }), specialSlots: [], noCommunion: [],
+      staffIds: rosterExtras().staffIds, rosterDouble: rosterExtras().rosterDouble };
     var plan = RosterCore.placeLineup(d, g, sv, { byHand: true });
     if (!plan.placed || !plan.add.length) return Promise.resolve({ added: [], plan: plan });
     var turns = plan.add.map(function (a) {
@@ -1557,7 +1624,11 @@ var Store = (function () {
     var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = 'church_hub_who:', OWNER_KEY = 'church_hub_offline_owner';
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
-      'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate'];
+      'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
+      'serveMany', 'serveDouble', 'employed'];
+    // serveMany, serveDouble (roster-conflicts-design.md): on the person's own record, so their phone and the rules see them (noCelebrate: kept as
+    // it is, never saved any more). employed: employed staff, yes or no (present only when true), kept by Administrators' and Pastors' apps from
+    // details' staff and read by every other phone (Store.staffIds); the rules let nobody else set or clear it
     var DIRECTORY = 'Church directory';
     var fb = null, auth = null, fs = null, session = null, onState = null, unsubs = [], raw = {}, pending = 0, ready = false, lastWrite = 0;
     /** For About → Speed check (Administrators): how long loading took and how much the database sent and was sent. */
@@ -1790,6 +1861,13 @@ var Store = (function () {
         (depts || []).forEach(function (x) { var p = 'teams/' + x.id; if (local[p]) local[p] = Object.assign({}, local[p], clean(x.data)); });
       }, function (e) { err(e, 'save this'); throw e; });
     }
+    /** Two (or a few) whole records of one collection saved together in one write (Store.setConflict: both positions of a conflict). */
+    function pairWrite(c, list) {
+      var b = fs.batch(), sets = {};
+      list.forEach(function (o) { var p = c + '/' + o.id; sets[p] = clean(o); b.set(doc(p), stamped(p, clean(o))); });
+      lastWrite = Date.now(); stats.writes += list.length;
+      return b.commit().then(function () { Object.keys(sets).forEach(function (p) { local[p] = sets[p]; }); }, function (e) { err(e, 'save this'); throw e; });
+    }
     /** Several new scheduled positions (putLineupOn): the church office in one write; a department's leader one write each, so each is
      *  checked alone as today and none comes near Firestore's limits for one request (teams-design.md 7.2). If any of a leader's writes is
      *  refused, the ones that were saved are taken off again, so no half team is left on the date, and it rejects with a plain message.
@@ -1841,6 +1919,54 @@ var Store = (function () {
       try { if (localStorage.getItem(k) === day) return; localStorage.setItem(k, day); } catch (e) { /* private window */ }
       var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
       all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
+    }
+    /** The employed mark (people/{id}.employed), put right once a session on an Administrator's or a Pastor's app. The phone's own
+     *  records only pick the cards that LOOK wrong (the mark differs from what the staff details say, RosterCore.employed): they may be
+     *  the older copy kept on the phone (a list's first answer usually comes from it, the database's follows), so nothing is decided or
+     *  sent from them. Each card picked is checked with the database in one transaction (employedCheck): its card and staff details are
+     *  read there, the mark worked out from those, and only `employed` and `_at` are sent – never the card – and nothing when the
+     *  database already agrees. Quietly: no version, no Undo, no line in the log, no other record, nothing left waiting offline; a card
+     *  that is gone, a refusal or no signal skips that card (tried again next session). Only once every list has arrived (a list still
+     *  on its way must never clear a mark). Returns how many cards it checks (none when every card agrees). */
+    var employedSwept = false;
+    function employedSweep() {
+      if (employedSwept || !session || previewRole || !is('admin', 'pastor') || !ready || quotaLoad || offlineNow() || typeof LeaveCore === 'undefined') return 0;
+      employedSwept = true;
+      var ids = [];
+      all('people').forEach(function (p) {
+        var card = known('people/' + p.id); if (!card || !known('details/' + p.id)) return;
+        var want = RosterCore.employed(p, LeaveCore.tracksLeave);
+        if (want === null || (card.employed === true) === want) return;
+        ids.push(p.id);
+      });
+      ids.forEach(employedCheck);
+      return ids.length;
+    }
+    /** One card the sweep picked: read people/{id} and details/{id} from the database, work out the mark from the database's staff
+     *  details, and update only `employed` (true, or taken away) and `_at` when the database's card disagrees. Afterwards this phone's
+     *  record carries the mark the database now has (Store.staffIds and the department lists are right at once); no card built from the
+     *  phone's copy goes into `local`. Two reads, and at most one write. */
+    function employedCheck(id) {
+      var pref = doc('people/' + id), dref = doc('details/' + id), has = null, sent = false;
+      lastWrite = Date.now();
+      return fs.runTransaction(function (tx) {
+        has = null; sent = false;   // a transaction may be tried more than once
+        return Promise.all([tx.get(pref), tx.get(dref)]).then(function (s) {
+          took('people', 1); took('details', 1);
+          if (!s[0].exists || !s[1].exists) return;   // gone from the database: never made again
+          var card = s[0].data() || {}, want = RosterCore.employed(Object.assign({}, s[1].data() || {}, card, { id: id }), LeaveCore.tracksLeave);
+          if (want === null) return;
+          has = want;
+          if ((card.employed === true) === want) return;   // the database already agrees
+          tx.update(pref, { employed: want ? true : fb.firestore.FieldValue.delete(), _at: serverTime() });
+          sent = true;
+        });
+      }).then(function () {
+        if (sent) stats.writes++;
+        if (has === null || !session) return;
+        var mark = function (o) { if (!o) return; if (has) o.employed = true; else delete o.employed; };
+        mark(raw.people && raw.people[id]); mark(get('people', id));
+      }, function (e) { console.warn('Employed mark not checked: ' + id, e && (e.code || e.message)); });
     }
     /** The teams this person leads, as the rules see it (their sign-in may be shared); none while viewing as another role. */
     function ledTeams(openOnly) {
@@ -3235,6 +3361,8 @@ var Store = (function () {
       syncSave();
       if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) { stampOld(); goneTidy(); declineTidy(); } }, 8000);
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
+      // Employed staff, yes or no, on each person's card for the phones that don't hold the staff details (Store.staffIds): put right once a session
+      if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
       var careDir = careForMembers(db.settings) || Object.keys(raw.directory || {}).some(function (id) { return raw.directory[id].care; });
@@ -3448,6 +3576,7 @@ var Store = (function () {
       return { card: copy(card), det: copy(det), med: copy(med) };
     }
     function putPerson(p) {
+      employedMark(p);   // an Administrator's or a Pastor's app sets or removes the employed mark from staff; everyone else carries it as it is
       // Compare with what the database holds (screens often change the record in place before saving it).
       var a = split(p), was = { card: known('people/' + p.id), det: known('details/' + p.id), med: known('medical/' + p.id) }, mine = p.id === session.personId;
       if (session.role === 'admin' && mine && p.appRole !== 'admin') { p.appRole = 'admin'; a.card.appRole = 'admin'; err({}, 'remove your own Administrator access – ask another Administrator'); }
@@ -4470,7 +4599,7 @@ var Store = (function () {
       careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
-      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
+      onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
       requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost,
       libraryLoanPurge: libraryLoanPurge, booksWrite: booksWrite, outSet: outSet, pagesBuild: pagesBuild, pagesOff: pagesOff, pagesState: pagesState, catalogueCheck: catalogueCheck,
       reviewsFor: reviewsFor, reviewsWhere: reviewsWhere, reviewGet: reviewGet, reviewSave: reviewSave, reviewDelete: reviewDelete, reviewHide: reviewHide, reviewUnname: reviewUnname, reviewDrop: reviewDrop,
@@ -5206,7 +5335,7 @@ var Store = (function () {
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
-    mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
+    staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,
     settings: settings, setSettings: setSettings, setAttendeeCan: setAttendeeCan, ministers: ministers, rosterTeam: rosterTeam, pettyApprovers: pettyApprovers, setRosterExtra: setRosterExtra, brochures: brochures, setBrochures: setBrochures, isAdmin: isAdmin, isPastor: isPastor, isRector: isRector, setLibrarians: setLibrarians, requestLibraryLoan: requestLibraryLoan, verifyLibraryLoan: verifyLibraryLoan, leave: leave, saveLeave: saveLeave, setUser: setUser, onChange: onChange, exportAll: exportAll,
     // The Library's reviews, scores and times borrowed (docs/architecture/handover/library-ratings-design.md)
     libraryLend: libraryLend, libraryReturn: libraryReturn, libraryLost: libraryLost, libraryLoanPurge: libraryLoanPurge, booksPatch: booksPatch, setCovers: setCovers, libraryOutSync: libraryOutSync,

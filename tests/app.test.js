@@ -23,7 +23,7 @@ function sampleData() {
 // A small made-up picture (8 × 6 pixels, orange) for photo uploads
 const PNG2 = { name: 'two.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFUlEQVR4nGN4FiUCR3JRJ+CIYSAlADFEPeEZ99sTAAAAAElFTkSuQmCC', 'base64') };   // left half orange, right half blue
 const PNG = { name: 'face.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGM4UaGBFTEMpAQA5jNDgbfBAhwAAAAASUVORK5CYII=', 'base64') };
-const CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole', 'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt'];
+const CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole', 'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'serveMany', 'serveDouble', 'employed'];   // as js/store.js CARD
 function seedDocs(opts) {
   const d = JSON.parse(JSON.stringify(sampleData())), out = {}, put = (p, v) => { out[p] = JSON.parse(JSON.stringify(v)); };
   const strip = o => { const c = Object.assign({}, o); delete c.id; return c; };
@@ -179,7 +179,7 @@ function serve() {
   const TESTS = __dirname;
   const ctx = { Serving, fs, path, vm, http, chromium, ROOT, sampleData, PNG, PNG2, CARD, seedDocs, serve, srv, BASE, browser, check, fake, demo, session, ROUTES, fillHome, tour, finish, TESTS };
   // The parts, in order (tests/app/*.js); each signs in afresh with the made-up church.
-  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips'])) await require('./app/' + part + '.js')(ctx);
+  for (const part of (process.env.PARTS ? process.env.PARTS.split(',') : ['admin', 'pastors', 'leave-more', 'people', 'care', 'life', 'records', 'messages', 'ask', 'partners', 'welcome', 'people-details', 'photo-adjust', 'household', 'languages', 'imports', 'roles', 'elvanto-leave', 'signin', 'offline', 'support', 'community', 'events', 'names', 'help', 'celebrate', 'health', 'usage', 'history', 'prayer', 'reading', 'place', 'petty', 'currency-symbol', 'changes', 'rostering', 'teams', 'dates', 'library-pages', 'conflicts', 'visits', 'visits-screens', 'leave-settings-look', 'profile-card-headers', 'menu-search', 'biolock', 'wallet-tooltips'])) await require('./app/' + part + '.js')(ctx);
 
   await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' check(s) FAILED' : '\nLive mode: all checks passed');

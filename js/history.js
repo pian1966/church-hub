@@ -17,6 +17,7 @@
  */
 var History = (function () {
   'use strict';
+  var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
   var KEEP_DAYS = 90, KEEP_LAST = 50, MERGE_MIN = 10, UNDO_MAX = 20, UNDO_MIN = 30;
 
   /** The collections whose records have a history, and the plain word for one of them. */
@@ -27,7 +28,7 @@ var History = (function () {
   /** Never copied into a version. */
   var SKIP = ['updatedAt', 'createdAt', 'medical', 'photo', 'idNumber', 'pin', 'pinHash'];
   /** Worked out on the phone from other records (the directory, the access list), not changed by anyone: never copied or compared. */
-  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay'];
+  var NOISE = ['inDirectory', 'nameOnly', 'appRole', 'shareAddress', 'shareSpouse', 'birthDay', 'weddingDay', 'employed'];   // employed: from the staff details (js/roster.js employed)
 
   function covered(c) { return Object.prototype.hasOwnProperty.call(COVER, c); }
   function copy(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
@@ -153,14 +154,26 @@ var History = (function () {
     var t = stack[stack.length - 1]; nowMs = nowMs === undefined ? Date.now() : nowMs;
     return t && nowMs - t.ms <= UNDO_MIN * 60000 ? t.e : null;
   }
+  /** May this device take the change back? office: the signed-in person is an Administrator or a Pastor. A change to a person's record
+   *  that names happy to cover (serveDouble) only for them: the person may take themselves off but never put themselves back on
+   *  (firestore.rules people), so an Undo would only be refused (roster-conflicts-design.md 7.2). Every other change: yes. */
+  function mayUndo(e, office) {
+    if (!e) return false;
+    return !(e.c === 'people' && (e.fields || []).indexOf('serveDouble') >= 0 && !office);
+  }
+  /** Take a version off the Undo list (a change that may not be undone joined it: the same id, saved minutes apart). */
+  function undoDrop(id) { stack = stack.filter(function (t) { return t.e.id !== id; }); }
   function undoPop() { var t = stack.pop(); return t ? t.e : null; }
   function undoClear() { stack = []; }
   function undoSize() { return stack.length; }
 
   /* ---------- words ---------- */
   /** A plain one-line label for a field: 'details.homePhone' → 'Home phone'. */
+  /** Fields whose own name says too little: the plain words (translated where shown). roster-conflicts-design.md: the two roster boxes. */
+  var LABELS = { serveMany: TX('More than one service a day'), serveDouble: TX('Happy to cover') };
   function fieldLabel(f) {
-    var last = String(f).split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+    var key = String(f).split('.').pop(); if (Object.prototype.hasOwnProperty.call(LABELS, key)) return LABELS[key];
+    var last = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
     return last.charAt(0).toUpperCase() + last.slice(1);
   }
   /** 'Changed First name and Email' – the English the screens translate piece by piece; kept for tests and the log. */
@@ -172,6 +185,6 @@ var History = (function () {
 
   return { COVER: COVER, SKIP: SKIP, NOISE: NOISE, cutoff: cutoff, KEEP_DAYS: KEEP_DAYS, KEEP_LAST: KEEP_LAST, MERGE_MIN: MERGE_MIN, UNDO_MIN: UNDO_MIN, covered: covered, strip: strip, changed: changed,
     entry: entry, merge: merge, forRecord: forRecord, prune: prune, moved: moved, restore: restore,
-    undoPush: undoPush, undoPeek: undoPeek, undoPop: undoPop, undoClear: undoClear, undoSize: undoSize, fieldLabel: fieldLabel, listFields: listFields };
+    undoPush: undoPush, undoPeek: undoPeek, undoPop: undoPop, mayUndo: mayUndo, undoDrop: undoDrop, undoClear: undoClear, undoSize: undoSize, fieldLabel: fieldLabel, listFields: listFields };
 })();
 if (typeof module !== 'undefined') module.exports = History;

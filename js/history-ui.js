@@ -33,6 +33,9 @@
   function seen(e) {
     if (!e || undoing || !D.covered(e.c)) return;
     if (e.c === 'services' && e.kind === 'add' && !S.rosterOffice()) return;   // a Pastor or the secretary cancels a date; only the roster team deletes one
+    if (!D.mayUndo(e, S.isAdmin() || S.isPastor())) {   // taking yourself off happy to cover: only the church office can put you back, so no Undo
+      D.undoDrop(e.id); clearTimeout(pending); hideBar(); return;
+    }
     D.undoPush(e);
     if (e.kind === 'edit') { clearTimeout(pending); pending = setTimeout(function () { say(line(e), 8000, true); }, 2500); }
     else say(line(e), 10000, true);

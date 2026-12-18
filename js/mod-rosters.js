@@ -386,11 +386,11 @@
   function syncPools() {
     if (!manager() || (S.preview && S.preview()) || !H.user()) return;
     var data = { people: S.list('people'), positions: S.list('positions'), skills: S.list('skills'), blockouts: S.list('blockouts'), groups: S.list('groups'),
-      leave: awayList().filter(function (a) { return a.kind === 'leave'; }) };
+      leave: awayList().filter(function (a) { return a.kind === 'leave'; }), staffIds: S.rosterExtras().staffIds };   // staffIds: the "s" mark (employed staff: yes – nothing about leave)
     var want = {}; S.list('teams').forEach(function (t) { if (t.rosteredBy === 'leaders' && (t.leaderIds || []).length) want[t.id] = R.teamPool(data, t.id, H.today(), shortName); });
     Object.keys(want).forEach(function (id) {
-      var have = S.get('teamPools', id), w = want[id], sig = function (x) { return JSON.stringify([x.people, x.ids, x.skills, x.away, x.groups]); };   // ids: who a leader may ask about days away
-      if (!have || sig(have) !== sig(w)) S.put('teamPools', Object.assign({ id: id }, w));
+      var have = S.get('teamPools', id), w = want[id];   // ids: who a leader may ask about days away; people carry the marks s, d and m (R.teamPool)
+      if (!have || R.poolSig(have) !== R.poolSig(w)) S.put('teamPools', Object.assign({ id: id }, w));
     });
     S.list('teamPools').slice().forEach(function (x) { if (!want[x.id]) S.remove('teamPools', x.id); });
   }
@@ -537,7 +537,8 @@
     return { people: S.list('people'), positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), skills: S.list('skills'), services: svcs,
       assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }).concat(extra || []), groups: S.list('groups'), away: awayList(), specialSlots: specialIds(),
       noCommunion: svcs.filter(function (s) { return !Serving.hasCommunion(s, st); }).map(function (s) { return s.id; }),
-      cancelled: all.filter(function (s) { return R.isCancelled(s); }) };   // teams: a cancelled Sunday still counts as the turn of the team that was due (js/roster.js rota)
+      cancelled: all.filter(function (s) { return R.isCancelled(s); }),   // teams: a cancelled Sunday still counts as the turn of the team that was due (js/roster.js rota)
+      staffIds: S.rosterExtras().staffIds, rosterDouble: S.rosterExtras().rosterDouble };   // employed staff and the church's switch (roster-conflicts-design.md)
   }
   function orderedPositions() {
     var t = teams().map(function (x) { return x.id; }), all = S.list('positions');
@@ -960,7 +961,7 @@
     var m = (e && e.message) || ''; if (m === 'view only') return;   // the app has already said why (offline, or viewing as another role)
     H.toast(m && !(e && e.code) ? T(m) : T('That didn’t work – please try again'), true);
   }
-  /** One check across every team before a month goes out: teams still in draft, people on two teams at once, empty places. */
+  /** One check across every team before a month goes out: teams still in draft, people on two positions that conflict, empty places. */
   function greenLightDialog(ym) {
     var months = blockOf(ym), data = Object.assign({}, engineData(), { teams: S.list('teams') }), gs = months.map(function (m) { return R.greenLight(data, periods(), m); });
     var g = { ok: gs.every(function (x) { return x.ok; }), waiting: [], twice: [], empty: [] };   // a quarter is checked month by month and shown as one list
@@ -969,7 +970,10 @@
     // The first five lines of each list, then one line for the rest, so a long list never fills the window
     var list = function (title, items) { return items.length ? '<div class="gl-sec"><b>' + title + '</b><ul>' + items.slice(0, 5).map(function (x) { return '<li>' + x + '</li>'; }).join('') + (items.length > 5 ? '<li class="muted">' + T('and {n} more', { n: items.length - 5 }) + '</li>' : '') + '</ul></div>' : ''; };
     var body = list(T('Departments that aren’t ready yet'), g.waiting.map(function (id) { return esc(tn(id)); })) +
-      list(T('People in two departments at the same time'), g.twice.map(function (x) { var s = S.get('services', x.serviceId); return esc(nm(x.personId)) + ' – ' + esc(x.teamIds.map(tn).join(' + ')) + (s ? ' · ' + esc(H.fmt(s.date)) : ''); })) +
+      list(T('People on two positions that conflict'), g.twice.map(function (x) {   // only conflicts: doubling up is allowed (js/roster.js greenLight)
+        var s = S.get('services', x.serviceId), pn = function (id) { return (S.get('positions', id) || {}).name || ''; };
+        return esc(nm(x.personId)) + ' – ' + esc(pn(x.positions[0]) + ' + ' + pn(x.positions[1])) + (s ? ' · ' + esc(H.fmt(s.date)) : '');
+      })) +
       list(T('Places still empty'), g.empty.map(function (x) { var s = S.get('services', x.serviceId), p = S.get('positions', x.positionId); return esc(p ? p.name : '') + (s ? ' · ' + esc(H.fmt(s.date)) : '') + ' (' + TN('{n} more needed', '{n} more needed', x.missing) + ')'; }));
     var inMonths = S.list('services').filter(function (x) { return months.indexOf(R.monthOf(x.date)) >= 0 && !R.isCancelled(x); }).map(function (x) { return x.id; });
     var tm = R.check(data, inMonths).filter(function (x) { return x.lineupId; });   // a team on a date without one of its people
@@ -1624,9 +1628,9 @@
       all.forEach(function (x) { if (R.isCancelled(x)) off[x.id] = true; });
       return R.fromPool(S.get('teamPools', t.id), { positions: orderedPositions().map(function (p) { return Object.assign({}, p, { communion: Serving.isCommunion(p) }); }), services: svcs,
         assignments: S.list('assignments').filter(function (a) { return !off[a.serviceId]; }), specialSlots: specialIds(), noCommunion: svcs.filter(function (x) { return !Serving.hasCommunion(x, st); }).map(function (x) { return x.id; }),
-        groups: S.list('groups'), cancelled: all.filter(function (x) { return R.isCancelled(x); }) });   // the teams of their department, which they read directly
+        groups: S.list('groups'), cancelled: all.filter(function (x) { return R.isCancelled(x); }), rosterDouble: S.rosterExtras().rosterDouble });   // the teams of their department, which they read directly; staff and the two marks come from the list
     })();
-    return { full: base, own: Object.assign({}, base, { positions: base.positions.filter(function (p) { return p.teamId === t.id; }) }) };
+    return { full: base, own: Object.assign({}, base, { positions: base.positions.filter(function (p) { return p.teamId === t.id; }), allPositions: base.positions }) };   // allPositions: a conflict with a position elsewhere still counts
   }
   function poolName(t, id) {
     var pl = S.get('teamPools', t.id), x = pl && (pl.people || []).filter(function (q) { return q.id === id; })[0];

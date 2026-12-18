@@ -13,6 +13,9 @@ import 'firebase/compat/firestore';
 import { createRequire } from 'node:module';
 import rostering from './rules-rostering.mjs';
 import teamsRead from './rules-teams-read.mjs';
+import conflictsRead from './rules-conflicts-read.mjs';
+import employed from './rules-employed.mjs';
+import employedRead from './rules-employed-read.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -262,12 +265,44 @@ await t('members may correct their own name and contact details only', async () 
   await can(db.member.doc('people/p14').update({ appFirstSeen: '2026-11-20' }));   // the day they first signed in (People → Invitations)
   await cannot(db.member.doc('people/p15').update({ appFirstSeen: '2026-11-20' }));
   await cannot(db.member.doc('people/p14').update({ category: 'Staff' }));
-  await can(db.member.doc('people/p14').update({ noCelebrate: true }));   // Me → Celebrate my birthday and anniversary
-  await can(db.member.doc('people/p14').update({ noCelebrate: false }));
-  await cannot(db.member.doc('people/p14').update({ noCelebrate: 'yes' }));
-  await cannot(db.member.doc('people/p15').update({ noCelebrate: true }));
+  await cannot(db.member.doc('people/p14').update({ noCelebrate: true }));   // the old birthday opt-out (gone since 28 Nov 2026) is no longer saved
   await cannot(db.member.doc('people/p15').update({ mobile: '1' }));
   await cannot(db.member.doc('details/p14').update({ birthDate: '2000-01-01' }));
+});
+// Roster conflicts (roster-conflicts-design.md 3, tests 20 to 23): two yes-or-no boxes on a person's own record
+await t('several services a day (serveMany): a person sets and clears it on their own record; true or false only', async () => {
+  await can(db.member.doc('people/p14').update({ serveMany: true }));
+  await can(db.member.doc('people/p14').update({ serveMany: false }));
+  await cannot(db.member.doc('people/p14').update({ serveMany: 'yes' }));
+  await cannot(db.member.doc('people/p14').update({ serveMany: 1 }));
+});
+await t('happy to cover (serveDouble): a person may take it off, never put it on; an Administrator sets it', async () => {
+  await cannot(db.member.doc('people/p14').update({ serveDouble: true }));            // missing to true: refused
+  await can(db.admin.doc('people/p14').update({ serveDouble: true }));               // an Administrator lists them
+  await can(db.member.doc('people/p14').update({ serveDouble: true, mobile: '083 111 2223' }));   // unchanged (true stays true) beside another correction
+  await cannot(db.member.doc('people/p14').update({ serveDouble: 'no' }));
+  await can(db.member.doc('people/p14').update({ serveDouble: false }));             // true to false: they take themselves off
+  await cannot(db.member.doc('people/p14').update({ serveDouble: true }));            // false to true: refused
+  await can(db.member.doc('people/p14').update({ serveDouble: false }));             // false stays false
+  await can(db.pastor.doc('people/p14').update({ serveDouble: true }));              // Pastors change a person's record, as today (the screen offers it to Administrators only)
+  await can(db.member.doc('people/p14').update({ serveDouble: firebase.firestore.FieldValue.delete() }));   // taking it away altogether is taking it off
+  await cannot(db.member.doc('people/p14').update({ serveDouble: true }));
+});
+await t('nobody but the person (or an Administrator or Pastor) changes either box', async () => {
+  await cannot(db.member.doc('people/p15').update({ serveMany: true }));
+  await cannot(db.member.doc('people/p15').update({ serveDouble: false }));
+  await cannot(db.rosters.doc('people/p15').update({ serveMany: true }));
+  await cannot(db.rosters.doc('people/p15').update({ serveDouble: true }));
+  await cannot(db.kids.doc('people/p15').update({ serveMany: true }));
+  await can(db.admin.doc('people/p15').update({ serveMany: true, serveDouble: true }));
+  // everything a person could correct before still works, with the new boxes beside it
+  await can(db.member.doc('people/p14').update({ firstName: 'A', lastName: 'p14', email: 'p14@example.com', mobile: '083 000 0001', appFirstSeen: '2026-11-21', serveMany: true }));
+});
+await t('a record that still holds the old noCelebrate can be corrected by its owner', async () => {
+  await can(db.admin.doc('people/p14').update({ noCelebrate: true }));                 // left on a record from before 28 Nov 2026
+  await can(db.member.doc('people/p14').update({ mobile: '083 000 0002' }));
+  await can(db.member.doc('people/p14').update({ serveMany: false }));
+  await cannot(db.member.doc('people/p14').update({ noCelebrate: false }));            // but not changed any more
 });
 await t('Roster coordinators and Children’s ministry can’t change people', async () => {
   await cannot(db.rosters.doc('people/p15').update({ mobile: '1' })); await cannot(db.kids.doc('people/p12').update({ lastName: 'x' }));
@@ -1568,6 +1603,9 @@ await t('version history (history): written by whoever made the change; Administ
   await cannot(db.member.doc('history/h5').set(v('h5', { by: 'p14', rid: 'p15' })));
   // a member's own version only names details they may change themselves, and only as an edit (never a made-up removal)
   await cannot(db.member.doc('history/h4b').set(v('h4b', { by: 'p14', rid: 'p14', fields: ['category'] })));
+  await can(db.member.doc('history/h4e').set(v('h4e', { by: 'p14', rid: 'p14', fields: ['serveMany'] })));          // their own yes to several services a day
+  await can(db.member.doc('history/h4f').set(v('h4f', { by: 'p14', rid: 'p14', fields: ['serveDouble'] })));        // taking themselves off happy to cover
+  await cannot(db.member.doc('history/h4g').set(v('h4g', { by: 'p14', rid: 'p14', fields: ['noCelebrate'] })));
   await cannot(db.member.doc('history/h4c').set(v('h4c', { by: 'p14', rid: 'p14', fields: ['firstName', 'appRole'] })));
   await cannot(db.member.doc('history/h4d').set(v('h4d', { by: 'p14', rid: 'p14', kind: 'remove', fields: [] })));
   await cannot(db.member.doc('history/h6').set(v('h6', { by: 'p14', c: 'services', rid: 's1' })));
@@ -2034,6 +2072,9 @@ const rosteringX = { t, can, cannot, at: stampNow, keep: KEEP, as: { admin: as('
   seed: docs => env.withSecurityRulesDisabled(async ctx => { for (const p of Object.keys(docs)) await ctx.firestore().doc(p).set(docs[p]); }) };
 await rostering(rosteringX);
 await teamsRead(rosteringX);   // teams: the Architect's own requests (the read of step T2), with its own made-up church; it runs last
+await conflictsRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // roster conflicts: the Architect's own requests (the read of step T8a), with its own made-up people
+await employed(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // the employed mark on a person's card (T8a-2, F1): no rule changed for it
+await employedRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // the employed mark: the Architect's own requests (the second read, T8b-2), with its own made-up people
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

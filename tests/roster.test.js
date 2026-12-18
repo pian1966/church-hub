@@ -344,10 +344,14 @@ console.log('Who may be overcommitted (staff never flagged)');
     { serviceId: 's2', positionId: 'door', personId: 'd', status: 'pending' },
     { serviceId: 's3', positionId: 'door', personId: 'd', status: 'pending' }      // weekly asked and weekly served: fine
   ];
-  const out = R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: as });
+  const out = R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: as, staffIds: ['b'] });
   ok(out.a && out.a.length === 1 && /1 days|7 days|days after/.test(out.a[0]), 'monthly person served a week apart is flagged');
-  ok(!out.b, 'staff (pastor) are never flagged');
-  ok(out.c && out.c.some(r => /two jobs/.test(r)), 'two jobs at the same service are flagged; a declined turn is ignored');
+  ok(!out.b, 'employed staff (staffIds) are never flagged');
+  ok(!R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: as }).b === false, 'a Pastor who is not employed staff is flagged like any volunteer');
+  ok(!out.c, 'two positions at one service that don’t conflict are not flagged (doubling up is allowed); a declined turn is ignored');
+  const clashPos = [{ id: 'door', teamId: 't', name: 'Door', needed: 1, clash: ['tea'] }, { id: 'tea', teamId: 't', name: 'Tea', needed: 1 }];
+  const oc2 = R.overcommitted({ people: P, positions: clashPos, skills: sk, services: sv, assignments: as, staffIds: ['b'] });
+  ok(oc2.c && oc2.c.some(r => /conflict/.test(r)), '…two that conflict are flagged');
   ok(!out.d, 'weekly person serving every week is not flagged');
   ok(Object.keys(R.overcommitted({ people: P, positions: pos, skills: sk, services: sv, assignments: [] })).length === 0, 'no assignments, nobody flagged');
 }
@@ -495,7 +499,7 @@ console.log('Who could fill a place: green, amber, red (a leader’s list)');
   const soon = Object.assign({}, d, { skills: d.skills.map(k => k.personId === 'p1' && k.positionId === 'door' ? { personId: 'p1', positionId: 'door', frequency: 'monthly' } : k), assignments: d.assignments.concat([{ id: 'a4', serviceId: 's0', positionId: 'door', personId: 'p1', status: 'accepted', teamId: 'welcome' }]) });
   const c1 = R.candidates(soon, services[1], 'door').find(c => c.personId === 'p1');
   ok(c1.level === 'amber' && /days after they last served/.test(c1.why), 'someone asked for once a month but served last week is amber, with overcommitted()’s reason');
-  const staff = Object.assign({}, soon, { people: soon.people.map(p => p.id === 'p1' ? Object.assign({}, p, { appRole: 'admin' }) : p) });
+  const staff = Object.assign({}, soon, { staffIds: ['p1'] });   // employed staff (roster-conflicts-design.md: no longer by access)
   ok(R.candidates(staff, services[1], 'door').find(c => c.personId === 'p1').level === 'green', '…but staff are never flagged, as in overcommitted()');
   const oc = R.overcommitted(Object.assign({}, soon, { assignments: soon.assignments.concat([{ id: '~', serviceId: 's1', positionId: 'door', personId: 'p1', status: 'pending' }]) }));
   ok(!!oc.p1 && c1.level === 'amber', 'the colour agrees with overcommitted()');
@@ -513,18 +517,30 @@ console.log('Who could fill a place: green, amber, red (a leader’s list)');
     { id: 'd4', serviceId: 'm8', positionId: 'door', personId: 'p4', status: 'pending', state: 'draft', teamId: 'welcome' },     // p4: a draft of the same team
     { id: 'd5', serviceId: 'm8', positionId: 'tea', personId: 'p5', status: 'declined', state: 'draft', teamId: 'hosp' }         // p5: said no to that draft
   ] });
+  // roster-conflicts-design.md 4.1 (17 Dec 2026): a volunteer at another service that day who hasn't said yes to more than one service a day
+  // is red, still on offer with an Okay (ask: 'day'); with their yes (serveMany) it is the amber warning it always was
+  // switched off (as it arrives): still the amber warning, still addable, now with overcommitted()'s reason
   const dl = R.candidates(day, two[1], 'door'), dat = id => dl.find(c => c.personId === id) || {};
-  ok(dat('p10').level === 'amber' && dat('p10').elsewhere.length === 1 && dat('p10').elsewhere[0].teamId === 'hosp' && dat('p10').elsewhere[0].turnId === 'd1' && dat('p10').elsewhere[0].serviceId === 'm8' && dat('p10').elsewhere[0].draft === true,
-    'someone on another team’s draft at another service the same day is amber, with the team, the turn, the service and that it is a draft');
-  ok(dat('p10').why === '', '…and the reason never says they are “serving” – it is only a draft');
-  ok(dat('p1').level === 'green' && dat('p1').elsewhere.length === 0, 'a published turn at another service the same day is not a warning');
+  ok(dat('p10').level === 'amber' && !dat('p10').ask && dat('p10').elsewhere.length === 1 && /more than one service/.test(dat('p10').why) && !/serving/.test(dat('p10').why), 'switch off: a volunteer on another department’s draft at another service the same day is amber, with the reason, never called “serving”, and no Okay needed');
+  ok(dat('p1').level === 'amber' && !dat('p1').ask && /more than one service/.test(dat('p1').why), '…and a published turn at another service the same day is now a warning too');
+  const dOn = R.candidates(Object.assign({}, day, { rosterDouble: true }), two[1], 'door'), don = id => dOn.find(c => c.personId === id) || {};
+  ok(don('p10').level === 'red' && don('p10').ask === 'day' && !/serving/.test(don('p10').why), 'switched on: red, with an Okay to ask (ask: day), never called “serving”');
+  ok(don('p1').level === 'red' && don('p1').ask === 'day', '…the same for a published turn');
+  const manyDay = Object.assign({}, day, { rosterDouble: true, people: day.people.map(p => ['p10', 'p1', 'p4'].includes(p.id) ? Object.assign({}, p, { serveMany: true }) : p) });
+  const ml = R.candidates(manyDay, two[1], 'door'), mat = id => ml.find(c => c.personId === id) || {};
+  ok(mat('p10').level === 'amber' && mat('p10').elsewhere.length === 1 && mat('p10').elsewhere[0].teamId === 'hosp' && mat('p10').elsewhere[0].turnId === 'd1' && mat('p10').elsewhere[0].serviceId === 'm8' && mat('p10').elsewhere[0].draft === true,
+    'with their yes to several services: someone on another team’s draft at another service the same day is amber, with the team, the turn, the service and that it is a draft');
+  ok(mat('p10').why === '', '…and the reason never says they are “serving” – it is only a draft');
+  ok(mat('p1').level === 'green' && mat('p1').elsewhere.length === 0, '…and a published turn at another service the same day is not a warning');
+  const staffDay = Object.assign({}, day, { staffIds: ['p1'], rosterDouble: true });
+  ok(R.candidates(staffDay, two[1], 'door').find(c => c.personId === 'p1').level === 'green', 'employed staff at another service the same day: no warning');
   ok(dat('p3').level === 'green' && dat('p3').elsewhere.length === 0, 'a draft on another day is not a warning');
   ok(dat('p5').level !== 'amber' || dat('p5').elsewhere.length === 0, 'a draft someone said no to is not a warning');
-  ok(dat('p4').elsewhere.length === 0, 'a draft of the same team at another service is not “another team”, so it is not listed as someone else rostering them')
+  ok(mat('p4').elsewhere.length === 0, 'a draft of the same team at another service is not “another team”, so it is not listed as someone else rostering them')
   const sameSvc = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd6', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'pending', state: 'draft', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
-  ok(sameSvc.level === 'amber' && sameSvc.why === '' && sameSvc.elsewhere[0].draft === true, 'a draft at the same service is amber too, and not called “serving”');
+  ok(sameSvc.level === 'amber' && !/serving/.test(sameSvc.why) && sameSvc.elsewhere[0].draft === true, 'a draft at the same service is amber too, and not called “serving”');
   const real = R.candidates(Object.assign({}, day, { assignments: [{ id: 'd7', serviceId: 'm10', positionId: 'tea', personId: 'p10', status: 'accepted', state: 'published', teamId: 'hosp' }] }), two[1], 'door').find(c => c.personId === 'p10');
-  ok(real.level === 'amber' && /already serving/.test(real.why) && real.elsewhere[0].draft === false, 'a real turn at the same service still says they are serving');
+  ok(real.level === 'amber' && real.why === 'Also on Tea at this service' && real.elsewhere[0].draft === false, 'a real turn on another position at the same service: amber, “Also on Tea at this service” (doubling up, no conflict)');
   ok(R.draftsThatDay(day, 'p10', '2026-11-08', 'welcome').length === 1 && R.draftsThatDay(day, 'p10', '2026-11-08', 'hosp').length === 0 && R.draftsThatDay(day, 'p10', '2026-11-15', 'welcome').length === 0, 'draftsThatDay: another team’s drafts for one person on one date');
   const fewer = Object.assign({}, day, { assignments: day.assignments.filter(a => a.id !== 'd1') });
   ok(R.candidates(fewer, two[1], 'door').find(c => c.personId === 'p10').level === 'green', 'take the draft away and the warning goes (the list reads every draft it is given – a screen hiding one must not hand it a shorter list)');
@@ -543,7 +559,23 @@ console.log('Months, teams ready, and the check before publishing');
   ] });
   const g = R.greenLight(d, [{ id: '2026-11', state: 'draft', teams: {} }], '2026-11');
   ok(g.state === 'draft' && g.waiting.join() === 'welcome' && !g.ok, 'a team its leaders roster that isn’t ready is waiting');
-  ok(g.twice.length === 1 && g.twice[0].personId === 'p1' && g.twice[0].teamIds.join() === 'welcome,hosp', 'a person on two teams at one service is found');
+  // Doubling up is allowed (roster-conflicts-design.md): only two positions that conflict are listed, in any departments (T8a-2, F4)
+  ok(!g.twice.length, 'a person on two departments at one service, with no conflict: not listed');
+  const gx = (pos, extra) => R.greenLight(Object.assign({}, d, { positions: pos }, extra || {}), [{ id: '2026-11', state: 'draft', teams: { welcome: 'ready' } }], '2026-11');
+  const clashing = positions.map(p => p.id === 'tea' ? Object.assign({}, p, { clash: ['door'] }) : p);
+  const c2 = gx(clashing);
+  ok(c2.twice.length === 1 && c2.twice[0].personId === 'p1' && c2.twice[0].serviceId === 's0' && c2.twice[0].teamIds.join() === 'welcome,hosp' && c2.twice[0].positions.join() === 'door,tea' && !c2.ok,
+    '…with a conflict between their two positions (two departments): listed, with both positions, and not ok');
+  const oneDept = d.assignments.concat([{ id: 'b5', serviceId: 's0', positionId: 'greet', personId: 'p3', status: 'pending', teamId: 'welcome', state: 'draft' }]);
+  const greet = positions.concat([{ id: 'greet', teamId: 'welcome', name: 'Greeter', needed: 1 }]);
+  ok(!gx(greet, { assignments: oneDept }).twice.length, 'two positions in one department, no conflict: not listed');
+  const c1 = gx(greet.map(p => p.id === 'greet' ? Object.assign({}, p, { clash: ['door'] }) : p), { assignments: oneDept });
+  ok(c1.twice.length === 1 && c1.twice[0].personId === 'p3' && c1.twice[0].teamIds.join() === 'welcome' && c1.twice[0].positions.join() === 'door,greet' && !c1.ok, '…with a conflict (one department): listed, and not ok');
+  ok(gx(clashing, { allPositions: positions, positions: clashing.filter(p => p.id !== 'door') }).twice.length === 0 && gx(positions, { allPositions: clashing }).twice.length === 1,
+    'the conflict is read from every position when the screens pass allPositions (a leader’s own list may hold only theirs)');
+  const okOnly = R.greenLight(Object.assign({}, d, { services: [services[0]], teams: [teams[0]], assignments: d.assignments.filter(a => a.status !== 'declined').concat([{ id: 'b6', serviceId: 's0', positionId: 'kids', personId: 'p9', status: 'pending', teamId: 'kids' }]) }),
+    [{ id: '2026-11', state: 'ready', teams: { welcome: 'ready' } }], '2026-11');
+  ok(okOnly.ok && !okOnly.twice.length, 'a double-up without a conflict doesn’t stop “Everything looks good”');
   ok(g.empty.some(e => e.serviceId === 's1' && e.positionId === 'door' && e.missing === 2) && !g.empty.some(e => e.serviceId === 's0' && e.positionId === 'door'), 'empty places are counted; a filled one isn’t');
   ok(g.empty.some(e => e.serviceId === 's0' && e.positionId === 'kids' && e.missing === 1), 'someone who said no leaves their place empty');
   ok(R.greenLight(Object.assign({}, d, { teams: [] }), [], '2027-01').ok === true && R.greenLight(d, [], '2027-01').state === 'published', 'a month with nothing to check is fine, and with no record it is published');
@@ -691,7 +723,12 @@ console.log('Trainees in auto-fill');
     d = church([team('gx', 'Band X', ['a1', 'a2'], { seats: [{ id: 'a1', p: 'voc' }, { id: 'a1', p: 'gtr' }, { id: 'a2', p: 'pno' }], every: 'weekly' })], sv, { skills: T.skills.concat([sk('a1', 'gtr')]) });
     r = fill(d);
     ok(r.assignments.filter(a => a.personId === 'a1' && a.lineupId).length === 2 && !R.overcommitted(Object.assign({}, d, { assignments: r.assignments }))['a1'], 'two seats in one team: both, and not flagged for two jobs');
-    ok(!!R.overcommitted(Object.assign({}, d, { groups: [], assignments: r.assignments.map(a => Object.assign({}, a, { lineupId: undefined })) }))['a1'], 'the same two jobs without the team are still flagged');
+    // roster-conflicts-design.md 4.1: two positions at one service are overcommitted only when they conflict – and not when both are the
+    // person's own seats in one team (set up with an Okay)
+    const vg = d.positions.map(p => p.id === 'voc' ? Object.assign({}, p, { clash: ['gtr'] }) : p);
+    ok(!R.overcommitted(Object.assign({}, d, { groups: [], assignments: r.assignments.map(a => Object.assign({}, a, { lineupId: undefined })) }))['a1'], 'the same two jobs without the team, no conflict set: not flagged (doubling up is allowed)');
+    ok(!!R.overcommitted(Object.assign({}, d, { positions: vg, groups: [], assignments: r.assignments.map(a => Object.assign({}, a, { lineupId: undefined })) }))['a1'], '…with Vocals and Guitar set to conflict: flagged');
+    ok(!R.overcommitted(Object.assign({}, d, { positions: vg, assignments: r.assignments }))['a1'], '…but not when both are their own seats in one team');
     const reasons = [['not in this position', { skills: T.skills.filter(k => !(k.personId === 'a3')) }], ['taking a break', { skills: T.skills.map(k => k.personId === 'a3' ? sk('a3', 'pno', 'break') : k) }],
       ['serves at other services', { skills: T.skills.map(k => k.personId === 'a3' ? sk('a3', 'pno', 'weekly', { times: ['08:00'] }) : k) }]];
     reasons.forEach(([why, more]) => { const st = R.lineupSeats(church([A()], sv, more), A(), sv[0]).find(s => s.id === 'a3'); ok(st.state === 'cant' && st.why === why, 'a seat is cant: ' + why); });
@@ -747,7 +784,7 @@ console.log('Trainees in auto-fill');
     ok(!R.overcommitted(d)['a3'], 'overcommitted: a team position every 2 weeks is not "too soon" for a monthly member');
     d.assignments = d.assignments.map(a => Object.assign({}, a, { lineupId: undefined }));
     ok(!!R.overcommitted(d)['a3'], 'without the team the same two would be flagged');
-    d = church([A()], sv, { people: T.people.map(p => p.id === 'a3' ? Object.assign({}, p, { appRole: 'admin' }) : p), skills: monthly, assignments: [sv[0], sv[1]].map((s, i) => ({ id: 'o' + i, serviceId: s.id, positionId: 'pno', personId: 'a3', status: 'pending' })) });
+    d = church([A()], sv, { staffIds: ['a3'], skills: monthly, assignments: [sv[0], sv[1]].map((s, i) => ({ id: 'o' + i, serviceId: s.id, positionId: 'pno', personId: 'a3', status: 'pending' })) });
     ok(!R.overcommitted(d)['a3'], 'staff are never flagged');
     // learners
     const lt = A({ every: 'weekly', seats: [{ id: 'a1', p: 'voc' }, { id: 'a2', p: 'gtr' }, { id: 'a3', p: 'pno' }, { id: 'l1', p: 'pno' }], memberIds: ['a1', 'a2', 'a3', 'l1'] });
@@ -897,6 +934,302 @@ console.log('Trainees in auto-fill');
     d = church([first, welcome], gone); r = fill(d, nine.filter((s, i) => i !== 2).map(s => s.id));
     ok(nine.map(s => (onAt(r, s.id).includes('gw') ? 'w' : '-')).join('') === 'w---w-w-w', 'certain Sundays beside "how often" with other positions: the welcome team keeps its own Sundays (' + nine.map(s => onAt(r, s.id) || '-').join(' ') + ')');
     ok(nine.every((s, i) => i === 2 || onAt(r, s.id).includes('gt') === [1, 3].includes(R.lineupWeek(s.date))), '…and the tea team still serves exactly its 1st and 3rd Sundays');
+  }
+}
+
+
+/* ---------- Conflicts between positions, employed staff, happy to cover, one service a day (docs/architecture/handover/roster-conflicts-design.md, section 9) ---------- */
+{
+  const LeaveCore = require('../js/leave-core.js');
+  const P = (id, f, more = {}) => Object.assign({ id, firstName: f, lastName: 'X', active: true }, more);
+  const pos = (id, teamId, name, more = {}) => Object.assign({ id, teamId, name, needed: 1 }, more);
+  // The owner's example (17 Dec 2026): Tea duty conflicts with Drums, Vocals, Guitar, Preaching and Welcoming; Reading with Prayer, Preaching and Sound desk
+  const positions = [
+    pos('tea', 'hosp', 'Tea duty', { clash: ['drums', 'vocals', 'guitar', 'preach', 'welcome'] }), pos('welcome', 'hosp', 'Welcoming duty'), pos('unlock', 'ops', 'Unlocking'),
+    pos('read', 'lead', 'Reading', { clash: ['prayer', 'preach', 'sound'] }), pos('prayer', 'lead', 'Prayer'), pos('preach', 'lead', 'Preaching'),
+    pos('drums', 'music', 'Drums'), pos('vocals', 'music', 'Vocals'), pos('guitar', 'music', 'Guitar'), pos('sound', 'ops', 'Sound desk')
+  ];
+  const sk = (personId, positionId, more = {}) => Object.assign({ personId, positionId, frequency: 'weekly' }, more);
+  const day = '2027-02-07', svc = (time) => ({ id: day + '@' + time, date: day, time, name: time });
+  const s8 = svc('08:00'), s10 = svc('10:00'), s17 = svc('17:00');
+  const base = (more = {}) => Object.assign({ people: [], positions, skills: [], services: [s8, s10, s17], assignments: [], groups: [], away: [], rosterDouble: true }, more);
+  const at = (r, sid, pid) => r.assignments.filter(a => a.serviceId === sid && a.personId === pid).map(a => a.positionId).sort().join(',');
+  const only = (list, ids) => list.filter(p => ids.includes(p.id));
+
+  console.log('Conflicts: the switch off changes nothing (test 1)');
+  {
+    // the same church with the switch off, missing or on-but-no-conflicts-no-need-to-double: never two positions at one service, as always
+    const people = [P('g', 'Gary'), P('h', 'Hope')];
+    const skills = [sk('g', 'tea'), sk('g', 'read'), sk('h', 'tea')];
+    const off = base({ people, skills, positions: only(positions, ['tea', 'read']), services: [s10], rosterDouble: false });
+    const missing = Object.assign({}, off); delete missing.rosterDouble;
+    const r1 = R.autoFill(off, [s10.id]), r2 = R.autoFill(missing, [s10.id]);
+    ok(JSON.stringify(r1) === JSON.stringify(r2), 'switch false and switch missing give exactly the same answer');
+    ok(r1.assignments.length >= 1 && !r1.assignments.some((a, i) => r1.assignments.some((b, j) => i !== j && a.personId === b.personId)), 'switch off: nobody is given two positions at one service');
+    ok(Array.isArray(r1.doubles) && r1.doubles.length === 0, '…and it lists no double-ups');
+    const lone = base({ people: [P('g', 'Gary')], skills: [sk('g', 'tea'), sk('g', 'read')], positions: only(positions, ['tea', 'read']), services: [s10], rosterDouble: false });
+    const r3 = R.autoFill(lone, [s10.id]);
+    ok(r3.assignments.length === 1 && r3.gaps.length === 1 && /already serving at this service/.test(r3.gaps[0].why.join()), 'switch off, one person for two places: one place stays empty, with today’s reason');
+  }
+
+  console.log('Conflicts: doubling up when nobody else is free (test 2)');
+  {
+    const people = [P('g', 'Gary'), P('h', 'Hope')];
+    const d = base({ people, skills: [sk('g', 'tea'), sk('g', 'read'), sk('h', 'read')], positions: only(positions, ['tea', 'read']), services: [s10] });
+    let r = R.autoFill(d, [s10.id]);
+    ok(at(r, s10.id, 'g') === 'tea' && at(r, s10.id, 'h') === 'read', 'someone free that day fills the place before anyone doubles up');
+    r = R.autoFill(Object.assign({}, d, { skills: [sk('g', 'tea'), sk('g', 'read')] }), [s10.id]);
+    ok(at(r, s10.id, 'g') === 'read,tea' && r.gaps.length === 0, 'nobody else free: a volunteer already at that service takes a second position (no conflict)');
+    ok(r.doubles.length === 1 && r.doubles[0].personId === 'g' && r.doubles[0].conflict === false && r.doubles[0].positions.sort().join() === 'read,tea', '…and doubles names it, without a conflict');
+  }
+
+  console.log('Conflicts: a volunteer is never given two positions that conflict (tests 3, 4)');
+  {
+    const d = base({ people: [P('g', 'Gary')], skills: [sk('g', 'tea'), sk('g', 'drums'), sk('g', 'read')], positions: only(positions, ['tea', 'drums', 'read']), services: [s10] });
+    const r = R.autoFill(d, [s10.id]);
+    ok(at(r, s10.id, 'g') === 'read,tea' || at(r, s10.id, 'g') === 'drums,read', 'Gary gets two positions that don’t conflict (' + at(r, s10.id, 'g') + ')');
+    ok(!(at(r, s10.id, 'g').includes('tea') && at(r, s10.id, 'g').includes('drums')), '…never Tea duty and Drums together');
+    ok(r.gaps.length === 1 && r.gaps[0].why.some(w => /conflicts with/.test(w)), 'the empty place says why: the conflict (' + r.gaps[0].why.join(' | ') + ')');
+    // Tea duty already his by hand: Drums never, Reading yes
+    const byHand = Object.assign({}, d, { assignments: [{ id: 'x', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'accepted' }] });
+    const r2 = R.autoFill(byHand, [s10.id]);
+    ok(at(r2, s10.id, 'g') === 'read' && r2.gaps.some(g => g.positionId === 'drums' && g.why.join().includes('Gary X: Drums conflicts with Tea duty')), 'on Tea duty: given Reading, never Drums – “Gary X: Drums conflicts with Tea duty”');
+    // a conflict named on one position only still counts
+    ok(R.conflict(positions, 'drums', 'tea') && R.conflict(positions, 'tea', 'drums') && !R.conflict(positions, 'tea', 'read') && !R.conflict(positions, 'tea', 'tea'), 'conflict(): either position naming the other counts; never a position with itself');
+    // the same two positions at different services never conflict (Gary may serve at 8am and 5pm once he says yes to several services)
+    const two = base({ people: [P('g', 'Gary', { serveMany: true })], skills: [sk('g', 'tea', { times: ['08:00'] }), sk('g', 'drums', { times: ['17:00'] })], positions: only(positions, ['tea', 'drums']), services: [s8, s17] });
+    const r3 = R.autoFill(two, [s8.id, s17.id]);
+    ok(at(r3, s8.id, 'g') === 'tea' && at(r3, s17.id, 'g') === 'drums', 'Tea duty at 8am and Drums at 5pm: not a conflict');
+  }
+
+  console.log('Conflicts: employed staff only as a last resort (test 5)');
+  {
+    const people = [P('ben', 'Ben'), P('v', 'Vusi')];
+    const d = base({ people, staffIds: ['ben'], skills: [sk('ben', 'tea'), sk('ben', 'drums'), sk('v', 'drums')], positions: only(positions, ['tea', 'drums']), services: [s10] });
+    let r = R.autoFill(d, [s10.id]);
+    ok(at(r, s10.id, 'ben') === 'tea' && at(r, s10.id, 'v') === 'drums', 'a volunteer can fill Drums: Ben is not given the conflicting position');
+    r = R.autoFill(Object.assign({}, d, { skills: [sk('ben', 'tea'), sk('ben', 'drums')] }), [s10.id]);
+    const drums = r.assignments.find(a => a.positionId === 'drums');
+    ok(at(r, s10.id, 'ben') === 'drums,tea' && r.gaps.length === 0, 'nobody else can: Ben gets Drums in the last-resort pass');
+    ok(drums && drums.reason === 'Nobody else was free. Also on Tea duty at this service.', '…and the reason says so');
+    ok(r.doubles.length === 1 && r.doubles[0].personId === 'ben' && r.doubles[0].conflict === true, '…and doubles lists it as a conflict');
+  }
+
+  console.log('Conflicts: happy to cover (test 6)');
+  {
+    const g = P('g', 'Gary', { serveDouble: true });
+    const d = base({ people: [g], skills: [sk('g', 'tea'), sk('g', 'drums', { times: ['10:00', '17:00'] })], positions: only(positions, ['tea', 'drums']), services: [s10] });
+    const r = R.autoFill(d, [s10.id]);
+    ok(at(r, s10.id, 'g') === 'drums,tea' && r.assignments.find(a => a.positionId === 'drums').reason.startsWith('Nobody else was free'), 'happy to cover: like staff for a conflict (last resort)');
+    const r2 = R.autoFill(Object.assign({}, d, { services: [s10, s17], skills: [sk('g', 'drums', { times: ['10:00', '17:00'] })] }), [s10.id, s17.id]);
+    ok(r2.assignments.filter(a => a.personId === 'g').length === 1, '…but like a volunteer for one service a day');
+    const asVol = R.autoFill(Object.assign({}, d, { people: [P('g', 'Gary')] }), [s10.id]);
+    ok(at(asVol, s10.id, 'g').split(',').length === 1, 'the same person not on the list: never given the conflict');
+  }
+
+  console.log('Conflicts: nobody at all (test 7)');
+  {
+    const d = base({ people: [P('g', 'Gary')], skills: [sk('g', 'tea'), sk('g', 'drums')], positions: only(positions, ['tea', 'drums']), services: [s10] });
+    const r = R.autoFill(d, [s10.id]);
+    ok(r.gaps.length === 1 && r.gaps[0].missing === 1 && r.gaps[0].why.some(w => /Gary X: (Drums conflicts with Tea duty|Tea duty conflicts with Drums)/.test(w)), 'the place is a gap and the reason names the conflict');
+  }
+
+  console.log('Conflicts: one service a day (test 8)');
+  {
+    const mary = (more = {}) => P('m', 'Mary', more);
+    const skills = [sk('m', 'tea', { times: ['08:00', '17:00'] })];
+    const d = base({ people: [mary()], skills, positions: only(positions, ['tea']), services: [s8, s17] });
+    let r = R.autoFill(d, [s8.id, s17.id]);
+    ok(r.assignments.length === 1 && r.gaps.length === 1 && r.gaps[0].why.join().includes('already scheduled at another service that day'), 'a volunteer at 8am and 5pm is never given both on one day');
+    r = R.autoFill(Object.assign({}, d, { people: [mary({ serveMany: true })] }), [s8.id, s17.id]);
+    ok(r.assignments.length === 2, '…with their yes to several services (serveMany): may be');
+    r = R.autoFill(Object.assign({}, d, { staffIds: ['m'] }), [s8.id, s17.id]);
+    ok(r.assignments.length === 2, '…staff may be, without saying yes');
+    r = R.autoFill(Object.assign({}, d, { rosterDouble: false }), [s8.id, s17.id]);
+    ok(r.assignments.length === 2, 'switch off: as today (both)');
+  }
+
+  console.log('Conflicts: Mary’s services (test 9)');
+  {
+    const skills = [sk('m', 'tea', { times: ['08:00'] }), sk('m', 'read', { times: ['08:00'] }), sk('m', 'vocals', { times: ['08:00', '17:00'] }), sk('m', 'welcome', { times: ['17:00'] }), sk('m', 'prayer', { times: ['17:00'] })];
+    const d = base({ people: [P('m', 'Mary', { serveMany: true })], skills, positions: only(positions, ['tea', 'read', 'vocals', 'welcome', 'prayer']), services: [s8, s17] });
+    const r = R.autoFill(d, [s8.id, s17.id]);
+    ok(!r.assignments.some(a => a.serviceId === s8.id && a.positionId === 'prayer') && !r.assignments.some(a => a.serviceId === s17.id && a.positionId === 'read'), 'never Prayer at 8am or Reading at 5pm');
+    ok(!/tea/.test(at(r, s8.id, 'm')) || !/vocals/.test(at(r, s8.id, 'm')), 'never Tea duty with Vocals at 8am (they conflict)');
+    ok(!/read/.test(at(r, s8.id, 'm')) || !/prayer/.test(at(r, s8.id, 'm')), 'never Reading with Prayer');
+  }
+
+  console.log('Conflicts: another department’s draft counts (test 10)');
+  {
+    // a leader's Suggest for Music: Gary is on another department's draft for Tea duty at 10am
+    const d = base({ people: [P('g', 'Gary'), P('o', 'Olwethu')], skills: [sk('g', 'drums'), sk('o', 'drums')], positions: only(positions, ['tea', 'drums']), services: [s10],
+      assignments: [{ id: 't1', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'pending', state: 'draft', teamId: 'hosp' }] });
+    // a leader fills only their own department's positions; allPositions keeps every position, so a conflict named only on Tea duty is seen
+    const own = Object.assign({}, d, { positions: d.positions.filter(p => p.teamId === 'music'), allPositions: d.positions });
+    const r = R.autoFill(own, [s10.id]);
+    ok(at(r, s10.id, 'o') === 'drums' && !r.assignments.some(a => a.personId === 'g'), 'a leader’s Suggest never gives a volunteer a place that conflicts with a draft elsewhere');
+    const r2 = R.autoFill(Object.assign({}, own, { people: [P('g', 'Gary')], skills: [sk('g', 'drums')] }), [s10.id]);
+    ok(r2.gaps.length === 1 && r2.gaps[0].why.join().includes('Drums conflicts with Tea duty'), '…and leaves it empty, saying why');
+  }
+
+  console.log('Conflicts: the marks on a department’s list (test 11)');
+  {
+    const people = [P('ben', 'Ben', { staff: { category: 'Full time' } }), P('g', 'Gary', { serveDouble: true }), P('m', 'Mary', { serveMany: true }), P('v', 'Vusi')];
+    const skills = [sk('ben', 'drums'), sk('g', 'drums'), sk('m', 'drums'), sk('v', 'drums'), sk('ben', 'tea'), sk('g', 'tea')];
+    const full = base({ people, skills, staffIds: ['ben'], positions: only(positions, ['tea', 'drums']), services: [s8, s10, s17] });
+    const pool = R.teamPool(Object.assign({}, full, { blockouts: [], leave: [] }), 'music', '2027-01-01');
+    const marks = pool.people.map(p => p.id + ':' + ['s', 'd', 'm'].filter(k => p[k]).join('')).join(' ');
+    ok(marks === 'ben:s g:d m:m v:', 'the list carries s, d and m, only when true (' + marks + ')');
+    ok(!pool.people.some(p => 'staff' in p || 'category' in p) && !JSON.stringify(pool).includes('Full time'), '…and nothing about leave or the Leave category');
+    const back = R.fromPool(pool, { positions: full.positions, services: full.services, assignments: [{ id: 'x', serviceId: s10.id, positionId: 'tea', personId: 'ben', status: 'accepted' }, { id: 'y', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'accepted' }], rosterDouble: true });
+    ['ben', 'g', 'm', 'v'].forEach(id => ok(JSON.stringify(R.flexOf(back, id)) === JSON.stringify(R.flexOf(full, id)), '…' + id + ': the same staff, cover and several-services answers as the full records'));
+    const fullR = R.autoFill(Object.assign({}, full, { assignments: back.assignments, positions: full.positions.filter(p => p.id === 'drums') }), [s8.id, s10.id, s17.id]);
+    const poolR = R.autoFill(Object.assign({}, back, { positions: full.positions.filter(p => p.id === 'drums') }), [s8.id, s10.id, s17.id]);
+    ok(JSON.stringify(fullR.assignments.map(a => [a.serviceId, a.personId, a.positionId])) === JSON.stringify(poolR.assignments.map(a => [a.serviceId, a.personId, a.positionId])), '…and Suggest gives the same answers from the list as from the records');
+  }
+
+  console.log('Conflicts: who is overcommitted (test 12)');
+  {
+    const sv = [s8, s17, { id: 'n', date: '2027-02-14', time: '08:00' }];
+    const people = [P('emp', 'Employed', { appRole: 'member' }), P('co', 'Coordinator', { appRole: 'rosters' }), P('v', 'Volunteer'), P('c', 'Cover', { serveDouble: true }), P('m', 'Many', { serveMany: true })];
+    const skills = [sk('emp', 'tea', { frequency: 'monthly' }), sk('co', 'tea', { frequency: 'monthly' }), sk('v', 'tea'), sk('v', 'drums'), sk('c', 'tea'), sk('c', 'drums'), sk('m', 'tea', { frequency: 'monthly' })];
+    const as = [
+      { serviceId: s8.id, positionId: 'tea', personId: 'emp' }, { serviceId: 'n', positionId: 'tea', personId: 'emp' },       // employed: too soon, never flagged
+      { serviceId: s8.id, positionId: 'tea', personId: 'co' }, { serviceId: 'n', positionId: 'tea', personId: 'co' },         // a Roster coordinator who isn't employed: flagged
+      { serviceId: s8.id, positionId: 'tea', personId: 'v' }, { serviceId: s8.id, positionId: 'drums', personId: 'v' },       // a hand-made conflict: flagged
+      { serviceId: s8.id, positionId: 'tea', personId: 'c' }, { serviceId: s8.id, positionId: 'drums', personId: 'c' },       // happy to cover: still flagged
+      { serviceId: s8.id, positionId: 'tea', personId: 'm' }, { serviceId: s17.id, positionId: 'tea', personId: 'm' }         // two services on one day: not "sooner than they asked"
+    ].map((a, i) => Object.assign({ id: 'o' + i, status: 'pending' }, a));
+    const d = { people, positions, skills, services: sv, assignments: as, staffIds: ['emp'] };
+    const out = R.overcommitted(d);
+    ok(!out.emp, 'an employed person with ordinary access is not flagged');
+    ok(out.co && out.co.some(w => /days after/.test(w)), 'a Roster coordinator who is not employed is');
+    ok(out.v && out.v.some(w => /conflict/.test(w)) && out.c && out.c.some(w => /conflict/.test(w)), 'a hand-made conflict is flagged for a volunteer, covering or not');
+    ok(!R.overcommitted(Object.assign({}, d, { staffIds: ['emp', 'v'] })).v, '…and not for staff');
+    ok(!out.m, 'two services on one day, with their yes: not flagged, and not “sooner than they asked”');
+    const noYes = R.overcommitted(Object.assign({}, d, { people: people.map(p => p.id === 'm' ? P('m', 'Many') : p) }));
+    ok(noYes.m && noYes.m.length === 1 && /more than one service/.test(noYes.m[0]), 'without their yes: flagged once, for the second service – not for “how often”');
+  }
+
+  console.log('Conflicts: the check before publishing (test 13)');
+  {
+    const as = [
+      { id: 'a', serviceId: s8.id, positionId: 'tea', personId: 'g', status: 'pending' }, { id: 'b', serviceId: s8.id, positionId: 'drums', personId: 'g', status: 'pending' },
+      { id: 'c', serviceId: s8.id, positionId: 'read', personId: 'm', status: 'pending' }, { id: 'e', serviceId: s17.id, positionId: 'vocals', personId: 'm', status: 'pending' },
+      { id: 'f', serviceId: s8.id, positionId: 'unlock', personId: 'ben', status: 'pending' }, { id: 'h', serviceId: s17.id, positionId: 'unlock', personId: 'ben', status: 'pending' }
+    ];
+    const d = { people: [P('g', 'Gary'), P('m', 'Mary'), P('ben', 'Ben')], positions, skills: [], services: [s8, s10, s17], assignments: as, groups: [], away: [], staffIds: ['ben'] };
+    const c = R.check(d, [s8.id, s10.id, s17.id]);
+    ok(c.filter(x => x.kind === 'conflict').length === 1 && c.find(x => x.kind === 'conflict').level === 'warn' && /Tea duty and Drums/.test(c.find(x => x.kind === 'conflict').text), 'one amber line for the conflict');
+    ok(c.filter(x => x.kind === 'day').length === 1 && c.find(x => x.kind === 'day').personId === 'm', 'one amber line for Mary’s second service (none for staff)');
+    ok(c.every(x => x.level !== 'bad'), 'nothing that stops publishing');
+  }
+
+  console.log('Conflicts: the picker (test 14)');
+  {
+    const as = [{ id: 'a', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'pending' }, { id: 'b', serviceId: s8.id, positionId: 'vocals', personId: 'm', status: 'accepted' }];
+    const people = [P('g', 'Gary'), P('m', 'Mary'), P('ben', 'Ben')];
+    const d = { people, positions, skills: [sk('g', 'drums'), sk('g', 'read'), sk('m', 'read'), sk('ben', 'drums')], services: [s8, s10, s17], assignments: as.concat([{ id: 'c', serviceId: s10.id, positionId: 'tea', personId: 'ben', status: 'accepted' }]), groups: [], away: [], staffIds: ['ben'] };
+    const drums = R.candidates(d, s10, 'drums'), read = R.candidates(d, s10, 'read');
+    const g = drums.find(c => c.personId === 'g'), b = drums.find(c => c.personId === 'ben');
+    ok(g.level === 'red' && g.ask === 'conflict' && g.why === 'Drums conflicts with Tea duty', 'a conflict: red, still offered, with ask “conflict”');
+    ok(b.level === 'red' && b.ask === 'conflict', '…for staff too (by hand it is always an Okay)');
+    const gr = read.find(c => c.personId === 'g'), mr = read.find(c => c.personId === 'm');
+    ok(gr.level === 'amber' && gr.why === 'Also on Tea duty at this service' && !gr.ask, 'a double-up with no conflict: amber, “Also on Tea duty at this service”');
+    ok(mr.level === 'amber' && !mr.ask && /more than one service/.test(mr.why), 'switch off: a second service they haven’t said yes to is an amber warning, still addable');
+  const onRead = R.candidates(Object.assign({}, d, { rosterDouble: true }), s10, 'read').find(c => c.personId === 'm');
+  ok(onRead.level === 'red' && onRead.ask === 'day', 'switched on: red, with ask “day”');
+    const mm = R.candidates(Object.assign({}, d, { rosterDouble: true, people: people.map(p => p.id === 'm' ? P('m', 'Mary', { serveMany: true }) : p) }), s10, 'read').find(c => c.personId === 'm');
+    ok(mm.level !== 'red' && !mm.ask, '…with their yes: no Okay needed');
+    const same = R.candidates(Object.assign({}, d, { assignments: [{ id: 'z', serviceId: s10.id, positionId: 'read', personId: 'g', status: 'pending' }] }), s10, 'read').find(c => c.personId === 'g');
+    ok(same.level === 'red' && !same.ask, 'already in this very position: red, and nothing to ask');
+  }
+
+  console.log('Conflicts: who may take a place when someone can’t make it (test 15)');
+  {
+    const people = [P('o', 'Out'), P('g', 'Gary'), P('m', 'Mary'), P('w', 'Wandile'), P('ben', 'Ben')];
+    const skills = [sk('o', 'drums'), sk('g', 'drums'), sk('m', 'drums'), sk('w', 'drums'), sk('ben', 'drums')];
+    const turn = { id: 't', serviceId: s10.id, positionId: 'drums', personId: 'o', status: 'declined' };
+    const as = [turn, { id: '1', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'accepted' }, { id: '2', serviceId: s8.id, positionId: 'read', personId: 'm', status: 'accepted' },
+      { id: '3', serviceId: s10.id, positionId: 'tea', personId: 'ben', status: 'accepted' }, { id: '4', serviceId: s10.id, positionId: 'read', personId: 'w', status: 'accepted' }];
+    const d = { people, positions, skills, services: [s8, s10, s17], assignments: as, groups: [], away: [], staffIds: ['ben'], rosterDouble: true };
+    const ids = R.coverFor(d, turn);
+    ok(!ids.includes('g') && !ids.includes('ben'), 'nobody is offered a place that conflicts – volunteer or staff');
+    ok(!ids.includes('m'), 'a volunteer is not offered a second service they haven’t said yes to');
+    ok(ids.includes('w'), 'someone at that service on a position that doesn’t conflict may be asked (switched on)');
+    ok(R.coverFor(Object.assign({}, d, { people: people.map(p => p.id === 'm' ? P('m', 'Mary', { serveMany: true }) : p) }), turn).includes('m'), '…and with their yes, the second service is fine');
+    const old = R.coverFor(Object.assign({}, d, { rosterDouble: false }), turn);
+    ok(!old.includes('w') && !old.includes('g') && old.includes('m'), 'switch off: exactly today’s list (nobody already at that service)');
+  }
+
+  console.log('Conflicts: serving together (test 16)');
+  {
+    // Gary and Hope must serve together. Gary already holds Tea duty at 10am (by hand): the family is placed with Hope singing, and Gary is
+    // never put on Drums beside Tea duty to make it fit
+    const people = [P('g', 'Gary'), P('h', 'Hope')];
+    const d = base({ people, skills: [sk('g', 'drums'), sk('h', 'vocals')], positions: only(positions, ['tea', 'drums', 'vocals']), services: [s10],
+      groups: [{ id: 'fam', name: 'The Xs', kind: 'together', strength: 'must', memberIds: ['g', 'h'] }],
+      assignments: [{ id: 'x', serviceId: s10.id, positionId: 'tea', personId: 'g', status: 'accepted' }] });
+    const r = R.autoFill(d, [s10.id]);
+    ok(at(r, s10.id, 'h') === 'vocals' && !r.assignments.some(a => a.personId === 'g'), 'the family serves together, and Gary is not given Drums beside Tea duty');
+    ok(r.gaps.some(g => g.positionId === 'drums' && g.why.join().includes('Drums conflicts with Tea duty')), '…Drums stays empty, saying why');
+    // the family can't all serve when the only place for one of them would conflict: nobody from it is placed
+    const d2 = base({ people, skills: [sk('g', 'drums'), sk('h', 'tea')], positions: only(positions, ['tea', 'drums', 'unlock']), services: [s10],
+      groups: [{ id: 'fam', name: 'The Xs', kind: 'together', strength: 'must', memberIds: ['g', 'h'] }],
+      assignments: [{ id: 'y', serviceId: s10.id, positionId: 'unlock', personId: 'g', status: 'accepted' }] });
+    const r2 = R.autoFill(Object.assign({}, d2, { positions: d2.positions.map(p => p.id === 'unlock' ? Object.assign({}, p, { clash: ['drums'] }) : p) }), [s10.id]);
+    ok(!r2.assignments.some(a => a.personId === 'g' && a.positionId === 'drums'), 'a family member is never placed on a position that conflicts with one they hold');
+  }
+
+  console.log('Conflicts: teams (test 17)');
+  {
+    const people = [P('t1', 'Thandi'), P('t2', 'Sipho'), P('t3', 'Lee', { serveMany: true })];
+    const skills = [sk('t1', 'vocals'), sk('t2', 'guitar'), sk('t3', 'drums')];
+    const band = { id: 'band', kind: 'lineup', name: 'Band A', teamId: 'music', memberIds: ['t1', 't2', 't3'], seats: [{ id: 't1', p: 'vocals', n: 'Thandi' }, { id: 't2', p: 'guitar', n: 'Sipho' }, { id: 't3', p: 'drums', n: 'Lee' }], times: ['08:00', '10:00'], every: 'weekly', ifAway: 'standin', order: 0 };
+    const d = base({ people, skills, groups: [band], positions: only(positions, ['tea', 'vocals', 'guitar', 'drums']), services: [s8, s10],
+      assignments: [{ id: 'x', serviceId: s8.id, positionId: 'tea', personId: 't1', status: 'accepted' }] });
+    const seats8 = R.lineupSeats(d, band, s8);
+    ok(seats8.find(s => s.id === 't1').state === 'cant' && /conflicts with/.test(seats8.find(s => s.id === 't1').why), 'a seat is “cant” for a conflict (Thandi on Tea duty at 8am can’t sing)');
+    const at10 = Object.assign({}, d, { assignments: [{ id: 'y', serviceId: s8.id, positionId: 'guitar', personId: 't2', status: 'accepted', lineupId: 'band' }, { id: 'z', serviceId: s8.id, positionId: 'drums', personId: 't3', status: 'accepted', lineupId: 'band' }] });
+    const seats10 = R.lineupSeats(at10, band, s10);
+    ok(seats10.find(s => s.id === 't2').state === 'cant' && /another service that day/.test(seats10.find(s => s.id === 't2').why), '…and for a second service not agreed to (Sipho)');
+    ok(seats10.find(s => s.id === 't3').state === 'ok', '…but not for someone who said yes (Lee)');
+    const issues = R.lineupIssues(d, band).filter(x => x.kind === 'day');
+    ok(issues.length === 2 && issues.every(x => x.personId !== 't3'), 'a team at two services flags each member who hasn’t said yes to several services (' + issues.map(x => x.personId).join() + ')');
+    ok(!R.lineupIssues(Object.assign({}, d, { rosterDouble: false }), band).some(x => x.kind === 'day'), '…only once the church has switched conflicts on');
+    const twoSeats = Object.assign({}, band, { seats: band.seats.concat([{ id: 't1', p: 'tea', n: 'Thandi' }]) });
+    ok(R.lineupIssues(d, twoSeats).some(x => x.kind === 'conflict' && x.personId === 't1'), 'two seats of one person that conflict are flagged on the team (the New team window asks for an Okay)');
+  }
+
+  console.log('Conflicts: employed staff from Leave (test 18)');
+  {
+    const people = [
+      P('a', 'Full', { staff: { category: 'Full time' } }), P('b', 'Admin', { staff: { category: 'Administrator' } }), P('c', 'Gone', { staff: { category: 'Full time' }, active: false }),
+      P('d', 'Binned', { staff: { category: 'Part time' }, binnedAt: '2026-12-01' }), P('e', 'Volunteer', { appRole: 'admin' }), P('f', 'Part', { staff: { category: 'Part time' } }),
+      P('g', 'Died', { staff: { category: 'Full time' }, category: 'Deceased' })
+    ];
+    ok(R.staffIds(people, LeaveCore.tracksLeave).join() === 'a,f', 'set up in Leave with leave tracked: yes; Leave’s Administrator category, left, binned, died, or only app access: no');
+    ok(R.staffIds(people).length === 0, 'without LeaveCore’s own rule nobody counts (it is asked, never copied)');
+    // The yes-or-no mark on the person's card (employed), for phones that don't hold the staff details (T8a-2, F1)
+    ok(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => R.employed(people.find(p => p.id === id), LeaveCore.tracksLeave)).join() === 'true,false,true,true,false,true,true',
+      'the mark means set up in Leave with leave tracked, and nothing else (who has left, been binned or died is filtered where the list is read)');
+    ok(R.employed(people[0]) === null && R.employed(null, LeaveCore.tracksLeave) === false, '…without LeaveCore’s rule it can’t be worked out (null), so nothing is changed');
+    const marked = people.map(p => Object.assign({}, p, { staff: undefined }, R.employed(p, LeaveCore.tracksLeave) ? { employed: true } : {}));
+    ok(R.staffIds(marked, LeaveCore.tracksLeave, true).join() === 'a,f', 'read from the mark: the same people, with the same filters');
+    ok(R.staffIds(marked, LeaveCore.tracksLeave).length === 0 && R.staffIds(people, LeaveCore.tracksLeave, true).length === 0, 'the staff details are read only on a phone that holds them, the mark only on one that doesn’t');
+    ok(R.staffIds(marked.concat([P('h', 'Says so', { employed: 'yes' })]), null, true).join() === 'a,f', '…only a true mark counts, and LeaveCore isn’t needed to read it');
+  }
+
+  console.log('Conflicts: a department’s list is rewritten only when a mark changes (test 19)');
+  {
+    const people = [P('v', 'Vusi'), P('w', 'Wandile')];
+    const d = { people, positions: only(positions, ['drums']), skills: [sk('v', 'drums'), sk('w', 'drums')], blockouts: [], leave: [], groups: [] };
+    const before = R.teamPool(d, 'music', '2027-01-01');
+    ok(R.poolSig(R.teamPool(Object.assign({}, d, { staffIds: [] }), 'music', '2027-01-01')) === R.poolSig(before), 'nothing changed: the same list (not rewritten)');
+    ok(R.poolSig(R.teamPool(Object.assign({}, d, { people: [P('v', 'Vusi', { serveMany: false }), P('w', 'Wandile', { serveDouble: false })] }), 'music', '2027-01-01')) === R.poolSig(before), 'a box set to false: the same list');
+    ok(R.poolSig(R.teamPool(Object.assign({}, d, { people: [P('v', 'Vusi', { serveMany: true }), people[1]] }), 'music', '2027-01-01')) !== R.poolSig(before), 'a mark changes: a different list (rewritten)');
+    ok(R.poolSig(R.teamPool(Object.assign({}, d, { staffIds: ['w'] }), 'music', '2027-01-01')) !== R.poolSig(before), '…employed staff too');
+    ok(R.poolSig(R.teamPool(Object.assign({}, d, { people: [P('v', 'Vusi', { serveMany: true, email: 'v@example.com' }), people[1]] }), 'music', '2027-01-01')) === R.poolSig(R.teamPool(Object.assign({}, d, { people: [P('v', 'Vusi', { serveMany: true }), people[1]] }), 'music', '2027-01-01')), 'a change the list doesn’t carry (an email): not rewritten');
   }
 }
 

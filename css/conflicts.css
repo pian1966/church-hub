@@ -1,0 +1,19 @@
+/* Church & Trellis – Conflicts: the screens (js/conflicts-ui.js). Colours and sizes come from hub.css; this only lays things out. */
+.cf-panel { margin-top: 18px; }
+.cf-panel h2 { margin-top: 0; }
+.cf-h { margin: 16px 0 4px; font-size: 15px; }
+.cf-admin { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line, #e7e0d6); }
+.cf-cover { margin: 6px 0 10px; }
+.cf-add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; max-width: 520px; margin-bottom: 6px; }
+.cf-add .field { flex: 1 1 220px; margin: 0; }
+.cf-pair .row-menu { margin-left: auto; }
+.cf-win .tm-q { margin: 14px 0 6px; }
+.cf-win .pchips { margin-bottom: 4px; }
+.cf-ask { font-size: 16px; line-height: 1.45; margin: 0 0 8px; }
+.cf-sum { margin: 8px 0 0; padding-left: 18px; }
+.cf-sum li { margin: 3px 0; }
+.cf-by .cf-svc-pos { display: block; margin-top: 4px; }
+.cf-by .cf-svc-pos .link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.cf-me { margin-top: 12px; }
+.cand.red .tag.bad { margin-left: 6px; }
+@media (max-width: 480px) { .cf-add { max-width: none; } .cf-add .btn { width: 100%; } }

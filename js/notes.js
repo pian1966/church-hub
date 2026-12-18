@@ -128,6 +128,24 @@ var Notes = (function () {
     return out;
   }
 
+  /* ---------- people who may be overcommitted (step T8c) ---------- */
+  function overId(ym, me) { return 'oc_' + digits(ym) + '_' + me; }
+  /**
+   * For the church office and a department's leaders: one note for the first coming month with people who may be overcommitted
+   * (a conflict, or more than one service on a day without their yes). d = { me, ym, month (as it is read), n, T, TN }. Counts only,
+   * never names; the roster is where they are. Id oc_<month>_<reader>; never stored.
+   */
+  function over(d, now) {
+    var Rm = R(), T = d.T || fill, TN = d.TN || function (one, many, n, v) { return fill(n === 1 ? one : many, v); };
+    if (!d.me || !d.ym || !(d.n > 0)) return [];
+    return [local({ id: overId(d.ym, d.me), kind: 'direct', groupId: '', audience: '', about: 'overcommitted', aboutId: d.ym, title: T('May be overcommitted'),
+      body: TN('{n} person may be overcommitted on the {month} roster', '{n} people may be overcommitted on the {month} roster', d.n, { n: d.n, month: d.month || d.ym }),
+      fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, now)];
+  }
+  /** Parts of the notes that only the screens can work out (what the Rosters part holds) are given here by name and called with noteData's answer. */
+  var providers = {};
+  function provide(name, fn) { providers[name] = fn; }
+
   /* ---------- Petty cash ---------- */
   function round(e) { return e && e.backNote ? digits(e.decidedAt) : ''; }
   function lowId(tinId, pid) { return 'petty_' + tinId + '_low_' + pid; }
@@ -188,6 +206,7 @@ var Notes = (function () {
     d = d || {}; var t = now === undefined ? Date.now() : now, out = [], low = {};
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
     take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(petty, d.petty);
+    var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     return { notes: out, lowSince: low };
   }
@@ -217,6 +236,6 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

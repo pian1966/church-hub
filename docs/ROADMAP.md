@@ -287,8 +287,8 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   overcommitted warnings to department leaders, Roster coordinators and Administrators. Steps T8a (Opus, with an Architect's
   read) to T8e, after the Teams screens. This replaces "position clashes" above. **T8a (the engine, the Store, the one rule) built
   in 0.159.5**, the fixes from the Architect's read (T8a-2: the employed mark on the card, `Store.setServeDouble`, no Undo for taking
-  yourself off, the check before publishing lists only conflicts) in 0.159.6, waiting for the Architect's second read (T8b-2); still to do: the screens and the switch (T8c, what they may call:
-  `docs/architecture/handover/roster-conflicts-screens-sonnet.md`), the words (T8d), help and the selling points (T8e)
+  yourself off, the check before publishing lists only conflicts) in 0.159.6, the second read's fix in 0.159.7. **T8c (the screens and the switch) built
+  in 0.160.0** (`docs/architecture/handover/roster-conflicts-words.md`); still to do: the words checked by a fluent speaker (T8d), more help answers and the selling points (T8e)
 
 **Reminders and confirmations**
 - ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at

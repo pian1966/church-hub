@@ -567,7 +567,7 @@ module.exports = async function (ctx) {
   const row = n => s.page.$$eval('#modal .list .item', (els, n) => els.filter(e => e.querySelector('b').textContent === n).map(e => ({ t: e.textContent, off: e.disabled, warn: !!e.querySelector('.tag.warn') }))[0], n);
   const oTim = await row('Tim Jacobs'), oKavi = await row('Kavi Govender'), oSam = await row('Sam Peters');
   check(oTim && !oTim.off && oTim.warn && /is on a draft for Welcome/.test(oTim.t) && !/serving/.test(oTim.t) && oKavi && !oKavi.off && /is on a draft for Welcome · 08:00/.test(oKavi.t), 'the office’s Add someone: someone on another team’s draft is a warning, not a block – the same words as a leader’s list');
-  check(oSam && oSam.off && /Already serving that day/.test(oSam.t), '…and someone with a real turn at that service is still not offered');
+  check(oSam && !oSam.off && oSam.warn && /Also on Door at this service/.test(oSam.t), '…and someone with a real turn at that service in another position is offered too, in amber (by hand it is allowed, roster-conflicts-design.md)');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/office-add.png' });
   await finish(s);
 

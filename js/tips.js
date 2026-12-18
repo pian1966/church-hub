@@ -256,6 +256,7 @@
 
   var TIPS = [
     { id: 'team-ask', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.') },
+    { id: 'team-turns', btn: ['Rosters', 'Departments', 'New team'], who: ['admin', 'rosters'], app: 'rosters', href: '#/rosters/teams', text: TX('Two bands in one department? Make each one a team (Rosters → Departments → New team). They take turns by themselves, and one tap under a date puts a team on a Sunday.') },
     { id: 'bio-lock', btn: ['Me'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Worried about someone picking up your phone? Under Me, Keep it private on this phone asks for your fingerprint or face when you open Church & Trellis.') },
     { id: 'pastoral-overview', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits/map', text: TX("Wondering who has not been visited in a while? Under Pastoral care \u2192 Map, the Gaps button shines a light on those households, and Reports prepares the monthly summary and the Council report.") },
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },

@@ -107,6 +107,20 @@ On **Me → Serving**, find the position under **Where I serve** and tap **Chang
 **Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay in the department), or
 **I'd like to stop serving here**. Add a note (e.g. *busy with exams until June*) and send it to the roster coordinator.
 
+## I serve in a team. What do I see?
+For: Everyone who serves
+Also asked: My band. Who is in my team? Who is my team leader? Leave a team. What is Band A? My teams. Why does my roster say "with Band A"?
+
+A team is a few people who serve together in one department, such as a band. If you are in one, **Me → Serving** has **My teams** above your scheduled positions. Each team shows its name and department, who you serve with ("You serve with Clare J. (Keys) and Pieter v. (Guitar)"), your position, its services and how often it serves, and its leader if it has one. You see the names of the people in your team even where your church has switched **Who's serving with you** off. Only names and positions are shown, never contact details.
+
+What happens next: your scheduled positions say "with" the team's name, and so do your messages and reminders. **Yes**, **Yes to all** and **I can't make it** work as for any other scheduled position. You are not told anything extra when a team is set up or changed; you hear with the roster, when it is published. If you asked to join a team, **Waiting for an answer** and **Take back** are here too.
+
+Who sees it: the church office, the department's leaders and the people in your team can see the team. Everyone who can see the roster sees the team's name on the dates the team serves.
+
+How to change it: you can't leave a team yourself. The page says who to ask: "To change your team, ask {leader} or the church office." To serve less, or take a break, use **Change** under **Where I serve**: a break or days away always win over the team's rhythm. Your own choice of how often still decides the rest of your serving, and being in a team never changes it. To ask to join another team, see **How do I join a team?** on the Serve page.
+
+Who is told: nobody is told that you are in a team. If you can't make a Sunday, use **I can't make it**; who is told is as for any other scheduled position.
+
 ## Can I serve with my family or friends?
 For: Everyone
 Also asked: Put me on the same Sunday as my wife. Keep us together.

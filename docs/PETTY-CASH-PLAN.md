@@ -268,7 +268,7 @@ Choices made while building:
   heading on Waiting for approval; a three-way switch per tin and a tag on tins that differ from the church.
 
 ## Built so far (finishing – 2 Dec 2026, Opus, 0.134.0)
-- **Messages** (`Petty.notices`, `Petty.noteWords`; from 0.159.3, one shape for notes step 2b, worked out on the reader's phone by
+- **Messages** (`Petty.notices`, `Petty.noteWords`; from 0.159.4, one shape for notes step 2b, worked out on the reader's phone by
   `js/notes.js` and never written – `tell`, `Store.onPettySaved`, `Store.pettyNote` and the rules' `pettyNote` were removed; what follows
   is how they were sent from 0.134.0 to 0.159.2, and who is told is still exactly this). The old messages rules let none of these through (a spender may only write to a minister or a Midweek Group leader), so
   a petty cash message is its own kind: `kind: 'direct'`, `about: 'petty'`, `aboutId` (the entry, or the tin when low), `petty` (what it

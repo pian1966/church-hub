@@ -366,7 +366,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   or text anyone sent. Nothing new is collected or kept anywhere; what the phone keeps is which of these notes were read or
   "deleted" (hidden), as record numbers, for that sign-in only – never on a shared or public computer – and it is cleared at
   sign-out, when the device's copy is wiped, on a deletion request and when "shared or public computer" is ticked. From step 2b
-  (0.159.3) none of these notes is written to the database any more, and the database refuses them; notes stored before stay until
+  (0.159.4) none of these notes is written to the database any more, and the database refuses them; notes stored before stay until
   they are deleted, like any message.
 - To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
 
@@ -621,7 +621,7 @@ nobody connects a Google account, and what is in the meeting or the document sta
   cash. The amount, what it was for and who spent it are shown only when the reader, who may see that entry, opens Messages. Never
   the slip photo. **Purpose and basis:** the same as the entries. From 0.158.5 (one shape for notes, step 2a) the reader's own phone also
   works each of these notes out from the entry or tin it already holds – nothing new is kept, and nobody gets a note about an entry their
-  phone may not load. From 0.159.3 (step 2b) they are no longer written or kept in the database (the database refuses them); notes
+  phone may not load. From 0.159.4 (step 2b) they are no longer written or kept in the database (the database refuses them); notes
   stored before stay until deleted, like any message. Read or not, for a worked-out note, is kept on that phone only (record
   numbers), and cleared at sign-out.
 - **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or

@@ -425,6 +425,225 @@
     }
   };
 
+  /* ---------- T5: a team on a date, in one tap (docs/architecture/handover/teams-design.md 3.8, 5.5 and 5.6) ----------
+   * The roster (Rosters), My department and the leader's page show a department's teams as small chips under each service date. One tap
+   * puts the whole team on that date (Store.putLineupOn); a team that is on can be taken off (Store.takeLineupOff); another team's chip
+   * swaps. People are told, or the change waits under Send updates, exactly as for one person: Rosters hands over what it already does
+   * for one person (setHelpers: tell, untell, toldText, held, lateMode). Who may is only ever Hub.can; what happens is the data layer's. */
+  var help = {};
+  function monthOfSvc(sv) { return R.monthOf(sv.date); }
+  function mayPut(deptId, sv) { return H.can('*') || H.can('rosters.manage') || H.can('rosters.leaderEdit', deptId, monthOfSvc(sv)); }
+  function teamName(deptId, id) { var dp = dept(deptId), g = S.get('groups', id); return ((dp && dp.lineupNames) || {})[id] || (g && g.name) || ''; }
+  /** A team's name from its id, wherever it is (the department's lineupNames: everyone holds them). */
+  function teamNameAny(id) {
+    var g = S.get('groups', id); if (g && g.teamId) return teamName(g.teamId, id);
+    var hit = S.list('teams').filter(function (dp) { return dp.lineupNames && dp.lineupNames[id]; })[0];
+    return hit ? hit.lineupNames[id] : '';
+  }
+  function daysApart(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000); }
+  /** The ids of this department's teams that are on at a service (a declined place doesn't count). */
+  function onAt(deptId, sid) {
+    var out = [];
+    S.find('assignments', function (a) { return a.serviceId === sid && a.lineupId && a.status !== 'declined'; }).forEach(function (a) {
+      var po = pos(a.positionId); if (po && po.teamId === deptId && out.indexOf(a.lineupId) < 0) out.push(a.lineupId);
+    });
+    return out;
+  }
+  /** Is there anything to show in a department's Teams row on these services? (No row, no empty section, when not.) */
+  function hasChips(deptId, svcs) {
+    var gs = teamsOf(deptId).filter(function (g) { return !g.rest; });
+    return (svcs || []).some(function (sv) { return !R.isCancelled(sv) && (onAt(deptId, sv.id).length || gs.some(function (g) { return (g.times || []).indexOf(Serving.slotOf(sv)) >= 0; })); });
+  }
+  /** One department's teams on one service date, as chips: filled in when on, a quiet dot on the one due next. d: the engine's data.
+   *  Someone who may not put a team on sees only the names of the teams that are on. */
+  function dateChips(deptId, sv, d, o) {
+    if (!sv || R.isCancelled(sv)) return '';
+    o = o || {};
+    var may = o.may !== undefined ? o.may : mayPut(deptId, sv), past = sv.date < H.today(), onIds = onAt(deptId, sv.id), ids = onIds.slice(), nextId = '', when = H.fmt(sv.date, true);
+    if (may && !past && d) {
+      var rest = [], due = [];
+      try { rest = R.lineupDue(d, deptId, sv, { all: true }); due = R.lineupDue(d, deptId, sv); } catch (e) { rest = []; due = []; }
+      rest.forEach(function (g) { if (ids.indexOf(g.id) < 0 && !g.rest) ids.push(g.id); });
+      nextId = !onIds.length && due[0] ? due[0].id : '';
+    }
+    var order = teamsOf(deptId).map(function (g) { return g.id; });
+    ids.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    var twice = [];
+    onIds.forEach(function (id) {
+      var g = S.get('groups', id); if (!g || !d) return;
+      issuesOf(g, d).forEach(function (x) { if (x.kind === 'twice' && x.date === sv.date) twice.push(x.text); });
+    });
+    var chips = ids.map(function (id) {
+      var nm = teamName(deptId, id); if (!nm) return '';
+      var on = onIds.indexOf(id) >= 0, next = id === nextId;
+      if (!may) return on ? '<span class="tm-chip on">' + esc(nm) + '</span>' : '';
+      var label = on ? T('{team} is on {date}. Tap to take it off.', { team: nm, date: when }) : next ? T('Put {team} on {date} (it is due next)', { team: nm, date: when }) : T('Put {team} on {date}', { team: nm, date: when });
+      return '<button type="button" class="tm-chip' + (on ? ' on' : '') + (next ? ' next' : '') + '" data-act="rosters:tmput" data-t="' + esc(id) + '" data-s="' + esc(sv.id) + '" aria-pressed="' + on + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + esc(nm) + (next ? '<i class="tm-dot" aria-hidden="true">•</i>' : '') + '</button>';
+    }).join('');
+    return chips ? '<div class="tm-chips">' + chips + '</div>' + twice.map(function (t) { return '<small class="tm-twice">⚠ ' + esc(t) + '</small>'; }).join('') : '';
+  }
+
+  /* the bar with Undo (the same look as the Undo bar after a change; this one is for a whole team) */
+  var bar = null, barTimer = null, undoFn = null;
+  function barEl() {
+    if (bar && document.body.contains(bar)) return bar;
+    bar = document.createElement('div'); bar.id = 'tm-bar'; bar.className = 'undo-bar tm-bar'; bar.setAttribute('role', 'status'); bar.hidden = true;
+    document.body.appendChild(bar); return bar;
+  }
+  function barHide() { clearTimeout(barTimer); undoFn = null; if (bar) bar.hidden = true; }
+  function barSay(text, warn, undo, bad) {
+    var b = barEl(); clearTimeout(barTimer); undoFn = undo || null;
+    b.innerHTML = '<span class="tm-bar-t' + (bad ? ' bad' : '') + '">' + esc(text) + (warn ? '<small class="tm-bar-w">⚠ ' + esc(warn) + '</small>' : '') + '</span>' +
+      (undo ? '<button type="button" class="btn small" data-act="rosters:tmundo">' + T('Undo') + '</button>' : '') + '<button type="button" class="icon-btn ghost" data-act="rosters:tmbarx" aria-label="' + esc(T('Close')) + '">' + H.icon(H.ICON.x, 16) + '</button>';
+    b.hidden = false; barTimer = setTimeout(barHide, 14000);
+  }
+
+  function offText(res) {
+    var t = res.queued ? TN('{n} change waiting – use Send updates to tell them', '{n} changes waiting – use Send updates to tell them', res.queued) : '';
+    if (res.told) t += (t ? ' · ' : '') + TN('{n} person told they’re no longer needed', '{n} people told they’re no longer needed', res.told);
+    return t;
+  }
+  /** Who will be told about taking a team off, in words (as a single scheduled position: a draft tells nobody, a published month waits under Send updates). */
+  function whoLine(turns) {
+    if (!turns.length || !help.held) return '';
+    if (turns.every(help.held)) return T('Nobody is told until this month’s roster is published');
+    if (turns.every(help.lateMode)) return T('The change waits under Send updates, so nobody is told yet.');
+    return T('Anyone who was told is told they are no longer needed.');
+  }
+  function turnsOf(g, sv) { return S.find('assignments', function (a) { return a.serviceId === sv.id && a.lineupId === g.id; }); }
+  /** Take a team off a service: anyone who was told is handled as for one person, then the data layer takes its places off. Resolves who was told. */
+  function takeOff(g, sv) {
+    var res = { told: 0, queued: 0 };
+    turnsOf(g, sv).forEach(function (a) { var r = help.untell ? help.untell(a) : ''; if (r === 'told') res.told++; else if (r === 'queued') res.queued++; });
+    return S.takeLineupOff(g.id, sv.id).then(function () { return res; });
+  }
+  /** Put a team on a service by hand and tell people as for one person. Resolves { added, plan, told }. */
+  function putOn(g, sv) {
+    var d = data(g.teamId) || undefined;
+    return S.putLineupOn(g.id, sv.id, d).then(function (r) {
+      r.told = r.added.length && help.tell ? help.tell(r.added, 'ask') : null;
+      return r;
+    });
+  }
+  function sooner(g, sv) {
+    var d = data(g.teamId), last = '';
+    try { last = d ? R.lineupLast(d, g, sv.date) : ''; } catch (e) { last = ''; }
+    return last && daysApart(last, sv.date) < R.lineupDays(g) ? last : '';
+  }
+  function outLines(g, plan) {
+    return ((plan && plan.out) || []).map(function (x) { return T('{name} can’t serve ({why}), so {position} is open.', { name: seatName(g, x.id), why: x.why, position: (pos(x.p) || {}).name || '' }); });
+  }
+  function putSaid(g, sv, r, early, undo) {
+    var bits = [T('{team} is on {date}.', { team: g.name, date: H.fmt(sv.date, true) })].concat(outLines(g, r.plan));
+    var told = r.told && help.toldText ? help.toldText(r.told) : ''; if (told) bits.push(told);
+    barSay(bits.join(' '), early ? T('{team} had its last turn on {date}, sooner than its rhythm allows.', { team: g.name, date: H.fmt(early, true) }) : '', undo);
+  }
+  function failed(e) { barSay(errText(e), '', null, true); }
+  function putOne(g, sv) {
+    var early = sooner(g, sv);
+    putOn(g, sv).then(function (r) {
+      H.render();
+      if (!r.added.length) { barSay([r.plan.why || T('Nobody from {team} could be put on {date}.', { team: g.name, date: H.fmt(sv.date, true) })].concat(outLines(g, r.plan)).join(' '), '', null, true); return; }
+      putSaid(g, sv, r, early, function () {
+        return takeOff(g, sv).then(function (res) { H.render(); barSay(T('{team} is off {date}.', { team: g.name, date: H.fmt(sv.date, true) }) + (offText(res) ? ' ' + offText(res) : '')); });
+      });
+    }, function (e) { H.render(); failed(e); });
+  }
+  function swapOne(g, other, sv) {
+    var early = sooner(g, sv), name = H.fmt(sv.date, true);
+    takeOff(other, sv).then(function (res) {
+      var back = function (e) {   // the new team couldn't be put on: the first one goes back
+        return putOn(other, sv).then(function () { throw e; }, function () { throw e; });
+      };
+      return putOn(g, sv).then(function (r) {
+        if (!r.added.length) return back(new Error(r.plan.why || T('Nobody from {team} could be put on {date}.', { team: g.name, date: name })));
+        return r;
+      }, back);
+    }).then(function (r) {
+      H.render();
+      putSaid(g, sv, r, early, function () {
+        return takeOff(g, sv).then(function () { return putOn(other, sv); }).then(function () { H.render(); barSay(T('{team} is on {date}.', { team: other.name, date: name })); }, failed);
+      });
+    }, function (e) { H.render(); failed(e); });
+  }
+  function offWindow(g, sv) {
+    var title = T('Take {team} off {date}', { team: g.name, date: H.fmt(sv.date, true) }), who = whoLine(turnsOf(g, sv));
+    H.modal(H.dialogHead(title, (dept(g.teamId) || {}).name || '') + '<div class="dlg-body"><p>' + esc(T('Its scheduled positions on {date} are taken off. Nobody else on the roster changes.', { date: H.fmt(sv.date, true) })) + '</p>' +
+      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmoffgo" data-t="' + esc(g.id) + '" data-s="' + esc(sv.id) + '">' + esc(title) + '</button></div>', title);
+  }
+  function swapWindow(g, other, sv) {
+    var title = T('Put {team} on instead of {other}?', { team: g.name, other: other.name }), who = whoLine(turnsOf(other, sv));
+    H.modal(H.dialogHead(title, H.fmt(sv.date, true)) + '<div class="dlg-body"><p>' + esc(T('{other} is taken off {date}, and {team} is put on.', { other: other.name, team: g.name, date: H.fmt(sv.date, true) })) + '</p>' +
+      (who ? '<p class="hint">' + esc(who) + '</p>' : '') + '</div><div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:tmswapgo" data-t="' + esc(g.id) + '" data-o="' + esc(other.id) + '" data-s="' + esc(sv.id) + '">' + T('Swap') + '</button></div>', title);
+  }
+  Object.assign(actions, {
+    tmput: function (el) {
+      var g = S.get('groups', el.dataset.t), sv = S.get('services', el.dataset.s);
+      if (!g || g.kind !== 'lineup' || !sv || !mayPut(g.teamId, sv)) return;
+      var on = onAt(g.teamId, sv.id);
+      if (on.indexOf(g.id) >= 0) return offWindow(g, sv);
+      if (on.length) return swapWindow(g, S.get('groups', on[0]) || { id: on[0], teamId: g.teamId, name: teamName(g.teamId, on[0]) }, sv);
+      putOne(g, sv);
+    },
+    tmoffgo: function (el) {
+      var g = S.get('groups', el.dataset.t), sv = S.get('services', el.dataset.s); if (!g || !sv || !mayPut(g.teamId, sv)) return H.closeModal();
+      takeOff(g, sv).then(function (res) {
+        H.closeModal(); H.render();
+        barSay(T('{team} is off {date}.', { team: g.name, date: H.fmt(sv.date, true) }) + (offText(res) ? ' ' + offText(res) : ''), '', function () {
+          return putOn(g, sv).then(function (r) { H.render(); if (r.added.length) putSaid(g, sv, r, '', null); }, failed);
+        });
+      }, function (e) { H.closeModal(); failed(e); });
+    },
+    tmswapgo: function (el) {
+      var g = S.get('groups', el.dataset.t), other = S.get('groups', el.dataset.o), sv = S.get('services', el.dataset.s);
+      if (!g || !other || !sv || !mayPut(g.teamId, sv)) return H.closeModal();
+      H.closeModal(); swapOne(g, other, sv);
+    },
+    tmundo: function () { var f = undoFn; barHide(); if (f) Promise.resolve(f()).then(null, failed); },
+    tmbarx: function () { barHide(); }
+  });
+
+  /** Under the summary after Suggest: a team that stood down, serves one short or has no room gets one plain line, and a team with
+   *  certain Sundays says which. (The reasons are the engine's own words; each suggestion carries "Team: …" or "Standing in with …".) */
+  function suggestLines(res) {
+    var out = [], seen = {}, add = function (s) { if (s && !seen[s]) { seen[s] = 1; out.push(s); } };
+    ((res && res.lineups) || []).forEach(function (e) {
+      var sv = S.get('services', e.serviceId), g = S.get('groups', e.lineupId), when = sv ? H.fmt(sv.date, true) + ': ' : '';
+      if (!e.placed && e.why) add(when + e.why);
+      if (e.placed && g && g.weeks) add(T('{team} serves the {which} Sunday', { team: g.name, which: listOf(String(g.weeks).split('').map(function (n) { return ord(+n); })) }));
+    });
+    ((res && res.gaps) || []).forEach(function (x) {
+      var sv = S.get('services', x.serviceId); if (x.held && x.why && x.why[0]) add((sv ? H.fmt(sv.date, true) + ': ' : '') + x.why[0]);
+    });
+    return out;
+  }
+  /** A line from RosterCore.check about a team: its date (yyyy-mm-dd) in the way the app shows dates. */
+  function checkText(p) {
+    var sv = p && p.lineupId && S.get('services', p.serviceId);
+    return sv && p.text ? String(p.text).replace(sv.date, H.fmt(sv.date, true)) : (p && p.text) || '';
+  }
+  /** "In Band A": the teams a person has a seat in for a position (RosterCore.candidates carries their ids). '' for none. */
+  function inTeams(ids) {
+    var names = (ids || []).map(teamNameAny).filter(Boolean);
+    return names.length ? T('In {team}', { team: names.join(', ') }) : '';
+  }
+  /** The name of the team a "Who's serving with you" person is serving with (crews carry l), '' for none. */
+  function crewTeam(x) { return x && x.l ? teamNameAny(x.l) : ''; }
+  /** The day-before note when one of the turns is a team's: the same words as the data layer's, with "with {team}" after each role. '' when none is. */
+  function dayNote(m) {
+    if (typeof Remind === 'undefined') return '';
+    var turns = (m.turns || []).map(function (id) { return S.get('assignments', id); }).filter(Boolean);
+    if (!turns.some(function (a) { return a.lineupId; })) return '';
+    var first = S.get('services', turns[0].serviceId); if (!first) return '';
+    var d = first.date.split('-').map(Number), day = new Date(Date.UTC(d[0], d[1] - 1, d[2])), label = I18n.dow()[day.getUTCDay()] + ' ' + d[2] + ' ' + I18n.mon()[d[1] - 1];
+    var items = turns.map(function (a) {
+      var sv = S.get('services', a.serviceId) || {}, po = pos(a.positionId) || {}, w = withTeam(a);
+      return { time: sv.time || '', role: (po.name || (dept(po.teamId) || {}).name || '') + (w ? ' ' + w : '') };
+    });
+    return '<p class="msg-body">' + esc(Remind.dayText(label, items, T)).replace(/\n/g, '<br>') + '</p>';
+  }
+
+
   /** The note in Messages "{name} asks to join {team}" (worked out by js/notes.js): the words, and the way to the team's card. */
   function askNote(m) {
     var o = S.get('serveOffers', m.aboutId), href = '';
@@ -434,6 +653,8 @@
 
   window.TeamsUI = {
     askNote: askNote, actions: actions, strip: strip, meCards: meCards, withTeam: withTeam, withLine: withLine, serveLine: serveLine, personTeams: personTeams, rhythm: rhythm,
+    dateChips: dateChips, hasChips: hasChips, suggestLines: suggestLines, checkText: checkText, inTeams: inTeams, crewTeam: crewTeam, dayNote: dayNote,
+    setHelpers: function (h) { help = h || {}; },
     setData: function (fn) { dataFn = fn; }, mine: mine
   };
 })();

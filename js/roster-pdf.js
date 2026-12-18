@@ -7,7 +7,7 @@
  *           landscape, heading, sub, church, ink, line, soft,              ink/line/soft = the service's colours (#rrggbb)
  *           cols: [{ l1, l2, off, note, short, ink, line, soft }],                 the dates across the top; off = the service isn't held that day;
  *                                                                           ink/line/soft = that service's own colours (else the page's)
- *           rows: [{ team: 'Music' } | { label: 'Sound desk', cells: [{ names: [], na, off }] }],
+ *           rows: [{ team: 'Music' } | { label: 'Sound desk', cells: [{ names: [], na, off }] } | { label: 'Team', tm: true, cells: … } (the teams on each date, in bold)],
  *           footL, footR }
  * RosterPDF.make(pages) → the file as a string of one-byte characters (RosterPDF.bytes turns it into a Uint8Array).
  * Letters outside Western European writing (WinAnsi) are drawn as "?" – the printed version shows them all.
@@ -156,7 +156,7 @@ var RosterPDF = (function () {
       }
       var labelLines = wrap(row.label, FS, labelW - 2 * PAD, true), most = labelLines.length;
       var cellLines = row.cells.map(function (c) {
-        var ls = []; (c.names || []).forEach(function (nm) { wrap(nm, FS, cw - 2 * PAD).forEach(function (l, i) { ls.push(i ? ' ' + l : l); }); });
+        var ls = []; (c.names || []).forEach(function (nm) { wrap(nm, FS, cw - 2 * PAD, !!row.tm).forEach(function (l, i) { ls.push(i ? ' ' + l : l); }); });
         if (ls.length > most) most = ls.length; return ls;
       });
       h = most * LH + 2 * PAD - 1;
@@ -168,7 +168,7 @@ var RosterPDF = (function () {
         if (c.off) return;
         rect(x, y, cw, h, '#FFFFFF', '#999999');
         if (c.na) hatch(x, y, cw, h, '#D5D5D5');
-        cellLines[i].forEach(function (l, k) { text(l, x + PAD, y + PAD + FS + k * LH - 1, FS, false, '#000000'); });
+        cellLines[i].forEach(function (l, k) { text(l, x + PAD, y + PAD + FS + k * LH - 1, FS, !!row.tm, '#000000'); });   // a team's name is in bold words, so a black-and-white printer keeps it
       });
       y += h;
     }

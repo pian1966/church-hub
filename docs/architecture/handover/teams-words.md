@@ -111,3 +111,32 @@ Same places as above (`js/i18n/rosters.js` and `js/lang/st.js`). Every isiZulu, 
 - `Ask`
 
 The other 21 files in `js/lang/`: nothing added (they are translated before a release).
+
+## T5 (teams-screens-b, 18 Dec 2026)
+
+Same places as above (`js/i18n/rosters.js` and `js/lang/st.js`). Every isiZulu, isiXhosa and Sesotho line still needs a fluent speaker. Reused, not new: `Teams`, `Team` (the printed roster's row label, from `js/i18n/import.js` – there isiZulu says "Ithimba", while everywhere else in the team screens isiZulu says "iqembu"; the translator should decide which one the printed row uses), `Undo`, `Close`, `Cancel`, `with {team}`, `Team: {name}`, `Standing in with {team} for {name}` and the "{n} change(s) waiting – use Send updates to tell them" lines.
+
+- `{team} is on {date}. Tap to take it off.`
+- `Put {team} on {date} (it is due next)`
+- `Put {team} on {date}`
+- `{n} person told they’re no longer needed`
+- `{n} people told they’re no longer needed`
+- `The change waits under Send updates, so nobody is told yet.`
+- `Anyone who was told is told they are no longer needed.`
+- `{name} can’t serve ({why}), so {position} is open.`
+- `{team} is on {date}.`
+- `{team} had its last turn on {date}, sooner than its rhythm allows.`
+- `Nobody from {team} could be put on {date}.`
+- `{team} is off {date}.`
+- `Take {team} off {date}`
+- `Its scheduled positions on {date} are taken off. Nobody else on the roster changes.`
+- `Put {team} on instead of {other}?`
+- `{other} is taken off {date}, and {team} is put on.`
+- `Swap`
+- `{team} serves the {which} Sunday`
+- `In {team}`
+- `Teams with someone missing`
+- `With {team}` is added to Messages and reminders by the screen, not by the data layer, so the day-before note is the one place that builds its words twice (`dayBeforeWords` in `js/store.js` and `TeamsUI.dayNote`).
+- What's new on Home: one line, `On the roster, tap a team’s name under a date …` (`js/i18n/tips.js`, `js/lang/st.js`).
+
+The other 21 files in `js/lang/`: nothing added (they are translated before a release).

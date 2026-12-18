@@ -398,3 +398,13 @@ A team is a few people who serve together in one department, such as a worship b
 The church office, and a department's leaders while they roster it, set teams up on **Rosters → Departments** (or **My department**): under **Teams**, tap **New team**, tap the people in their positions and the services, then **Create team**. Tap a team's card to change it (it saves as you go), and use ☰ for **Take a break** (then **Serve again**) or **Delete team**. Deleting asks first, and scheduled positions already on a roster stay.
 
 If you serve, **Me → Serving** shows your team, the people you serve with and your position. On **Serve**, **Ask to join a team** lets you choose a team in your department, or **A new team** with the people you would like to serve with. The team's leader and the church office see your request, and nothing changes until one of them answers: on the team's card they tap **Add to the team** or **Not now**. Until then you can see it on **Me → Serving**, and **Take back** withdraws it.
+
+## How do I put a team on a date?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Roster a whole band at once. Put Band A on Sunday. Take a team off a Sunday. Swap one team for another. Why does the roster say "with Band A"? Undo putting a team on.
+
+On the roster grid (**Rosters**) a department that has teams has a **Teams** row, with each team as a small button under each date. A department's leader sees the same buttons under each service on **My department**. Tap a team's name under a date and the whole team goes on that date, in their positions, in one tap. The team whose turn it is next has a small dot. A bar at the bottom says who is on, and who could not be placed and why (someone away, no room left), and **Undo** takes the team off again.
+
+In a month that is still a draft, nobody is told. In a month that is already published, the change waits under **Send updates**, as it does for one person. To take a team off, tap its name again, then **Take {team} off**; only that team's positions on that date go. To put the other team on instead, tap the other team's name and then **Swap**.
+
+A line in amber under a date means the team is serving two Sundays running, or served sooner than its rhythm allows. It is a warning only; nothing is stopped. Messages, reminders and the printed roster say "with" the team's name, and the printed roster has a **Team** row at the top of the department's block.

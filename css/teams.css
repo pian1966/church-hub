@@ -41,3 +41,25 @@ button.tm-main:hover, button.tm-main:focus-visible { background: var(--accent-so
 .tm-waiting { margin-bottom: 12px; }
 .with-team { display: block; color: var(--muted, inherit); }
 .serve-teams { margin: 0 0 10px; font-size: 14px; }
+
+/* T5: a team on a date (js/teams-ui.js dateChips): small chips under each service date on the roster and the leader's page */
+.tm-row th { font-weight: 600; font-size: 12px; color: var(--muted, inherit); vertical-align: middle; }
+.tm-row td { vertical-align: top; }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; }
+.tm-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 11px; border-radius: 999px; border: 1px dashed var(--line); background: none; font: inherit; font-size: 13px; color: inherit; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+span.tm-chip { cursor: default; }
+.tm-chip:hover, .tm-chip:focus-visible { background: var(--accent-soft); outline: none; }
+.tm-chip.on { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.tm-chip.next { border-style: solid; }
+.tm-dot { font-style: normal; color: var(--muted, inherit); line-height: 1; opacity: .75; }
+.tm-twice { display: block; margin: 0 0 6px; padding: 4px 8px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 12px; line-height: 1.3; }
+.lsvc > .tm-chips { margin: 0 0 8px; }
+.tm-sum { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+.tm-bar { max-width: min(94vw, 560px); border-radius: 18px; align-items: flex-start; }
+.tm-bar-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.tm-bar-t.bad { color: #ffd6d0; }
+.tm-bar-w { display: block; margin-top: 4px; color: #ffe2a8; font-size: 13px; }
+.tm-bar .btn { flex: 0 0 auto; }
+.crew-lineup { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted, inherit); }
+@media print { .tm-chips, .tm-bar { display: none !important; } }
+@media print { #print-only.roster tr.ro-teamline th, #print-only.roster tr.ro-teamline td { font-weight: 700; } }

@@ -357,17 +357,7 @@
       .forEach(function (id) { mine(id, H.name(S.get('people', id))); });
   }
 
-  /* ---------- Messages (Petty.notices: who is told what; firestore.rules pettyNote checks each one) ---------- */
-  function alivePerson(p) { return !!p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; }
-  /** Administrators and Council members: the list the Administrators' app keeps in Settings (Store.pettyApprovers – a Keeper who isn't
-   *  on the staff can't read who is an Administrator), with those this person can see themselves (staff see everyone; the Leadership
-   *  groups they can see) in case the list is behind. The database rules check each one told. */
-  function addAll(out, ids) { (ids || []).forEach(function (id) { if (id && out.indexOf(id) < 0) out.push(id); }); return out; }
-  function adminIds() { return addAll(S.pettyApprovers().admins, S.find('people', function (p) { return p.appRole === 'admin' && alivePerson(p); }).map(function (p) { return p.id; })); }
-  function councilIds() {
-    var out = S.pettyApprovers().council; S.list('leaderBodies').forEach(function (b) { if (/council/i.test(b.name || '')) addAll(out, b.memberIds); });
-    return out;
-  }
+  /* ---------- Messages (Petty.notices: who is told what – worked out on each reader's own phone, js/notes.js; never written) ---------- */
   /** The words of a message about petty cash, in the reader's language: { title, body }, or null when it can't be worked out. */
   function noteText(note, x) {
     var w = P.noteWords(note, x); if (!w) return null; var f = w.fill;
@@ -376,25 +366,6 @@
         amount: money(f.amount), why: f.why, month: f.month ? mname(f.month) : '' };
     return { title: T(w.title), body: T(w.body, vals) };
   }
-  /** After a change reaches the database (Store.onPettySaved – also a spend sent later from the phone's waiting list): tell whoever
-   *  needs to know, one message each, in this person's language (the reader sees it in theirs when the entry is there to read). */
-  function tell(info) {
-    var u = me(); if (!u || !live() || !H.isOn('messages') || !info || !info.next) return;
-    var next = info.next, st = S.settings();
-    var list = P.notices(info.prev, next, { id: u.id, ids: [u.id] }, { settings: st, tin: S.get('pettyTins', next.tin), keepers: P.keepers(st),
-      admins: adminIds(), council: councilIds(), tins: info.tins });
-    list.forEach(function (n) {
-      var about = n.note === 'low' ? Object.assign({ id: n.aboutId }, S.get('pettyTins', n.aboutId) || {}, { cash: info.tins[n.aboutId].after }) : next;
-      var w = noteText(n.note, about); if (!w) return;
-      var to = S.get('people', n.to) || null, tn = S.get('pettyNames', n.to);
-      S.pettyNote({ id: n.id, kind: 'direct', groupId: '', audience: to ? H.name(to) : tn ? tn.name : '', about: 'petty', aboutId: n.aboutId, petty: n.note,
-        // the message itself holds only its title: Administrators and Pastors read every message, and Pastors don't see petty cash –
-        // the words with the amount and names are made when the reader, who may see the entry, opens Messages (noteFor)
-        title: w.title.slice(0, 120), body: T('Open Petty cash to see it.'), fromId: u.id, fromName: Msg.nameOf(S.get('people', u.id) || u), to: [n.to], deliveredBy: [u.id], readBy: [u.id] });
-    });
-    keepNames();
-  }
-  S.onPettySaved(function (info) { setTimeout(function () { tell(info); }, 0); });
   /** For Messages (js/mod-messages.js): a petty cash message in the reader's language, made from the entry (or tin) as it is now,
    *  and the way to it – or null when Petty cash is off (then the message's own words are shown: its title and "Open Petty cash"). */
   function noteFor(m) {

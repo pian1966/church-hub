@@ -1105,13 +1105,6 @@ service cloud.firestore {
         let q = get(pettyRef('awayAsks', tn[0])).data;
         return tn.size() == 1 && q.get('teamId', '') is string && q.get('teamId', '') != '' && rostersTeam(q.teamId) && m.to.hasOnly(q.get('people', []));
       }
-      // Roster reminders (js/remind.js): each person's own app writes them to that person alone, with a fixed id so never twice -
-      // soon, answer and tomorrow (the day before) about their own turns (rr_<kind>_<service day>_<person>; before 0.147.0 the turn's id
-      // instead of the day), unanswered to a leader about who hasn't said yes (rl_<week>_<person>)
-      function selfNote(m, k, mid) {
-        return m.to.size() == 1 && m.to[0] == m.fromId
-          && (k == 'unanswered' ? mid == 'rl_' + mid.split('_')[1] + '_' + m.fromId : mid.matches('^rr_(first|nudge|last|day)_.+') && mid.split('_')[mid.split('_').size() - 1] == m.fromId);
-      }
       // Someone switched reminders off (remindoff; decided 10 Dec 2026): from the person, about a published scheduled position of their own
       // they haven't declined, to the roster team only, once the database has the change (email off, or an SMS agreement withdrawn). Its id
       // is what it is about - ro_<email or sms>_<person>_<today, UTC> - so it is never sent twice a day and nobody can take it first. No reason.
@@ -1142,10 +1135,10 @@ service cloud.firestore {
           : (k in ['cancelled', 'back'] ? rosterer() || (m.to.size() == 1 && tn.size() == 1 && dayNote(k, turnData(tn[0]), m.to[0]))
           : (k in ['remind', 'awayask'] ? rosterer() || (k == 'awayask' && awayNote(m, tn))
           : (k == 'needed' ? tn.size() == 1 && m.to.hasOnly(hearsTurn(tn[0])) && neededNote(tn[0])
-          : (k in ['soon', 'answer', 'unanswered', 'tomorrow'] ? selfNote(m, k, mid) : (k == 'remindoff' ? offNote(m, mid) : leaderNote(m, k, mid)))))))));
+          : (k == 'remindoff' ? offNote(m, mid) : leaderNote(m, k, mid))))))));
       }
       function mayWriteTo(m, mine) {
-        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && (attendeeMay('write') || (anyone() && m.get('about', '') in ['partnerApp', 'lifeAsk'])))
+        return !m.keys().hasAny(['roster', 'turns']) && ((m.kind == 'office' && m.to.size() == 0 && attendeeMay('write'))
           || manager()
           || mayDirect(m, mine)
           || ((m.kind == 'care' || m.kind == 'life') && meIn(get(careRef(m.groupId)).data.get('leaderIds', [])) && m.to.hasOnly(get(careRef(m.groupId)).data.get('memberIds', [])))
@@ -1162,12 +1155,11 @@ service cloud.firestore {
         return m.kind == 'life' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
           && (manager() || postsLife(g)) && m.to.hasOnly(g.get('memberIds', []));
       }
-      // Events (js/events.js): a reminder (about remind) goes from a person to their own inbox, about an event they can see;
-      // a message to everyone coming (about event) is from the event's organisers
+      // Events (js/events.js): a message to everyone coming (about event) is from the event's organisers. Reminders are worked out on
+      // each person's own phone (js/notes.js) and are never written
       function eventNote(m) {
         return m.kind == 'event' && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0
-          && ((m.about == 'remind' && m.to.size() == 1 && isMe(m.to[0]) && exists(eventRef(m.aboutId)))
-            || (m.about == 'event' && organises()));
+          && m.about == 'event' && organises();
       }
       // Under 18 (js/access.js under18; decided 10 Dec 2026): marked as a child in their household (the people record, p), or a birth
       // date (YYYY-MM-DD) after today's date 18 years ago, by the database's clock (UTC; the app uses the same date). The birth date is
@@ -1196,22 +1188,19 @@ service cloud.firestore {
         return lib.size() > 0 && (!kid || want.size() > lib.size())
           && m.get('audience', '') == (kid ? (g1.size() > 0 ? 'children' : (g2.size() > 0 ? 'secretary' : 'rector')) : '')
           && m.to.hasOnly(want) && m.to.hasAll(want) && m.to.size() == want.toSet().size()
-          && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
+          && !m.keys().hasAny(['roster', 'turns', 'aboutId', 'replyTo', 'showFrom', 'some']) && m.get('groupId', '') == '';
       }
-      // Petty cash (js/petty.js notices; about petty): one person per message, its id made from what it is about (so the same message
-      // can never be sent twice), and only to someone who may be told - see pettyNote below the Petty cash rules.
       // Roster first (near the step limit); the librarians second, and always before mayWriteTo, where an Administrator or a
       // Pastor (manager) could otherwise send kind library to anyone - and so have the librarians' reply right.
       function maySendTo(m, id, about, mine) {
         return m.kind == 'roster' ? mayRosterNote(m, id)
           : (m.kind == 'library' ? libNote(m, mine)
           : (m.kind == 'event' ? eventNote(m)
-          : (about == 'petty' ? pettyNote(m, id)
-          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine))))));
+          : (about in ['board', 'market'] ? aboutItem(m, mine) : (about == 'study' ? studyNote(m) : mayWriteTo(m, mine)))));
       }
       // A message carries its sender's own name (fromName) as their people record has it - first or known-as name and surname,
-      // spaces and capitals aside - so nobody can send under someone else's name. A note only to yourself (an event reminder)
-      // may carry the event's name. Written with local names (let) to stay well inside Firestore's 1000 steps per request.
+      // spaces and capitals aside - so nobody can send under someone else's name. Written with local names (let) to stay well inside
+      // Firestore's 1000 steps per request.
       function namedAs(n, p) {
         let l = p.get('lastName', '');
         return n == (p.get('firstName', '') + l).lower().replace(' ', '') || n == (p.get('preferredName', '') + l).lower().replace(' ', '');
@@ -1227,9 +1216,9 @@ service cloud.firestore {
         let aud = d.get('audience', '');
         let got = d.get('deliveredBy', []);
         return d.fromId != '' && d.fromId in mine
-          && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
-          && (about == '' || (about in ['partnerApp', 'lifeAsk'] && kind == 'office') || (about in ['petty', 'board', 'market'] && kind == 'direct')
-            || (about == 'study' && kind == 'life') || (about in ['remind', 'event'] && kind == 'event'))
+          && d.keys().hasOnly(['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt', '_at'])
+          && (about == '' || (about in ['board', 'market'] && kind == 'direct')
+            || (about == 'study' && kind == 'life') || (about == 'event' && kind == 'event'))
           && d.get('showFrom', 0) is int
           && kind in ['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library']
           && reply is string && reply.size() <= 100
@@ -1241,40 +1230,8 @@ service cloud.firestore {
           && to is list && (kind == 'office' ? to.size() == 0 : (to.size() > 0 && to.size() <= 3000))
           && got is list && got.hasOnly(mine)
           && d.readBy is list && d.readBy.hasOnly(mine)
-          && (to == [d.fromId] || namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
+          && (namedAs(from.lower().replace(' ', ''), get(/databases/$(database)/documents/people/$(d.fromId)).data))
           && maySendTo(d, id, about, mine);
-      }
-      // Messages about petty cash (js/petty.js notices; about petty, petty: what it says, aboutId: the entry - or the tin, for a low
-      // tin). Each goes to one person, and its id is made from what it is about, the note and that person (a spend sent back and sent
-      // again adds its round: the digits of when it was sent back), so the same message can't be written twice. Who may be told:
-      //  waiting  - from the spender, while it waits, to a Keeper or an Administrator (not the spender)
-      //  transfer - from whoever recorded it, while it waits, to a Keeper or an Administrator
-      //  second   - from the first approver, over the level, to an Administrator or Council member (neither spender nor first approver)
-      //  approved, back, paid - to the spender (or recorder), from an approver / an approver / whoever paid it back
-      //  low      - the tin is below its low mark: from someone who uses or sees the tin, to a Keeper or an Administrator, once per step
-      function pettyAdminPerson(pid) { return exists(personRef(pid)) && get(personRef(pid)).data.get('appRole', '') == 'admin'; }
-      function pettyToBoss(pid) { return pettyKeeperOf(pid) || pettyAdminPerson(pid); }
-      function pettyRound(e) { return e.get('backNote', '') == '' ? '' : '_' + string(e.get('decidedAt', '')).replace('[^0-9]', ''); }
-      function pettyNote(m, id) {
-        return m.kind == 'direct' && m.to.size() == 1 && m.get('replyTo', '') == '' && !isMe(m.to[0])
-          && m.get('aboutId', '') is string && m.get('aboutId', '').size() > 0 && m.get('aboutId', '').size() <= 60
-          && (m.get('petty', '') == 'low' ? pettyLowNote(m, id, m.to[0]) : pettyEntryNote(m, id, m.get('petty', ''), m.to[0]));
-      }
-      function pettyLowNote(m, id, to0) {
-        let t = get(pettyRef('pettyTins', m.aboutId)).data;
-        return id == 'petty_' + m.aboutId + '_low' + string(t.steps) + '_' + to0
-          && t.get('low', 0) > 0 && t.cash < t.get('low', 0) && (meIn(t.users) || pettySeesAllOf(me())) && pettyToBoss(to0);
-      }
-      function pettyEntryNote(m, id, n, to0) {
-        let e = get(pettyRef('pettyEntries', m.aboutId)).data;
-        return id == 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0 && (
-          (n == 'waiting' && e.type == 'spend' && e.status == 'waiting' && isMe(e.by) && to0 != e.by && pettyToBoss(to0))
-          || (n == 'transfer' && e.type == 'transfer' && e.status == 'waiting' && isMe(e.by) && pettyToBoss(to0))
-          || (n == 'second' && e.status == 'waiting' && isMe(e.get('keeperOk', '')) && e.get('secondOk', '') == '' && e.amount > pettyLevel()
-            && to0 != e.by && to0 != e.get('keeperOk', '') && (pettyAdminPerson(to0) || pettyCouncilPerson(to0)))
-          || (n == 'approved' && e.status in ['approved', 'reimbursed'] && to0 == e.by && (isMe(e.get('keeperOk', '')) || isMe(e.get('secondOk', ''))))
-          || (n == 'back' && e.status == 'sent-back' && to0 == e.by && pettySeesAllOf(me()))
-          || (n == 'paid' && e.status == 'reimbursed' && to0 == e.by && isMe(e.get('paidBy', ''))));
       }
       // A bare note (docs/architecture/handover/one-shape-notes-design.md section 2.3): no words of its own - no title, body, sender's
       // name or audience, nobody marked as having it or reading it, and its time stamps only digits and date signs (matches() takes the
@@ -1296,11 +1253,11 @@ service cloud.firestore {
             || (m.get('roster', '') == 'needed' && s.status == 'needed' && m.to.size() > 0 && m.to.hasOnly(hearsTurn(tn[0])) && id == 'needed_' + tn[0]));
       }
       allow read: if manager() || (anyone() && (meIn(resource.data.get('to', [])) || isMe(resource.data.get('fromId', ''))));
-      // The ids of the robot's notes (chain_, needed_), of roster reminders (rr_, rl_) and of the "switched off" notes (ro_) are kept for
-      // them: nobody may take one first with another message (selfNote and offNote tie each to its own id). Checked here, not in okMessage,
-      // to stay inside the step limit.
+      // The ids of the robot's notes (chain_, needed_), of the notes phones work out for themselves (roster reminders rr_, rl_; petty
+      // cash petty_; js/notes.js) and of the "switched off" notes (ro_) are kept for them: nobody may take one first with another message
+      // (offNote ties ro_ to its own id). Checked here, not in okMessage, to stay inside the step limit.
       allow create: if anyone() && okAt()
-        && (!id.matches('^(chain|needed|rr|rl|ro|pc)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') in ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff']))
+        && (!id.matches('^(chain|needed|rr|rl|ro|pc|petty)_.*') || (request.resource.data.get('kind', '') == 'roster' && request.resource.data.get('roster', '') == 'remindoff'))
         && okMessage(request.resource.data, id);
       // Pastoral care (pc_): no words; a code, an id or a date, one person; id tested first
       function pcNote(m, id) {

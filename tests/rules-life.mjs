@@ -145,14 +145,16 @@ export default async function (x) {
   /* ---------- the note to the Office ---------- */
   const note = (pid, about, more) => Object.assign({ kind: 'office', groupId: '', audience: '', about, title: 'Asking to join a group', body: 'A ' + pid + ' asked to join Tuesday group',
     fromId: pid, fromName: 'A ' + pid, to: [], deliveredBy: [pid], readBy: [pid], createdAt: '2026-12-16 10:00', updatedAt: '2026-12-16 10:00' }, more);
-  await t('life: an attendee with “write” unticked sends the lifeAsk note to the Office – and still cannot send any other message to the Office', async () => {
-    await can(att.doc('messages/lfm1').set(note('lf1', 'lifeAsk')));
-    await can(four.doc('messages/lfm2').set(note('lf8', 'lifeAsk')));
+  // From step 2b of one shape for notes the note is worked out on Administrators' and Pastors' phones from the request (js/notes.js)
+  // and never written: the label no longer opens the Office to an attendee who may not write to it, and nobody may send it
+  await t('life: the lifeAsk note to the Office is refused (worked out on the Office’s phones); an attendee without “write” still cannot reach the Office', async () => {
+    await cannot(att.doc('messages/lfm1').set(note('lf1', 'lifeAsk')));                                     // accepted before step 2b
+    await cannot(four.doc('messages/lfm2').set(note('lf8', 'lifeAsk')));                                    // accepted before step 2b
     await cannot(att.doc('messages/lfm3').set(note('lf1', '')));
     await cannot(att.doc('messages/lfm4').set(note('lf1', 'study')));
-    await cannot(att.doc('messages/lfm5').set(note('lf1', 'lifeAsk', { kind: 'direct', to: ['p02'] })));   // only to the Office
-    await cannot(att.doc('messages/lfm6').set(note('lf2', 'lifeAsk')));                                     // in someone else's name
-    await can(partner.doc('messages/lfm7').set(note('lf2', 'lifeAsk')));
+    await cannot(att.doc('messages/lfm5').set(note('lf1', 'lifeAsk', { kind: 'direct', to: ['p02'] })));
+    await cannot(partner.doc('messages/lfm7').set(note('lf2', 'lifeAsk')));                                 // accepted before step 2b
+    await can(partner.doc('messages/lfm8').set(note('lf2', '')));                                           // someone who may write to the Office still may
   });
 
   await seed({ 'settings/church': { churchName: 'Test church', attendeeCan: ['names', 'write', 'board'] } });   // as the members-see-more checks left them

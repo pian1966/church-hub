@@ -365,8 +365,9 @@ nobody connects a Google account, and what is in the meeting or the document sta
   request (the application or `lifeAsks` record they already load) in the app's own words with the person's name – never a title
   or text anyone sent. Nothing new is collected or kept anywhere; what the phone keeps is which of these notes were read or
   "deleted" (hidden), as record numbers, for that sign-in only – never on a shared or public computer – and it is cleared at
-  sign-out, when the device's copy is wiped, on a deletion request and when "shared or public computer" is ticked. Until step 2b
-  the Petty cash and Office notes are also still written, so phones on older copies still get them.
+  sign-out, when the device's copy is wiped, on a deletion request and when "shared or public computer" is ticked. From step 2b
+  (0.159.4) none of these notes is written to the database any more, and the database refuses them; notes stored before stay until
+  they are deleted, like any message.
 - To do: how long messages are kept (ROADMAP) – until then Administrators, Pastors and senders can delete them.
 
 ## Leadership groups (the Council, elders, leaders)
@@ -615,14 +616,13 @@ nobody connects a Google account, and what is in the meeting or the document sta
   the records they appear on are past that time, an Administrator removes the name (not automatic yet – on the roadmap).
 - **Messages (0.134.0, `messages/{id}` with about `petty`):** Petty cash tells people what concerns them – the Keepers that a spend is
   waiting, a second approver that one is needed, the spender that it was approved, sent back or paid back, the Keepers and
-  Administrators that a tin is low. Each message goes to **one** person who may already see that entry (the database rules check it:
-  `pettyNote`). The message itself holds only a title ("A petty cash spend is waiting for you") and which entry or tin it is about –
+  Administrators that a tin is low. Each message goes to **one** person who may already see that entry. The message itself holds only a title ("A petty cash spend is waiting for you") and which entry or tin it is about –
   no amount, no description, no names – because Administrators and Pastors can read every message and Pastors don't see petty
   cash. The amount, what it was for and who spent it are shown only when the reader, who may see that entry, opens Messages. Never
   the slip photo. **Purpose and basis:** the same as the entries. From 0.158.5 (one shape for notes, step 2a) the reader's own phone also
   works each of these notes out from the entry or tin it already holds – nothing new is kept, and nobody gets a note about an entry their
-  phone may not load. They are still written as well, for now, so a phone on an older copy still gets them; step 2b stops writing
-  them, and then they are no longer kept in the database. Read or not, for a worked-out note, is kept on that phone only (record
+  phone may not load. From 0.159.4 (step 2b) they are no longer written or kept in the database (the database refuses them); notes
+  stored before stay until deleted, like any message. Read or not, for a worked-out note, is kept on that phone only (record
   numbers), and cleared at sign-out.
 - **Reports (0.133.0):** Keepers, Administrators and Council members – the same people who already see every entry – can print or
   download a report, which names who spent what. Each print and download goes to the audit log. A printed or downloaded copy is

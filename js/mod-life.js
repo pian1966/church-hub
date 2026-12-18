@@ -477,10 +477,10 @@
       /* Find a group, Ask to join, and the leaders' side */
       askjoin: function (el) { askDialog(el.dataset.g); },
       asksend: function (el) {
-        var u = me(), gid = el.dataset.g, g = S.lifeList()[gid], p = u && S.get('people', u.id), err = document.getElementById('aj-err'); if (!u || !g) return;
-        var nm = window.Msg && p ? Msg.nameOf(p) : H.name(p || u), note = (document.getElementById('aj-note').value || '').trim().slice(0, 300);
+        var u = me(), gid = el.dataset.g, g = S.lifeList()[gid], err = document.getElementById('aj-err'); if (!u || !g) return;
+        var note = (document.getElementById('aj-note').value || '').trim().slice(0, 300);
         el.disabled = true;
-        S.lifeAsk(gid, note, { title: T('Asking to join a group'), body: T('{name} asked to join {group}', { name: nm, group: g.name }) }).then(function () {
+        S.lifeAsk(gid, note).then(function () {
           H.closeModal(); H.render(); H.toast(T('Asked. You will see the answer here.'));
         }, function (e) { el.disabled = false; if (err) { err.textContent = refusal(e); err.hidden = false; } });
       },

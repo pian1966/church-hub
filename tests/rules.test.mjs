@@ -1234,8 +1234,11 @@ await t('attendees: write to the Office, a minister and their Midweek Group lead
   await can(db.attendee.doc('messages/a10').set(m({ kind: 'direct', replyTo: 'ms4', to: ['p15'] })));
   await cannot(db.attendee.doc('messages/a11').set(m({ kind: 'office', to: [] })));                  // without "write": only receive
   await cannot(db.attendee.doc('messages/a12').set(m({ kind: 'direct', to: ['p02'] })));
-  await can(db.attendee.doc('messages/a13').set(m({ kind: 'office', to: [], about: 'partnerApp' })));   // applying to be a Church Partner: the office is told
-  await cannot(db.attendee.doc('messages/a14').set(m({ kind: 'direct', to: ['p02'], about: 'partnerApp' })));   // only to the office
+  // The Office's notices about a partnership application or a request to join a Midweek Group are worked out on Administrators' and
+  // Pastors' phones (js/notes.js): the label no longer opens the Office to someone who may not write to it (one shape for notes, step 2b)
+  await cannot(db.attendee.doc('messages/a13').set(m({ kind: 'office', to: [], about: 'partnerApp' })));
+  await cannot(db.attendee.doc('messages/a13b').set(m({ kind: 'office', to: [], about: 'lifeAsk' })));
+  await cannot(db.attendee.doc('messages/a14').set(m({ kind: 'direct', to: ['p02'], about: 'partnerApp' })));
   await cannot(db.attendee.doc('messages/a15').set(m({ kind: 'office', to: [], about: 'other' })));
   await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ attendeeCan: firebase.firestore.FieldValue.delete() }));
 });
@@ -1492,15 +1495,17 @@ await t('Events: organisers put them up; people sign up themselves; reminders to
   await can(read(db.member, 'eventSignups/e1_p14')); await cannot(read(db.attendee, 'eventSignups/e1_p14')); await can(read(db.pastor, 'eventSignups/e1_p14'));
   await can(list(db.member.collection('eventSignups').where('by', '==', 'p14'))); await cannot(list(db.attendee.collection('eventSignups')));
   await can(db.member.doc('eventSignups/e1_p14').update({ guests: 2 })); await cannot(db.member.doc('eventSignups/e1_p14').update({ mailed: ['3'] }));
-  // A reminder: from a person to their own inbox, about an event; the organisers to everyone coming
+  // A reminder is worked out on each person's own phone (js/notes.js) and never written (one shape for notes, step 2b; it was accepted
+  // before); the organisers write to everyone coming
   const rm = (o) => Object.assign({ kind: 'event', about: 'remind', aboutId: 'e1', audience: 'Men’s breakfast', title: 'Reminder', body: 'In 3 days', fromId: 'p14', fromName: 'Men’s breakfast', to: ['p14'], deliveredBy: [], readBy: [], createdAt: 'x', updatedAt: 'x' }, o);
-  await can(db.member.doc('messages/er_e1_p14_3').set(rm({})));
-  await cannot(db.member.doc('messages/er_x').set(rm({ to: ['p15'] })));                                  // only to oneself
-  await cannot(db.member.doc('messages/er_y').set(rm({ aboutId: 'nope' })));                              // about a real event
+  await cannot(db.member.doc('messages/er_e1_p14_3').set(rm({})));
+  await cannot(db.member.doc('messages/er_x').set(rm({ fromName: KEEP('Men’s breakfast') })));            // nor under any other id or name
   await cannot(db.member.doc('messages/er_z').set(rm({ about: 'event', to: ['p15', 'p16'] })));           // only organisers write to everyone coming
   await can(db.pastor.doc('messages/ev1').set(rm({ about: 'event', fromId: 'p02', to: ['p14', 'p15', 'p16'] })));
-  await can(db.member.doc('messages/er_e1_p14_3').update({ readBy: ['p14'] }));
-  await cannot(db.member.doc('messages/er_e1_p14_3').set(rm({ body: 'changed' })));                       // never written twice
+  // A reminder stored before step 2b is still there for its reader, who may still mark it read
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('messages/er_old_e1_p14').set(rm({})));
+  await can(read(db.member, 'messages/er_old_e1_p14')); await can(db.member.doc('messages/er_old_e1_p14').update({ readBy: ['p14'] }));
+  await cannot(read(db.attendee, 'messages/er_old_e1_p14'));
   // The email robot reads events and sign-ups and notes which reminders went – nothing else
   await can(list(robotDb.collection('events'))); await can(list(robotDb.collection('eventSignups')));
   await can(robotDb.doc('eventSignups/e1_p14').update({ mailed: ['3'], updatedAt: 'y' }));
@@ -1883,7 +1888,7 @@ await t('petty cash: own-spend approval per tin – only Administrators and the 
   await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
   await cannot(settingsPastor.doc('pettyTins/t1').update({ selfApprove: true }));                                   // no longer the Rector
 });
-// Messages about petty cash (js/petty.js notices; firestore.rules pettyNote) and the names kept with the records (pettyNames)
+// Messages about petty cash (js/petty.js notices; worked out on the reader's phone from step 2b of one shape for notes) and the names kept with the records (pettyNames)
 await env.withSecurityRulesDisabled(async c => {
   const d = c.firestore(), e = x => ({ tin: 't1', type: 'spend', kind: 'paid', taken: 0, what: 'Tea', category: 'Refreshments', date: '2026-12-01', step: 0, secondOk: '', keeperOk: '', ...x });
   await d.doc('people/p01').update({ appRole: 'admin' });
@@ -1895,37 +1900,26 @@ await env.withSecurityRulesDisabled(async c => {
 });
 const note = (d, id, from, to, about, petty, x) => d.doc('messages/' + id).set({ kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: about, petty, title: 'Petty cash', body: 'Words',
   fromId: from, fromName: 'Someone', to: [to], deliveredBy: [from], readBy: [from], ...(x || {}) });
-await t('petty cash messages: the spender tells a Keeper or Administrator – once, with the id made from what it is about', async () => {
-  await can(note(db.rosters, 'petty_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));
-  await cannot(note(db.rosters, 'petty_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));                    // never twice
-  await cannot(note(db.rosters, 'petty_nw1_waiting_p30b', 'p05', 'p30', 'nw1', 'waiting'));                   // the id must be the one made from it
-  await cannot(note(db.rosters, 'petty_nw1_waiting_p14', 'p05', 'p14', 'nw1', 'waiting'));                    // the Council isn't the Keeper
-  await can(note(db.rosters, 'petty_nw1_waiting_p01', 'p05', 'p01', 'nw1', 'waiting'));                       // an Administrator
-  await cannot(note(db.kids, 'petty_nw1_waiting_p30x', 'p04', 'p30', 'nw1', 'waiting'));                      // not someone else's spend
-  await cannot(note(db.rosters, 'petty_nw1_waiting_p01x', 'p05', 'p01', 'nw1', 'waiting', { replyTo: 'm1' }));
-  await cannot(db.rosters.doc('messages/petty_nw1_waiting_p02').set({ kind: 'direct', about: 'petty', aboutId: 'nw1', petty: 'waiting', body: 'x', fromId: 'p05', fromName: 'S', to: ['p02', 'p30'], deliveredBy: ['p05'], readBy: ['p05'] }));
-});
-await t('petty cash messages: a second approver is asked by the first; the spender is told it is approved, sent back or paid', async () => {
-  await can(note(sec, 'petty_nw2_second_p14', 'p30', 'p14', 'nw2', 'second'));                                 // Tim, on the Council
-  await can(note(sec, 'petty_nw2_second_p01', 'p30', 'p01', 'nw2', 'second'));                                 // an Administrator
-  await cannot(note(sec, 'petty_nw2_second_p05', 'p30', 'p05', 'nw2', 'second'));                              // staff aren't second approvers
-  await cannot(note(sec, 'petty_nw2_second_p04', 'p30', 'p04', 'nw2', 'second'));                              // nor the spender
-  await cannot(note(db.member, 'petty_nw2_second_p01', 'p14', 'p01', 'nw2', 'second'));                        // only the first approver asks
-  await can(note(sec, 'petty_nw3_approved_p05', 'p30', 'p05', 'nw3', 'approved'));
-  await cannot(note(db.member, 'petty_nw3_approved_p05', 'p14', 'p05', 'nw3', 'approved'));
-  await cannot(note(sec, 'petty_nw3_approved_p04', 'p30', 'p04', 'nw3', 'approved'));                          // only to the spender
-  await can(note(sec, 'petty_nw4_back_202612021015_p05', 'p30', 'p05', 'nw4', 'back'));                        // sent back: its round in the id
-  await cannot(note(sec, 'petty_nw4_back_p05', 'p30', 'p05', 'nw4', 'back'));
-  await cannot(note(db.kids, 'petty_nw4_back_202612021015_p05x', 'p04', 'p05', 'nw4', 'back'));
-  await cannot(note(sec, 'petty_nw3_paid_p05', 'p30', 'p05', 'nw3', 'paid'));                                  // not paid back yet
-});
-await t('petty cash messages: a low tin – from someone who uses it, to a Keeper or Administrator, once each time it goes low', async () => {
-  await can(note(db.rosters, 'petty_t9_low4_p30', 'p05', 'p30', 't9', 'low'));
-  await cannot(note(db.rosters, 'petty_t9_low3_p01', 'p05', 'p01', 't9', 'low'));                              // not the tin's step now
-  await cannot(note(db.kids, 'petty_t9_low4_p01', 'p04', 'p01', 't9', 'low'));                                 // Grace doesn't use it
-  await cannot(note(db.rosters, 'petty_t9_low4_p14', 'p05', 'p14', 't9', 'low'));                              // the Council isn't told
-  await env.withSecurityRulesDisabled(c => c.firestore().doc('pettyTins/t9').update({ cash: 60000 }));
-  await cannot(note(db.rosters, 'petty_t9_low4_p01', 'p05', 'p01', 't9', 'low'));                              // not low any more
+await t('petty cash messages: worked out on the reader’s phone (js/notes.js) – each one the rules once accepted is now refused', async () => {
+  // Every note below was accepted before step 2b of one shape for notes
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));                    // the spender to a Keeper
+  await cannot(note(db.rosters, 'petty_nw1_waiting_p01', 'p05', 'p01', 'nw1', 'waiting'));                    // …or an Administrator
+  await cannot(note(sec, 'petty_nw2_second_p14', 'p30', 'p14', 'nw2', 'second'));                              // a second approver asked
+  await cannot(note(sec, 'petty_nw2_second_p01', 'p30', 'p01', 'nw2', 'second'));
+  await cannot(note(sec, 'petty_nw3_approved_p05', 'p30', 'p05', 'nw3', 'approved'));                          // the spender told
+  await cannot(note(sec, 'petty_nw4_back_202612021015_p05', 'p30', 'p05', 'nw4', 'back'));
+  await cannot(note(db.rosters, 'petty_t9_low4_p30', 'p05', 'p30', 't9', 'low'));                              // a low tin
+  // Nor under another id, nor without the petty field: the petty_ ids are kept, and about petty is no longer a kind of message
+  await cannot(note(db.rosters, 'x_nw1_waiting_p30', 'p05', 'p30', 'nw1', 'waiting'));
+  await cannot(db.rosters.doc('messages/x_petty_nw1').set({ kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: 'nw1', title: 'Petty cash', body: 'Words',
+    fromId: 'p05', fromName: 'Someone', to: ['p30'], deliveredBy: ['p05'], readBy: ['p05'] }));
+  await cannot(db.rosters.doc('messages/petty_nw1_x').set({ kind: 'office', groupId: '', audience: '', title: '', body: 'Words', fromId: 'p05', fromName: 'Someone', to: [], deliveredBy: ['p05'], readBy: ['p05'] }));
+  await can(db.rosters.doc('messages/x_office_p05').set({ kind: 'office', groupId: '', audience: '', title: '', body: 'Words', fromId: 'p05', fromName: 'Someone', to: [], deliveredBy: ['p05'], readBy: ['p05'] }));   // the same under any other id
+  // A petty cash note stored before step 2b is still read by the person it went to, who may mark it read; not by someone else
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('messages/petty_nw3_approved_p05').set({ kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: 'nw3', petty: 'approved',
+    title: 'Petty cash', body: 'Open Petty cash to see it.', fromId: 'p30', fromName: 'Someone', to: ['p05'], deliveredBy: ['p30'], readBy: ['p30'] }));
+  await can(read(db.rosters, 'messages/petty_nw3_approved_p05')); await can(db.rosters.doc('messages/petty_nw3_approved_p05').update({ readBy: ['p30', 'p05'] }));
+  await cannot(read(db.kids, 'messages/petty_nw3_approved_p05'));
 });
 await t('petty cash names: a person writes their own, a Keeper anyone’s; those who see every entry read them', async () => {
   await can(db.rosters.doc('pettyNames/p05').set({ name: 'Sipho Dlamini', updatedAt: 'x' }));

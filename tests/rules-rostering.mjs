@@ -735,15 +735,14 @@ export default async function (x) {
     await cannot(bot.doc('turnReminders/rr61').delete()); await can(admin.doc('turnReminders/rr61').delete());   // the robot only once 30 days have passed
   });
 
-  await t('rosters: reminders – in Messages each person writes their own, to themselves; the robot’s notes carry no words', async () => {
+  await t('rosters: reminders – worked out on each person’s own phone and never written (one shape for notes, step 2b); the robot’s notes carry no words', async () => {
     const m = (o) => Object.assign({ kind: 'roster', roster: 'soon', turns: ['rr61'], fromId: 'p61', fromName: 'Rem p61', to: ['p61'], title: '', audience: '', body: '-', deliveredBy: [], readBy: [] }, o);
-    await can(rem.doc('messages/rr_first_rr61_p61').set(m()));
-    await cannot(rem.doc('messages/rr_first_rr61_p61').set(m({ body: 'again' })));                            // one id: never a second one
-    await cannot(rem.doc('messages/rr_last_rr61_p61x').set(m({ roster: 'answer' }))); await cannot(rem.doc('messages/rr_last_rr61_p54').set(m({ roster: 'answer' })));
-    await cannot(rem.doc('messages/rr_last_rr61_p61').set(m({ roster: 'answer', to: ['p54'] })));             // only to themselves
-    await can(rem.doc('messages/rr_last_rr61_p61').set(m({ roster: 'answer' })));
-    await can(lead2.doc('messages/rl_' + soon + '_p52').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'], turns: ['rr62'] })));
-    await cannot(lead2.doc('messages/rl_' + soon + '_p61').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'] })));
+    // Each was accepted before step 2b; now every one is refused, under its own id or any other
+    await cannot(rem.doc('messages/rr_first_rr61_p61').set(m()));
+    for (const k of ['soon', 'answer', 'tomorrow']) await cannot(rem.doc('messages/rr_last_rr61_p61').set(m({ roster: k })));
+    await cannot(rem.doc('messages/x_soon_rr61_p61').set(m()));
+    await cannot(lead2.doc('messages/rl_' + soon + '_p52').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'], turns: ['rr62'] })));
+    await cannot(lead2.doc('messages/x_unanswered_p52').set(m({ roster: 'unanswered', fromId: 'p52', fromName: 'A p52', to: ['p52'], turns: ['rr62'] })));
     // The robot: "Can you take their place?" to the person a chain asks now; "a place is needed" to the team's leaders and the roster team
     // No fromName: the robot's notes carry no sender name (tests/rules.test.mjs fills in a person's name on any message that has one)
     // Nobody takes an id kept for the robot's notes or for someone's reminder first (the roster team may send this note under any other id)
@@ -779,8 +778,8 @@ export default async function (x) {
 
   await t('rosters: reminders – the day before (one per person and day), and the roster team told when someone switches reminders off', async () => {
     const m = (o) => Object.assign({ kind: 'roster', roster: 'tomorrow', turns: ['rr61'], fromId: 'p61', fromName: 'Rem p61', to: ['p61'], title: '', audience: '', body: 'Tomorrow, you are serving at 10:00 as Door.', deliveredBy: [], readBy: [] }, o);
-    await can(rem.doc('messages/rr_day_' + soon + '_p61').set(m()));
-    await cannot(rem.doc('messages/rr_day_' + soon + '_p61').set(m({ body: 'again' })));                    // one a day: never a second one
+    await cannot(rem.doc('messages/rr_day_' + soon + '_p61').set(m()));                                      // worked out on the phone now (step 2b)
+    await cannot(rem.doc('messages/x_day_' + soon + '_p61').set(m()));                                        // nor under any other id
     await cannot(rem.doc('messages/rr_day_' + far + '_p61').set(m({ to: ['p05'] })));                      // only to themselves
     await cannot(rem.doc('messages/rr_day_' + far + '_p54').set(m()));                                       // under their own id only
     const today = new Date().toISOString().slice(0, 10), yday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);

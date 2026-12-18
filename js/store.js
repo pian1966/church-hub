@@ -154,12 +154,8 @@ var Store = (function () {
     try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(start) === 0) localStorage.removeItem(k); }); } catch (e) { /* private window */ }
   }
 
-  /* Petty cash: told once the database has an entry's change – saved now, or sent later from a phone's waiting list – with
-   * { id, prev, next, tins: { tinId: { before, after, steps, low } } }. js/mod-petty.js sends the messages from it. */
-  var pettyHooks = [];
   /** Nothing to write now, and nothing to tell anyone either (a view-only preview, offline, or the day's allowance used up). */
   function quietNo() { return previewing() || offline() || (LIVE && Live.quotaView()); }
-  function pettySaved(info) { pettyHooks.forEach(function (fn) { try { fn(info); } catch (e) { console.error('petty', e); } }); }
   function put(c, obj, auditText) {
     if (blocked(real(c), obj)) return obj;
     if (c === 'archive' && !archiveCanManage()) { tell('Only Administrators and Council members can manage Archive records.'); return obj; }
@@ -853,7 +849,7 @@ var Store = (function () {
     return Promise.all(ids.map(one)).then(function () { return ids.length; });
   }
   /** A message whose id is made from what it is about, so the database refuses it when it was already sent – quietly, as nothing went
-   *  wrong (Petty cash's notes, the welcome to a team). Resolves true when it was sent. Never waits on the phone. */
+   *  wrong (the welcome to a team). Resolves true when it was sent. Never waits on the phone. */
   function noteOnce(m, auditText) {
     if (quietNo() || !m || !m.id || getRaw('messages', m.id)) return Promise.resolve(false);   // stored already (a worked-out note with its id doesn't count)
     var o = copy(m); o.createdAt = now(); o.updatedAt = o.createdAt;
@@ -1124,7 +1120,7 @@ var Store = (function () {
   /** Petty cash's second approvers (js/mod-petty.js tells them when a second approval is needed): { admins, council } person ids –
    *  the Administrators and the Council members (a Leadership group with "council" in its name). Live, kept in Settings by
    *  Administrators (settings.pettyApprovers), as a Keeper who isn't on the staff can't read who is an Administrator; in the demo,
-   *  from the people. Ids only. The database rules still check each person told (firestore.rules pettyNote). */
+   *  from the people. Ids only. Used by the notes each phone works out (js/notes.js): nothing about petty cash is written to Messages. */
   function pettyApproversNow() {
     var alive = function (p) { return p && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased'; };
     var admins = all('people').filter(function (p) { return p.appRole === 'admin' && alive(p); }).map(function (p) { return p.id; }).sort();
@@ -3807,21 +3803,17 @@ var Store = (function () {
     function pettySave(id, entry, isNew, slip, allowBelow, expect) {
       lastWrite = Date.now(); stats.writes++;
       var eRef = doc('pettyEntries/' + id), tRef = doc('pettyTins/' + entry.tin), t2Ref = entry.type === 'transfer' ? doc('pettyTins/' + entry.toTin) : null;
-      var info = null;   // what changed, for pettySaved once the database has it (the last try of the transaction is the one kept)
-      var moved = function (t, tinId, after, steps) { info.tins[tinId] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
       return fs.runTransaction(function (tx) {
         return Promise.all([tx.get(tRef), isNew ? Promise.resolve(null) : tx.get(eRef), t2Ref ? tx.get(t2Ref) : Promise.resolve(null)]).then(function (got) {
           var tin = got[0].exists ? got[0].data() : null; if (!tin) throw pettyFail('This wallet no longer exists.');
           var prev = got[1] && got[1].exists ? got[1].data() : null, next = clean(entry);
           if (expect !== undefined && (prev ? prev.status : '') !== expect) throw pettyFail('Someone else changed this spend while you were offline.');
-          info = { id: id, prev: prev ? Object.assign({ id: id }, prev) : null, next: null, tins: {} };
           if (t2Ref) {
             var to = got[2] && got[2].exists ? got[2].data() : null; if (!to) throw pettyFail('This wallet no longer exists.');
             var mv = Petty.transferMove(tin, to, prev, next, id);
             next.step = mv ? mv.from.steps : (prev ? prev.step || 0 : 0); next.toStep = mv ? mv.to.steps : (prev ? prev.toStep || 0 : 0);
             tx.set(eRef, next);
-            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); moved(tin, entry.tin, mv.from.cash, mv.from.steps); moved(to, entry.toTin, mv.to.cash, mv.to.steps); }
-            info.next = Object.assign({ id: id }, next);
+            if (mv) { tx.update(tRef, Object.assign({ updatedAt: now() }, mv.from)); tx.update(t2Ref, Object.assign({ updatedAt: now() }, mv.to)); }
             return next;
           }
           var move = Petty.tinMove(tin, prev, next, id, allowBelow);
@@ -3829,11 +3821,10 @@ var Store = (function () {
           if (move && move.cash < 0) next.belowZero = true;
           if (slip) tx.set(doc('pettySlips/' + id), { data: slip, at: now() });
           tx.set(eRef, next);
-          if (move) { tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() }); moved(tin, entry.tin, move.cash, move.steps); }
-          info.next = Object.assign({ id: id }, next);
+          if (move) tx.update(tRef, { cash: move.cash, steps: move.steps, lastEntry: id, updatedAt: now() });
           return next;
         });
-      }).then(function (next) { if (info && info.next) pettySaved(info); return next; });
+      });
     }
     /** A tin: a new one starts empty (its float goes in as a top-up); changing one never touches its running total. */
     function pettyTinSave(tin, isNew) {
@@ -4955,9 +4946,8 @@ var Store = (function () {
     var n = p ? Msg.nameOf(p) : ''; return n || String(a.name || '');
   }
   /** Ask to join a group in the list (the person themself; on a shared sign-in, the one using the app). note: a short note to the leaders.
-   *  words: { title, body } for the note to the Office, in the person's language (the screens give them; English otherwise).
    *  Refused kindly for someone under 18, a group not in the list, or a request already waiting. An answered one is replaced. */
-  function lifeAsk(gid, note, words) {
+  function lifeAsk(gid, note) {
     if (blocked()) return Promise.reject(new Error('view only'));
     var me = careMe(), p = get('people', me), g = lifeList()[gid];
     if (!me || !p) return Promise.reject(new Error('Please sign in first.'));
@@ -4970,11 +4960,8 @@ var Store = (function () {
     return clear.then(function () { return careOps([{ how: 'set', path: 'lifeAsks/' + id, data: rec }]); }).then(function () {
       if (!LIVE) { var a = copy(rec); a.id = id; db.lifeAsks = all('lifeAsks').filter(function (x) { return x.id !== id; }).concat([a]); save(); changed(); }
       audit('Asked to join the midweek group ' + g.name, 'lifeAsks/' + id);
-      // the Office hears of it in Messages (Administrators and Pastors), even from an attendee who may not write to the Office. Their
-      // phones also work it out from the request (js/notes.js); it is still stored, quietly and once (its id is made from the request),
-      // so a phone on an older copy of Church & Trellis gets it too (one shape for notes, step 2a)
-      var w = words || {}, msg = Msg.officeNotice('lifeAsk', p, w.title || 'Asking to join a group', w.body || (name + ' asked to join ' + g.name));
-      if (!msg.error && ((settings() || {}).modules || {}).messages !== false) { msg.id = Notes.officeId('lifeAsk', { id: id, createdAt: rec.createdAt }); noteOnce(msg, 'Told the church office about a request to join a midweek group'); }
+      // the Office (Administrators and Pastors) sees it in Messages: their phones work the note out from the request (js/notes.js);
+      // nothing is written to Messages (one shape for notes, step 2b)
       return id;
     });
   }
@@ -5429,27 +5416,19 @@ var Store = (function () {
       if (LIVE) return Live.pettySave(e.id, e, isNew, opts.slip || '', !!opts.allowBelow).then(done, function (x) { if (!x || !x.petty) err(x, 'save this'); throw x; });
       try {   // the demo: the same sums on this browser's copy
         var tin = get('pettyTins', e.tin); if (!tin) throw new Error('This wallet no longer exists.');
-        var info = { id: e.id, prev: isNew ? null : copy(get('pettyEntries', e.id)), next: null, tins: {} };
-        var moved = function (t, after, steps) { info.tins[t.id] = { before: t.cash || 0, after: after, steps: steps, low: t.low }; };
-        var told = function (o) { info.next = o; pettySaved(info); return o; };
         if (e.type === 'transfer') {
           var to = get('pettyTins', e.toTin); if (!to) throw new Error('This wallet no longer exists.');
           var old = isNew ? null : get('pettyEntries', e.id), mv = Petty.transferMove(tin, to, old, e, e.id);
           e.step = mv ? mv.from.steps : (old ? old.step || 0 : 0); e.toStep = mv ? mv.to.steps : (old ? old.toStep || 0 : 0);
-          if (mv) { moved(tin, mv.from.cash, mv.from.steps); moved(to, mv.to.cash, mv.to.steps); Object.assign(tin, mv.from); Object.assign(to, mv.to); }
-          return Promise.resolve(told(done(e)));
+          if (mv) { Object.assign(tin, mv.from); Object.assign(to, mv.to); }
+          return Promise.resolve(done(e));
         }
         var move = Petty.tinMove(tin, isNew ? null : get('pettyEntries', e.id), e, e.id, !!opts.allowBelow);
         e.step = move ? move.steps : (isNew ? 0 : (get('pettyEntries', e.id).step || 0));
-        if (move) { moved(tin, move.cash, move.steps); if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
-        return Promise.resolve(told(done(e)));
+        if (move) { if (move.cash < 0) e.belowZero = true; tin.cash = move.cash; tin.steps = move.steps; tin.lastEntry = e.id; }
+        return Promise.resolve(done(e));
       } catch (x) { return Promise.reject(x); }
     },
-    /** Petty cash: fn({ id, prev, next, tins }) is called once the database has an entry's change (js/mod-petty.js sends the
-     *  messages) – also for a spend sent later from the phone's waiting list. */
-    onPettySaved: function (fn) { pettyHooks.push(fn); },
-    /** A Petty cash message (js/petty.js notices): sent once, quietly (noteOnce). */
-    pettyNote: function (m) { return noteOnce(m); },
     /** The name shown on petty cash records for a person (pettyNames/{id}): written by the person, or by a Keeper or Administrator. */
     pettyName: function (id, name) {
       name = String(name || '').trim().slice(0, 100);

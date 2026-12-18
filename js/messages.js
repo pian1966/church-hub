@@ -24,9 +24,8 @@
  *            worked out on the person's own phone (js/notes.js; stored, from and to themselves, by copies before 0.158.5; it counts
  *            as a new message all the same, and isn't listed as sent); about 'event' – the organisers to everyone coming.
  *   direct   one person: a reply to a message (replyTo: its id) goes back to its sender only; or a new message to a
- *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group); or, about 'petty', a
- *            message Petty cash sends for someone (js/petty.js notices: petty = what it says, aboutId = the entry or the tin) –
- *            one person each, its id made from what it is about, so it is never sent twice (firestore.rules pettyNote)
+ *            minister (a Pastor) or to a leader of one of your own Midweek Groups (groupId: that group). Petty cash's notes
+ *            (about 'petty') are worked out on the reader's phone (js/notes.js) and never written (one shape for notes, step 2b)
  * Attendees (Basic access, not Church Partners or staff – Hub.attendee()) only do what Settings → Attendees allows
  * (settings.attendeeCan, default ATTENDEE_CAN): 'write' – the Office, the ministers and their Midweek Group leaders;
  * 'reply' – reply to any message sent to them. Without 'reply' they may still reply to a minister when they may write.
@@ -216,17 +215,16 @@ var Msg = (function () {
   }
 
   /**
-   * A note to the church office (Administrators and Pastors) that Church & Trellis sends for someone, e.g. about: 'partnerApp' –
-   * they applied to become a Church Partner – or 'lifeAsk' – they asked to join a Midweek Group. Sent even by attendees who may not write to the Office themselves.
-   * Administrators' and Pastors' phones also work it out from the request (js/notes.js, the same id: Notes.officeId); it is still
-   * stored, quietly, so a phone on an older copy gets it (one shape for notes, step 2a).
+   * The shape of a note to the church office (Administrators and Pastors) about someone, e.g. about: 'partnerApp' – they applied to
+   * become a Church Partner – or 'lifeAsk' – they asked to join a Midweek Group. Worked out on Administrators' and Pastors' phones
+   * from the request (js/notes.js, id Notes.officeId) and never written: from step 2b of one shape for notes the database refuses it.
    */
   function officeNotice(about, from, title, body) {
     if (NOTICES.indexOf(about) < 0 || !from || !from.id) return { error: 'kind' };
     return { kind: 'office', groupId: '', audience: '', about: about, title: String(title || '').slice(0, MAX_TITLE), body: String(body || '').trim().slice(0, MAX_BODY),
       fromId: from.id, fromName: nameOf(from), to: [], deliveredBy: [from.id], readBy: [from.id] };
   }
-  var NOTICES = ['partnerApp', 'lifeAsk'];   // lifeAsk: someone asked to join a Midweek Group (sent by their own app; firestore.rules mayWriteTo)
+  var NOTICES = ['partnerApp', 'lifeAsk'];   // lifeAsk: someone asked to join a Midweek Group (worked out on the Office's phones, js/notes.js)
 
   function newestFirst(a, b) { return String(a.createdAt || '') < String(b.createdAt || '') ? 1 : String(a.createdAt || '') > String(b.createdAt || '') ? -1 : 0; }
   /** Messages sent to this person, newest first; managers also receive the Office channel. */

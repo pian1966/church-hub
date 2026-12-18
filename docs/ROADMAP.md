@@ -288,7 +288,9 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   read) to T8e, after the Teams screens. This replaces "position clashes" above. **T8a (the engine, the Store, the one rule) built
   in 0.159.5**, the fixes from the Architect's read (T8a-2: the employed mark on the card, `Store.setServeDouble`, no Undo for taking
   yourself off, the check before publishing lists only conflicts) in 0.159.6, the second read's fix in 0.159.7. **T8c (the screens and the switch) built
-  in 0.160.0** (`docs/architecture/handover/roster-conflicts-words.md`); the one word for conflict made the same on every line in 0.160.1 (words only); still to do: a fluent speaker to check the isiZulu, isiXhosa and Sesotho lines (T8d, `docs/architecture/handover/roster-conflicts-fluent-review.md`); T8e help answers and the website sentence built in 0.160.2 (slides built in 0.160.3; brochures: the other-churches roster panel is full, so a conflicts sentence needs another panel or a shorter item), more help answers and the selling points (T8e)
+  in 0.160.0** (`docs/architecture/handover/roster-conflicts-words.md`); the one word for conflict made the same on every line in 0.160.1 (words only); still to do: a fluent speaker to check the isiZulu, isiXhosa and Sesotho lines (T8d, `docs/architecture/handover/roster-conflicts-fluent-review.md`); T8e help answers and the website sentence built in 0.160.2 and the slides in 0.160.3 (**T8c, T8d and T8e are all merged**). Still to do: the brochures (the other-churches roster panel is full, so a conflicts sentence needs another panel or a shorter item, and Browser B must be run before it is added); a fluent speaker to check the isiZulu, isiXhosa and Sesotho lines; the Architect's own G1 cases added to `tests/app/conflicts.js`
+
+- 🟡 **Rostering made easier** (14 Dec 2026; steps in the project document `claude/rostering-easier-prompts.md`, the Architect's read of today's code in `claude/rostering-easier-1-read-fable.md`). **Step 3b (rostering bug fixes) built, 0.160.5**: Edit volunteering no longer gives every position the same services, the month bar never offers a published month, drafts leave Home's To do and the Rosters tile, and **I can't make it** never lists the people who are free. Still to do, in this order (one at a time, they all edit `js/mod-rosters.js`): Step 3 quick wins (words and layout; its "I can't make it" line is partly done by 3b: refine it to name the team leader, "Your team leader, {name}, will be told…"); Step 2 (per-service "how often" design, then Steps 4 to 6); Steps 8, 10, 7, 9, 11 to 13 as in the read. Worth a look: a person who first chose **Just tell my leader** cannot later ask the whole team from Me → Serving (the "take my place" link went with the names).
 
 **Reminders and confirmations**
 - ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at
@@ -308,7 +310,7 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   Sent by the robot or a small server step; single-use links (Opus tier). Would put Church & Trellis ahead of the others
 - ⬜ **Push notifications early** (decided 2 Dec 2026): bring Phase 5's phone notifications forward, ahead of the other rostering
   items, so roster asks and reminders arrive even with the app closed (see Phase 5 for how)
-- ⬜ Swapping Sundays ("you take my 8th, I'll take your 22nd") beside the existing "ask someone to take my place"
+- ⬜ Swapping Sundays ("you take my 8th, I'll take your 22nd"). (The "Ask someone to take my place" link on Me → Serving was removed in 0.160.5: **I can't make it** no longer lists who is free, so a swap needs its own design.)
 
 **On the day and afterwards**
 - ⬜ **Who's serving today** for the service leader and staff: who's on, who said no, what's empty, one tap to ask emergency

@@ -110,7 +110,6 @@
     if (day !== '' || time || freq) x.when = { day: day === '' ? '' : +day, time: time, freq: freq }; else delete x.when;
     var place = val('lgd-place').slice(0, 80), addr = val('lgd-addr').slice(0, 200);
     if (atHost) x.venue = { atHost: true }; else if (place || addr) x.venue = { place: place, address: addr }; else delete x.venue;
-    var listed = document.getElementById('lgd-listed'); if (listed && listed.checked) x.listed = true; else delete x.listed;   // Show in Find a group: off until switched on
     var roles = {};
     Array.prototype.forEach.call(document.querySelectorAll('.lgd-co:checked'), function (c) { roles[c.value] = 'coleader'; });
     if (host) roles[host] = 'host';
@@ -137,11 +136,10 @@
       '<div id="lgd-other"' + (v.atHost ? ' hidden' : '') + '><label class="field">' + T('Place') + '<input id="lgd-place" maxlength="80" value="' + esc(v.place || '') + '" placeholder="' + esc(T('e.g. Church hall, or a coffee shop')) + '"></label>' +
         '<label class="field">' + T('Address') + '<input id="lgd-addr" maxlength="200" value="' + esc(v.address || '') + '"><small>' + T('A map link is shown next to it, so people can find their way.') + '</small></label>' +
         '<p class="hint" id="lgd-warn" hidden>' + T('This address is shown to everyone who signs in. For a home, choose At the host’s home.') + '</p></div>' +
-      '<label class="check" id="lgd-listed-row"><input type="checkbox" id="lgd-listed"' + (g.listed === true ? ' checked' : '') + '><span><b>' + T('Show in Find a group') + '</b><br><small class="muted">' + T('Everyone who signs in sees the group’s name, day, time, leaders and where it meets. A home’s address is never shown, only the town. The list updates the next time the church office opens Church & Trellis.') + '</small></span></label>' +
       (others.length ? '<fieldset class="field"><legend class="field-l">' + T('Co-leaders') + '</legend>' + others.map(function (id) { return '<label class="check"><input type="checkbox" class="lgd-co" value="' + esc(id) + '"' + (roleOf(g, id) === 'coleader' ? ' checked' : '') + '><span>' + esc(nm(id)) + '</span></label>'; }).join('') + '<small>' + T('They help the leaders. Only leaders can add and remove people.') + '</small></fieldset>' : '') +
       '</div><div class="dlg-foot"><button class="btn primary save" data-act="life:savedetails" data-id="' + esc(g.id) + '">' + T('Done') + '</button></div>', T('When and where'));
     var warn = function () {   // under the address: it is shown to everyone who signs in, if the group is in Find a group
-      var on = document.getElementById('lgd-listed').checked, other = (document.querySelector('input[name="lgd-where"]:checked') || {}).value === 'other';
+      var on = g.listed === true, other = (document.querySelector('input[name="lgd-where"]:checked') || {}).value === 'other';
       document.getElementById('lgd-warn').hidden = !(on && other && document.getElementById('lgd-addr').value.trim());
     };
     document.getElementById('lgd-body').addEventListener('change', function (ev) { if (ev.target.name === 'lgd-where') document.getElementById('lgd-other').hidden = ev.target.value !== 'other'; warn(); });
@@ -329,6 +327,14 @@
   }
   /** Beside the group's name: it is in Find a group (for those who may switch it). */
   function listedTag(g) { return g.listed === true && (manager() || leaderOf(g.id)) ? ' <span class="tag ok">' + T('In Find a group') + '</span>' : ''; }
+  /** Top of a group's page, for its leaders, Administrators and Pastors: the tick that shows the group in Find a group (one tap, saved at once). */
+  function listedTick(g) {
+    if (!(manager() || leaderOf(g.id))) return '';
+    var v = g.venue || {}, shown = g.listed === true && !v.atHost && v.address;
+    return '<div class="lf-open" style="margin:8px 0 0"><label class="check"><input type="checkbox" data-act="life:listed" data-id="' + esc(g.id) + '"' + (g.listed === true ? ' checked' : '') + '><span><b>' + T('Open to new people (show in Find a group)') + '</b><br><small class="muted">' +
+      T('Everyone who signs in sees the group’s name, day, time, leaders and where it meets. A home’s address is never shown, only the town. The list updates the next time the church office opens Church & Trellis.') + '</small></span></label>' +
+      (shown ? '<p class="hint">' + T('This address is shown to everyone who signs in. For a home, choose At the host’s home.') + '</p>' : '') + '</div>';
+  }
   /** Ask to join: the group's name, a short note, Send and Cancel. */
   function askDialog(gid) {
     var g = S.lifeList()[gid]; if (!g || !me()) return;
@@ -359,7 +365,7 @@
   /** Someone in no Midweek Group: a small card (on Me and on Groups → My groups) that opens Find a group. */
   function findCardSmall() {
     return '<div class="grid2 me-groups" style="margin-top:16px"><section class="panel lf-find-small"><h2>' + T('Find a Midweek Group') + '</h2><p class="hint">' + T('Not in a Midweek Group yet? See which groups are looking for new people.') + '</p>' +
-      '<div class="btns"><a class="btn" href="#/life">' + T('Find a Midweek Group') + '</a></div></section></div>';
+      '<div class="btns"><a class="btn" href="#/life/find">' + T('See groups looking for new people') + '</a></div></section></div>';
   }
   /** Home's To do: the people asking to join – a line for each group the person may answer, one line for the office when they only read. */
   function askTodos(u) {
@@ -391,7 +397,7 @@
         '<small>' + (bits.length ? bits.join(' · ') : (cards[pid] ? T('Details not shared') : T('Details appear when they next sign in'))) + '</small></span>' +
         (lead && !you && !isL ? '<button class="icon-btn ghost" data-act="life:mineout" data-g="' + esc(g.id) + '" data-id="' + esc(pid) + '" aria-label="' + esc(T('Take {name} out of the group', { name: name })) + '" title="' + esc(T('Take {name} out of the group', { name: name })) + '">' + H.icon(H.ICON.x, 16) + '</button>' : '') + '</div>';
     });
-    return '<section class="panel my-life" id="life-' + esc(g.id) + '" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2>' + (lead ? listedTag(g) : '') + meets(g, cards) + '</div>' + tools(g, lead, false) + '</div>' + studyBlock(g) + (lead ? asksBlock(g) : '') +
+    return '<section class="panel my-life" id="life-' + esc(g.id) + '" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2>' + (lead ? listedTag(g) : '') + listedTick(g) + meets(g, cards) + '</div>' + tools(g, lead, false) + '</div>' + studyBlock(g) + (lead ? asksBlock(g) : '') +
       '<p class="hint" style="margin:4px 0 10px">' + T('People in your Midweek Group see your details only if you are in the church directory (under Consent).') + '</p>' +
       folded('my-' + g.id, g, ids, function (pid, i) { return rows[ids.indexOf(pid)]; }, function (pid) { return (g.names || {})[pid] || (cards[pid] ? ((cards[pid].preferredName || cards[pid].firstName || '') + ' ' + (cards[pid].lastName || '')).trim() : ''); },
         lead ? '<div class="btns" style="margin-top:12px"><button class="btn" data-act="life:mineadd" data-g="' + esc(g.id) + '">' + H.icon(H.ICON.plus, 16) + T('Add someone to the group') + '</button></div>' : '') + '</section>';
@@ -419,7 +425,7 @@
       (gs.length ? '<div class="grid2">' + gs.map(function (g) {
         var ms = (g.memberIds || []).map(function (id) { return S.get('people', id) || { id: id, firstName: (g.names || {})[id] || T('Someone'), lastName: '' }; }).sort(function (a, b) {
           var la = Care.isLeader(g, a.id) ? 0 : 1, lb = Care.isLeader(g, b.id) ? 0 : 1; return la - lb || H.name(a).localeCompare(H.name(b)); });
-        return '<section class="panel lg-panel" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2><span class="muted small">' + TN('{n} person', '{n} people', ms.length) + '</span>' + listedTag(g) + meets(g) + '</div>' + tools(g, true, true) + '</div>' + studyBlock(g) + asksBlock(g) +
+        return '<section class="panel lg-panel" data-g="' + esc(g.id) + '"><div class="row cg-head"><div class="grow"><h2 style="margin:0" data-own-words>' + esc(g.name) + '</h2><span class="muted small">' + TN('{n} person', '{n} people', ms.length) + '</span>' + listedTag(g) + listedTick(g) + meets(g) + '</div>' + tools(g, true, true) + '</div>' + studyBlock(g) + asksBlock(g) +
           folded('lg-' + g.id, g, ms.map(function (p) { return p.id; }), function (id) {
             var p = ms.filter(function (x) { return x.id === id; })[0], isL = Care.isLeader(g, p.id);
             return '<div class="item">' + H.avatar(p, 32) + '<span class="grow"><a class="name-chip" href="#/people/p/' + esc(p.id) + '">' + esc(H.name(p)) + '</a>' + (isL ? leaderTag() : roleTag(g, p.id)) + (p.familyRole === 'child' ? ' <span class="tag grey">' + T('Child') + '</span>' : '') + '</span>' +
@@ -470,6 +476,7 @@
     todos: askTodos, badge: askBadge,   // the people asking to join: a line under To do on Home, a badge
     after: function (p) {   // #/life/<group>: the To do line opens that group
       var gid = p && p[0]; if (!gid) return;
+      if (gid === 'find') { var f = document.getElementById('life-find'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'start' }); return; }
       var el = Array.prototype.filter.call(document.querySelectorAll('[data-g]'), function (e) { return e.dataset.g === gid && /(^| )(lg-panel|my-life)( |$)/.test(e.className); })[0];
       if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
     },
@@ -558,6 +565,11 @@
         saveChanges(p, Care.takeOut(S.list('lifeGroups'), p.id, el.dataset.g)); H.render(); H.toast(T('Taken out of the group'));
       },
       details: function (el) { detailsDialog(el.dataset.id); },
+      listed: function (el) {
+        var g = S.get('lifeGroups', el.dataset.id); if (!g || !(manager() || leaderOf(g.id))) return;
+        var x = JSON.parse(JSON.stringify(g)); if (el.checked) x.listed = true; else delete x.listed;
+        S.put('lifeGroups', x, (el.checked ? 'Showed' : 'Stopped showing') + ' the midweek group ' + g.name + ' in Find a group'); H.render();
+      },
       autodetails: function (el) { saveDetails(el, true); },
       savedetails: function (el) { saveDetails(el, false); },
       /* a group's leader */

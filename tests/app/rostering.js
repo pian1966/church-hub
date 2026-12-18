@@ -162,7 +162,7 @@ module.exports = async function (ctx) {
   const away1 = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21'], fromId: 'p14', teamId: 'tech', createdAt: 'x' };
   s = await session('tim.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.away-home');
   let card = await s.page.textContent('.away-home');
-  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves in these departments is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my department/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
+  check(/Ask volunteers when they’ll be away/.test(card) && /Everyone who serves in them is asked for their dates away/.test(card) && /The church office needs replies by then/.test(card) && /Ask my department/.test(card) && /is due on/.test(card) && !!(await s.page.$('.away-home [data-act="rosters:askteam"][data-t="tech"]')) && (await s.page.$$('.away-home .btn.primary')).length === 1,
     'a department leader sees “Ask volunteers when they’ll be away” on Home, with the roster’s due date and one main button');
   check(!(await s.page.$('.away-home [data-act="rosters:awayremind"]')), '…and no Remind button before anyone was asked');
   if (process.env.SHOTS) { await s.page.locator('.away-home').scrollIntoViewIfNeeded(); await s.page.waitForTimeout(300); await s.page.screenshot({ path: process.env.SHOTS + '/ask-team-home.png' }); }
@@ -189,6 +189,33 @@ module.exports = async function (ctx) {
   await s.go('home'); await s.page.waitForSelector('.away-home'); card = await s.page.textContent('.away-home');
   check(/Everyone has answered/.test(card) && !(await s.page.$('.away-home .btn')), 'when everyone has answered the card says so and has no button');
   await finish(s);
+  // Who hasn't replied, grouped: service → department → position → names (Kavi serves in several places; Noah has no position at all)
+  const awayOffice = { from: dueNow.from, to: dueNow.to, people: ['p19', 'p20', 'p21', 'p28'], fromId: 'p01', createdAt: 'x', free: [], away: [] };
+  for (const lang of ['en', 'xh', 'st']) {
+    s = await session('linda.pillay@example.com', homeAsk(d => { d['awayAsks/qOffice'] = Object.assign({}, awayOffice); }));
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); }, lang); await s.page.waitForTimeout(300);
+    await s.go('home'); await s.page.waitForSelector('.away-home .pos-names > summary'); await s.page.waitForTimeout(200);
+    await s.page.click('.away-home .pos-names > summary'); await s.page.waitForSelector('.away-home .away-groups .away-svc');
+    const g = await s.page.evaluate(() => {
+      const svcs = [...document.querySelectorAll('.away-home .away-svc')];
+      return { heads: svcs.map(x => x.querySelector('summary').textContent.replace(/\s+/g, ' ').trim()), open: svcs.map(x => x.open), depts: [...document.querySelectorAll('.away-home .away-dept')].map(x => x.open),
+        kavi: svcs.filter(x => /Kavi/.test(x.textContent)).length, last: svcs.length ? svcs[svcs.length - 1].textContent.replace(/\s+/g, ' ') : '', note: /serve in more than one place|more than once/i.test(document.querySelector('.away-home .away-groups').textContent),
+        wide: document.documentElement.scrollWidth - document.documentElement.clientWidth, right: Math.max(...[...document.querySelectorAll('.away-home, .away-home .away-groups *')].map(e => e.getBoundingClientRect().right)) , w: document.documentElement.clientWidth };
+    });
+    if (lang === 'en') {
+      check(g.heads[0].startsWith('8am') && g.heads[1].startsWith('10am') && g.heads[2].startsWith('5pm'), 'the grouped list starts with the services in time order: 8am, 10am, 5pm');
+      check(g.open.every(Boolean) && g.depts.length > 0 && g.depts.every(o => !o), '…services open, departments closed');
+      check(g.kavi >= 2 && g.note, '…a person who serves in several places appears under each, with the one-line note saying why');
+      check(/Not yet placed/.test(g.heads[g.heads.length - 1]) && /Noah Mokoena/.test(g.last), '…and a person with no position is under “Not yet placed”, last');
+      check(/4 people haven’t replied yet/.test(await s.page.textContent('.away-home')) && /0 of 4 have replied/.test(await s.page.textContent('.away-home')), '…while the count at the top still counts four different people');
+      await s.page.click('.away-home .away-svc:first-of-type .away-dept > summary'); await s.page.waitForTimeout(150);
+      const pos = await s.page.textContent('.away-home .away-svc .away-dept[open]');
+      check(/›|: /.test(pos) && /\w+: .+/.test(pos), '…a department opens to its positions with the names on one line each');
+    }
+    check(g.wide <= 0 && g.right <= g.w + 1, 'the grouped list fits a 390px phone (' + lang + ')');
+    await finish(s);
+  }
   // Late: due on the 1st of this month, so the next roster’s date has passed (not on the 1st itself)
   if (!RC.churchDay(Date.now()).endsWith('-01')) {
     s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 1, promptDays: 1 }; }));

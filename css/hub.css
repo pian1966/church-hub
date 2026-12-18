@@ -1800,6 +1800,18 @@ button.appcard.ar-folder { font: inherit; text-align: left; cursor: pointer; ali
 .swap-card { flex-wrap: wrap; }
 .item.passed { opacity: .8; }
 .away-panel .row { align-items: center; gap: 10px; }
+/* Who hasn't replied, grouped by service > department > position (Home's "Ask volunteers when they'll be away") – calm, wraps at 390px */
+.away-groups { margin-top: 8px; max-width: 100%; }
+.away-groups details > summary { cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.away-groups details > summary::-webkit-details-marker { display: none; }
+.away-groups details > summary::before { content: '›'; display: inline-block; margin-right: 6px; font-weight: 700; transition: transform .15s; }
+.away-groups details[open] > summary::before { transform: rotate(90deg); }
+.away-svc { margin-top: 6px; }
+.away-svc > summary { font-weight: 700; }
+.away-dept { margin: 2px 0 2px 14px; }
+.away-dept > summary { font-size: .92rem; color: var(--muted); }
+.away-pos { margin: 2px 0 2px 28px; overflow-wrap: anywhere; word-break: break-word; }
+.away-groups > p { margin: 8px 0 0; }
 
 
 /* ---------- Page pictures: soft watercolour headings (js/banners.js; Settings → Colours → Page pictures; "Plain" turns them off) ---------- */

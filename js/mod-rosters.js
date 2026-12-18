@@ -451,21 +451,42 @@
     var ids = S.awayAskWho(teamId) || [];
     return { use: ids.filter(signsIn), missed: ids.filter(function (id) { return !signsIn(id); }).length };
   }
+  /** Who hasn't replied, grouped by service → department → position → names (display only: it uses the lists this phone already holds,
+   *  Serving.placePeople does the grouping). Services start open, departments closed; anyone with no service, department or position
+   *  is in a last group "Not yet placed", never left out. Names are shown as the card always showed them. */
+  function waitingList(ids) {
+    var nm = function (id) { return H.name(person(id)); };
+    var g = Serving.placePeople(ids, { skills: S.list('skills'), positions: S.list('positions'), teams: S.list('teams'), settings: S.settings(), nameOf: nm });
+    var names = function (list) { return list.map(function (id) { return esc(nm(id)); }).join(', '); };
+    var count = function (n) { return ' <span class="muted">· ' + n + '</span>'; };
+    var html = g.groups.map(function (x) {
+      if (!x.slot) return '<details class="away-svc" open><summary>' + esc(T('Not yet placed')) + count(x.ids.length) + '</summary><p class="small">' + names(x.ids) + '</p></details>';
+      var all = [];
+      x.departments.forEach(function (dp) { dp.positions.forEach(function (q) { q.ids.forEach(function (id) { if (all.indexOf(id) < 0) all.push(id); }); }); });
+      return '<details class="away-svc" open><summary>' + esc(slotName(x.slot.id)) + count(all.length) + '</summary>' + x.departments.map(function (dp) {
+        var n = []; dp.positions.forEach(function (q) { q.ids.forEach(function (id) { if (n.indexOf(id) < 0) n.push(id); }); });
+        return '<details class="away-dept"><summary>' + esc(dp.team.name) + count(n.length) + '</summary>' + dp.positions.map(function (q) {
+          return '<p class="small away-pos"><b>' + esc(q.position.name) + '</b>: ' + names(q.ids) + '</p>';
+        }).join('') + '</details>';
+      }).join('') + '</details>';
+    }).join('');
+    return '<div class="away-groups">' + html + (g.many ? '<p class="small muted">' + esc(T('Some people appear more than once because they serve in more than one place.')) + '</p>' : '') + '</div>';
+  }
   /** The Home card: one for each roster the person is asked to find out about (a team leader's team; the office's teams). Nothing when it isn't time. */
   function awayCard() {
     return prompts().map(function (p) {
       var d = p.due, t = p.teamId ? team(p.teamId) : null, c = p.ask ? R.askCount(p.ask) : null, months = blockName(d.months), date = H.fmt(d.due, true);
       // Team names: the leader's own team; for the office, the teams it rosters (R.asksAway) – never guessed, so with none we say so in general words
       var teamNames = p.teamId ? (t && t.name ? [t.name] : []) : S.find('teams', function (x) { return R.asksAway(x) === 'office' && x.name; }).map(function (x) { return x.name; }).sort();
-      var who = '<b>' + esc(T('Departments: {names}. Everyone who serves in these departments is asked for their dates away.', { names: teamNames.length ? teamNames.join(', ') : T('the departments the church office rosters') })) + '</b> · ';
+      var who = '<b>' + esc(T('Departments: {names}. Everyone who serves in them is asked for their dates away.', { names: teamNames.length ? teamNames.join(', ') : T('the departments the church office rosters') })) + '</b> · ';
       var line = d.late ? T('The roster for {months} was due on {date}. It’s not too late to ask.', { months: months, date: date }) : T('The roster for {months} is due on {date}. The church office needs replies by then.', { months: months, date: date });
       var body;
       if (!c) body = '<button class="btn primary" data-act="rosters:askteam" data-t="' + esc(p.teamId) + '">' + H.icon(CAL_OFF, 18) + T('Ask my department') + '</button>';
       else if (c.waiting.length) {
-        var names = c.waiting.map(function (id) { var x = person(id); return x ? H.name(x) : ''; }).filter(Boolean).sort();
+        var names = c.waiting.filter(function (id) { return person(id); });
         body = '<p class="away-count"><b>' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</b></p>' +
           '<button class="btn primary" data-act="rosters:awayremind" data-id="' + esc(p.ask.id) + '">' + H.icon(BELL, 16) + T('Remind those who haven’t replied') + '</button>' +
-          (names.length ? '<details class="pos-names"><summary>' + esc(TN('{n} person hasn’t replied yet', '{n} people haven’t replied yet', c.waiting.length)) + '</summary><p class="small">' + names.map(esc).join(', ') + '</p></details>' : '');
+          (names.length ? '<details class="pos-names"><summary>' + esc(TN('{n} person hasn’t replied yet', '{n} people haven’t replied yet', c.waiting.length)) + '</summary>' + waitingList(names) + '</details>' : '');
       } else body = '<p class="away-count"><b>' + esc(T('Everyone has answered')) + '</b> · ' + esc(T('{n} of {all} have replied', { n: c.answered, all: c.asked })) + '</p>';
       return '<section class="panel away-panel away-home" data-t="' + esc(p.teamId) + '" style="margin-bottom:14px"><h2>' + H.icon(CAL_OFF, 18) + ' ' + esc(T('Ask volunteers when they’ll be away')) + '</h2>' +
         '<p class="muted">' + who + esc(line) + '</p>' + body + '</section>';

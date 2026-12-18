@@ -293,7 +293,7 @@ await t('nobody but the person (or an Administrator or Pastor) changes either bo
   await cannot(db.kids.doc('people/p15').update({ serveMany: true }));
   await can(db.admin.doc('people/p15').update({ serveMany: true, serveDouble: true }));
   // everything a person could correct before still works, with the new boxes beside it
-  await can(db.member.doc('people/p14').update({ firstName: 'Tim', lastName: 'Jacobs', preferredName: '', mobile: '083 000 0001', appFirstSeen: '2026-11-21', serveMany: true }));
+  await can(db.member.doc('people/p14').update({ firstName: 'A', lastName: 'p14', email: 'p14@example.com', mobile: '083 000 0001', appFirstSeen: '2026-11-21', serveMany: true }));
 });
 await t('a record that still holds the old noCelebrate can be corrected by its owner', async () => {
   await can(db.admin.doc('people/p14').update({ noCelebrate: true }));                 // left on a record from before 28 Nov 2026

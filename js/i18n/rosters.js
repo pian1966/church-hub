@@ -693,7 +693,7 @@ I18n.rows([
     ["If they have already been asked, they are told or the message is taken back.", "As hulle reeds gevra is, word hulle ingelig of die boodskap word teruggetrek.", "Uma sebecelwe kakade, bayaziswa noma umlayezo uyahoxiswa.", "Ukuba sele beceliwe, bayaziswa okanye umyalezo uyarhoxiswa."],
     ["Yes, take them off", "Ja, haal hulle af", "Yebo, basuse", "Ewe, basuse"],
     ["Take off the position", "Haal van die posisie af", "Susa esikhundleni", "Susa kwisikhundla"],
-    ["Take off the team", "Haal uit die span", "Susa ethimbeni", "Susa eqeleni"],
+    ["Take off the team", "Haal uit die span", "Susa eqenjini", "Susa eqeleni"],   // zu, xh: needs a fluent speaker (zu changed from "ethimbeni" in T6)
     ["There are too many scheduled positions to prepare in one day on the free plan.", "Daar is te veel geroosterde plekke om op die gratis plan in een dag voor te berei.", "Zinengi kakhulu izikhundla ezihleliwe ukuthi zilungiswe ngosuku olulodwa ohlelweni lwamahhala.", "Zininzi kakhulu izikhundla ezicwangcisiweyo ukuba zilungiswe ngosuku olunye kwisicwangciso sasimahla."],
     ["This turns drafts on for the whole church.", "Dit skakel konsepte vir die hele kerk aan.", "Lokhu kuvula okusalungiswayo kwebandla lonke.", "Oku kuvula uyilo kwibandla lonke."],
     ["About {n} scheduled position will be updated", "Ongeveer {n} geroosterde plek sal bygewerk word", "Cishe isikhundla esihleliwe esi-{n} sizobuyekezwa", "Malunga nesikhundla esicwangcisiweyo esi-{n} siza kuhlaziywa"],
@@ -856,12 +856,12 @@ I18n.rows([
     ['{team} is on {date}.', '{team} is op {date}.', '{team} lisebenza ngomhla ka-{date}.', '{team} lisebenza ngomhla we-{date}.'],   // zu, xh: needs a fluent speaker
     ['{team} had its last turn on {date}, sooner than its rhythm allows.', '{team} se laaste beurt was op {date}, vroeër as wat sy ritme toelaat.', 'Iqembu {team} libe nesikhathi salo sokugcina ngomhla ka-{date}, ngaphambi kwesikhathi esivamile.', 'Iqela {team} libe nexesha lalo lokugqibela ngomhla we-{date}, ngaphambi kwexesha eliqhelekileyo.'],   // zu, xh: needs a fluent speaker
     ['Nobody from {team} could be put on {date}.', 'Niemand van {team} kon op {date} geplaas word nie.', 'Akekho ku-{team} owakwazi ukubekwa ngomhla ka-{date}.', 'Akukho mntu we-{team} unokubekwa ngomhla we-{date}.'],   // zu, xh: needs a fluent speaker
-    ['{team} is off {date}.', '{team} is af op {date}.', '{team} isusiwe ngomhla ka-{date}.', '{team} lisusiwe ngomhla we-{date}.'],   // zu, xh: needs a fluent speaker
+    ['{team} is off {date}.', '{team} dien nie op {date} nie.', '{team} isusiwe ngomhla ka-{date}.', '{team} lisusiwe ngomhla we-{date}.'],   // zu, xh: needs a fluent speaker
     ['Take {team} off {date}', 'Haal {team} af op {date}', 'Susa {team} ngomhla ka-{date}', 'Susa {team} ngomhla we-{date}'],   // zu, xh: needs a fluent speaker
     ['Its scheduled positions on {date} are taken off. Nobody else on the roster changes.', 'Sy ingeplande posisies op {date} word afgehaal. Niemand anders op die rooster verander nie.', 'Izikhundla zalo ezihleliwe ngomhla ka-{date} ziyasuswa. Akekho omunye ohlwini oshintshayo.', 'Izikhundla zalo ezicwangcisiweyo ngomhla we-{date} ziyasuswa. Akukho mntu wumbi kuludwe utshintshayo.'],   // zu, xh: needs a fluent speaker
     ['Put {team} on instead of {other}?', '{team} aan sit in plaas van {other}?', 'Beka {team} esikhundleni sika-{other}?', 'Beka {team} endaweni ye-{other}?'],   // zu, xh: needs a fluent speaker
     ['{other} is taken off {date}, and {team} is put on.', '{other} word op {date} afgehaal en {team} word aangesit.', '{other} lisuswa ngomhla ka-{date}, bese kubekwa {team}.', '{other} lisuswa ngomhla we-{date}, kubekwe {team}.'],   // zu, xh: needs a fluent speaker
-    ['Swap', 'Ruil', 'Shintsha', 'Tshintsha'],   // zu, xh: needs a fluent speaker
+    ['Swap', 'Verruil', 'Shintsha', 'Tshintsha'],   // zu, xh: needs a fluent speaker
     ['{team} serves the {which} Sunday', '{team} dien die {which} Sondag', '{team} likhonza ngeSonto {which}', '{team} likhonza ngeCawa {which}'],   // zu, xh: needs a fluent speaker
     ['In {team}', 'In {team}', 'Ku-{team}', 'Kwi-{team}'],   // zu, xh: needs a fluent speaker
     ['Teams with someone missing', 'Spanne met iemand wat ontbreek', 'Amaqembu anomuntu ongekho', 'Amaqela anomntu ongekhoyo'],   // zu, xh: needs a fluent speaker

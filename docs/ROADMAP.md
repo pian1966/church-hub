@@ -126,7 +126,7 @@ Members see their own family (and give consent for their children), smart lists 
        out on the reader's phone (`js/notes.js`); own reminders are no longer written. Status: `claude/one-shape-notes-2a-status.md`.
        Teams T2 built (0.158.6, branch `teams-data`; the rules now about 246,739 bytes estimated); T3d merged (0.158.8); T4 screens part A built
        (0.159.0: the Teams strip, New team, Me → Serving, Serve, a person's page); T5 screens part B built (0.159.1: a team on a date in one tap,
-       teams on the roster, the leader's page and the printed roster, "with {team}" in messages). Next: T6 (the words check), then step 2b (the rules) – only once Usage → versions shows no phone open in the last 7 days on a copy older than 0.158.5.
+       teams on the roster, the leader's page and the printed roster, "with {team}" in messages). Next: T7 (help), then step 2b (the rules) – only once Usage → versions shows no phone open in the last 7 days on a copy older than 0.158.5.
     6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
@@ -275,7 +275,6 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
 - ⬜ Pin people first (worship leaders, preachers), then auto-fill works around them
 - ⬜ Tapping an empty slot shows a coloured list: green ready, amber possible with a catch (serving elsewhere that day, served last
   week), red blocked – with the reason
-- ⬜ Rotating teams (A team / B team, bands taking turns): roster a whole team at once. **The data is built** (0.158.6, step T2, branch `teams-data`: the roster engine, `Store`, the rules – a team is a `groups` record with `kind: 'lineup'`; `docs/architecture/handover/teams-design.md`); the screens are built (T4 0.159.0 and T5 0.159.1); the words check (T6) is next (`docs/architecture/handover/teams-screens-sonnet.md`)
 - ⬜ "Ask the whole team – first to say yes gets it" for gaps
 - ⬜ **Conflicts between positions, and doubling up** (the owner's answers and the Architect's design, 17 Dec 2026:
   `docs/architecture/handover/roster-conflicts-design.md`): every position can be doubled up unless two are set as a conflict;

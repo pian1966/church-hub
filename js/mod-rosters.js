@@ -208,21 +208,19 @@
     return ids.indexOf(x.toId) >= 0 || ((x.toIds || []).some(function (id) { return ids.indexOf(id) >= 0; }) && !(x.nos || []).some(function (id) { return ids.indexOf(id) >= 0; }));
   }
   function swapMine(x) { var ids = S.myIds ? S.myIds() : [(H.user() || {}).id]; return ids.indexOf(x.toId) >= 0; }
-  /** "I can't make it": at most three choices – ask a person (free that day), ask the whole team (the first yes gets it), or just tell my leader –
-   *  and one optional line. The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
-  function coverDialog(a, again, wholeTeam) {
-    var names = a.coverNames || [], sw = swapOf(a.id), tried = sw && sw.status === 'declined' ? sw.toId : '', ids = (a.cover || []);
-    var shownN = 0;   // the first three names show; the rest wait behind "Show more", so Send stays in view on a phone
-    var people = ids.map(function (id, i) { if (id === tried) return ''; shownN++; return '<label class="check cv-person' + (shownN > 3 ? ' cv-more' : '') + '"' + (shownN > 3 ? ' hidden' : '') + '><input type="radio" name="cv-who" value="' + esc(id) + '" data-n="' + esc(names[i] || '') + '"' + (again && !i ? ' checked' : '') + '><span>' + esc(names[i] || H.name(person(id))) + '</span></label>'; }).join('') + (shownN > 3 ? '<button type="button" class="link" data-act="rosters:cvmore">' + T('Show more') + '</button>' : '');
-    var haveFree = ids.some(function (id) { return id !== tried; });
-    H.modal(H.dialogHead(again ? T('Ask someone else') : T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
-      '<fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
-      (again ? '' : '<label class="check"><input type="radio" name="cv-who" value=""' + (wholeTeam && ids.length > 1 ? '' : ' checked') + '><span><b>' + T('Just tell my leader') + '</b><small>' + T('They’ll find someone.') + '</small></span></label>') +
-      (haveFree && !again ? '<p class="cv-h">' + T('Ask a person') + '</p>' : '') + (haveFree ? people : '') +
-      (haveFree && !again && ids.length > 1 ? '<label class="check"><input type="radio" name="cv-who" value="*" data-n=""' + (wholeTeam ? ' checked' : '') + '><span><b>' + T('Ask everyone in this position') + '</b><small>' + T('The first person to say yes takes your place.') + '</small></span></label>' : '') +
-      '</fieldset>' + (again ? '' : '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>') +
-      '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '"' + (again ? ' data-again="1"' : '') + '>' + (again ? T('Ask them') : T('Send')) + '</button></div>', T('Can’t make it?'));
+  /** "I can't make it" in a team that tells its leader (or asks the whole team): no list of who is free, and one optional line. A team that tells its
+   *  leader gets one sentence, the line and Send. A team that asks the whole team gets two choices: everyone in this position, or just the leader.
+   *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
+  function coverDialog(a, wholeTeam) {
+    var team = !!wholeTeam && (a.cover || []).length > 0;   // someone to ask; with nobody free there is only the leader to tell
+    H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
+      (team ? '<fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
+        '<label class="check"><input type="radio" name="cv-who" value="*" checked><span><b>' + T('Ask everyone in this position') + '</b><small>' + T('The first person to say yes takes your place.') + '</small></span></label>' +
+        '<label class="check"><input type="radio" name="cv-who" value=""><span><b>' + T('Just tell my leader') + '</b><small>' + T('They’ll find someone.') + '</small></span></label></fieldset>'
+        : '<p>' + T('Your department leader and the church office will be told, and will find someone.') + '</p>') +
+      '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
+      (team ? '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p>' : '') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
   }
   /** "I can't make it" in a team that asks the next free person: one line to the leader if they like, then Send. Nothing to choose. */
   function nextDialog(a) {
@@ -240,13 +238,6 @@
       'Asked the whole team to take their place on a serving turn');
     var m = Msg.rosterNote('cover', ids, [a.id], me, T('Can you take my place?'), T('{name} can’t make it and asks if anyone could take their place:', { name: Msg.nameOf(person(a.personId) || me) }) + '\n\n' + turnText(a));
     if (!m.error && H.isOn('messages')) S.put('messages', m, 'Asked the whole team in Messages to take their place');
-  }
-  function askSwap(a, toId, toName) {
-    var me = H.user(), turn = JSON.parse(JSON.stringify(a)); delete turn.id;
-    var sw = S.put('serveSwaps', { id: a.id, fromId: a.personId, fromName: Msg.nameOf(person(a.personId) || me), toId: toId, toName: toName, serviceId: a.serviceId, positionId: a.positionId, status: 'asked', turn: turn },
-      'Asked someone to take their place on a serving turn');
-    var m = Msg.rosterNote('cover', [toId], [a.id], me, T('Can you take my place?'), T('{name} can’t make it and asks if you could take their place:', { name: sw.fromName }) + '\n\n' + turnText(a));
-    if (!m.error && H.isOn('messages')) S.put('messages', m, 'Asked someone in Messages to take their place');
   }
   /** The person asked answers: yes – the turn becomes theirs (accepted); no – the one who asked can ask someone else. */
   function answerSwap(id, yes) {
@@ -913,14 +904,20 @@
     var ts = (st === 'draft' || st === 'ready' ? R.teamStates(periodOf(ym), S.list('teams')) : []).map(function (x) {
       return '<span class="ro-tm ' + x.state + '">' + esc((team(x.teamId) || {}).name || '') + ' · ' + esc(x.state === 'ready' ? T('Ready') : T('Draft')) + '</span>';
     }).join('');
-    // A published month that is this month or earlier can't be started again: offer the first later month with no record (never this month)
-    // (a quarterly roster starts with the first quarter that begins after this month and has no published month in it)
-    var next = ym, now = R.monthOf(H.today());
-    if (st === 'published' && ym <= now) for (var k = 1; k <= 24; k++) {
-      var c = addMonths(now + '-01', k).slice(0, 7), bl = openTogether(c);
-      if (!periodOf(c) && bl.length === blockOf(c).length && bl[0] > now) { next = c; break; }
+    // The main button never offers a month whose record says published (one tap would turn it back into a draft, with no question):
+    // after a published roster it offers the first later month (or quarter) that has no record yet – never this month or the one shown
+    // (a quarterly roster starts with the first quarter that begins after it and has no published month in it).
+    // A coming month with no record at all reads as published, but nothing was ever published: it is offered as it is.
+    var rec = periodOf(ym), now = R.monthOf(H.today()), base = ym > now ? ym : now, next = ym;
+    if (st === 'published' && (rec || ym <= now)) {
+      next = '';
+      for (var k = 1; k <= 24; k++) {
+        var c = addMonths(base + '-01', k).slice(0, 7), bl = openTogether(c);
+        if (!periodOf(c) && bl.length === blockOf(c).length && bl[0] > base) { next = c; break; }
+      }
+      if (!next && !rec) next = ym;
     }
-    var main = st === 'published' ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: blockName(openTogether(next)) }) + '</button>'
+    var main = st === 'published' ? (next ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: blockName(openTogether(next)) }) + '</button>' : '')
       : st === 'draft' ? '<button class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + T('Mark {month} ready', { month: blockName(here) }) + '</button>'
       : '<button class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>';
     var note = st === 'published' ? '' : '<p class="muted small">' + (st === 'draft' ? T('Nobody sees this month yet. Names show in grey, and nobody is asked until you publish.') : T('Everything is ready to check. Nobody is told until you publish.')) + '</p>';
@@ -1925,11 +1922,11 @@
     offMenu: function () { return !manager() && H.isOn('me') && !H.can('rosters.lead') && !setsDates(); },   // members (and Pastors who only look) find their serving under Me
     stat: function (u) {
       if (manager()) { var g = nextGaps(); return g ? (g.n ? TN('{n} gap on {date}', '{n} gaps on {date}', g.n, { date: H.fmt(g.s.date) }) : T('All filled for {date}', { date: H.fmt(g.s.date) })) : T('No services planned'); }
-      var p = S.find('assignments', function (a) { var sv = S.get('services', a.serviceId); return a.personId === u.id && a.status === 'pending' && !R.isCancelled(sv); }).length;
+      var p = S.find('assignments', function (a) { var sv = S.get('services', a.serviceId); return a.personId === u.id && a.status === 'pending' && !R.isDraft(a) && !R.isCancelled(sv); }).length;   // a draft can't be answered: nobody has been asked yet
       return p ? TN('{n} request to reply to', '{n} requests to reply to', p) : T('Your serving');
     },
     todos: function (u) {
-      var out = [], mine = S.find('assignments', function (a) { var s = S.get('services', a.serviceId); return a.personId === u.id && a.status === 'pending' && s && s.date >= H.today() && !R.isCancelled(s); });
+      var out = [], mine = S.find('assignments', function (a) { var s = S.get('services', a.serviceId); return a.personId === u.id && a.status === 'pending' && !R.isDraft(a) && s && s.date >= H.today() && !R.isCancelled(s); });   // never a draft: it can't be answered yet
       if (mine.length) out.push({ text: TN('Reply to {n} serving request', 'Reply to {n} serving requests', mine.length), href: H.isOn('me') ? '#/me/serve' : '#/rosters/mine' });
       var asks = myAsks(); if (asks.length) out.push({ text: T('Are you away between {dates}? Tell the church office', { dates: askDates(asks[0]) }), href: H.isOn('me') ? '#/me/serve' : '#/rosters/away' });
       var cover = S.find('serveSwaps', function (x) { var sv = S.get('services', x.serviceId); return swapFor(x) && x.status === 'asked' && sv && sv.date >= H.today(); });
@@ -2179,7 +2176,6 @@
           '<div class="dlg-body"><p>' + T('Their rosters go too, and the people on them are no longer expected. This can’t be undone.') + '</p></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn danger" data-act="rosters:delsvcgo" data-s="' + esc(s.id) + '">' + TN('Remove {n} service', 'Remove {n} services', 1) + '</button></div>', T('Remove services'));
       },
-      cvmore: function (el) { Array.prototype.forEach.call(document.querySelectorAll('#modal .cv-more'), function (x) { x.hidden = false; }); el.remove(); },
       delsvcgo: function (el) {
         var s = S.get('services', el.dataset.s); if (!s || !mayRemove()) return;
         H.closeModal(); state.preview = null; removeServices([s]).then(function () { H.render(); }, function (e) { H.render(); refusedToast(e); });
@@ -2220,22 +2216,19 @@
         var a = S.get('assignments', el.dataset.id); if (!a || a.status === el.dataset.s) return;
         var sv = S.get('services', a.serviceId);
         // Can't make it, and others on the team are free that day: offer to ask one of them to take their place
-        if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) { if (chainOn(a)) nextDialog(a); else coverDialog(a, false, a.teamId && R.onDecline(team(a.teamId)) === 'team'); return; }
+        if (el.dataset.s === 'declined' && sv && sv.date >= H.today() && H.isOn('messages') && !manager()) { if (chainOn(a)) nextDialog(a); else coverDialog(a, a.teamId && R.onDecline(team(a.teamId)) === 'team'); return; }
         a.status = el.dataset.s; S.put('assignments', a, el.dataset.s === 'accepted' ? 'Accepted a serving turn' : 'Declined a serving turn');
         if (a.status === 'declined') tellDeclined(a);
         H.render(); H.toast(T(el.dataset.s === 'accepted' ? 'Thank you!' : 'Thanks for letting us know'));
       },
       declinego: function (el) {
         var a = S.get('assignments', el.dataset.id); if (!a) return;
-        var c = document.querySelector('input[name=cv-who]:checked'), who = c ? c.value : '', nm = c ? c.dataset.n : '', note = (document.getElementById('cv-note') || {}).value || '';
-        if (el.dataset.again && !who) return;
-        if (!el.dataset.again) {
-          a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');
-          var told = tellDeclined(a, who === '*' ? '' : nm, who === '*');
-          if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
-        }
-        if (who === '*') askTeam(a); else if (who) askSwap(a, who, nm);
-        H.closeModal(); H.render(); H.toast(who === '*' ? T('Thanks – we’ve asked everyone in this position') : who ? T('Thanks – we’ve asked {name}', { name: nm }) : T('Thanks for letting us know'));
+        var c = document.querySelector('input[name=cv-who]:checked'), whole = !!c && c.value === '*', note = (document.getElementById('cv-note') || {}).value || '';
+        a = JSON.parse(JSON.stringify(a)); a.status = 'declined'; a = S.put('assignments', a, 'Declined a serving turn');
+        var told = tellDeclined(a, '', whole);
+        if (note.trim() && told && S.saveDeclineNote) S.saveDeclineNote(told, note);   // the reason is only for the people who hear about it
+        if (whole) askTeam(a);
+        H.closeModal(); H.render(); H.toast(whole ? T('Thanks – we’ve asked everyone in this position') : T('Thanks for letting us know'));
       },
       /** "Ask the next free person": the volunteer says they can't make it; their turn is saved as declined first, then the ask, then its message. */
       asknext: function (el) {
@@ -2257,7 +2250,6 @@
         S.put('teams', Object.assign({}, t, { onDecline: el.dataset.v }), 'Team ' + t.name + ': when someone can’t make it – ' + el.dataset.v);
         H.render();
       },
-      reask: function (el) { var a = S.get('assignments', el.dataset.id); if (a) coverDialog(a, true); },
       takeyes: function (el) { answerSwap(el.dataset.id, true); H.render(); H.toast(T('Thank you!')); },
       takeno: function (el) { answerSwap(el.dataset.id, false); H.render(); H.toast(T('Thanks for letting us know')); },
       awayask: function () {

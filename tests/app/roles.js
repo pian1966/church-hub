@@ -311,6 +311,7 @@ module.exports = async function (ctx) {
   turn('kLater1', later[0], 'sound'); turn('kLater2', later[1], 'sound'); turn('kLater3', later[2], 'sound', { trainee: true });
   tapSeed['assignments/kTeacher'] = Object.assign({}, tapSeed['assignments/kLater3'], { personId: 'p15', trainee: false, status: 'accepted' });
   tapSeed['assignments/kLater1'].cover = ['p15']; tapSeed['assignments/kLater1'].coverNames = ['Clare J.'];
+  tapSeed['assignments/kLater1'].teamId = 'tech'; tapSeed['teams/tech'] = Object.assign({}, tapSeed['teams/tech'], { onDecline: 'team' });   // a team that asks the whole team
   tapSeed['positions/tea'].signup = 'open';
   tapSeed['positions/ss'].requirements = ['child-protection'];
   s = await session('tim.jacobs@example.com', tapSeed);
@@ -327,8 +328,8 @@ module.exports = async function (ctx) {
   check((await s.page.textContent('.answer-card [data-act="me:yesall"]')).startsWith('Yes to all'), 'several turns in a month: Yes to all');
   const waitingSound = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
   check(waitingSound === 'kLater1', 'the soonest turn is on the card');
-  await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('.cv-person input'); await tap1('[data-act="rosters:declinego"]'); budget(3, 'can’t make it and ask someone to take my place');
-  docs = await s.docsNow(); check(docs['assignments/kLater1'].status === 'declined' && docs['serveSwaps/kLater1'].toId === 'p15', '…they are asked');
+  await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('[data-act="rosters:declinego"]'); budget(3, 'can’t make it and ask the whole team to take my place');
+  docs = await s.docsNow(); check(docs['assignments/kLater1'].status === 'declined' && (docs['serveSwaps/kLater1'].toIds || []).join() === 'p15', '…the whole team is asked (the first choice is already ticked)');
   const monthLeft = await s.page.$$eval('.answer-card .answer-btns [data-s="accepted"]', x => x.length);
   if (await s.page.$('.answer-card [data-act="me:yesall"]')) { await tap1('[data-act="me:yesall"]'); budget(1, 'accept a month'); }
   else if (monthLeft) { await tap1('.answer-card .btn.primary'); budget(1, 'accept a month'); }
@@ -540,6 +541,7 @@ module.exports = async function (ctx) {
   check(!!crew && crew.people.includes('p14') && crew.list.every(x => /^\S+( \S\.)?$/.test(x.n) && x.p && x.id) && !crew.list.some(x => 'mobile' in x || 'email' in x), 'the roster team’s app keeps who’s serving at each service: short names and positions only');
   await finish(s);
   docs['assignments/kTim'].cover = ['p15']; docs['assignments/kTim'].coverNames = ['Clare Jacobs'];   // as the roster team noted when Tim was asked
+  docs['assignments/kTim'].teamId = 'welcome'; docs['teams/welcome'] = Object.assign({}, docs['teams/welcome'], { onDecline: 'team' });
   s = await session('tim.jacobs@example.com', docs); await s.go('me/serve');
   check(await s.page.isVisible('.away-ask [data-act="rosters:awayfree"]'), 'Me → Serving asks whether they’re away before the roster is made');
   const others = docs['crews/' + sv].list.filter(x => x.id !== 'p14').length;
@@ -547,11 +549,12 @@ module.exports = async function (ctx) {
   check(others > 0 && (await s.page.isVisible(':is(.item, .answer-card):has([data-id="kTim"]) .crew-team')) && t.includes(docs['crews/' + sv].list.find(x => x.id !== 'p14').n), 'under their turn: who else is serving at that service (' + others + ')');
   await s.page.click('.away-ask [data-act="rosters:awayfree"]'); await s.settle(); docs = await s.docsNow();
   check(docs[ask].free.includes('p14') && !(await s.page.$('.away-ask [data-act="rosters:awayfree"]')), '“I’m free” answers it');
-  await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('input[name=cv-who][value="p15"]');
-  await s.page.check('input[name=cv-who][value="p15"]'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
-  check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === 'p15'
-    && Object.values(docs).some(d => d.roster === 'cover' && d.to[0] === 'p15') && Object.values(docs).some(d => d.roster === 'declined' && /Clare Jacobs/.test(d.body)), 'Can’t make it: they can ask someone free that day to take their place (and the roster team is told whom)');
-  check((await s.text()).includes('waiting for their answer'), '… and see they’re waiting for an answer');
+  await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('input[name=cv-who][value="*"]');
+  check(!(await s.page.textContent('#modal')).includes('Clare Jacobs'), 'Can’t make it: the window never lists the people who are free');
+  await s.page.check('input[name=cv-who][value="*"]'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && (docs['serveSwaps/kTim'].toIds || []).join() === 'p15'
+    && Object.values(docs).some(d => d.roster === 'cover' && d.to[0] === 'p15') && Object.values(docs).some(d => d.roster === 'declined' && /everyone in this position/.test(d.body)), 'Can’t make it: they can ask the whole team to take their place (and the roster team is told)');
+  check((await s.text()).includes('waiting for someone to say yes'), '… and see they’re waiting for someone to say yes');
   await finish(s);
   s = await session('clare.jacobs@example.com', docs); await s.go('me/serve');
   check(await s.page.isVisible('[data-act="rosters:takeyes"][data-id="kTim"]'), 'the person asked sees it on Me → Serving');
@@ -560,15 +563,15 @@ module.exports = async function (ctx) {
     && Object.values(docs).some(d => d.roster === 'covered') && Object.values(docs).some(d => d.roster === 'cover' && d.to[0] === 'p14'), 'Yes: the turn is theirs, accepted – and both the one who asked and the roster team are told');
   await finish(s);
 
-  /* ---------- Can't make it: a long list of people to ask shows three, the rest behind Show more ---------- */
+  /* ---------- Can't make it: a team that tells its leader gets one sentence, the note box and Send – never a list of who is free ---------- */
   const longSeed = seedDocs(), longIds = Object.keys(longSeed).filter(k => k.startsWith('people/') && k !== 'people/p14').map(k => k.split('/')[1]).slice(0, 8);
   Object.keys(longSeed).filter(k => k.startsWith('assignments/') && longSeed[k].personId === 'p14').forEach(k => { longSeed[k].cover = longIds; longSeed[k].coverNames = longIds.map((x, i) => 'Person ' + (i + 1)); });
   s = await session('tim.jacobs@example.com', longSeed); await s.go('me');
-  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal .cv-person', { state: 'attached' });
-  const visNames = async () => s.page.$$eval('#modal .cv-person', e => e.filter(x => !x.hidden).length), allNames = await s.page.$$eval('#modal .cv-person', e => e.length);
-  check(allNames > 3 && (await visNames()) === 3 && !!(await s.page.$('[data-act="rosters:cvmore"]')), 'Can’t make it with many people free: three names show, and Show more (' + allNames + ' in all)');
-  await s.page.click('[data-act="rosters:cvmore"]');
-  check((await visNames()) === allNames && !(await s.page.$('[data-act="rosters:cvmore"]')), '…Show more reveals the rest');
+  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');
+  const cvText = await s.page.textContent('#modal');
+  check(!/Person \d/.test(cvText) && !(await s.page.$('#modal input[name=cv-who]')) && !(await s.page.$('[data-act="rosters:cvmore"]')) && /will be told, and will find someone/.test(cvText) && !!(await s.page.$('#modal [data-act="rosters:declinego"]')), 'Can’t make it with many people free: no names, one sentence, the note box and Send');
+  await s.page.fill('#cv-note', 'Away'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
+  check(Object.values(docs).some(d => d.status === 'declined' && d.personId === 'p14') && !Object.keys(docs).some(k => k.startsWith('serveSwaps/')) && Object.values(docs).some(d => d.roster === 'declined'), '…Send tells the leader and the church office, and asks nobody');
   await finish(s);
 
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */

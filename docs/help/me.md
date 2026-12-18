@@ -57,11 +57,10 @@ Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick o
 Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
 and add the day: Church & Trellis lists the scheduled position with **Can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
-can do the same position and are free that day are then asked one at a time. Otherwise you choose one: **Just tell my leader**, a person under **Ask a person**, or **Ask everyone in
-this position** (the first to say yes takes your place), add a line if you like, and tap **Send**. Your department leader and the church office are
-told, and see who you asked. A person you asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
-you're told; if they say **Sorry, I can't**, you can tap **Ask someone else**. Only people who use Church & Trellis, who can do your position
-and are free that day, are offered.
+can do the same position and are free that day are then asked one at a time. If it is **Tell my leader**, the sheet says that your department leader and the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader**, add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
+told. Whoever is asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
+you're told. Only people who use Church & Trellis, who can do your position
+and are free that day, are asked.
 
 **What you see under your scheduled position while someone is asked:** a line saying who has been asked now and until when, such as "… has until … to answer". If nobody takes it, the line says **Nobody could take your place. Your leader and the church office have been told.** If someone takes it, it says who is taking your place. While someone is being asked, you also see a button **I can come after all**: tap it, and the scheduled position is yours again and nobody else is asked. Only you and the church office can do this.
 

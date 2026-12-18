@@ -375,6 +375,80 @@ module.exports = async function (ctx) {
   check(/In Band A \(Worship\), as Guitar/.test(pp) && !/Serves together with Clare|Kept apart from Clare/.test(pp), 'a person’s page shows the team they are in, with position, but never as serving together or kept apart');
   await finish(s);
 
+  /* ---------- T5 (teams-screens-b): a whole team on a date in one tap; teams on the roster, the leader's page, messages (tests 53, 54, 55, 57, 78) ---------- */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.waitForTimeout(500);
+  await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
+  const draftMonths = await s.page.evaluate(() => { const today = RosterCore.churchDay(Date.now()); const ms = []; Store.list('services').filter(v => v.date > today && !v.cancelled).forEach(v => { const ym = RosterCore.monthOf(v.date); if (ms.indexOf(ym) < 0) ms.push(ym); }); return ms; });
+  for (const ym of draftMonths) await s.page.evaluate(m => Store.setRosterMonth(m, 'draft'), ym);
+  await s.settle(); await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.waitForTimeout(500);
+  const chipCount = await s.page.locator('.tm-row .tm-chip').count();
+  check(chipCount >= 2 && await s.page.locator('.tm-row th').first().textContent() === 'Teams', 'the roster grid has a Teams row under Worship, with each team as a chip under each date (test 53)');
+  check(await s.page.locator('.tm-row .tm-chip.next').count() >= 1 && await s.page.locator('.tm-row .tm-chip.next .tm-dot').count() >= 1, '…and the team due next carries a quiet mark (a dot, not colour alone)');
+  const nextChip = s.page.locator('.tm-row .tm-chip.next').first();
+  const svcId = await nextChip.getAttribute('data-s'), teamId = await nextChip.getAttribute('data-t');
+  const turns = async (t, sv) => (await s.docsNow(), Object.values(await s.docsNow()).filter(d => d && d.serviceId === sv && d.lineupId === t).length);
+  taps = 0;
+  check((await turns(teamId, svcId)) === 0, 'before: the team has nothing on that date');
+  await tap(s, '.tm-row .tm-chip.next'); await s.settle(); await s.page.waitForTimeout(300);
+  const onNow = await turns(teamId, svcId);
+  check(taps === 1 && onNow > 0, 'one tap puts the whole team on the date (design 5.7: 1 tap) – ' + onNow + ' scheduled positions, all marked with the team');
+  const bar = await s.page.textContent('#tm-bar').catch(() => '');
+  check(/is on/.test(bar) && /Nobody is told until this month’s roster is published/.test(bar) && await s.page.locator('#tm-bar [data-act="rosters:tmundo"]').count() === 1, 'the bar says who is on and that nobody is told in a draft month, and offers Undo');
+  check(await s.page.locator('.tm-row .tm-chip.on[data-t="' + teamId + '"][data-s="' + svcId + '"]').count() === 1, '…and the team now shows as on');
+  await s.page.locator('#tm-bar [data-act="rosters:tmundo"]').click(); await s.settle(); await s.page.waitForTimeout(200);
+  check((await turns(teamId, svcId)) === 0, 'Undo takes the team off again');
+  // take off in two taps
+  await tap(s, '.tm-row .tm-chip.next'); await s.settle(); await s.page.waitForTimeout(250); taps = 0;
+  await tap(s, '.tm-row .tm-chip.on[data-t="' + teamId + '"][data-s="' + svcId + '"]');
+  check(/Take .* off/.test(await modalText(s)), 'tapping a team that is on offers to take it off');
+  await tap(s, '#modal [data-act="rosters:tmoffgo"]'); await s.settle(); await s.page.waitForTimeout(250);
+  check(taps === 2 && (await turns(teamId, svcId)) === 0, 'taking a team off takes two taps (design 5.7: 2 taps), and nobody else on the roster changes');
+  // swap in two taps
+  const otherId = await s.page.evaluate(t => Store.list('groups').filter(g => g.kind === 'lineup' && g.teamId === 'worship' && g.id !== t)[0].id, teamId);
+  await tap(s, '.tm-row .tm-chip[data-t="' + teamId + '"][data-s="' + svcId + '"]'); await s.settle(); await s.page.waitForTimeout(250);
+  taps = 0;
+  await tap(s, '.tm-row .tm-chip[data-t="' + otherId + '"][data-s="' + svcId + '"]');
+  check(/instead of/.test(await modalText(s)) && await s.page.locator('#modal [data-act="rosters:tmswapgo"]').count() === 1, 'tapping another team offers "Put … on instead of …?" with Swap');
+  await tap(s, '#modal [data-act="rosters:tmswapgo"]'); await s.settle(); await s.page.waitForTimeout(300);
+  check(taps === 2 && (await turns(teamId, svcId)) === 0 && (await turns(otherId, svcId)) > 0, 'swapping takes two taps (design 5.7: 2 taps): one team off, the other on, and only that');
+  // a team's turn says "with {team}"
+  const w = await s.page.evaluate(() => { const a = Store.list('assignments').filter(x => x.lineupId)[0]; return { a: TeamsUI.withTeam(a), none: TeamsUI.withTeam({ id: 'x', serviceId: 's', positionId: 'p', personId: 'p01' }) }; });
+  check(/^with Band/.test(w.a) && w.none === '', '"with {team}" for someone in a team’s turn, and nothing for anyone else (test 57)');
+  await finish(s);
+  // the leader's page: the team chips under each service, for a department's leader (they may put a team on while they roster the department)
+  const lead2 = seedDocs();
+  Object.assign(lead2['teams/worship'], { rosteredBy: 'leaders', leaderIds: ['p14'] });
+  lead2['rosterConfig/leaders'] = { by: { worship: 'p14' }, lastTeam: 'worship' };
+  lead2['rosterConfig/main'] = Object.assign({}, lead2['rosterConfig/main'], { draftsOn: true });
+  ['2026-12', '2027-01', '2027-02'].forEach(m => { lead2['rosterPeriods/' + m] = { state: 'draft', teams: {} }; });
+  lead2['teamPools/worship'] = { ids: ['p02', 'p03', 'p06', 'p15', 'p17', 'p21', 'p22', 'p24'], people: [], skills: [], away: [], groups: [] };
+  s = await session('tim.jacobs@example.com', lead2);
+  await s.go('rosters/team'); await s.page.waitForTimeout(800);
+  check(await s.page.locator('.lsvc .tm-chips .tm-chip').count() > 0, 'the leader’s page has the team chips under each service (test 54)');
+  await finish(s);
+
+  // the amber line on the second of two Sundays running (test 78)
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.waitForTimeout(400);
+  await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
+  const two = await s.page.evaluate(() => { const today = RosterCore.churchDay(Date.now()); const v = Store.list('services').filter(x => x.date > today && !x.cancelled && x.time === '09:30').sort((a, b) => a.date < b.date ? -1 : 1); return v.slice(0, 2).map(x => x.id); });
+  await s.page.evaluate(async ids => { await Store.putLineupOn('gbandb', ids[1]); }, two); await s.settle();
+  // the rule itself (the second of two Sundays running after standing in) is tested in tests/roster.test.js; here the screen: what lineupIssues says is shown beside the chips
+  const amber = await s.page.evaluate(id => {
+    const real = RosterCore.lineupIssues, sv = Store.get('services', id);
+    RosterCore.lineupIssues = (d, g) => [{ kind: 'twice', date: sv.date, after: '2000-01-01', for: 'gbanda', text: g.name + ' serves two Sundays running: it stood in for Band A on 20 Dec' }];
+    try { return TeamsUI.dateChips('worship', sv, {}, { may: true }); } finally { RosterCore.lineupIssues = real; }
+  }, two[1]);
+  check(/<small class="tm-twice">⚠ Band B serves two Sundays running: it stood in for Band A on 20 Dec<\/small>/.test(amber) && !/tm-twice/.test(await s.page.evaluate(id => TeamsUI.dateChips('worship', Store.get('services', id), {}, { may: true }), two[0])), 'the second of two Sundays running shows an amber line beside the chips, in words, and only on that date (test 78)');
+  await finish(s);
+
+  // a member who is not on the roster team sees no buttons to put a team on (test 57)
+  s = await session('ayanda.nkosi@example.com', seedDocs());
+  await s.go('me'); await s.page.waitForTimeout(500);
+  check(await s.page.locator('.tm-chip[data-act="rosters:tmput"]').count() === 0, 'someone who cannot roster sees no team buttons');
+  await finish(s);
+
   /* every new screen at 390px, in English, isiXhosa and Sesotho (test 60): nothing wider than the phone */
   for (const lang of ['en', 'xh', 'st']) {
     s = await session('linda.pillay@example.com', seedDocs());
@@ -387,6 +461,14 @@ module.exports = async function (ctx) {
     check(await wide(), 'the New team window fits a 390px phone (' + lang + ')');
     await s.page.locator('#modal [data-act="rosters:tmevery"][data-v="certain"]').click(); await s.page.waitForTimeout(150);
     check(await wide(), '…with the five Sundays (' + lang + ')');
+    await finish(s);
+    s = await session('tim.jacobs@example.com', lead2);   // a department's leader: the chips on their page, and putting a team on
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); }, lang); await s.page.waitForTimeout(300);
+    await s.go('rosters/team'); await s.page.waitForTimeout(600);
+    check(await s.page.locator('.lsvc .tm-chip').count() > 0 && await s.page.evaluate(() => { const w = document.documentElement.clientWidth; return ![...document.querySelectorAll('.lsvc, .tm-chips, .tm-chip')].some(e => e.getBoundingClientRect().right > w + 1); }), 'the leader’s page with team chips fits a 390px phone (' + lang + ')');
+    await s.page.locator('.lsvc .tm-chip[data-act="rosters:tmput"]').first().click(); await s.page.waitForTimeout(500);
+    check(await s.page.evaluate(() => { const w = document.documentElement.clientWidth, b = document.querySelector('#tm-bar'), m = document.querySelector('#modal .modal'); return !!(b || m) && [b, m].filter(Boolean).every(e => e.getBoundingClientRect().right <= w + 1 && e.getBoundingClientRect().left >= -1); }), 'putting a team on: the bar fits a 390px phone (' + lang + ')');
     await finish(s);
   }
 };

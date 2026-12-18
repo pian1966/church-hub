@@ -68,6 +68,27 @@ console.log('Drafts are never on paper unless someone asks for them');
   ok(R.printSheets(off, o).length === 0 && R.printSheets(off, Object.assign({ drafts: true }, o)).length === 1, 'a cancelled service whose only turn is a draft prints nothing, unless drafts are included');
   ok(R.draftsBetween(d, o.from, o.to) === 1 && R.draftsBetween(d, '2027-02-01', '2027-02-28') === 0, 'the choice is only offered when there is a draft between the dates');
 }
+console.log('Teams on the printed roster (T5, test 59)');
+{
+  const R = require('../js/roster.js');
+  const base = { people: [{ id: 'a', firstName: 'Ann', lastName: 'Botha' }, { id: 'b', firstName: 'Ben', lastName: 'Cele' }], teams: [{ id: 't', name: 'Worship', lineupNames: { gl: 'Band A' } }],
+    positions: [{ id: 'keys', teamId: 't', name: 'Keys', needed: 1 }, { id: 'gtr', teamId: 't', name: 'Guitar', needed: 1 }],
+    services: [{ id: 's1', date: '2027-01-03', time: '08:00', name: 'Morning' }, { id: 's2', date: '2027-01-10', time: '08:00', name: 'Morning' }],
+    groups: [{ id: 'gl', kind: 'lineup', name: 'Band A', teamId: 't', memberIds: ['a', 'b'], seats: [{ id: 'a', p: 'keys' }, { id: 'b', p: 'gtr' }] }],
+    assignments: [{ id: '1', serviceId: 's1', positionId: 'keys', personId: 'a', status: 'accepted', lineupId: 'gl' }, { id: '2', serviceId: 's1', positionId: 'gtr', personId: 'b', status: 'accepted', lineupId: 'gl' },
+      { id: '3', serviceId: 's2', positionId: 'keys', personId: 'a', status: 'accepted' }] };
+  const o = { from: '2027-01-01', to: '2027-01-31' }, sh = R.printSheets(base, o)[0].teams[0];
+  ok(Array.isArray(sh.lineups) && sh.lineups.length === 2 && sh.lineups[0].join() === 'Band A' && sh.lineups[1].length === 0, 'a department’s block says which team serves each date, and nothing for a date with none');
+  const noTeam = R.printSheets(Object.assign({}, base, { assignments: base.assignments.map(a => { const b = Object.assign({}, a); delete b.lineupId; return b; }) }), o)[0].teams[0];
+  ok(noTeam.lineups.every(l => !l.length), 'a department with no team on the printed dates has nothing in its Team row');
+  // As the print window turns the block into rows (js/mod-rosters.js sheetPages): the Team row comes first, under the department’s name
+  const rows = [{ team: 'Worship' }, { label: 'Team', tm: true, cells: sh.lineups.map((names, j) => ({ names, na: false, off: false })) }].concat(sh.rows.map(r => ({ label: r.position.name, cells: r.cells })));
+  const body = [...P.make([page(true, { cols: [{ l1: '3 Jan' }, { l1: '10 Jan' }], rows })]).matchAll(/\/Length (\d+) >>\nstream\n([\s\S]*?)\nendstream/g)].map(m => m[2])[0];
+  ok(/\/F2 [\d.]+ Tf [\d.]+ [\d.]+ Td \(Band A\) Tj/.test(body), 'the team’s name is written in bold words (a black-and-white printer keeps it), and not in colour only');
+  ok(/\(Team\) Tj/.test(body) && body.indexOf('(Team) Tj') < body.indexOf('(Keys) Tj'), '…on a slim row at the top of the department’s block');
+  const none = [...P.make([page(true, { rows: [{ team: 'Worship' }].concat(sh.rows.map(r => ({ label: r.position.name, cells: r.cells }))) })]).matchAll(/\/Length (\d+) >>\nstream\n([\s\S]*?)\nendstream/g)].map(m => m[2])[0];
+  ok(!/\(Team\) Tj/.test(none) && !/\(Band A\) Tj/.test(none), 'a block with no Team row prints as before');
+}
 console.log('Text that is too wide is wrapped');
 {
   const lines = P.wrap('Welcoming and Service Assistant', 8, 70, true);

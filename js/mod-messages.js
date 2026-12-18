@@ -163,7 +163,7 @@
     var t = H.today(), may = H.can('rosters.manage') || H.can('*'), rows = (m.turns || []).map(function (id) {   // only the roster team may send the reminder (firestore.rules: a leader's note is never a 'remind')
       var a = S.get('assignments', id), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId), p = a && S.get('people', a.personId);
       if (!a || !sv || !po || sv.date < t || a.status !== 'pending') return '';
-      return '<div class="item"><span class="grow"><b>' + esc(p ? H.name(p) : T('Someone')) + '</b><small>' + esc(po.name + ' · ' + H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>' +
+      return '<div class="item"><span class="grow"><b>' + esc(p ? H.name(p) : T('Someone')) + '</b><small>' + esc(po.name + ' · ' + H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name + (window.TeamsUI && TeamsUI.withTeam(a) ? ' · ' + TeamsUI.withTeam(a) : '')) + '</small></span>' +
         (may ? '<button class="btn small" data-act="rosters:remindone" data-id="' + esc(a.id) + '">' + T('Remind them') + '</button>' : '') + '</div>';
     }).filter(Boolean);
     if (!rows.length) return '<p class="msg-body">' + esc(T('Everyone has answered now. Thank you.')) + '</p>';
@@ -174,7 +174,7 @@
     var a = S.get('assignments', (m.turns || [])[0]), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId);
     if (!sv || !po) return '';
     return '<p class="msg-body">' + esc(T('Nobody was free to take this place. Please find someone:')) + '</p><div class="list msg-turns"><div class="item"><span class="grow"><b>' + esc(po.name) + '</b><small>' +
-      esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span></div></div><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>';
+      esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small>' + (window.TeamsUI ? TeamsUI.withLine(a) : '') + '</span></div></div><p style="margin:8px 0 0"><a class="btn small" href="#/rosters">' + T('Open the roster') + '</a></p>';
   }
   /** The turns it is about, in the reader's language: the volunteer accepts or says they can't make it right here; the
    *  roster team opens the roster. '' when none of the turns can be shown any more (the message's own words are shown). */
@@ -182,6 +182,7 @@
     if (m.roster === 'joined') return joinedPart(m);
     if (m.roster === 'needed' && m.fromId === 'robot') return neededPart(m);   // from Church & Trellis itself, with no words of its own
     if (m.roster === 'unanswered') return unansweredPart(m);
+    if (m.roster === 'tomorrow' && window.TeamsUI) return TeamsUI.dayNote(m);   // the day-before words, with "with {team}" where a turn is a team's ('' otherwise: the message's own words say it)
     if (m.roster === 'off' || m.roster === 'lead' || m.roster === 'offer' || m.roster === 'welcome' || m.roster === 'needed' || m.roster === 'tomorrow') return '';   // the message's own words say it
     if (m.roster === 'remindoff') {   // in the reader's language: who, and which way (from the id: ro_<way>_…) – never a reason
       var by = String(m.id || '').split('_')[1] === 'sms' ? T('{name} has switched off reminders by SMS.', { name: m.fromName || T('Someone') }) : T('{name} has switched off reminders by email.', { name: m.fromName || T('Someone') });
@@ -196,7 +197,7 @@
     var rows = (m.turns || []).map(function (id) {
       var a = S.get('assignments', id), sv = a && S.get('services', a.serviceId), po = a && S.get('positions', a.positionId);
       if (!sv || !po) return '';
-      var line = '<span class="grow"><b>' + esc(po.name) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small></span>';
+      var line = '<span class="grow"><b>' + esc(po.name) + '</b><small>' + esc(H.fmt(sv.date, true) + ', ' + sv.time + ' · ' + sv.name) + '</small>' + (window.TeamsUI ? TeamsUI.withLine(a) : '') + '</span>';
       if (team) return '<div class="item">' + line + '<span class="tag ' + (a.status === 'declined' ? 'grey' : 'ok') + '">' + esc(T(a.status === 'declined' ? 'Said no' : a.status === 'accepted' ? 'Accepted' : 'Waiting')) + '</span></div>';
       if (!u || a.personId !== u.id) return '';
       var act = a.status === 'pending' && sv.date >= t ? '<button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button><button class="btn small ok" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="accepted">' + T('Yes') + '</button>'

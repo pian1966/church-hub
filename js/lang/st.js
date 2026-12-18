@@ -6750,6 +6750,27 @@ I18n.add('st', {
     "Rosters → Departments now has Teams: people who always serve together, such as a band. The church office and a department’s leaders can set one up with New team, and answer anyone who asks to join one with Add to the team.": "Manane a tshebeletso → Mafapha jwale a na le Dihlopha: batho ba sebeletsang hammoho kamehla, joaloka sehlopha sa mmino. Ofisi ya kereke le baetapele ba lefapha ba ka theha se seng ka Sehlopha seseng, mme ba arabe mang kapa mang ya kopang ho kena ka Eketsa sehlopheng.",   // needs a fluent speaker
     "If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.": "Haeba o sebeletsa lefapheng, Nna → Tshebeletso jwale e bontsha sehlopha sa hao le batho bao o sebeletsang le bona, mme Sebeletsa e na le Kopa ho kena sehlopheng. Ofisi ya kereke kapa moetapele wa sehlopha o a araba.",   // needs a fluent speaker
     "Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.": "Ho sebeletsa sehlopheng sa mmino kapa sehlopheng? Ho Sebeletsa, Kopa ho kena sehlopheng se kenya sehlopheng seo o se kgethang, kapa se kopa se seng le batho bao o ratang ho sebeletsa le bona. Ha ho letho le fetohang ho fihlela ofisi ya kereke kapa moetapele wa sehlopha a araba.",   // needs a fluent speaker
+    "{team} is on {date}. Tap to take it off.": "{team} e sebetsa ka {date}. Tobetsa ho e tlosa.",   // needs a fluent speaker
+    "Put {team} on {date} (it is due next)": "Kenya {team} ka {date} (ke yona e latelang)",   // needs a fluent speaker
+    "Put {team} on {date}": "Kenya {team} ka {date}",   // needs a fluent speaker
+    "{n} person told they’re no longer needed": "Motho a {n} o tsebisitswe hore ha a sa hlokahala",   // needs a fluent speaker
+    "{n} people told they’re no longer needed": "Batho ba {n} ba tsebisitswe hore ha ba sa hlokahala",   // needs a fluent speaker
+    "The change waits under Send updates, so nobody is told yet.": "Phetoho e emetse tlas’a Romela lintlafatso, ka hona ha ho motho ea ntseng a tsebisitswe.",   // needs a fluent speaker
+    "Anyone who was told is told they are no longer needed.": "Mang kapa mang ea tsebisitsoeng o tla tsebisoa hore ha a sa hlokahala.",   // needs a fluent speaker
+    "{name} can’t serve ({why}), so {position} is open.": "{name} ha a khone ho sebeletsa ({why}), kahoo {position} e bulehile.",   // needs a fluent speaker
+    "{team} is on {date}.": "{team} e sebetsa ka {date}.",   // needs a fluent speaker
+    "{team} had its last turn on {date}, sooner than its rhythm allows.": "{team} e ile ea sebetsa la ho qetela ka {date}, pele ho nako ea eona e tloaelehileng.",   // needs a fluent speaker
+    "Nobody from {team} could be put on {date}.": "Ha ho motho oa {team} ea ka kenngoang ka {date}.",   // needs a fluent speaker
+    "{team} is off {date}.": "{team} e tlositsoe ka {date}.",   // needs a fluent speaker
+    "Take {team} off {date}": "Tlosa {team} ka {date}",   // needs a fluent speaker
+    "Its scheduled positions on {date} are taken off. Nobody else on the roster changes.": "Maemo a eona a hlophisitsoeng ka {date} a a tlosoa. Ha ho motho e mong lenaneng ea fetohang.",   // needs a fluent speaker
+    "Put {team} on instead of {other}?": "Kenya {team} sebakeng sa {other}?",   // needs a fluent speaker
+    "{other} is taken off {date}, and {team} is put on.": "{other} e tlosoa ka {date}, ’me {team} e kenngoa.",   // needs a fluent speaker
+    "Swap": "Fetola",   // needs a fluent speaker
+    "{team} serves the {which} Sunday": "{team} e sebeletsa Sontaha {which}",   // needs a fluent speaker
+    "In {team}": "Ho {team}",   // needs a fluent speaker
+    "Teams with someone missing": "Dihlopha tse nang le motho ea haellang",   // needs a fluent speaker
+    "On the roster, tap a team’s name under a date to put the whole team on that Sunday in one tap, and tap it again to take it off. Teams also show on the leader’s page and the printed roster, and messages say “with” the team’s name.": "Lenaneng la ba sebeletsang, tobetsa lebitso la sehlopha tlas’a letsatsi ho kenya sehlopha sohle ka Sontaha seo ka ho tobetsa hang, ’me u tobetse hape ho se tlosa. Dihlopha le tsona di hlaha leqepheng la moetapele le lenaneng le hatisitsoeng, ’me melaetsa e re “le” lebitso la sehlopha.",   // needs a fluent speaker
 },
 
 });

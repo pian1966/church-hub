@@ -288,7 +288,7 @@ frequency respected, a reason for each suggestion); this adds a second way of wo
   read) to T8e, after the Teams screens. This replaces "position clashes" above. **T8a (the engine, the Store, the one rule) built
   in 0.159.5**, the fixes from the Architect's read (T8a-2: the employed mark on the card, `Store.setServeDouble`, no Undo for taking
   yourself off, the check before publishing lists only conflicts) in 0.159.6, the second read's fix in 0.159.7. **T8c (the screens and the switch) built
-  in 0.160.0** (`docs/architecture/handover/roster-conflicts-words.md`); the one word for conflict made the same on every line in 0.160.1 (words only); still to do: a fluent speaker to check the isiZulu, isiXhosa and Sesotho lines (T8d, `docs/architecture/handover/roster-conflicts-fluent-review.md`), more help answers and the selling points (T8e)
+  in 0.160.0** (`docs/architecture/handover/roster-conflicts-words.md`); the one word for conflict made the same on every line in 0.160.1 (words only); still to do: a fluent speaker to check the isiZulu, isiXhosa and Sesotho lines (T8d, `docs/architecture/handover/roster-conflicts-fluent-review.md`); T8e help answers and the website sentence built in 0.160.2 (brochures and slides: not yet, see CHANGELOG), more help answers and the selling points (T8e)
 
 **Reminders and confirmations**
 - ⬜ Automatic reminders before a turn (e.g. 3 days and the morning before), only to those still waiting at the first, and to all at

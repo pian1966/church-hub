@@ -62,3 +62,11 @@ A department leader finds requests under **Offers to serve** on their department
 in the position and sends them the welcome; **Not now** sends your short reply. When someone has joined a role open to all, you get
 the message **Someone has joined your department**, with **Send a welcome**. Each person gets one welcome for a role. If you have someone in
 mind who hasn't asked, tap **Ask for someone to join** on your department's roster, and the roster coordinator speaks to them first.
+
+## Can I serve at more than one service on a day?
+For: Everyone who serves
+Also asked: Join at 8am and 10am. Two services on the same day.
+
+You can join a position at more than one service. Being scheduled at more than one service on the same day is your own choice: switch on **I'm happy to serve at more than one service on the same day** on **Me → Serving**. See [me.md](me.md).
+
+What happens next: until you switch it on, you are only ever scheduled at one service a day, even if you joined at two. Nobody is told when you change it.

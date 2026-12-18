@@ -362,3 +362,5 @@ Handovers: `docs/architecture/handover/reminders-robot-opus.md`, `reminders-sonn
 Planning Center (team leaders, blockouts, volunteer replacements) and ChurchSuite (rota publishing, swaps, sign-up, unavailability) help pages, read on
 7 December 2026; the Gemini brief; `docs/ROADMAP.md`, `docs/architecture/MODELS.md`, `js/roster.js`, `js/mod-rosters.js`, `js/mod-me.js`, `js/access.js`,
 `js/store.js`, `firestore.rules`, `tests/fake-firebase.js`.
+
+**Conflicts between positions** (built 0.159.5 to 0.160.1): two positions one person can't do at the same service, "happy to cover" and more than one service a day are designed in `docs/architecture/handover/roster-conflicts-design.md`; the help answers are in `docs/help/rosters.md`, `me.md` and `serve.md`, and the setup tool item is `serving-conflicts`.

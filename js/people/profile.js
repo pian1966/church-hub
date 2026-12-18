@@ -294,7 +294,7 @@
   function volunteerPanel(p, me) {
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), pos = {};
     S.list('positions').forEach(function (x) { pos[x.id] = x; });
-    var gr = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is shown with its screens (T4)
+    var gr = S.find('groups', function (g) { return (g.kind === 'together' || g.kind === 'apart') && g.memberIds.indexOf(p.id) >= 0; });   // a team (kind lineup) is listed under them by TeamsUI.personTeams
     var byTeam = {}; sk.forEach(function (k) { var x = pos[k.positionId]; if (x) (byTeam[x.teamId] = byTeam[x.teamId] || []).push(x.name + (k.frequency ? ' · ' + T(Serving.freqShort(k.frequency)) : '')); });
     var teams = S.list('teams').filter(function (t) { return byTeam[t.id]; });
     if (!sk.length && !canVolunteerView() && !me) return '';
@@ -303,6 +303,7 @@
       (sk.length ? '<dt>' + F('Services') + '</dt><dd>' + esc(serveTimes(sk).map(slotName).join(', ')) + '</dd>' +
         teams.map(function (t) { return '<dt>' + esc(t.name) + '</dt><dd>' + esc(byTeam[t.id].join(', ')) + '</dd>'; }).join('') : '') + '</dl>' +
       gr.map(function (g) { var names = esc(g.memberIds.filter(function (m) { return m !== p.id; }).map(function (m) { return H.name(S.get('people', m)); }).join(', ')); return '<p class="hint">' + H.icon(g.kind === 'together' ? H.ICON.link : H.ICON.split, 14) + ' ' + T(g.kind === 'together' ? 'Serves together with {names}' : 'Kept apart from {names}', { names: names }) + ' (' + esc(T(g.strength === 'must' ? 'always' : 'when possible')) + ')</p>'; }).join('') +
+      TeamsUI.personTeams(p) +
       (sk.length && !me ? smsRecord(p) : '') +
       '<div class="btns" style="margin-top:10px">' + (canVolunteer() ? '<button class="btn small" data-act="people:volunteer" data-id="' + p.id + '">' + T('Edit volunteering') + '</button>' : '') +
       (me ? '<a class="btn small" href="#/rosters/mine">' + T('My serving') + '</a>' : canVolunteerView() ? '<a class="btn small" href="#/rosters/teams">' + T('Departments') + '</a>' : '') + '</div></section>';

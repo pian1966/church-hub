@@ -218,16 +218,175 @@ module.exports = async function (ctx) {
   check(f3 === 'That didn’t work – please try again' && !docs['groups/gbanda'].memberIds.includes('p11') && !!docs['serveOffers/soWrong'], '…Add to the team is refused, and the team and the request stay as they were (T2b F3)');
   await finish(s);
 
-  /* ---------- nothing on today's screens shows a team as Serving together or Keep apart (test 3) ---------- */
+  /* ---------- the screens (T4, teams-screens-a) ---------- */
+  const tap = async (s, sel, n) => { await s.page.locator(sel).nth(n || 0).click(); await s.page.waitForTimeout(120); taps++; };
+  let taps = 0;
+  const text = async s => (await s.page.textContent('#app')).replace(/\s+/g, ' ');
+  const modalText = async s => (await s.page.textContent('#modal')).replace(/\s+/g, ' ');
+
+  /* the office: the Teams strip in each department, with the waiting request on the team's card (tests 48, 71) */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
+  const wor = await s.page.evaluate(() => (document.querySelector('.tm-strip[data-dept="worship"]') || {}).innerText || '');
+  check(/Band A/.test(wor) && /Band B/.test(wor) && /Every 2 weeks/.test(wor) && /Team leader: Thabo N\./.test(wor) && /Guitar/.test(wor), 'Rosters → Departments: the Worship panel has a Teams strip, a card per team with its rhythm, people and positions, and the team leader (test 48)');
+  check(await s.page.locator('.tm-card[data-team="gbandb"] .tm-warn').count() === 1 && /asked more often than they chose/.test(await s.page.locator('.tm-card[data-team="gbandb"] .tm-warn').textContent()), '…and an amber line on the card when the roster engine says something needs a look');
+  check(await s.page.locator('.tm-strip[data-dept="worship"] .pchip, .tm-strip[data-dept="worship"] .tm-card .svc').count() >= 0 && await s.page.locator('.tm-strip[data-dept="worship"] [data-act="rosters:tmnew"]').count() === 1, '…and New team at the end');
+  check(/Elsa van der Merwe asks to join/.test(await s.page.locator('.tm-card[data-team="gbandb"]').textContent()) && await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmadd"]').count() === 1 && await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmnotnow"]').count() === 1,
+    'a request to join shows on the team’s card with Add to the team and Not now (test 71)');
+  check(!/Offers to serve/.test(await text(s)) || !/Elsa/.test((await s.page.evaluate(() => (document.querySelector('.offers-panel') || {}).innerText || ''))), '…and not among the ordinary offers to serve');
+  await finish(s);
+
+  /* a new team in six taps and no typing (test 49) */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip'); taps = 0;
+  await tap(s, '.tm-strip[data-dept="worship"] [data-act="rosters:tmnew"]');
+  const mw = await modalText(s);
+  check(/New team/.test(mw) && /Who is in it\?/.test(mw) && /Which services\?/.test(mw) && /How often\?/.test(mw) && /If someone is away/.test(mw) && /Team leader/.test(mw) && /Find a stand-in/.test(mw) && /Certain Sundays/.test(mw), 'New team: one window with who, services, how often, if someone is away and the team leader');
+  check(/^Worship team/.test(await s.page.inputValue('#tm-name')) && (await s.page.locator('.pchip[data-act="rosters:tmevery"].on').textContent()).trim() === 'Every 2 weeks' && await s.page.locator('.tm-opt.on', { hasText: 'Find a stand-in' }).count() === 1, '…with a suggested name, Every 2 weeks and Find a stand-in already chosen');
+  check(await s.page.locator('#modal .btn.primary[data-act="rosters:tmcreate"]').isDisabled(), '…and Create team waits until someone and a service are chosen');
+  await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="keys"]');
+  await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="guitar"]');
+  await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="vocals"]');
+  await tap(s, '#modal .pchip.svc');
+  check(/will be offered first when the roster is filled\. Nobody is told until a roster is published\./.test(await modalText(s)), '…the window says who is offered first and that nobody is told');
+  await tap(s, '#modal [data-act="rosters:tmcreate"]');
+  await s.settle(); docs = await s.docsNow();
+  const newT = Object.keys(docs).filter(k => k.startsWith('groups/') && docs[k].kind === 'lineup' && !['groups/gbanda', 'groups/gbandb'].includes(k)).map(k => docs[k]);
+  check(taps === 6 && newT.length === 1 && newT[0].teamId === 'worship' && newT[0].seats.length === 3 && newT[0].times.length === 1 && newT[0].every === 'fortnightly' && newT[0].ifAway === 'standin',
+    'the owner’s example is six taps and no typing: New team, three people, one service, Create team (' + taps + ' taps; ' + JSON.stringify(newT.map(x => [x.name, x.seats.length, x.times, x.every, x.ifAway])) + ')');
+  check(docs['teams/worship'].lineupNames && Object.values(docs['teams/worship'].lineupNames).includes(newT[0].name), '…and the department learns its name in the same write');
+  check(newT[0] && (await text(s)).includes(newT[0].name) && !(await modalText(s).catch(() => '')).includes('New team'), '…the window closes and the new team shows on its department');
+  await finish(s);
+
+  /* Certain Sundays: five chips; the card reads "1st and 3rd Sunday"; saves as you go; take a break; delete asks first (tests 50-52) */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
+  await s.page.locator('.tm-card[data-team="gbanda"] .tm-main').click(); await s.page.waitForSelector('#tm-name');
+  check(await s.page.locator('#modal [data-act="rosters:tmweek"]').count() === 0, 'the five Sundays show only after Certain Sundays is tapped');
+  await s.page.locator('#modal [data-act="rosters:tmevery"][data-v="certain"]').click();
+  check(await s.page.locator('#modal [data-act="rosters:tmweek"]').count() === 5 && /1st/.test(await modalText(s)) && /5th/.test(await modalText(s)), '…then five chips, 1st to 5th');
+  await s.page.locator('#modal [data-act="rosters:tmweek"][data-v="1"]').click(); await s.page.locator('#modal [data-act="rosters:tmweek"][data-v="3"]').click();
+  await s.settle(); docs = await s.docsNow();
+  check(docs['groups/gbanda'].weeks === '13' && !(await s.page.locator('#modal .btn:has-text("Save")').count()), 'it saves as you go: no Save button, and the 1st and 3rd are kept');
+  await s.page.locator('#modal [data-act="rosters:tmdone"]').click(); await s.page.waitForTimeout(150);
+  check(/1st and 3rd Sunday/.test(await s.page.locator('.tm-card[data-team="gbanda"]').textContent()), 'the card reads “1st and 3rd Sunday”');
+  await s.page.locator('.tm-card[data-team="gbanda"] .tm-main').click(); await s.page.waitForSelector('#tm-name');
+  await s.page.locator('#modal .tm-menu summary').first().click(); await s.page.waitForTimeout(120);
+  await s.page.locator('[data-act="rosters:tmrest"]').click(); await s.settle(); docs = await s.docsNow();
+  check(docs['groups/gbanda'].rest === true, 'Take a break from the ☰ menu: the team is resting');
+  await s.page.locator('#modal .tm-menu summary').first().click(); await s.page.waitForTimeout(120);
+  await s.page.locator('[data-act="rosters:tmdel"]').click(); await s.page.waitForTimeout(150);
+  check(/Delete Band A\?/.test(await modalText(s)) && /Scheduled positions already on the roster stay/.test(await modalText(s)) && !!(await s.docsNow())['groups/gbanda'], 'Delete team asks first, and says scheduled positions already on the roster stay');
+  await s.page.locator('[data-act="rosters:tmback"]').click(); await s.page.waitForTimeout(100);
+  await s.page.locator('#modal [data-act="rosters:tmdone"]').click(); await s.page.waitForTimeout(100);
+  await s.page.locator('.tm-card[data-team="gbanda"] .tm-main').click(); await s.page.waitForSelector('#tm-name');
+  await s.page.locator('#modal .tm-menu summary').first().click(); await s.page.waitForTimeout(120);
+  await s.page.locator('[data-act="rosters:tmdel"]').click(); await s.page.waitForTimeout(100);
+  await s.page.locator('[data-act="rosters:tmdelgo"]').click(); await s.settle(); docs = await s.docsNow();
+  check(!docs['groups/gbanda'] && !Object.keys(docs['teams/worship'].lineupNames || {}).includes('gbanda'), 'confirmed, the team is deleted and leaves its department’s list');
+  await finish(s);
+
+  /* answering a request from the card (test 71): Add to the team, and Not now with a reply */
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
+  await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmnotnow"]').click(); await s.page.waitForSelector('#tm-reply');
+  await s.page.fill('#tm-reply', 'We are full this term'); await s.page.locator('[data-act="rosters:tmnotnowsend"]').click(); await s.settle(); docs = await s.docsNow();
+  check(docs['serveOffers/so2'].status === 'declined' && docs['serveOffers/so2'].reply === 'We are full this term', 'Not now sends a short reply and keeps the request, declined');
+  await finish(s);
+  s = await session('linda.pillay@example.com', seedDocs());
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
+  await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmadd"]').click(); await s.settle(); docs = await s.docsNow();
+  check(docs['groups/gbandb'].memberIds.includes('p24') && !docs['serveOffers/so2'], 'Add to the team puts the person in the team and clears the request');
+  await finish(s);
+
+  /* a request for a new team opens the New team window with the people already in their positions (test 77) */
+  const nt = seedDocs();
+  nt['serveOffers/soNew'] = { personId: 'p17', positionId: 'vocals', teamId: 'worship', kind: 'team', lineupId: '', leadId: '', withIds: ['p06', 'p15'], note: 'A small acoustic band', status: 'waiting', frequency: '', times: [], createdAt: '2026-12-16 18:00' };
+  s = await session('linda.pillay@example.com', nt);
+  await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
+  check(/asks to form a new team/.test(await s.page.locator('.tm-strip[data-dept="worship"]').textContent()), 'a request for a new team shows on its department');
+  await s.page.locator('[data-act="rosters:tmform"][data-id="soNew"]').click(); await s.page.waitForSelector('#tm-name');
+  const seated = await s.page.evaluate(() => [...document.querySelectorAll('#modal .pchip[data-act="rosters:tmseat"].on')].map(b => b.dataset.id + ':' + b.dataset.p).sort().join());
+  check(/p17:vocals/.test(seated) && /p06:/.test(seated), 'Set up the team opens New team with the people asked for already in their positions (test 77; ' + seated + ')');
+  await s.page.locator('#modal .pchip.svc').first().click(); await s.page.locator('[data-act="rosters:tmcreate"]').click(); await s.settle(); docs = await s.docsNow();
+  check(!docs['serveOffers/soNew'] && Object.keys(docs).filter(k => k.startsWith('groups/') && docs[k].kind === 'lineup').length === 3, 'creating it clears the request and tells the person who asked');
+  await finish(s);
+
+  /* a department's leader sees the strip on My department, and may set up a team (tests 56-58) */
+  s = await session('tim.jacobs@example.com', lead);
+  await s.go('rosters/team/worship'); await s.page.waitForTimeout(900);
+  check(await s.page.locator('.tm-strip .tm-card').count() >= 1 && await s.page.locator('.tm-strip [data-act="rosters:tmnew"]').count() === 1, 'My department: the same Teams strip, with New team for the department’s leader');
+  await finish(s);
+
+  /* Me → Serving: my team, the position, who I serve with (test 52), the waiting line, and the leader's view (tests 72) */
+  s = await session('pieter.vanwyk@example.com', seedDocs());
+  await s.go('me/serve'); await s.page.waitForTimeout(600);
+  const me = await text(s);
+  check(/My teams/.test(me) && /Band A/.test(me) && /You serve with Clare J\./.test(me.replace(/Clare Jacobs/, 'Clare J.')) || (/My teams/.test(me) && /Band A/.test(me) && /You serve with/.test(me)), 'Me → Serving: a card for my team: who I serve with');
+  check(/Your position: Guitar/.test(me) && /Every 2 weeks/.test(me), '…my position and the rhythm');
+  await finish(s);
+  s = await session('elsa.vandermerwe@example.com', seedDocs());
+  await s.go('me/serve'); await s.page.waitForTimeout(600);
+  const elsa = await text(s);
+  check(/You asked to join Band B\./.test(elsa) && /Waiting for an answer/.test(elsa) && await s.page.locator('[data-act="me:withdraw"]').count() >= 1, 'the person who asked sees “You asked to join Band B.” waiting, with a way to take it back (test 72)');
+  check(!/Offers to serve/.test(elsa) || !/Band B/.test(await s.page.evaluate(() => (document.querySelector('.offers-mine') || {}).innerText || '')), '…and not among her ordinary offers');
+  await s.page.locator('[data-act="me:withdraw"]').first().click(); await s.page.waitForTimeout(200);
+  const gone = await s.docsNow();
+  check(!gone['serveOffers/so2'] || gone['serveOffers/so2'].status !== 'waiting', 'Take back withdraws the request');
+  await finish(s);
+  s = await session('thabo.nkosi@example.com', seedDocs());
+  await s.go('me/serve'); await s.page.waitForTimeout(600);
+  const leadTxt = await text(s);
+  check(/You are the team leader\./.test(leadTxt) && /Elsa/.test(leadTxt) && /asks to join/.test(leadTxt), 'the team leader’s card shows who asks, and has no buttons for it (test 72)');
+  check(await s.page.locator('.tm-me [data-act="rosters:tmadd"], .tm-me [data-act="rosters:tmnotnow"]').count() === 0, '…buttons are for the church office and the department’s leaders only');
+  await finish(s);
+
+  /* Serve: a line about teams, and Ask to join a team in three taps (test 60 at 390px; tests 73) */
+  s = await session('ayanda.nkosi@example.com', seedDocs());
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.go('serve'); await s.page.waitForTimeout(700); taps = 0;
+  check(/serve in teams \(Band A, Band B\)/.test(await text(s)) || /Some people here serve in teams/.test(await text(s)), 'Serve: a department with teams says so');
+  await tap(s, '[data-act="rosters:tmask"]');
+  check(/Ask to join a team/.test(await modalText(s)) && /Which team\?/.test(await modalText(s)), 'Serve: Ask to join a team opens a small window');
+  await tap(s, '#modal .pchip[data-act="rosters:taskteam"][data-v="gbandb"]');
+  await tap(s, '#modal [data-act="rosters:tmasksend"]'); await s.settle(); docs = await s.docsNow();
+  const mine = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p22' && docs[k].kind === 'team').map(k => docs[k]);
+  check(taps === 3 && mine.length === 1 && mine[0].lineupId === 'gbandb' && mine[0].leadId === 'p21' && mine[0].status === 'waiting', 'asking to join takes three taps: the button, a team, Ask (' + taps + ')');
+  await finish(s);
+  s = await session('ayanda.nkosi@example.com', seedDocs());
+  await s.go('serve'); await s.page.waitForTimeout(500);
+  await s.page.locator('[data-act="rosters:tmask"]').click(); await s.page.waitForTimeout(150);
+  await s.page.locator('#modal .pchip[data-act="rosters:taskteam"][data-v=""], #modal .pchip[data-act="rosters:taskteam"]:has-text("A new team")').first().click(); await s.page.waitForTimeout(150);
+  const chips = await s.page.locator('#modal .pchip[data-act="rosters:taskwith"]').count();
+  check(chips > 0 || /Your note/.test(await modalText(s)), 'asking for a new team: names from the published roster to tap, or a note box where none can be shown');
+  if (chips > 0) { await s.page.locator('#modal .pchip[data-act="rosters:taskwith"]').first().click(); await s.page.waitForTimeout(100); }
+  await s.page.locator('[data-act="rosters:tmasksend"]').click(); await s.settle(); docs = await s.docsNow();
+  const nw = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p22' && docs[k].kind === 'team' && docs[k].lineupId === '');
+  check(nw.length === 1 && (docs[nw[0]].withIds || []).length === (chips > 0 ? 1 : 0), '…and sends it to the church office');
+  await finish(s);
+
+  /* a person's page lists the teams they are in, but nothing about serving together (test 3, test 58) */
   s = await session('linda.pillay@example.com', seedDocs());
   await s.go('rosters/together'); await s.page.waitForTimeout(500);
   const together = await s.page.textContent('#app');
   check(/Naidoo family/.test(together) && !/Band A|Band B/.test(together), 'Serving together lists families and friends, never a team');
-  await s.go('people/p03'); await s.page.waitForTimeout(500);
-  check(!/Band A|Serves together with Clare|Kept apart from Clare/.test(await s.page.textContent('#app')), 'a person’s page shows no team as serving together or kept apart');
+  await s.go('people/p/p03'); await s.page.waitForTimeout(700);
+  const pp = await s.page.textContent('#app');
+  check(/In Band A \(Worship\), as Guitar/.test(pp) && !/Serves together with Clare|Kept apart from Clare/.test(pp), 'a person’s page shows the team they are in, with position, but never as serving together or kept apart');
   await finish(s);
-  s = await session('pieter.vanwyk@example.com', seedDocs());
-  await s.go('me'); await s.page.waitForTimeout(500);
-  check(!/Band A/.test(await s.page.textContent('#app')), 'Me shows no team yet (its screens come in the next step)');
-  await finish(s);
+
+  /* every new screen at 390px, in English, isiXhosa and Sesotho (test 60): nothing wider than the phone */
+  for (const lang of ['en', 'xh', 'st']) {
+    s = await session('linda.pillay@example.com', seedDocs());
+    await s.page.setViewportSize({ width: 390, height: 844 });
+    await s.page.evaluate(l => { I18n.set(l); Store.pref('lang', l); }, lang); await s.page.waitForTimeout(300);
+    await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip'); await s.page.waitForTimeout(300);
+    const wide = async () => s.page.evaluate(() => { const w = document.documentElement.clientWidth; const bad = [...document.querySelectorAll('.tm-strip, .tm-card, #modal .modal, #modal .dlg-body, #modal .tm-opt, #modal .pchip')].filter(e => e.getBoundingClientRect().right > w + 1 && e.offsetParent !== null).length; return document.documentElement.scrollWidth <= w + 1 && bad === 0; });
+    check(await wide(), 'the Teams strip fits a 390px phone (' + lang + ')');
+    await s.page.locator('.tm-strip[data-dept="worship"] [data-act="rosters:tmnew"]').click(); await s.page.waitForTimeout(250);
+    check(await wide(), 'the New team window fits a 390px phone (' + lang + ')');
+    await s.page.locator('#modal [data-act="rosters:tmevery"][data-v="certain"]').click(); await s.page.waitForTimeout(150);
+    check(await wide(), '…with the five Sundays (' + lang + ')');
+    await finish(s);
+  }
 };

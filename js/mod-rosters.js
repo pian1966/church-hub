@@ -1531,7 +1531,7 @@
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
       specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>';
     if (manager() && teams().length > 1) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department by its dots to change the order. It is the order on the roster too.') + '</p>';
-    var tl = teams(), skills = S.list('skills');
+    var tl = teams(), skills = S.list('skills'), tdata = manager() ? engineData() : null;
     var shown = tl.map(function (t) { return { t: t, ps: S.find('positions', function (p) { return p.teamId === t.id && (!slot || Serving.runsAtSlot(p, slot)); }) }; }).filter(function (x) { return !slot || x.ps.length; });
     if (slot && !shown.length) html += '<p class="empty">' + T('No positions are needed at the {service} service yet. Choose them under Services.', { service: slot.label }) + '</p>';
     html += '<div class="grid2">' + shown.map(function (x) {
@@ -1541,7 +1541,7 @@
         H.menu('⋯', ['<button data-act="rosters:rename" data-kind="department" data-id="' + esc(t.id) + '">' + T('Rename…') + '</button>',
           tl.length > 1 ? '<button data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another department…') + '</button>' : '',
           ps.length ? '' : '<button class="menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete department') + '</button>'].filter(Boolean), 'row-menu', T('More for {team}', { team: t.name })) + '</span>' : '';
-      return '<section class="panel team-panel" data-sort="' + esc(t.id) + '"><h2 class="team-h">' + grip + '<span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + teamWho(t) + teamWhen(t) + ps.map(function (p) {
+      return '<section class="panel team-panel" data-sort="' + esc(t.id) + '"><h2 class="team-h">' + grip + '<span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + teamWho(t) + teamWhen(t) + TeamsUI.strip(t, tdata, { slot: slot ? slot.id : '' }) + ps.map(function (p) {
         var ks = skills.filter(function (k) { return k.positionId === p.id && (!slot || Serving.servesAt(k, p, slot)); }).sort(function (a, b) { return byName(person(a.personId), person(b.personId)); });
         var where = Serving.positionSlots(p, st).map(function (y) { return y.id; }).join();
         var cur = slot ? neededSlot(p, slot.id) : (p.needed || 1), sd = slot ? ' data-s="' + esc(slot.id) + '"' : '';
@@ -1638,6 +1638,7 @@
       '<p style="margin:0 0 14px"><a href="#/me/serve">‹ ' + T('My serving') + '</a>' + (setsDates() ? ' · <a href="#/rosters/dates">' + T('Service dates') + '</a>' : '') + '</p>';
     if (many) html += '<div class="pchips" role="group" aria-label="' + esc(T('Your departments')) + '">' + leaderTeams().map(function (x) { return '<button type="button" class="pchip' + (x.id === t.id ? ' on' : '') + '" data-act="rosters:lteam" data-id="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
     html += offers;
+    html += TeamsUI.strip(t, d.full);   // the department's teams, with New team where they may
     html += otherDraftsChip(svcs, t);
     html += '<div class="ro-month"><div class="ro-month-top"><button type="button" class="ro-arrow" data-act="rosters:lmonth" data-d="-1" aria-label="' + esc(T('Earlier month')) + '">' + H.icon(H.ICON.back, 18) + '</button><b>' + esc(monthName(ym)) + '</b>' +
       '<button type="button" class="ro-arrow next" data-act="rosters:lmonth" data-d="1" aria-label="' + esc(T('Later month')) + '">' + H.icon(H.ICON.back, 18) + '</button>' +
@@ -1728,7 +1729,7 @@
   }
 
   /* ---------- offers to serve (from Me → Serving) ---------- */
-  function waitingOffers() { return S.find('serveOffers', function (o) { return o.status === 'waiting'; }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1; }); }
+  function waitingOffers() { return S.find('serveOffers', function (o) { return o.status === 'waiting' && o.kind !== 'team'; }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1; }); }
   function freqText(f) { return T(Serving.freqShort(f)); }
   function freqName(f) { return freqText(f).toLowerCase(); }
   function offerText(o) {
@@ -2477,7 +2478,8 @@
         S.remove('skills', k.id, 'Removed from a team');
         H.closeModal(); H.render(); if (said) H.toast(T('Taken off the roster') + untoldText(said, person(k.personId)));
       }
-    }, serviceActions)
+    }, serviceActions, TeamsUI.actions)
   });
+  TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)
   window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
 })();

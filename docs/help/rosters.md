@@ -388,3 +388,13 @@ The Senior Pastor cannot change any of it: there is no **Add**, **Remove**, **Ne
 button for them, and **Yes** and **Not now** on an offer stay with the Roster coordinators, Administrators and the
 department's own leaders. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
 Leave and days away are separate and were already the Senior Pastor's to see (see [leave.md](leave.md)).
+
+## What is a team?
+For: Everyone who serves, Roster coordinators, Administrators, Pastors, department leaders
+Also asked: What is a band on the roster? People who always serve together. Serve with the same people every time. Ask to join a team. Set up a team. New team. Add to the team. Team leader. Certain Sundays. Take a break. Who is in my team?
+
+A team is a few people who serve together in one department, such as a worship band. A team has its own services and a rhythm (**Weekly**, **Every 2 weeks**, **Monthly**, **Quarterly**, or **Certain Sundays**, where you tap the Sundays it serves, such as the 1st and 3rd), and a choice for when someone is away: **Find a stand-in**, **Serve one short** or **The team stands down**. When a roster is filled, the team whose turn it is is offered first. Nobody is told anything until a roster is published.
+
+The church office, and a department's leaders while they roster it, set teams up on **Rosters → Departments** (or **My department**): under **Teams**, tap **New team**, tap the people in their positions and the services, then **Create team**. Tap a team's card to change it (it saves as you go), and use ☰ for **Take a break** (then **Serve again**) or **Delete team**. Deleting asks first, and scheduled positions already on a roster stay.
+
+If you serve, **Me → Serving** shows your team, the people you serve with and your position. On **Serve**, **Ask to join a team** lets you choose a team in your department, or **A new team** with the people you would like to serve with. The team's leader and the church office see your request, and nothing changes until one of them answers: on the team's card they tap **Add to the team** or **Not now**. Until then you can see it on **Me → Serving**, and **Take back** withdraws it.

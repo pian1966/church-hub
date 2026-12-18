@@ -11,7 +11,7 @@
 
   function me() { return H.user(); }
   function mySkills() { var u = me(); return S.find('skills', function (k) { return k.personId === u.id; }); }
-  function myOffers() { var u = me(); return S.find('serveOffers', function (o) { return o.personId === u.id; }); }
+  function myOffers() { var u = me(); return S.find('serveOffers', function (o) { return o.personId === u.id && o.kind !== 'team'; }); }   // a request to join a team is asked and shown by js/teams-ui.js
   function cards() { return Serving.serveCards({ teams: S.list('teams'), positions: S.list('positions'), skills: mySkills(), offers: myOffers(), settings: S.settings() }); }
   function card(id) { return cards().filter(function (c) { return c.pos.id === id; })[0]; }
   /** The names of a team's leaders, where I may see them ('' otherwise). */
@@ -46,7 +46,7 @@
     list.forEach(function (c) {
       if (seen[c.team.id]) return; seen[c.team.id] = true;
       var who = leaders(c.team);
-      html += '<section class="block serve-team"><h2>' + esc(c.team.name) + '</h2>' + (who ? '<p class="muted serve-leads">' + esc(T('Led by {name}', { name: who })) + '</p>' : '') +
+      html += '<section class="block serve-team"><h2>' + esc(c.team.name) + '</h2>' + (who ? '<p class="muted serve-leads">' + esc(T('Led by {name}', { name: who })) + '</p>' : '') + TeamsUI.serveLine(c.team) +
         '<div class="serve-grid">' + list.filter(function (x) { return x.team.id === c.team.id; }).map(cardHtml).join('') + '</div></section>';
     });
     return html;

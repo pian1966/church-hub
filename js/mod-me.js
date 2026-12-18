@@ -19,7 +19,7 @@
   function team(id) { return S.get('teams', id); }
   function posName(id) { var p = pos(id); return p ? p.name + ' · ' + ((team(p.teamId) || {}).name || '') : T('A role that has been removed'); }
   function freqText(f) { return T(Serving.freqShort(f)); }
-  function myOffers() { var u = me(); return u ? S.find('serveOffers', function (o) { return o.personId === u.id; }) : []; }
+  function myOffers() { var u = me(); return u ? S.find('serveOffers', function (o) { return o.personId === u.id && o.kind !== 'team'; }) : []; }   // a request to join a team has its own card (js/teams-ui.js)
   function offerFor(positionId) { return myOffers().filter(function (o) { return o.positionId === positionId; })[0]; }
   function mySkills() { var u = me(); return S.find('skills', function (k) { return k.personId === u.id && pos(k.positionId); }); }
   function service(id) { return S.get('services', id); }
@@ -176,7 +176,7 @@
     var list = cardTurns(); if (!list.length) return '';
     var a = list[0], s = service(a.serviceId), p = pos(a.positionId), tm = p && team(p.teamId), month = H.mon()[LeaveCore.parse(s.date).getMonth()];
     return '<section class="panel answer-card svc-tint" style="' + RosterServices.svcStyle(s) + '"><h2>' + T('Can you serve?') + '</h2>' +
-      '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) +
+      '<p class="answer-what"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b>' + (tm ? ' <span class="muted">' + esc(tm.name) + '</span>' : '') + TeamsUI.withLine(a) + '<br>' + esc(turnWhen(a)) + '</p>' + learnLine(a) +
       '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
         return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
@@ -210,7 +210,7 @@
     return '<section class="block soon"><h2>' + T('Coming up') + '</h2><div class="list">' + list.slice(0, 3).map(function (a) {
       var s = service(a.serviceId), d = LeaveCore.parse(s.date);
       return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-        '<span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A role that has been removed')) + '</b><small>' + esc(turnWhen(a)) + '</small>' + learnLine(a) + '</span>' +
+        '<span class="grow"><b>' + esc((pos(a.positionId) || {}).name || T('A role that has been removed')) + '</b><small>' + esc(turnWhen(a)) + '</small>' + TeamsUI.withLine(a) + learnLine(a) + '</span>' +
         (RosterCore.isCancelled(s) ? '<span class="tag grey">' + T('Cancelled') + '</span>' : a.status === 'accepted' ? '<span class="tag ok">' + T('Accepted') + '</span>' : '<span class="tag warn">' + T('To answer') + '</span>') + '</div>';
     }).join('') + '</div>' + soonLinks() + '</section>';
   }
@@ -220,7 +220,7 @@
   function renderServe() {
     var turns = upcomingTurns(), sk = mySkills(), skillPos = sk.map(function (k) { return k.positionId; }), st = S.settings();
     var print = window.RosterHelpers && RosterHelpers.canPrint() ? '<button class="btn" data-act="rosters:print">' + T('Print or download the roster') + '</button>' : '';
-    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop();
+    var html = head(T('Serving'), T('Your schedule, where you serve, and when you can serve.'), print, 'serve') + serveTop() + TeamsUI.meCards();
     var RH = window.RosterHelpers, u = me(), td = H.today();
     var inCard = cardTurns().concat(asksMe()).map(function (a) { return a.id; });
     var rest = turns.filter(function (a) { return inCard.indexOf(a.id) < 0; });
@@ -233,7 +233,7 @@
       (rest.length || passed.length ? '<div class="list">' + rest.map(function (a) {
         var s = service(a.serviceId), x = slotOfTurn(s), p = pos(a.positionId), d = LeaveCore.parse(s.date);
         return '<div class="item svc-tint turn" style="' + RosterServices.svcStyle(s) + '"><span class="me-cal" aria-hidden="true"><b>' + d.getDate() + '</b>' + esc(H.mon()[d.getMonth()]) + '</span>' +
-          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + learnLine(a) + '</span>' +
+          '<span class="grow"><b>' + esc(p ? p.name : T('A role that has been removed')) + '</b><small>' + esc(H.fmt(s.date, true)) + '</small><span class="svc-chips">' + chip(x) + (p && team(p.teamId) ? '<span class="svc-note">' + esc(team(p.teamId).name) + '</span>' : '') + '</span>' + TeamsUI.withLine(a) + learnLine(a) + '</span>' +
           (RosterCore.isCancelled(s) ? '<span class="tag grey" title="' + esc(s.cancelReason || T('The service is not taking place this Sunday')) + '">' + T('Cancelled') + '</span>' :
             a.status === 'pending' ? '<span class="btns">' + answerBtn(a, 'declined', 'btn small', T('I can’t make it')) + answerBtn(a, 'accepted', 'btn small ok', T('Yes')) + '</span>' :
             '<span class="tag ' + (a.status === 'accepted' ? 'ok' : 'grey') + '">' + (a.status === 'accepted' ? T('Accepted') : T('You can’t make it')) + '</span>') +
@@ -362,7 +362,7 @@
       return next ? T('Serving next on {date}', { date: H.fmt(next) }) : T('Your details, days away and serving');
     },
     todos: function (u) {
-      var n = S.find('serveOffers', function (o) { return o.personId === u.id && o.status === 'declined'; }).length;
+      var n = S.find('serveOffers', function (o) { return o.personId === u.id && o.status === 'declined' && o.kind !== 'team'; }).length;
       return n ? [{ text: TN('You have an answer to {n} of your offers to help', 'You have an answer to {n} of your offers to help', n), href: '#/me', tag: T('Me') }] : [];
     },
     render: function (p) {

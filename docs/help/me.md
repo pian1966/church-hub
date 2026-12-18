@@ -168,3 +168,23 @@ For: Everyone
 
 If you've borrowed something from the church library, a chip on your Me page (and a reminder on Home) opens **Library →
 Items I have borrowed**. See [library.md](library.md).
+
+## Can I serve at more than one service on a day?
+For: Everyone who serves
+Also asked: Two services on the same day. 8am and 10am. Why am I only scheduled once a day? I'm happy to serve at more than one service.
+
+Yes, if you say so. On **Me → Serving**, switch on **I'm happy to serve at more than one service on the same day**. When it is on you may be scheduled at more than one service on the same day; when it is off you are only ever scheduled at one service a day. It is your own choice, and **By service** shows each position with its services (8am, 10am, 5pm).
+
+What happens next: employed staff do not have the switch: as staff you may be scheduled at each service you chose.
+
+Who sees it: it is your own choice, kept on your own record.
+
+## What does "happy to cover" mean, and how do I take myself off?
+For: Everyone who serves
+Also asked: Happy to cover two positions. Take me off the list. Why does it say the church office listed me?
+
+Some positions can't be done by one person at the same service, such as Tea duty and Drums. If the church office listed you as happy to cover two positions that conflict, **Me → Serving** says so, and a person on the roster is asked for you last, when nobody else can. Only the church office adds you to the list, never yourself.
+
+To come off the list, tap **Take me off** under that line. It asks "Take yourself off?" and tells you only the church office can put you back on. Tap **Take me off** again to confirm. There is no Undo for this, because only the church office can put you back.
+
+Who sees it: the church office and you. Nobody else is told.

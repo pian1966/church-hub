@@ -500,3 +500,53 @@ What happens next: **Fill the gaps for me** never puts a volunteer on two positi
 
 Who sees it: the church office sets conflicts. Department leaders see and use them for their own department's roster. Volunteers see only their own switch and, if listed, their Happy to cover line. Under To do, the church office and the leaders of the departments concerned also see how many people may be overcommitted in the coming month's roster (a count, never names).
 
+
+## How do I set a conflict between two positions?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Add a conflict. Tea duty and Drums. Positions one person can't do together. Remove a conflict.
+
+Open **Rosters → Departments**, tap ☰ beside a position and choose **Conflicts with…**. Tap each position that one person can't do at the same service as this one; tap again to clear it. It is saved as you go, so there is nothing to confirm: tap **Done**. That is three taps for one conflict. You can also tap **Add a conflict** on the **Conflicts** panel at the bottom of the page and choose the two positions, or tap **Remove this conflict** beside a pair there.
+
+What happens next: nobody is told. The roster simply follows the conflict from now on. Conflicts you set from either of the two positions are the same conflict, and the **Conflicts** panel lists it once.
+
+Who sees it: the church office can set conflicts for every department. A department's leaders can set them for their own department's positions while they roster it. Volunteers do not see the list.
+
+## Why won't Suggest put someone on two positions?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Fill the gaps for me skips a person. Why is one person only on one position? Suggest never doubles people up.
+
+**Fill the gaps for me** (Suggest) never puts a volunteer on two positions that conflict, and it keeps volunteers to one service a day unless they said yes to more on **Me → Serving**. Until an Administrator switches on **Let Suggest give one person more than one position at a service** (Rosters → Departments, on the **Conflicts** panel), Suggest gives each person one position at a service, exactly as it always did.
+
+What happens next: with the switch on, Suggest may give one person two positions that do not conflict at a service. It still never breaks a conflict for a volunteer. If nobody else is free, it asks the people listed as **Happy to cover** last, and says so in its summary. To change it, tap the switch again; Suggest gives each person one position at a service again.
+
+Who sees it: the switch is for Administrators. Nothing is sent to anyone when you change it.
+
+## Can I put someone on two positions that conflict?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Put someone on both anyway. What does Okay mean? Two services on a day. Override a conflict.
+
+Yes, by hand, if you are the church office or one of the department's leaders. Put the person on the position as usual. If they would then hold two positions that conflict, the window says, for example, "Tea duty and Drums conflict. Put Gary on both at 10am?". Tap **Okay** to go ahead or **Cancel**. The same window is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving**. Employed staff are never asked about a second service.
+
+What happens next: the person is put on both. The roster and the check before publishing mark them in amber, but nothing stops you publishing. Nobody is told until the roster is published, as for any other position. For two services on a day, the volunteer can say yes to it themselves on their Me page afterwards.
+
+Who sees it: only the church office and the department's leaders can give an Okay. Other people get the message "Only the church office or this department's leaders can do that."
+
+## Who counts as staff on the roster?
+For: Roster coordinators, Administrators, department leaders
+Also asked: Staff and a second service. Why isn't an employed person asked? Employed staff on the roster.
+
+Staff on the roster means people set up as employed staff under **Leave**. It is not the same as a role in the app: an Administrator or Pastor who is a volunteer is not staff here.
+
+What happens next: staff may be scheduled at each service they chose, even on the same day, so the roster never asks for an **Okay** for that. On **Me → Serving**, a staff member sees "As staff you may be scheduled at each service you chose." in place of the switch.
+
+Who sees it: staff details are kept by the church office. To change who counts as staff, change it in **Leave**.
+
+## Who is told when someone may be overcommitted?
+For: Roster coordinators, Administrators, department leaders
+Also asked: May be overcommitted. People at more than one service on a day. To do count.
+
+Under **To do**, the church office and the leaders of the departments concerned see a line such as "2 people may be overcommitted on the January roster". It is a count: it never shows names. Tap it to open the roster, where each person is marked, and the check before publishing lists people at more than one service on a day (without their yes) or on two positions that conflict.
+
+What happens next: nothing is sent to anyone. The line is worked out on your own phone from the roster as it stands. Employed staff are left out.
+
+Who sees it: Administrators, Roster coordinators and the leaders of the departments concerned. Volunteers never see it.

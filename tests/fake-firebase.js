@@ -93,10 +93,6 @@
     return ['nudgeOn', 'firstOn', 'lastOn', 'dayBeforeOn'].every(function (k) { return typeof or(d[k], true) === 'boolean'; })
       && before(or(d.nudgeBefore, 7), 28) && before(or(d.firstBefore, 4), 7) && before(or(d.lastBefore, 2), 7) && clock(or(d.nudgeAt, '10:00')) && clock(or(d.dayBeforeAt, '16:00'));
   }
-  function selfNote(mid, m) {
-    var p = mid.split('_');
-    return m.to.length === 1 && m.to[0] === m.fromId && (m.roster === 'unanswered' ? mid === 'rl_' + p[1] + '_' + m.fromId : /^rr_(first|nudge|last|day)_.+/.test(mid) && p[p.length - 1] === m.fromId);
-  }
   // Someone switched reminders off (firestore.rules offNote): their own published, undeclined turn; the roster team only; the change on the
   // database already; the id ro_<email|sms>_<person>_<today, UTC>
   function offNote(mid, m) {
@@ -303,12 +299,11 @@
   /** Everyone's leave: Administrators and the Rector; managing it: Administrators and the Rector with the "leave" tick (firestore.rules leaveAll, leaveMay). */
   function leaveAll(c) { return is(c, ['admin']) || rector(c); }
   function leaveMay(c) { return is(c, ['admin']) || (rector(c) && c.can.indexOf('leave') >= 0); }
-  // messages: the sender's own name – first or known-as name and surname (spaces and capitals aside), or anything on a note only to yourself
+  // messages: the sender's own name – first or known-as name and surname (spaces and capitals aside)
   function squash(x) { return String(x).toLowerCase().replace(/ /g, ''); }
   function senderNamed(m) {
     var str = function (v) { return typeof v === 'string' ? v : ''; }, okS = function (v) { return v === undefined || (typeof v === 'string' && v.length <= 120); };
     if (!okS(m.fromName) || !okS(m.audience)) return false;
-    if (Array.isArray(m.to) && m.to.length === 1 && m.to[0] === m.fromId) return true;
     var p = docs['people/' + m.fromId]; if (!p) return false;
     var n = squash(str(m.fromName));
     return n === squash(str(p.firstName) + str(p.lastName)) || n === squash(str(p.preferredName) + str(p.lastName));
@@ -452,32 +447,6 @@
   function pettyKeeper(c) {
     var st = docs['settings/church'] || {}, chosen = st.keepers || {};
     return is(c, ANY) && ('petty' in chosen ? pin(c, chosen.petty || []) : pin(c, st.rosterExtra || []));
-  }
-  /** Messages about petty cash (firestore.rules pettyNote, pettyLowNote, pettyEntryNote). */
-  function pettyKeeperId(pid) {
-    var st = docs['settings/church'] || {}, chosen = st.keepers || {};
-    return !!pid && ('petty' in chosen ? (chosen.petty || []).indexOf(pid) >= 0 : (st.rosterExtra || []).indexOf(pid) >= 0);
-  }
-  function pettyAdminPerson(pid) { var p = docs['people/' + pid]; return !!p && p.appRole === 'admin'; }
-  function pettyToBoss(pid) { return pettyKeeperId(pid) || pettyAdminPerson(pid); }
-  function pettyRound(e) { return e.backNote ? '_' + String(e.decidedAt || '').replace(/[^0-9]/g, '') : ''; }
-  function pettyNote(c, id, m) {
-    if (m.kind !== 'direct' || !Array.isArray(m.to) || m.to.length !== 1 || m.replyTo || isMe(c, m.to[0]) || typeof m.aboutId !== 'string' || !m.aboutId || m.aboutId.length > 60) return false;
-    var to0 = m.to[0], n = m.petty || '';
-    if (n === 'low') {
-      var t = docs['pettyTins/' + m.aboutId];
-      return !!t && id === 'petty_' + m.aboutId + '_low' + String(t.steps) + '_' + to0 && (t.low || 0) > 0 && t.cash < (t.low || 0)
-        && (meIn(c, t.users || []) || pettySeesAll(c)) && pettyToBoss(to0);
-    }
-    var e = docs['pettyEntries/' + m.aboutId]; if (!e || id !== 'petty_' + m.aboutId + '_' + n + pettyRound(e) + '_' + to0) return false;
-    if (n === 'waiting') return e.type === 'spend' && e.status === 'waiting' && isMe(c, e.by) && to0 !== e.by && pettyToBoss(to0);
-    if (n === 'transfer') return e.type === 'transfer' && e.status === 'waiting' && isMe(c, e.by) && pettyToBoss(to0);
-    if (n === 'second') return e.status === 'waiting' && isMe(c, e.keeperOk || '') && !e.secondOk && e.amount > pettyLevel() && to0 !== e.by && to0 !== e.keeperOk
-      && (pettyAdminPerson(to0) || !!docs['archivePreviewMembers/' + to0]);
-    if (n === 'approved') return ['approved', 'reimbursed'].indexOf(e.status) >= 0 && to0 === e.by && (isMe(c, e.keeperOk || '') || isMe(c, e.secondOk || ''));
-    if (n === 'back') return e.status === 'sent-back' && to0 === e.by && pettySeesAll(c);
-    if (n === 'paid') return e.status === 'reimbursed' && to0 === e.by && isMe(c, e.paidBy || '');
-    return false;
   }
   function pettyBoss(c) { return is(c, ['admin']) || pettyKeeper(c); }
   function pettySeesAll(c) { return pettyBoss(c) || councilMember(c); }
@@ -1237,7 +1206,7 @@
         var mgr = is(c, ['admin', 'pastor']);
         if (c.robot) return op === 'create' && robotNote(id, a);   // firestore.rules robotNote
         if (op === 'create' && /^pc_[a-z0-9]+_.+/.test(id) && is(c, ANY) && pcNote(c, id, a)) return true;   // Pastoral care's notices (firestore.rules pcNote)
-        if (op === 'create' && /^(chain|needed|rr|rl|ro|pc)_/.test(id) && !(a.kind === 'roster' && ['soon', 'answer', 'unanswered', 'tomorrow', 'remindoff'].indexOf(a.roster) >= 0)) return false;   // ids kept for the robot, for reminders and "switched off" notes
+        if (op === 'create' && /^(chain|needed|rr|rl|ro|pc|petty)_/.test(id) && !(a.kind === 'roster' && a.roster === 'remindoff')) return false;   // ids kept for the robot, for the notes phones work out (rr, rl, petty) and "switched off" notes
         if (op === 'delete') return mgr || (is(c, ANY) && isMe(c, b.fromId) && b.roster !== 'welcome');   // a welcome is sent once
         if (op === 'update') {
           if (!is(c, ANY) || !(meIn(c, (b.to || [])) || (b.kind === 'office' && mgr && !isMe(c, b.fromId))) || !onlyChanges(b, a, ['readBy', 'deliveredBy'])) return false;
@@ -1247,25 +1216,24 @@
           });
         }
         if (!is(c, ANY) || !isMe(c, a.fromId)) return false;
-        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'petty', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
+        if (!onlyKeys(a, ['kind', 'groupId', 'audience', 'some', 'replyTo', 'roster', 'turns', 'about', 'aboutId', 'showFrom', 'title', 'body', 'fromId', 'fromName', 'to', 'deliveredBy', 'readBy', 'createdAt', 'updatedAt'])) return false;
         if (a.showFrom !== undefined && !Number.isInteger(a.showFrom)) return false;
         if (!senderNamed(a)) return false;
         if (a.some !== undefined && typeof a.some !== 'boolean') return false;
         if (a.replyTo !== undefined && (typeof a.replyTo !== 'string' || a.replyTo.length > 100)) return false;
         if (a.kind !== 'roster' && (a.roster !== undefined || a.turns !== undefined)) return false;
-        if (a.about !== undefined && a.about !== '' && !((a.about === 'partnerApp' || a.about === 'lifeAsk') && a.kind === 'office') && !(a.about === 'petty' && a.kind === 'direct') && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !((a.about === 'remind' || a.about === 'event') && a.kind === 'event')) return false;
+        if (a.about !== undefined && a.about !== '' && !((a.about === 'board' || a.about === 'market') && a.kind === 'direct') && !(a.about === 'study' && a.kind === 'life') && !(a.about === 'event' && a.kind === 'event')) return false;
         if (a.turns !== undefined && (!Array.isArray(a.turns) || a.turns.length > 100)) return false;
         if (['office', 'care', 'life', 'group', 'leaders', 'staff', 'partners', 'people', 'direct', 'roster', 'event', 'library'].indexOf(a.kind) < 0 || typeof a.body !== 'string' || !a.body.length || a.body.length > 4000) return false;
         if (a.title !== undefined && (typeof a.title !== 'string' || a.title.length > 120)) return false;
         if (!Array.isArray(a.to) || (a.kind === 'office' ? a.to.length !== 0 : !a.to.length || a.to.length > 3000)
             || !Array.isArray(a.deliveredBy) || !a.deliveredBy.every(function (x) { return isMe(c, x); })
             || !Array.isArray(a.readBy) || !a.readBy.every(function (x) { return isMe(c, x); })) return false;
-        if (a.kind === 'office') return attendeeMay(c, 'write') || a.about === 'partnerApp' || a.about === 'lifeAsk';   // a partnership application, or asking to join a Midweek Group: told to the office
+        if (a.kind === 'office') return attendeeMay(c, 'write');   // the Office's notices about applications and requests are worked out on their phones (js/notes.js)
         if (a.kind === 'roster') {   // ask / remind / off / cancelled / back: roster coordinators; declined: to the roster team only (settings.rosterTeam)
           if (!Array.isArray(a.turns) || !a.turns.length) return false;
           if (a.roster === 'ask' || a.roster === 'remind' || a.roster === 'off' || a.roster === 'awayask' || a.roster === 'cancelled' || a.roster === 'back') { if (rosterer(c)) return true; return a.roster === 'cancelled' || a.roster === 'back' ? dayNote(c, a) : a.roster === 'awayask' ? awayNote(c, a, after) : (a.roster === 'ask' || a.roster === 'off') && leaderNote(c, a, id); }
           if (['lead', 'offer', 'welcome', 'joined'].indexOf(a.roster) >= 0) return leaderNote(c, a, id);
-          if (['soon', 'answer', 'unanswered', 'tomorrow'].indexOf(a.roster) >= 0) return selfNote(id, a);   // roster reminders, to oneself (firestore.rules selfNote)
           if (a.roster === 'remindoff') return offNote(id, a);   // someone switched reminders off: to the roster team (firestore.rules offNote)
           if (a.roster === 'cover') { var sw = (after || {})['serveSwaps/' + a.turns[0]] || docs['serveSwaps/' + a.turns[0]]; return !!sw && ((a.to.length === 1 && ((isMe(c, sw.fromId) && a.to[0] === sw.toId) || (isMe(c, sw.toId) && a.to[0] === sw.fromId)))
             || (isMe(c, sw.fromId) && a.to.every(function (x) { return (sw.toIds || []).indexOf(x) >= 0; }))
@@ -1282,9 +1250,8 @@
           var of = a.turns.length === 1 && docs[(a.roster === 'declined' ? 'assignments/' : 'serveSwaps/') + a.turns[0]];
           return !!of && isMe(c, a.roster === 'declined' ? of.personId : of.toId);
         }
-        if (a.kind === 'event') {   // an event reminder to oneself, or the organisers to everyone coming (firestore.rules eventNote)
+        if (a.kind === 'event') {   // the organisers to everyone coming (firestore.rules eventNote); reminders are worked out on each phone
           if (typeof a.aboutId !== 'string' || !a.aboutId) return false;
-          if (a.about === 'remind') return a.to.length === 1 && isMe(c, a.to[0]) && !!docs['events/' + a.aboutId];
           return a.about === 'event' && organises(c);
         }
         if (a.kind === 'library') {   // to exactly the librarians in the settings other than the sender's sign-in, nobody twice; nothing rides on it (firestore.rules libNote)
@@ -1297,10 +1264,9 @@
           }
           if ((a.audience || '') !== aud) return false;
           var distinct = want.filter(function (x, i) { return want.indexOf(x) === i; });
-          return lib.length > 0 && ['roster', 'turns', 'aboutId', 'petty', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
+          return lib.length > 0 && ['roster', 'turns', 'aboutId', 'replyTo', 'showFrom', 'some'].every(function (k) { return a[k] === undefined; }) && (a.groupId || '') === ''
             && a.to.every(function (x) { return want.indexOf(x) >= 0; }) && want.every(function (x) { return a.to.indexOf(x) >= 0; }) && a.to.length === distinct.length;
         }
-        if (a.about === 'petty') return pettyNote(c, id, a);   // Petty cash: one person, its id made from what it is about (firestore.rules pettyNote)
         if (a.about === 'board' || a.about === 'market') return aboutItem(c, a);   // checked on its own (firestore.rules maySendTo)
         if (a.about === 'study') { var sg = docs['careGroups/' + a.groupId]; return !!sg && typeof a.aboutId === 'string' && !!a.aboutId && (mgr || postsLife(c, sg)) && a.to.every(function (x) { return (sg.memberIds || []).indexOf(x) >= 0; }); }
         if (mgr) return true;

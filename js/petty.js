@@ -401,7 +401,7 @@ var Petty = (function () {
     return y + '-' + (m < 10 ? '0' : '') + m + '-01';
   }
 
-  /* ---------- Messages (finished for Opus, 0.134.0; firestore.rules pettyNote) ---------- */
+  /* ---------- Messages (0.134.0; from step 2b of one shape for notes worked out on the reader's phone, js/notes.js, never written) ---------- */
   // What Petty cash tells people in Messages. Each goes to ONE person (so the database rules can check that person may be told)
   // and has its own id – the same change gives the same id, so a message is never sent twice (the database refuses a second one).
   //   waiting   a spend sent for approval → the Keepers (an Administrator when there is no other Keeper) – from the spender

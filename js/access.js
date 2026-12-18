@@ -304,7 +304,7 @@ var Access = (function () {
         'petty.keep': { kinds: [], job: 'pettyKeepers' },   // with Administrators: top-ups, tins, moving cash between tins (stage 3)
         'petty.admin': { kinds: ['admin'] }   // lost slips, the second-approver level, own-spend approval (church-wide and per tin), the Keepers (and the Rector)
         // (0.134.0) The names on the records (pettyNames) are read by those who see every entry (Keepers, Administrators, the Council);
-        // Petty cash's messages go only to people who may see the entry (firestore.rules pettyNote) – no new permission.
+        // Petty cash's messages are worked out on the phone of someone who may see the entry (js/notes.js) – no new permission.
       },
       settings: ['keepers.petty', 'pettyLevel', 'pettySelfApprove', 'pettyKeepYears'] },
     // Serve (docs/ROSTERING-PLAN.md "Me and Serve"; js/mod-serve.js comes next): where people could help, and offering to join a team.

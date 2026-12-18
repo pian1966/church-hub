@@ -38,17 +38,16 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="petty:payback"]'); await s.settle();
   docs = await s.docsNow();
   check(docs['pettyEntries/pe3'].status === 'reimbursed' && tin1(docs).cash === 112450 - 32000 && docs['pettyEntries/pe3'].paidBy === 'p05', 'Mark as paid back: the cash leaves the tin then, and the tin’s total moves with it');
-  // Messages (finished for Opus, 0.134.0): Thandi is told it was approved and then paid back – one message each, to her alone
-  for (let i = 0; i < 20 && !docs['messages/petty_pe3_paid_p02']; i++) { await s.page.waitForTimeout(150); docs = await s.docsNow(); }
-  const ma = docs['messages/petty_pe3_approved_p02'], mp = docs['messages/petty_pe3_paid_p02'];
-  check(!!ma && !!mp && ma.about === 'petty' && ma.petty === 'approved' && ma.to.join() === 'p02' && ma.fromId === 'p05' && mp.petty === 'paid' && /paid back/.test(mp.title) && !/R320|Printing/.test(ma.body + mp.body),
-    'the spender is told in Messages when her spend is approved and when it is paid back (the message itself holds no amount or names)');
-  check(Object.keys(docs).filter(k => k.startsWith('messages/petty_pe3_')).length === 2, 'and nothing twice');
+  // Messages: from step 2b of one shape for notes nothing about petty cash is written – each reader's phone works the note out
+  await s.page.waitForTimeout(600); docs = await s.docsNow();
+  check(!Object.keys(docs).some(k => k.startsWith('messages/petty_')), 'nothing about petty cash is written to Messages (one shape for notes, step 2b)');
   check(docs['pettyNames/p05'] && docs['pettyNames/p05'].name === 'Sipho Dlamini' && docs['pettyNames/p02'] && docs['pettyNames/p02'].name === 'Thandi Mokoena',
     'the names on the records are kept with them (his own, and those the Keeper can see)');
-  // One shape for notes, step 2a: her own phone also works the "paid back" note out from the entry – shown once beside the stored one
+  // Her own phone works the "paid back" note out from the entry; a note stored before step 2b (the same id) shows once beside it
   {
     const paidDocs = JSON.parse(JSON.stringify(docs));
+    paidDocs['messages/petty_pe3_paid_p02'] = { kind: 'direct', groupId: '', audience: '', about: 'petty', aboutId: 'pe3', petty: 'paid', title: 'Your petty cash spend was paid back', body: 'Open Petty cash to see it.',
+      fromId: 'p05', fromName: 'Sipho Dlamini', to: ['p02'], deliveredBy: ['p05'], readBy: ['p05'], createdAt: '2026-12-02 09:00', updatedAt: '2026-12-02 09:00' };
     let th = await session('thandi.mokoena@example.com', paidDocs); await th.go('messages'); await th.page.waitForSelector('.msg');
     let shown = await th.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));
     check(shown.filter(x => x === 'petty_pe3_paid_p02').length === 1 && !(await th.page.evaluate(() => Store.get('messages', 'petty_pe3_paid_p02').local)), 'the spender: the stored “paid back” note and the one her phone works out (the same id) show once – the stored one');
@@ -56,7 +55,7 @@ module.exports = async function (ctx) {
     delete paidDocs['messages/petty_pe3_paid_p02'];
     th = await session('thandi.mokoena@example.com', paidDocs); await th.go('messages'); await th.page.waitForSelector('.msg');
     shown = await th.page.$$eval('.msg.in', a => a.map(x => x.dataset.id));
-    check(shown.filter(x => x === 'petty_pe3_paid_p02').length === 1 && (await th.page.evaluate(() => Store.get('messages', 'petty_pe3_paid_p02').local)) === true && /paid back/i.test(await th.text()), '…and with no stored one (a phone on an older copy didn’t send it), her phone still shows it, worked out from the entry');
+    check(shown.filter(x => x === 'petty_pe3_paid_p02').length === 1 && (await th.page.evaluate(() => Store.get('messages', 'petty_pe3_paid_p02').local)) === true && /paid back/i.test(await th.text()), '…and with no stored one, her phone still shows it, worked out from the entry');
     await finish(th);
   }
   // Top up
@@ -408,9 +407,8 @@ module.exports = async function (ctx) {
   check(!(await s.page.evaluate(() => Store.get('people', 'p01'))), 'Tim can’t see who the Administrators are');
   await s.go('petty/waiting'); await s.page.click('[data-id="pe5"]'); await s.page.waitForSelector('[data-act="petty:approve"]');
   await s.page.click('[data-act="petty:approve"]'); await s.settle();
-  for (let i = 0; i < 20 && !(await s.docsNow())['messages/petty_pe5_second_p01']; i++) await s.page.waitForTimeout(150);
-  docs = await s.docsNow();
-  check(docs['pettyEntries/pe5'].keeperOk === 'p14' && !!docs['messages/petty_pe5_second_p01'] && !docs['messages/petty_pe5_second_p14'],
-    'a Keeper who isn’t on the staff approves a spend over the level: the Administrator is asked for the second approval (from the list in Settings)');
+  await s.page.waitForTimeout(600); docs = await s.docsNow();
+  check(docs['pettyEntries/pe5'].keeperOk === 'p14' && !Object.keys(docs).some(k => k.startsWith('messages/petty_')) && (await s.denied()).length === 0,
+    'a Keeper who isn’t on the staff approves a spend over the level: saved, nothing written to Messages (the second approvers’ phones work the note out), nothing refused');
   await finish(s);
 };

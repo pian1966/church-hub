@@ -275,7 +275,7 @@ module.exports = async function (ctx) {
   await s.page.fill('#aj-note', 'I would love to come on Fridays.'); await s.page.click('[data-act="life:asksend"]'); await s.settle(); docs = await s.docsNow();
   const note = Object.keys(docs).map(k => docs[k]).find(m => m && m.about === 'lifeAsk');
   check(!!docs['lifeAsks/lgF_p17'] && docs['lifeAsks/lgF_p17'].status === 'asked' && docs['lifeAsks/lgF_p17'].note === 'I would love to come on Fridays.', 'Send saves the request with the note');
-  check(!!note && note.kind === 'office' && note.title === 'Asking to join a group' && note.body === 'Megan Smith asked to join Friday group', '…and the church office is told in Messages, in the words the person’s own app sent');
+  check(!note, '…and nothing is written to Messages: the church office’s phones work the note out from the request (one shape for notes, step 2b)');
   t = flat(await cardText(s, 'lgF'));
   check(/You asked to join on \w{3} \d+ \w{3} \d{4}/.test(t) && !!(await s.page.$('.lf-card[data-g="lgF"] [data-act="life:askwithdraw"]')) && !(await s.page.$('.lf-card[data-g="lgF"] [data-act="life:askjoin"]')), 'afterwards the card says “You asked to join on {date}” with Withdraw');
   await s.page.click('.lf-card[data-g="lgF"] [data-act="life:askwithdraw"]'); await s.settle(); docs = await s.docsNow();

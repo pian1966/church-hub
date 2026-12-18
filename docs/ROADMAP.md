@@ -126,7 +126,11 @@ Members see their own family (and give consent for their children), smart lists 
        out on the reader's phone (`js/notes.js`); own reminders are no longer written. Status: `claude/one-shape-notes-2a-status.md`.
        Teams T2 built (0.158.6, branch `teams-data`; the rules now about 246,739 bytes estimated); T3d merged (0.158.8); T4 screens part A built
        (0.159.0: the Teams strip, New team, Me → Serving, Serve, a person's page); T5 screens part B built (0.159.1: a team on a date in one tap,
-       teams on the roster, the leader's page and the printed roster, "with {team}" in messages). Next: T7 (help), then step 2b (the rules) – only once Usage → versions shows no phone open in the last 7 days on a copy older than 0.158.5.
+       teams on the roster, the leader's page and the printed roster, "with {team}" in messages). Next: T7 (help).
+       **Step 2b built** (0.159.3, branch `one-shape-notes-2b`; the owner confirmed no phone on a copy older than 0.158.5): the rules for
+       those notes removed (own reminders, the Office labels, Petty cash's seven), and the app no longer writes the Office and Petty cash
+       notes. 45,913 tokens (246,739 estimated) to 44,959 (241,612), exactly the design's −954. Waiting for the Architect's read (N2br).
+       Status: `claude/one-shape-notes-2b-status.md`.
     6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is

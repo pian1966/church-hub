@@ -32,7 +32,7 @@ module.exports = async function (ctx) {
     'sent: the answers are saved as waiting (without the ID number)');
   check(docs['idNumbers/p10'] && docs['idNumbers/p10'].value === '9001015009086', '… the ID number is kept apart, where only Administrators can read it');
   const told = Object.keys(docs).filter(k => /^messages\//.test(k) && docs[k].about === 'partnerApp').map(k => docs[k]);
-  check(told.length === 1 && told[0].kind === 'office' && told[0].fromId === 'p10' && !/Christian home/.test(told[0].body), '… and the Office (Administrators and Pastors) gets a message – without the answers themselves');
+  check(told.length === 0, '… and nothing is written to Messages: the Office’s phones (Administrators and Pastors) work the note out from the application (one shape for notes, step 2b)');
   check(/waiting for a Pastor/.test(await s.page.textContent('#me-apply')), 'their page now says it is waiting for a Pastor');
   check((await s.denied()).length === 0, 'nothing refused by the security rules');
   await s.close();

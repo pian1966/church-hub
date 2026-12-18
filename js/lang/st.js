@@ -6680,6 +6680,76 @@ I18n.add('st', {
     "Change the name. Everything that uses it shows the new name; messages already sent keep the old one.": "Fetola lebitso. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale.",   // needs a fluent speaker
     "You can now rename a department or a position: on Rosters → Departments, use Rename… beside it. Everything that uses it shows the new name; messages already sent keep the old one.": "Jwale o ka fetola lebitso la lefapha kapa la boemo: ho Manane a tshebeletso → Mafapha, sebedisa Fetola lebitso… haufi le lona. Tsohle tse le sebedisang di tla bontsha lebitso le lecha; melaetsa e seng e rometswe e boloka la khale.",   // needs a fluent speaker
     "To rename a department or a position, use Rename… beside it on Rosters → Departments. It keeps its people and settings.": "Ho fetola lebitso la lefapha kapa la boemo, sebedisa Fetola lebitso… haufi le lona ho Manane a tshebeletso → Mafapha. Le boloka batho ba lona le disetting.",   // needs a fluent speaker
+    "Teams": "Dihlopha",   // needs a fluent speaker
+    "People who always serve together, such as a band.": "Batho ba sebeletsang hammoho kamehla, joaloka sehlopha sa mmino.",   // needs a fluent speaker
+    "New team": "Sehlopha seseng",   // needs a fluent speaker
+    "{department} team {letter}": "Sehlopha {letter} sa {department}",   // needs a fluent speaker
+    "{department} team": "Sehlopha sa {department}",   // needs a fluent speaker
+    "Who is in it?": "Ke bomang ba ka ho sona?",   // needs a fluent speaker
+    "This department has no positions yet.": "Lefapha lena ha le na maemo ho fihlela jwale.",   // needs a fluent speaker
+    "Which services?": "Ditshebeletso dife?",   // needs a fluent speaker
+    "How often?": "Hangata hakae?",   // needs a fluent speaker
+    "Certain Sundays": "Disontaha tse ding",   // needs a fluent speaker
+    "Tap the Sundays the team serves.": "Tobetsa Disontaha tseo sehlopha se sebeletsang ho tsona.",   // needs a fluent speaker
+    "{which} Sunday": "Sontaha {which}",   // needs a fluent speaker
+    "{list} and {last}": "{list} le {last}",   // needs a fluent speaker
+    "If someone is away": "Haeba motho a le hole",   // needs a fluent speaker
+    "Find a stand-in": "Fumana ya tla emela",   // needs a fluent speaker
+    "Someone else in the same position fills the place.": "Motho e mong boemong bona bo le bong o tlatsa sebaka.",   // needs a fluent speaker
+    "Serve one short": "Sebeletsang le tlase ka mong",   // needs a fluent speaker
+    "The place stays empty and the rest of the team serves.": "Sebaka se dula se se na motho mme ba setseng sehlopheng ba a sebeletsa.",   // needs a fluent speaker
+    "The team stands down": "Sehlopha se a ikgula",   // needs a fluent speaker
+    "The next team is asked instead.": "Sehlopha se latelang se kopuwa ho e-na le seo.",   // needs a fluent speaker
+    "Team leader": "Moetapele wa sehlopha",   // needs a fluent speaker
+    "Team leader: {name}": "Moetapele wa sehlopha: {name}",   // needs a fluent speaker
+    "Create team": "Theha sehlopha",   // needs a fluent speaker
+    "{team} will be offered first when the roster is filled. Nobody is told until a roster is published.": "{team} se tla fuwa pele ha lenane le tlatswa. Ha ho motho ya tsebiswang ho fihlela lenane le phatlalatswa.",   // needs a fluent speaker
+    "Choose at least one person and one service.": "Kgetha bonyane motho a le mong le tshebeletso e le nngwe.",   // needs a fluent speaker
+    "Set up the team": "Theha sehlopha",   // needs a fluent speaker
+    "Change {team}": "Fetola {team}",   // needs a fluent speaker
+    "Change team": "Fetola sehlopha",   // needs a fluent speaker
+    "Take a break": "Phomola",   // needs a fluent speaker
+    "Serve again": "Sebeletsa hape",   // needs a fluent speaker
+    "Delete team": "Hlakola sehlopha",   // needs a fluent speaker
+    "Delete {team}?": "Hlakola {team}?",   // needs a fluent speaker
+    "The team is removed. Scheduled positions already on the roster stay.": "Sehlopha se a tlosoa. Mabaka a seng a lenaneng a dula.",   // needs a fluent speaker
+    "{n} request to join it is removed too.": "Kopo e {n} ya ho kena le yona e a tlosoa.",   // needs a fluent speaker
+    "{n} requests to join it are removed too.": "Dikopo tse {n} tsa ho kena le tsona di a tlosoa.",   // needs a fluent speaker
+    "{team} is deleted": "{team} e hlakotswe",   // needs a fluent speaker
+    "{team} is taking a break": "{team} e a phomola",   // needs a fluent speaker
+    "{team} will serve again": "{team} e tla sebeletsa hape",   // needs a fluent speaker
+    "{team} is set up": "{team} e thehilwe",   // needs a fluent speaker
+    "A team needs at least one person.": "Sehlopha se hloka bonyane motho a le mong.",   // needs a fluent speaker
+    "A team needs at least one service.": "Sehlopha se hloka bonyane tshebeletso e le nngwe.",   // needs a fluent speaker
+    "{name} is in {team}": "{name} o ho {team}",   // needs a fluent speaker
+    "Good news about {role}: you are now in {team}.": "Ditaba tse monate ka {role}: jwale o ho {team}.",   // needs a fluent speaker
+    "{name} asks to join": "{name} o kopa ho kena",   // needs a fluent speaker
+    "{name} asks to form a new team": "{name} o kopa ho theha sehlopha se seng",   // needs a fluent speaker
+    "Add to the team": "Eketsa sehlopheng",   // needs a fluent speaker
+    "Open the team’s card": "Bula karete ya sehlopha",   // needs a fluent speaker
+    "with {names}": "le {names}",   // needs a fluent speaker
+    "My teams": "Dihlopha tsa ka",   // needs a fluent speaker
+    "You serve with {names}.": "O sebeletsa le {names}.",   // needs a fluent speaker
+    "Your position: {position}": "Boemo ba hao: {position}",   // needs a fluent speaker
+    "You are the team leader.": "Ke wena moetapele wa sehlopha.",   // needs a fluent speaker
+    "Talk to the department’s leader or the church office: they answer.": "Bua le moetapele wa lefapha kapa ofising ya kereke: ba a araba.",   // needs a fluent speaker
+    "To change your team, ask {name} or the church office.": "Ho fetola sehlopha sa hao, botsa {name} kapa ofisi ya kereke.",   // needs a fluent speaker
+    "To change your team, ask the church office.": "Ho fetola sehlopha sa hao, botsa ofisi ya kereke.",   // needs a fluent speaker
+    "You asked to join {team}.": "O kopile ho kena ho {team}.",   // needs a fluent speaker
+    "You asked to form a new team in {department}.": "O kopile ho theha sehlopha se seng ho {department}.",   // needs a fluent speaker
+    "Some people here serve in teams ({teams}).": "Batho ba bang mona ba sebeletsa dihlopheng ({teams}).",   // needs a fluent speaker
+    "Ask to join a team": "Kopa ho kena sehlopheng",   // needs a fluent speaker
+    "Which position?": "Boemo bofe?",   // needs a fluent speaker
+    "Which team?": "Sehlopha sefe?",   // needs a fluent speaker
+    "A new team": "Sehlopha se seng",   // needs a fluent speaker
+    "Who would you like to serve with?": "O ka rata ho sebeletsa le mang?",   // needs a fluent speaker
+    "That is as many as a team can hold.": "Seo ke bongata boo sehlopha se ka bo tshwarang.",   // needs a fluent speaker
+    "{who} and the church office will see this. Nothing changes until one of them answers.": "{who} le ofisi ya kereke ba tla bona sena. Ha ho letho le fetohang ho fihlela e mong wa bona a araba.",   // needs a fluent speaker
+    "The church office will see this. Nothing changes until it answers.": "Ofisi ya kereke e tla bona sena. Ha ho letho le fetohang ho fihlela e araba.",   // needs a fluent speaker
+    "In {team} ({department}), as {position}": "Ho {team} ({department}), e le {position}",   // needs a fluent speaker
+    "Rosters → Departments now has Teams: people who always serve together, such as a band. The church office and a department’s leaders can set one up with New team, and answer anyone who asks to join one with Add to the team.": "Manane a tshebeletso → Mafapha jwale a na le Dihlopha: batho ba sebeletsang hammoho kamehla, joaloka sehlopha sa mmino. Ofisi ya kereke le baetapele ba lefapha ba ka theha se seng ka Sehlopha seseng, mme ba arabe mang kapa mang ya kopang ho kena ka Eketsa sehlopheng.",   // needs a fluent speaker
+    "If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.": "Haeba o sebeletsa lefapheng, Nna → Tshebeletso jwale e bontsha sehlopha sa hao le batho bao o sebeletsang le bona, mme Sebeletsa e na le Kopa ho kena sehlopheng. Ofisi ya kereke kapa moetapele wa sehlopha o a araba.",   // needs a fluent speaker
+    "Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.": "Ho sebeletsa sehlopheng sa mmino kapa sehlopheng? Ho Sebeletsa, Kopa ho kena sehlopheng se kenya sehlopheng seo o se kgethang, kapa se kopa se seng le batho bao o ratang ho sebeletsa le bona. Ha ho letho le fetohang ho fihlela ofisi ya kereke kapa moetapele wa sehlopha a araba.",   // needs a fluent speaker
 },
 
 });

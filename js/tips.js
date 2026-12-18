@@ -18,8 +18,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.158';
+  var NEWS_FOR = '0.159';
   var NEWS = [
+    { date: '2026-12-18', who: ['everyone'], app: 'serve', btn: ['Serve', 'Ask to join a team'], text: TX('If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.') },
+    { date: '2026-12-18', who: ['rosters', 'admin'], app: 'rosters', btn: ['Departments', 'New team'], text: TX('Rosters → Departments now has Teams: people who always serve together, such as a band. The church office and a department’s leaders can set one up with New team, and answer anyone who asks to join one with Add to the team.') },
     { date: '2026-12-17', who: ['everyone'], app: 'me', btn: ['Me'], text: TX('Change photo now lets you move and zoom the photo you already have, or choose a new one, before you save. Pinch on a phone, or use the slider, the mouse wheel or the + and − keys.') },
     { date: '2026-12-17', who: ['admin', 'pastor'], app: 'visits', btn: ['Settings'], text: TX('Pastoral care reminders can now go by email too: once the robot is set up, switch them on in Settings → Reminders → Pastoral care. Each person gets only their own reminders, with initials only.') },
     { date: '2026-12-16', who: ['everyone'], app: 'life', btn: ['Midweek Groups', 'Ask to join'], text: TX('Midweek Groups now has Find a group: see which groups are looking for new people – when they meet, where and who leads them – and tap Ask to join. The answer comes back to you on Me.') },
@@ -252,6 +254,7 @@
   ];
 
   var TIPS = [
+    { id: 'team-ask', btn: ['Serve'], who: ['everyone'], app: 'serve', href: '#/serve', text: TX('Serve in a band or a crew? On Serve, Ask to join a team puts you in the team you choose, or asks for a new one with people you would like to serve with. Nothing changes until the church office or the team’s leader answers.') },
     { id: 'bio-lock', btn: ['Me'], who: ['everyone'], app: 'me', href: '#/me', text: TX('Worried about someone picking up your phone? Under Me, Keep it private on this phone asks for your fingerprint or face when you open Church & Trellis.') },
     { id: 'pastoral-overview', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits/map', text: TX("Wondering who has not been visited in a while? Under Pastoral care \u2192 Map, the Gaps button shines a light on those households, and Reports prepares the monthly summary and the Council report.") },
     { id: 'pastoral-mine', btn: ['Pastoral care'], who: ['admin', 'pastor'], app: 'visits', href: '#/visits', text: TX("Looking after people? Under Pastoral care → My people you can tap I visited and plan your next visit; the coordinator sees who has no visitor yet under Team.") },

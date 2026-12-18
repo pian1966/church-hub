@@ -778,4 +778,71 @@ I18n.rows([
     ['This department already has a position with that name.', 'Hierdie departement het reeds ’n posisie met daardie naam.', 'Lo mnyango usunesikhundla esinalelo gama.', 'Eli sebe selinesikhundla esinalo igama.'],   // zu, xh: needs a fluent speaker
     ['There is already a department with that name.', 'Daar is reeds ’n departement met daardie naam.', 'Sekukhona umnyango onalelo gama.', 'Sele kukho isebe elinalo igama.'],   // zu, xh: needs a fluent speaker
     ['Change the name. Everything that uses it shows the new name; messages already sent keep the old one.', 'Verander die naam. Alles wat dit gebruik, wys die nuwe naam; boodskappe wat reeds gestuur is, behou die ou een.', 'Shintsha igama. Konke okulisebenzisayo kubonisa igama elisha; imiyalezo esivele ithunyelwe igcina elidala.', 'Tshintsha igama. Yonke into eliyisebenzisayo iya kubonisa igama elitsha; imiyalezo esele ithunyelwe igcina elidala.'],   // zu, xh: needs a fluent speaker
+    ['Teams', 'Spanne', 'Amaqembu', 'Amaqela'],   // zu, xh: needs a fluent speaker
+    ['People who always serve together, such as a band.', 'Mense wat altyd saam dien, soos ’n orkes.', 'Abantu abahlala bekhonza ndawonye, njengebhendi.', 'Abantu abasoloko bekhonza kunye, njengebhendi.'],   // zu, xh: needs a fluent speaker
+    ['New team', 'Nuwe span', 'Iqembu elisha', 'Iqela elitsha'],   // zu, xh: needs a fluent speaker
+    ['{department} team {letter}', '{department}-span {letter}', 'Iqembu {letter} le-{department}', 'Iqela {letter} le-{department}'],   // zu, xh: needs a fluent speaker
+    ['{department} team', '{department}-span', 'Iqembu le-{department}', 'Iqela le-{department}'],   // zu, xh: needs a fluent speaker
+    ['Who is in it?', 'Wie is daarin?', 'Ubani ophakathi kwalo?', 'Ngubani okulo?'],   // zu, xh: needs a fluent speaker
+    ['This department has no positions yet.', 'Hierdie departement het nog geen posisies nie.', 'Lo mnyango awunazikhundla okwamanje.', 'Eli sebe alinazikhundla okwangoku.'],   // zu, xh: needs a fluent speaker
+    ['Which services?', 'Watter dienste?', 'Iziphi izinkonzo?', 'Zeziphi iinkonzo?'],   // zu, xh: needs a fluent speaker
+    ['How often?', 'Hoe gereeld?', 'Kangaki?', 'Rhoqo kangakanani?'],   // zu, xh: needs a fluent speaker
+    ['Certain Sundays', 'Sekere Sondae', 'Amanye amaSonto', 'Ezinye iiCawa'],   // zu, xh: needs a fluent speaker
+    ['Tap the Sundays the team serves.', 'Tik op die Sondae waarop die span dien.', 'Thinta amaSonto iqembu elikhonza ngawo.', 'Cofa iiCawa iqela elikhonza ngazo.'],   // zu, xh: needs a fluent speaker
+    ['{which} Sunday', '{which} Sondag', 'ISonto {which}', 'ICawa {which}'],   // zu, xh: needs a fluent speaker
+    ['{list} and {last}', '{list} en {last}', '{list} no-{last}', '{list} no-{last}'],   // zu, xh: needs a fluent speaker
+    ['If someone is away', 'As iemand weg is', 'Uma omunye engekho', 'Xa umntu engekho'],   // zu, xh: needs a fluent speaker
+    ['Find a stand-in', 'Kry ’n plaasvervanger', 'Thola ozongena esikhundleni', 'Fumana oya kungena endaweni'],   // zu, xh: needs a fluent speaker
+    ['Someone else in the same position fills the place.', 'Iemand anders in dieselfde posisie vul die plek.', 'Omunye osesikhundleni esifanayo ugcwalisa indawo.', 'Omnye osesikhundleni esinye ugcwalisa indawo.'],   // zu, xh: needs a fluent speaker
+    ['Serve one short', 'Dien een man kort', 'Khonzani nincane umuntu oyedwa', 'Khonzani nincinci ngomntu omnye'],   // zu, xh: needs a fluent speaker
+    ['The place stays empty and the rest of the team serves.', 'Die plek bly leeg en die res van die span dien.', 'Indawo ihlala ingenalutho futhi abanye beqembu bayakhonza.', 'Indawo ihlala ingenanto yaye abanye beqela bayakhonza.'],   // zu, xh: needs a fluent speaker
+    ['The team stands down', 'Die span staan terug', 'Iqembu liyahoxa', 'Iqela liyarhoxa'],   // zu, xh: needs a fluent speaker
+    ['The next team is asked instead.', 'Die volgende span word eerder gevra.', 'Iqembu elilandelayo liyacelwa kunalokho.', 'Iqela elilandelayo liyacelwa endaweni yoko.'],   // zu, xh: needs a fluent speaker
+    ['Team leader', 'Spanleier', 'Inkokheli yeqembu', 'Inkokheli yeqela'],   // zu, xh: needs a fluent speaker
+    ['Team leader: {name}', 'Spanleier: {name}', 'Inkokheli yeqembu: {name}', 'Inkokheli yeqela: {name}'],   // zu, xh: needs a fluent speaker
+    ['Create team', 'Skep span', 'Dala iqembu', 'Yenza iqela'],   // zu, xh: needs a fluent speaker
+    ['{team} will be offered first when the roster is filled. Nobody is told until a roster is published.', '{team} word eerste aangebied wanneer die rooster gevul word. Niemand word ingelig voordat ’n rooster gepubliseer word nie.', '{team} lizonikezwa kuqala lapho uhlelo lugcwaliswa. Akekho ozaziswayo kuze kushicilelwe uhlelo.', '{team} liza kunikezelwa kuqala xa uludwe lugcwaliswa. Akukho mntu uzaziswayo de kupapashwe uludwe.'],   // zu, xh: needs a fluent speaker
+    ['Choose at least one person and one service.', 'Kies ten minste een persoon en een diens.', 'Khetha okungenani umuntu oyedwa nenkonzo eyodwa.', 'Khetha ubuncinci umntu omnye nenkonzo enye.'],   // zu, xh: needs a fluent speaker
+    ['Set up the team', 'Stel die span op', 'Misa iqembu', 'Misa iqela'],   // zu, xh: needs a fluent speaker
+    ['Change {team}', 'Verander {team}', 'Shintsha i-{team}', 'Tshintsha i-{team}'],   // zu, xh: needs a fluent speaker
+    ['Change team', 'Verander span', 'Shintsha iqembu', 'Tshintsha iqela'],   // zu, xh: needs a fluent speaker
+    ['Take a break', 'Neem ’n blaaskans', 'Phumula', 'Phumla'],   // zu, xh: needs a fluent speaker
+    ['Serve again', 'Dien weer', 'Khonza futhi', 'Khonza kwakhona'],   // zu, xh: needs a fluent speaker
+    ['Delete team', 'Vee span uit', 'Susa iqembu', 'Cima iqela'],   // zu, xh: needs a fluent speaker
+    ['Delete {team}?', 'Vee {team} uit?', 'Susa i-{team}?', 'Cima i-{team}?'],   // zu, xh: needs a fluent speaker
+    ['The team is removed. Scheduled positions already on the roster stay.', 'Die span word verwyder. Geroosterde plekke wat reeds op die rooster is, bly.', 'Iqembu liyasuswa. Izikhundla ezihleliwe ezisohlelweni ziyahlala.', 'Iqela liyasuswa. Izikhundla ezicwangcisiweyo esele ziluludwe ziyahlala.'],   // zu, xh: needs a fluent speaker
+    ['{n} request to join it is removed too.', '{n} versoek om aan te sluit word ook verwyder.', 'Isicelo esi-{n} sokujoyina naso siyasuswa.', 'Isicelo esi-{n} sokujoyina nalo liyasuswa.'],   // zu, xh: needs a fluent speaker
+    ['{n} requests to join it are removed too.', '{n} versoeke om aan te sluit word ook verwyder.', 'Izicelo ezi-{n} zokujoyina nazo ziyasuswa.', 'Izicelo ezi-{n} zokujoyina nazo ziyasuswa.'],   // zu, xh: needs a fluent speaker
+    ['{team} is deleted', '{team} is uitgevee', 'I-{team} isisusiwe', 'I-{team} icinyiwe'],   // zu, xh: needs a fluent speaker
+    ['{team} is taking a break', '{team} neem ’n blaaskans', 'I-{team} iyaphumula', 'I-{team} iyaphumla'],   // zu, xh: needs a fluent speaker
+    ['{team} will serve again', '{team} sal weer dien', 'I-{team} izokhonza futhi', 'I-{team} iza kukhonza kwakhona'],   // zu, xh: needs a fluent speaker
+    ['{team} is set up', '{team} is opgestel', 'I-{team} imisiwe', 'I-{team} imisiwe'],   // zu, xh: needs a fluent speaker
+    ['A team needs at least one person.', '’n Span het ten minste een persoon nodig.', 'Iqembu lidinga okungenani umuntu oyedwa.', 'Iqela lifuna ubuncinci umntu omnye.'],   // zu, xh: needs a fluent speaker
+    ['A team needs at least one service.', '’n Span het ten minste een diens nodig.', 'Iqembu lidinga okungenani inkonzo eyodwa.', 'Iqela lifuna ubuncinci inkonzo enye.'],   // zu, xh: needs a fluent speaker
+    ['{name} is in {team}', '{name} is in {team}', 'U-{name} ukwi-{team}', 'U-{name} ukwi-{team}'],   // zu, xh: needs a fluent speaker
+    ['Good news about {role}: you are now in {team}.', 'Goeie nuus oor {role}: jy is nou in {team}.', 'Izindaba ezinhle mayelana ne-{role}: manje usuku-{team}.', 'Iindaba ezimnandi ngokuphathelele ku-{role}: ngoku ukwi-{team}.'],   // zu, xh: needs a fluent speaker
+    ['{name} asks to join', '{name} vra om aan te sluit', 'U-{name} ucela ukujoyina', 'U-{name} ucela ukujoyina'],   // zu, xh: needs a fluent speaker
+    ['{name} asks to form a new team', '{name} vra om ’n nuwe span te vorm', 'U-{name} ucela ukwakha iqembu elisha', 'U-{name} ucela ukwenza iqela elitsha'],   // zu, xh: needs a fluent speaker
+    ['Add to the team', 'Voeg by die span', 'Engeza eqenjini', 'Yongeza kwiqela'],   // zu, xh: needs a fluent speaker
+    ['Open the team’s card', 'Maak die span se kaart oop', 'Vula ikhadi leqembu', 'Vula ikhadi leqela'],   // zu, xh: needs a fluent speaker
+    ['with {names}', 'saam met {names}', 'no-{names}', 'no-{names}'],   // zu, xh: needs a fluent speaker
+    ['My teams', 'My spanne', 'Amaqembu ami', 'Amaqela am'],   // zu, xh: needs a fluent speaker
+    ['You serve with {names}.', 'Jy dien saam met {names}.', 'Ukhonza no-{names}.', 'Ukhonza no-{names}.'],   // zu, xh: needs a fluent speaker
+    ['Your position: {position}', 'Jou posisie: {position}', 'Isikhundla sakho: {position}', 'Isikhundla sakho: {position}'],   // zu, xh: needs a fluent speaker
+    ['You are the team leader.', 'Jy is die spanleier.', 'Uyinkokheli yeqembu.', 'Uyinkokheli yeqela.'],   // zu, xh: needs a fluent speaker
+    ['Talk to the department’s leader or the church office: they answer.', 'Praat met die departement se leier of die kerkkantoor: hulle antwoord.', 'Khuluma nenkokheli yomnyango noma ihhovisi lesonto: bayaphendula.', 'Thetha nenkokheli yesebe okanye iofisi yecawa: bayaphendula.'],   // zu, xh: needs a fluent speaker
+    ['To change your team, ask {name} or the church office.', 'Om jou span te verander, vra {name} of die kerkkantoor.', 'Ukushintsha iqembu lakho, buza u-{name} noma ihhovisi lesonto.', 'Ukutshintsha iqela lakho, buza u-{name} okanye iofisi yecawa.'],   // zu, xh: needs a fluent speaker
+    ['To change your team, ask the church office.', 'Om jou span te verander, vra die kerkkantoor.', 'Ukushintsha iqembu lakho, buza ihhovisi lesonto.', 'Ukutshintsha iqela lakho, buza iofisi yecawa.'],   // zu, xh: needs a fluent speaker
+    ['You asked to join {team}.', 'Jy het gevra om by {team} aan te sluit.', 'Ucele ukujoyina i-{team}.', 'Ucele ukujoyina i-{team}.'],   // zu, xh: needs a fluent speaker
+    ['You asked to form a new team in {department}.', 'Jy het gevra om ’n nuwe span in {department} te vorm.', 'Ucele ukwakha iqembu elisha ku-{department}.', 'Ucele ukwenza iqela elitsha kwi-{department}.'],   // zu, xh: needs a fluent speaker
+    ['Some people here serve in teams ({teams}).', 'Sommige mense hier dien in spanne ({teams}).', 'Abanye abantu lapha bakhonza emaqenjini ({teams}).', 'Abanye abantu apha bakhonza kumaqela ({teams}).'],   // zu, xh: needs a fluent speaker
+    ['Ask to join a team', 'Vra om by ’n span aan te sluit', 'Cela ukujoyina iqembu', 'Cela ukujoyina iqela'],   // zu, xh: needs a fluent speaker
+    ['Which position?', 'Watter posisie?', 'Isikhundla sini?', 'Sisiphi isikhundla?'],   // zu, xh: needs a fluent speaker
+    ['Which team?', 'Watter span?', 'Liliphi iqembu?', 'Liliphi iqela?'],   // zu, xh: needs a fluent speaker
+    ['A new team', '’n Nuwe span', 'Iqembu elisha', 'Iqela elitsha'],   // zu, xh: needs a fluent speaker
+    ['Who would you like to serve with?', 'Met wie wil jy saam dien?', 'Ungathanda ukukhonza nobani?', 'Ungathanda ukukhonza naye ngubani?'],   // zu, xh: needs a fluent speaker
+    ['That is as many as a team can hold.', 'Dit is soveel as wat ’n span kan hou.', 'Lokho yikho okungangamela iqembu.', 'Oko kuninzi njengoko iqela lingamela.'],   // zu, xh: needs a fluent speaker
+    ['{who} and the church office will see this. Nothing changes until one of them answers.', '{who} en die kerkkantoor sal dit sien. Niks verander totdat een van hulle antwoord nie.', 'U-{who} nehhovisi lesonto bazokubona lokhu. Akukho okushintshayo kuze omunye wabo aphendule.', 'U-{who} neofisi yecawa baza kukubona oku. Akukho nto itshintshayo de omnye wabo aphendule.'],   // zu, xh: needs a fluent speaker
+    ['The church office will see this. Nothing changes until it answers.', 'Die kerkkantoor sal dit sien. Niks verander totdat dit antwoord nie.', 'Ihhovisi lesonto lizokubona lokhu. Akukho okushintshayo kuze liphendule.', 'Iofisi yecawa iza kukubona oku. Akukho nto itshintshayo de iphendule.'],   // zu, xh: needs a fluent speaker
+    ['In {team} ({department}), as {position}', 'In {team} ({department}), as {position}', 'Ku-{team} ({department}), njenge-{position}', 'Kwi-{team} ({department}), njenge-{position}'],   // zu, xh: needs a fluent speaker
 ]);

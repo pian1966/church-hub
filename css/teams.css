@@ -1,0 +1,43 @@
+/* Teams (js/teams-ui.js): the Teams strip, a team's card, the New team window, and the cards on Me and Serve.
+ * Calm cards and chips; each service keeps its own colour; amber only where something needs a look. Holds at 390px. */
+.tm-strip { margin: 14px 0 6px; }
+.tm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; margin: 8px 0 10px; }
+.tm-card { background: var(--surface-2, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; overflow-wrap: anywhere; min-width: 0; }
+.tm-card.rest { opacity: .78; }
+.tm-main { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; text-align: left; background: none; border: 0; border-radius: inherit; font: inherit; color: inherit; width: 100%; }
+button.tm-main { cursor: pointer; }
+button.tm-main:hover, button.tm-main:focus-visible { background: var(--accent-soft); outline: none; }
+.tm-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; }
+.tm-name { font-size: 16px; }
+.tm-rhythm { font-size: 13px; color: var(--muted, inherit); }
+.tm-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-p { display: inline-flex; flex-direction: column; padding: 4px 11px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); line-height: 1.25; max-width: 100%; }
+.tm-p small { font-size: 12px; color: var(--muted, inherit); }
+.tm-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted, inherit); }
+.tm-warn { margin: 0; padding: 8px 14px; font-size: 13px; background: var(--warn-soft); color: var(--warn); border-top: 1px solid var(--line); }
+.tm-card > .tm-warn:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.tm-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line); }
+.tm-ask .grow { flex: 1 1 160px; min-width: 0; } .tm-ask small { display: block; color: var(--muted, inherit); }
+.tm-ask .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-newask { border-style: dashed; }
+
+/* the window */
+.tm-win .tm-q { margin: 16px 0 0; } .tm-win .tm-posn { margin: 8px 0 0; font-size: 14px; }
+.tm-win .tm-pos .pchips { margin-top: 4px; }
+.tm-sub { display: block; font-size: 11px; font-weight: 400; opacity: .85; }
+.pchip:has(.tm-sub) { flex-direction: column; align-items: flex-start; gap: 0; }
+.tm-opts { display: grid; gap: 6px; margin-top: 8px; }
+.tm-opt { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; min-height: 44px; border-radius: 12px; border: 1px dashed var(--line); background: none; font: inherit; color: inherit; cursor: pointer; }
+.tm-opt small { color: var(--muted, inherit); }
+.tm-opt.on { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.tm-opt.on small { color: inherit; }
+.tm-menu { display: flex; justify-content: flex-end; margin: -6px 0 6px; }
+.tm-after { margin: 14px 0 0; }
+.tm-note summary { cursor: pointer; margin: 10px 0; }
+
+/* Me and Serve */
+.tm-mecards .tm-me { margin-bottom: 12px; }
+.tm-me h3 { margin: 0 0 6px; } .tm-me p { margin: 4px 0; }
+.tm-waiting { margin-bottom: 12px; }
+.with-team { display: block; color: var(--muted, inherit); }
+.serve-teams { margin: 0 0 10px; font-size: 14px; }

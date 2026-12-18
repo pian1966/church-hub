@@ -218,7 +218,10 @@ var Access = (function () {
     'rosters.reminders': 'May switch automatic roster reminders on or off and choose when they go (the same for the whole church)',
     'rosters.sms': 'May switch roster reminders by SMS on or off and set how many SMS may go each month (SMS cost money)',
     'rosters.recordSms': 'May record that someone serving on this team agreed to reminders by SMS, or no longer does (never sees their number)',
-    'rosters.lineups': 'May set up and change this department’s teams (people who serve together), and answer requests to join one'
+    'rosters.lineups': 'May set up and change this department’s teams (people who serve together), and answer requests to join one',
+    'rosters.conflicts': 'May set which positions conflict (one person can’t do both at the same service)',
+    'rosters.cover': 'May list a volunteer as happy to cover two positions that conflict, or take them off',
+    'rosters.okay': 'May put someone on a position that conflicts with one they hold, or at a second service that day, after an Okay (also themselves)'
   };
   function isTeamPerm(perm) { return Object.prototype.hasOwnProperty.call(TEAM_PERMS, perm); }
   /** Is one of these people (a sign-in may be shared) a leader of this team? */
@@ -246,6 +249,12 @@ var Access = (function () {
     // Teams (teams-design.md 6.1, the owner's Q1): the office in every department; a department's leaders while they roster it (firestore.rules groups)
     if (perm === 'rosters.lineups') return office || open.length > 0;
     if (perm === 'rosters.leaderEdit') return office || open.some(function (t) { return !editable || editable(t); });
+    // Conflicts (roster-conflicts-design.md 5, decided 17 Dec 2026): set by whoever may change positions today – the church office (firestore.rules
+    // positions: rosterer()); happy to cover listed by an Administrator; the Okay by an Administrator, the church office, and a department's leaders
+    // for a department they roster (the screens ask with that department)
+    if (perm === 'rosters.conflicts') return office;
+    if (perm === 'rosters.cover') return w.kind === 'admin';
+    if (perm === 'rosters.okay') return office || open.length > 0;
     // Roster reminders (catch-up plan step 5, decided 9 Dec 2026; firestore.rules rosterConfig okRosterMain, remindPrefs): the roster team sets
     // them; SMS only an Administrator; an SMS agreement – Administrators, Pastors, Roster coordinators, or the leader of a team the person serves on
     if (perm === 'rosters.reminders') return office;

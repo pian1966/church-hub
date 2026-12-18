@@ -232,6 +232,16 @@ console.log('Team leaders');
   ok(A.teamAllows('rosters.lineups', kavi, [sound]) && !A.teamAllows('rosters.lineups', kavi, [wel]) && !A.teamAllows('rosters.lineups', anja, [wel]) && A.teamAllows('rosters.lineups', { kind: 'rosters', ids: ['sipho'] }, [wel])
     && A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, [wel]) && !A.teamAllows('rosters.lineups', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.lineups', { kind: 'partner', ids: ['tim'] }, all),
     'teams: the office in every department; a department’s leaders while they roster it; not a Pastor without the tick, nor a volunteer (teams-design.md 6.1)');
+  // Conflicts (roster-conflicts-design.md 5): positions by the church office; happy to cover by an Administrator; the Okay by the office and a
+  // department's own leaders while they roster it
+  ok(A.teamAllows('rosters.conflicts', { kind: 'rosters', ids: ['sipho'] }, all) && A.teamAllows('rosters.conflicts', { kind: 'admin', ids: ['l'] }, all) && A.teamAllows('rosters.conflicts', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, all)
+    && !A.teamAllows('rosters.conflicts', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.conflicts', kavi, [sound]) && !A.teamAllows('rosters.conflicts', { kind: 'partner', ids: ['tim'] }, all),
+    'conflicts between positions: whoever may change positions (Administrators, Roster coordinators, Pastors with the Manage rosters tick) – not a department leader');
+  ok(A.teamAllows('rosters.cover', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.cover', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.cover', { kind: 'pastor', ids: ['t'], ticks: ['rosters'] }, all) && !A.teamAllows('rosters.cover', kavi, all),
+    'happy to cover: Administrators only');
+  ok(A.teamAllows('rosters.okay', kavi, [sound]) && !A.teamAllows('rosters.okay', kavi, [wel]) && !A.teamAllows('rosters.okay', anja, [wel]) && A.teamAllows('rosters.okay', { kind: 'rosters', ids: ['sipho'] }, [wel])
+    && A.teamAllows('rosters.okay', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.okay', { kind: 'pastor', ids: ['t'] }, all) && !A.teamAllows('rosters.okay', { kind: 'partner', ids: ['tim'] }, all),
+    'the Okay: the office and a department’s leaders for a department they roster (not one the office rosters)');
   ok(A.teamAllows('rosters.reminders', { kind: 'rosters', ids: ['sipho'] }, all) && !A.teamAllows('rosters.reminders', kavi, all) && !A.teamAllows('rosters.reminders', { kind: 'pastor', ids: ['t'] }, all)
     && A.teamAllows('rosters.sms', { kind: 'admin', ids: ['l'] }, all) && !A.teamAllows('rosters.sms', { kind: 'rosters', ids: ['sipho'] }, all),
     'reminders: the roster team says when they go; only an Administrator switches SMS on or sets its limit');

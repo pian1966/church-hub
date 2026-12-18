@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.159';
   var NEWS = [
+    { date: '2026-12-18', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Who may be overcommitted on the roster has changed: employed staff (set up in Leave) are never marked, while Administrators, Pastors and Roster coordinators who aren’t employed now can be. Two positions at one service are no longer marked, but a volunteer at more than one service on the same day is.') },
     { date: '2026-12-18', who: ['rosters', 'admin'], app: 'rosters', btn: ['Rosters'], text: TX('On the roster, tap a team’s name under a date to put the whole team on that Sunday in one tap, and tap it again to take it off. Teams also show on the leader’s page and the printed roster, and messages say “with” the team’s name.') },
     { date: '2026-12-18', who: ['everyone'], app: 'serve', btn: ['Serve', 'Ask to join a team'], text: TX('If you serve in a department, Me → Serving now shows your team and who you serve with, and Serve has Ask to join a team. The church office or the team’s leader answers.') },
     { date: '2026-12-18', who: ['rosters', 'admin'], app: 'rosters', btn: ['Departments', 'New team'], text: TX('Rosters → Departments now has Teams: people who always serve together, such as a band. The church office and a department’s leaders can set one up with New team, and answer anyone who asks to join one with Add to the team.') },

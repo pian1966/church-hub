@@ -20,6 +20,8 @@
  *                                                                  legacy 'fortnightly' and 'occasional' remain readable;
  *                                                                  times = the services they serve at (empty or missing = any)
  *   services:     [{ id, date, time, name, slot }]                 slot = the regular service (time + venue); missing = time
+ *   allPositions: [positions]                                    optional: every position, when positions holds only those to fill (a leader's own
+ *                                                                  department) – a conflict with a position elsewhere is still seen
  *   specialSlots: ['good-friday', …]                               slots that are special services: only positions naming them run there
  *   noCommunion:  [serviceId, …]                                    services without Holy Communion: positions with communion: true don't run
  *   assignments:  [{ id, serviceId, positionId, personId, status, source, state, teamId, periodId }]  status: pending | accepted | declined;
@@ -86,6 +88,36 @@ var RosterCore = (function () {
    * Returns { assignments: [new assignment objects], gaps: [{serviceId, positionId, missing, why}], notes: [] }.
    * Existing assignments (any status) are respected; declined people are not asked again for that service.
    */
+  /* ---------- conflicts, employed staff, happy to cover, several services a day (docs/architecture/handover/roster-conflicts-design.md) ----------
+   * positions[].clash: the ids of positions one person can't do at the same service as this one. A pair counts when either names the
+   * other (the screens save both). data.staffIds: employed staff (Store.staffIds: set up in Leave, leave tracked). people[].serveDouble:
+   * happy to cover (an Administrator lists them; treated like staff for conflicts only). people[].serveMany: their own yes to more than one
+   * service a day. data.rosterDouble: the church's switch – only then does autoFill follow these rules (section 8); off, it gives exactly
+   * the answers it always gave. The picker, the check before publishing and the overcommitted flag follow them either way. */
+  /** Do these two positions conflict? positions: the list or a map by id. Never a position with itself. */
+  function conflict(positions, a, b) {
+    if (!a || !b || a === b) return false;
+    var m = Array.isArray(positions) ? byId(positions) : positions || {}, x = m[a], y = m[b];
+    return !!((x && (x.clash || []).indexOf(b) >= 0) || (y && (y.clash || []).indexOf(a) >= 0));
+  }
+  /** { staff, cover, many } for one person: employed staff (data.staffIds), happy to cover (serveDouble), several services a day (serveMany). */
+  function flexOf(data, personId) {
+    var p = byId((data && data.people) || [])[personId] || {};
+    return { staff: ((data && data.staffIds) || []).indexOf(personId) >= 0, cover: p.serveDouble === true, many: p.serveMany === true };
+  }
+  /** Employed staff, for data.staffIds: people set up in Leave (staff) whose Leave category tracks leave, active, not binned or merged and
+   *  not marked as having died. tracksLeave: LeaveCore.tracksLeave (asked, never copied: its rule lives in js/leave-core.js). */
+  function staffIds(people, tracksLeave) {
+    return (people || []).filter(function (p) {
+      return !!p && !!p.staff && p.active !== false && !p.binnedAt && !p.mergedInto && p.category !== 'Deceased' && p.category !== 'Deleted'
+        && typeof tracksLeave === 'function' && tracksLeave({ level: p.staff.category });
+    }).map(function (p) { return p.id; }).sort();
+  }
+  /** "Tea duty conflicts with Drums": why a person can't take this position beside the one they hold. */
+  function conflictText(posById, positionId, other) {
+    return T('{position} conflicts with {other}', { position: (posById[positionId] || {}).name || '', other: (posById[other] || {}).name || '' });
+  }
+
   /* ---------- a person's own choice, read in one place (teams-design.md section 4.2: "how often at each service" changes only these) ---------- */
   /** A person's own "how often" for one position at one regular service: one of Serving.FREQUENCIES, 'break', or '' with no record. */
   function freqAt(skill, slot) { return skill ? skill.frequency || '' : ''; }
@@ -121,9 +153,25 @@ var RosterCore = (function () {
     };
     var skillFor = k.skillFor = function (personId, positionId) { return skills.filter(function (x) { return x.personId === personId && x.positionId === positionId; })[0]; };
 
+    /* Conflicts and several services a day (roster-conflicts-design.md 4.1), used only when the church has switched them on (dbl). */
+    var dbl = k.dbl = data.rosterDouble === true, posMap = byId(data.allPositions || positions);   // allPositions: every position, when only some are to be filled (a leader's own)
+    var flex = k.flex = function (personId) { return flexOf(data, personId); };
+    /** The first position this person holds at this service that conflicts with this one ('' = none). */
+    var conflictAt = k.conflictAt = function (svc, personId, positionId) {
+      var hit = k.all.filter(function (a) { return a.serviceId === svc.id && a.personId === personId && live(a) && conflict(posMap, a.positionId, positionId); })[0];
+      return hit ? hit.positionId : '';
+    };
+    /** Has this person a place at another service on the same day? */
+    var otherThatDay = k.otherThatDay = function (svc, personId) {
+      return k.all.some(function (a) { if (a.personId !== personId || a.serviceId === svc.id || !live(a)) return false; var s = serviceOf(a.serviceId); return !!s && s.date === svc.date; });
+    };
+    /** Has this person any place that day already (this service or another)? Suggest tries people with none first. */
+    k.placedThatDay = function (svc, personId) { return servingAt(svc.id, personId) || otherThatDay(svc, personId); };
+
     /** Can this person take this position at this service? '' = yes, otherwise why not. team: a seat in a team – the team's rhythm
-     *  decides, so "served too recently" and "only in emergencies" don't apply (teams-design.md 3.3 and 4.1). */
-    k.blocker = function (svc, personId, positionId, team) {
+     *  decides, so "served too recently" and "only in emergencies" don't apply (teams-design.md 3.3 and 4.1). last: Suggest's last-resort
+     *  pass – staff and people happy to cover may then take a position that conflicts with one they hold (roster-conflicts-design.md 2). */
+    k.blocker = function (svc, personId, positionId, team, last) {
       var p = people[personId], sk = skillFor(personId, positionId), slot = slotOf(svc);
       if (!p || p.active === false) return T('not active');
       if (!sk) return T('not in this position');
@@ -131,7 +179,13 @@ var RosterCore = (function () {
       if (!team && freqAt(sk, slot) === 'emergency' && !opts.emergency) return T('only available in emergencies');
       if (!servesAt(sk, slot)) return T('serves at other services');
       var away = awayReason(data, personId, svc.date); if (away) return away;
-      if (servingAt(svc.id, personId)) return T('already serving at this service');
+      if (dbl) {
+        if (k.all.some(function (a) { return a.serviceId === svc.id && a.personId === personId && a.positionId === positionId && live(a); })) return T('already in this position at this service');
+        var fx = flex(personId), cf = conflictAt(svc, personId, positionId);
+        // a volunteer never; staff and people happy to cover only in the last-resort pass (and in a team's seat, as the team was set up)
+        if (cf && !((last || team) && (fx.staff || fx.cover))) return conflictText(posMap, positionId, cf);
+        if (!fx.staff && !fx.many && otherThatDay(svc, personId)) return T('already scheduled at another service that day');
+      } else if (servingAt(svc.id, personId)) return T('already serving at this service');
       if (declined(svc.id, personId)) return T('said no to this service');
       var apart = groupsOf(data, personId, 'apart').some(function (g) {
         return g.memberIds.some(function (o) { return o !== personId && servingAt(svc.id, o); });
@@ -321,7 +375,11 @@ var RosterCore = (function () {
           var cands = skills.filter(function (sk) { return sk.positionId === pos.id && sk.trainee !== true; })   // a trainee never fills a needed place
             .map(function (sk) { return sk.personId; })
             .filter(function (pid) { return !blocker(svc, pid, pos.id); })
-            .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); });
+            .sort(function (a, b) {
+              // switched on: people with no place that day first, then those who would double up or serve at a second service (section 4.1)
+              return (k.dbl ? (k.placedThatDay(svc, a) ? 1 : 0) - (k.placedThatDay(svc, b) ? 1 : 0) : 0)
+                || (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1);
+            });
           var done = false, alone = [], si = (stand[key] || [])[0];
           for (var i = 0; i < cands.length && !done; i++) {
             var pid = cands[i], tg = groupsOf(data, pid, 'together');
@@ -379,7 +437,42 @@ var RosterCore = (function () {
         if (learners.length) { var tl = lineups.length && teamOf(learners[0]); add(svc, learners[0], pos.id, T('Learning: an extra beside {name}', { name: fullName(people[guide.personId]) }), true, tl ? tl.id : ''); }
       });
     });
-    return { assignments: added, gaps: gaps, lineups: teamsDone };
+
+    /* Switched on (roster-conflicts-design.md 2 and 4.1): once every place and the learners have had their chance, the last resort – a
+       place still empty goes to employed staff or someone happy to cover whose only obstacle is a conflict with a position they hold at
+       that service. Never someone in a "must serve together" group (they'd be placed alone). What is still empty stays a gap. */
+    var doubles = [];
+    if (k.dbl) {
+      var posById = byId(data.allPositions || positions);
+      gaps.forEach(function (g) {
+        if (g.held === true) return;
+        var svc = k.serviceOf(g.serviceId), pos = posById[g.positionId], held = (hold[svc.id + '|' + pos.id] || []).length, guard = 0;
+        while (filled(svc.id, pos.id) < neededFor(pos, svc) - held && guard++ < 50) {
+          var pick = skills.filter(function (sk) { return sk.positionId === pos.id && sk.trainee !== true; }).map(function (sk) { return sk.personId; })
+            .filter(function (pid) {
+              var f = k.flex(pid);
+              return (f.staff || f.cover) && !!k.conflictAt(svc, pid, pos.id) && !k.blocker(svc, pid, pos.id, false, true)
+                && !groupsOf(data, pid, 'together').some(function (x) { return x.strength === 'must'; });
+            })
+            .sort(function (a, b) { return (score(svc, a, pos.id) - score(svc, b, pos.id)) || (fullName(people[a]) < fullName(people[b]) ? -1 : 1); })[0];
+          if (!pick) break;
+          add(svc, pick, pos.id, T('Nobody else was free. Also on {other} at this service.', { other: (posById[k.conflictAt(svc, pick, pos.id)] || {}).name || '' }));
+        }
+        g.missing = neededFor(pos, svc) - filled(svc.id, pos.id);
+      });
+      gaps = gaps.filter(function (g) { return g.missing > 0; });
+      // every double-up it made: one line per person and service, with every position they hold there and whether two conflict
+      var seenD = {};
+      added.forEach(function (a) {
+        var key = a.serviceId + '|' + a.personId; if (seenD[key]) return;
+        var ps = all.filter(function (x) { return x.serviceId === a.serviceId && x.personId === a.personId && live(x); }).map(function (x) { return x.positionId; })
+          .filter(function (x, i, l) { return l.indexOf(x) === i; });
+        if (ps.length < 2) return;
+        seenD[key] = 1;
+        doubles.push({ serviceId: a.serviceId, personId: a.personId, positions: ps, conflict: ps.some(function (x, i) { return ps.slice(i + 1).some(function (y) { return conflict(posById, x, y); }); }) });
+      });
+    }
+    return { assignments: added, gaps: gaps, lineups: teamsDone, doubles: doubles };
   }
 
   /* ---------- teams: people who serve together within a department (docs/architecture/handover/teams-design.md) ----------
@@ -543,6 +636,18 @@ var RosterCore = (function () {
         .reduce(function (n, g) { return n + 7 / lineupDays(g); }, 0);
       if (FREQ_DAYS[own] && rate > 7 / FREQ_DAYS[own] + 1e-9) flag('often', s, T('{name} is asked more often than they chose for {position}', { name: nm(s), position: pname }));
     });
+    /* roster-conflicts-design.md 4.3: two of one person's seats that conflict (the New team window asks for an Okay), and – once the church
+     * has switched conflicts on – a team at two services or more with a volunteer who hasn't said yes to more than one service a day. */
+    (lineup.seats || []).forEach(function (s, i) {
+      var other = (lineup.seats || []).slice(i + 1).filter(function (x) { return x.id === s.id && conflict(posById, s.p, x.p); })[0];
+      if (other) out.push({ kind: 'conflict', personId: s.id, positionId: s.p, other: other.p, text: T('{name}: {position} conflicts with {other}', { name: nm(s), position: (posById[s.p] || {}).name || '', other: (posById[other.p] || {}).name || '' }) });
+    });
+    if (data.rosterDouble === true && (lineup.times || []).length > 1) (lineup.seats || []).forEach(function (s) {
+      var f = flexOf(data, s.id), sk = skillFor(s.id, s.p);
+      if (f.staff || f.many || !sk || sk.trainee === true || seen['day|' + s.id]) return;
+      seen['day|' + s.id] = 1;
+      out.push({ kind: 'day', personId: s.id, text: T('{name} hasn’t said they are happy to serve at more than one service a day', { name: nm(s) }) });
+    });
     if ((lineup.memberIds || []).length === 1) out.push({ kind: 'alone', text: T('Only one person is left in {team}', { team: lineup.name || '' }) });
     var r = rota(data, lineup.teamId, '9999-12-31'), ls = byId(lineupsOf(data, lineup.teamId));
     for (var i = 1; i < r.days.length; i++) {
@@ -554,32 +659,40 @@ var RosterCore = (function () {
     return out;
   }
 
-  /** Staff roles (access.js STAFF_ROLES): their names are never flagged as overcommitted. */
-  var STAFF_APP_ROLES = ['admin', 'pastor', 'rosters', 'kids'];
-
   /**
    * People who may be overcommitted, counted over every assignment given (suggestions included), so an auto-fill
-   * shows who it would overload before anyone is asked. Two things count: rostered for two jobs at the same service,
-   * or at the same job again sooner than the frequency they asked for (weekly 7 days, fortnightly 14, monthly 28,
-   * quarterly 84). Staff are never flagged. Returns { personId: [plain-English reasons] }; everyone else is left out.
+   * shows who it would overload before anyone is asked (roster-conflicts-design.md 4.1). Three things count: on two positions at one
+   * service that conflict (unless both are their own seats in one team, set up with an Okay); at more than one service on a day without
+   * having said yes to that (serveMany); or at the same job again sooner than the frequency they asked for (weekly 7 days, fortnightly
+   * 14, monthly 28, quarterly 84 – two services on one day count once). Doubling up without a conflict is not overcommitted. Employed
+   * staff (data.staffIds) are never flagged; everyone else is a volunteer here, whatever their access in the app – people happy to cover
+   * too. Returns { personId: [plain-English reasons] }; everyone else is left out.
    */
   function overcommitted(data) {
-    var people = byId(data.people), svc = byId(data.services), pos = byId(data.positions), skillOf = {}, out = {}, lineup = {};
+    var svc = byId(data.services), pos = byId(data.positions), skillOf = {}, out = {}, lineup = {};
     (data.groups || []).forEach(function (g) { if (g.kind === 'lineup') lineup[g.id] = g; });
     var seatOf = function (a) { var l = a.lineupId && lineup[a.lineupId]; return !!l && (l.seats || []).some(function (s) { return s.id === a.personId && s.p === a.positionId; }); };
     (data.skills || []).forEach(function (k) { skillOf[k.personId + '|' + k.positionId] = k; });
     function add(pid, why) { out[pid] = out[pid] || []; if (out[pid].indexOf(why) < 0) out[pid].push(why); }
-    function isStaff(pid) { var p = people[pid]; return !!p && STAFF_APP_ROLES.indexOf(p.appRole) >= 0; }
-    var live = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && a.personId && svc[a.serviceId] && !isStaff(a.personId); });
-    // two jobs at one service
-    var jobsAt = {};
+    var staff = data.staffIds || [];
+    var live = (data.assignments || []).filter(function (a) { return a.status !== 'declined' && a.personId && svc[a.serviceId] && staff.indexOf(a.personId) < 0; });
+    // two positions at one service that conflict
+    var at = {}, days = {};
     live.forEach(function (a) {
-      var key = a.personId + '|' + a.serviceId;
-      jobsAt[key] = jobsAt[key] || { pid: a.personId, jobs: [], seats: {} };
-      if (jobsAt[key].jobs.indexOf(a.positionId) < 0) jobsAt[key].jobs.push(a.positionId);
-      jobsAt[key].seats[seatOf(a) ? a.lineupId : '~' + a.positionId] = 1;   // the person's own seats in one team are one job
+      (at[a.personId + '|' + a.serviceId] = at[a.personId + '|' + a.serviceId] || []).push(a);
+      var d = a.personId + '|' + svc[a.serviceId].date; (days[d] = days[d] || { pid: a.personId, s: {} }).s[a.serviceId] = 1;
     });
-    Object.keys(jobsAt).forEach(function (key) { if (jobsAt[key].jobs.length > 1 && Object.keys(jobsAt[key].seats).length > 1) add(jobsAt[key].pid, T('Rostered for two jobs at the same service')); });
+    Object.keys(at).forEach(function (key) {
+      var l = at[key];
+      for (var i = 0; i < l.length; i++) for (var j = i + 1; j < l.length; j++) {
+        var x = l[i], y = l[j];
+        if (!conflict(pos, x.positionId, y.positionId) || (x.lineupId && x.lineupId === y.lineupId && seatOf(x) && seatOf(y))) continue;
+        add(x.personId, T('On {position} and {other} at one service, and they conflict', { position: (pos[x.positionId] || {}).name || '', other: (pos[y.positionId] || {}).name || '' }));
+      }
+    });
+    // at more than one service on a day, without having said yes to that
+    var many = {}; (data.people || []).forEach(function (p) { if (p && p.serveMany === true) many[p.id] = 1; });
+    Object.keys(days).forEach(function (key) { var d = days[key]; if (Object.keys(d.s).length > 1 && !many[d.pid]) add(d.pid, T('At more than one service on one day, and hasn’t said yes to that')); });
     // the same job again sooner than they asked for
     var turnsAt = {};
     live.forEach(function (a) {
@@ -591,7 +704,8 @@ var RosterCore = (function () {
       (turnsAt[key] = turnsAt[key] || []).push({ pid: a.personId, pos: a.positionId, date: svc[a.serviceId].date, freq: k.frequency, gap: gap });
     });
     Object.keys(turnsAt).forEach(function (key) {
-      var list = turnsAt[key].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+      var list = turnsAt[key].sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; })
+        .filter(function (x, i, l) { return !i || l[i - 1].date !== x.date; });   // two services on one day count once for "how often"
       for (var i = 1; i < list.length; i++) {
         var gap = list[i].gap, days = daysBetween(list[i - 1].date, list[i].date);
         if (days < gap) {
@@ -603,14 +717,30 @@ var RosterCore = (function () {
     return out;
   }
 
-  /** Checks an existing roster for problems people should know about. */
+  /** Checks an existing roster for problems people should know about. Conflicts and a second service on one day (roster-conflicts-design.md
+   *  4.1) are amber lines ('warn', kind 'conflict' or 'day'), whoever holds them (staff are never asked about a second service); they
+   *  never stop publishing. */
   function check(data, serviceIds) {
-    var out = [], people = byId(data.people), pos = byId(data.positions);
+    var out = [], people = byId(data.people), pos = byId(data.positions), svcById = byId(data.services), dayDone = {};
     (data.services || []).filter(function (s) { return serviceIds.indexOf(s.id) >= 0; }).forEach(function (svc) {
       var here = (data.assignments || []).filter(function (a) { return a.serviceId === svc.id && a.status !== 'declined'; });
       here.forEach(function (a) {
         var away = awayReason(data, a.personId, svc.date);
         if (away) out.push({ serviceId: svc.id, personId: a.personId, level: 'bad', text: T('{name} is away ({why}) but rostered for {position}.', { name: fullName(people[a.personId]), why: away, position: (pos[a.positionId] || {}).name }) });
+      });
+      here.forEach(function (a, i) {   // two positions that conflict, held by one person at this service
+        here.slice(i + 1).forEach(function (b) {
+          if (b.personId !== a.personId || !conflict(pos, a.positionId, b.positionId)) return;
+          out.push({ serviceId: svc.id, personId: a.personId, level: 'warn', kind: 'conflict', text: T('{name} is on {position} and {other} at this service, which conflict.', { name: fullName(people[a.personId]), position: (pos[a.positionId] || {}).name || '', other: (pos[b.positionId] || {}).name || '' }) });
+        });
+      });
+      here.forEach(function (a) {   // at another service that day too, without having said yes to that (once per person and day)
+        var key = a.personId + '|' + svc.date, f = flexOf(data, a.personId);
+        if (dayDone[key] || f.staff || f.many) return;
+        var other = (data.assignments || []).some(function (b) { var s = svcById[b.serviceId]; return b.personId === a.personId && b.serviceId !== svc.id && b.status !== 'declined' && !!s && s.date === svc.date && !isCancelled(s); });
+        if (!other) return;
+        dayDone[key] = 1;
+        out.push({ serviceId: svc.id, personId: a.personId, level: 'warn', kind: 'day', text: T('{name} is at more than one service on {date} and hasn’t said yes to that.', { name: fullName(people[a.personId]), date: svc.date }) });
       });
       (data.groups || []).forEach(function (g) {
         var inHere = g.memberIds.filter(function (m) { return here.some(function (a) { return a.personId === m; }); });
@@ -807,8 +937,17 @@ var RosterCore = (function () {
    */
   function coverFor(data, a) {
     var svc = (data.services || []).filter(function (s) { return s.id === a.serviceId; })[0]; if (!svc) return [];
-    var people = byId(data.people), all = data.assignments || [];
+    var people = byId(data.people), all = data.assignments || [], posById = byId(data.positions), svcById = byId(data.services);
     var at = function (pid) { return all.some(function (x) { return x.serviceId === svc.id && x.personId === pid && x.id !== a.id; }); };
+    if (data.rosterDouble === true) at = function (pid) {   // switched on (roster-conflicts-design.md 4.1): doubling up without a conflict is fine
+      var f = flexOf(data, pid);
+      return all.some(function (x) {
+        if (x.personId !== pid || x.id === a.id) return false;
+        if (x.serviceId === svc.id) return x.status === 'declined' || x.positionId === a.positionId || conflict(posById, x.positionId, a.positionId);   // never a conflicting place, even for staff
+        var s = svcById[x.serviceId];
+        return x.status !== 'declined' && !f.staff && !f.many && !!s && s.date === svc.date;   // a second service only with their own yes (staff may)
+      });
+    };
     var serving = function (pid) { return all.some(function (x) { return x.serviceId === svc.id && x.personId === pid && x.status !== 'declined'; }); };
     var out = (data.skills || []).filter(function (k) {
       var p = people[k.personId];
@@ -1069,6 +1208,9 @@ var RosterCore = (function () {
    *   away [{ personId, from, to }] from today on, as dates only: the days people blocked out themselves and (data.leave) approved
    *   staff leave, put together so the two can't be told apart – never a reason or the kind of leave – and groups [{ id, kind, strength, how, name, memberIds }], only when two or more of the team are in one (the name
    *   of a "keep apart" group is left out).
+   * Each person may carry three marks (roster-conflicts-design.md 3), only when true: s employed staff (data.staffIds – "staff: yes", nothing
+   * about leave), d happy to cover (serveDouble), m several services a day (serveMany). A person with none is { id, n } as before, so a list
+   * nobody's marks touch is never rewritten (poolSig).
    */
   function teamPool(data, teamId, today, shortName) {
     var mine = {}, on = {}, people = byId(data.people);
@@ -1080,7 +1222,13 @@ var RosterCore = (function () {
       return o;
     }).sort(function (a, b) { var x = a.positionId + '|' + a.personId, y = b.positionId + '|' + b.personId; return x < y ? -1 : x > y ? 1 : 0; });
     return {
-      people: Object.keys(on).sort().map(function (id) { return { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }; }),
+      people: Object.keys(on).sort().map(function (id) {
+        var o = { id: id, n: shortName ? shortName(people[id]) : fullName(people[id]) }, f = flexOf(data, id);
+        if (f.staff) o.s = true;
+        if (f.cover) o.d = true;
+        if (f.many) o.m = true;
+        return o;
+      }),
       ids: Object.keys(on).sort(),   // the same people as a plain list: firestore.rules lets a leader ask only these about days away (awayAsks)
       skills: skills,
       away: (data.blockouts || []).concat(data.leave || []).filter(function (b) { return on[b.personId] && (b.to || b.from) >= today; }).map(function (b) { return { personId: b.personId, from: b.from, to: b.to || b.from }; })
@@ -1098,11 +1246,20 @@ var RosterCore = (function () {
   function fromPool(pool, rest) {
     var p = pool || {};
     return Object.assign({}, rest, {
-      people: (p.people || []).map(function (x) { return { id: x.id, firstName: x.n, lastName: '', active: true }; }),
+      people: (p.people || []).map(function (x) {   // the marks back as the engine reads them (s → staffIds, d → serveDouble, m → serveMany)
+        var o = { id: x.id, firstName: x.n, lastName: '', active: true };
+        if (x.d === true) o.serveDouble = true;
+        if (x.m === true) o.serveMany = true;
+        return o;
+      }),
+      staffIds: (p.people || []).filter(function (x) { return x.s === true; }).map(function (x) { return x.id; }),
       skills: p.skills || [], groups: (p.groups || []).concat(((rest || {}).groups || []).filter(function (g) { return g.kind === 'lineup'; })),
       away: (p.away || []).map(function (a) { return { personId: a.personId, from: a.from, to: a.to, reason: 'Away' }; })
     });
   }
+
+  /** What a department's list says, to compare it with what it should say: rewritten only when this changes (the marks included). */
+  function poolSig(x) { var p = x || {}; return JSON.stringify([p.people || [], p.ids || [], p.skills || [], p.away || [], p.groups || []]); }
 
   /* ---------- who could fill a place, and the check before a month is published (screens: js/mod-rosters.js) ---------- */
   var LEVELS = { green: 0, amber: 1, red: 2 };
@@ -1135,7 +1292,7 @@ var RosterCore = (function () {
    */
   function candidates(data, svc, positionId, opts) {
     opts = opts || {};
-    var people = byId(data.people), posById = byId(data.positions), all = data.assignments || [], out = [];
+    var people = byId(data.people), posById = byId(data.positions), svcById = byId(data.services), all = data.assignments || [], out = [];
     var teamOf = function (a) { return a.teamId || (posById[a.positionId] || {}).teamId || ''; }, myTeam = (posById[positionId] || {}).teamId || '';
     var live = function (a) { return a.status !== 'declined'; };
     var here = all.filter(function (a) { return a.serviceId === svc.id; });
@@ -1155,13 +1312,21 @@ var RosterCore = (function () {
       else if (here.some(function (a) { return a.personId === pid && a.status === 'declined'; })) red(T('said no to this service'));
       else if (groupsOf(data, pid, 'apart').some(function (g) { return g.memberIds.some(function (o) { return o !== pid && here.some(function (a) { return a.personId === o && live(a); }); }); })) red(T('kept apart from someone already serving'));
       else {
-        var mine = here.filter(function (a) { return a.personId === pid && live(a); });
-        if (mine.some(function (a) { return teamOf(a) === myTeam; })) red(T('already serving at this service'));
+        var mine = here.filter(function (a) { return a.personId === pid && live(a); }), fx = flexOf(data, pid);
+        var clash = mine.filter(function (a) { return conflict(posById, a.positionId, positionId); })[0];
+        var dayElse = !fx.staff && !fx.many && all.some(function (a) { var s = svcById[a.serviceId]; return a.personId === pid && live(a) && a.serviceId !== svc.id && !!s && s.date === svc.date; });
+        // roster-conflicts-design.md 4.1 and 7.4: a conflict, or a second service they haven't said yes to, is red but stays on offer –
+        // ask: the screen asks for an Okay first (an Administrator or a roster maker may then put them on, also themselves)
+        if (mine.some(function (a) { return a.positionId === positionId; })) red(T('already in this position at this service'));
+        else if (clash) { red(conflictText(posById, positionId, clash.positionId)); c.ask = 'conflict'; }
+        else if (dayElse) { red(T('already scheduled at another service that day')); c.ask = 'day'; }
         else {
-          // already on another team's turn at this service, or on another team's draft at another service the same day: possible, but say who
+          // already on another position at this service (doubling up: possible), or on another team's draft at another service the same
+          // day: possible, but say who
           c.elsewhere = mine.map(function (a) { return { teamId: teamOf(a), turnId: a.id, serviceId: a.serviceId, draft: isDraft(a) }; })
             .concat(draftsThatDay(data, pid, svc.date, myTeam, { exceptService: svc.id }).map(function (e) { return Object.assign(e, { draft: true }); }));
-          if (c.elsewhere.length) { c.level = 'amber'; if (mine.some(function (a) { return !isDraft(a); })) c.why = T('already serving at this service'); }
+          if (c.elsewhere.length) c.level = 'amber';
+          if (mine.length) c.why = T('Also on {position} at this service', { position: mine.map(function (a) { return (posById[a.positionId] || {}).name || ''; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; }).join(', ') });
           if (!mine.length) {
             var after = overcommitted(Object.assign({}, data, { assignments: all.concat([{ id: '~', serviceId: svc.id, positionId: positionId, personId: pid, status: 'pending' }]) }))[pid] || [];
             var worse = after.filter(function (why) { return (before[pid] || []).indexOf(why) < 0; })[0];
@@ -1205,7 +1370,7 @@ var RosterCore = (function () {
   }
 
   return { draftsBetween: draftsBetween, prepareSize: prepareSize, prepareFields: prepareFields, FREE_DAY: FREE_DAY, oneEach: oneEach, candidates: candidates, draftsThatDay: draftsThatDay, teamStates: teamStates, greenLight: greenLight,
-    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool,
+    monthOf: monthOf, periodState: periodState, isDraft: isDraft, isVisibleTo: isVisibleTo, canLeaderEdit: canLeaderEdit, hearsDecline: hearsDecline, teamPool: teamPool, fromPool: fromPool, poolSig: poolSig, conflict: conflict, flexOf: flexOf, staffIds: staffIds,
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,

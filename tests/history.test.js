@@ -101,6 +101,7 @@ console.log('Undo on this device');
 console.log('Words');
 {
   ok(History.fieldLabel('details.homePhone') === 'Home phone', 'field label');
+  ok(History.fieldLabel('serveMany') === 'More than one service a day' && History.fieldLabel('serveDouble') === 'Happy to cover', 'the two roster boxes have plain words (roster-conflicts-design.md)');
   ok(History.listFields(['firstName', 'details.email']) === 'First name and Email', 'two fields');
   ok(History.listFields(['a', 'b', 'c', 'd', 'e']) === 'A, B, C and 2 more', 'many fields');
 }

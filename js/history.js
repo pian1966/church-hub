@@ -17,6 +17,7 @@
  */
 var History = (function () {
   'use strict';
+  var TX = function (s) { return s; };   // a text kept in a list, translated where it is shown (the language test checks it)
   var KEEP_DAYS = 90, KEEP_LAST = 50, MERGE_MIN = 10, UNDO_MAX = 20, UNDO_MIN = 30;
 
   /** The collections whose records have a history, and the plain word for one of them. */
@@ -159,8 +160,11 @@ var History = (function () {
 
   /* ---------- words ---------- */
   /** A plain one-line label for a field: 'details.homePhone' → 'Home phone'. */
+  /** Fields whose own name says too little: the plain words (translated where shown). roster-conflicts-design.md: the two roster boxes. */
+  var LABELS = { serveMany: TX('More than one service a day'), serveDouble: TX('Happy to cover') };
   function fieldLabel(f) {
-    var last = String(f).split('.').pop().replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+    var key = String(f).split('.').pop(); if (Object.prototype.hasOwnProperty.call(LABELS, key)) return LABELS[key];
+    var last = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
     return last.charAt(0).toUpperCase() + last.slice(1);
   }
   /** 'Changed First name and Email' – the English the screens translate piece by piece; kept for tests and the log. */

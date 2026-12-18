@@ -769,6 +769,19 @@ card, sharing with other churches starts only once Church & Trellis's office exi
   before), short names, the turn, its team and the time by which to answer – **never the reason**. Purpose: fill a turn without the leader chasing people,
   and never ask anyone twice. Read by the person who can't come, the person asked now, that team's leaders and the roster team; the robot reads these asks
   only to move on one nobody answered in time, and prints counts only. Deleted only by the roster team (with the person, on erasure).
+- **Conflicts between positions, employed staff, and two yes-or-no boxes** (roster-conflicts-data, Dec 2026; `docs/architecture/handover/roster-conflicts-design.md`):
+  - *Which positions conflict* (`positions.clash`): about positions, never about a person. Read by everyone who reads positions.
+  - *Employed staff* on the roster are worked out from what Leave already holds (set up in Leave, with leave tracked) – nothing new is stored.
+  - *More than one service a day* (`people.serveMany`): the person's own yes or no to being scheduled at more than one service on the same day. Their own
+    choice, on their own record; Administrators and Pastors may change it for them, as any detail.
+  - *Happy to cover* (`people.serveDouble`): an Administrator lists a volunteer who is willing to cover two positions that conflict when nobody else can.
+    Lawful basis: the church's legitimate interest in filling the roster; the person sees it on Me and can take themselves off in one tap. Nobody can
+    list themselves (the database rules refuse it).
+  - Purpose of both boxes: making rosters. Not special personal information. Read by the person, and by Administrators, Pastors, Roster coordinators and
+    Children's ministry (who read people's records today). Kept on the person's record, so Version history shows who changed them and when; removed with
+    the record.
+  - *A department's leader* sees only three marks beside a name on their own department's list (`teamPools`): staff, happy to cover, more than one service a
+    day. Never anything about leave – not the kind, the dates beyond "Away", the category or the balance – and no other volunteer sees the marks.
 - Lawful basis: the church's legitimate interest in organising volunteers who offered to serve.
 
 ## Asking a team for days away before its roster is due (catch-up plan step 3, 9 Dec 2026; `awayAsks`, `rosterConfig/main`, `js/roster.js` dueFor, awayPrompts)

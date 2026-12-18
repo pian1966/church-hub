@@ -960,7 +960,7 @@
           && (STF.indexOf(d.c) >= 0 || ROS.indexOf(d.c) >= 0) && typeof d.rid === 'string' && d.rid.length > 0 && d.rid.length <= 100
           && /^20\d\d-[01]\d-[0-3]\d [0-2]\d:[0-5]\d$/.test(d.at) && ['edit', 'add', 'remove', 'restore'].indexOf(d.kind) >= 0
           && Array.isArray(d.fields) && d.fields.length <= 200 && String(d.byName || '').length <= 120 && clean(d.before) && clean(d.after) && isMe(c, d.by)
-          && (is(c, ['admin', 'pastor']) || (ROS.indexOf(d.c) >= 0 && rosterer(c)) || (d.c === 'people' && mine(c, d.rid) && d.kind === 'edit' && d.fields.every(function (f) { return ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate'].indexOf(f) >= 0; })));
+          && (is(c, ['admin', 'pastor']) || (ROS.indexOf(d.c) >= 0 && rosterer(c)) || (d.c === 'people' && mine(c, d.rid) && d.kind === 'edit' && d.fields.every(function (f) { return ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'serveMany', 'serveDouble'].indexOf(f) >= 0; })));
         if (!ok) return false;
         return op === 'create' || (!!b && b.by === d.by && b.c === d.c && b.rid === d.rid);
       } },
@@ -970,7 +970,8 @@
     people: { read: function (c, id) { return is(c, STAFF) || mine(c, id); },
       write: function (c, op, id, b, a) {
         if (op === 'delete') return may(c, 'people');
-        return is(c, ['admin', 'pastor']) || (op === 'update' && mine(c, id) && onlyChanges(b, a, ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'noCelebrate', 'updatedAt']) && (a.noCelebrate === undefined || typeof a.noCelebrate === 'boolean'))
+        return is(c, ['admin', 'pastor']) || (op === 'update' && mine(c, id) && onlyChanges(b, a, ['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
+          && (a.serveMany === undefined || typeof a.serveMany === 'boolean') && (a.serveDouble === undefined || a.serveDouble === false || a.serveDouble === ((b || {}).serveDouble === undefined ? false : b.serveDouble)))
           || (op === 'update' && is(c, ['kids']) && b.familyRole === 'child' && onlyChanges(b, a, ['photo', 'updatedAt']));
       } },
     details: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || mine(c, id) || (is(c, ['kids']) && !!d && d.familyRole === 'child'); },

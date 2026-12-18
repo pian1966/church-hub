@@ -277,13 +277,16 @@ service cloud.firestore {
 
     // ---------- people ----------
     // Name, family and contact details. Members may correct their own name and contact details, and note the day they
-    // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis).
+    // first signed in (appFirstSeen: People > Invitations shows who has started using Church & Trellis). Rosters
+    // (roster-conflicts-design.md): serveMany, their own yes or no to more than one service a day; serveDouble, happy to
+    // cover two positions that conflict - listed by an Administrator, and the person may only take it off.
     match /people/{id} {
       allow read: if staff() || mine(id);
       allow create: if manager() && okAt();
       allow update: if (manager()
-        || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'noCelebrate', 'updatedAt'])
-            && request.resource.data.get('noCelebrate', false) is bool)
+        || (mine(id) && onlyChanges(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'photo', 'appFirstSeen', 'serveMany', 'serveDouble', 'updatedAt'])
+            && request.resource.data.get('serveMany', false) is bool
+            && request.resource.data.get('serveDouble', false) in [false, resource.data.get('serveDouble', false)])
         || (isRole(['kids']) && resource.data.familyRole == 'child' && onlyChanges(['photo', 'updatedAt']))) && okAt();
       allow update: if stampOnly();
       allow delete: if may('people');
@@ -2402,7 +2405,7 @@ service cloud.firestore {
         return manager()
           || (d.c in histRosters() && rosterer())
           || (d.c == 'people' && mine(d.rid) && d.kind == 'edit'
-              && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'noCelebrate']));
+              && d.fields.hasOnly(['firstName', 'lastName', 'preferredName', 'email', 'mobile', 'appFirstSeen', 'serveMany', 'serveDouble']));
       }
       function okHist(id, d) {
         return keysOnly(d, ['id', 'c', 'rid', 'at', 'by', 'byName', 'kind', 'before', 'after', 'fields'])

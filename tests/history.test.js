@@ -96,11 +96,25 @@ console.log('Undo on this device');
   History.undoClear(); for (let i = 0; i < 30; i++) History.undoPush(Object.assign({}, e1, { id: 'u' + i }), 1);
   ok(History.undoSize() === 20, 'only the last 20 are kept');
   History.undoClear();
+  // Happy to cover (T8a-2, F3): a person can never put themselves back on, so a change that names serveDouble is undone only by the church office
+  const off = History.entry('people', P({ serveDouble: true }), P({ serveDouble: false }), who, '2026-11-25 11:00');
+  ok(History.mayUndo(off, true) && !History.mayUndo(off, false), 'a change to happy to cover: Undo for an Administrator or a Pastor, never for anyone else');
+  ok(History.mayUndo(e1, false) && History.mayUndo(History.entry('people', P(), P({ serveMany: true }), who, '2026-11-25 11:00'), false), '…every other change of a person’s, “more than one service a day” too, as before');
+  ok(History.mayUndo(History.entry('positions', { id: 'x', name: 'A', serveDouble: true }, { id: 'x', name: 'B' }, who, '2026-11-25 11:00'), false) && !History.mayUndo(null, true), '…only a person’s record counts');
+  const mobile = History.entry('people', P({ serveDouble: true }), P({ serveDouble: true, mobile: '099' }), who, '2026-11-25 11:00');
+  History.undoPush(e1, 1); History.undoPush(mobile, 2);
+  const grown = History.merge(mobile, History.entry('people', P({ serveDouble: true, mobile: '099' }), P({ serveDouble: false, mobile: '099' }), who, '2026-11-25 11:04'));
+  ok(grown.id === mobile.id && !History.mayUndo(grown, false), 'their own correction, then taking themselves off minutes later: one version, which they may not undo');
+  History.undoDrop(grown.id);
+  ok(History.undoSize() === 1 && History.undoPeek(3) === e1, '…so that entry leaves the Undo list too (nothing is left that would try to put them back); the one before stays');
+  History.undoDrop('nothing'); ok(History.undoSize() === 1, '…and dropping a version that isn’t there changes nothing');
+  History.undoClear();
 }
 
 console.log('Words');
 {
   ok(History.fieldLabel('details.homePhone') === 'Home phone', 'field label');
+  ok(History.fieldLabel('serveMany') === 'More than one service a day' && History.fieldLabel('serveDouble') === 'Happy to cover', 'the two roster boxes have plain words (roster-conflicts-design.md)');
   ok(History.listFields(['firstName', 'details.email']) === 'First name and Email', 'two fields');
   ok(History.listFields(['a', 'b', 'c', 'd', 'e']) === 'A, B, C and 2 more', 'many fields');
 }

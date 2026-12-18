@@ -881,8 +881,9 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', msgSeed);
   await s.go('messages'); await s.page.waitForSelector('.msg');
   txt = await s.page.textContent('main');
-  check(/Still to answer/.test(txt) && !!(await s.page.$('.msg [data-act="rosters:remindone"]')), 'Messages: the roster team’s Still to answer has Remind them');
-  await s.page.click('.msg [data-act="rosters:remindone"]'); await s.settle(); docs = await s.docsNow();
+  // Tim's own turn, by id: once the day's reminders are due other people's turns join the list too, and the first button is theirs
+  check(/Still to answer/.test(txt) && !!(await s.page.$('.msg [data-act="rosters:remindone"][data-id="rmTim"]')), 'Messages: the roster team’s Still to answer has Remind them');
+  await s.page.click('.msg [data-act="rosters:remindone"][data-id="rmTim"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(m => m && m.kind === 'roster' && m.roster === 'remind' && (m.to || []).join() === 'p14' && m.fromId === 'p01'), '…Remind them sends that one person a message');
   check(/A place is needed/.test(txt) && /From Church & Trellis/.test(txt) && /Nobody was free to take this place/.test(txt) && !/From Someone/.test(txt), 'Messages: the robot’s notes are From Church & Trellis, with the position and service');
   await finish(s);

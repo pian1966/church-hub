@@ -105,11 +105,11 @@ Conflicts set: **Tea duty** with Drums, Vocals, Guitar, Preaching, Welcoming dut
 | What | Where | Why there | Rule bytes |
 |---|---|---|---|
 | **Conflict pairs** | On the two positions: `clash: ['<the other position's id>', …]`. A pair counts when either position names the other; the screen saves both | Every phone already reads positions. Whoever may change a position may already write any part of it (the rule has no list of fields) | **0** |
-| **Employed staff** | Already there: `staff` on the person's record. The Store works out the list (`staff` present and Leave tracks their leave) and hands the engine `staffIds` | Nothing new is stored | 0 |
+| **Employed staff** | A yes-or-no mark on the person's card, `employed: true` (`people/{id}`, in `CARD`, present only when true). It means exactly: set up in Leave (`staff`), and `LeaveCore.tracksLeave` says their leave is tracked – nothing else about Leave (not the category, start date or work days). **Kept by Administrators' and Pastors' apps only**, the two that hold `staff` (it lives in `details/{id}`): they set or remove it in the same save as the person's record (`putPerson`), and once a session put right any card that disagrees, quietly (no version, no Undo, no line in the log). The phone's own records only pick the cards that look wrong (they may be the older copy kept on the phone); each is checked with the database first, in one transaction that reads its card and staff details there, and only the mark and `_at` are sent (`update`, never the whole card) – nothing when the database already agrees, and a card gone from the database is skipped, never made again (step T8a-3: two reads for each card put right, none when every card agrees). Every other writer carries it as it is. `Store.staffIds()` reads `staff` on an Administrator's or Pastor's phone and the mark on every other one (Roster coordinators, Children's ministry, who already read people's cards); `RosterCore.staffIds` makes the choice, and the engine gets `staffIds`. Never copied to the directory, names, contacts or messages; on a department's list only as `s` | The phones that make rosters but don't hold `staff` must know it too (added in step T8a-2: the first build read `staff`, which a Roster coordinator's phone does not have) | 0: the own-record line doesn't name it, so a person can neither set nor clear it |
 | **Happy to cover** | `serveDouble: true` on the person's own record | An Administrator may already change a person's record. The person's own phone already reads it, so they see it without a new read | see below |
 | **Several services a day** | `serveMany: true` on the person's own record | The person's own choice, on a record they may already correct | see below |
 | **What a department leader's phone needs to know about a person** | Three marks on that person's line in the department's list (`teamPools/{department}.people`): `s` staff, `d` happy to cover, `m` several services. Kept by the church office's app, as the list is today | A leader never reads people's records. The office may already write the list freely | 0 |
-| **The switch** (section 8) | `rosterDouble: true` in the church's settings (`settings/main`) | Only an Administrator writes settings; every phone reads them; no list of fields | 0 |
+| **The switch** (section 8) | `rosterDouble: true` in the church's settings (`settings/church`) | The rules let an Administrator, and a Pastor who has the Settings tick, change settings (as nearly every setting); the screen offers the switch to Administrators. Every phone reads it; no list of fields | 0 |
 | **Which services, which positions** | Already there: `skills.times` for each position | | 0 |
 
 **Not stored:** that a double-up was made by hand. Suggest never creates a conflict for a volunteer, so one that is on the
@@ -151,7 +151,7 @@ Pure and tested, as today. **With the switch off, Suggest gives exactly today's 
 | `blocker` in `autoFill` | "Already serving at this service" is replaced, when the switch is on, by three checks: (1) already in **this** position at this service; (2) holds a position at this service that conflicts with this one: a firm no for a volunteer, a soft no for staff and covering volunteers; (3) has a place at another service that day, and is neither staff nor `many`. Every scheduled position counts, other departments' drafts included, as the picker already does |
 | `autoFill`, the order for one place | First people with no place that day. Then people who would double up without a conflict, or who serve at another service that day and may. Within each, today's fair order. After every place and the learners have had their chance: **the last-resort pass**, which offers each place still empty to staff and covering volunteers whose only obstacle is a conflict. Reason on the scheduled position: "Nobody else was free. Also on {other} at this service." What is still empty is a gap, with each person's reason ("Gary: Drums conflicts with Tea duty") |
 | `autoFill` gives back | One more list, `doubles: [{ serviceId, personId, positions, conflict }]`, so the summary can name every double-up it made |
-| `candidates` (the picker) | A conflict, or a second service not agreed to, is **red with `ask`** (`'conflict'` or `'day'`): the screen still offers the person, and asks for the Okay. A double-up without a conflict is amber: "Also on Reading at this service". The rest as today |
+| `candidates` (the picker) | A conflict is **red with `ask: 'conflict'`** either way: the screen still offers the person, and asks for the Okay. A second service not agreed to is **red with `ask: 'day'` only while the switch is on**; switched off it is the amber warning with the reason ("At more than one service on one day, and hasn't said yes to that") and no Okay, because Suggest itself still does it freely then. A double-up without a conflict is amber: "Also on Reading at this service". The rest as today |
 | `check` (before publishing) | One amber line for each conflict on the roster, whoever holds it, and one for each volunteer at more than one service on a day without having said yes. They never stop publishing |
 | `overcommitted` | Staff means `staffIds` (employed), no longer the access roles. Reasons: on two positions that conflict; at more than one service on a day without having said yes; the same position again sooner than they asked. **"Rostered for two jobs at the same service" goes**: doubling up is allowed unless a conflict is set. Two services on one day count once for "how often" |
 | `coverFor` (who may take a place) and the replacement chain | The same checks. A volunteer is never offered a place that conflicts for them or a second service they have not agreed to. Staff and covering volunteers are not offered a conflicting place by the chain either: only Suggest's last resort and a roster maker do that |
@@ -238,7 +238,9 @@ before coding, and checks each at 390px in English, isiXhosa and Sesotho.
   are only ever scheduled at one service a day."
 - For staff the switch is not shown. One line instead: "As staff you may be scheduled at each service you chose."
 - When listed as happy to cover: "The church office listed you as happy to cover two positions that conflict, when nobody else
-  can. **Take me off**". One tap, with Undo.
+  can. **Take me off**". It asks once: "Take yourself off? Only the church office can put you back on." Then it saves, and **no Undo
+  is offered to the person** (`History.mayUndo`: a change to `serveDouble` is undone only by an Administrator or a Pastor; the rules
+  never let a person put themselves back on). For an Administrator, Undo works as for any change.
 
 ### 7.3 Serve (joining)
 - The services are chips, and more than one can be chosen (today: one or all). No change to what is saved.
@@ -249,7 +251,11 @@ before coding, and checks each at 390px in English, isiXhosa and Sesotho.
   day and hasn't said yes to more than one service."
 - **After Suggest:** the summary lists every double-up it made, and each last resort in words: "Ben is on Tea duty and Drums at
   10am. They conflict; nobody else was free."
-- **The grid:** a small mark on a name that holds conflicting positions. The check before publishing lists them in amber.
+- **The grid:** a small mark on a name that holds conflicting positions.
+- **The check before publishing** lists, in amber: each person holding two positions at one service that conflict, in any
+  departments (`greenLight.twice`, step T8a-2: a double-up without a conflict is not listed and doesn't stop "Everything looks
+  good"); and each volunteer at more than one service on a day without their yes (`check()`'s `day` lines, which T8c adds to the
+  window). Neither stops publishing.
 
 ### 7.5 Being told
 - **To do**, and after step N2a a note in Messages worked out on the phone (never stored): "3 people may be overcommitted on the
@@ -273,7 +279,8 @@ volunteers to one service a day unless they said yes to more."
 |---|---|---|
 | Suggest | Exactly as today | The rules of section 2 |
 | Setting conflicts, the lists, the tick on Me | Work | Work |
-| By hand | The **Okay** warnings appear as soon as a conflict is set | The same |
+| By hand, a conflict | The **Okay** (`ask: 'conflict'`) as soon as a conflict is set | The same |
+| By hand, a second service on one day | The amber warning with the reason; no Okay (Suggest does it freely too) | Red, with the **Okay** (`ask: 'day'`) |
 | The overcommitted flag | The new reasons and the new meaning of staff | The same |
 
 It costs no rule size. **If the owner would rather have no switch,** T8c leaves it out and the new rules apply to everyone from
@@ -314,7 +321,7 @@ E engine (`tests/roster.test.js`), S store, R rules (`tests/rules.test.mjs` on t
 24. R Rule steps for the fourth person on one sign-in ticking "several services".
 25. V A position's window: set and clear a conflict; both positions show it; the Conflicts panel lists each pair once.
 26. V The switch and the Happy to cover list show to Administrators only.
-27. V Me → Serving: by service; the switch; staff see the line instead; **Take me off** with Undo.
+27. V Me → Serving: by service; the switch; staff see the line instead; **Take me off** asks once and offers the person no Undo (an Administrator's Undo works).
 28. V Serve: two of three services can be chosen.
 29. V The picker: **Okay** puts the person on; **Cancel** does not; a department leader may do it for their own department and for themselves.
 30. V After Suggest: the double-ups and last resorts are listed.
@@ -365,7 +372,7 @@ Rules queue: 9
 > 2. **`js/store.js`:** `staffIds` (a person with `staff` whose Leave category tracks leave: ask `LeaveCore.tracksLeave`, never
 >    copy its rule); the engine's data carries `staffIds`, `rosterDouble` from the church's settings, and each person's
 >    `serveMany` and `serveDouble`; `setConflict(a, b, on)` saves both positions in one batch; `setServeMany(on)` for the
->    signed-in person; `setCover(personId, on)` (an Administrator adds; the person themselves only removes); the department lists
+>    signed-in person; `setServeDouble(personId, on)` (an Administrator adds; the person themselves only removes); the department lists
 >    (`teamPools`) carry the marks `s`, `d`, `m` and are rewritten when one changes. Check what waits offline (`Offline.WAIT`) and
 >    that Version history names the two new boxes in plain words. Tests 18 and 19.
 > 3. **`js/access.js`:** `rosters.conflicts` (who may change positions today), `rosters.cover` (Administrators), `rosters.okay`

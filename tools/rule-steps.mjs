@@ -13,6 +13,8 @@
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
+ * W (a person's own record: "more than one service a day" and happy to cover) was added by roster-conflicts-data
+ * (docs/architecture/handover/roster-conflicts-design.md 6): the fourth person on one sign-in, whose record still holds the old noCelebrate.
  * R to V were added by teams-data (docs/architecture/handover/teams-design.md 7.4): a department's leader saving a team, one of a team's scheduled
  * positions, a member reading their own team, asking to join a team, and a team's own leader asking for the requests that name them.
  * O, P and Q were added by one-shape-notes-1 (docs/architecture/handover/one-shape-notes-design.md), which sends their addresses through
@@ -195,7 +197,10 @@ const PATHS = [
     run: db => db('four@example.com').doc('serveOffers/ta1').set({ personId: 'q4', positionId: 'tp1', teamId: 'tdept', kind: 'team', lineupId: 'ln1', leadId: 'm1', note: 'May I join?', status: 'waiting', frequency: '', times: [] }) },
   { id: 'V', what: 'a team\'s own leader (the fourth on one sign-in) asks for the requests that name them', anchor: ['match /serveOffers/{id}', '      allow read: if rosterer()'],
     seed: () => Object.assign(base(), teamSeed(), { 'serveOffers/ta2': { personId: 'm1', positionId: 'tp1', teamId: 'tdept', kind: 'team', lineupId: 'ln1', leadId: 'q4', status: 'waiting' } }),
-    run: db => db('four@example.com').collection('serveOffers').where('leadId', '==', 'q4').get() }
+    run: db => db('four@example.com').collection('serveOffers').where('leadId', '==', 'q4').get() },
+  { id: 'W', what: 'the fourth person on one sign-in ticks "more than one service a day" on their own record (and takes themselves off happy to cover)', anchor: ['match /people/{id}', '      allow update: if (manager()'],
+    seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { serveDouble: true, noCelebrate: true }) }),
+    run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

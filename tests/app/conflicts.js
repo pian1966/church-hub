@@ -4,6 +4,8 @@
  *      department lists; a person can't set or clear the mark, and still corrects their own details;
  *   F2 Store.setServeDouble (happy to cover), setServeMany, setConflict and rosterExtras, called through the real Store, live and in the demo;
  *   F3 no Undo for someone who has taken themselves off happy to cover; Undo as before for an Administrator.
+ *   G1 (step T8a-3, the Architect's second read) the quiet sweep checks each card that looks wrong with the database and sends only the mark:
+ *      with an older copy of the cards (f), an older copy of the staff details (g), and a card gone from the database (h).
  * Who may do what is tested in tests/rules-employed.mjs and tests/rules.test.mjs. One part of tests/app.test.js (PARTS=conflicts). */
 'use strict';
 module.exports = async function (ctx) {
@@ -46,8 +48,81 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', docs);
   await s.settle(); await sleep(s, 400); await s.settle();
   check(!(await peopleWrites(s)).length && await staffIds(s) === adminStaff, 'opening again writes nothing: every card already agrees');
+  check(!Object.keys(await s.page.evaluate(() => window.__fake.serverGets)).some(k => /^(people|details)\/[^/]+$/.test(k)), '…and reads no card or staff details to check');
   docs = await s.docsNow(); await s.close();
   const afterA = docs;
+
+  /* ---------- G1 (step T8a-3): the quiet sweep checks each card with the database and sends only the mark ----------
+   * On a phone that keeps a copy, a list's first answer comes from that copy and the database's own answer follows. The sweep runs on the
+   * first answer, so it must never send a card (or decide a mark) from that copy. The stand-in database answers listeners only from the
+   * database, so the list is wrapped here: first the older copy (fromCache), 1.5 seconds later the database. */
+  const olderFirst = async (s, colls, older) => {
+    await s.page.addInitScript(([colls, stale]) => {
+      try { localStorage.clear(); } catch (e) { /* a full load: each list opens with its listener, as on a phone that kept a copy */ }
+      const q = firebase.firestore().collection('people'), QP = Object.getPrototypeOf(q), real = QP.onSnapshot;
+      QP.onSnapshot = function (cb, err) {
+        if (colls.indexOf(this.coll) < 0 || (this.filters || []).length) return real.call(this, cb, err);
+        const self = this, pre = this.coll + '/'; let off = null, stop = false;
+        setTimeout(() => { if (stop) return; const docs = Object.keys(stale).filter(k => k.indexOf(pre) === 0 && k.indexOf('/', pre.length) < 0).map(k => ({ id: k.slice(pre.length), data: () => JSON.parse(JSON.stringify(stale[k])) }));
+          const ch = docs.map(d => ({ type: 'added', doc: d })); cb({ docs: docs, metadata: { fromCache: true, hasPendingWrites: false }, docChanges: () => ch }); }, 0);
+        setTimeout(() => { if (!stop) off = real.call(self, cb, err); }, 1500);
+        return function () { stop = true; if (off) off(); };
+      };
+    }, [colls, older]);
+    await s.page.reload(); await s.page.waitForSelector('.app', { timeout: 8000 });
+    await sleep(s, 2600); await s.settle(); await sleep(s, 400); await s.settle();
+  };
+  const exceptMark = o => { const c = JSON.parse(JSON.stringify(o || {})); delete c.employed; delete c._at; return JSON.stringify(c); };
+  const noTalk = async (s, was) => !Object.keys(await s.docsNow()).some(k => k.startsWith('history/') && !was[k]) && await noUndo(s) && !(await s.denied()).length && s.errs.length === 0;
+
+  // (f) An older copy of the cards: since this phone last looked, Ruan corrected his cellphone and ticked "more than one service a day"
+  const dbF = JSON.parse(JSON.stringify(before));
+  dbF['people/p08'].mobile = '082 555 0808'; dbF['people/p08'].serveMany = true;
+  check(before['people/p08'].mobile !== '082 555 0808' && before['people/p08'].serveMany !== true, 'G1 (f) set-up: the phone’s copy has Ruan’s old cellphone and no tick');
+  s = await session('linda.pillay@example.com', dbF);
+  await olderFirst(s, ['people'], before);
+  docs = await s.docsNow();
+  check(EMPLOYED.split(',').every(id => docs['people/' + id].employed === true) && !docs['people/p01'].employed && !docs['people/p14'].employed,
+    'G1 (f) an older copy of the cards: the seven employed cards carry the mark');
+  check(docs['people/p08'].mobile === '082 555 0808' && docs['people/p08'].serveMany === true, '…Ruan’s cellphone and his tick are the database’s, not the old copy’s');
+  const changedF = Object.keys(dbF).filter(k => k.startsWith('people/')).filter(k => exceptMark(docs[k]) !== exceptMark(dbF[k]));
+  check(!changedF.length, '…every card is as the database had it in every other field' + (changedF.length ? ': ' + changedF.slice(0, 3).join(', ') : ''));
+  const pwF = await peopleWrites(s);
+  check(pwF.length === 7 && pwF.every(w => w.length === 1) && pwF.map(w => w[0]).sort().join() === EMPLOYED.split(',').map(id => 'people/' + id).join(),
+    '…one write for each of the seven, and for no other record (' + pwF.length + ')');
+  check(await noTalk(s, dbF) && !Object.keys(docs).some(k => k.startsWith('audit/') && /employed/i.test(JSON.stringify(docs[k]))),
+    '…quietly: no version, no line in the log, no Undo bar, nothing refused, no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 2).join(' | ') : ''));
+  check(await staffIds(s) === EMPLOYED, '…and the Administrator’s phone names the seven');
+  const getsF = Object.keys(await s.page.evaluate(() => window.__fake.serverGets)).filter(k => /^(people|details)\/[^/]+$/.test(k)).sort();
+  check(getsF.join() === EMPLOYED.split(',').map(id => 'details/' + id).concat(EMPLOYED.split(',').map(id => 'people/' + id)).join(), '…two reads for each card put right (its card and its staff details), and no others (' + getsF.length + ')');
+  await s.close();
+
+  // (g) An older copy of the staff details: the copy still has Nomvula on the staff and not Sam; the database took Nomvula off and set
+  // Sam up, and an up-to-date app wrote both marks
+  const dbG = JSON.parse(JSON.stringify(afterA));
+  delete dbG['details/p07'].staff; delete dbG['people/p07'].employed;
+  dbG['details/p19'].staff = { category: 'Support Staff', start: '2026-01-01', workDays: '' }; dbG['people/p19'].employed = true;
+  check(!!afterA['details/p07'].staff && !afterA['details/p19'].staff, 'G1 (g) set-up: the phone’s copy of the staff details has Nomvula on the staff, not Sam');
+  s = await session('linda.pillay@example.com', dbG);
+  await olderFirst(s, ['details'], afterA);
+  docs = await s.docsNow();
+  check(!(await peopleWrites(s)).length, 'G1 (g) an older copy of the staff details: no card is written at all');
+  check(!docs['people/p07'].employed && docs['people/p19'].employed === true && (await staffIds(s)).split(',').includes('p19') && !(await staffIds(s)).split(',').includes('p07'),
+    '…both marks are still right once the database has answered (Nomvula none, Sam employed)');
+  check(await noTalk(s, dbG), '…and nothing said, nothing refused, no errors' + (s.errs.length ? ': ' + s.errs.slice(0, 2).join(' | ') : ''));
+  await s.close();
+
+  // (h) A card that is gone: Lerato looks wrong on the phone's copy, but has been deleted from the database
+  const dbH = JSON.parse(JSON.stringify(before));
+  delete dbH['people/p06']; delete dbH['details/p06'];
+  s = await session('linda.pillay@example.com', dbH);
+  await olderFirst(s, ['people', 'details'], before);
+  docs = await s.docsNow();
+  const left = EMPLOYED.split(',').filter(id => id !== 'p06');
+  check(!docs['people/p06'] && !docs['details/p06'] && !(await peopleWrites(s)).some(w => w.includes('people/p06')), 'G1 (h) a card that is gone from the database is not made again');
+  check(left.every(id => docs['people/' + id].employed === true) && (await peopleWrites(s)).length === left.length, '…the other six cards are still put right, one write each');
+  check(await noUndo(s) && s.errs.length === 0 && !(await s.denied()).some(x => /people\//.test(x)), '…and nothing is said to the user' + (s.errs.length ? ': ' + s.errs.slice(0, 2).join(' | ') : ''));
+  await s.close();
 
   /* ---------- F1 (b), (c) and a Pastor: the same employed staff on every office phone ---------- */
   s = await session('sipho.dlamini@example.com', afterA);

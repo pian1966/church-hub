@@ -1920,25 +1920,53 @@ var Store = (function () {
       var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
       all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
     }
-    /** The employed mark (people/{id}.employed), put right once a session on an Administrator's or a Pastor's app: each card whose mark
-     *  differs from what the staff details say (RosterCore.employed) is written with the mark set or removed, and nothing else changes.
-     *  Quietly: no version, no Undo, no line in the log, no other record. Only once every list has arrived (the staff details are in
-     *  details/{id}: a list still on its way must never clear a mark). Writes nothing when every card agrees. Returns how many it wrote. */
+    /** The employed mark (people/{id}.employed), put right once a session on an Administrator's or a Pastor's app. The phone's own
+     *  records only pick the cards that LOOK wrong (the mark differs from what the staff details say, RosterCore.employed): they may be
+     *  the older copy kept on the phone (a list's first answer usually comes from it, the database's follows), so nothing is decided or
+     *  sent from them. Each card picked is checked with the database in one transaction (employedCheck): its card and staff details are
+     *  read there, the mark worked out from those, and only `employed` and `_at` are sent – never the card – and nothing when the
+     *  database already agrees. Quietly: no version, no Undo, no line in the log, no other record, nothing left waiting offline; a card
+     *  that is gone, a refusal or no signal skips that card (tried again next session). Only once every list has arrived (a list still
+     *  on its way must never clear a mark). Returns how many cards it checks (none when every card agrees). */
     var employedSwept = false;
     function employedSweep() {
       if (employedSwept || !session || previewRole || !is('admin', 'pastor') || !ready || quotaLoad || offlineNow() || typeof LeaveCore === 'undefined') return 0;
       employedSwept = true;
-      var n = 0;
+      var ids = [];
       all('people').forEach(function (p) {
         var card = known('people/' + p.id); if (!card || !known('details/' + p.id)) return;
         var want = RosterCore.employed(p, LeaveCore.tracksLeave);
         if (want === null || (card.employed === true) === want) return;
-        var next = copy(card); delete next._at;
-        if (want) next.employed = true; else delete next.employed;
-        if (want) p.employed = true; else delete p.employed;
-        write('people/' + p.id, next); n++;
+        ids.push(p.id);
       });
-      return n;
+      ids.forEach(employedCheck);
+      return ids.length;
+    }
+    /** One card the sweep picked: read people/{id} and details/{id} from the database, work out the mark from the database's staff
+     *  details, and update only `employed` (true, or taken away) and `_at` when the database's card disagrees. Afterwards this phone's
+     *  record carries the mark the database now has (Store.staffIds and the department lists are right at once); no card built from the
+     *  phone's copy goes into `local`. Two reads, and at most one write. */
+    function employedCheck(id) {
+      var pref = doc('people/' + id), dref = doc('details/' + id), has = null, sent = false;
+      lastWrite = Date.now();
+      return fs.runTransaction(function (tx) {
+        has = null; sent = false;   // a transaction may be tried more than once
+        return Promise.all([tx.get(pref), tx.get(dref)]).then(function (s) {
+          took('people', 1); took('details', 1);
+          if (!s[0].exists || !s[1].exists) return;   // gone from the database: never made again
+          var card = s[0].data() || {}, want = RosterCore.employed(Object.assign({}, s[1].data() || {}, card, { id: id }), LeaveCore.tracksLeave);
+          if (want === null) return;
+          has = want;
+          if ((card.employed === true) === want) return;   // the database already agrees
+          tx.update(pref, { employed: want ? true : fb.firestore.FieldValue.delete(), _at: serverTime() });
+          sent = true;
+        });
+      }).then(function () {
+        if (sent) stats.writes++;
+        if (has === null || !session) return;
+        var mark = function (o) { if (!o) return; if (has) o.employed = true; else delete o.employed; };
+        mark(raw.people && raw.people[id]); mark(get('people', id));
+      }, function (e) { console.warn('Employed mark not checked: ' + id, e && (e.code || e.message)); });
     }
     /** The teams this person leads, as the rules see it (their sign-in may be shared); none while viewing as another role. */
     function ledTeams(openOnly) {

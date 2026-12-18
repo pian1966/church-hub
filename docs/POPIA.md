@@ -775,7 +775,8 @@ card, sharing with other churches starts only once Church & Trellis's office exi
     Leave with leave tracked – **nothing about leave**: not the category, the start date, the work days, any request or balance. Purpose: making rosters
     (employed staff may be scheduled where a volunteer would not be, and are never flagged as overcommitted). It is worked out, never typed: Administrators'
     and Pastors' apps keep it in step with the staff details they already hold (in the same save, and once a session, quietly – no version history, no
-    log line, since it repeats what Leave already says). Read by the person, and by Administrators, Pastors, Roster coordinators and Children's ministry,
+    log line, since it repeats what Leave already says; that once-a-session check reads each card that looks wrong, and its staff details, from the
+    database first and sends only the mark, so no other detail on the card is ever put back to an older copy). Read by the person, and by Administrators, Pastors, Roster coordinators and Children's ministry,
     who read people's cards today – the reason it is on the card: those last two don't read the staff details. Nobody can set or clear it on their own
     record (the database rules refuse it); it is copied nowhere else (not the directory, names, contacts or messages), and removed with the record.
     Lawful basis: the church's legitimate interest in organising its staff and volunteers.

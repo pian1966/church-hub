@@ -403,7 +403,6 @@ td.lt .lv-mini { margin: 5px auto 0; width: 72px; max-width: 100%; }
 .dlg-h h2 { margin: 0; font-size: 19px; } .dlg-h p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .dlg-body { padding: 10px 20px; }
 .dlg-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 20px 18px; border-top: 1px solid var(--line-2); margin-top: 6px; }
-label.cv-more[hidden] { display: none; }
 .dlg-foot .btn { white-space: normal; max-width: 100%; padding-block: 10px; line-height: 1.25; text-align: center; }
 .dialog.ar-preview-dialog { display: flex; flex-direction: column; width: min(1000px, 100%); height: min(850px, calc(100vh - 32px)); overflow: hidden; }
 .ar-preview-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: auto; }
@@ -1972,7 +1971,6 @@ html[data-mode=dark] .hero.line .hero-art .w { fill-opacity: 1; stroke: var(--lk
 .team-who { border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .team-who-h { margin: 0; }
 .name-chip.leader { display: inline-flex; align-items: center; gap: 2px; }
-.cv-h { margin: 12px 0 2px; font-weight: 700; }
 .cv-choices small, .check small { display: block; color: var(--muted); font-weight: 400; }
 .decline-why { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
 .lsvc { margin-bottom: 12px; }

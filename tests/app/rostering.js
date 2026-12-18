@@ -88,10 +88,22 @@ module.exports = async function (ctx) {
   check(docs['assignments/kTim'].status === 'declined' && !!docs['assignments/kTim'].declinedAt, 'saying no still works, and notes when');
   await finish(s);
 
+  // A draft can't be answered yet: Home's To do and the Rosters tile count only turns somebody has really been asked about
+  const replyLine = async (s, id) => { await s.go('home'); await s.page.waitForSelector('main h1'); const t = await s.text(), m = /Reply to (\d+) serving request/.exec(t), tile = /(\d+) requests? to reply to/.exec(t);
+    const want = await s.page.evaluate(x => Store.list('assignments').filter(a => a.personId === x && a.status === 'pending' && a.state !== 'draft' && (Store.get('services', a.serviceId) || {}).date >= Hub.today()).length, id);
+    return { got: m ? +m[1] : 0, tile: tile ? +tile[1] : 0, want }; };
+  let rl;
+  s = await session('linda.pillay@example.com', drafts(d => { d['assignments/dLinda'] = { serviceId: 'svJan', positionId: 'door', personId: 'p01', status: 'pending', state: 'draft', teamId: 'welcome', periodId: '2031-01' }; }));
+  rl = await replyLine(s, 'p01');
+  check(rl.want === 0 && rl.got === 0 && rl.tile === 0 && !/Reply to \d+ serving/.test(await s.text()), 'an Administrator on a draft has no “Reply to” line on To do');
+  await finish(s);
+
   /* ---------- a team leader who isn't on the staff ---------- */
   s = await session('tim.jacobs@example.com', drafts());
   check(await has(s, 'dTim', true), 'a team leader sees draft turns, every team’s');
   const can = (...a) => s.page.evaluate(x => Hub.can(...x), a);
+  rl = await replyLine(s, 'p14');
+  check(rl.got === rl.want && rl.tile <= rl.want, 'a team leader with a draft turn of their own gets no “Reply to” for it, on To do or the Rosters tile (' + rl.got + ' of ' + rl.want + ')');
   check(await can('rosters.leaderEdit', 'tech', '2031-01') && !(await can('rosters.leaderEdit', 'welcome', '2031-01')) && !(await can('rosters.leaderEdit', 'tech', '2030-01')) && !(await can('rosters.publish')) && !(await can('rosters.manage')), 'Hub.can: their own team, in a draft month – nothing more');
   check(await s.page.evaluate(() => Store.list('teamPools').length === 1 && Store.list('serveOffers').some(o => o.id === 'oTech')), '…with that team’s list and the offers to join it');
   await s.page.evaluate(() => { window.__t = Store.put('assignments', { serviceId: 'svJan', positionId: 'sound', personId: 'p20', status: 'pending', source: 'manual' }).id; return Store.markRosterTeam('2031-01', 'tech', 'ready'); }); await s.settle();
@@ -254,6 +266,7 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
   const qm = Object.values(docs).filter(m => m.roster === 'ask' && m.turns && (m.turns.includes('dTim') || m.turns.includes('dTim2')));
   check(['01', '02', '03'].every(m => docs['rosterPeriods/2031-' + m].state === 'published') && docs['assignments/dTim'].state === 'published' && docs['assignments/dTim2'].state === 'published', 'Publish: every month of the quarter and every turn in it');
+  check(!!(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-04"]')) && !(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-01"]')), 'straight after publishing a quarter, the button offers the next quarter');
   check(qm.length === 1 && qm[0].to.join() === 'p14' && qm[0].turns.includes('dTim') && qm[0].turns.includes('dTim2'), '…and the person with turns in two of its months gets one message, not two');
   await finish(s);
   // Starting a quarter from nothing opens its three months; a quarter whose first month is already published opens only the month asked
@@ -285,7 +298,9 @@ module.exports = async function (ctx) {
   await s.page.click('#modal [data-act="rosters:publishgo"]'); await s.settle(); docs = await s.docsNow();
   const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
   check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
-  check(!(await s.page.$('.ro-month-teams')) && !!(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and a month ahead still offers its own draft');
+  check(!(await s.page.$('.ro-month-teams')) && !(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and its main button never offers its own month as a draft');
+  check(!!(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-02"]')) && /Start a draft for February 2031/.test(await s.page.textContent('.ro-month')), 'straight after publishing a coming month, the button offers the month after');
+  docs = await s.docsNow(); check(docs['rosterPeriods/2031-01'].state === 'published' && !docs['rosterPeriods/2031-02'], '…and nothing turns the published month back into a draft');
   // After publishing, a change waits: Send updates / Keep quiet
   const published = (d) => { d['rosterPeriods/2031-01'].state = 'published'; d['assignments/dTim'].state = 'published'; d['messages/mTimAsk'] = { kind: 'roster', roster: 'ask', turns: ['dTim'], groupId: '', audience: '', title: 'x', body: 'y', fromId: 'p01', fromName: 'Linda Pillay', to: ['p14'], readBy: ['p01', 'p14'], deliveredBy: ['p01', 'p14'], createdAt: '2031-01-01 08:00' }; };
   const takeOff = async (s) => { await s.page.click('.chip[data-id="dTim"]'); await s.page.waitForSelector('#modal [data-act="rosters:remove"]'); for (let i = 0; i < 4 && (await s.page.$('#modal [data-act="rosters:remove"]')); i++) { await s.page.click('#modal [data-act="rosters:remove"]'); await s.page.waitForTimeout(150); } await s.settle(); };
@@ -419,11 +434,11 @@ module.exports = async function (ctx) {
   await finish(s);
 
   // The volunteer's "I can't make it" sheet
-  s = await session('tim.jacobs@example.com', (() => { const d = drafts(); d['assignments/kTim'].cover = ['p15', 'p20']; d['assignments/kTim'].coverNames = ['Clare Jacobs', 'Kavi G.']; d['assignments/kTim'].state = 'published'; return d; })());
+  s = await session('tim.jacobs@example.com', (() => { const d = drafts(); d['assignments/kTim'].cover = ['p15', 'p20']; d['assignments/kTim'].coverNames = ['Clare Jacobs', 'Kavi G.']; d['assignments/kTim'].state = 'published'; d['assignments/kTim'].teamId = 'welcome'; d['teams/welcome'] = Object.assign({}, d['teams/welcome'], { onDecline: 'team' }); return d; })());
   await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]');
   await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal input[name=cv-who]');
   t2 = await s.page.textContent('#modal');
-  check(t2.includes('Just tell my leader') && t2.includes('Ask a person') && t2.includes('Ask everyone in this position') && !/decline|slot/i.test(t2), 'the sheet offers three choices, in plain words');
+  check(t2.includes('Just tell my leader') && t2.includes('Ask everyone in this position') && !t2.includes('Ask a person') && !/Clare|Kavi/.test(t2) && (await s.page.$$('#modal input[name=cv-who]')).length === 2 && !/decline|slot/i.test(t2), 'a team that asks the whole team: two choices in plain words, and no names of people who are free');
   await s.page.check('#modal input[name=cv-who][value="*"]'); await s.page.fill('#cv-note', 'Away at a wedding'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   const dm = Object.keys(docs).find(k => /^messages\//.test(k) && docs[k].roster === 'declined');
   check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === '' && docs['serveSwaps/kTim'].toIds.join() === 'p15,p20', 'Ask the whole team: everyone free is asked at once');

@@ -326,7 +326,8 @@
     var body = !teams.length ? '<p class="note warn">' + T('There are no departments yet. Set them up under {link} first.', { link: '<a href="#/rosters/teams" data-act="hub:close">' + T('Rosters → Departments') + '</a>' }) + '</p>' :
       '<fieldset class="vol-yes"><legend class="field-l">' + T('Volunteer') + '</legend><label class="check" style="display:inline-flex;margin-right:16px"><input type="radio" name="vol" value="yes"' + (sk.length ? ' checked' : '') + '><span>' + T('Yes') + '</span></label>' +
         '<label class="check" style="display:inline-flex"><input type="radio" name="vol" value="no"' + (sk.length ? '' : ' checked') + '><span>' + T('No') + '</span></label></fieldset>' +
-      '<div id="vol-f"' + (sk.length ? '' : ' hidden') + '><fieldset><legend class="field-l">' + T('Services') + '</legend><div class="row" style="gap:4px 16px;flex-wrap:wrap">' +
+      '<div id="vol-f" data-t0="' + esc(sk.length ? times.slice().sort().join(',') : '') + '"' + (sk.length ? '' : ' hidden') + '><fieldset><legend class="field-l">' + T('Services') + '</legend>' +
+        (sk.length ? '<p class="hint" style="margin:0 0 6px">' + T('Changing the services here changes them for every position this person serves in.') + '</p>' : '') + '<div class="row" style="gap:4px 16px;flex-wrap:wrap">' +
         Serving.slots(S.settings()).map(function (x) { return [x.id, slotName(x.id)]; }).map(function (t) { return '<label class="check" style="margin:0"><input type="checkbox" class="vol-t" value="' + t[0] + '"' + (sk.length && times.indexOf(t[0]) >= 0 ? ' checked' : '') + '><span>' + t[1] + '</span></label>'; }).join('') + '</div></fieldset>' +
         '<p class="field-l" style="margin:14px 0 4px">' + T('Departments and positions') + '</p>' +
         teams.map(function (t) {
@@ -356,20 +357,29 @@
     var want = [].filter.call(document.querySelectorAll('.vol-p:checked'), function (x) { return !x.closest('.vol-ps').hidden; }).map(function (x) { return x.value; });
     var missing = yes && !times.length ? T('Tick at least one service they serve at.') : yes && !want.length ? T('Tick at least one department and position.') : '';
     if (missing) { err.textContent = missing; err.className = 'note ' + (quiet ? 'warn' : 'bad'); err.hidden = false; return; }
-    err.hidden = true;
     if (!yes) want = [];
     var sk = S.find('skills', function (k) { return k.personId === p.id; }), freq = document.getElementById('vol-freq') ? document.getElementById('vol-freq').value : Serving.USUAL_FREQ;
     var allTimes = times.length === slotIds().length ? [] : times;   // every service: no restriction
+    // A position they already have keeps its own services unless the service ticks were changed in this window (then they apply to every position)
+    var box = document.getElementById('vol-f'), key = function (a) { return a.slice().sort().join(','); };
+    var ticksChanged = !!box && key(times) !== (box.dataset.t0 || '');
+    var kept = function (pid) { return sk.filter(function (x) { return x.positionId === pid; })[0]; };
+    // Saving as you go: a change to the ticks that would reach positions they already have waits for Done (and says so); new positions are saved at once
+    var held = quiet && yes && ticksChanged && want.some(function (pid) { var k = kept(pid); return k && key(k.times && k.times.length ? k.times : slotIds()) !== key(allTimes.length ? allTimes : slotIds()); });
+    if (held) { err.textContent = T('This changes the services for every position they serve in. Press Done to save it.'); err.className = 'note warn'; err.hidden = false; }
+    else err.hidden = true;
     var sig = function (a) { return a.map(function (k) { return k.positionId + ':' + (k.times || []).join('+'); }).sort().join('|'); };
     var before = sig(sk);
     sk.forEach(function (k) { if (want.indexOf(k.positionId) < 0) S.remove('skills', k.id); });
     var after = [];
     want.forEach(function (pid) {
-      var k = sk.filter(function (x) { return x.positionId === pid; })[0];
+      var k = kept(pid), isNew = !k;
       k = k ? JSON.parse(JSON.stringify(k)) : { personId: p.id, positionId: pid, frequency: freq };
-      k.times = allTimes; after.push(k);
+      if (isNew || (ticksChanged && !held)) k.times = allTimes;
+      after.push(k);
       if (!sk.some(function (x) { return x.positionId === pid && sig([x]) === sig([k]); })) S.put('skills', k);
     });
+    if (box && ticksChanged && !held) box.dataset.t0 = key(times);   // saved as you go: from here on, only a further change to the ticks reaches the positions they already have
     if (before !== sig(after)) {   // only a real change goes in the audit log, so saving as you go doesn't fill it
       var names = want.map(function (id) { return (S.get('positions', id) || {}).name; });
       S.audit(yes ? 'Volunteering for ' + H.name(p) + ': ' + times.map(slotName).join(', ') + ' – ' + names.join(', ') : 'Not volunteering: ' + H.name(p), 'people/' + p.id);

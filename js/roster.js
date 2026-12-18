@@ -939,7 +939,7 @@ var RosterCore = (function () {
 
 
   /**
-   * Who could take someone's place on a turn they can't make (Me → Serving, "Ask someone else"): people on the same team
+   * Who could take someone's place on a turn they can't make (the "Ask the next free person" chain): people on the same team
    * who serve at that service, are free that day (not away, not already serving or said no there, not kept apart from someone
    * serving), aren't taking a break and aren't still training – regular volunteers first, then backups. Returns person ids (not the
    * turn's own person). The "Ask the next free person" chain asks them in this order (chainStart).

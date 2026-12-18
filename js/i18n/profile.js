@@ -131,6 +131,8 @@ I18n.rows([
     ['ID number removed', 'ID-nommer verwyder', 'Inombolo kamazisi isusiwe', 'Inombolo yesazisi isusiwe'],
     ['ID number saved', 'ID-nommer gestoor', 'Inombolo kamazisi ilondoloziwe', 'Inombolo yesazisi igciniwe'],
     ['Tick at least one service they serve at.', 'Merk ten minste een diens waar hulle dien.', 'Phawula okungenani inkonzo eyodwa abakhonza kuyo.', 'Phawula ubuncinane inkonzo enye abakhonza kuyo.'],
+    ['Changing the services here changes them for every position this person serves in.', 'As jy die dienste hier verander, verander dit vir elke posisie waarin hierdie persoon dien.', 'Uma ushintsha izinkonzo lapha, ziyashintsha kuzo zonke izikhundla lo muntu akhonza kuzo.', 'Ukuba utshintsha iinkonzo apha, ziyatshintsha kuzo zonke izikhundla lo mntu akhonza kuzo.'],
+    ['This changes the services for every position they serve in. Press Done to save it.', 'Dit verander die dienste vir elke posisie waarin hulle dien. Druk Klaar om dit te stoor.', 'Lokhu kushintsha izinkonzo kuzo zonke izikhundla abakhonza kuzo. Cindezela Kwenziwe ukuyigcina.', 'Oku kutshintsha iinkonzo kuzo zonke izikhundla abakhonza kuzo. Cinezela Kwenziwe ukuyigcina.'],
     ['Tick at least one department and position.', 'Merk ten minste een departement en posisie.', 'Phawula okungenani umnyango owodwa nesikhundla.', 'Phawula ubuncinane isebe elinye nesikhundla.'],
     ['Medical notes', 'Mediese notas', 'Amanothi ezempilo', 'Amanqaku ezempilo'],
     ['Leave empty to keep the current one', 'Laat leeg om die huidige een te hou', 'Shiya kungenalutho ukuze ugcine elikhona manje', 'Shiya kungenanto ukuze ugcine ekhoyo ngoku'],

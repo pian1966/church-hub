@@ -12,8 +12,7 @@ When you're put on the roster you get a message in **Messages** – tap **Yes** 
 also reply on **Me → Serving** (or **Rosters → My serving**). Requests waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people who can do that position and are
-free that day are asked one at a time. Otherwise a sheet opens with three choices: **Ask a person** (someone who can do the same position and is free
-that day), **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
+free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your leader and the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
 line for them to read – only the people who hear about it see it. The church office and your department's leaders get a message so
 they can find someone if nobody takes your place. You only see your schedule once the month has been published.
 
@@ -90,7 +89,7 @@ Also asked: Ask the next free person. Tell my leader. Ask everyone in this posit
 On **Rosters → Departments**, open a department and find **When someone can't make it**. Choose one:
 - **Tell my leader**: the person who can't come tells their leader, as before, and nobody else is asked.
 - **Ask the next free person**: the people who can do that position and are free that day are asked one at a time. Each has 24 hours to answer, or 6 hours when the service is within 3 days. A **Sorry, I can't**, or no answer in time, asks the next person. After three people, or when nobody is left to ask, it stops: your department's leaders and the church office get a message titled **A place is needed**. This works only when **Messages** is switched on for your church.
-- **Ask everyone in this position**: everyone who can do that position is asked at once, and the first to say yes takes the place, as before.
+- **Ask everyone in this position**: everyone who can do that position is asked at once, and the first to say yes takes the place, as before. The person who can't come may also choose to tell only their leader.
 
 Roster coordinators, Administrators, every Pastor, and a department's own leaders while they roster that department can change this setting.
 

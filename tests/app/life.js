@@ -290,10 +290,11 @@ module.exports = async function (ctx) {
 
   console.log('Find a group (someone in no Midweek Group):');
   s = await session('sam.peters@example.com', JSON.parse(JSON.stringify(afterMegan))); await s.go('me'); await s.page.waitForTimeout(300);
-  check(!!(await s.page.$('.lf-find-small a[href="#/life"]')) && (await s.text()).includes('Find a Midweek Group'), 'Me has a small card, Find a Midweek Group, for someone in no Midweek Group');
+  check(!!(await s.page.$('.lf-find-small a[href="#/life/find"]')) && (await s.text()).includes('Find a Midweek Group') && (await s.text()).includes('See groups looking for new people'), 'Me has a small card, Find a Midweek Group, for someone in no Midweek Group');
   await s.go('groups'); await s.page.waitForTimeout(300);
-  check(!!(await s.page.$('.lf-find-small a[href="#/life"]')) && !(await s.text()).includes('You’re not in a group yet.'), '…and so does Groups → My groups (instead of a bare “not in a group”)');
-  await s.page.click('.lf-find-small a[href="#/life"]'); await waitList(s); await s.settle();
+  check(!!(await s.page.$('.lf-find-small a[href="#/life/find"]')) && !(await s.text()).includes('You’re not in a group yet.'), '…and so does Groups → My groups (instead of a bare “not in a group”)');
+  await s.page.click('.lf-find-small a[href="#/life/find"]'); await waitList(s); await s.settle();
+  check(await s.page.evaluate(() => /#\/life/.test(location.hash)) && !!(await s.page.$('#life-find')) && (await s.text()).includes('Midweek Groups'), '…its button, See groups looking for new people, opens the Midweek Groups tab (no second list)');
   await s.page.click('.lf-card[data-g="lgF"] [data-act="life:askjoin"]'); await s.page.waitForSelector('#aj-note');
   await s.page.click('[data-act="life:asksend"]'); await s.settle(); docs = await s.docsNow();
   check(!!docs['lifeAsks/lgF_p19'] && docs['lifeAsks/lgF_p19'].note === '', 'the card opens Find a group; a note is not required');
@@ -369,17 +370,21 @@ module.exports = async function (ctx) {
   sw['careGroups/lgS'] = { type: 'life', name: 'Switch group', leaderIds: ['p14'], memberIds: ['p14'], names: { p14: 'Tim Jacobs' }, venue: { place: 'Church hall', address: '1 Main Road, Howick' }, when: { day: 4, time: '19:00', freq: 'weekly' } };
   sw['lifeLeaders/all'] = { ids: ['p14'] };
   s = await session('tim.jacobs@example.com', JSON.parse(JSON.stringify(sw))); await s.go('life'); await s.page.waitForTimeout(300);
-  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-listed');
-  t = flat(await s.page.textContent('#modal'));
-  check(!(await s.page.isChecked('#lgd-listed')) && t.includes('Show in Find a group') && t.includes('A home’s address is never shown, only the town.') && t.includes('The list updates the next time the church office opens Church & Trellis.'), 'a leader’s “when and where” window has Show in Find a group, off until switched on, with what it shows');
-  check(await s.page.isHidden('#lgd-warn'), 'no warning about the address while the switch is off');
-  await s.page.check('#lgd-listed'); await s.settle(); docs = await s.docsNow();
-  check(docs['careGroups/lgS'].listed === true, 'the switch is saved as you go');
-  check(await s.page.isVisible('#lgd-warn') && (await s.page.textContent('#lgd-warn')).includes('This address is shown to everyone who signs in. For a home, choose At the host’s home.'), 'a place with an address and the switch on: “This address is shown to everyone who signs in…”');
+  t = flat(await s.page.textContent('.my-life[data-g="lgS"]'));
+  check(!!(await s.page.$('.my-life[data-g="lgS"] input[data-act="life:listed"]')) && !(await s.page.isChecked('.my-life[data-g="lgS"] input[data-act="life:listed"]')) && t.includes('Open to new people (show in Find a group)') && t.includes('A home’s address is never shown, only the town.') && t.includes('The list updates the next time the church office opens Church & Trellis.'), 'a leader’s group page has the tick Open to new people (show in Find a group) at the top, off until ticked, with what it shows');
+  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-body');
+  check(!(await s.page.$('#lgd-listed')) && !flat(await s.page.textContent('#modal')).includes('Show in Find a group'), 'the “when and where” window no longer holds the switch');
+  await s.page.keyboard.press('Escape'); await s.page.waitForTimeout(150);
+  check(!(await s.page.$('.my-life[data-g="lgS"] .hint')) || !flat(await s.page.textContent('.my-life[data-g="lgS"]')).includes('This address is shown to everyone'), 'no warning about the address while the tick is off');
+  await s.page.click('.my-life[data-g="lgS"] input[data-act="life:listed"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['careGroups/lgS'].listed === true, 'turning a group on is 1 tap from the group’s page, saved at once');
+  check(flat(await s.page.textContent('.my-life[data-g="lgS"]')).includes('This address is shown to everyone who signs in. For a home, choose At the host’s home.'), 'a place with an address and the tick on: “This address is shown to everyone who signs in…”');
+  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-body');
+  check(await s.page.isVisible('#lgd-warn'), '…and the same line shows in the “when and where” window while the group is on');
   await s.page.check('input[name="lgd-where"][value="host"]'); await s.page.waitForTimeout(100);
   check(await s.page.isHidden('#lgd-warn'), '…the warning goes when the group meets at the host’s home');
   await s.page.selectOption('#lgd-host', 'p14'); await s.page.click('[data-act="life:savedetails"]'); await s.settle();
-  check(/In Find a group/.test(flat(await s.page.textContent('.my-life[data-g="lgS"]'))), 'a listed group’s panel has the tag “In Find a group”');
+  check(/In Find a group/.test(flat(await s.page.textContent('.my-life[data-g="lgS"]'))) && (await s.docsNow())['careGroups/lgS'].listed === true, 'a listed group’s panel has the tag “In Find a group”, and saving when and where keeps the tick');
   const leaderSwitched = await s.docsNow();
   await finish(s);
   // the list's delay: Tim's switch reaches the list only when an Administrator's session starts (about 3 seconds after it opens)
@@ -389,8 +394,8 @@ module.exports = async function (ctx) {
   check(!!docs['settings/lifeList'] && !!docs['settings/lifeList'].groups.lgS && docs['settings/lifeList'].groups.lgS.where.home === true && !('address' in docs['settings/lifeList'].groups.lgS.where), 'a leader’s switch reaches the list when an Administrator’s session starts (a home: only the town)');
   await s.page.waitForSelector('.lf-card[data-g="lgS"]', { timeout: 5000 }).catch(() => {});
   check(!!(await s.page.$('.lf-card[data-g="lgS"]')), '…and the group appears in Find a group');
-  await s.page.click('[data-act="life:details"][data-id="lgS"]'); await s.page.waitForSelector('#lgd-listed'); await s.page.uncheck('#lgd-listed'); await s.settle();
-  await s.page.click('[data-act="life:savedetails"]'); await s.page.waitForFunction(() => !Store.lifeList().lgS, null, { timeout: 8000 }); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.lg-panel[data-g="lgS"] input[data-act="life:listed"]'); await s.page.waitForFunction(() => !Store.lifeList().lgS, null, { timeout: 8000 }); await s.settle(); docs = await s.docsNow();
+  await s.go('life'); await s.page.waitForTimeout(300);
   check(!docs['careGroups/lgS'].listed && !docs['settings/lifeList'].groups.lgS && !(await s.page.$('.lf-card[data-g="lgS"]')), 'a group that is switched off leaves the panel (and the list)');
   await finish(s);
 };

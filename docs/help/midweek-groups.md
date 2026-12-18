@@ -23,7 +23,7 @@ tap **Send**. The group's leaders and the church office are told.
 The card then says **You asked to join on** a date. If you change your mind, tap **Withdraw**. The answer comes back to you
 on your **Me** page and on the card: either you are added (the group is then under **My groups**), or the leader sends you a
 kind note saying **Not now** – you may ask again later. If you are not in a Midweek Group yet, **Me** and **Groups → My groups**
-have a **Find a Midweek group** card that opens the list. A map of where groups meet is planned but not built yet. If no group is
+have a **Find a Midweek Group** card; its button, **See groups looking for new people**, takes you to the **Midweek Groups** tab, where the list is. A map of where groups meet is planned but not built yet. If no group is
 listed, ask the church office or a group leader to add you.
 
 ## Why can't I ask to join a group?
@@ -78,10 +78,10 @@ week's notes. A link to a site Church & Trellis doesn't know shows its address, 
 For: Group leaders, Administrators, Pastors
 Also asked: List my group. Let people join my group. Hide my group. My group is full.
 
-On your group tap **When and where** and switch on **Show in Find a group**. Everyone who signs in then sees the group's name,
+At the top of your group's page tick **Open to new people (show in Find a group)**. Everyone who signs in then sees the group's name,
 day, time, leaders and where it meets. A home's address is never shown, only the town. If the group meets at a place with an
-address, that address is shown to everyone who signs in; for a home choose **At the host's home** instead. The switch is off until
-you switch it on – switch it off again when the group is full. The list updates the next time the church office opens Church &
+address, that address is shown to everyone who signs in; for a home choose **At the host's home** instead. The tick is off until
+you tick it – untick it again when the group is full. The list updates the next time the church office opens Church &
 Trellis, so a change you make may take a little while to show. Your group's panel has the tag **In Find a group** while it is on.
 
 ## Someone asked to join my group

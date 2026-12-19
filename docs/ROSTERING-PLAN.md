@@ -41,7 +41,7 @@ Administrator checks all teams and publishes; one message each) → 8 Answer (on
 volunteer's reasons or fatigue. 8. Room for longer languages (Afrikaans, isiZulu, isiXhosa, Sesotho): buttons wrap, check in the longest language.
 9. Phone first for volunteers, grid for leaders.
 
-Tap budget (release targets, counted from opening Me or the message): accept a request 1; accept a month 1; can't make it and someone takes my place 3;
+Tap budget (release targets, counted from opening Me or the message): accept a request 1; accept a month 1; can't make it and someone takes my place 3 (changed 18 Dec 2026, 0.160.5: **I can't make it** no longer lists who is free: a team that tells its leader is one sentence, the note and **Send**; a team that asks the whole team offers **Ask everyone in this position** or **Just tell my leader**; the next free person's window is as before);
 can't make it, just tell my leader 2; offer to join an open team 3; add days away 3 (3 is for ticking service days; a longer time away needs its two dates); swap two scheduled positions 4.
 Before release, show the screens to three volunteers who are not on the roster team and ask "How would you say you can't come?" and "How would you
 offer to help with tea?". If anyone hesitates more than five seconds, rewrite the screen.

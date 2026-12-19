@@ -325,6 +325,16 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
 2 Bible readers, 3 song library and ChordPro, 4 music to musicians and the tablet view, 5 lyrics to Google Slides, 6 CCLI,
 7 MultiTracks/Ableton and the rest.
 
+- ⬜ Before designing the song library, the Architect weighs whether music/CCLI should be an optional module with its own free Firebase project (more rules room), against the sign-in and setup costs. See the project note `claude/plugins-and-separate-databases-note.md`.
+  - For later, only if Firebase capacity becomes a problem – other places a separate project could work:
+    - Library: loosely tied to the rest. The chunked catalogue is already fixing its reads, so split it off only if that isn't enough
+    - Usage and audit logs: write-heavy and read only by Administrators; possible, but low priority
+    - Finances (budget vs actual): a separate project would also keep the money data apart, but Council-only access depends on roles, so the same sign-in cost applies
+    - Community board and Marketplace: small and loosely tied; a project of their own is probably not worth it
+    - Not worth splitting: rostering, pastoral care and visits, messages, people and leave
+  - A plugin need not mean a separate database. Bible Gateway links, Operation World, Google Slides lyrics, BulkSMS and the MultiTracks and CCLI exports could each be an optional module the Administrator switches on, with no extra Firebase project – this fits the "switch modules on or off" idea and costs nothing in setup
+  - The office project (`church-trellis-office`) is already a separate project, run by Church & Trellis rather than by each church. It suits small shared things such as prayer cards, but not heavy per-church data, because every church's reads would pile onto one free allowance
+
 **The service outline (run sheet) and the green light**
 - ⬜ Items in order (welcome, song, reading, sermon, prayers, notices, communion…) with times, length, who leads each, and notes
   that only some positions see (e.g. a note for Sound only); a running clock shows the expected finish

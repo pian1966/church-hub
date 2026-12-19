@@ -7,6 +7,10 @@ I18n.rows([
     ["Can you serve?", "Kan jy dien?", "Ungakwazi ukukhonza?", "Ungakwazi ukukhonza?"],
     ["Also waiting in {month}", "Wag ook in {month}", "Okunye okulindile ngo-{month}", "Okunye okulindileyo ngo-{month}"],
     ["Yes to all in {month}", "Ja vir almal in {month}", "Yebo kukho konke ngo-{month}", "Ewe kuzo zonke ngo-{month}"],
+    ["Answers your requests in {month} only.", "Beantwoord net jou versoeke in {month}.", "Iphendula izicelo zakho zika-{month} kuphela.", "Iphendula izicelo zakho zika-{month} kuphela."],  // needs a fluent speaker
+    ["Sent on {date}", "Gestuur op {date}", "Kuthunyelwe ngomhla ka-{date}", "Kuthunyelwe ngomhla we-{date}"],  // needs a fluent speaker
+    ["{n} asked before", "{n} is vantevore gevra", "{n} abebuziwe ngaphambili", "{n} ababuzwe ngaphambili"],  // needs a fluent speaker
+    ["This is still your place until someone says yes.", "Dit bly jou plek totdat iemand ja sê.", "Leli lisengaliyo indawo yakho kuze kube yilapho othile ethi yebo.", "Le ihleli iyindawo yakho de umntu athi ewe."],  // needs a fluent speaker
     ["Not now: {role}", "Nie nou nie: {role}", "Hhayi manje: {role}", "Hayi ngoku: {role}"],
     ["Reply: “{text}”", "Antwoord: “{text}”", "Impendulo: “{text}”", "Impendulo: “{text}”"],
     ["Thank you for offering. There isn’t a place there just now.", "Dankie dat jy aangebied het. Daar is nie nou ’n plek nie.", "Siyabonga ngokuzinikela. Ayikho indawo okwamanje.", "Enkosi ngokuzinikela. Akukho ndawo okwangoku."],

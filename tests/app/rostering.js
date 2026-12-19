@@ -224,10 +224,14 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   // Nothing to ask, nothing on Home: not the time, and someone who leads no team
-  s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 20, promptDays: 1 }; }));
-  await s.go('home'); await s.page.waitForSelector('.app main');
-  check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
-  await finish(s);
+  // (the due day is three days ahead of today, so this holds on any day of the month up to the 26th; later in the month there is no "not yet")
+  const dayNow = +RC.churchDay(Date.now()).slice(8);
+  if (dayNow <= 26) {
+    s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: dayNow + 3, promptDays: 1 }; }));
+    await s.go('home'); await s.page.waitForSelector('.app main');
+    check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
+    await finish(s);
+  }
   s = await session('clare.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.app main');
   check(!(await s.page.$('.away-home')), '…and none for someone who is not a leader or on the roster team');
   await finish(s);
@@ -326,6 +330,7 @@ module.exports = async function (ctx) {
   const asks = Object.values(docs).filter(d => d.roster === 'ask' && d.turns && d.turns.includes('dTim'));
   check(docs['rosterPeriods/2031-01'].state === 'published' && docs['assignments/dTim'].state === 'published' && asks.length === 1 && asks[0].to.join() === 'p14', 'Publish: the month and its turns go out, and each person gets one message');
   check(!(await s.page.$('.ro-month-teams')) && !(await s.page.$('[data-act="rosters:startdraft"][data-m="2031-01"]')), 'a published month shows no team chips, and its main button never offers its own month as a draft');
+  check((await s.page.textContent('.ro-month')).includes('Published – volunteers can see it and answer.'), 'a published month says so in one line: volunteers can see it and answer');
   check(!!(await s.page.$('.ro-month [data-act="rosters:startdraft"][data-m="2031-02"]')) && /Start a draft for February 2031/.test(await s.page.textContent('.ro-month')), 'straight after publishing a coming month, the button offers the month after');
   docs = await s.docsNow(); check(docs['rosterPeriods/2031-01'].state === 'published' && !docs['rosterPeriods/2031-02'], '…and nothing turns the published month back into a draft');
   // After publishing, a change waits: Send updates / Keep quiet
@@ -465,7 +470,7 @@ module.exports = async function (ctx) {
   await s.go('me/serve'); await s.page.waitForSelector('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]');
   await s.page.click('[data-act="rosters:reply"][data-id="kTim"][data-s="declined"]'); await s.page.waitForSelector('#modal input[name=cv-who]');
   t2 = await s.page.textContent('#modal');
-  check(t2.includes('Just tell my leader') && t2.includes('Ask everyone in this position') && !t2.includes('Ask a person') && !/Clare|Kavi/.test(t2) && (await s.page.$$('#modal input[name=cv-who]')).length === 2 && !/decline|slot/i.test(t2), 'a team that asks the whole team: two choices in plain words, and no names of people who are free');
+  check(t2.includes('Just tell the church office') && !t2.includes('Just tell my leader') && t2.includes('Ask everyone in this position') && !t2.includes('Ask a person') && !/Clare|Kavi/.test(t2) && (await s.page.$$('#modal input[name=cv-who]')).length === 2 && !/decline|slot/i.test(t2), 'a team that asks the whole team (and has no leader): two choices in plain words – “Just tell the church office” – and no names of people who are free');
   await s.page.check('#modal input[name=cv-who][value="*"]'); await s.page.fill('#cv-note', 'Away at a wedding'); await s.page.click('[data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   const dm = Object.keys(docs).find(k => /^messages\//.test(k) && docs[k].roster === 'declined');
   check(docs['assignments/kTim'].status === 'declined' && docs['serveSwaps/kTim'] && docs['serveSwaps/kTim'].toId === '' && docs['serveSwaps/kTim'].toIds.join() === 'p15,p20', 'Ask the whole team: everyone free is asked at once');
@@ -502,7 +507,9 @@ module.exports = async function (ctx) {
   await finish(s);
   s = await session('tim.jacobs@example.com', drafts(d => { delete d['rosterPeriods/2031-01']; }));
   await s.go('rosters/team'); await s.page.waitForSelector('#lm-closed');
-  check(/hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record: the leader reads that the coordinator hasn’t opened it, and can’t change it');
+  check(/This month’s roster is already out\. Ask the church office if something needs to change\./.test(await s.page.textContent('#lm-closed')) && !/roster coordinator|hasn’t opened/.test(await s.page.textContent('#lm-closed')) && !(await s.page.$('.lsvc .chip.gap')) && !(await s.page.$('[data-act="rosters:lfill"]')), 'a month with no record that is this month or earlier: the leader reads that it is already out and to ask the church office, and can’t change it');
+  await s.page.click('[data-act="rosters:lmonth"][data-d="1"]'); await s.settle();
+  check(/The roster coordinator hasn’t opened \w+ \d{4} yet/.test(await s.page.textContent('#lm-closed')), 'a later month with no record keeps “hasn’t opened yet”');
   if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/leader-closed.png' });
   await s.page.click('[data-act="rosters:askjoin"]'); await s.page.fill('#aj-who', 'Jason Naidoo'); await s.page.fill('#aj-note', 'He did sound at his last church'); if (process.env.SHOTS) await s.page.screenshot({ path: process.env.SHOTS + '/ask-join.png' });
   await s.page.click('[data-act="rosters:askjoingo"]'); await s.settle(); docs = await s.docsNow();
@@ -660,6 +667,7 @@ module.exports = async function (ctx) {
   await s.go('me/serve'); await s.page.waitForSelector('.turn-more');
   const mine = await s.page.textContent('.turn-more');
   check(/Sam Peters has until .* to answer/.test(mine) && !!(await s.page.$('[data-act="rosters:chainstop"][data-id="tTim"]')), 'Tim sees who has until when to answer, and a way back (“I can come after all”)');
+  check(/This is still your place until someone says yes\./.test(mine) && !/asked before/.test(mine), 'a cover chain: “This is still your place until someone says yes.”, and no “asked before” while the first person is asked');
   await finish(s);
   const afterTim = docs;
 
@@ -669,6 +677,9 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:takeno"][data-id="tTim"]'); await s.settle(); docs = await s.docsNow();
   check(docs['serveSwaps/tTim'].toId === 'p20' && docs['serveSwaps/tTim'].asked.join() === 'p19,p20' && docs['serveSwaps/tTim'].status === 'asked' && Object.values(docs).some(m => m.roster === 'cover' && m.fromId === 'p19' && m.to.join() === 'p20'), 'Sam says no: the ask moves to Kavi, with the message from Sam');
   check(!Object.values(docs).some(m => m.roster === 'cover' && m.to.join() === 'p14' && m.fromId === 'p19'), '…and Tim isn’t told about each no');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', docs); await s.go('me/serve'); await s.page.waitForSelector('.turn-more');
+  check(/Kavi Govender has until .* to answer/.test(await s.page.textContent('.turn-more')) && /1 asked before/.test(await s.page.textContent('.turn-more')), 'a cover chain: after one no, “1 asked before” (a count, never names)');
   await finish(s);
 
   // Kavi gets the card in Messages too (the message comes from Sam, not from Tim), says no there: the third (Jason) is asked
@@ -959,6 +970,10 @@ module.exports = async function (ctx) {
     d['teams/dept-music'].leaderIds = ['p14'];
     if (more) more(d);
   });
+  s = await session('linda.pillay@example.com', drafts()); await s.go('rosters/teams'); await s.page.waitForSelector('[data-act="rosters:setupdepts"]');
+  const starterTxt = await s.page.evaluate(() => document.querySelector('[data-act="rosters:setupdepts"]').parentElement.textContent);
+  check(/as a starter set/.test(starterTxt) && !/Elvanto/.test(starterTxt), 'Rosters → Teams: the starter set says “a starter set”, never “as in Elvanto”');
+  await finish(s);
   s = await session('linda.pillay@example.com', starterSeed()); await s.go('rosters/teams'); await s.page.waitForSelector('.team-panel');
   check(!!(await s.page.$('[data-act="rosters:rename"][data-kind="department"][data-id="dept-music"]')) && !!(await s.page.$('[data-act="rosters:rename"][data-kind="position"][data-id="pos-piano"]')) && !(await s.page.$('[data-act="rosters:setupdepts"]')), 'Rename… is in the ⋯ of every department and position (an Administrator); the starter note is not shown');
   const rnWas = await s.docsNow(), pianoBefore = JSON.parse(JSON.stringify(rnWas['positions/pos-piano']));
@@ -990,6 +1005,7 @@ module.exports = async function (ctx) {
   check(['assignments/pPiano', 'assignments/dPiano', 'serveOffers/oPiano', 'rosterPeriods/2031-01'].every(k => JSON.stringify(docs[k]) === JSON.stringify(rnWas[k])) && !(await s.page.$('[data-act="rosters:setupdepts"]')), '…its draft and published months and waiting request are untouched, and the starter note stays away');
   // the New position box has the same comma check
   await rnTap(s, '[data-act="rosters:newpos"][data-t="dept-music"]'); await s.page.waitForSelector('#np-name');
+  check(/Tooltip/.test(await s.page.textContent('#modal')) && !/optional/i.test(await s.page.textContent('#modal')), 'New position: no “(optional)” beside Tooltip');
   await s.page.fill('#np-name', 'Pad, Strings'); await s.page.click('[data-act="rosters:newposgo"]'); await s.page.waitForSelector('#modal .field-err');
   check(/Use \/ or & instead of a comma/.test(await s.page.textContent('#modal')) && !Object.values(await s.docsNow()).some(x => x && x.name === 'Pad, Strings'), 'New position: a comma is refused with the same words, and nothing is saved');
   await finish(s);

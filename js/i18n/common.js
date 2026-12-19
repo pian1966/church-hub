@@ -15,6 +15,8 @@ I18n.rows([
     ["Your listing shows once a keeper has checked it", "Jou advertensie wys sodra ’n bewaarder dit nagegaan het", "Uhlu lwakho luvela uma umgcini eseluhlolile", "Uluhlu lwakho lubonakala xa umgcini eluhlolile"],
     ["Led by {name}", "Gelei deur {name}", "Iholwa ngu-{name}", "Ikhokelwa ngu-{name}"],
     ["Waiting for an answer", "Wag vir ’n antwoord", "Kulindwe impendulo", "Kulindwe impendulo"],
+    ["{name} or the church office will look at your request.", "{name} of die kerkkantoor sal na jou versoek kyk.", "U-{name} noma ihhovisi lebandla lizobheka isicelo sakho.", "U-{name} okanye i-ofisi yecawa iya kujonga isicelo sakho."],  // needs a fluent speaker
+    ["The church office will look at your request.", "Die kerkkantoor sal na jou versoek kyk.", "Ihhovisi lebandla lizobheka isicelo sakho.", "I-ofisi yecawa iya kujonga isicelo sakho."],  // needs a fluent speaker
     ["I can’t make it", "Ek kan nie", "Angeke ngikwazi", "Andizukwazi"],
     ["Quarterly", "Kwartaalliks", "Ngekota", "Ngekota"],
     ["Emergency only", "Slegs in noodgevalle", "Ezimeni eziphuthumayo kuphela", "Kwiimeko ezingxamisekileyo kuphela"],

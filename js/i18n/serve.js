@@ -10,6 +10,7 @@ I18n.rows([
     ["Child-protection check first", "Eers ’n kinderbeskermingskontrole", "Kuqala ukuhlolwa kokuvikelwa kwezingane", "Kuqala uhlolo lokhuseleko lwabantwana"],
     ["New to this? You can learn alongside someone.", "Nuut hiermee? Jy kan saam met iemand leer.", "Usemusha kulokhu? Ungafunda eceleni komunye.", "Umtsha koku? Ungafunda ecaleni komnye."],
     ["Offer to join", "Bied aan om aan te sluit", "Zinikele ukujoyina", "Zinikele ukujoyina"],
+    ["You’ll join the team straight away.", "Jy sluit dadelik by die span aan.", "Uzojoyina iqembu ngokushesha.", "Uza kujoyina iqela kwangoko."],  // needs a fluent speaker
     ["Ask to join", "Vra om aan te sluit", "Cela ukujoyina", "Cela ukujoyina"],
     ["Which service?", "Watter diens?", "Iyiphi inkonzo?", "Yiyiphi inkonzo?"],
     ["Any of them", "Enige een", "Noma iyiphi", "Nayiphi na"],

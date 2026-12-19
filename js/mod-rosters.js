@@ -213,11 +213,14 @@
    *  The line goes only to the people who hear about it (S.saveDeclineNote), never onto the turn. */
   function coverDialog(a, wholeTeam) {
     var team = !!wholeTeam && (a.cover || []).length > 0;   // someone to ask; with nobody free there is only the leader to tell
+    var tm = a.teamId ? S.get('teams', a.teamId) : null;
+    var lead = tm ? (tm.leaderIds || []).map(function (id) { var x = person(id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ') : '';   // the leaders this phone can name
     H.modal(H.dialogHead(T('Can’t make it?'), turnText(a)) + '<div class="dlg-body">' +
       (team ? '<fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
         '<label class="check"><input type="radio" name="cv-who" value="*" checked><span><b>' + T('Ask everyone in this position') + '</b><small>' + T('The first person to say yes takes your place.') + '</small></span></label>' +
-        '<label class="check"><input type="radio" name="cv-who" value=""><span><b>' + T('Just tell my leader') + '</b><small>' + T('They’ll find someone.') + '</small></span></label></fieldset>'
-        : '<p>' + T('Your department leader and the church office will be told, and will find someone.') + '</p>') +
+        '<label class="check"><input type="radio" name="cv-who" value=""><span><b>' + (tm && !lead ? T('Just tell the church office') : T('Just tell my leader')) + '</b><small>' + T('They’ll find someone.') + '</small></span></label></fieldset>'
+        : '<p>' + (!tm ? T('Your department leader and the church office will be told, and will find someone.')   // a turn with no team keeps the leader sentence
+          : lead ? T('Your team leader, {name}, will be told and will find someone.', { name: lead }) : T('The church office will be told and will find someone.')) + '</p>') +
       '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
       (team ? '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));
@@ -920,7 +923,7 @@
     var main = st === 'published' ? (next ? '<button class="btn primary small" data-act="rosters:startdraft" data-m="' + next + '">' + T('Start a draft for {month}', { month: blockName(openTogether(next)) }) + '</button>' : '')
       : st === 'draft' ? '<button class="btn primary small" data-act="rosters:monthready" data-m="' + ym + '">' + T('Mark {month} ready', { month: blockName(here) }) + '</button>'
       : '<button class="btn primary small" data-act="rosters:greenlight" data-m="' + ym + '">' + T('Check and publish') + '</button>';
-    var note = st === 'published' ? '' : '<p class="muted small">' + (st === 'draft' ? T('Nobody sees this month yet. Names show in grey, and nobody is asked until you publish.') : T('Everything is ready to check. Nobody is told until you publish.')) + '</p>';
+    var note = st === 'published' ? '<p class="muted small">' + T('Published – volunteers can see it and answer.') + '</p>' : '<p class="muted small">' + (st === 'draft' ? T('Nobody sees this month yet. Names show in grey, and nobody is asked until you publish.') : T('Everything is ready to check. Nobody is told until you publish.')) + '</p>';
     return '<div class="ro-month" role="group" aria-label="' + esc(blockName(here)) + '"><div class="ro-month-top"><b>' + esc(blockName(here)) + '</b><ol class="ro-steps">' + steps + '</ol>' + main + '</div>' +
       (ts ? '<div class="ro-month-teams">' + ts + '</div>' : '') + note + '</div>';
   }
@@ -1563,8 +1566,8 @@
     var add = window.Serving ? Serving.missing(S.list('teams'), S.list('positions')) : { teams: [], positions: [] };
     var ren = add.renames || [];
     if ((add.positions.length || ren.length) && (H.can('*') || H.can('rosters.manage'))) html += '<div class="note info" style="margin-bottom:16px"><b>' + T('Set up the church’s departments.') + '</b> ' +
-      (add.teams.length ? T('Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.', { d: TN('{n} department', '{n} departments', add.teams.length), p: TN('{n} position', '{n} positions', add.positions.length) }) + ' '
-        : add.positions.length ? T('Adds {p} as in Elvanto, each marked with the services it runs at.', { p: TN('{n} position', '{n} positions', add.positions.length) }) + ' ' : '') +
+      (add.teams.length ? T('Adds {d} and {p} as a starter set (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.', { d: TN('{n} department', '{n} departments', add.teams.length), p: TN('{n} position', '{n} positions', add.positions.length) }) + ' '
+        : add.positions.length ? T('Adds {p} as a starter set, each marked with the services it runs at.', { p: TN('{n} position', '{n} positions', add.positions.length) }) + ' ' : '') +
       ren.map(function (r) { return T('{old} becomes {new}; its people and their scheduled positions stay.', { old: esc(r.from), new: esc(r.to) }) + ' '; }).join('') +
       (ren.length ? T('Nothing is removed.') : T('Nothing here is changed or removed.')) + ' ' +
       '<button class="btn small primary" data-act="rosters:setupdepts">' + T('Add them') + '</button></div>';
@@ -1695,7 +1698,8 @@
       (ready && st === 'draft' && !mineReady ? '<button class="btn primary small" data-act="rosters:lready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Mark my department ready') + '</button>' : '') +
       (ready && mineReady && st !== 'published' ? '<button class="btn small" data-act="rosters:lunready" data-m="' + ym + '" data-id="' + esc(t.id) + '">' + T('Not ready after all') + '</button>' : '') + '</div>' +
       (st !== 'published' ? '<p class="muted small">' + (mineReady ? T('Your department is marked ready. The office will publish the month when every department is ready.') : T('Nobody sees this yet, and nobody is asked until the office publishes the month.')) + '</p>'
-        : closed ? '<p class="muted small" id="lm-closed">' + T('The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) }) + '</p>'
+        : closed ? '<p class="muted small" id="lm-closed">' + (ym <= H.today().slice(0, 7) ? T('This month’s roster is already out. Ask the church office if something needs to change.')
+          : T('The roster coordinator hasn’t opened {month} yet, so it can’t be changed here. Ask them if something needs to change.', { month: monthName(ym) })) + '</p>'
         : can ? '' : '<p class="muted small">' + T('This month is published. Ask the office if something needs to change.') + '</p>') + '</div>';
     if (state.lpreview) {
       html += '<div class="note info"><b>' + TN('{n} suggestion', '{n} suggestions', preview.length) + '</b> ' + T('shown with a dashed border. Check them, then keep or discard.') +
@@ -2388,7 +2392,7 @@
         H.modal(H.dialogHead(T('New position')) + '<div class="dlg-body">' +
           '<label class="field req">' + T('Name of the position (e.g. Camera)') + '<input id="np-name" maxlength="60"></label>' +
           '<label class="field">' + T('How many people are needed per service?') + '<input id="np-n" type="number" min="1" max="20" value="1"></label>' +
-          '<label class="field">' + T('Tooltip') + ' <span class="hint">(' + T('optional') + ')</span><textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
+          '<label class="field">' + T('Tooltip') + '<textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newposgo" data-t="' + esc(el.dataset.t) + '">' + T('Add') + '</button></div>', T('New position'));
         var b = document.getElementById('np-name'); if (b) b.focus();
       },

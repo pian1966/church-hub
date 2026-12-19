@@ -24,6 +24,12 @@
     return who ? T('{name} will be asked first', { name: who }) : T('The church office will be asked first');
   }
 
+  /** Who looks at a request to join first: the leaders if the phone can name them, otherwise the church office. */
+  function lookAt(team) {
+    var who = leaders(team);
+    return who ? T('{name} or the church office will look at your request.', { name: who }) : T('The church office will look at your request.');
+  }
+
   function cardHtml(c) {
     var o = c.asked, waiting = o && o.status === 'waiting';
     return '<article class="panel serve-card" data-role="' + esc(c.pos.id) + '"><h3>' + esc(c.pos.name) + '</h3>' +
@@ -32,9 +38,10 @@
       '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : c.special ? T('At special services') : T('You choose how often')) + '</p>' +
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
+      (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join the team straight away.') + '</p>' : '') +
       (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
         : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Offer to join') : T('Ask to join')) + '</button>' +
-          (c.open ? '' : '<small class="muted">' + esc(askedFirst(c)) + '</small>') + '</div>') + '</article>';
+          (c.open ? '' : '<small class="muted serve-next">' + esc(lookAt(c.team)) + '</small>') + '</div>') + '</article>';
   }
 
   function render() {

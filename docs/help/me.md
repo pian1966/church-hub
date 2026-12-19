@@ -37,7 +37,7 @@ Also asked: Block out dates. I'm on holiday. Unavailable dates. Mark myself unav
 
 Open **Me → Days away** and tap **Add days away**. Tick the days you can't serve and, for a longer time away such as a holiday, tap **Add dates**. Add a reason if you like
 (**Only the church office sees it**). You won't be put on the roster on those days. To take them off, use **Remove away
-dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **Can't make it** for that scheduled position.
+dates**. If you're already on the roster on a day you're away, Church & Trellis warns you – tap **I can't make it** for that scheduled position.
 You can also tap **Add days away** under **Coming up** on **Me**.
 Staff: approved leave is added here automatically (**From Leave**).
 
@@ -46,7 +46,7 @@ For: Everyone
 Also asked: When am I on duty? My roster. What's my next turn? What's my schedule? Accept a request. Accept a turn. Reply to the roster. Yes to the whole month.
 
 Open **Me**. If a request is waiting for your answer, it is at the top under **Can you serve?**: tap **Yes** or **I can't make it**.
-If more requests are waiting in the same month, **Yes to all in** that month answers them together. Below it, **Coming up** shows
+If more requests are waiting in the same month, **Yes to all in** that month answers them together; a line under the button says it answers your requests in that month only. Below it, **Coming up** shows
 your next scheduled positions; **All my serving** (or **Me → Serving**) shows them all, with **Where I serve**. You also get a message in
 **Messages** when you're put on the roster. If you are learning a role, your scheduled position says who you are learning with.
 
@@ -55,9 +55,9 @@ For: Everyone
 Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick on Sunday. Ask someone to take my place. I accepted but can't come.
 
 Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
-and add the day: Church & Trellis lists the scheduled position with **Can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
+and add the day: Church & Trellis lists the scheduled position with **I can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
-can do the same position and are free that day are then asked one at a time. If it is **Tell my leader**, the sheet says that your department leader and the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader**, add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
+can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes. If it is **Tell my leader**, the sheet says that your team leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
 told. Whoever is asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
 you're told. Only people who use Church & Trellis, who can do your position
 and are free that day, are asked.

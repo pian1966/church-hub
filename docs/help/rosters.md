@@ -12,7 +12,7 @@ When you're put on the roster you get a message in **Messages** – tap **Yes** 
 also reply on **Me → Serving** (or **Rosters → My serving**). Requests waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people who can do that position and are
-free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your leader and the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader**. You can also add one
+free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your team leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader** (**Just tell the church office** where the team has no leader). You can also add one
 line for them to read – only the people who hear about it see it. The church office and your department's leaders get a message so
 they can find someone if nobody takes your place. You only see your schedule once the month has been published.
 
@@ -116,7 +116,7 @@ Serving list until they update; pick a quiet time, not a Sunday; it can't be und
 {month}**. While a month is a draft, the names you add show in grey, nobody is asked, nobody gets a message and volunteers cannot see the month.
 Fill it as usual (**Fill the gaps for me** works the same). When you are happy, tap **Mark {month} ready**, then **Check and publish**. The check
 looks across every department: departments still in draft, people in two departments at the same time and places still empty. You can still publish if you are
-happy. **Publish** then sends each person one message about their schedule.
+happy. **Publish** then sends each person one message about their schedule. Under the month, the line **Published – volunteers can see it and answer.** tells you it is out.
 
 ## How often are rosters made, and when are they due?
 For: Roster coordinators, Administrators
@@ -152,7 +152,7 @@ place – **Free** (green), **Possible** (amber, because someone else is rosteri
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
 only, marked as drafts (Children's ministry only after tapping **Show other departments' drafts**). When their
 part is done they tap **Mark my department ready**; the office publishes the month once every department is ready. A month you haven't started yet says
-**Not open yet**, and leaders can't change it. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
+**Not open yet**, and leaders can't change it; a month that is this month or earlier says that it is already out and to ask the church office if something needs to change. Under **Roster settings…**, **Allow leaders to edit after publishing** lets them go on changing
 their department's roster in a month that was started as a draft and then published; they choose when the people they change are told, with **Send updates**.
 
 ## Why can't I see other departments' drafts on my department's roster?

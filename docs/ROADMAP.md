@@ -225,8 +225,6 @@ The detailed items below stay as the long list; tick them off as each phase land
 - ⬜ A second Roster coordinator who publishes a month again (after it was put back to draft) asks everyone a second time, even people who said yes: `publishgo`
   leaves out only people whose message this coordinator can see (`toldAlready`). Administrators and Pastors see them all, so it is right for them.
 - ⬜ **Send updates** clears its list and says "told" before the database has answered; if the message is refused, it is forgotten (an error shows). Clear each one once saved.
-- ⬜ Before a second church: what waits on a device (`church_hub_late:`, `church_hub_waiting:`) is kept per sign-in, not per church. Someone using two churches with
-  one email address on one device could see one church's waiting changes in the other. Add the church's project id to both keys.
 
 **Found 8 Dec 2026 while building who may set service dates:**
 - ⬜ **One "Church secretary" setting** (Opus, rules): today the secretary is whoever is a Roster coordinator or is listed under Settings -> Church Services ->

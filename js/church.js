@@ -15,7 +15,7 @@
  *   5. none                           → not live (later: the landing screen, task 014).
  *
  * The connection values are not passwords (see js/firebase-config.js). This is the only file that reads or writes the
- * church_hub_church: and church_hub_current keys. Pure functions take the address's search part and a storage object,
+ * church_hub_church:, church_hub_current and church_hub_keys_owner keys, and it names what js/store.js keeps per church (key). Pure functions take the address's search part and a storage object,
  * so tests/church.test.js runs them in Node.
  */
 (function (root) {
@@ -113,7 +113,84 @@
     return { mode: 'none', config: null, projectId: '', from: '' };
   }
 
-  var Church = { resolve: resolve, save: save, forget: forget, current: current, remembered: remembered, link: link, validId: validId, param: param };
+  /* ---------- what a device keeps for one church (Gemini review 2026-12-19, item 1) ----------
+   * The waiting changes, sync cursors and the other things js/store.js keeps on the device belong to one church: two churches
+   * signed in on one browser with the same email must never share them. Every such name carries the church's project id, made
+   * here only (key). Names kept for the whole device on purpose are not in this list: the sign-in email being checked, the
+   * "shared or public computer" tick, the display choices (church_hub_pref_ via Store.pref) and the once-a-day update check
+   * (the website's version, not a church's). The demo keeps today's names (js/store.js asks only in live mode). */
+  var PER_CHURCH = ['church_hub_who:', 'church_hub_last_live:', 'church_hub_waiting:', 'church_hub_sync:', 'church_hub_late:',
+    'church_hub_notes:', 'church_hub_remind:', 'church_hub_covers:',
+    'church_hub_offline_owner', 'church_hub_reads_day', 'church_hub_stamps', 'church_hub_stamped_day', 'church_hub_gone_tidy',
+    'church_hub_pref_historyTidy', 'church_hub_pref_declineTidy', 'church_hub_pref_libraryMove'];
+  var OWNER = 'church_hub_keys_owner', BUILT_IN = '@built-in';
+
+  /** One church's name for something kept on the device: 'church_hub_waiting:' → 'church_hub_waiting:<projectId>:',
+   *  'church_hub_stamps' → 'church_hub_stamps:<projectId>'. No valid project id → the name as it was. */
+  function key(base, projectId) {
+    if (!validId(projectId)) return base;
+    return base.charAt(base.length - 1) === ':' ? base + projectId + ':' : base + ':' + projectId;
+  }
+  /** Is this a name from before key() (no church in it)? Demo names ('…:demo:…') are left alone. */
+  function oldName(k, base) {
+    if (base.charAt(base.length - 1) !== ':') return k === base;
+    if (k.indexOf(base) !== 0) return false;
+    var rest = k.slice(base.length), first = rest.split(':')[0];
+    if (!rest || first === 'demo') return false;
+    return !(validId(first) && rest.length > first.length + 1);   // '<projectId>:…' is already a church's name
+  }
+  /**
+   * Whose are the old names? Decided once, the first time this version opens on the device, from the church this device was on
+   * before that page (church_hub_current then), or the built-in church when it had never chosen one. Kept, never changed.
+   */
+  function oldKeysOwner(storage, before) {
+    var was = get(storage, OWNER);
+    if (was) return was;
+    var who = validId(before) ? before : BUILT_IN;
+    set(storage, OWNER, who);
+    return get(storage, OWNER) || who;
+  }
+  /** Does this page talk to the church that owns the old names? page: the resolve() answer (CHURCH_HUB_CHURCH). In the browser the
+   *  built-in connection is used whenever church.js didn't choose a saved one ('none', 'pending'). */
+  function ownsOldKeys(owner, page, projectId) {
+    if (!owner || !validId(projectId)) return false;
+    if (owner === BUILT_IN) return !page || !(page.mode === 'live' && page.config && page.from !== 'built-in');
+    return owner === projectId;
+  }
+  /** Two lists of waiting changes joined: one entry per record (path), the newer list's entry kept. */
+  function joinWaiting(newer, older) {
+    var a = [], b = [];
+    try { a = JSON.parse(newer || '[]') || []; } catch (e) { a = []; }
+    try { b = JSON.parse(older || '[]') || []; } catch (e) { b = []; }
+    if (!Array.isArray(a)) a = []; if (!Array.isArray(b)) b = [];
+    var seen = {}; a.forEach(function (x) { if (x && x.path) seen[x.path] = 1; });
+    return JSON.stringify(a.concat(b.filter(function (x) { return x && !(x.path && seen[x.path]); })));
+  }
+  /**
+   * Move what an older version kept under names with no church in them to this church's names, then remove the old ones.
+   * Only when this page talks to the church they belong to (oldKeysOwner); otherwise they stay until that church is opened.
+   * A name already in use keeps its value – except waiting changes, which are joined (joinWaiting) so none is lost or doubled.
+   * Safe to run on every opening: once moved there is nothing left to move. Returns how many names were moved.
+   */
+  function moveOldKeys(storage, projectId, page, owner) {
+    if (!storage || !validId(projectId) || !ownsOldKeys(owner === undefined ? get(storage, OWNER) : owner, page, projectId)) return 0;
+    var names = [];
+    try { for (var i = 0; i < storage.length; i++) { var k = storage.key(i); if (k) names.push(k); } } catch (e) { return 0; }
+    var moved = 0;
+    names.forEach(function (k) {
+      var base = PER_CHURCH.filter(function (b) { return oldName(k, b); })[0];
+      if (!base) return;
+      var value = get(storage, k); if (value === null) return;
+      var to = base.charAt(base.length - 1) === ':' ? key(base, projectId) + k.slice(base.length) : key(base, projectId);
+      var there = get(storage, to), next = there === null ? value : base === 'church_hub_waiting:' ? joinWaiting(there, value) : there;
+      if (next !== there) { set(storage, to, next); if (get(storage, to) !== next) return; }   // couldn't write it (full): keep the old name
+      del(storage, k); moved++;
+    });
+    return moved;
+  }
+
+  var Church = { resolve: resolve, save: save, forget: forget, current: current, remembered: remembered, link: link, validId: validId, param: param,
+    key: key, PER_CHURCH: PER_CHURCH, oldKeysOwner: oldKeysOwner, ownsOldKeys: ownsOldKeys, moveOldKeys: moveOldKeys, joinWaiting: joinWaiting };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = Church; return; }
   root.Church = Church;
@@ -121,6 +198,7 @@
   /* In the browser, before js/firebase-config.js: a saved church wins over the built-in connection (which keeps its ||).
    * The built-in connection isn't loaded yet, so it isn't passed in here: when nothing is saved, it simply takes over. */
   var store = null; try { store = root.localStorage; } catch (e) { store = null; }
+  oldKeysOwner(store, get(store, CURRENT));   // before resolve() changes this device's church: whose the old names are (js/store.js moves them)
   var r = resolve(root.location ? root.location.search : '', store, null);
   root.CHURCH_HUB_CHURCH = r;
   if (r.mode === 'live' && r.config) root.CHURCH_HUB_FIREBASE = r.config;

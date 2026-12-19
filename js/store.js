@@ -46,6 +46,12 @@ var Store = (function () {
 
   var cfg = (typeof window !== 'undefined' && window.CHURCH_HUB_FIREBASE) || {};
   var LIVE = !!(cfg.apiKey && cfg.projectId) && !/[?&]demo(=|&|$)/.test(location.search);
+  /** What this device keeps for one church carries its project id (js/church.js Church.key; Gemini review 2026-12-19, item 1), so two
+   *  churches signed in on one browser with the same email never share waiting changes, sync cursors or the rest. The demo keeps
+   *  today's names. Names from before this are moved first, before anything reads them – only for the church they belong to. */
+  var HERE = LIVE && typeof Church !== 'undefined' && Church.validId(cfg.projectId) ? cfg.projectId : '';
+  function here(base) { return HERE ? Church.key(base, HERE) : base; }
+  if (HERE) { try { Church.moveOldKeys(localStorage, HERE, typeof window !== 'undefined' ? window.CHURCH_HUB_CHURCH : null); } catch (e) { /* private window */ } }
 
   function uid(prefix) { return (prefix || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function now() { return new Date().toISOString().slice(0, 16).replace('T', ' '); }
@@ -130,7 +136,7 @@ var Store = (function () {
    * on this device the same way as the changes waiting to send: for one sign-in and person, never on a shared or public computer
    * (in memory only there, as when the browser has no room), and wiped at sign-out (Live outClear). Ids only, never names.
    * Nothing is kept or shown while viewing as another role. Call with a list to save it; always returns what is kept. */
-  var LATE_KEY = 'church_hub_late:', lateHere = {};
+  var LATE_KEY = here('church_hub_late:'), lateHere = {};
   function lateKey() {
     if (!user || previewRole) return '';
     if (!LIVE) return LATE_KEY + 'demo:' + user.id;
@@ -502,7 +508,7 @@ var Store = (function () {
   /** What this device last wrote to each copy ({ personId: { k: a fingerprint – never the address itself, lang } }), per sign-in; kept
    *  with the device's own data and wiped with it at sign-out, never on a shared computer (there it is only for this visit). */
   var copyMemoCache = null;
-  function memoKey() { return LIVE && Live.session() ? 'church_hub_remind:' + Live.session().email : ''; }
+  function memoKey() { return LIVE && Live.session() ? here('church_hub_remind:') + Live.session().email : ''; }
   function copyMemo() {
     var k = memoKey();
     if (copyMemoCache && copyMemoCache.key === k) return copyMemoCache.v;
@@ -930,7 +936,7 @@ var Store = (function () {
    * viewing as someone else, or while Messages is off. Read or not, and "deleted" (hidden: a worked-out note can't be deleted), are
    * kept on this device for one sign-in and person – ids only – never on a shared or public computer (in memory only there), and
    * cleared with the device's other kept data at sign-out, a wipe, a purge and the shared-computer tick (noteWipe). */
-  var NOTE_KEY = 'church_hub_notes:', noteHere = {}, workMemo = null;
+  var NOTE_KEY = here('church_hub_notes:'), noteHere = {}, workMemo = null;
   function noteKey() {
     if (!user || previewRole) return '';
     if (!LIVE) return NOTE_KEY + 'demo:' + user.id;
@@ -1090,7 +1096,7 @@ var Store = (function () {
   /** Clearing out versions older than 90 days: once a day, by an Administrator's app (live), quietly. */
   function historyTidy() {
     if (!LIVE || !isAdmin() || previewRole || offline() || typeof History === 'undefined') return Promise.resolve(0);
-    var day = now().slice(0, 10), k = 'church_hub_pref_historyTidy';
+    var day = now().slice(0, 10), k = here('church_hub_pref_historyTidy');
     try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (e) { /* private window */ }
     return Live.historyTidy(History.cutoff(now()));
   }
@@ -1621,7 +1627,7 @@ var Store = (function () {
   var Live = (function () {
     var VERSION = '13.1.0';
     var SDK = ['app', 'auth', 'firestore'].map(function (m) { return 'https://www.gstatic.com/firebasejs/' + VERSION + '/firebase-' + m + '-compat.js'; });
-    var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = 'church_hub_who:', OWNER_KEY = 'church_hub_offline_owner';
+    var EMAIL_KEY = 'church_hub_signin_email', WHO_KEY = here('church_hub_who:'), OWNER_KEY = here('church_hub_offline_owner');
     // Fields that live in people/{id}; everything else (except medical) goes to details/{id}.
     var CARD = ['firstName', 'lastName', 'preferredName', 'familyId', 'householdIds', 'familyRole', 'category', 'email', 'mobile', 'active', 'appRole',
       'source', 'createdAt', 'updatedAt', 'archivedAt', 'deletedAt', 'photo', 'reviewLangs', 'appFirstSeen', 'noCelebrate',
@@ -1643,7 +1649,7 @@ var Store = (function () {
      * device was away (asleep, offline, closed) for more than about 30 minutes, when every list is charged again in full.
      * reads: an estimate of what this device has been charged, for About → Speed check (records downloaded this session, per
      * list, and on this device since the allowance last started again). The allowance starts again at midnight in California. */
-    var GAP_MS = 30 * 60000, LIVE_KEY = 'church_hub_last_live:', DAY_KEY = 'church_hub_reads_day';
+    var GAP_MS = 30 * 60000, LIVE_KEY = here('church_hub_last_live:'), DAY_KEY = here('church_hub_reads_day');
     var reads = { total: 0, by: {}, wakes: 0, today: 0, since: 0 }, sizes = {}, wasLive = 0, beat = 0, beatTimer = null;
     function pacificDay(t) {
       try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)); }
@@ -1915,7 +1921,7 @@ var Store = (function () {
     /** Administrators, once a day: reasons older than 90 days are cleared. */
     function declineTidy() {
       if (previewRole || !session || !is('admin') || offlineNow()) return;
-      var k = 'church_hub_pref_declineTidy', day = now().slice(0, 10);
+      var k = here('church_hub_pref_declineTidy'), day = now().slice(0, 10);
       try { if (localStorage.getItem(k) === day) return; localStorage.setItem(k, day); } catch (e) { /* private window */ }
       var cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
       all('declineNotes').slice().forEach(function (n) { if ((n.createdAt || '') < cut) del('declineNotes/' + n.id); });
@@ -2067,7 +2073,7 @@ var Store = (function () {
     }
     function wipe() {
       try { if (typeof BioLock !== 'undefined') BioLock.forget(localStorage, 'wipe'); } catch (x) {}   // the fingerprint and face lock belongs to this sign-in (js/biolock.js)
-      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('church_hub_covers:') === 0 || k.indexOf('church_hub_remind:') === 0) localStorage.removeItem(k); }); } catch (x) {}
+      try { localStorage.removeItem(OWNER_KEY); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(here('church_hub_covers:')) === 0 || k.indexOf(here('church_hub_remind:')) === 0) localStorage.removeItem(k); }); } catch (x) {}
       coverSeen = null; noteWipe();   // read or hidden worked-out notes (noteSeen) go with the rest
       if (!session) outClear();
       if (!fs || !fs.clearPersistence) return Promise.resolve();
@@ -2089,7 +2095,7 @@ var Store = (function () {
     // Back online, each is merged box by box with the record as it is now (Offline.merge); a box both changed differently is a
     // clash, which the person settles (onClash). Kept per sign-in in this browser's storage; wiped at sign-out and never kept on
     // a shared or public computer (no copy at all there, so it stays view-only offline).
-    var OUT_KEY = 'church_hub_waiting:', SHARED_KEY = 'church_hub_shared_computer';
+    var OUT_KEY = here('church_hub_waiting:'), SHARED_KEY = 'church_hub_shared_computer';
     var outbox = [], keyColl = {}, sending = false, clashFn = null, outListeners = [];
     function sharedComputer() { try { return localStorage.getItem(SHARED_KEY) === '1'; } catch (x) { return false; } }
     function outboxOn() { return !!session && !previewRole && !sharedComputer() && typeof Offline !== 'undefined'; }
@@ -2650,7 +2656,7 @@ var Store = (function () {
      * then stamps – a few thousand a day). Everything here is only about when a list is downloaded, never about who may see it. */
     var GONE_LISTS = { people: 1, details: 1, directory: 1, names: 1, pickNames: 1, contacts: 1, families: 1, consents: 1, skills: 1,
       assignments: 1, guardians: 1, officeNotes: 1, teams: 1, positions: 1, services: 1, groups: 1, messages: 1, blockouts: 1, away: 1 };
-    var SYNC_KEY = 'church_hub_sync:', STAMP_KEY = 'church_hub_stamps', FULL_EVERY = 3 * 864e5, EARLIER = 60000;
+    var SYNC_KEY = here('church_hub_sync:'), STAMP_KEY = here('church_hub_stamps'), FULL_EVERY = 3 * 864e5, EARLIER = 60000;
     var syncReal = false, stampOn = false, syncRecs = {}, atMax = {}, atOf = {}, noAt = {}, noAtIds = {}, deltaIds = {}, wholeRefs = [], subGen = 0, mode = {};
     try { stampOn = localStorage.getItem(STAMP_KEY) === '1'; } catch (x) {}
     function serverTime() { return fb.firestore.FieldValue.serverTimestamp(); }
@@ -2749,7 +2755,7 @@ var Store = (function () {
 
     /** Administrators: records saved before _at existed get one (once; at most STAMP_A_DAY a day, so the change itself – which every
      *  open device receives – stays well inside the day's free allowance). Until a list is done it simply keeps loading in full. */
-    var STAMPED_KEY = 'church_hub_stamped_day', STAMP_A_DAY = 2500, stamping = false;
+    var STAMPED_KEY = here('church_hub_stamped_day'), STAMP_A_DAY = 2500, stamping = false;
     function stampOld() {
       if (stamping || !stampOn || previewRole || !session || !is('admin') || offlineNow() || quotaLoad || !ready) return Promise.resolve(0);
       var day = pacificDay(Date.now()), done = { day: day, n: 0 };
@@ -2777,7 +2783,7 @@ var Store = (function () {
     /** Administrators, once a day: gone/ records older than 90 days are cleared (every device has looked since, or loads in full). */
     function goneTidy() {
       if (!stampOn || previewRole || !session || !is('admin') || offlineNow()) return Promise.resolve(0);
-      var k = 'church_hub_gone_tidy', day = now().slice(0, 10);
+      var k = here('church_hub_gone_tidy'), day = now().slice(0, 10);
       try { if (localStorage.getItem(k) === day) return Promise.resolve(0); localStorage.setItem(k, day); } catch (x) {}
       var old = fb.firestore.Timestamp.fromMillis(Date.now() - 90 * 864e5), n = 0;
       var drop = function (t, snap, keep) { took(t, size(snap)); snap.docs.forEach(function (d) { if (keep && keep(d.data() || {})) return; n++; doc(t + '/' + d.id).delete().catch(function () {}); }); };
@@ -3272,7 +3278,7 @@ var Store = (function () {
      * opening after 30 minutes (librarians 5), so new and corrected books show then. The librarians' apps keep the pages in step
      * (booksWrite, pagesWrite) and put them right (catalogueCheck); an Administrator's app makes them the first time (pagesBuild). */
     var catSt = { mode: '', at: 0, asking: null, ok: false, auto: false };
-    var MEMBER_REFETCH = 30 * 60000, LIBRARIAN_REFETCH = 5 * 60000, LIB_FULL_DAYS = 30, LIB_TRIED = 'church_hub_pref_libraryMove';
+    var MEMBER_REFETCH = 30 * 60000, LIBRARIAN_REFETCH = 5 * 60000, LIB_FULL_DAYS = 30, LIB_TRIED = here('church_hub_pref_libraryMove');
     function catOn() { return catSt.mode === 'pages'; }
     function outRec() { return (raw.libraryStats || {}).out || null; }
     function fpath() { var F = fb.firestore.FieldPath, a = Array.prototype.slice.call(arguments); return new (Function.prototype.bind.apply(F, [null].concat(a)))(); }
@@ -3904,7 +3910,7 @@ var Store = (function () {
     // A cover is fetched from the database once per version (the item's `cover` stamp): this device remembers which version it last
     // fetched and takes an unchanged one from its own copy for 0 reads (section 4.5). Never on a shared or public computer (there is
     // no copy there); forgotten with the copy at sign-out (wipe).
-    var COVERS_KEY = 'church_hub_covers:', coverSeen = null;
+    var COVERS_KEY = here('church_hub_covers:'), coverSeen = null;
     function coversKnown() {
       if (!session || sharedComputer()) return {};
       if (coverSeen && coverSeen.email === session.email) return coverSeen.v;

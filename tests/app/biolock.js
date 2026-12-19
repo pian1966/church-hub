@@ -366,7 +366,7 @@ module.exports = async function (ctx) {
   const stale = owner => async who => {
     const t = await session(who, seedDocs(), { ua: PHONE, localhost: true });
     await authenticator(t, false);
-    await t.page.addInitScript(o => { try { localStorage.setItem('church_hub_biolock', JSON.stringify({ v: 1, id: 'left-by-the-first-person', on: true, last: 0, away: 'now' })); localStorage.setItem('church_hub_offline_owner', o); } catch (e) {} }, owner);
+    await t.page.addInitScript(o => { try { localStorage.setItem('church_hub_biolock', JSON.stringify({ v: 1, id: 'left-by-the-first-person', on: true, last: 0, away: 'now' })); localStorage.setItem('church_hub_offline_owner:demo-church-hub', o); } catch (e) {} }, owner);
     await t.page.reload(); await t.page.waitForTimeout(2500); return t;
   };
   s = await stale('tim.jacobs@example.com')('linda.pillay@example.com');

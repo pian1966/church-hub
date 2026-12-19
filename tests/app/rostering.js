@@ -224,10 +224,14 @@ module.exports = async function (ctx) {
     await finish(s);
   }
   // Nothing to ask, nothing on Home: not the time, and someone who leads no team
-  s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: 20, promptDays: 1 }; }));
-  await s.go('home'); await s.page.waitForSelector('.app main');
-  check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
-  await finish(s);
+  // (the due day is three days ahead of today, so this holds on any day of the month up to the 26th; later in the month there is no "not yet")
+  const dayNow = +RC.churchDay(Date.now()).slice(8);
+  if (dayNow <= 26) {
+    s = await session('tim.jacobs@example.com', due(d => { d['rosterConfig/main'] = { draftsOn: true, dueDay: dayNow + 3, promptDays: 1 }; }));
+    await s.go('home'); await s.page.waitForSelector('.app main');
+    check(!(await s.page.$('.away-home')), 'no card until the prompt day has come');
+    await finish(s);
+  }
   s = await session('clare.jacobs@example.com', homeAsk()); await s.go('home'); await s.page.waitForSelector('.app main');
   check(!(await s.page.$('.away-home')), '…and none for someone who is not a leader or on the roster team');
   await finish(s);

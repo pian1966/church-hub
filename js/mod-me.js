@@ -126,7 +126,7 @@
       '<button class="btn primary" data-act="rosters:addaway">' + H.icon(H.ICON.plus, 18) + T('Add days away') + '</button>', 'away');
     if (clashes.length) html += '<div class="note warn"><b>' + TN('You’re on the roster on {n} day you’re away', 'You’re on the roster on {n} days you’re away', clashes.length) + '</b><div class="list" style="margin-top:8px">' + clashes.map(function (a) {
       var s = service(a.serviceId);
-      return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('Can’t make it') + '</button></div>';
+      return '<div class="item"><span class="grow"><b>' + esc(posName(a.positionId)) + '</b><small>' + esc(H.fmt(s.date, true) + ', ' + s.time) + '</small></span><button class="btn small" data-act="rosters:reply" data-id="' + esc(a.id) + '" data-s="declined">' + T('I can’t make it') + '</button></div>';
     }).join('') + '</div></div>';
     html += list.length ? '<div class="list">' + list.map(function (a) {
       return '<div class="item"><span class="me-cal" aria-hidden="true"><b>' + LeaveCore.parse(a.from).getDate() + '</b>' + esc(H.mon()[LeaveCore.parse(a.from).getMonth()]) + '</span>' +
@@ -180,7 +180,7 @@
       '<div class="btns answer-btns">' + answerBtn(a, 'accepted', 'btn primary', T('Yes')) + answerBtn(a, 'declined', 'btn', T('I can’t make it')) + '</div>' + (window.RosterHelpers ? RosterHelpers.crewCard(a) : '') +
       (list.length > 1 ? '<div class="answer-more"><p class="muted">' + T('Also waiting in {month}', { month: esc(month) }) + '</p>' + list.slice(1).map(function (b) {
         return '<div class="answer-row"><span><b>' + esc((pos(b.positionId) || {}).name || '') + '</b> <small>' + esc(turnWhen(b)) + '</small>' + learnLine(b) + '</span>' + answerBtn(b, 'declined', 'link', T('I can’t make it')) + '</div>';
-      }).join('') + '<button class="btn" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button></div>' : '') + '</section>';
+      }).join('') + '<button class="btn" data-act="me:yesall">' + esc(T('Yes to all in {month}', { month: month })) + '</button><p class="hint">' + esc(T('Answers your requests in {month} only.', { month: month })) + '</p></div>' : '') + '</section>';
   }
   /** One calm note when an offer was answered "Not now", with what they wrote. */
   function declinedCard() {
@@ -292,7 +292,13 @@
     var RH = window.RosterHelpers, sw = RH && RH.swapOf(a.id);
     if (a.status !== 'declined') return '';
     if (!sw) return '';
-    if (sw.mode === 'next') { if (RH.scheduleDue) RH.scheduleDue(); var line = RH.swapLine(sw); return line ? '<span class="turn-more"><small class="me-offer">' + esc(line) + '</small>' + (sw.status === 'asked' ? ' <button class="link" data-act="rosters:chainstop" data-id="' + esc(a.id) + '">' + T('I can come after all') + '</button>' : '') + '</span>' : ''; }   // "Ask the next free person": how it is going, and a way to stop it
+    if (sw.mode === 'next') {
+      if (RH.scheduleDue) RH.scheduleDue();
+      var line = RH.swapLine(sw), before = Math.max(0, (sw.asked || []).length - 1);
+      // While someone is being asked: how many were asked before them, and that the place is still mine until someone says yes
+      if (line && sw.status === 'asked') line += (before ? ' · ' + T('{n} asked before', { n: before }) : '') + ' · ' + T('This is still your place until someone says yes.');
+      return line ? '<span class="turn-more"><small class="me-offer">' + esc(line) + '</small>' + (sw.status === 'asked' ? ' <button class="link" data-act="rosters:chainstop" data-id="' + esc(a.id) + '">' + T('I can come after all') + '</button>' : '') + '</span>' : '';
+    }   // "Ask the next free person": how it is going, and a way to stop it
     return '<span class="turn-more"><small class="me-offer">' + esc(RH.swapLine(sw)) + '</small></span>';
   }
   /** When I can serve: my next days away, and who I serve with – with a way to change each. */
@@ -309,10 +315,23 @@
       '<p style="margin:10px 0 0"><a class="btn small" href="#/rosters/together">' + (gs.length ? T('Change') : T('Serving together')) + '</a></p></div></div></section>';
   }
   /** Under a position: what the person asked for and what the roster coordinator said. */
+  /** Who looks at a request first: the team's leaders if this phone can name them, otherwise the church office. */
+  function lookLine(o) {
+    var p = pos(o.positionId), tm = team(o.teamId || (p || {}).teamId);
+    var who = ((tm && tm.leaderIds) || []).map(function (id) { var x = S.get('people', id); return x ? H.name(x) : ''; }).filter(Boolean).join(', ');
+    return who ? T('{name} or the church office will look at your request.', { name: who }) : T('The church office will look at your request.');
+  }
+  /** Under a waiting request: who is looking at it, when it was sent and the services asked for. */
+  function waitLine(o) {
+    var parts = [lookLine(o)], sent = (o.createdAt || '').slice(0, 10), st = S.settings();
+    if (sent) parts.push(T('Sent on {date}', { date: H.fmt(sent, true) }));
+    if ((o.times || []).length) parts.push(T('At {services}', { services: o.times.map(function (id) { return Serving.slotLabel(id, st); }).join(', ') }));
+    return '<small class="me-offer muted wait-line">' + esc(parts.join(' · ')) + '</small>';
+  }
   function offerLine(o) {
     if (!o) return '';
     var asked = o.kind === 'stop' ? T('You asked to stop serving here.') : o.frequency === 'break' ? T('You asked for a break here.') : o.kind === 'change' ? T('You asked to serve: {how}.', { how: freqText(o.frequency).toLowerCase() }) : T('You offered to help: {how}.', { how: freqText(o.frequency).toLowerCase() });
-    return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>';
+    return '<small class="me-offer">' + esc(asked) + ' <span class="tag warn">' + T('Waiting for an answer') + '</span></small>' + (o.status === 'waiting' ? waitLine(o) : '');
   }
 
   function remindSave(change) {

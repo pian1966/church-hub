@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.160';
   var NEWS = [
+    { date: '2026-12-19', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Serve and Me now say what happens next: who will look at your request, when you sent it, and that your place is still yours until someone says yes. On Rosters, a published month says that volunteers can see it and answer.') },
     { date: '2026-12-18', who: ['admin', 'pastor', 'rosters'], app: 'rosters', btn: ['Rosters'], text: TX('Roster fixes: People → Edit volunteering no longer gives every position the same services, the main button above the roster no longer offers to turn a published month back into a draft, and a draft no longer shows up as a request to answer.') },
     { date: '2026-12-18', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('I can’t make it no longer lists the people who are free: your department leader and the church office are told and find someone, or, where the team asks everyone, you choose between asking the whole team and just telling your leader.') },
     { date: '2026-12-18', who: ['admin', 'rosters'], app: 'rosters', btn: ['Departments', 'Conflicts'], text: TX('Rosters → Departments now has Conflicts: tap ☰ beside a position, then Conflicts with…, for two positions one person can’t do at the same service. When you add someone by hand to both, you are asked for an Okay, and Fill the gaps for me never does it for a volunteer. Administrators can also list volunteers as Happy to cover.') },

@@ -279,12 +279,16 @@ module.exports = async function (ctx) {
   await s.go('serve'); t = await s.text();
   check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role they aren’t in yet, with no “Open” or “Needs approval” chips');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Ask to join', 'a role with nothing set asks first');
+  check(/church office will look at your request\./i.test(await s.page.textContent('.serve-card[data-role="tea"]')) && !/You’ll join the team straight away/.test(await s.page.textContent('.serve-card[data-role="tea"]')), 'a role where someone looks first says who will look at the request (the leader or the church office)');
   await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');
   check(await s.page.$$eval('#sv-f option', xs => xs.map(x => x.textContent).join()) === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && await s.page.inputValue('#sv-f') === 'fortnightly', 'two questions, already filled in: how often (the one shared list)');
   await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle();
   docs = await s.docsNow(); let offs = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14');
   check(offs.length === 1 && docs[offs[0]].kind === 'join' && docs[offs[0]].positionId === 'tea' && !!docs[offs[0]].teamId && docs[offs[0]].frequency === 'monthly' && docs[offs[0]].status === 'waiting', 'asking to join saves an offer for the team’s leader or the coordinator');
   check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('Waiting for an answer'), 'the card shows it is waiting');
+  await s.go('me/serve'); await s.page.waitForSelector('.wait-line');
+  const waitTxt = await s.page.textContent('.wait-line');
+  check(/look at your request/.test(waitTxt) && /Sent on /.test(waitTxt) && !!(await s.page.$('[data-act="me:withdraw"]')), 'Me → Serving: a waiting request says who is looking at it and when it was sent, and keeps Take back');
   await s.go('me/serve');
   await s.page.click('[data-act="me:change"][data-p="sound"]');
   check(await s.page.$$eval('input[name="mo-f"]', xs => xs.map(x => x.value).join() === 'weekly,fortnightly,monthly,quarterly,emergency,break,stop') &&
@@ -326,6 +330,7 @@ module.exports = async function (ctx) {
   // Answer what is left of the first month, so the next month (two or more turns) is on the card
   while (await s.page.$('.answer-card') && !(await s.page.$('.answer-card [data-act="me:yesall"]'))) { await s.page.click('.answer-card .btn.primary'); await s.settle(); }
   check((await s.page.textContent('.answer-card [data-act="me:yesall"]')).startsWith('Yes to all'), 'several turns in a month: Yes to all');
+  check(/Answers your requests in \w+ only\./.test(await s.page.textContent('.answer-card')), 'Yes to all says under the button that it answers that month only');
   const waitingSound = await s.page.getAttribute('.answer-card .btn.primary', 'data-id');
   check(waitingSound === 'kLater1', 'the soonest turn is on the card');
   await tap1('.answer-card .answer-btns [data-s="declined"]'); await tap1('[data-act="rosters:declinego"]'); budget(3, 'can’t make it and ask the whole team to take my place');
@@ -341,6 +346,7 @@ module.exports = async function (ctx) {
   await s.go('me');
   await tap1('.soon-all a[href="#/serve"]');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Offer to join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first'), 'an open role says Offer to join; a role with a check says so');
+  check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('You’ll join the team straight away.') && !(await s.page.textContent('.serve-card[data-role="ss"]')).includes('straight away'), 'an open role says what happens next: You’ll join the team straight away');
   await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'offer to join an open role');
   docs = await s.docsNow();
   const joined = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea');
@@ -570,8 +576,29 @@ module.exports = async function (ctx) {
   await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');
   const cvText = await s.page.textContent('#modal');
   check(!/Person \d/.test(cvText) && !(await s.page.$('#modal input[name=cv-who]')) && !(await s.page.$('[data-act="rosters:cvmore"]')) && /will be told, and will find someone/.test(cvText) && !!(await s.page.$('#modal [data-act="rosters:declinego"]')), 'Can’t make it with many people free: no names, one sentence, the note box and Send');
+  check(/Your department leader and the church office will be told, and will find someone/.test(cvText), 'a turn with no team keeps the leader sentence');
   await s.page.fill('#cv-note', 'Away'); await s.page.click('#modal [data-act="rosters:declinego"]'); await s.settle(); docs = await s.docsNow();
   check(Object.values(docs).some(d => d.status === 'declined' && d.personId === 'p14') && !Object.keys(docs).some(k => k.startsWith('serveSwaps/')) && Object.values(docs).some(d => d.roster === 'declined'), '…Send tells the leader and the church office, and asks nobody');
+  await finish(s);
+
+  // The same sentence once the turn belongs to a team: the leader is named; with no leader it is the church office
+  const teamCover = (teamId, leaderIds) => { const d = JSON.parse(JSON.stringify(longSeed)); Object.keys(d).filter(k => k.startsWith('assignments/') && d[k].personId === 'p14').forEach(k => { d[k].teamId = teamId; }); d['teams/' + teamId] = Object.assign({}, d['teams/' + teamId], { leaderIds: leaderIds, onDecline: 'leader' }); return d; };
+  s = await session('tim.jacobs@example.com', teamCover('welcome', ['p15'])); await s.go('me');
+  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');
+  check((await s.page.textContent('#modal')).includes('Your team leader, Clare Jacobs, will be told and will find someone.') && !(await s.page.$('#modal input[name=cv-who]')), 'Can’t make it: a team with a leader names the leader – “Your team leader, {name}, will be told and will find someone.”');
+  await finish(s);
+  s = await session('tim.jacobs@example.com', teamCover('welcome', [])); await s.go('me');
+  await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');
+  check((await s.page.textContent('#modal')).includes('The church office will be told and will find someone.') && !/team leader/.test(await s.page.textContent('#modal')), 'Can’t make it: with no leader, “The church office will be told and will find someone.”');
+  await finish(s);
+
+  // Days away: a scheduled position on a day they are away has the button "I can't make it" (the same words as everywhere else)
+  const awaySeed = seedDocs(), awayKey = Object.keys(awaySeed).filter(k => k.startsWith('assignments/') && awaySeed[k].personId === 'p14' && awaySeed[k].status !== 'declined' && awaySeed['services/' + awaySeed[k].serviceId] && awaySeed['services/' + awaySeed[k].serviceId].date >= new Date().toISOString().slice(0, 10))
+    .sort((a, b) => awaySeed['services/' + awaySeed[a].serviceId].date < awaySeed['services/' + awaySeed[b].serviceId].date ? -1 : 1)[0];
+  const awayDay = awaySeed['services/' + awaySeed[awayKey].serviceId].date;
+  awaySeed['blockouts/bxTim'] = { personId: 'p14', from: awayDay, to: awayDay, reason: 'Away: holiday' };
+  s = await session('tim.jacobs@example.com', awaySeed); await s.go('me/away'); await s.page.waitForSelector('.note.warn [data-act="rosters:reply"][data-s="declined"]');
+  check((await s.page.textContent('.note.warn [data-act="rosters:reply"][data-s="declined"]')).trim() === 'I can’t make it', 'Days away: the button on a scheduled position that clashes says “I can’t make it”');
   await finish(s);
 
   /* ---------- Elvanto: approved leave → Unavailable Volunteers ---------- */

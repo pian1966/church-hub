@@ -2110,6 +2110,18 @@ I18n.add('st', {
     "I can’t make it": "Nke ke ka kgona",
     "Also waiting in {month}": "Tse ding tse emetseng ka {month}",
     "Yes to all in {month}": "E ho tsohle ka {month}",
+    "Just tell the church office": "Bolella feela ofisi ya kereke",  // needs a fluent speaker
+    "Your team leader, {name}, will be told and will find someone.": "Moetapele wa lenaneo la hao, {name}, o tla bolellwa mme o tla fumana motho.",  // needs a fluent speaker
+    "The church office will be told and will find someone.": "Ofisi ya kereke e tla bolellwa mme e tla fumana motho.",  // needs a fluent speaker
+    "Published – volunteers can see it and answer.": "E phatlalalitswe – bahlanka ba ka e bona mme ba araba.",  // needs a fluent speaker
+    "This month’s roster is already out. Ask the church office if something needs to change.": "Lenane la khoeli ena le se le ntshitswe. Botsa ofisi ya kereke haeba ho na le seo se lokelang ho fetoloa.",  // needs a fluent speaker
+    "Answers your requests in {month} only.": "E araba dikopo tsa hao tsa {month} feela.",  // needs a fluent speaker
+    "Sent on {date}": "E rometswe ka {date}",  // needs a fluent speaker
+    "{n} asked before": "{n} ba botsitswe pele",  // needs a fluent speaker
+    "This is still your place until someone says yes.": "Sena e sa ntse e le sebaka sa hao ho fihlela motho a re ee.",  // needs a fluent speaker
+    "You’ll join the team straight away.": "O tla kena sehlopheng hang-hang.",  // needs a fluent speaker
+    "{name} or the church office will look at your request.": "{name} kapa ofisi ya kereke e tla sheba kopo ya hao.",  // needs a fluent speaker
+    "The church office will look at your request.": "Ofisi ya kereke e tla sheba kopo ya hao.",  // needs a fluent speaker
     "Not now: {role}": "Eseng hajwale: {role}",
     "Reply: “{text}”": "Karabo: “{text}”",
     "Thank you for offering. There isn’t a place there just now.": "Re a leboha ha o ithaopile. Ha ho sebaka hajwale.",
@@ -3364,12 +3376,12 @@ I18n.add('st', {
     "Who can serve in each position, and how often they’d like to.": "Hore na ke mang ya ka sebeletsang boemong bo bong le bo bong, le hore ba batla kgafetsa hakae.",
     "New department": "Lefapha le lecha",
     "Set up the church’s departments.": "Theha mafapha a kereke.",
-    "Adds {d} and {p} as in Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "E eketsa {d} le {p} jwalo ka ho Elvanto (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), le leng le le leng le tshwailwe ka ditshebeletso tseo le sebetsang ho tsona.",
+    "Adds {d} and {p} as a starter set (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), each marked with the services it runs at.": "E eketsa {d} le {p} jwalo ka sete ea ho qala (Service Leading, Extra Slot, Hospitality, Music, Teens, Children, Creche, Memorial Service), le leng le le leng le tshwailwe ka ditshebeletso tseo le sebetsang ho tsona.",
     "{n} department": "Lefapha le {n}",
     "{n} departments": "Mafapha a {n}",
     "{n} position": "Boemo bo {n}",
     "{n} positions": "Maemo a {n}",
-    "Adds {p} as in Elvanto, each marked with the services it runs at.": "E eketsa {p} jwalo ka ho Elvanto, bo bong le bo bong bo tshwailwe ka ditshebeletso tseo bo sebetsang ho tsona.",
+    "Adds {p} as a starter set, each marked with the services it runs at.": "E eketsa {p} jwalo ka sete ea ho qala, bo bong le bo bong bo tshwailwe ka ditshebeletso tseo bo sebetsang ho tsona.",
     "Nothing here is changed or removed.": "Ha ho letho le fetolwang kapa le tloswang mona.",
     "Add them": "Di eketse",
     "{n} per service": "{n} tshebeletsong e nngwe le e nngwe",
@@ -6848,6 +6860,7 @@ I18n.add('st', {
     "Add with an Okay…": "Kenya ka Ho lokile…",   // needs a fluent speaker
     "Tap each service you could serve at.": "Tobetsa tshebeletso e nngwe le e nngwe eo o ka sebeletsang ho yona.",   // needs a fluent speaker
     "Positions one person can’t do at the same service as this one": "Mebaka eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe le ona ona",   // needs a fluent speaker
+    "Serve and Me now say what happens next: who will look at your request, when you sent it, and that your place is still yours until someone says yes. On Rosters, a published month says that volunteers can see it and answer.": "Serve le Nna di bolela jwale se tla etsahala hamorao: ya tla sheba kopo ya hao, ha o e rometse neng, le hore sebaka sa hao e sa ntse e le sa hao ho fihlela motho a re ee. Ho Mananeo, khoeli e phatlalalitsweng e re bahlanka ba ka e bona mme ba araba.",  // needs a fluent speaker
     "Roster fixes: People → Edit volunteering no longer gives every position the same services, the main button above the roster no longer offers to turn a published month back into a draft, and a draft no longer shows up as a request to answer.": "Ditokiso tsa lenane: Batho → Fetola boithaopo ha ba sa fe boemo bohle ditshebeletso tse tshwanang, konopo e kgolo hodima lenane ha e sa fana ka ho kgutlisetsa kgwedi e phatlaladitsweng ho ba moralo, mme moralo ha o sa bonahale e le kopo e lokelang ho arajwa.",
     "I can’t make it no longer lists the people who are free: your department leader and the church office are told and find someone, or, where the team asks everyone, you choose between asking the whole team and just telling your leader.": "Ha nka kgone ho tla ha e sa thathamise batho ba lokolohileng: moetapele wa lefapha la hao le ofisi ya kereke ba a tsebiswa mme ba fumana motho, kapa, moo sehlopha se kopang bohle, o kgetha pakeng tsa ho kopa sehlopha sohle le ho tsebisa moetapele wa hao feela.",
     "Rosters → Departments now has Conflicts: tap ☰ beside a position, then Conflicts with…, for two positions one person can’t do at the same service. When you add someone by hand to both, you are asked for an Okay, and Fill the gaps for me never does it for a volunteer. Administrators can also list volunteers as Happy to cover.": "Mananeo → Mafapha jwale a na le Likhanyetso: tobetsa ☰ haufi le boemo, ebe o tobetsa E hanyetsana le…, bakeng sa mebaka e mmedi eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe. Ha o kenya motho ka letsoho ho tsona ka bobedi, o kopuwa Ho lokile, ’me Tlatsa mekoti bakeng sa ka mohla ha e etse jwalo ho moithaopi. Batsamaisi ba ka ngola baithaopi e le ba thabelang ho koahela.",   // needs a fluent speaker

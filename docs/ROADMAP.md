@@ -327,6 +327,8 @@ and ChurchSuite Planning, while staying light on data and free of add-on costs. 
 2 Bible readers, 3 song library and ChordPro, 4 music to musicians and the tablet view, 5 lyrics to Google Slides, 6 CCLI,
 7 MultiTracks/Ableton and the rest.
 
+- ⬜ Before designing the song library, the Architect weighs whether music/CCLI should be an optional module with its own free Firebase project (more rules room), against the sign-in and setup costs. See the project note `claude/plugins-and-separate-databases-note.md`.
+
 **The service outline (run sheet) and the green light**
 - ⬜ Items in order (welcome, song, reading, sermon, prayers, notices, communion…) with times, length, who leads each, and notes
   that only some positions see (e.g. a note for Sound only); a running clock shows the expected finish

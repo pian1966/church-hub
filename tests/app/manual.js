@@ -39,7 +39,7 @@ module.exports = async function (ctx) {
   check(/Signing in/.test(await page.textContent('#results')), 'search narrows as you type: "sign" finds Signing in');
   await page.fill('#q', 'zzzqq'); check(/Nothing found/.test(await page.textContent('#results')), 'nothing matches: it says so');
   await page.fill('#q', 'roster coordinator'); await page.click('#results a >> nth=0');
-  await page.waitForSelector('main h1');
+  await page.waitForFunction(() => /who-does-what$/.test(location.hash) && (document.querySelector('main h1') || {}).textContent === 'Who does what', null, { timeout: 8000 }).catch(() => {});
   check(/#\/coordinator\/who-does-what$/.test(page.url()) && (await page.textContent('main h1')) === 'Who does what', 'tapping a result opens the page');
   await page.waitForFunction(() => Array.from(document.images).every(i => i.complete));
   const imgs = await page.$$eval('main img', a => a.map(i => i.naturalWidth));
@@ -48,7 +48,7 @@ module.exports = async function (ctx) {
   check(fit, 'nothing runs off the side of a 390px screen');
   check(await page.$$eval('main strong.ui', a => a.length) > 5 && /Checked against version/.test(await page.textContent('.meta')), 'button names are shown as little buttons, and the page says which version it was checked against');
   check(/Back to the front page/.test(await page.textContent('.nextpage')), 'the last page offers the front page instead of a Next page');
-  await page.goto(ORIGIN + '/manual/index.html#/volunteer/signing-in'); await page.waitForSelector('main h1');
+  await page.goto(ORIGIN + '/manual/index.html#/volunteer/signing-in'); await page.waitForFunction(() => (document.querySelector('main h1') || {}).textContent === 'Signing in', null, { timeout: 8000 }).catch(() => {});
   check((await page.textContent('main h1')) === 'Signing in' && (await page.$$eval('main figure', f => f.length)) >= 4, 'a page opens from its own address, with its pictures');
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = await bg(); await page.click('#theme-btn'); const dark = await bg();

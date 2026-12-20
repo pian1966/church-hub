@@ -5,7 +5,56 @@
       "title": "Volunteer manual",
       "intro": "For anyone who serves or would like to: signing in, finding a place to serve, and how often.",
       "pages": [
-        { "id": "signing-in", "title": "Signing in", "file": "signing-in.md" }
+        {
+          "id": "welcome",
+          "title": "Welcome",
+          "file": "welcome.md"
+        },
+        {
+          "id": "signing-in",
+          "title": "Signing in",
+          "file": "signing-in.md"
+        },
+        {
+          "id": "tour-of-me",
+          "title": "A tour of Me",
+          "file": "tour-of-me.md"
+        },
+        {
+          "id": "finding-a-place",
+          "title": "Finding a place to serve",
+          "file": "finding-a-place.md"
+        },
+        {
+          "id": "serve-with-and-not-with",
+          "title": "Serving with family and friends",
+          "file": "serve-with-and-not-with.md"
+        },
+        {
+          "id": "how-often",
+          "title": "How often you serve",
+          "file": "how-often.md"
+        },
+        {
+          "id": "days-away",
+          "title": "Days away",
+          "file": "days-away.md"
+        },
+        {
+          "id": "answering-a-turn",
+          "title": "Answering a turn",
+          "file": "answering-a-turn.md"
+        },
+        {
+          "id": "reminders",
+          "title": "Reminders",
+          "file": "reminders.md"
+        },
+        {
+          "id": "who-to-ask",
+          "title": "Who to ask, and small fixes",
+          "file": "who-to-ask.md"
+        }
       ]
     },
     {
@@ -13,7 +62,11 @@
       "title": "Roster coordinator manual",
       "intro": "For the people who make the rosters: setting up the first time, each month or quarter, and for leaders who roster their own department.",
       "pages": [
-        { "id": "who-does-what", "title": "Who does what", "file": "who-does-what.md" }
+        {
+          "id": "who-does-what",
+          "title": "Who does what",
+          "file": "who-does-what.md"
+        }
       ]
     }
   ]

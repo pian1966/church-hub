@@ -1,0 +1,28 @@
+{
+  "width": 390,
+  "height": 844,
+  "people": { "volunteer": "p14", "coordinator": "p05", "leader": "p08" },
+  "sourceOnly": {
+    "Yes, that's me": "the screen after a real sign-in code, which the demo cannot give",
+    "I don't have my own number": "the screen after a real sign-in code, which the demo cannot give"
+  },
+  "shots": [
+    { "id": "signin", "file": "signin.png", "who": "signed-out",
+      "ring": { "text": "Sign in with Google" }, "mustShow": ["Email me a link", "I have a sign-in code"] },
+    { "id": "signin-number", "file": "signin-number.png", "who": "signed-out",
+      "steps": [ { "click": { "text": "Sign in with my number" } } ],
+      "ring": { "text": "Sign in", "exact": true } },
+    { "id": "signin-code", "file": "signin-code.png", "who": "signed-out",
+      "steps": [ { "click": { "text": "I have a sign-in code" } } ],
+      "ring": { "text": "Continue", "exact": true } },
+    { "id": "no-access", "file": "no-access.png", "who": "signed-out", "user": "nobody@example.com",
+      "mustShow": ["No access yet"], "ring": { "text": "Sign out" } },
+    { "id": "home-volunteer", "file": "home-volunteer.png", "who": "volunteer", "route": "home",
+      "ring": { "css": ".tabbar a[href=\"#/me\"]" } },
+    { "id": "who-volunteer", "file": "who-volunteer.png", "who": "volunteer", "route": "serve" },
+    { "id": "who-coordinator", "file": "who-coordinator.png", "who": "coordinator", "route": "rosters",
+      "ring": { "text": "Departments", "exact": true } },
+    { "id": "who-leader", "file": "who-leader.png", "who": "leader", "leads": "tech", "route": "rosters",
+      "ring": { "text": "Ask for someone to join" } }
+  ]
+}

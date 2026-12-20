@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Church &amp; Trellis manual</title>
+<meta name="description" content="Step-by-step manuals with pictures for volunteers and roster coordinators of Church & Trellis.">
+<meta name="theme-color" content="#15302B">
+<link rel="icon" href="../assets/icons/icon-192.png">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header class="bar">
+  <button class="icon" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu">&#9776;</button>
+  <a class="brand" href="#/"><span>Church <b>&amp;</b> Trellis</span> <small>Manual</small></a>
+  <button class="icon" id="theme-btn" aria-label="Light or dark" title="Light or dark">&#9680;</button>
+</header>
+<div class="shell">
+  <nav class="menu" id="menu" aria-label="Manual menu">
+    <label class="search"><span class="sr">Search the manual</span><input id="q" type="search" placeholder="Search the manual" autocomplete="off" enterkeyhint="search"></label>
+    <div id="results" class="results" hidden></div>
+    <div id="toc"></div>
+    <p class="back"><a href="../">Open Church &amp; Trellis</a></p>
+  </nav>
+  <main id="main" tabindex="-1"><p class="wait">Opening the manual…</p></main>
+</div>
+<script src="manual-core.js"></script>
+<script src="manual.js"></script>
+</body>
+</html>

@@ -5556,6 +5556,7 @@ I18n.add('st', {
     "I couldn’t find an exact answer, but these help pages may help:": "Ke hlolehile ho fumana karabo e nepahetseng, empa maqephe ana a thuso a ka thusa:",
     "These help pages may help:": "Maqephe ana a thuso a ka thusa:",
     "Browse by topic": "Sheba ka sehlooho",
+    "Open the manual: step-by-step guides with pictures": "Bula buka ea litaelo: litataiso tsa mohato ka mohato tse nang le litšoantšo",
     "Do this now": "Etsa sena hona jwale",
     "Next": "E latelang",
     "Pause": "Ema",

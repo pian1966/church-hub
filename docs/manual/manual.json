@@ -1,0 +1,20 @@
+{
+  "manuals": [
+    {
+      "id": "volunteer",
+      "title": "Volunteer manual",
+      "intro": "For anyone who serves or would like to: signing in, finding a place to serve, and how often.",
+      "pages": [
+        { "id": "signing-in", "title": "Signing in", "file": "signing-in.md" }
+      ]
+    },
+    {
+      "id": "coordinator",
+      "title": "Roster coordinator manual",
+      "intro": "For the people who make the rosters: setting up the first time, each month or quarter, and for leaders who roster their own department.",
+      "pages": [
+        { "id": "who-does-what", "title": "Who does what", "file": "who-does-what.md" }
+      ]
+    }
+  ]
+}

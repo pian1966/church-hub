@@ -30,6 +30,7 @@ I18n.rows([
     ["Step {n} of {total}", "Stap {n} van {total}", "Isinyathelo {n} kwezingu-{total}", "Inyathelo {n} kwangama-{total}"],
     ["Look for {name}", "Soek {name}", "Funa i-{name}", "Khangela i-{name}"],
     ["Back to Help", "Terug na Hulp", "Buyela Osizweni", "Buyela koNcedo"],
+    ["Open the manual: step-by-step guides with pictures", "Maak die handleiding oop: stap-vir-stap-gidse met foto’s", "Vula incwadi yemiyalelo: izinhlelo zesinyathelo ngesinyathelo ezinezithombe", "Vula incwadi yemiyalelo: izikhokelo zenyathelo ngenyathelo ezinemifanekiso"],
     ["Nothing on this topic is for your kind of access.", "Niks oor hierdie onderwerp is vir jou soort toegang nie.", "Akukho okuyisihloko lesi okwenzelwe uhlobo lwakho lokufinyelela.", "Akukho nto ngesi sihloko eyenzelwe uhlobo lwakho lofikelelo."],
     ["The help pages couldn’t be loaded. Check your internet connection and try again.", "Die hulpbladsye kon nie gelaai word nie. Kontroleer jou internetverbinding en probeer weer.", "Amakhasi osizo awakwazanga ukulayishwa. Hlola uxhumo lwakho lwe-inthanethi bese uzama futhi.", "Amaphepha oncedo awakwazanga ukulayishwa. Khangela unxibelelwano lwakho lwe-intanethi uze uzame kwakhona."]
 ]);

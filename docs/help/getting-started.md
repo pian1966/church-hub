@@ -12,6 +12,12 @@ a time (**Next**, **Back**, **Pause**); **Do this now** just opens the screen. N
 
 If Help can't find your answer, **write to the Office** (**Messages**) and someone at church will help.
 
+## Is there a manual, with pictures?
+For: Everyone
+Also asked: User guide. Step by step guide. Handbook. Instructions with screenshots. How do I learn to use Church & Trellis? How to sign in with pictures.
+
+Yes. At the bottom of the **Help** page, tap **Open the manual: step-by-step guides with pictures**. There are two manuals: the **Volunteer manual**, for anyone who serves or would like to, and the **Roster coordinator manual**, for the people who make the rosters. Each page has pictures from a demo church (with made-up people) and says which version of Church & Trellis it was checked against. Type in the search box to find a page. The manual is still growing, so if you cannot find what you need, ask Help or **write to the Office** (**Messages**).
+
 ## How do I find a page quickly? Is there a search for the menu?
 For: Everyone
 Also asked: Search the menu. I can't find an app. Where is Leave? Find a page by typing. Menu search. Jump to a page.

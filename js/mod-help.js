@@ -147,7 +147,11 @@
     var head = '<div class="page-head"><div><h1>' + (file ? esc(pageName(file)) : T('Help')) + '</h1><p class="lead">' +
       (file ? T('Questions and answers about this part of Church & Trellis.') : T('Ask a question about using Church & Trellis, or look through the help pages.')) + '</p></div></div>';
     if (file) return head + (st.ready ? topic(file) : st.failed ? failed() : '<p class="muted">' + T('Loading…') + '</p>');
-    return head + askBox() + (st.failed ? failed() : '') + answer() + topics();
+    return head + askBox() + (st.failed ? failed() : '') + answer() + topics() + manualLink();
+  }
+  /** The manual (manual/index.html, docs/manual/): step-by-step guides with pictures; a separate page, read from the website. */
+  function manualLink() {
+    return '<p class="help-manual"><a href="manual/" target="_blank" rel="noopener">' + T('Open the manual: step-by-step guides with pictures') + '</a></p>';
   }
   function failed() {
     return '<section class="panel"><p class="note bad">' + T('The help pages couldn’t be loaded. Check your internet connection and try again.') + '</p>' +

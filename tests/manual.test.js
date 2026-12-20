@@ -83,7 +83,7 @@ ok(!/<script>/.test(h) && /&lt;script&gt;/.test(h), 'a page is escaped before it
 ok(/<strong class="ui">Me<\/strong>/.test(h) && /<em>this<\/em>/.test(h) && /src="\.\.\/docs\/manual\/img\/a\.png"/.test(h) && /<aside class="note">A note/.test(h), 'bold names, italics, pictures and notes are shown');
 const pages = [{ manual: 'v', page: 'a', title: 'Signing in', text: 'Tap Sign in with Google.' }, { manual: 'c', page: 'b', title: 'Who does what', text: 'The roster coordinator makes rosters.' }];
 ok(C.search(pages, 'roster')[0].page === 'b' && C.search(pages, 'sign goo')[0].page === 'a' && C.search(pages, 'zzz').length === 0 && C.search(pages, '').length === 0, 'search finds pages as you type, and says nothing for nothing');
-ok(C.next(index, 'volunteer', 'signing-in') === null && C.next({ manuals: [{ id: 'm', pages: [{ id: 'a' }, { id: 'b' }] }] }, 'm', 'a').page === 'b', '"Next page" goes to the next page, and stops at the last');
+ok(C.next(index, 'volunteer', 'who-to-ask') === null && C.next(index, 'volunteer', 'welcome').page === 'signing-in' && C.next({ manuals: [{ id: 'm', pages: [{ id: 'a' }, { id: 'b' }] }] }, 'm', 'a').page === 'b', '"Next page" goes to the next page, and stops at the last');
 ok(C.oldest(['0.160.7', '0.159.2', '0.160.1']) === '0.159.2' && C.oldest([]) === '', 'the front page names the oldest version a page was checked against');
 const html = fs.readFileSync(path.join(ROOT, 'manual', 'index.html'), 'utf8');
 ok(['manual-core.js', 'manual.js', 'manual.css'].every(f => html.includes('"' + f + '"') && fs.existsSync(path.join(ROOT, 'manual', f))), 'manual/index.html loads its three files');

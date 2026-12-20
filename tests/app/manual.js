@@ -38,7 +38,7 @@ module.exports = async function (ctx) {
   await page.fill('#q', 'sign'); await page.waitForSelector('#results a');
   check(/Signing in/.test(await page.textContent('#results')), 'search narrows as you type: "sign" finds Signing in');
   await page.fill('#q', 'zzzqq'); check(/Nothing found/.test(await page.textContent('#results')), 'nothing matches: it says so');
-  await page.fill('#q', 'roster coordinator'); await page.click('#results a >> nth=0');
+  await page.fill('#q', 'who does what'); await page.click('#results a >> nth=0');
   await page.waitForFunction(() => /who-does-what$/.test(location.hash) && (document.querySelector('main h1') || {}).textContent === 'Who does what', null, { timeout: 8000 }).catch(() => {});
   check(/#\/coordinator\/who-does-what$/.test(page.url()) && (await page.textContent('main h1')) === 'Who does what', 'tapping a result opens the page');
   await page.waitForFunction(() => Array.from(document.images).every(i => i.complete));

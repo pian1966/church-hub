@@ -511,6 +511,16 @@ people by email, then name (the Administrator can change each match, add someone
 them out). Requests keep their Leave Manager IDs and adjustments get stable IDs, so running it again updates instead of
 doubling – run it once to trial and again at switch-over. The preview shows each person's balances, which match Leave Manager's
 (tested for every staff member, year and leave type). After switch-over Leave Manager is retired and Firebase is the only home for leave.
+**The Leave Manager check** (0.160.9; `robot/leave-check.js`, `js/leave-check.js`, `.github/workflows/leave-check.yml`, `docs/LEAVE-CHECK.md`) runs
+once a day while both are in use: it reads the Sheet's Requests and Staff tabs live (a Google service account with the read-only
+`spreadsheets.readonly` scope, shared as a Viewer – the `tools/publish-slides.mjs` sign-in), lists Church & Trellis's Approved and Pending
+`leaveRequests` (six fields; `firestore.rules` lets the robot list only those statuses), and flags only bookings in one system and not
+the other – open (Approved, or Pending more than 3 days), not finished, same person, same kind of leave, overlapping dates or the same
+id. People are matched by email using `leaveCheck/card` (staff and who to tell – Administrators and the Rector – kept by Administrators'
+apps, `Store` `syncLeaveCard`); staff who can't be matched are counted apart. The result (`leaveCheck/result`: codes, ids and dates only,
+the rules check each entry's shape) is read by Administrators and the Rector at **Leave → Leave Manager check** (`#/leave/check`, linked
+only from To do and the note), and each of their phones works out a counts-only note in Messages (`Notes.leaveCheck`); the robot emails
+them a count. **Retire it at switch-over** with Leave Manager (`docs/ELVANTO-ROBOT.md` step 6).
 
 ## Elvanto import
 Phase 1: Elvanto's People export (CSV) → column mapping → category mapping → preview → import people and families.

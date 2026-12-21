@@ -60,6 +60,10 @@ Do these together, so entries aren't made twice:
    leave-manager → **Actions** → **Elvanto robot** → **⋯** → **Disable workflow**.
 2. **Church & Trellis:** run the Leave Manager import one last time (Import → From Leave Manager), then go to **Leave → Elvanto**,
    tick **Keep Elvanto up to date** and **Save**.
+3. **Retire the Leave Manager check** (`docs/LEAVE-CHECK.md`), so it doesn't keep running against an archived sheet: on GitHub open
+   church-hub → **Actions** → **Leave Manager check** → **⋯** → **Disable workflow**, delete the secrets `LEAVE_SHEET_ROBOT_KEY` and
+   `LEAVE_SHEET_ID`, delete the service account's key in Google Cloud, and take the robot off the Sheet's sharing. Then ask for a
+   small change that removes `robot/leave-check.js`, its workflow, the Leave Manager check screen and the `leaveCheck` rules.
 
 Leave that Leave Manager's robot already put in Elvanto stays there. If it's later cancelled or changed in Church & Trellis, the
 robot finds Leave Manager's entry by its note ("Leave Manager ‹request ID›") and updates it.

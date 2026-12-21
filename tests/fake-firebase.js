@@ -1186,6 +1186,14 @@
         return op === 'update' && mine(c, b.staffId) && a.status === 'Cancelled' && onlyChanges(b, a, ['status', 'cancelledBy']);
       } },
     leaveAdjustments: { read: function (c, id, d) { return leaveAll(c) || (!!d && mine(c, d.staffId)); }, write: function (c) { return leaveMay(c); } },
+    // The Leave Manager check (firestore.rules leaveCheck): Administrators keep the card, the robot writes the result; read by Administrators,
+    // the Rector and the robot. (The robot's own list of leaveRequests – Approved and Pending only – is tested in tests/rules.test.mjs.)
+    leaveCheck: { read: function (c) { return leaveAll(c) || !!c.robot; },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        if (id === 'card') return is(c, ['admin']) && onlyKeys(a, ['staff', 'tell', 'updatedAt', '_at']) && Array.isArray(a.staff) && a.staff.length <= 300 && Array.isArray(a.tell) && a.tell.length <= 40;
+        return id === 'result' && !!c.robot;
+      } },
     careGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || seesCare(c) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;

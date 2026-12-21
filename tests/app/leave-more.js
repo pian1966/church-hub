@@ -71,4 +71,38 @@ module.exports = async function (ctx) {
   });
   check(/^permission-denied,saved:/.test(lerAway), 'a staff member (with Member access) no longer sees who’s away – only their own (decided 4 Dec 2026)');
   await finish(s);
+
+  // The Leave Manager check (robot/leave-check.js): what the robot found, for Administrators and the Rector; the note in Messages; the robot's card
+  console.log('Leave – the Leave Manager check:');
+  const lcSeed = seedDocs(), lcDay = new Date(Date.now() + 2 * 36e5).toISOString().slice(0, 10);
+  const lcReq = Object.keys(lcSeed).find(k => k.startsWith('leaveRequests/') && lcSeed[k].status === 'Approved').split('/')[1];
+  lcSeed['leaveCheck/result'] = { day: lcDay, at: new Date().toISOString(), n: 3, lmOnly: ['LRX1|p06|SSL|2031-04-01|2031-04-02|Approved'], ctOnly: [lcReq], lmStaffOut: ['S9'], ctStaffOut: [] };
+  s = await session('linda.pillay@example.com', lcSeed); await s.go('leave/check');
+  const lcText = await s.text();
+  check(lcText.includes('Leave Manager check') && lcText.includes('In Leave Manager only') && lcText.includes('Lerato') && lcText.includes('Support Staff Leave') && lcText.includes('In Church & Trellis only') &&
+    lcText.includes('Leave Manager staff number S9') && (await s.page.$$('main table.simple tbody tr')).length === 2,
+    'Leave → Leave Manager check lists the booking in Leave Manager only (with the person’s name), the one in Church & Trellis only, and the staff number that couldn’t be matched');
+  await s.page.waitForTimeout(2500); docs = await s.docsNow();
+  const lcCard = docs['leaveCheck/card'] || {};
+  check((lcCard.staff || []).some(x => x.id === 'p06' && /@/.test(x.email)) && (lcCard.tell || []).some(x => x.id === 'p01') && !(lcCard.tell || []).some(x => x.id === 'p06'),
+    'an Administrator’s app keeps the robot’s card: the staff with their email, and who to tell (Administrators and the Rector – not other staff)');
+  await finish(s);
+  const lcFew = JSON.parse(JSON.stringify(lcSeed));   // Home shows the first 8 To do lines: fewer apps on, so Leave's lines are among them
+  lcFew['settings/church'].modules = Object.assign({}, lcFew['settings/church'].modules, { board: false, market: false, rosters: false });
+  s = await session('linda.pillay@example.com', lcFew); await s.go('home'); await s.settle();
+  check((await s.text()).includes('3 leave bookings to check against Leave Manager') && !!(await s.page.$('ul.todo a[href="#/leave/check"]')), 'Home’s To do has a line for the bookings to check');
+  await s.go('messages');
+  check((await s.text()).includes('3 leave bookings don’t match between Leave Manager and Church & Trellis') && !!(await s.page.$('main a[href="#/leave/check"]')),
+    'Messages has a note with the count (never a name or a date) and a link to see which');
+  await finish(s);
+  s = await session('lerato.khumalo@example.com', lcSeed); await s.page.waitForSelector('main h1');
+  const lcStaff = await s.page.evaluate(async () => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'read', e => e.code);
+    const out = [await r(fs.doc('leaveCheck/result').get()), await r(fs.doc('leaveCheck/card').get())];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(lcStaff === 'permission-denied,permission-denied', 'other staff can’t read what the robot found, or its card');
+  await s.go('leave/check');
+  check(!(await s.text()).includes('In Leave Manager only'), '…and the page shows them only their own leave');
+  await finish(s);
 };

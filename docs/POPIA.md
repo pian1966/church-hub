@@ -242,6 +242,18 @@ Volunteers list, as Leave Manager did. The robot that does it runs on GitHub's c
 minutes at a time and keeps nothing; its log never shows names or dates. Its Church & Trellis sign-in can only see that list.
 The privacy notice should mention Elvanto and GitHub as operators.
 
+## The Leave Manager check (while Leave Manager is still in use)
+Purpose: making sure no staff leave is lost or doubled while the church keeps leave in both Leave Manager and Church & Trellis
+(lawful basis: managing the church's employees). Once a day the robot (on GitHub's computers, keeping nothing) reads from the Leave
+Manager Sheet only each request's id, staff number, kind of leave, dates, status and the day it was asked, and each staff member's
+number and email – never names, reasons, notes or PINs – and from Church & Trellis only the same six fields of approved and waiting
+requests (never the reason). It also reads a small record kept by Administrators' apps: staff members' person ids and emails, and the
+emails of the Administrators and the Rector to tell. What it finds (codes, ids and dates of bookings in one system only) is kept in the
+church's database and seen only by Administrators and the Rector, who already see everyone's leave; opening the page is noted in the
+audit log, as it can include sick leave. The email and the note in Messages say only how many – never a name, a date or the kind of
+leave – and the public log shows counts only. Nothing is written back to either system. The service account can only read the Sheet.
+Everything is removed at switch-over (`docs/ELVANTO-ROBOT.md` step 6).
+
 ## Moving data in from Elvanto and Leave Manager
 The download from Elvanto or Leave Manager holds personal information (leave reasons can include health). It is read in the
 Administrator's browser and saved straight into the church's database in Johannesburg – never sent to GitHub, Claude or anyone else.

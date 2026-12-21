@@ -20,7 +20,7 @@ var Store = (function () {
   var KEY = 'church_hub_demo_v1';
   var COLLECTIONS = ['people', 'families', 'consents', 'notes', 'teams', 'positions', 'skills', 'services', 'assignments',
     'groups', 'customGroups', 'applicationDocuments', 'blockouts', 'dsr', 'breaches', 'audit', 'elvantoSync', 'robotStatus', 'guardians', 'noCollect', 'serveOffers', 'serveSwaps', 'awayAsks', 'crews', 'rosterPeriods', 'teamPools', 'declineNotes', 'officeNotes', 'elvantoFound', 'careGroups', 'careShare', 'words', 'wordIdeas', 'detailChanges', 'emailPrompts', 'messages', 'msgGroups', 'partnerApps', 'leaderBodies', 'archive', 'books', 'loans', 'libraryDuplicateIgnores', 'libraryChecks', 'bookReviews', 'libraryStats', 'board', 'market', 'marketPhotos', 'studies', 'events', 'eventSignups', 'appUse', 'history', 'pettyTins', 'pettyEntries', 'pettyMonths', 'pettyNames', 'remindPrefs', 'lifeAsks',
-    'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally'];
+    'care', 'careIll', 'careDue', 'visits', 'visitNotes', 'careNeeds', 'careRefs', 'careFlags', 'careReturns', 'careTeam', 'careRounds', 'careMonth', 'careStats', 'visitPlaces', 'careTally', 'leaveCheck'];
   var listeners = [], remoteListeners = [], errorListeners = [], leaveHooks = [], user = null, demoFiles = {};
   var leaveSnap = {};   // each leave request as last saved, to tell what changed
   /** "View as": an Administrator looking at Church & Trellis as another role would see it. Nothing is saved while it is on. */
@@ -2632,7 +2632,7 @@ var Store = (function () {
       if (may('privacy')) ['dsr', 'breaches'].forEach(function (c) { add(c, coll(c)); });   // the audit log: only when Privacy → Audit log opens, a page at a time (auditPage())
       if (may('settings')) add('emailPrompts', coll('emailPrompts'));
       // Everyone's leave: Administrators; the Rector once the settings are known (extras()); the stand-in approver while standing in
-      if (is('admin')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); }
+      if (is('admin')) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', coll('leaveAdjustments')); add('leaveCheck', coll('leaveCheck')); }   // and the Leave Manager check (firestore.rules leaveCheck)
       else if (standingIn()) { add('leaveRequests', coll('leaveRequests')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       else { add('leaveRequests', own('leaveRequests', 'staffId')); add('leaveAdjustments', own('leaveAdjustments', 'staffId')); }
       return p;
@@ -2999,7 +2999,7 @@ var Store = (function () {
       }
       if (!staffNow && me && raw.rosterConfig && !drafts && !want['assignments:all']) want['assignments:own'] = c('assignments').where('personId', '==', me);
       // The Rector: everyone's leave and dates away (decided 4 Dec 2026; firestore.rules leaveAll). Other staff see only their own.
-      if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); }
+      if (rectorNow()) { want['away:all'] = c('away'); want['leaveRequests:all'] = c('leaveRequests'); want['leaveAdjustments:all'] = c('leaveAdjustments'); want['leaveCheck:all'] = c('leaveCheck'); }   // and the Leave Manager check
       // The Rector also reads everyone's volunteering, and only reads it (15 Dec 2026; firestore.rules teamPools, serveSwaps,
       // crews, awayAsks, serveOffers): offers to serve or stop, who was asked to take someone's place, who is serving at each
       // service, the days-away asks and each team's list. No new power to change any of it - the roster team still does that.
@@ -3399,8 +3399,16 @@ var Store = (function () {
       if (!previewRole && !offlineNow()) setTimeout(function () {
         if (ready && session && !previewRole && !offlineNow() && Object.keys(raw).some(function (k) { return k.indexOf('lifeAsks:') === 0; })) lifeTidy();
       }, 4000);
-      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); } }, 2000);
+      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); } }, 2000);
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
+    }
+    /** Administrators: the Leave Manager check robot's card (leaveCheck/card; js/leave-check.js card): the staff (id and email, to match
+     *  Leave Manager's Staff tab) and who to tell (every Administrator and the Rector). Written only when it changed, and only while Leave is on. */
+    function syncLeaveCard() {
+      if (typeof LeaveCheck === 'undefined' || !partOn('leave') || !db.people) return;
+      var now = LeaveCheck.card(db.people, ((db.settings || {}).seniorPastorId) || ''), was = (raw.leaveCheck || {}).card || {};
+      if (JSON.stringify(now.staff) === JSON.stringify(was.staff || null) && JSON.stringify(now.tell) === JSON.stringify(was.tell || null)) return;
+      quietWrite('leaveCheck/card', { staff: now.staff, tell: now.tell, updatedAt: new Date().toISOString() });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
     function syncMinisters() {
@@ -3484,6 +3492,8 @@ var Store = (function () {
       if (db.settings) delete db.settings.brochures;
       ['families', 'teams', 'positions', 'services', 'skills', 'blockouts', 'dsr', 'breaches', 'elvantoSync', 'robotStatus', 'elvantoFound', 'guardians', 'noCollect', 'serveOffers', 'detailChanges', 'emailPrompts', 'msgGroups', 'partnerApps', 'libraryStats', 'applicationDocuments', 'libraryChecks'].forEach(function (c) { db[c] = arr(c); });
       // The Library: from its pages and what is on loan, while the pages are in use; otherwise the books themselves (catSt)
+      var lcAll = merged('leaveCheck', 'leaveCheck:all');   // the Leave Manager check: Administrators and the Rector
+      db.leaveCheck = Object.keys(lcAll).map(function (id) { var o = copy(lcAll[id]); o.id = id; return o; });
       db.books = catOn() ? Library.booksFromPages(raw.libraryCatalogue || {}, (outRec() || {}).o) : arr('books');
       db.libraryStats.forEach(function (x) { if (x.at !== undefined) x.at = stampText(x.at); });   // the screens see plain times
       var ignoredDuplicates = merged.apply(null, Object.keys(raw).filter(function (k) { return k.indexOf('libraryDuplicateIgnores') === 0; }));

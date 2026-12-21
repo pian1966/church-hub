@@ -624,6 +624,44 @@ await t('what the robot reads in Elvanto: it writes names and dates only; only A
   await cannot(db.admin.doc('elvantoFound/unavailable').set({ readAt: 'y', entries: [] }));
   await can(db.admin.doc('elvantoFound/unavailable').delete());
 });
+console.log('Leave Manager check');
+await t('the Leave Manager check robot lists Approved and Pending leave only – never one request by itself, never a write', async () => {
+  await can(list(robotDb.collection('leaveRequests').where('status', 'in', ['Approved', 'Pending'])));
+  await cannot(list(robotDb.collection('leaveRequests')));                                                      // a cancelled one is there: refused
+  await cannot(list(robotDb.collection('leaveRequests').where('status', 'in', ['Approved', 'Cancelled'])));
+  await cannot(read(robotDb, 'leaveRequests/L1'));
+  await cannot(robotDb.doc('leaveRequests/L1').update({ status: 'Cancelled' }));
+  await cannot(robotDb.doc('leaveRequests/R1').set({ staffId: 'p05', type: 'SSL', status: 'Approved', start: '2027-03-03', end: '2027-03-03' }));
+  await cannot(list(robotDb.collection('leaveAdjustments'))); await cannot(read(robotDb, 'leave/config'));
+  await cannot(list(impostor.collection('leaveRequests').where('status', 'in', ['Approved', 'Pending'])));
+});
+await t('the check’s card: kept by Administrators; read by them, the Rector and the robot', async () => {
+  const card = { staff: [{ id: 'p05', email: 'sipho@example.com' }], tell: [{ id: 'p01', email: 'linda@example.com' }], updatedAt: '2027-03-08T06:00:00.000Z' };
+  await can(db.admin.doc('leaveCheck/card').set(card));
+  await cannot(db.admin.doc('leaveCheck/card').set(Object.assign({}, card, { reason: 'x' })));
+  await cannot(db.admin.doc('leaveCheck/card').set(Object.assign({}, card, { staff: 'p05' })));
+  await cannot(db.pastor.doc('leaveCheck/card').set(card)); await cannot(robotDb.doc('leaveCheck/card').set(card));
+  await can(read(robotDb, 'leaveCheck/card')); await can(read(db.admin, 'leaveCheck/card'));
+  for (const r of ['pastor', 'kids', 'rosters', 'member', 'attendee']) await cannot(read(db[r], 'leaveCheck/card'));
+  await cannot(read(andileLv, 'leaveCheck/card'));                                                              // another Pastor, every tick
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').set({ seniorPastorId: 'p02' }, { merge: true }));
+  await can(read(db.pastor, 'leaveCheck/card')); await can(list(db.pastor.collection('leaveCheck')));           // the Rector
+  await env.withSecurityRulesDisabled(c => c.firestore().doc('settings/church').update({ seniorPastorId: firebase.firestore.FieldValue.delete() }));
+});
+await t('the check’s result: written by the robot only, codes, ids and dates only', async () => {
+  const res = { day: '2027-03-08', at: '2027-03-08T04:41:00.000Z', n: 3, lmOnly: ['LR4|p05|SSL|2027-04-01|2027-04-01|Approved', 'LR5|p05|SL|2027-04-02|2027-04-03|Pending'], ctOnly: ['L11'], lmStaffOut: ['S3'], ctStaffOut: ['p08'] };
+  await can(robotDb.doc('leaveCheck/result').set(res));
+  await can(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { n: 0, lmOnly: [], ctOnly: [], lmStaffOut: [], ctStaffOut: [] })));
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmOnly: ['LR4|p05|SSL|2027-04-01|2027-04-01|Approved|Hospital'] })));   // a reason tagged on
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmOnly: ['LR4|Sipho Ndlovu|SSL|2027-04-01|2027-04-01|Approved'] })));    // a name
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmOnly: ['LR4|p05|SSL|2027-04-01|2027-04-01|Cancelled'] })));
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { ctOnly: ['L11 Flu'] })));
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmStaffOut: ['sipho@example.com'] })));
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { note: 'x' })));
+  await cannot(db.admin.doc('leaveCheck/result').set(res)); await cannot(robotDb.doc('leaveCheck/other').set(res));
+  await can(read(db.admin, 'leaveCheck/result')); await cannot(read(db.pastor, 'leaveCheck/result')); await cannot(read(db.member, 'leaveCheck/result'));
+  await cannot(robotDb.doc('leaveCheck/result').delete()); await can(db.admin.doc('leaveCheck/result').delete());
+});
 await t('another account using the robot’s email gets nothing', async () => {
   await cannot(list(impostor.collection('elvantoSync'))); await cannot(read(impostor, 'settings/church'));
 });

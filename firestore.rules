@@ -1463,6 +1463,9 @@ service cloud.firestore {
     // approver while standing in); Administrators (and the Rector with the "leave" tick) approve.
     match /leaveRequests/{id} {
       allow read: if leaveAll() || standIn() || mine(resource.data.staffId);
+      // The Leave Manager check robot (robot/leave-check.js, daily, while Leave Manager runs alongside; decided 21 Dec 2026): it lists
+      // Approved and Pending requests only (its query must say so), and only reads - it asks for six fields, never the reason
+      allow list: if robot() && resource.data.status in ['Approved', 'Pending'];
       allow create: if leaveMay() || (mine(request.resource.data.staffId) && (
         request.resource.data.status == 'Pending'
         || (request.resource.data.status == 'Approved'
@@ -1477,6 +1480,28 @@ service cloud.firestore {
     match /leaveAdjustments/{id} {
       allow read: if leaveAll() || mine(resource.data.staffId);
       allow write: if leaveMay();
+    }
+    // The Leave Manager check (robot/leave-check.js, js/leave-check.js; retired with Leave Manager). Read by Administrators, the Rector and
+    // the robot. card: kept by Administrators' apps - the staff (person id and email, to match Leave Manager's Staff tab) and who to tell
+    // (Administrators and the Rector: person id and email). result: written by the robot - codes, ids and dates only, each entry checked
+    // whole so no name, email, reason or note can travel in it.
+    match /leaveCheck/{doc} {
+      function okCard(d) {
+        return d.keys().hasOnly(['staff', 'tell', 'updatedAt', '_at']) && d.staff is list && d.staff.size() <= 300
+          && d.tell is list && d.tell.size() <= 40 && d.get('updatedAt', '') is string;
+      }
+      function okResult(d) {
+        return d.keys().hasOnly(['day', 'at', 'n', 'lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut'])
+          && d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.at is string && d.at.matches('[0-9T:.Z+-]{0,40}') && d.n is int
+          && d.lmOnly is list && d.lmOnly.size() <= 200 && d.ctOnly is list && d.ctOnly.size() <= 200
+          && d.lmStaffOut is list && d.lmStaffOut.size() <= 100 && d.ctStaffOut is list && d.ctStaffOut.size() <= 100
+          && d.lmOnly.join(',').matches('([A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending))?(,[A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending))*')
+          && d.ctOnly.concat(d.lmStaffOut).concat(d.ctStaffOut).join(',').matches('[A-Za-z0-9_,-]*');
+      }
+      allow read: if leaveAll() || robot();
+      allow create, update: if doc == 'card' && admin() && okAt() && okCard(request.resource.data);
+      allow create, update: if doc == 'result' && robot() && okResult(request.resource.data);
+      allow delete: if admin();
     }
 
     // ---------- Elvanto: approved leave as Unavailable Volunteers (names and dates only) ----------

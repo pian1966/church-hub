@@ -52,3 +52,5 @@
 .tour-look { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 .tour-btns { display: flex; gap: 8px; justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .tour-ring { animation: none; } }
+
+.help-manual { margin: 22px 2px 6px; font-size: 15px; }

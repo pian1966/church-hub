@@ -1,0 +1,500 @@
+{
+  "width": 390,
+  "height": 844,
+  "people": {
+    "volunteer": "p14",
+    "coordinator": "p05",
+    "leader": "p08",
+    "volunteer2": "p03",
+    "volunteer3": "p15"
+  },
+  "sourceOnly": {
+    "Yes, that's me": "the screen after a real sign-in code, which the demo cannot give",
+    "I don't have my own number": "the screen after a real sign-in code, which the demo cannot give",
+    "I'm free – no days away": "shows only when the church office has asked everyone whether they will be away before a new roster, which the demo does not do",
+    "Are you away soon?": "the title of a message the church office sends before a new roster is made; the demo has none",
+    "Planning the roster": "shows only on Me → Serving while the church office is asking everyone about days away; the demo is not asking",
+    "Can you take my place?": "a message that exists only after someone else says they cannot come, which the demo does not have",
+    "Yes, I'll do it": "shows only when someone has asked you to take their place, which the demo does not have",
+    "Sorry, I can't": "shows only when someone has asked you to take their place, which the demo does not have",
+    "I can come after all": "shows only while someone is being asked to take your place, which the demo does not have",
+    "Yes to all in": "shows only when two or more requests wait in the same month, which the demo does not have",
+    "Send me an SMS reminder": "shows only for a person with no email address on their record; the demo volunteers all have one",
+    "Stop SMS reminders": "shows only after a person with no email address has agreed to SMS reminders",
+    "Switch on": "shows only after email reminders have been switched off, which would change the demo person",
+    "Ask everyone in this position": "shows only when the department has chosen to ask everyone in the position, which the demo has not",
+    "Just tell my leader": "shows only when the department has chosen to ask everyone in the position, which the demo has not"
+  },
+  "shots": [
+    {
+      "id": "signin",
+      "file": "signin.png",
+      "who": "signed-out",
+      "ring": {
+        "text": "Sign in with Google"
+      },
+      "mustShow": [
+        "Email me a link",
+        "I have a sign-in code"
+      ]
+    },
+    {
+      "id": "signin-number",
+      "file": "signin-number.png",
+      "who": "signed-out",
+      "steps": [
+        {
+          "click": {
+            "text": "Sign in with my number"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Sign in",
+        "exact": true
+      }
+    },
+    {
+      "id": "signin-code",
+      "file": "signin-code.png",
+      "who": "signed-out",
+      "steps": [
+        {
+          "click": {
+            "text": "I have a sign-in code"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Continue",
+        "exact": true
+      }
+    },
+    {
+      "id": "no-access",
+      "file": "no-access.png",
+      "who": "signed-out",
+      "user": "nobody@example.com",
+      "mustShow": [
+        "No access yet"
+      ],
+      "ring": {
+        "text": "Sign out"
+      }
+    },
+    {
+      "id": "home-volunteer",
+      "file": "home-volunteer.png",
+      "who": "volunteer",
+      "route": "home",
+      "ring": {
+        "css": ".tabbar a[href=\"#/me\"]"
+      }
+    },
+    {
+      "id": "who-volunteer",
+      "file": "who-volunteer.png",
+      "who": "volunteer",
+      "route": "serve"
+    },
+    {
+      "id": "who-coordinator",
+      "file": "who-coordinator.png",
+      "who": "coordinator",
+      "route": "rosters",
+      "ring": {
+        "text": "Departments",
+        "exact": true
+      }
+    },
+    {
+      "id": "who-leader",
+      "file": "who-leader.png",
+      "who": "leader",
+      "leads": "tech",
+      "route": "rosters",
+      "ring": {
+        "text": "Ask for someone to join"
+      }
+    },
+    {
+      "id": "me-volunteer",
+      "file": "me-volunteer.png",
+      "who": "volunteer",
+      "route": "me",
+      "ring": {
+        "text": "Serving",
+        "exact": true
+      },
+      "mustShow": [
+        "Coming up",
+        "Add days away"
+      ]
+    },
+    {
+      "id": "me-request",
+      "file": "me-request.png",
+      "who": "volunteer2",
+      "route": "me",
+      "ring": {
+        "text": "I can’t make it"
+      },
+      "mustShow": [
+        "Can you serve?"
+      ]
+    },
+    {
+      "id": "serve-volunteer",
+      "file": "serve-volunteer.png",
+      "who": "volunteer",
+      "route": "serve",
+      "ring": {
+        "text": "Offer to join"
+      },
+      "mustShow": [
+        "You’ll join the team straight away"
+      ]
+    },
+    {
+      "id": "serve-offer",
+      "file": "serve-offer.png",
+      "who": "volunteer",
+      "route": "serve",
+      "steps": [
+        {
+          "click": {
+            "text": "Offer to join"
+          }
+        }
+      ],
+      "ring": {
+        "css": "#modal .btn.primary"
+      },
+      "mustShow": [
+        "How often could you serve?"
+      ]
+    },
+    {
+      "id": "serve-welcome",
+      "file": "serve-welcome.png",
+      "who": "volunteer",
+      "route": "serve",
+      "steps": [
+        {
+          "click": {
+            "text": "Offer to join"
+          }
+        },
+        {
+          "click": {
+            "css": "#modal [data-act=\"serve:send\"]"
+          }
+        }
+      ],
+      "ring": {
+        "css": "#modal .btn.primary"
+      },
+      "mustShow": [
+        "Welcome to the department"
+      ]
+    },
+    {
+      "id": "serve-waiting",
+      "file": "serve-waiting.png",
+      "who": "volunteer",
+      "route": "serve",
+      "steps": [
+        {
+          "click": {
+            "text": "Ask to join"
+          }
+        },
+        {
+          "click": {
+            "css": "#modal [data-act=\"serve:send\"]"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Take back"
+      },
+      "mustShow": [
+        "Waiting for an answer"
+      ]
+    },
+    {
+      "id": "serve-team",
+      "file": "serve-team.png",
+      "who": "volunteer3",
+      "route": "serve",
+      "steps": [
+        {
+          "click": {
+            "text": "Ask to join a team"
+          }
+        }
+      ],
+      "ring": {
+        "css": "#modal .dlg-foot .btn:last-child"
+      },
+      "mustShow": [
+        "Which team?"
+      ]
+    },
+    {
+      "id": "together-volunteer",
+      "file": "together-volunteer.png",
+      "who": "volunteer",
+      "route": "rosters/together",
+      "ring": {
+        "text": "Ask to serve with someone"
+      },
+      "mustShow": [
+        "Serving together"
+      ]
+    },
+    {
+      "id": "together-window",
+      "file": "together-window.png",
+      "who": "volunteer",
+      "route": "rosters/together",
+      "steps": [
+        {
+          "click": {
+            "text": "Ask to serve with someone"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Always together"
+      },
+      "mustShow": [
+        "How important is it?"
+      ]
+    },
+    {
+      "id": "me-serving",
+      "file": "me-serving.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "ring": {
+        "text": "Change",
+        "exact": true
+      },
+      "mustShow": [
+        "Where I serve"
+      ]
+    },
+    {
+      "id": "me-serving-together",
+      "file": "me-serving-together.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "ring": {
+        "css": "a[href=\"#/rosters/together\"]"
+      },
+      "mustShow": [
+        "Serve with family or friends"
+      ]
+    },
+    {
+      "id": "serving-change",
+      "file": "serving-change.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "steps": [
+        {
+          "click": {
+            "text": "Change",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "text": "I’d like a break for now"
+      },
+      "mustShow": [
+        "Change how you serve"
+      ]
+    },
+    {
+      "id": "me-teams",
+      "file": "me-teams.png",
+      "who": "volunteer2",
+      "route": "me/serve",
+      "ring": {
+        "text": "My teams"
+      },
+      "mustShow": [
+        "Band A"
+      ]
+    },
+    {
+      "id": "days-away",
+      "file": "days-away.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "text": "Add days away"
+      },
+      "mustShow": [
+        "Days you can’t serve"
+      ]
+    },
+    {
+      "id": "days-away-window",
+      "file": "days-away-window.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "Add days away"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Save",
+        "exact": true
+      },
+      "mustShow": [
+        "Longer time away"
+      ]
+    },
+    {
+      "id": "days-away-saved",
+      "file": "days-away-saved.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Days away",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "text": "Add days away"
+          }
+        },
+        {
+          "click": {
+            "css": "#modal .aw-day:nth-child(4)"
+          }
+        },
+        {
+          "click": {
+            "text": "Save",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "css": "[data-act=\"rosters:delaway\"]"
+      },
+      "mustShow": [
+        "Away"
+      ]
+    },
+    {
+      "id": "cant-make-it",
+      "file": "cant-make-it.png",
+      "who": "volunteer2",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "I can’t make it"
+          }
+        }
+      ],
+      "ring": {
+        "text": "Send",
+        "exact": true
+      },
+      "mustShow": [
+        "Can’t make it?"
+      ]
+    },
+    {
+      "id": "reminders",
+      "file": "reminders.png",
+      "who": "volunteer",
+      "route": "me/serve",
+      "ring": {
+        "text": "How should we remind you?"
+      },
+      "mustShow": [
+        "When you are serving soon"
+      ]
+    },
+    {
+      "id": "messages-write",
+      "file": "messages-write.png",
+      "who": "volunteer",
+      "route": "messages",
+      "steps": [
+        {
+          "click": {
+            "text": "Write",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "text": "Send",
+        "exact": true
+      },
+      "mustShow": [
+        "Office"
+      ]
+    },
+    {
+      "id": "help-volunteer",
+      "file": "help-volunteer.png",
+      "who": "volunteer",
+      "route": "help",
+      "ring": {
+        "text": "Open the manual"
+      },
+      "mustShow": [
+        "Browse by topic"
+      ]
+    },
+    {
+      "id": "me-consent",
+      "file": "me-consent.png",
+      "who": "volunteer",
+      "route": "me",
+      "steps": [
+        {
+          "click": {
+            "text": "Consent",
+            "exact": true
+          }
+        }
+      ],
+      "ring": {
+        "text": "Change my choices"
+      },
+      "mustShow": [
+        "Church directory"
+      ]
+    }
+  ]
+}

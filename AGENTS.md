@@ -29,6 +29,7 @@ Claude also works on this repository, often at the same time.
 
 ## Running the tests
 Plain HTML/CSS/JavaScript, no build step; Node 22.
+- The manual: `node tests/manual.test.js` (quick); pictures are retaken with `node tools/manual-shots.js` (`CLAUDE.md`, "The manual").
 - Rules files and languages: `node tests/<name>.test.js` (the list is in `.github/workflows/tests.yml`).
 - The browser test: `npm i --no-save playwright@1 && npx playwright install chromium`, then `node tests/app.test.js`.
 - The security rules test needs the Firestore emulator (Java): `npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13`,

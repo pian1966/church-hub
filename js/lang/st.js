@@ -5556,6 +5556,7 @@ I18n.add('st', {
     "I couldn’t find an exact answer, but these help pages may help:": "Ke hlolehile ho fumana karabo e nepahetseng, empa maqephe ana a thuso a ka thusa:",
     "These help pages may help:": "Maqephe ana a thuso a ka thusa:",
     "Browse by topic": "Sheba ka sehlooho",
+    "Open the manual: step-by-step guides with pictures": "Bula buka ea litaelo: litataiso tsa mohato ka mohato tse nang le litšoantšo",
     "Do this now": "Etsa sena hona jwale",
     "Next": "E latelang",
     "Pause": "Ema",
@@ -6860,6 +6861,7 @@ I18n.add('st', {
     "Add with an Okay…": "Kenya ka Ho lokile…",   // needs a fluent speaker
     "Tap each service you could serve at.": "Tobetsa tshebeletso e nngwe le e nngwe eo o ka sebeletsang ho yona.",   // needs a fluent speaker
     "Positions one person can’t do at the same service as this one": "Mebaka eo motho a le mong a sa kang a e etsa tshebeletsong e le nngwe le ona ona",   // needs a fluent speaker
+    "New: the Volunteer manual, with pictures, for signing in, finding a place to serve, days away and answering a turn. Open it from Help.": "E ncha: buka ea litaelo ea baithaopi, e nang le litšoantšo, mabapi le ho kena, ho fumana sebaka sa ho sebeletsa, matsatsi a ho ba siyo le ho araba nako ea ho sebeletsa. E bule ho Thuso.",  // needs a fluent speaker
     "Serve and Me now say what happens next: who will look at your request, when you sent it, and that your place is still yours until someone says yes. On Rosters, a published month says that volunteers can see it and answer.": "Serve le Nna di bolela jwale se tla etsahala hamorao: ya tla sheba kopo ya hao, ha o e rometse neng, le hore sebaka sa hao e sa ntse e le sa hao ho fihlela motho a re ee. Ho Mananeo, khoeli e phatlalalitsweng e re bahlanka ba ka e bona mme ba araba.",  // needs a fluent speaker
     "Roster fixes: People → Edit volunteering no longer gives every position the same services, the main button above the roster no longer offers to turn a published month back into a draft, and a draft no longer shows up as a request to answer.": "Ditokiso tsa lenane: Batho → Fetola boithaopo ha ba sa fe boemo bohle ditshebeletso tse tshwanang, konopo e kgolo hodima lenane ha e sa fana ka ho kgutlisetsa kgwedi e phatlaladitsweng ho ba moralo, mme moralo ha o sa bonahale e le kopo e lokelang ho arajwa.",
     "I can’t make it no longer lists the people who are free: your department leader and the church office are told and find someone, or, where the team asks everyone, you choose between asking the whole team and just telling your leader.": "Ha nka kgone ho tla ha e sa thathamise batho ba lokolohileng: moetapele wa lefapha la hao le ofisi ya kereke ba a tsebiswa mme ba fumana motho, kapa, moo sehlopha se kopang bohle, o kgetha pakeng tsa ho kopa sehlopha sohle le ho tsebisa moetapele wa hao feela.",

@@ -312,6 +312,11 @@ module.exports = async function (ctx) {
   const month = svcs[0].date.slice(0, 7);
   const same = svcs.filter(x => x.date.slice(0, 7) === month && x.id !== tapSeed['assignments/kTim'].serviceId);
   const later = svcs.filter(x => x.date.slice(0, 7) > month);
+  // The demo only has Sundays up to about seven weeks ahead, so near the end of a month there are fewer than three in later months: add the missing ones (5 weeks apart, so each is in a later month)
+  for (let i = 0; later.length < 3; i++) {
+    const last = later.length ? later[later.length - 1] : svcs[svcs.length - 1], dt = new Date(last.date + 'T12:00:00Z'); dt.setUTCDate(dt.getUTCDate() + 35);
+    const add = Object.assign({}, last, { id: 'xLater' + i, date: dt.toISOString().slice(0, 10) }); tapSeed['services/' + add.id] = JSON.parse(JSON.stringify(add)); svcs.push(add); later.push(add);
+  }
   turn('kLater1', later[0], 'sound'); turn('kLater2', later[1], 'sound'); turn('kLater3', later[2], 'sound', { trainee: true });
   tapSeed['assignments/kTeacher'] = Object.assign({}, tapSeed['assignments/kLater3'], { personId: 'p15', trainee: false, status: 'accepted' });
   tapSeed['assignments/kLater1'].cover = ['p15']; tapSeed['assignments/kLater1'].coverNames = ['Clare J.'];

@@ -437,13 +437,14 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   sign-in comes from Firebase Auth's own storage and the access list from the copy, so Church & Trellis loads as usual. Wiped
   (`wipe()`: terminate, `clearPersistence`, open again) at sign-out, when the access list says they have no access, and when
   another email address's copy is still there (`church_hub_offline_owner:<projectId>`).
-- **One church's names** (0.160.7; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
+- **One church's names** (0.160.9; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
   carries its project id – `here(base)`, which asks `Church.key` (`js/church.js`, the list is `Church.PER_CHURCH`) – so two churches
   signed in on one browser with the same email never share waiting changes, sync cursors or the rest, and sign-out and the wipes clear
   only this church's names. The demo keeps the old names. Kept for the whole device on purpose: `church_hub_signin_email`,
   `church_hub_shared_computer`, `Store.pref` (display choices) and the once-a-day update check. Names from before (no church in them)
   belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
-  only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes joined by record, never dropped).
+  only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
+  lists the new list's entry is kept – `Church.joinWaiting`).
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
   `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).

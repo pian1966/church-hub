@@ -225,6 +225,14 @@ The detailed items below stay as the long list; tick them off as each phase land
 - ⬜ A second Roster coordinator who publishes a month again (after it was put back to draft) asks everyone a second time, even people who said yes: `publishgo`
   leaves out only people whose message this coordinator can see (`toldAlready`). Administrators and Pastors see them all, so it is right for them.
 - ⬜ **Send updates** clears its list and says "told" before the database has answered; if the message is refused, it is forgotten (an error shows). Clear each one once saved.
+- ⬜ **Before a second church can be saved on a device** (task 011; from the Architect's read of PR 621, 21 Dec 2026 – none of it can happen while nothing in the app
+  saves a church): (1) the fingerprint and face lock (`church_hub_biolock`) is one for the device, so signing out of one church takes it off for the other –
+  its own step, with the Architect's read (sign-in); (2) the sign-in email link drops `?c=` and `church_hub_signin_email` is one name for the device;
+  (3) the shared or public computer tick wipes only the church it was ticked on – the other church's kept names and copy go only when that church is next opened and signed out;
+  (4) names from before 0.160.9 that are waiting for their own church (`church_hub_keys_owner`) are never cleared if that church is never opened again –
+  clear them at a sign-out, or after some weeks; (5) on a full device the owner of those names can't be written down, so it is decided at a later opening –
+  decide it before `Church.save` can run; (6) two tabs each keep their own copy of the waiting list and the last to save wins (older than this change;
+  `Church.joinWaiting` keeps one entry per record the same way).
 
 **Found 8 Dec 2026 while building who may set service dates:**
 - ⬜ **One "Church secretary" setting** (Opus, rules): today the secretary is whoever is a Roster coordinator or is listed under Settings -> Church Services ->
@@ -693,6 +701,9 @@ locked or deleted for being late. Still to do:
   The weekly card, the monthly reminder and the on/off switch are built (0.95.0); the office still has to collect each church's
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
   church the list. It can also keep a true history of who saw which card, so a joining church never causes an early repeat.
+  Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
+  the churches' own rules do not change). Next: step `prayer-cards-office-data` (Opus, its prompt is at the end of the design), once
+  the owner has answered the design's decisions. History, the six-monthly reminder and thanksgiving follow as later steps.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

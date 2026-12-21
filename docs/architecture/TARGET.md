@@ -38,7 +38,7 @@ Order of precedence (first that gives a usable config wins):
 `js/firebase-config.js` changes from `window.CHURCH_HUB_FIREBASE = window.CHURCH_HUB_FIREBASE || {…}` semantics only
 in that `church.js` may already have set it. Keep the `||`.
 
-Per-church device keys (built 0.160.7): everything `js/store.js` keeps for one church on the device – `church_hub_who:`,
+Per-church device keys (built 0.160.9): everything `js/store.js` keeps for one church on the device – `church_hub_who:`,
 `church_hub_offline_owner`, the waiting changes, the sync cursors and the rest, listed in `Church.PER_CHURCH` – carries the
 project id (`Church.key`), so two churches on one device never share them; older names are moved once (`Church.moveOldKeys`).
 `church_hub_signin_email` stays one name for the device (sign-in unchanged).

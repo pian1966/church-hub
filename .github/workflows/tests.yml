@@ -81,6 +81,8 @@ jobs:
         run: node tests/thread-gate.test.js
       - name: Version numbers (every file fetched again after an update)
         run: node tests/versions.test.js
+      - name: The manual (pictures, button names, version lines, links)
+        run: node tests/manual.test.js
       - name: Why Firebase refused the rules (what the publish workflow may print)
         run: node tests/rules-release-reason.test.js
       - name: The true compiled size of the rules (what the publish workflow and "Rules size" may print)
@@ -155,7 +157,7 @@ jobs:
           - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading,biolock' }
           - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
           - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,teams,dates' }
-          - { name: D, parts: 'conflicts,conflicts-screens,partners,people-details,photo-adjust,signin,life,support,events,languages,petty,currency-symbol,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search,wallet-tooltips' }
+          - { name: D, parts: 'conflicts,conflicts-screens,partners,people-details,photo-adjust,signin,life,support,events,languages,petty,currency-symbol,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search,wallet-tooltips,manual' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

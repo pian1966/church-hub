@@ -109,6 +109,22 @@ s = mem({ church_hub_keys_owner: '@built-in', ['church_hub_waiting:' + EMAIL]: w
 Church.moveOldKeys(s, A, BUILT_IN_PAGE);
 ok(s.getItem('church_hub_waiting:' + A + ':' + EMAIL) === waiting('a/1') && s.getItem('church_hub_waiting:' + A + ':faith.adams@example.com') === waiting('b/2'), 'each email’s list keeps its own name');
 
+// The Architect's read (PR 621), check 3: every way a sign-in's address can look – an email, a number and PIN, a church number –
+// has an "@" in it, so it can never be taken for a project id; another church's names are never taken for old ones.
+console.log('Old and new names are never confused');
+const PIN = '27821234567-1@pin.church-hub.invalid', NUM = 'c1042-2@pin.church-hub.invalid';
+s = mem({ church_hub_keys_owner: '@built-in',
+  ['church_hub_waiting:' + PIN]: waiting('blockouts/b2'), ['church_hub_waiting:' + NUM]: waiting('blockouts/b3'),
+  ['church_hub_sync:' + PIN + ':p9:member:']: '{"people":{"at":7}}', ['church_hub_late:' + NUM + ':p3']: '["a2"]',
+  ['church_hub_waiting:' + B + ':' + EMAIL]: waiting('people/p1'), ['church_hub_sync:' + B + ':' + PIN + ':p9:member:']: '{"people":{"at":9}}',
+  ['church_hub_stamps:' + B]: '1' });
+ok(Church.moveOldKeys(s, A, BUILT_IN_PAGE) === 4, 'a number and PIN, and a church number: their old names are moved (4 of 4)');
+ok(s.getItem('church_hub_waiting:' + A + ':' + PIN) === waiting('blockouts/b2') && s.getItem('church_hub_waiting:' + A + ':' + NUM) === waiting('blockouts/b3')
+  && s.getItem('church_hub_sync:' + A + ':' + PIN + ':p9:member:') === '{"people":{"at":7}}' && s.getItem('church_hub_late:' + A + ':' + NUM + ':p3') === '["a2"]', '…each to this church’s name, whole');
+ok(s.getItem('church_hub_waiting:' + B + ':' + EMAIL) === waiting('people/p1') && s.getItem('church_hub_sync:' + B + ':' + PIN + ':p9:member:') === '{"people":{"at":9}}'
+  && s.getItem('church_hub_stamps:' + B) === '1', 'another church’s names are not old names: left exactly as they were');
+ok(!Object.keys(s.dump()).some(k => k.indexOf(A + ':' + B) > 0), '…and nothing of church B’s ended up under church A');
+
 console.log('js/store.js names every per-church key through here()');
 const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'store.js'), 'utf8');
 Church.PER_CHURCH.forEach(base => {
@@ -117,6 +133,13 @@ Church.PER_CHURCH.forEach(base => {
 });
 ok(/Church\.moveOldKeys\(localStorage, HERE/.test(src) && src.indexOf('Church.moveOldKeys') < src.indexOf("here('church_hub_late:')"), 'the old names are moved before any key is read');
 ok(/var HERE = LIVE &&/.test(src), 'only in live mode (the demo keeps today’s names)');
+// A name added to js/store.js later must be put on one list or the other (the Architect's read, check 4): per church
+// (Church.PER_CHURCH, through here()) or, on purpose, one name for the whole device.
+const WHOLE_DEVICE = ['church_hub_demo_v1', 'church_hub_signin_email', 'church_hub_shared_computer', 'church_hub_pref_'];
+const named = Array.from(new Set((src.match(/'church_hub_[A-Za-z0-9_:]*'/g) || []).map(x => x.slice(1, -1))));
+const stray = named.filter(k => Church.PER_CHURCH.indexOf(k) < 0 && WHOLE_DEVICE.indexOf(k) < 0);
+ok(named.length >= Church.PER_CHURCH.length && !stray.length, 'every church_hub_ name in js/store.js is per church or, on purpose, for the whole device' + (stray.length ? ' – not on either list: ' + stray.join(', ') : ''));
+ok(WHOLE_DEVICE.every(k => Church.PER_CHURCH.indexOf(k) < 0 && src.indexOf("here('" + k + "')") < 0), 'the whole-device names never go through here()');
 
 console.log(fails ? '\n' + fails + ' failed' : '\nAll passed');
 process.exit(fails ? 1 : 0);

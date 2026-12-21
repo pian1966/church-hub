@@ -62,6 +62,8 @@ ok(listed.every(f => files.includes(f)), 'every picture listed in shots.json exi
 ok(spec.shots.every(s => /^[\w-]+$/.test(s.id) && /^[\w-]+\.png$/.test(s.file) && (s.who === 'signed-out' || spec.people[s.who || 'volunteer'])), 'every shot has an id, a file name and a person to sign in as');
 const used = new Set(); index.manuals.forEach(m => m.pages.forEach(p => C.analyse(real.read(m.id + '/' + p.file)).images.forEach(i => used.add(i.slice(4)))));
 ok(listed.every(f => used.has(f)), 'every picture the robot takes is used on a page' + (listed.filter(f => !used.has(f)).length ? ' – unused: ' + listed.filter(f => !used.has(f)).join(', ') : ''));
+const day = new Date(spec.today);
+ok(typeof spec.today === 'string' && !isNaN(day) && /^\d{4}-\d\d-\d\dT/.test(spec.today) && new Date(spec.today.slice(0, 10) + 'T12:00:00Z').getUTCDay() === 0, '"today" in shots.json is a real date and a Sunday (the demo volunteer\'s only turn is on "last Sunday", which is coming up only on that Sunday)');
 Object.keys(real.sourceOnly).forEach(b => ok(String(real.sourceOnly[b]).length > 10, 'the name "' + b + '" is allowed without a screen, and says why'));
 
 /* ---------- each check really fails (a deliberately broken copy) ---------- */

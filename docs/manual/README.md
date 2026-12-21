@@ -38,10 +38,11 @@ The robot needs Playwright, like the browser test: `npm i --no-save playwright &
 { "id": "home-volunteer", "file": "home-volunteer.png", "who": "volunteer", "route": "home",
   "steps": [ { "click": { "text": "Sign in with my number" } } ],
   "ring": { "text": "Me", "exact": true },
-  "mustShow": ["Good evening"] }
+  "mustShow": ["Good morning"] }
 ```
 
 - `who`: `volunteer`, `coordinator` or `leader` (made-up people signed in to the demo church; `people` at the top of the file), or `signed-out` (the real sign-in screen; add `"user": "x@example.com"` to see **No access yet**).
+- `today`: the one day the robot always works on (a Sunday: 20 Dec 2026). It sets the browser's clock to it on every page it opens, because the demo church's dates are made from today's date and some screens change with the weekday (the volunteer's **Coming up** heading shows only on the Sunday of their one turn). Without it the picture check failed on every day but a Sunday. `node tests/manual.test.js` checks that it is a real Sunday.
 - `leads`: a department id (for example `"tech"`) that the signed-in person leads and rosters themselves. The demo church has no department leader and its data is shared with the browser tests, so the robot adds this for that one page only (nothing on disk changes).
 - `route`: where to go after signing in (`rosters`, `serve`, `me/serve`…).
 - `steps`: taps in order: `click` (by `text`, or `css`), `fill` with a `value`, `goto`, `wait`.

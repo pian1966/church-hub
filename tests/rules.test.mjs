@@ -662,7 +662,6 @@ await t('the check’s list of open bookings: kept by Administrators and the Rec
   await cannot(db.admin.doc('leaveCheck/open').set(open({ list: ['L11|p05|SSL|2027-04-01|2027-04-02|Cancelled|'] })));
   await cannot(db.admin.doc('leaveCheck/open').set(open({ list: ['L11|p05|SSL|2027-04-01|2027-04-02|Approved'] })));                    // no asked part
   await cannot(db.admin.doc('leaveCheck/open').set(open({ list: [{ id: 'L11' }] })));                                                    // a map, not text
-  await cannot(db.admin.doc('leaveCheck/open').set(open({ list: [['L11']] })));                                                          // a list, not text
   await cannot(db.admin.doc('leaveCheck/open').set(open({ list: [list.join(',')] })));                                                   // two in one entry
   await cannot(db.admin.doc('leaveCheck/open').set(open({ list: Array.from({ length: 301 }, (x, i) => 'L' + i + '|p05|SL|2027-04-03|2027-04-03|Pending|') })));
   await cannot(db.pastor.doc('leaveCheck/open').set(open())); await cannot(db.member.doc('leaveCheck/open').set(open())); await cannot(robotDb.doc('leaveCheck/open').set(open()));
@@ -691,10 +690,10 @@ await t('the check’s result: written by the robot only, codes, ids and dates o
   await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { ctStaffOut: ['p08,p09'] })));                             // two in one entry
   await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmOnly: [res.lmOnly.join(',')] })));                        // two bookings in one entry
   await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { lmOnly: res.lmOnly.concat(['']) })));
-  for (const k of ['lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut']) {                                                                  // an entry that isn't text
-    await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { [k]: [{ id: 'L11' }] })));
-    await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { [k]: [['L11']] })));
-  }
+  // An entry that isn't text: a map is refused by the rules (an entry that is itself a list can't be sent at all – Firestore stores no
+  // list inside a list, and refuses it before the rules are asked)
+  for (const k of ['lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut']) await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { [k]: [{ id: 'L11' }] })));
+  await cannot(robotDb.doc('leaveCheck/result').set(Object.assign({}, res, { ctOnly: ['L11', 7] })));                                    // a number
   await cannot(db.admin.doc('leaveCheck/result').set(res)); await cannot(robotDb.doc('leaveCheck/other').set(res));
   await can(read(db.admin, 'leaveCheck/result')); await cannot(read(db.pastor, 'leaveCheck/result')); await cannot(read(db.member, 'leaveCheck/result'));
   await cannot(robotDb.doc('leaveCheck/result').delete()); await can(db.admin.doc('leaveCheck/result').delete());

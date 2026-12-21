@@ -99,6 +99,157 @@ module.exports = async function (ctx) {
   check(await s.page.isChecked('#sp-cardson') && await s.page.isDisabled('#sp-cardson') && /stays on/.test(await s.text()), 'a church that prays instead of paying can’t turn the weekly prayer card off');
   await finish(s);
 
+  /* ---------- The prayer circle through Church & Trellis's office (js/office.js, Store.card…/circle…; the stand-in office counts every call) ---------- */
+  console.log('The prayer circle through the office:');
+  const LINDA = 'linda.pillay@example.com', PID = 'demo-church-hub';
+  const officeDocs = () => s.page.evaluate(() => window.__fake.office.docs);
+  const officeCalls = () => s.page.evaluate(() => window.__fake.office.calls.slice());
+  const live = () => s.page.evaluate(() => { Coffee.CIRCLE_LIVE = true; });
+  const call = (fn, arg) => s.page.evaluate(([fn, arg]) => Store[fn](arg).then(r => ({ ok: r }), e => ({ code: e && e.code })), [fn, arg]);
+  const weekCards = () => s.page.evaluate(() => {
+    const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const mon = Coffee.weekKey(day), next = Coffee.weekKey(new Date(Date.parse(mon + 'T12:00:00Z') + 7 * 864e5).toISOString().slice(0, 10));
+    const c = (id, t, help) => ({ id, discreet: false, title: t, place: 'Nairobi, Kenya', region: 'East Africa', where: null, photo: '', points: ['Pray for ' + t], needsHelp: !!help });
+    return { day, mon, next, turn: { weeks: { [mon]: c('circleAAAAAAAAAA', 'Hope Church'), [next]: c('circleBBBBBBBBBB', 'Grace Chapel') }, need: [c('circleCCCCCCCCCC', 'Small Church', true)], count: 4, madeAt: day } };
+  });
+  // CIRCLE_LIVE off (as merged): exactly as before – the office is never touched, nothing new is written
+  s = await session(LINDA, seedDocs());
+  await s.page.waitForTimeout(4500);   // past the moment Store would ask the office after loading
+  check((await officeCalls()).length === 0 && await s.page.evaluate(() => window.__fake.office.made === 0 && Store.circleNow() === null), 'CIRCLE_LIVE off: the office is never even opened, and there is no circle copy');
+  check((await call('cardSend')).code === 'office/off' && (await s.page.evaluate(() => Store.cardHistoryAdd())) === '', '… sending and the history do nothing');
+  docs = await s.docsNow();
+  check(!docs['settings/prayerCards'] && !docs['settings/circle'], '… and no new records appear in the church’s database');
+  // Turned on: the history
+  await live();
+  await s.page.evaluate(png => Store.setSettings({ prayerCard: { points: ['Rain for our farmers', 'Our youth camp'], place: 'Howick', discreet: false, photo: png, photoOk: true, needsHelp: false, updated: '2026-12-20' } }), 'data:image/png;base64,' + ctx.PNG.buffer.toString('base64'));
+  await s.settle();
+  check(await s.page.evaluate(() => Store.cardHistoryAdd()) === '2026-12-20', 'saving a card adds a dated entry to the church’s own history');
+  check(await s.page.evaluate(() => Store.cardHistoryAdd()) === '', '“Keep it as it is” (nothing changed) adds none');
+  await s.settle(); docs = await s.docsNow();
+  const first = JSON.stringify(docs['settings/prayerCards'].cards['2026-12-20']);
+  await s.page.evaluate(() => { const st = Store.settings(); return Store.setSettings({ prayerCard: Object.assign({}, st.prayerCard, { points: ['Rain for our farmers', 'A new hall'], updated: '2026-12-21' }) }); });
+  await s.page.evaluate(() => Store.cardHistoryAdd()); await s.settle(); docs = await s.docsNow();
+  const hist = docs['settings/prayerCards'].cards;
+  check(Object.keys(hist).sort().join() === '2026-12-20,2026-12-21' && JSON.stringify(hist['2026-12-20']) === first && hist['2026-12-21'].points[1] === 'A new hall' && hist['2026-12-21'].hadPhoto === true && !('photo' in hist['2026-12-21']),
+    'a changed card adds a new entry and never changes an earlier one (old photos are not kept – only that there was one)');
+  check(!('cards' in docs['settings/church']) && !('key' in docs['settings/church']), 'the history is a record of its own, never mixed into the church’s settings');
+  // Sending: needs the account that registered the church, signed in to the office
+  let st = await call('cardStatus');
+  check(st.ok.state === 'never' && st.ok.changed === true, 'never sent: the page will offer Send it to the prayer circle');
+  check((await call('cardSend')).code === 'office/sign-in', 'sending without signing in to the office: asked to sign in');
+  await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; }, LINDA);
+  check((await s.page.evaluate(() => Store.officeSignIn())) === LINDA, 'Google’s window for the office (its own sign-in, apart from the church’s)');
+  await s.page.evaluate(() => { window.__fake.office.failSet = /^cards\// ; });
+  check((await call('cardSend')).code === 'office/unreachable', 'the office failing half-way: it says the office couldn’t be reached');
+  docs = await s.docsNow(); let od = await officeDocs();
+  const key1 = (docs['settings/prayerCards'] || {}).key;
+  check(/^[A-Za-z0-9_-]{32}$/.test(key1 || '') && !od['cards/' + PID] && !docs['settings/prayerCards'].sent, '… the church’s own record (with the key) was written first; nothing was marked as sent');
+  await s.page.evaluate(() => { window.__fake.office.failSet = null; });
+  let r = await call('cardSend');
+  od = await officeDocs(); docs = await s.docsNow();
+  const sentCard = od['cards/' + PID] || {};
+  check(r.ok && r.ok.made === false && od['churches/' + PID] && od['churches/' + PID].ownerEmail === LINDA && /^[A-Za-z0-9_-]{20}$/.test(od['churches/' + PID].reg) && od['churches/' + PID].name === 'Christ Church Howick',
+    'the first try registered the church with the office (exactly the existing rule); the second finds it registered');
+  check(sentCard.key === key1 && sentCard.wait === true && sentCard.out === false && sentCard.v === '2026-12-21', '… then sends the card with the same key – one key, never two – and it waits for the owner');
+  check(sentCard.card.points[1] === 'A new hall' && sentCard.card.title === 'Christ Church Howick' && /^data:image\/jpeg/.test(sentCard.photo) && sentCard.photo.length <= 60000, 'what goes: the public card, and the photo made smaller (at most 60,000 characters)');
+  check(!JSON.stringify({ card: sentCard.card, photo: sentCard.photo }).includes(PID), 'the church’s project id is not on the card');
+  check(docs['settings/prayerCards'].sent.v === '2026-12-21' && docs['settings/prayerCards'].sent.sig && docs['settings/prayerCards'].ownerId, 'the church records what it sent, and who first sent it');
+  st = await call('cardStatus');
+  check(st.ok.state === 'waiting' && st.ok.changed === false && st.ok.email === LINDA, 'then: waiting to be checked – other churches still see the last checked card');
+  // Hidden: nothing that says who or where leaves the church
+  await s.page.evaluate(() => { const st = Store.settings(); return Store.setSettings({ prayerCard: Object.assign({}, st.prayerCard, { discreet: true }) }); }); await s.settle();
+  check((await call('cardStatus')).ok.changed === true, 'a changed card (gone hidden) is offered again');
+  await call('cardSend'); od = await officeDocs();
+  const hid = od['cards/' + PID];
+  check(hid.card.discreet === true && hid.card.title === '' && hid.card.place === '' && !hid.card.where && hid.photo === '' && hid.key === key1, 'a hidden card goes with no name, town, map spot or photo (same key)');
+  // Sent back by the owner; taking the card out
+  const v2 = (await s.docsNow())['settings/prayerCards'].sent.v;
+  await s.page.evaluate(v => { window.__fake.office.docs['cardChecks/demo-church-hub'] = { v, state: 'back', why: 'Please leave out the phone number.', at: '2026-12-21T10:00:00Z' }; }, v2);
+  r = await call('cardOut', true); od = await officeDocs(); docs = await s.docsNow();
+  check(r.ok === true && od['cards/' + PID].out === true && od['cards/' + PID].wait === true && docs['settings/prayerCards'].sent.out === true, 'Take our card out of the circle: the office is told at once (it doesn’t wait for the owner)');
+  st = await call('cardStatus');
+  check(st.ok.state === 'back' && /phone number/.test(st.ok.why) && st.ok.out === true, 'sent back: the church reads the owner’s reason');
+  await s.page.evaluate(() => { window.__fake.office.user = { email: 'someone.else@example.com', provider: 'google.com' }; });
+  await call('cardOut', false);
+  check((await s.page.evaluate(() => window.__fake.office.docs['cards/demo-church-hub'].out)) === true, 'another Google account cannot change this church’s card');
+  await s.page.evaluate(m => { window.__fake.office.user = { email: m, provider: 'google.com' }; }, LINDA);
+  // This week's card: fetched by an Administrator's app, once a day, and copied for everyone
+  const wk = await weekCards();
+  await s.page.evaluate(([k, t]) => { window.__fake.office.docs['turns/' + k] = t; }, [key1, wk.turn]);
+  r = await call('circleFetch');
+  docs = await s.docsNow();
+  check(r.ok.state === 'copied' && docs['settings/circle'].madeAt === wk.day && docs['settings/circle'].triedOn === wk.day && docs['settings/church'].circleAt === wk.day, 'an Administrator’s app copies this week’s card into the church’s database, and marks when');
+  await s.page.waitForFunction(() => Store.circleNow() && Store.circleNow().card);
+  const now1 = await s.page.evaluate(() => Store.circleNow());
+  check(now1.card.id === 'circleAAAAAAAAAA' && now1.next.id === 'circleBBBBBBBBBB' && now1.need.length === 1 && now1.count === 4, 'Store.circleNow(): this week’s card, next week’s, the churches asking for help and how many are in the circle');
+  const before = (await officeCalls()).length;
+  r = await call('circleFetch');
+  check(r.ok.state === 'skipped' && (await officeCalls()).length === before, 'asked again the same day: the office is not asked again');
+  await s.page.evaluate(() => { window.ChurchHubApp = window.ChurchHubApp || {}; });
+  check(await s.page.evaluate(() => Store.officeCanSignIn()) === false, 'inside the Android app the office’s Google window can’t open: the screens say “send it from a browser”');
+  const carry = await s.docsNow(), officeCarry = await officeDocs();
+  await finish(s);
+
+  // Another Administrator's app the same day: does not ask the office (settings/circle.triedOn)
+  s = await session(LINDA, carry);
+  await live(); await s.page.evaluate(o => { Object.assign(window.__fake.office.docs, o); }, officeCarry);
+  r = await call('circleFetch');
+  check(r.ok.state === 'done-today' && !(await officeCalls()).some(c => /turns\//.test(c)), 'another Administrator’s app the same day does not ask the office: one fetch a day per church');
+  await finish(s);
+
+  // The next day, on a shared computer, then offline: never; back on an ordinary computer and online: yes
+  const yesterday = JSON.parse(JSON.stringify(carry)); yesterday['settings/circle'].triedOn = '2020-01-01';
+  s = await session(LINDA, yesterday);
+  await live(); await s.page.evaluate(o => { Object.assign(window.__fake.office.docs, o); }, officeCarry);
+  await s.page.evaluate(() => Store.setSharedComputer(true));
+  check((await call('circleFetch')).ok.state === 'skipped' && (await officeCalls()).length === 0, 'never on a shared or public computer');
+  await s.page.evaluate(() => Store.setSharedComputer(false));
+  await s.page.context().setOffline(true);
+  check((await call('circleFetch')).ok.state === 'skipped' && (await officeCalls()).length === 0, 'never offline');
+  await s.page.context().setOffline(false);
+  await s.page.waitForFunction(() => Store.circleNow() && Store.circleNow().card, null, { timeout: 5000 }).catch(() => {});
+  await s.page.evaluate(() => { window.__fake.office.down = true; });
+  r = await call('circleFetch'); await s.settle();
+  check(r.ok.state === 'unreachable' && await s.page.evaluate(() => (Store.circleNow() || {}).card && Store.circleNow().card.id === 'circleAAAAAAAAAA')
+    && (await s.docsNow())['settings/circle'].madeAt === carry['settings/circle'].madeAt, 'the office unreachable: nothing breaks – the last copy stays');
+  await finish(s);
+
+  // A member's phone reads the church's copy and never calls the office
+  s = await session('grace.ndlovu@example.com', carry);
+  await live();
+  await s.page.waitForFunction(() => Store.circleNow() && Store.circleNow().card, null, { timeout: 5000 }).catch(() => {});
+  check(await s.page.evaluate(() => (Store.circleNow() || {}).card && Store.circleNow().card.id === 'circleAAAAAAAAAA'), 'a member’s Home can show this week’s card, from the church’s own copy');
+  r = await call('circleFetch'); const mSend = await call('cardSend');
+  check(r.ok.state === 'skipped' && mSend.code === 'office/not-allowed', '… a member’s phone never fetches or sends');
+  await s.page.waitForTimeout(4500);
+  check((await officeCalls()).length === 0 && await s.page.evaluate(() => window.__fake.office.made === 0), '… and never calls the office at all (the stand-in office counted no calls)');
+  await finish(s);
+
+  // An older copy of the app (as merged: CIRCLE_LIVE off) with the new records there: unaffected, and its save keeps circleAt
+  s = await session(LINDA, carry);
+  await s.page.waitForTimeout(300);
+  const stNow = await s.page.evaluate(() => Store.settings());
+  const asked = await s.page.evaluate(() => Object.keys(window.__fake.serverGets));
+  check(!('cards' in stNow) && !('weeks' in stNow) && !('key' in stNow) && !asked.some(p => /settings\/(prayerCards|circle)/.test(p)), 'an older copy never reads settings/prayerCards or settings/circle, and they never mix into the church’s settings');
+  await s.page.evaluate(() => Store.setSettings({ churchName: 'Christ Church Howick' }, 'test')); await s.settle();
+  check((await s.docsNow())['settings/church'].circleAt === carry['settings/church'].circleAt, 'its save of the whole of settings/church keeps circleAt');
+  await finish(s);
+
+  // The demo: the history is kept apart from the church's settings there too (js/store.js careLocal – the check near line 4666)
+  {
+    const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage();
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.abort());
+    await page.goto(ctx.BASE + '?demo'); await page.selectOption('#si-any', 'p01'); await page.click('[data-act="hub:signinany"]'); await page.waitForSelector('.app');
+    const demoOut = await page.evaluate(async () => {
+      Coffee.CIRCLE_LIVE = true;
+      Store.setSettings({ prayerCard: { points: ['Rain'], discreet: false, updated: '2026-12-21' } });
+      const day = await Store.cardHistoryAdd(), st = Store.settings(), kept = JSON.parse(localStorage.getItem('church_hub_demo_v1') || '{}');
+      return { day, mixed: 'cards' in st || 'updatedAt' in st, kept: !!(kept.prayerCards && kept.prayerCards.cards && kept.prayerCards.cards['2026-12-21']) };
+    });
+    check(demoOut.day === '2026-12-21' && !demoOut.mixed && demoOut.kept, 'in the demo the history is a record of its own too – never merged into the church’s settings');
+    await context.close();
+  }
+
   // A member: no Subscription page
   s = await session('grace.ndlovu@example.com', seedDocs());
   await s.go('support'); check(!/Choose your coffee/.test(await s.text()), 'members can’t open the Subscription page');

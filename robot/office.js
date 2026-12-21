@@ -8,6 +8,9 @@
  *   monthly/{yyyy-mm}    this month's totals (each run overwrites this month; earlier months stay as they were)
  *   modules/{moduleId}   how many live churches switched each part of the app on, and used it in the last 7 days
  * It never writes names, email addresses or dates about a person, and never touches a church's own project.
+ * The prayer circle (circlePlan; docs/architecture/handover/prayer-cards-office-design.md): from the cards the owner approved it
+ * writes each church's turns/{key} (this week's and next week's card) and rounds/{projectId} (what each church has been shown).
+ * It does nothing while approved/ is empty. A card leaves only through office/circle-rules.js clean (never a project id).
  * Still to come (needs tasks 011 and 061): checking registrations against the church's public card, and trial and grant licences.
  *
  * Runs in GitHub Actions (.github/workflows/office-robot.yml). It signs in with the office's service-account key (GitHub
@@ -19,6 +22,7 @@
 const crypto = require('crypto');
 const { fromValue, toValue } = require('./robot.js');
 const Office = require('../office/office-rules.js');
+const Circle = require('../office/circle-rules.js');
 
 const log = (...a) => console.log(...a);
 const hide = (s) => String(s || '').replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/projects\/[^/\s]+/g, 'projects/<id>').slice(0, 200);
@@ -111,6 +115,47 @@ function plan(churches, reports, today) {
   return { counts, monthly: { [month.month]: month }, modules };
 }
 
+/* ------------------------------ the prayer circle (pure; docs/architecture/handover/prayer-cards-office-design.md 5–6) ------------------------------
+ * From approved/{projectId} (the last card the owner checked), cards/{projectId} (each church's newest card: what it has taken away
+ * since, and its fetch key), turns/{key} (what each church was given) and rounds/{projectId} (what each church has been shown):
+ * each church's turns record – this Monday's and next Monday's card, the churches asking for help, how many are in the circle.
+ * Every card goes through Circle.current / Circle.clean first: a hidden card loses its name, town, photo and map spot, and a card
+ * carries its circle id – never a project id. A church gets other churches' cards once it has sent its own (decision D10).
+ * rounds are read only for the churches that need them (a new week, or a card to pick): 'missing' lists them; call again with them. */
+const KEY_RE = /^[A-Za-z0-9_-]{32}$/;
+function canon(x) {
+  if (Array.isArray(x)) return '[' + x.map(canon).join(',') + ']';
+  if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}';
+  return JSON.stringify(x === undefined ? null : x);
+}
+function circlePlan(approved, cards, turns, rounds, today) {
+  if (!(approved || []).length) return null;
+  const sent = {}; (cards || []).forEach(c => { sent[c.id] = c; });
+  const live = [], cidOf = {};
+  approved.forEach(a => {
+    if (Circle.CID.test(String(a.cid || ''))) cidOf[a.id] = a.cid;
+    const c = Circle.current(a, sent[a.id]);
+    if (c) live.push({ card: c, v: a.v });
+  });
+  const list = live.map(x => x.card);
+  const prevBy = {}; (turns || []).forEach(t => { prevBy[t.id] = t; });
+  const uses = {}; (cards || []).forEach(c => { if (typeof c.key === 'string') uses[c.key] = (uses[c.key] || 0) + 1; });
+  const out = { turns: {}, rounds: {}, missing: [], keep: [], count: list.length, given: 0 };
+  (cards || []).forEach(c => {
+    if (typeof c.key !== 'string' || !KEY_RE.test(c.key) || uses[c.key] > 1) return;   // a key two churches claim goes to neither
+    const self = { seed: c.id, cid: cidOf[c.id] || '' }, prev = prevBy[c.key] || null;
+    const round = rounds && Object.prototype.hasOwnProperty.call(rounds, c.id) ? (rounds[c.id] || {}) : null;
+    const t = Circle.turn({ self, round, cards: list, week: today, prev });
+    if (!t.weeks) { out.missing.push(c.id); out.keep.push(c.key); return; }
+    const doc = { weeks: t.weeks, need: Circle.need(live, self.cid), count: list.length };
+    doc.madeAt = prev && canon({ weeks: prev.weeks, need: prev.need, count: prev.count }) === canon(doc) && typeof prev.madeAt === 'string' ? prev.madeAt : today;
+    out.turns[c.key] = doc;
+    if (t.roundChanged) out.rounds[c.id] = t.round;
+    if (Object.keys(t.weeks).length) out.given++;
+  });
+  return out;
+}
+
 /* ------------------------------ the office (Firestore over HTTPS, as a service account) ------------------------------ */
 const FS_URL = process.env.FS_URL || 'https://firestore.googleapis.com/v1';
 let TOKEN = '', PROJECT = '';
@@ -155,6 +200,7 @@ async function put(p, data) {
   await call(base() + '/' + p, { method: 'PATCH', body: JSON.stringify({ fields }) });
 }
 async function remove(p) { await call(base() + '/' + p, { method: 'DELETE' }); }
+async function getOne(p) { try { return fromDoc(await call(base() + '/' + p)); } catch (e) { if (e.status === 404) return null; throw e; } }
 const sorted = (o) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
 const same = (a, b) => sorted(a) === sorted(b);   // the office may give the fields back in another order
 const strip = (o) => { const c = Object.assign({}, o); delete c.id; return c; };
@@ -185,7 +231,34 @@ async function main() {
   log('Churches in the office:', churches.length, '· sent counts:', reports.filter(r => churches.some(x => x.id === r.id)).length);
   log('Live:', s.live, '· paying:', s.paying, '· people on the app:', s.members_on_app);
   log('Dashboard rows written:', c.written, '· removed:', c.removed, '· this month written:', m.written, '· parts of the app written:', p.written, '· removed:', p.removed);
+  try { await circle(today); } catch (e) { log('Prayer circle stopped:', hide(e.message || e)); process.exitCode = 1; }
+}
+
+/** The prayer circle's part of a run. Does nothing at all while no card has been approved. The log gives counts only. */
+async function circle(today) {
+  const approved = await list('approved');
+  if (!approved.length) { log('Prayer circle: no cards approved yet – nothing to do.'); return; }
+  const [cards, turns] = await Promise.all([list('cards'), list('turns')]);
+  const rounds = {};
+  let p = circlePlan(approved, cards, turns, rounds, today);
+  const read = p.missing.length;
+  if (read) {
+    for (const id of p.missing) { const r = await getOne('rounds/' + encodeURIComponent(id)); rounds[id] = r ? strip(r) : {}; }
+    p = circlePlan(approved, cards, turns, rounds, today);
+  }
+  // The true record first, then what the churches fetch: a run stopped half-way picks the same cards again next time
+  const ids = Object.keys(p.rounds);
+  for (const id of ids) await put('rounds/' + encodeURIComponent(id), p.rounds[id]);
+  const n = { written: 0, removed: 0 }, old = {};
+  turns.forEach(d => { old[d.id] = d; });
+  for (const key of Object.keys(p.turns)) {
+    if (old[key] && canon(strip(old[key])) === canon(p.turns[key])) continue;
+    await put('turns/' + encodeURIComponent(key), p.turns[key]); n.written++;
+  }
+  for (const key of Object.keys(old)) if (!(key in p.turns) && p.keep.indexOf(key) < 0) { await remove('turns/' + encodeURIComponent(key)); n.removed++; }
+  log('Prayer circle: cards approved:', approved.length, '· going out:', p.count, '· churches given cards:', p.given);
+  log('Prayer circle: records written:', n.written, '· removed:', n.removed, '· rounds read:', read, '· rounds written:', ids.length);
 }
 
 if (require.main === module) main().catch(e => { console.log('Office robot stopped:', hide(e.message || e)); process.exit(1); });
-module.exports = { row, monthRow, moduleRows, plan, ROW_FIELDS, SETUP_DAYS };
+module.exports = { row, monthRow, moduleRows, plan, circlePlan, ROW_FIELDS, SETUP_DAYS };

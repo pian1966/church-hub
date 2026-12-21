@@ -696,8 +696,13 @@ locked or deleted for being late. Still to do:
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
   church the list. It can also keep a true history of who saw which card, so a joining church never causes an early repeat.
   Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
-  the churches' own rules do not change). Next: step `prayer-cards-office-data` (Opus, its prompt is at the end of the design), once
-  the owner has answered the design's decisions. History, the six-monthly reminder and thanksgiving follow as later steps.
+  the churches' own rules do not change). The owner answered the decisions on 21 Dec 2026 (reminders in June and December; if the
+  writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
+  **Step `prayer-cards-office-data` built (0.160.9; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
+  the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. **Waiting for
+  the Architect's read** (step `prayer-cards-office-read`, Fable 5.2, effort high) before merging; after merging the owner re-publishes the
+  office's rules (`docs/OFFICE-SETUP.md` step 6). Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
+  and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

@@ -50,6 +50,37 @@ console.log('This month, and the parts of the app');
   ok(shown.length === 2 && shown[0].module === 'people' && shown[0].enabled_pct === 100, 'the dashboard’s sums read the rows as they are');
 }
 
+
+console.log('The prayer circle (pure)');
+const KEYS = { a: 'A'.repeat(32), b: 'B'.repeat(32), c: 'C'.repeat(32), d: 'D'.repeat(32), e: 'E'.repeat(32) };
+const CIDS = { a: 'circleAAAAAAAAAA', b: 'circleBBBBBBBBBB', c: 'circleCCCCCCCCCC', d: 'circleDDDDDDDDDD' };
+const PIDS = { a: 'grace-church-ab12', b: 'hope-church-cd34', c: 'third-church-ef90', d: 'quiet-church-gh12', e: 'new-church-ij34' };
+const NAMES = { a: 'Grace Church', b: 'Hope Church', c: 'Third Church', d: 'Quiet Church', e: 'New Church' };
+const PHOTO = 'data:image/jpeg;base64,' + 'Q'.repeat(64);
+const pcard = (k, extra) => Object.assign({ discreet: false, title: NAMES[k], place: 'Durban, South Africa', region: 'Southern Africa', where: { lat: -29.85, lng: 31.02 }, points: ['Rain for the farms ' + k], needsHelp: k === 'c' }, extra || {});
+const sentDoc = (k, extra) => Object.assign({ card: pcard(k), photo: PHOTO, v: '2026-11-20', key: KEYS[k], out: false, wait: false, sentAt: '2026-11-20T08:00:00Z' }, extra || {});
+const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), photo: PHOTO, v: '2026-11-20', okAt: '2026-11-21T08:00:00Z', by: 'owner@example.org', regAt: '2026-05-10T09:00:00Z' }, extra || {});
+{
+  const withId = (o, id) => Object.assign({ id }, o);
+  const approved = ['a', 'b', 'c'].map(k => withId(apprDoc(k), PIDS[k])).concat([withId(apprDoc('d', { card: pcard('d', { discreet: true }) }), PIDS.d)]);
+  const cards = ['a', 'b', 'c'].map(k => withId(sentDoc(k), PIDS[k])).concat([withId(sentDoc('d', { card: pcard('d', { discreet: true, title: '', place: '' }), photo: '' }), PIDS.d), withId(sentDoc('e', { wait: true }), PIDS.e)]);
+  ok(R.circlePlan([], cards, [], {}, TODAY) === null, 'nothing approved yet → nothing to do');
+  let p = R.circlePlan(approved, cards, [], {}, TODAY);
+  ok(p.missing.length === 5 && !Object.keys(p.turns).length, 'the first time, every church’s round is needed first');
+  const rounds = {}; p.missing.forEach(id => { rounds[id] = {}; });
+  p = R.circlePlan(approved, cards, [], rounds, TODAY);
+  ok(Object.keys(p.turns).length === 5 && p.count === 4 && p.given === 5, 'a record for every church that has sent a card – even one still waiting (E) – with the 4 approved cards going out');
+  const all = JSON.stringify(p.turns);
+  ok(!Object.values(PIDS).some(id => all.includes(id)), 'no project id anywhere in what churches fetch');
+  ok(!all.includes('Quiet Church') && !all.includes('Rain for the farms e'), 'a hidden church’s name never goes out, nor a card that was never approved');
+  ok(Object.values(p.turns).every(t => Object.keys(t.weeks).join() === '2026-11-30,2026-12-07'), 'this Monday and next for everyone');
+  ok(!Object.values(p.turns.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.weeks).some(c => c.id === CIDS.a), 'never a church’s own card');
+  ok(p.turns[KEYS.a].need.length === 1 && p.turns[KEYS.a].need[0].id === CIDS.c && p.turns[KEYS.a].need[0].photo === '' && !p.turns[KEYS.c].need.length, 'the churches asking for help (without photos), never itself');
+  ok(Object.keys(p.rounds).length === 5 && p.rounds[PIDS.a].seen[p.turns[KEYS.a].weeks['2026-11-30'].id] === '2026-11-30', 'each church’s true record is written');
+  const dup = R.circlePlan(approved, cards.concat([withId(sentDoc('a'), 'copycat-church-1')]), [], rounds, TODAY);
+  ok(!dup.turns[KEYS.a], 'a fetch key claimed by two churches is given to neither');
+}
+
 // ---- stand-in Google servers: the token server checks the robot's signed note with the made-up key's public half ----
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KEY = JSON.stringify({ type: 'service_account', project_id: 'demo-office', client_email: 'robot@demo-office.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -86,6 +117,7 @@ const srv = http.createServer((req, res) => {
       const docs = all.slice(from, from + 1).map(docJSON);
       return send(200, Object.assign(docs.length ? { documents: docs } : {}, from + 1 < all.length ? { nextPageToken: String(from + 1) } : {}));
     }
+    if (req.method === 'GET') return DB[p] ? send(200, docJSON(p)) : send(404, { error: { message: 'NOT_FOUND' } });   // one record
     if (req.method === 'PATCH') { const f = JSON.parse(body).fields, o = {}; Object.keys(f).forEach(k => { o[k] = require('../robot/robot.js').fromValue(f[k]); }); DB[p] = o; return send(200, docJSON(p)); }
     if (req.method === 'DELETE') { delete DB[p]; return send(200, {}); }
     send(404, {});
@@ -122,6 +154,55 @@ srv.listen(0, '127.0.0.1', async () => {
     console.log('A second run the same day');
     calls.length = 0; r = await runRobot();
     ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token'), 'changes nothing');
+
+
+    console.log('The prayer circle: a run against the office');
+    reset(); calls.length = 0;
+    r = await runRobot();
+    ok(!r.err && /no cards approved yet/.test(r.stdout) && !calls.some(c => /\/(cards|turns|rounds)/.test(c.path)) && !Object.keys(DB).some(k => /^(turns|rounds)\//.test(k)), 'while nothing is approved it does nothing – it does not even read the cards');
+    const seedCircle = () => {
+      ['a', 'b', 'c'].forEach(k => { DB['cards/' + PIDS[k]] = sentDoc(k); DB['approved/' + PIDS[k]] = apprDoc(k); });
+      DB['cards/' + PIDS.d] = sentDoc('d', { card: pcard('d', { discreet: true, title: '', place: '' }), photo: '' });
+      DB['approved/' + PIDS.d] = apprDoc('d', { card: pcard('d', { discreet: true, title: 'Quiet Church' }) });   // even if a name slipped into an approved hidden card
+      DB['cards/' + PIDS.e] = sentDoc('e', { wait: true });
+    };
+    seedCircle(); calls.length = 0;
+    r = await runRobot();
+    const turnsNow = () => { const o = {}; Object.keys(DB).filter(k => k.startsWith('turns/')).forEach(k => { o[k.slice(6)] = DB[k]; }); return o; };
+    let tn = turnsNow();
+    ok(!r.err && Object.keys(tn).length === 5 && Object.values(tn).every(t => Object.keys(t.weeks).join() === '2026-11-30,2026-12-07'), 'writes each church’s record (named by its key) for this Monday and next');
+    ok(Object.keys(DB).filter(k => k.startsWith('rounds/')).length === 5, '… and each church’s true record of what it was shown');
+    const dumped = JSON.stringify(tn);
+    ok(!Object.values(PIDS).some(id => dumped.includes(id)) && !dumped.includes('Quiet Church'), 'no project id, and no hidden church’s name, in any record a church fetches');
+    const out = r.stdout;
+    ok(/Prayer circle: cards approved: 4 · going out: 4 · churches given cards: 5/.test(out), 'the log gives counts');
+    ok(![].concat(Object.values(PIDS), Object.values(NAMES), Object.values(CIDS), Object.values(KEYS), ['Rain for', 'Durban']).some(x => out.includes(x)), 'the log has no church name, project id, circle id, key or prayer point');
+    calls.length = 0; r = await runRobot();
+    ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token'), 'a second run the same day writes nothing');
+    ok(!calls.some(c => /\/rounds\//.test(c.path)), '… and does not even read the rounds');
+    const before = turnsNow(), thisWeekOf = (key) => before[key].weeks['2026-11-30'].id;
+    // The next day: Grace takes its card out, Hope goes hidden, Third removes its photo and sends new prayer points (waiting)
+    DB['cards/' + PIDS.a] = sentDoc('a', { out: true, wait: true });
+    DB['cards/' + PIDS.b] = sentDoc('b', { card: pcard('b', { discreet: true, title: '', place: '', where: null }), photo: '', wait: true });
+    DB['cards/' + PIDS.c] = sentDoc('c', { card: pcard('c', { points: ['A new point, not checked yet'] }), photo: '', wait: true });
+    calls.length = 0; r = await runRobot({ TODAY: '2026-12-01' });
+    tn = turnsNow();
+    const every = [].concat(...Object.values(tn).map(t => Object.values(t.weeks)));
+    ok(!every.some(c => c.id === CIDS.a), 'a card taken out of the circle leaves every record – without waiting for the owner');
+    const hope = every.filter(c => c.id === CIDS.b);
+    ok(hope.length && hope.every(c => c.discreet && c.title === '' && c.place === '' && c.photo === '' && c.where === null), 'a card gone hidden goes out hidden at once');
+    const third = every.filter(c => c.id === CIDS.c);
+    ok(third.length && third.every(c => c.photo === '' && c.points[0] === 'Rain for the farms c'), 'a removed photo is removed; the new, unchecked prayer points do not go out – the last approved ones do');
+    const keptSame = Object.keys(before).filter(k => thisWeekOf(k) !== CIDS.a);
+    ok(keptSame.length && keptSame.every(k => tn[k].weeks['2026-11-30'].id === thisWeekOf(k)), 'this week’s church is not swapped mid-week');
+    const swapped = Object.keys(before).filter(k => thisWeekOf(k) === CIDS.a);
+    ok(swapped.every(k => tn[k].weeks['2026-11-30'] && tn[k].weeks['2026-11-30'].id !== CIDS.a), '… unless its card was taken out: then it is replaced');
+    ok(calls.filter(c => c.method === 'GET' && /\/rounds\//.test(c.path)).length <= Object.keys(before).filter(k => thisWeekOf(k) === CIDS.a || before[k].weeks['2026-12-07'].id === CIDS.a).length, 'rounds are read only for churches whose card had to be replaced');
+    ok(!calls.some(c => c.method !== 'GET' && /\/(approved|cards|cardChecks|churches)\//.test(c.path)), 'it never changes a church’s card, an approval or what a church was told');
+    // A church's card is removed from the office: its record goes
+    delete DB['cards/' + PIDS.e];
+    r = await runRobot({ TODAY: '2026-12-01' });
+    ok(!DB['turns/' + KEYS.e], 'when a church’s card is removed from the office, the record it fetched goes too');
 
     console.log('When something is wrong');
     r = await runRobot({ OFFICE_KEY: '' });

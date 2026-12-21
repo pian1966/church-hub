@@ -2793,6 +2793,7 @@ var Store = (function () {
     function subscribe() {
       lastSettings = raw.settings && raw.settings.church ? copy(raw.settings.church) : lastSettings;
       db = blank(); raw = {}; ready = false; careLeadsSent = null; lifeListSent = null; lifeTried = false; local = {}; quotaLoad = false; sizes = {};
+      circleForget();   // the prayer circle's copies (js/office.js): a new sign-in or person starts afresh
       atMax = {}; atOf = {}; noAt = {}; noAtIds = {}; deltaIds = {}; wholeRefs = []; mode = {};
       var gen = ++subGen, sources = plan(); pending = sources.length;
       var total = sources.length;
@@ -3363,6 +3364,8 @@ var Store = (function () {
       if (!previewRole && is('admin', 'pastor')) syncCouncilPreviewMembers();
       // Employed staff, yes or no, on each person's card for the phones that don't hold the staff details (Store.staffIds): put right once a session
       if (!previewRole && !offlineNow() && is('admin', 'pastor')) employedSweep();
+      // The prayer circle: this week's card from the office, at most once a day per church (circleFetch decides; members never ask)
+      if (!previewRole && is('admin')) setTimeout(function () { if (ready && session) circleFetch(); }, 4000);
       // My own directory entry shows my care groups when Settings asks for it (carers may have added me)
       var dirMe = (raw.directory || {})[session.personId];
       var careDir = careForMembers(db.settings) || Object.keys(raw.directory || {}).some(function (id) { return raw.directory[id].care; });
@@ -4055,6 +4058,12 @@ var Store = (function () {
     /** One record, or a list asked for exactly as the rules can prove it (rules are not filters). wheres: [[field, op, value]…] */
     // fresh: ask the database itself, never this device's copy (a deciding look: "is there an entry?" must not be answered from an old copy,
     // and fails when there is no connection instead of guessing)
+    /** One settings record, from this device's copy when isNew(copy) says it is still the newest (no read is charged), otherwise
+     *  from the database (one read). For settings/circle: everyone's phone reads it only when settings/church.circleAt has moved. */
+    function cacheFirst(path, isNew) {
+      var server = function () { return doc(path).get().then(function (s) { took('settings', 1); return s.exists ? s.data() : null; }); };
+      return doc(path).get({ source: 'cache' }).then(function (s) { var d = s.exists ? s.data() : null; return d && isNew(d) ? d : server(); }, server);
+    }
     function careGet(path, fresh) { return doc(path).get(fresh ? { source: 'server' } : undefined).then(function (s) { took('care', 1); if (!s.exists) return null; var o = s.data(); o.id = s.id; return o; }); }
     function careQuery(c, wheres) {   // a value { __ms } is a time; '__name__' is the record's id
       var q = fs.collection(c); (wheres || []).forEach(function (w) { q = q.where(w[0], w[1], w[2] && w[2].__ms !== undefined ? fb.firestore.Timestamp.fromMillis(w[2].__ms) : w[2]); });
@@ -4596,7 +4605,7 @@ var Store = (function () {
       aiAsk: aiAsk,
       rosterer: rosterer, joinTeam: joinTeam, lineupWrite: lineupWrite, turnsWrite: turnsWrite, dropTurns: dropTurns, backfillTurns: backfillTurns, rosterSwitch: rosterSwitch, publishTurns: publishTurns, markTeam: markTeam, dropDeclineNote: dropDeclineNote,
       remindOffice: remindOffice, remindPrefs: remindPrefsSave, remindCopy: remindCopy,
-      careBatch: careBatch, careGet: careGet, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
+      careBatch: careBatch, careGet: careGet, cacheFirst: cacheFirst, careQuery: careQuery, careQueue: careQueue, careDirectory: careDirectory,
       put: put, remove: remove, purge: purge, saved: saved, waits: waits, sendWaiting: sendWaiting, sharedComputer: sharedComputer, setShared: setShared,
       outbox: function () { return outbox.slice(); }, outDrop: function (path) { outbox = outbox.filter(function (x) { return x.path !== path; }); delete local[path]; outSave(); if (ready) rebuildSoon(true); },
       onOut: function (fn) { outListeners.push(fn); }, onClash: function (fn) { clashFn = fn; outbox.forEach(function (x) { x.clash = false; }); setTimeout(sendWaiting, 0); }, historySave: historySave, historyFor: historyFor, pairWrite: pairWrite, historyTidy: historyTidy, useAll: useAll, useSave: useSave, unshare: unshare, markRead: markRead, markDelivered: markDelivered, resyncDirectory: resyncDirectory, syncPastors: syncPastors, setStandIn: setStandIn, audit: auditEntry, saveLeave: saveLeave, write: write, patch: patch, migrateBrochure: migrateBrochure, clearLegacyBrochure: clearLegacyBrochure, photoGet: photoGet, coverGet: coverGet, coverSet: coverSet, picsGet: picsGet, picsSet: picsSet, pettySave: pettySave, quietWrite: quietWrite, pettyTinSave: pettyTinSave, pettyTinSwitch: pettyTinSwitch, pettySlipGet: pettySlipGet, pettyDraftDelete: pettyDraftDelete, pettyQueue: pettyQueue, pettyQueueDelete: pettyQueueDelete, pettyPending: pettyPending, pettyClose: pettyClose, pettyConfirm: pettyConfirm, policyGet: policyGet, reqGet: reqGet, reqSet: reqSet, policySet: policySet, fileSave: fileSave, fileLoad: fileLoad, filePreviewLoad: filePreviewLoad, applicationDocumentSave: applicationDocumentSave, applicationDocumentRemove: applicationDocumentRemove, applicationDocumentFile: applicationDocumentFile, idAll: idAll, photoSet: photoSet, idGet: idGet, idSet: idSet,
@@ -4663,7 +4672,14 @@ var Store = (function () {
     ops.forEach(function (o) {
       var b = o.path.split('/'), c = b[0], id = b[1];
       merge = !!o.merge;
-      if (c === 'settings') { if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data); else if (id === 'lifeList') db.lifeList = o.how === 'delete' ? null : val(o.data); else Object.assign(db.settings, val(o.data, db.settings)); return; }
+      if (c === 'settings') {
+        if (id === 'careLeads') db.careLeads = o.how === 'delete' ? null : val(o.data);
+        else if (id === 'lifeList') db.lifeList = o.how === 'delete' ? null : val(o.data);
+        // The prayer circle's two records (settings/prayerCards, settings/circle) are records of their own – never merged into the church's settings
+        else if (id === 'prayerCards' || id === 'circle') db[id] = o.how === 'delete' ? null : val(o.data, o.merge ? db[id] : null);
+        else if (id === 'church') Object.assign(db.settings, val(o.data, db.settings));
+        return;
+      }
       var list = all(c), at = -1; list.forEach(function (r, i) { if (r.id === id) at = i; });
       if (o.how === 'delete') { if (at >= 0) list.splice(at, 1); db[c] = list; return; }
       var rec = o.how === 'set' && !o.merge ? {} : at >= 0 ? list[at] : {};
@@ -5322,9 +5338,249 @@ var Store = (function () {
       });
     });
   }
+  /* ---------- The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-design.md; built in step
+   * prayer-cards-office-data, no screens yet – what the screens may call: docs/architecture/handover/prayer-cards-office-screens-sonnet.md).
+   * Nothing here does anything while Coffee.CIRCLE_LIVE is false (decision D12): the app behaves exactly as before.
+   * In the church's own database – two records of their own, written by Administrators under the existing settings rule (the churches'
+   * firestore.rules are not changed), and read only by the up-to-date app (older copies listen to settings/church alone):
+   *   settings/prayerCards  { key: the fetch key (32 random characters, made once, never changed), ownerId: who first sent the card,
+   *                           cards: { 'yyyy-mm-dd': { place, points, discreet, needsHelp, hadPhoto, by } } – the history, kept for ever:
+   *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2),
+   *                           sent: { v, sig, at, by, out } – the card last sent (sig: Coffee.cardSig), updatedAt }
+   *   settings/circle       { weeks, need, count, madeAt, triedOn } – the church's copy of its record in the office (Coffee.circleCopy)
+   *   settings/church.circleAt = circle.madeAt – everyone already has settings/church, so a phone reads settings/circle only when it moved.
+   * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}.
+   * Only an Administrator's app ever talks to the office; members' phones never do. */
+  function circleOn() { return typeof Coffee !== 'undefined' && Coffee.CIRCLE_LIVE === true; }
+  function pcDay() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function pcFail(code) { var e = new Error(code); e.code = code; return Promise.reject(e); }
+  function officeUp() { return typeof OfficeLink !== 'undefined' && OfficeLink.ready(); }
+  var pcHistory = null, pcStatus = null, circleCopyNow = null, circleAsked = '', circleTried = '';
+  /** A new sign-in or person: nothing of the last one's is kept. */
+  function circleForget() { pcHistory = null; pcStatus = null; circleCopyNow = null; circleAsked = ''; circleTried = ''; }
+  function pcCountry() { var st = db.settings || {}; return typeof Countries !== 'undefined' ? Countries.church(st) : { code: st.country || '', name: '', continent: '' }; }
+  /** The church's prayer card exactly as it would go to other churches (Coffee.publicCard) – what the page shows before Send. */
+  function cardPublic() {
+    var st = db.settings || {}, card = st.prayerCard || {}, c = pcCountry();
+    var where = typeof ChurchPlace !== 'undefined' ? ChurchPlace.shared(st, Coffee.isDiscreet(card, c.code)) : null;
+    return Coffee.publicCard(card, { id: LIVE ? cfg.projectId || '' : 'demo-self', name: st.churchName, town: '', country: c.code, countryName: c.name, continent: c.continent, where: where });
+  }
+  /** What registering the church with the office sends (task 062: shown to the person first). contactEmail: the office address unless given. */
+  function cardRegistration(contactEmail) {
+    var st = db.settings || {};
+    return { projectId: LIVE ? cfg.projectId || '' : '', name: String(st.churchName || '').trim(), country: pcCountry().name || String(st.country || ''), contactEmail: contactEmail || '' };
+  }
+  function cardHistoryGet() {
+    if (!LIVE) return Promise.resolve(copy(db.prayerCards || {}));
+    if (pcHistory) return Promise.resolve(copy(pcHistory));
+    return Live.careGet('settings/prayerCards', true).then(function (r) { if (r) delete r.id; pcHistory = r || {}; return copy(pcHistory); });
+  }
+  function pcWrite(patch) {
+    return careOps([{ how: 'set', merge: true, path: 'settings/prayerCards', data: Object.assign({}, patch, { updatedAt: now() }) }]).then(function () {
+      if (LIVE) { var h = pcHistory || {}; Object.keys(patch).forEach(function (k) { h[k] = patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k]) && h[k] && typeof h[k] === 'object' ? Object.assign({}, h[k], patch[k]) : patch[k]; }); pcHistory = h; }
+    });
+  }
+  /** The history entry for the card as it is now, and its day ('yyyy-mm-dd': the day it was saved, never before the newest entry). */
+  function pcEntry(h) {
+    var card = (db.settings || {}).prayerCard || {}, cards = (h && h.cards) || {}, days = Object.keys(cards).sort(), newest = days[days.length - 1] || '';
+    var e = { place: String(card.place || '').trim().slice(0, 120), points: Coffee.points(card.points), discreet: Coffee.isDiscreet(card, pcCountry().code), needsHelp: !!card.needsHelp, hadPhoto: !!card.photo, by: careMe() };
+    var day = /^\d{4}-\d{2}-\d{2}$/.test(card.updated || '') ? card.updated : pcDay();
+    if (newest && day < newest) day = pcDay() < newest ? newest : pcDay();
+    var last = newest ? cards[newest] : null, strip = function (x) { var o = Object.assign({}, x); delete o.by; delete o.review; return o; };
+    return { day: day, entry: e, same: !!last && same(strip(last), strip(e)) };
+  }
+  /**
+   * Adds the card as it is now to the church's history (settings/prayerCards), once. Call it after the card is saved; "Keep it as it is"
+   * adds nothing (nothing that matters changed). An earlier day's entry is never changed. Administrators only. → Promise: the day added, or ''.
+   */
+  function cardHistoryAdd() {
+    if (!circleOn() || !isAdmin() || blocked()) return Promise.resolve('');
+    if (!Coffee.points(((db.settings || {}).prayerCard || {}).points).length) return Promise.resolve('');
+    return cardHistoryGet().then(function (h) {
+      var x = pcEntry(h);
+      if (x.same) return '';
+      var cards = {}; cards[x.day] = x.entry;
+      return pcWrite({ cards: cards }).then(function () { return x.day; });
+    });
+  }
+  /**
+   * Sends the church's card to the office (section 5, step 2; section 12 the first time). Needs the Google account that registered the
+   * church – or, the first time, the one that will – signed in to the office (OfficeLink.signIn). In this order: register the church if it
+   * isn't (exactly the office's existing churches rule), make the fetch key if there is none, write the church's own settings/prayerCards
+   * (key and history) BEFORE the office's record – so a failure half-way leaves a key the next try reuses, never two keys – then the
+   * office's cards/{projectId} (it waits for the owner), then sent. The photo goes made smaller (at most 60,000 characters).
+   * o: { contactEmail } (the first time). → Promise { v, photo: 'sent'|'none'|'too-big', made: true when the church was registered now };
+   * rejects with e.code: 'office/off' (CIRCLE_LIVE false), 'office/demo', 'office/not-allowed', 'office/offline', 'office/unreachable',
+   * 'office/sign-in', 'office/taken' (another Google account registered this church), 'office/no-points'.
+   */
+  function cardSend(o) {
+    o = o || {};
+    if (!circleOn()) return pcFail('office/off');
+    if (!LIVE) return pcFail('office/demo');
+    if (!isAdmin()) return pcFail('office/not-allowed');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', v = '', photo = 'none';
+    if (!Coffee.officeCard(pub)) return pcFail('office/no-points');
+    return OfficeLink.me().then(function (email) {
+      if (!email) throw Object.assign(new Error('office/sign-in'), { code: 'office/sign-in' });
+      return OfficeLink.register(Object.assign(cardRegistration(o.contactEmail || email), { projectId: pid }));
+    }).then(function (r) {
+      made = !!(r && r.made);
+      return cardHistoryGet();
+    }).then(function (h) {
+      var x = pcEntry(h), patch = {};
+      key = h.key || OfficeLink.newKey(32); v = x.day;
+      if (!h.key) patch.key = key;
+      if (!h.ownerId) patch.ownerId = careMe();
+      if (!x.same) { patch.cards = {}; patch.cards[x.day] = x.entry; }
+      if (x.same) v = Object.keys(h.cards || {}).sort().pop() || x.day;   // nothing changed since the newest entry: that is the card's date
+      return Object.keys(patch).length ? pcWrite(patch) : null;
+    }).then(function () {
+      return pub.photo ? OfficeLink.smallPhoto(pub.photo) : '';
+    }).then(function (small) {
+      var shaped = Coffee.officeCard(Object.assign({}, pub, { photo: small || '' }));
+      photo = shaped.photo ? 'sent' : pub.photo ? 'too-big' : 'none';
+      return OfficeLink.sendCard(pid, { card: shaped.card, photo: shaped.photo, v: v, key: key, out: false });
+    }).then(function () {
+      pcStatus = null;
+      return pcWrite({ sent: { v: v, sig: sig, at: now(), by: careMe(), out: false } });
+    }).then(function () {
+      audit('Prayer circle: sent the church’s prayer card to Church & Trellis’s office' + (made ? ' (and registered the church)' : ''), 'settings');
+      return { v: v, photo: photo, made: made };
+    }, function (e) {
+      if (e && /^office\//.test(e.code || '')) throw e;
+      throw Object.assign(new Error('office/unreachable'), { code: e && e.code === 'permission-denied' ? 'office/not-allowed' : 'office/unreachable', cause: e });
+    });
+  }
+  /**
+   * Take our card out of the circle (on: true), or put it back (false). Never waits for the owner: the robot stops sending it out within a
+   * day. Needs the registered account signed in to the office, like cardSend. → Promise true; rejects as cardSend, or 'office/not-sent'.
+   */
+  function cardOut(on) {
+    if (!circleOn()) return pcFail('office/off');
+    if (!LIVE) return pcFail('office/demo');
+    if (!isAdmin()) return pcFail('office/not-allowed');
+    if (offline() || blocked()) return pcFail('office/offline');
+    if (!officeUp()) return pcFail('office/unreachable');
+    var pid = cfg.projectId || '';
+    return OfficeLink.me().then(function (email) {
+      if (!email) throw Object.assign(new Error('office/sign-in'), { code: 'office/sign-in' });
+      return cardHistoryGet();
+    }).then(function (h) {
+      if (!h.sent) throw Object.assign(new Error('office/not-sent'), { code: 'office/not-sent' });
+      return OfficeLink.setOut(pid, !!on).then(function () {
+        pcStatus = null;
+        return pcWrite({ sent: Object.assign({}, h.sent, { out: !!on, at: now(), by: careMe() }) });
+      });
+    }).then(function () {
+      audit(on ? 'Prayer circle: took the church’s card out of the circle' : 'Prayer circle: put the church’s card back in the circle', 'settings');
+      return true;
+    }, function (e) {
+      if (e && /^office\//.test(e.code || '')) throw e;
+      throw Object.assign(new Error('office/unreachable'), { code: e && (e.code === 'not-found' || e.code === 'permission-denied') ? (e.code === 'not-found' ? 'office/not-sent' : 'office/not-allowed') : 'office/unreachable', cause: e });
+    });
+  }
+  /**
+   * Where the church's card stands, for Subscription → Prayer card for your church. Administrators only; asks the office (cardChecks, one
+   * read) at most once a session, and only when the registered account is signed in to the office on this device.
+   * → Promise { state, v, why, out, changed, byId, ownerId, email }
+   *   state: 'off' (CIRCLE_LIVE false or the demo) | 'never' (never sent) | 'sign-in' (nobody signed in to the office here) |
+   *          'other-account' (signed in, but not as the account that registered the church: ask ownerId's person) |
+   *          'waiting' (other churches still see the last checked card) | 'ok' (checked, going out) | 'back' (sent back; why says why) |
+   *          'unreachable' (the office couldn't be reached – the card will be sent later)
+   *   changed: the card differs from the one last sent (offer Send it to the prayer circle); v: the date of the card last sent;
+   *   out: taken out of the circle; byId: who last sent it; ownerId: who first sent it; email: the address signed in to the office here
+   */
+  function cardStatus() {
+    var base = { state: 'off', v: '', why: '', out: false, changed: false, byId: '', ownerId: '', email: '' };
+    if (!circleOn() || !LIVE || !isAdmin()) return Promise.resolve(base);
+    return cardHistoryGet().then(function (h) {
+      var sent = h.sent || null, r = Object.assign({}, base, { v: sent ? sent.v : '', out: !!(sent && sent.out), byId: sent ? sent.by || '' : '', ownerId: h.ownerId || '',
+        changed: !sent || sent.sig !== Coffee.cardSig(cardPublic()) });
+      if (!sent) return Object.assign(r, { state: 'never' });
+      if (!officeUp() || offline()) return Object.assign(r, { state: 'unreachable' });
+      return OfficeLink.me().then(function (email) {
+        r.email = email;
+        if (!email) return Object.assign(r, { state: 'sign-in' });
+        var memo = email + '|' + sent.v + '|' + !!sent.out;
+        if (pcStatus && pcStatus.memo === memo) return Object.assign(r, pcStatus.r);
+        return OfficeLink.cardStatus(cfg.projectId || '').then(function (c) {
+          var got = c && c.v === sent.v ? { state: c.state === 'back' ? 'back' : 'ok', why: c.state === 'back' ? String(c.why || '') : '' } : { state: 'waiting', why: '' };
+          pcStatus = { memo: memo, r: got };
+          return Object.assign(r, got);
+        }, function (e) { return Object.assign(r, { state: e && e.code === 'permission-denied' ? 'other-account' : 'unreachable' }); });
+      });
+    });
+  }
+  /**
+   * This week's card from the office, copied into settings/circle for everyone at the church. At most once a day per church (settings/circle
+   * .triedOn), only by an Administrator's app, never offline, on a shared or public computer, while viewing as someone else, or before the
+   * church has sent its own card (it has no fetch key yet). Store starts it a few seconds after loading. → Promise { state }:
+   * 'skipped' | 'done-today' (another Administrator's app asked today) | 'no-key' | 'nothing' (the office has no record yet) |
+   * 'same' (nothing new) | 'copied' | 'unreachable' (the office couldn't be reached; nothing changes on screen)
+   */
+  function circleFetch() {
+    var today = pcDay();
+    if (!circleOn() || !LIVE || !isAdmin() || previewRole || offline() || Live.sharedComputer() || !Live.loaded() || circleTried === today || !officeUp()) return Promise.resolve({ state: 'skipped' });
+    circleTried = today;
+    var have = {};
+    var mend = function (t) {   // an older copy of the app saved settings/church without circleAt: put it back
+      var at = (db.settings || {}).circleAt || '';
+      return t && t.madeAt && at !== t.madeAt ? careOps([{ how: 'update', path: 'settings/church', data: { circleAt: t.madeAt } }]).catch(function () {}) : null;
+    };
+    return Live.careGet('settings/circle', true).then(function (got) {
+      have = got || {};
+      if (have.triedOn === today) return Promise.resolve(mend(have)).then(function () { return { state: 'done-today' }; });
+      return cardHistoryGet().then(function (h) {
+        if (!h.key) return { state: 'no-key' };
+        return careOps([{ how: 'set', merge: true, path: 'settings/circle', data: { triedOn: today } }]).then(function () {
+          return OfficeLink.fetchTurn(h.key).then(function (t) {
+            var c = Coffee.circleCopy(t, today);
+            if (!c) return { state: 'nothing' };
+            if (c.madeAt === have.madeAt) return Promise.resolve(mend(have)).then(function () { return { state: 'same' }; });
+            var docIn = Object.assign({}, c, { triedOn: today });
+            return careOps([{ how: 'set', path: 'settings/circle', data: docIn }, { how: 'update', path: 'settings/church', data: { circleAt: c.madeAt } }]).then(function () {
+              circleCopyNow = docIn; circleAsked = c.madeAt; changed();
+              return { state: 'copied' };
+            });
+          }, function () { return { state: 'unreachable' }; });
+        });
+      });
+    }).catch(function (e) { console.warn('Prayer circle', e && e.code); return { state: 'unreachable' }; });
+  }
+  /**
+   * The church's copy, for Home, Churches to pray for and "pay for another church" – every role reads it (settings are readable by everyone
+   * signed in); it is read only when settings/church.circleAt has moved since this device last had it (from the device's copy otherwise).
+   * Synchronous: null until it has arrived (the page is drawn again when it does), and null while CIRCLE_LIVE is false or in the demo.
+   * → { card: this week's card or null, next: next week's or null, need: [cards of churches asking for help, no photos], count, madeAt }
+   * Every card is { id: circle id (never a project id), discreet, title, place, region, where, photo, points, needsHelp }.
+   */
+  function circleNow() {
+    if (!circleOn() || !LIVE || !db || !db.settings) return null;
+    var want = db.settings.circleAt || '';
+    if (!want) return null;
+    if ((!circleCopyNow || circleCopyNow.madeAt !== want) && circleAsked !== want && Live.loaded()) {
+      circleAsked = want;
+      Live.cacheFirst('settings/circle', function (d) { return d.madeAt === want; }).then(function (d) {
+        var c = Coffee.circleCopy(d, pcDay());
+        if (c && (!circleCopyNow || circleCopyNow.madeAt !== c.madeAt)) { circleCopyNow = c; changed(); }
+      }, function (e) { console.warn('Prayer circle copy', e && e.code); });
+    }
+    if (!circleCopyNow) return null;
+    var today = pcDay(), weeks = circleCopyNow.weeks || {}, later = Object.keys(weeks).sort().filter(function (k) { return k > Coffee.weekKey(today); });
+    var card = Coffee.circleCard(circleCopyNow, today);
+    return { card: card, next: later.length ? weeks[later[0]] : null, need: (circleCopyNow.need || []).slice(), count: circleCopyNow.count || 0, madeAt: circleCopyNow.madeAt };
+  }
   function aiReady() { if (!LIVE || !cfg.appCheckKey || !db || offline() || previewRole) return false; var st = settings() || {}; return !!(st.ai && st.ai.on); }
   function ai(body, ms) { var st = settings() || {}; return Live.aiAsk(body, (st.ai && st.ai.model) || (typeof AskAI !== 'undefined' ? AskAI.MODEL : 'gemini-3.5-flash-lite'), ms); }
   return { careOnPeople: function () { return careOnPeople(settings()); }, aiReady: aiReady, ai: ai,
+    // The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-screens-sonnet.md)
+    cardPublic: cardPublic, cardRegistration: cardRegistration, cardHistoryAdd: cardHistoryAdd, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
+    circleFetch: circleFetch, circleNow: circleNow,
+    officeSignIn: function () { return circleOn() && LIVE && isAdmin() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
+    officeEmail: function () { return circleOn() && LIVE && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,
     needSave: needSave, needDone: needDone, referSend: referSend, referHandle: referHandle, flagDone: flagDone, careReturnSave: careReturnSave, careTeamSave: careTeamSave,
@@ -5738,6 +5994,8 @@ var Store = (function () {
     onLeaveChange: function (fn) { leaveHooks.push(fn); },
     setRobot: function (email, uid, oldEmail) { if (blocked()) return Promise.resolve(); return LIVE ? Live.setRobot(email, uid, oldEmail) : Promise.resolve(); },
     live: { stampOld: function () { return Live.stampOld(); }, claimCode: Live.claimCode, confirmCode: Live.confirmCode, begin: Live.begin, signInPin: Live.signInPin, cancelCode: Live.cancelCode, isCodeSession: Live.isCodeSession,
-      choose: Live.choose, household: Live.household, boot: Live.boot, google: Live.google, emailLink: Live.emailLink, finishEmailLink: Live.finishEmailLink, isEmailLink: Live.isEmailLink, pendingEmail: Live.pendingEmail, signOut: Live.signOut,
+      choose: Live.choose, household: Live.household, boot: Live.boot, google: Live.google, emailLink: Live.emailLink, finishEmailLink: Live.finishEmailLink, isEmailLink: Live.isEmailLink, pendingEmail: Live.pendingEmail,
+      // Signing out of the church signs this device out of the office too (the prayer circle's Google sign-in, js/office.js)
+      signOut: function () { if (typeof OfficeLink !== 'undefined') OfficeLink.signOut(); return Live.signOut.apply(null, arguments); },
       setup: Live.setup, session: Live.session } };
 })();

@@ -2,8 +2,9 @@ rules_version = '2';
 
 // Church & Trellis - the OFFICE project's rules (task 060; docs/architecture/TARGET.md 10.1-10.2, docs/OFFICE-SETUP.md).
 // The office is a small, separate Firebase project owned by Church & Trellis. It is the only central record, and it never
-// holds anything about a church's people: each church's name, country, the Google account that set it up, a contact
-// address, and counts for the church as a whole (docs/CREATOR-DASHBOARD.md).
+// holds anything about a church's people - except a photo on a prayer card, when the church has ticked that everyone in it
+// agreed: each church's name, country, the Google account that set it up, a contact address, counts for the church as a
+// whole (docs/CREATOR-DASHBOARD.md), and its prayer card as other churches see it.
 //
 //   churches/{projectId}  name, country, ownerEmail, contactEmail, createdAt, reg (+ verified, set by the robot)
 //   reports/{projectId}   the church's own counts, sent by its app (the church's ownerEmail only; whole-church numbers only)
@@ -15,6 +16,13 @@ rules_version = '2';
 //   grants/{projectId}    { until, why, by } - the owner only: a free year, a waiver
 //   owners/{email}        who counts as Church & Trellis's owner. Added by hand in the Firebase console, so no owner's
 //                         address is ever written in this public repository.
+// The prayer circle (docs/architecture/handover/prayer-cards-office-design.md, section 7) - a church's prayer card as other
+// churches see it; nothing about its people, except people in a photo who agreed to it (decision D3):
+//   cards/{projectId}       the card a church sent, the newest only; written by the account that registered the church
+//   approved/{projectId}    the last card the owner checked, and the church's circle id; the owner only
+//   cardChecks/{projectId}  what the church is told (checked, or sent back with a reason); the owner writes, the church reads
+//   turns/{key}             this week's and next week's card for one church, named by its 32-character fetch key; robot only
+//   rounds/{projectId}      which cards each church has been shown; robot only (no match below, like payments)
 //
 // Anything not matched below is refused. Keep this file to plain keyboard characters: the Firebase console rejects curly
 // quotes and long dashes. Tests: tests/office-rules.test.mjs (run on GitHub by .github/workflows/tests.yml).
@@ -62,6 +70,33 @@ service cloud.firestore {
         && (!('holiday_months' in d) || okCount(d.holiday_months, 1200))
         && (!('modules_enabled' in d) || (d.modules_enabled is list && d.modules_enabled.size() <= 60))
         && (!('modules_used_7d' in d) || (d.modules_used_7d is list && d.modules_used_7d.size() <= 60));
+    }
+
+    // The prayer circle (cards, approved, cardChecks below)
+    // The Google account that registered this church (one billed read). A church that is not registered is refused.
+    function mine(id) {
+      return google() && get(/databases/$(database)/documents/churches/$(id)).data.ownerEmail == me();
+    }
+    function okPoint(v) { return v is string && v.size() >= 1 && v.size() <= 160; }
+    // A card as other churches see it (js/coffee.js officeCard). A hidden card carries nothing that says who or where.
+    function okPublicCard(c) {
+      return c.keys().hasOnly(['discreet', 'title', 'place', 'region', 'where', 'points', 'needsHelp'])
+        && c.keys().hasAll(['discreet', 'title', 'place', 'region', 'points', 'needsHelp'])
+        && c.discreet is bool && c.needsHelp is bool
+        && c.title is string && c.title.size() <= 120
+        && c.place is string && c.place.size() <= 120
+        && okText(c.region, 40)
+        && c.points is list && c.points.size() >= 1 && c.points.size() <= 2
+        && okPoint(c.points[0]) && (c.points.size() == 1 || okPoint(c.points[1]))
+        && (c.get('where', null) == null
+          || (c.where.keys().hasOnly(['lat', 'lng']) && c.where.lat is number && c.where.lng is number))
+        && (!c.discreet || (c.title == '' && c.place == '' && c.get('where', null) == null));
+    }
+    // A photo: nothing, or a picture of at most 60,000 characters (the owner looks at every one). Never on a hidden card.
+    function okPhoto(d) {
+      return d.photo is string && d.photo.size() <= 60000
+        && (d.photo == '' || d.photo[0:11] == 'data:image/')
+        && (!d.card.discreet || d.photo == '');
     }
 
     match /owners/{address} {
@@ -138,5 +173,62 @@ service cloud.firestore {
         && okText(request.resource.data.why, 300)
         && request.resource.data.by == me();
     }
+
+    // ---------- The prayer circle ----------
+    match /cards/{id} {
+      function okCard(d) {
+        return d.keys().hasOnly(['card', 'photo', 'v', 'key', 'out', 'wait', 'sentAt'])
+          && d.keys().hasAll(['card', 'photo', 'v', 'key', 'out', 'wait', 'sentAt'])
+          && okPublicCard(d.card) && okPhoto(d)
+          && okDay(d.v)
+          && d.key is string && d.key.matches('^[A-Za-z0-9_-]{32}$')
+          && d.out is bool && d.wait == true && d.sentAt == request.time;
+      }
+      allow get: if isOwner() || mine(id);
+      allow list: if isOwner();
+      // The church sends its card; it always waits to be checked. Its fetch key is set once and never changes, so a church can
+      // never point itself at another church's turns record.
+      allow create: if mine(id) && okCard(request.resource.data);
+      allow update: if mine(id) && okCard(request.resource.data) && request.resource.data.key == resource.data.key;
+      // The owner only marks it as checked
+      allow update: if isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['wait'])
+        && request.resource.data.wait == false;
+      // A church asked for its card to be removed (docs/POPIA.md "The prayer circle")
+      allow delete: if isOwner();
+    }
+
+    match /approved/{id} {
+      // What the owner looked at is what goes out. The circle id is made on the first approval and never changes.
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['cid', 'card', 'photo', 'v', 'okAt', 'by', 'regAt'])
+        && request.resource.data.keys().hasAll(['cid', 'card', 'photo', 'v', 'okAt', 'by'])
+        && request.resource.data.cid is string && request.resource.data.cid.matches('^[A-Za-z0-9_-]{16}$')
+        && (resource == null || request.resource.data.cid == resource.data.cid)
+        && okPublicCard(request.resource.data.card) && okPhoto(request.resource.data)
+        && okDay(request.resource.data.v)
+        && request.resource.data.okAt == request.time && request.resource.data.by == me();
+    }
+
+    match /cardChecks/{id} {
+      // What the church is told: checked ('ok'), or sent back ('back') with a short reason it will read
+      allow get: if isOwner() || mine(id);
+      allow list, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['v', 'state', 'why', 'at'])
+        && request.resource.data.keys().hasAll(['v', 'state', 'why', 'at'])
+        && okDay(request.resource.data.v) && request.resource.data.state in ['ok', 'back']
+        && request.resource.data.why is string && request.resource.data.why.size() <= 300
+        && (request.resource.data.state == 'back' || request.resource.data.why == '')
+        && request.resource.data.at == request.time;
+    }
+
+    match /turns/{key} {
+      // The key is the permission: 32 random characters nobody can guess. Nobody may list them; only the robot writes
+      // (its service account does not go through these rules).
+      allow get: if true;
+      allow list, write: if false;
+    }
+    // rounds/{projectId}: no match at all - refused for everyone but the robot, like payments.
   }
 }

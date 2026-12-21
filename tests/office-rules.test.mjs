@@ -54,6 +54,11 @@ await env.withSecurityRulesDisabled(async ctx => {
   await db.doc('counts/other-church-cd34').set({ church: 'Other Church', setup_status: 'live' });
   await db.doc('monthly/2026-11').set({ month: '2026-11', churches_live: 1 });
   await db.doc('modules/people').set({ module: 'people', churches_enabled: 1 });
+  // The prayer circle: a church registered by an account that signs in with an email link, not Google; a robot's records
+  await db.doc('churches/link-church-kl56').set({ name: 'Link Church', country: 'Kenya', ownerEmail: 'dan@example.com', contactEmail: 'dan@example.com', createdAt: new Date(), reg: REG });
+  await db.doc('turns/' + 'T'.repeat(32)).set({ weeks: {}, need: [], count: 3, madeAt: '2026-12-21' });
+  await db.doc('rounds/other-church-cd34').set({ seen: {}, last: '', since: '2026-12-21' });
+  await db.doc('cards/other-church-cd34').set({ card: { discreet: false, title: 'Other Church', place: 'Nairobi, Kenya', region: 'East Africa', points: ['Rain'], needsHelp: false }, photo: '', v: '2026-12-01', key: 'O'.repeat(32), out: false, wait: true, sentAt: new Date() });
 });
 
 console.log('Registering a church');
@@ -130,6 +135,89 @@ await allowed('the owner can check they are the owner', owner.doc('owners/owner@
 await denied('nobody can add themselves as an owner', amy.doc('owners/amy@example.com').set({ since: 'now' }));
 await denied('nobody can list the owners', amy.collection('owners').get());
 await denied('an owner address that Google has not checked is not an owner', google('owner@example.org', { email_verified: false }).collection('churches').get());
+
+
+console.log('The prayer circle: a church sends its card (cards)');
+const KEY = 'k'.repeat(32);
+const pc = (extra) => Object.assign({ discreet: false, title: 'Grace Church', place: 'Durban, South Africa', region: 'Southern Africa', where: { lat: -29.85, lng: 31.02 }, points: ['Rain for the farms', 'Our youth camp'], needsHelp: false }, extra || {});
+const hiddenPc = (extra) => pc(Object.assign({ discreet: true, title: '', place: '', where: null }, extra || {}));
+const sent = (extra) => Object.assign({ card: pc(), photo: 'data:image/jpeg;base64,AAAA', v: '2026-12-21', key: KEY, out: false, wait: true, sentAt: ts() }, extra || {});
+const graceCard = (who) => who.doc('cards/grace-church-ab12');
+await denied('signed out → cannot send a card', graceCard(nobody).set(sent()));
+await denied('another church’s Google account → cannot send this church’s card', graceCard(ben).set(sent()));
+await denied('an email Google has not checked → refused', graceCard(unverified).set(sent()));
+await denied('the registering address, but signed in with an email link (not Google) → refused', passwordUser.doc('cards/link-church-kl56').set(sent()));
+await denied('a church that is not registered → refused', amy.doc('cards/not-registered-1').set(sent()));
+await allowed('the account that registered the church sends its card', graceCard(amy).set(sent()));
+await allowed('… and sends a new one (same key)', graceCard(amy).set(sent({ card: pc({ points: ['A new prayer point'] }) })));
+await allowed('a hidden card: no name, town, map spot or photo – only the wide region', graceCard(amy).set(sent({ card: hiddenPc(), photo: '' })));
+await allowed('a photo of exactly 60,000 characters', graceCard(amy).set(sent({ photo: 'data:image/jpeg;base64,' + 'A'.repeat(60000 - 23) })));
+await denied('the key cannot change (a church could point itself at another church’s record)', graceCard(amy).set(sent({ key: 'z'.repeat(32) })));
+await denied('a key that is not 32 characters → refused', amy.doc('cards/grace-church-ab12').update({ key: 'short', sentAt: ts() }));
+await denied('it cannot be sent as already checked (wait: false)', graceCard(amy).set(sent({ wait: false })));
+await denied('sentAt must be the server’s time', graceCard(amy).set(sent({ sentAt: new Date('2026-01-01') })));
+await denied('a hidden card with a title → refused', graceCard(amy).set(sent({ card: hiddenPc({ title: 'Grace Church' }), photo: '' })));
+await denied('a hidden card with a place → refused', graceCard(amy).set(sent({ card: hiddenPc({ place: 'Durban' }), photo: '' })));
+await denied('a hidden card with a map spot → refused', graceCard(amy).set(sent({ card: hiddenPc({ where: { lat: 1, lng: 2 } }), photo: '' })));
+await denied('a hidden card with a photo → refused', graceCard(amy).set(sent({ card: hiddenPc() })));
+await denied('three prayer points → refused', graceCard(amy).set(sent({ card: pc({ points: ['a', 'b', 'c'] }) })));
+await denied('a prayer point of 161 characters → refused', graceCard(amy).set(sent({ card: pc({ points: ['x'.repeat(161)] }) })));
+await denied('no prayer points → refused', graceCard(amy).set(sent({ card: pc({ points: [] }) })));
+await denied('an extra field on the card (a person, say) → refused', graceCard(amy).set(sent({ card: pc({ pastor: 'Someone' }) })));
+await denied('an extra field beside the card → refused', graceCard(amy).set(sent({ projectId: 'grace-church-ab12' })));
+await denied('a photo of 60,001 characters → refused', graceCard(amy).set(sent({ photo: 'data:image/jpeg;base64,' + 'A'.repeat(60001 - 23) })));
+await denied('something that is not a picture in the photo box → refused', graceCard(amy).set(sent({ photo: 'https://example.com/a.jpg' })));
+await denied('a map spot with anything but lat and lng → refused', graceCard(amy).set(sent({ card: pc({ where: { lat: 1, lng: 2, street: 'x' } }) })));
+await allowed('the church takes its card out of the circle (out: true; it waits again)', amy.doc('cards/grace-church-ab12').update({ out: true, wait: true, sentAt: ts() }));
+await allowed('the church reads its own card', graceCard(amy).get());
+await denied('a church cannot read another church’s card', amy.doc('cards/other-church-cd34').get());
+await denied('… nor list the cards', amy.collection('cards').get());
+await denied('signed out → cannot read a card', nobody.doc('cards/other-church-cd34').get());
+await denied('a church cannot delete its card itself (the owner removes it on request)', graceCard(amy).delete());
+
+console.log('The prayer circle: what only the owner and the robot write');
+const appr = (extra) => Object.assign({ cid: 'circleAAAAAAAAAA', card: pc(), photo: 'data:image/jpeg;base64,AAAA', v: '2026-12-21', okAt: ts(), by: 'owner@example.org', regAt: new Date() }, extra || {});
+const check1 = (extra) => Object.assign({ v: '2026-12-21', state: 'ok', why: '', at: ts() }, extra || {});
+await denied('a church cannot write its own approval', amy.doc('approved/grace-church-ab12').set(appr({ by: 'amy@example.com' })));
+await denied('… nor what it is told (cardChecks)', amy.doc('cardChecks/grace-church-ab12').set(check1()));
+await denied('… nor a turns record', amy.doc('turns/' + KEY).set({ weeks: {}, need: [], count: 1, madeAt: '2026-12-21' }));
+await denied('… nor a rounds record', amy.doc('rounds/grace-church-ab12').set({ seen: {} }));
+await denied('a church cannot mark its own card as checked', amy.doc('cards/grace-church-ab12').update({ wait: false }));
+await denied('another account cannot approve a card', ben.doc('approved/grace-church-ab12').set(appr({ by: 'ben@example.com' })));
+await denied('… nor mark it checked', ben.doc('cards/grace-church-ab12').update({ wait: false }));
+await allowed('the owner approves: the approval, what the church is told, and the card marked as checked – in one go', (() => {
+  const b = owner.batch();
+  b.set(owner.doc('approved/grace-church-ab12'), appr());
+  b.set(owner.doc('cardChecks/grace-church-ab12'), check1());
+  b.update(owner.doc('cards/grace-church-ab12'), { wait: false });
+  return b.commit();
+})());
+await denied('the owner cannot change a church’s circle id', owner.doc('approved/grace-church-ab12').set(appr({ cid: 'circleZZZZZZZZZZ' })));
+await denied('… nor approve in someone else’s name', owner.doc('approved/grace-church-ab12').set(appr({ by: 'ben@example.com' })));
+await denied('… nor approve a hidden card that still has a name', owner.doc('approved/grace-church-ab12').set(appr({ card: hiddenPc({ title: 'Grace Church' }), photo: '' })));
+await denied('… nor approve a hidden card with a photo', owner.doc('approved/grace-church-ab12').set(appr({ card: hiddenPc() })));
+await denied('the owner marking a card checked may change nothing else on it', owner.doc('cards/grace-church-ab12').update({ wait: false, out: false }));
+await allowed('the owner sends a card back with a reason the church will read', owner.doc('cardChecks/grace-church-ab12').set(check1({ state: 'back', why: 'Please leave out the phone number.' })));
+await denied('… a reason over 300 characters → refused', owner.doc('cardChecks/grace-church-ab12').set(check1({ state: 'back', why: 'x'.repeat(301) })));
+await denied('… an unknown state → refused', owner.doc('cardChecks/grace-church-ab12').set(check1({ state: 'maybe' })));
+await allowed('the church reads what it was told', amy.doc('cardChecks/grace-church-ab12').get());
+await denied('another church cannot read it', ben.doc('cardChecks/grace-church-ab12').get());
+await denied('a church cannot read its approval', amy.doc('approved/grace-church-ab12').get());
+await allowed('the owner reads the cards waiting to be checked', owner.collection('cards').where('wait', '==', true).get());
+await denied('a church cannot list what churches were told', amy.collection('cardChecks').get());
+
+console.log('The prayer circle: turns and rounds');
+await allowed('anyone with the key may fetch a turns record – even signed out', nobody.doc('turns/' + 'T'.repeat(32)).get());
+await denied('nobody may list them', nobody.collection('turns').get());
+await denied('… not the owner either', owner.collection('turns').get());
+await denied('nobody writes one (only the robot)', owner.doc('turns/' + 'T'.repeat(32)).set({ weeks: {} }));
+await denied('rounds: a church cannot read one', ben.doc('rounds/other-church-cd34').get());
+await denied('rounds: nor can the owner (robot only)', owner.doc('rounds/other-church-cd34').get());
+await denied('rounds: nobody writes them', owner.doc('rounds/other-church-cd34').set({ seen: {} }));
+
+console.log('The prayer circle: removing a church’s card');
+await denied('another account cannot delete a church’s approval', ben.doc('approved/grace-church-ab12').delete());
+await allowed('the owner deletes a church’s card, approval and what it was told', Promise.all([owner.doc('cards/grace-church-ab12').delete(), owner.doc('approved/grace-church-ab12').delete(), owner.doc('cardChecks/grace-church-ab12').delete()]));
 
 console.log('Anything else');
 await denied('a collection not in the rules → denied', owner.doc('people/p1').get());

@@ -695,6 +695,9 @@ locked or deleted for being late. Still to do:
   The weekly card, the monthly reminder and the on/off switch are built (0.95.0); the office still has to collect each church's
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
   church the list. It can also keep a true history of who saw which card, so a joining church never causes an early repeat.
+  Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
+  the churches' own rules do not change). Next: step `prayer-cards-office-data` (Opus, its prompt is at the end of the design), once
+  the owner has answered the design's decisions. History, the six-monthly reminder and thanksgiving follow as later steps.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

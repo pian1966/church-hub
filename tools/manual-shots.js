@@ -71,6 +71,7 @@ async function run(opts) {
     const label = shot.id + ' (' + (shot.who || 'volunteer') + ')', fail = m => { errors.push(label + ': ' + m); log('  ✗ ' + label + ': ' + m); };
     const context = await opts.browser.newContext({ serviceWorkers: 'block', viewport: { width: shot.width || W, height: shot.height || H }, deviceScaleFactor: 2, colorScheme: shot.dark ? 'dark' : 'light', locale: 'en-ZA', timezoneId: 'Africa/Johannesburg' });
     const page = await context.newPage(), problems = [];
+    if (spec.today) await page.clock.setFixedTime(new Date(spec.today));   // the robot always works on the day named in shots.json (the demo's dates are made from today's date)
     page.on('pageerror', e => problems.push(e.message));
     await page.route(u => !u.href.startsWith('http://127.0.0.1'), r => r.abort());   // no internet: nothing real can be fetched
     try {

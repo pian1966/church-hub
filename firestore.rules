@@ -1463,9 +1463,6 @@ service cloud.firestore {
     // approver while standing in); Administrators (and the Rector with the "leave" tick) approve.
     match /leaveRequests/{id} {
       allow read: if leaveAll() || standIn() || mine(resource.data.staffId);
-      // The Leave Manager check robot (robot/leave-check.js, daily, while Leave Manager runs alongside; decided 21 Dec 2026): it lists
-      // Approved and Pending requests only (its query must say so), and only reads - it asks for six fields, never the reason
-      allow list: if robot() && resource.data.status in ['Approved', 'Pending'];
       allow create: if leaveMay() || (mine(request.resource.data.staffId) && (
         request.resource.data.status == 'Pending'
         || (request.resource.data.status == 'Approved'
@@ -1482,24 +1479,36 @@ service cloud.firestore {
       allow write: if leaveMay();
     }
     // The Leave Manager check (robot/leave-check.js, js/leave-check.js; retired with Leave Manager). Read by Administrators, the Rector and
-    // the robot. card: kept by Administrators' apps - the staff (person id and email, to match Leave Manager's Staff tab) and who to tell
-    // (Administrators and the Rector: person id and email). result: written by the robot - codes, ids and dates only, each entry checked
-    // whole so no name, email, reason or note can travel in it.
+    // the robot - which can't read leaveRequests at all (Architect's read, 21 Dec 2026). card: kept by Administrators' apps - the staff
+    // (person id and email, to match Leave Manager's Staff tab) and who to tell (Administrators and the Rector: person id and email).
+    // open: Church & Trellis's open bookings, kept by Administrators' and the Rector's apps - 'id|personId|kind|start|end|status|asked'
+    // only, never a reason, a note or a name; its _at must be the database's time (the robot judges how fresh it is by it).
+    // result: written by the robot - codes, ids and dates only, each entry checked whole so no name, email, reason or note can travel in it.
     match /leaveCheck/{doc} {
+      // Every entry of the list l is text matching e: joined with commas it is e,e,... and splits back into as many parts (so no entry
+      // is empty or holds a comma); a list with anything but text in it is refused (join fails)
+      function each(l, e) { return l.size() == 0 || (l.join(',').matches(e + '(,' + e + ')*') && l.join(',').split(',').size() == l.size()); }
+      // A booking: id|person|kind|start|end|status
+      function bk() { return '[A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending)'; }
       function okCard(d) {
         return d.keys().hasOnly(['staff', 'tell', 'updatedAt', '_at']) && d.staff is list && d.staff.size() <= 300
           && d.tell is list && d.tell.size() <= 40 && d.get('updatedAt', '') is string;
       }
+      function okOpen(d) {
+        return d.keys().hasOnly(['list', 'updatedAt', '_at']) && d.keys().hasAll(['list', '_at']) && d.list is list && d.list.size() <= 300
+          && d.get('updatedAt', '') is string && each(d.list, bk() + '[|]([0-9]{4}-[0-9]{2}-[0-9]{2})?');
+      }
       function okResult(d) {
-        return d.keys().hasOnly(['day', 'at', 'n', 'lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut'])
-          && d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.at is string && d.at.matches('[0-9T:.Z+-]{0,40}') && d.n is int
+        return d.keys().hasOnly(['day', 'ctDay', 'at', 'n', 'lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut'])
+          && d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.ctDay is string && d.ctDay.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.at is string && d.at.matches('[0-9T:.Z+-]{0,40}') && d.n is int && d.n >= 0
           && d.lmOnly is list && d.lmOnly.size() <= 200 && d.ctOnly is list && d.ctOnly.size() <= 200
           && d.lmStaffOut is list && d.lmStaffOut.size() <= 100 && d.ctStaffOut is list && d.ctStaffOut.size() <= 100
-          && d.lmOnly.join(',').matches('([A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending))?(,[A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending))*')
-          && d.ctOnly.concat(d.lmStaffOut).concat(d.ctStaffOut).join(',').matches('[A-Za-z0-9_,-]*');
+          && each(d.lmOnly, bk()) && each(d.ctOnly, '[A-Za-z0-9_-]{1,60}') && each(d.lmStaffOut, '[A-Za-z0-9_-]{1,60}') && each(d.ctStaffOut, '[A-Za-z0-9_-]{1,60}');
       }
       allow read: if leaveAll() || robot();
       allow create, update: if doc == 'card' && admin() && okAt() && okCard(request.resource.data);
+      allow create, update: if doc == 'open' && leaveAll() && okAt() && okOpen(request.resource.data);
       allow create, update: if doc == 'result' && robot() && okResult(request.resource.data);
       allow delete: if admin();
     }

@@ -3399,7 +3399,7 @@ var Store = (function () {
       if (!previewRole && !offlineNow()) setTimeout(function () {
         if (ready && session && !previewRole && !offlineNow() && Object.keys(raw).some(function (k) { return k.indexOf('lifeAsks:') === 0; })) lifeTidy();
       }, 4000);
-      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); } }, 2000);
+      if (!previewRole && !offlineNow() && is('admin')) setTimeout(function () { if (ready && session && !previewRole && !offlineNow() && is('admin')) { syncMinisters(); syncRosterTeam(); syncPettyApprovers(); syncLeaveCard(); syncLeaveOpen(); } }, 2000);
       onState({ stage: 'ready', person: meP, email: session.email, role: role() });
     }
     /** Administrators: the Leave Manager check robot's card (leaveCheck/card; js/leave-check.js card): the staff (id and email, to match
@@ -3409,6 +3409,25 @@ var Store = (function () {
       var now = LeaveCheck.card(db.people, ((db.settings || {}).seniorPastorId) || ''), was = (raw.leaveCheck || {}).card || {};
       if (JSON.stringify(now.staff) === JSON.stringify(was.staff || null) && JSON.stringify(now.tell) === JSON.stringify(was.tell || null)) return;
       quietWrite('leaveCheck/card', { staff: now.staff, tell: now.tell, updatedAt: new Date().toISOString() });
+    }
+    /** Administrators and the Rector (firestore.rules leaveAll): Church & Trellis's open bookings for the Leave Manager check robot, which
+     *  can't read leave requests (leaveCheck/open; js/leave-check.js openList: ids, kind of leave, dates, status, the day asked – never a
+     *  reason, a note or a name). Quietly, a moment after everyone's leave has loaded or changed (a save on this phone or a change from the
+     *  database: rebuildLeave). Written when the list differs from what is stored – and, so the robot can tell it is still true, once a
+     *  church day when it was last written on an earlier day. Never offline, never in "View as", never while Leave is off. */
+    var openTimer = null, openSent = '';
+    function leaveOpenSoon() { if (openTimer) clearTimeout(openTimer); openTimer = setTimeout(function () { openTimer = null; syncLeaveOpen(); }, 1500); }
+    function syncLeaveOpen() {
+      if (!ready || !session || previewRole || offlineNow() || typeof LeaveCheck === 'undefined' || !partOn('leave')) return;
+      var admin = is('admin'); if (!admin && !rectorNow()) return;
+      var reqKey = admin ? 'leaveRequests' : 'leaveRequests:all', lcKey = admin ? 'leaveCheck' : 'leaveCheck:all';
+      if (raw[reqKey] === undefined || raw[lcKey] === undefined) return;   // everyone's leave, and what is stored, haven't arrived yet
+      var today = LeaveCheck.churchDay(Date.now()), list = LeaveCheck.openList(((db.leave || {}).requests) || [], today);
+      var was = (raw[lcKey] || {}).open, wasAt = (atOf[lcKey] || {}).open || 0, sig = JSON.stringify(list);
+      if (was && JSON.stringify(was.list || null) === sig && wasAt && LeaveCheck.churchDay(wasAt) === today) return;
+      if (openSent === sig + today) return;   // already sent from this phone today (the database's answer may not be back yet)
+      openSent = sig + today; lastWrite = Date.now(); stats.writes++;
+      doc('leaveCheck/open').set({ list: list, updatedAt: new Date().toISOString(), _at: serverTime() }).catch(function (e) { openSent = ''; console.warn('Not sent: leaveCheck', e && e.code); });
     }
     /** Administrators: the ministers' names in Settings (settings.ministers), so everyone may write to them. */
     function syncMinisters() {
@@ -3571,6 +3590,7 @@ var Store = (function () {
       }
       db.leave = Object.assign(cfgDoc, { requests: requests, adjustments: adjustments });
       snapLeave();
+      leaveOpenSoon();   // the Leave Manager check's list of open bookings (Administrators and the Rector; syncLeaveOpen decides)
     }
 
     /* ---------- writing: only the pieces that changed, only where this role may write ---------- */

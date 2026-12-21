@@ -62,8 +62,11 @@ Do these together, so entries aren't made twice:
    tick **Keep Elvanto up to date** and **Save**.
 3. **Retire the Leave Manager check** (`docs/LEAVE-CHECK.md`), so it doesn't keep running against an archived sheet: on GitHub open
    church-hub → **Actions** → **Leave Manager check** → **⋯** → **Disable workflow**, delete the secrets `LEAVE_SHEET_ROBOT_KEY` and
-   `LEAVE_SHEET_ID`, delete the service account's key in Google Cloud, and take the robot off the Sheet's sharing. Then ask for a
-   small change that removes `robot/leave-check.js`, its workflow, the Leave Manager check screen and the `leaveCheck` rules.
+   `LEAVE_SHEET_ID`, delete the service account's key in Google Cloud, and take the robot off the Sheet's sharing. **Delete its three
+   records** in the Firebase console (**Firestore Database** → **Data** → `leaveCheck` → delete `card`, `open` and `result`, or the
+   whole `leaveCheck` collection); the Leave Manager check tab disappears once `result` has gone. Then ask for a small change that
+   removes `robot/leave-check.js`, its workflow, the Leave Manager check screen and the `leaveCheck` rules (with the app code that keeps
+   `card` and `open`).
 
 Leave that Leave Manager's robot already put in Elvanto stays there. If it's later cancelled or changed in Church & Trellis, the
 robot finds Leave Manager's entry by its note ("Leave Manager ‹request ID›") and updates it.

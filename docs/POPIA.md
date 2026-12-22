@@ -242,6 +242,24 @@ Volunteers list, as Leave Manager did. The robot that does it runs on GitHub's c
 minutes at a time and keeps nothing; its log never shows names or dates. Its Church & Trellis sign-in can only see that list.
 The privacy notice should mention Elvanto and GitHub as operators.
 
+## The Leave Manager check (while Leave Manager is still in use)
+Purpose: making sure no staff leave is lost or doubled while the church keeps leave in both Leave Manager and Church & Trellis
+(lawful basis: managing the church's employees). Once a day a robot runs on GitHub's computers, which are outside South Africa, and
+keeps nothing there once it has finished.
+- **From the Leave Manager Sheet** it asks Google for nine columns only: Requests – ID, Submitted, Staff ID, Type, Start, End, Status;
+  Staff – ID, Email (it reads the two heading rows first, to find them). It never asks for names, reasons, managers' notes, who decided,
+  categories or PINs. Its Google key is read-only, but Google can't limit a key to some columns: the key *could* read the whole Sheet,
+  which is why it is kept as a GitHub secret, made for this robot alone and shared with nothing but this Sheet (`docs/LEAVE-CHECK.md`).
+- **From Church & Trellis** the robot's sign-in (shared by all the church's robots) **can't read leave requests at all**. It reads a list
+  of open bookings kept for it by the apps of the people who already see everyone's leave – Administrators and the Rector: each
+  booking's id, person id, kind of leave, dates, status and the day it was asked, never a reason, a note or a name. It also reads a small
+  record kept by Administrators' apps: staff members' person ids and emails, and the emails of the Administrators and the Rector to tell.
+- **What it finds** (codes, ids and dates of bookings in one system only) is kept in the church's database and seen only by
+  Administrators and the Rector; opening the page is noted in the audit log, as it can include sick leave. The email and the note in
+  Messages say only how many – never a name, a date or the kind of leave – and the public log shows counts only.
+- Nothing is written back to either system. Everything (the robot, its rules and its three records) is removed at switch-over
+  (`docs/ELVANTO-ROBOT.md` step 6).
+
 ## Moving data in from Elvanto and Leave Manager
 The download from Elvanto or Leave Manager holds personal information (leave reasons can include health). It is read in the
 Administrator's browser and saved straight into the church's database in Johannesburg – never sent to GitHub, Claude or anyone else.
@@ -724,7 +742,42 @@ points. A photo with recognisable people is only shown once an Administrator tic
 Prayer points are checked as they're typed for phone numbers, email addresses, links and @names, with a reminder to pray
 for things rather than people by name. Churches in countries where Christians face danger start hidden (no name, town,
 country or photo). Kept in `settings.prayerCard` (readable by everyone signed in to the church, as all settings are);
-changes are written to the audit log. Shared with other churches only once Church & Trellis's office exists.
+changes are written to the audit log. Shared with other churches only through Church & Trellis's office, and only when an
+Administrator taps Send (next section).
+
+### The prayer circle through Church & Trellis's office (0.160.10, built but switched off until the owner says go – `Coffee.CIRCLE_LIVE`; `js/office.js`, `office/firestore.rules`, `office/circle-rules.js`, `robot/office.js`, `docs/architecture/handover/prayer-cards-office-design.md`)
+- **What is shared:** the church's prayer card as other churches see it – a photo, the town or area, two prayer points, the wide
+  region, a spot on the map to about 1 km if the church agreed, and whether it has asked for help with its subscription. Nothing
+  about its people, except people who can be recognised in a photo and agreed to it (the existing tick, `photoOk`). A hidden church
+  sends only its wide region and its prayer points – no name, town, country, photo or map spot – and other churches never receive
+  its project id (cards carry a circle id the office makes instead).
+- **Purpose:** churches praying for one another. **Basis:** the church's own choice – an Administrator, or a Pastor with the "settings" tick, taps Send after seeing
+  exactly what goes. Nothing is ever sent without that tap, even for a church that already has a card.
+- **Where:** in the office: the card waiting to be checked (`cards/`), the last card the owner checked and the church's circle id
+  (`approved/`), what the church was told (`cardChecks/`), and which cards each church has been shown – ids and dates only
+  (`rounds/`). In other churches' databases: this week's and next week's card for that church (`settings/circle`). In the church's
+  own database: its history of cards (`settings/prayerCards` – the words, whether there was a photo, and who saved it; never old
+  photos) and the copy of the cards it was given.
+- **How long:** in the office, while the church is in the circle – the old card is replaced by each new one; the office keeps at most
+  the current and the last checked photo. In the church's own database the history is kept **for ever, by the owner's decision of
+  21 Dec 2026**; it belongs to the church, and an Administrator can delete it.
+- **Access:** only the Google account that registered the church with the office may send or change its card, and only Church &
+  Trellis's owner checks it (he looks at every card and every photo before it goes out, and sees which church sent it – the office
+  already holds every registered church's name, country and address, which is why the owner's Google account must use two-step
+  sign-in). While a church has a card in the office, no other account can take over its registration. Another church fetches only its own weekly record, by a 32-character key nobody can guess, and can list nothing. The
+  history and the copy are readable by everyone signed in to the church (as all settings are) but shown only to Administrators and
+  Pastors. Administrators, and Pastors with the "settings" tick, write the history (nobody else can send the card, take it out or put it
+  back); only an Administrator's app writes the copy, and only an Administrator can delete either. All of them sign in to the office with
+  the church's one registered Google account. Members' phones never talk to the office. Signing out of
+  the church (or having access removed, or ticking the shared-computer box) signs that device out of the office too. The office robot's public log shows counts only.
+- **Removing a card:** an Administrator, or a Pastor with the "settings" tick, turns on **Take our card out of the circle** → it stops going out within a day, without
+  waiting for anyone. Going hidden or removing the photo also takes effect within a day. To have the card deleted from the office as
+  well, the church writes to Church & Trellis; the owner deletes its `cards`, `approved` and `cardChecks` records. Copies in other
+  churches' databases are replaced within the week.
+- **Who is responsible:** Church & Trellis's owner for what is in the office; each church for its own history.
+- South Africa's POPIA also protects information about organisations, so a church's card counts as information about the church.
+  That is covered by the church's own consent and the removal route above. *Not legal advice – worth one question to the lawyer who
+  reads the terms page (`docs/architecture/RISKS.md` R8).*
 
 ### Where the church is (Settings → General, `settings.location`, `js/church-place.js`)
 Purpose: so churches that pray for each other know each other's place and area, including small rural churches with no street address. It is about the
@@ -984,7 +1037,10 @@ downloading is written to the audit log (dates only, and whether drafts were inc
 - **What:** Church & Trellis's own small Firebase project keeps, for each church that registers: its name, country, the Google
   address that set it up and a contact address (`churches/`), and **counts for the church as a whole** – how many people are on
   its records and on the app, its plan, app version, which parts of the app it uses (`reports/`, turned by the office robot into
-  `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people.
+  `counts/`, `monthly/`, `modules/`). Never a name, email address, date or anything else about any of the church's people –
+  except a photo on a prayer card, when the church has ticked that everyone in it agreed (the prayer circle, above).
+- **The prayer circle:** each church's prayer card as other churches see it, and which cards each church was shown (section
+  "The prayer circle through Church & Trellis's office" above).
 - **Purpose:** the yearly reminder and receipt, licences, and the owner's view of how Church & Trellis is doing (`docs/CREATOR-DASHBOARD.md`).
   The church is told in one sentence when it registers (`docs/architecture/TARGET.md` 10.1).
 - **Who is responsible:** Church & Trellis's owner, for the two email addresses per church (RISKS.md R13). The owner's Google account

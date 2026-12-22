@@ -39,8 +39,13 @@
     sel = { kind: c.kind, price: c.price ? String(c.price) : '', currency: code, plan: ch.plan || 'year', cups: +ch.cups || 0, other: ch.other || '', forWho: 'us', otherId: '' };
     return sel;
   }
-  /** Other churches in the prayer circle, as each wants to be seen. The demo: made-up churches. Live: none yet (the office). */
+  /** Is the prayer circle through Church & Trellis's office switched on for this church? (Never in the demo.) */
+  function circleLive() { return C.CIRCLE_LIVE === true && S.isLive() && !st().demo; }
+  /** The church's copy of this week's card and the churches asking for help, from the office (empty until it has arrived). */
+  function fromOffice() { return S.circleNow() || {}; }
+  /** Other churches in the prayer circle, as each wants to be seen. The demo: made-up churches. Live: those asking for help, once the circle is on. */
   function circle() {
+    if (circleLive()) return fromOffice().need || [];
     var list = st().demo && typeof SampleChurches !== 'undefined' ? SampleChurches : [];
     return list.map(function (c) { return C.publicCard(c.card, c); });   // a made-up church's c.where is its { lat, lng }
   }
@@ -48,7 +53,7 @@
     var c = country();
     return C.publicCard(card(), { id: selfId(), name: st().churchName, town: '', country: c.code, countryName: c.name, continent: c.continent, where: ChurchPlace.shared(st(), C.isDiscreet(card(), c.code)) });
   }
-  function partner() { return C.cardForWeek(selfId(), week(), circle()); }
+  function partner() { return circleLive() ? fromOffice().card || null : C.cardForWeek(selfId(), week(), circle()); }
   function quote() { var s = choice(); return C.quote({ price: s.price, currency: s.currency, plan: s.plan, gift: s.other !== '' ? s.other : C.giftOf(s.cups, s.price, s.currency) }); }
 
   /* ---------- pictures ---------- */
@@ -220,15 +225,18 @@
     var body = '';
     if (inCircle() && p) body = '<section class="sp-month"><p class="sp-kicker">' + esc(T('This week, {church} prays for', { church: st().churchName || T('our church') })) + '</p>' + prayerCard(p, { big: true }) +
       '<div class="sp-month-foot"><p>' + T('Pray for them in a Sunday service, a prayer meeting or a Care Group – or simply on your own this week.') + '</p>' + prayedBtn() + '</div></section>';
-    else if (inCircle()) body = '<p class="note info">' + T('The prayer circle starts when Church & Trellis opens to other churches. From then on, a new church to pray for appears here every week – and on everyone’s Home page.') + '</p>';
+    else if (inCircle()) body = circleLive()
+      ? '<p class="note info">' + T('A church to pray for appears here after your church has sent its own prayer card.') + '</p>' + (admin() ? '<div class="btns"><a class="btn" href="#/support/card">' + T('Prayer card for your church') + '</a></div>' : '')
+      : '<p class="note info">' + T('The prayer circle starts when Church & Trellis opens to other churches. From then on, a new church to pray for appears here every week – and on everyone’s Home page.') + '</p>';
     var promise = pledged() ? '<section class="panel sp-promise"><h2>' + T('Your church’s promise') + '</h2><p>' + esc(T('Made on {date} by {name}.', { date: H.fmt(sub.pledge.at, true), name: sub.pledge.by || '' })) + '</p>' +
       (admin() && sub.plan === 'pray' ? '' : admin() ? H.menu(T('More'), ['<button data-act="support:leave">' + T('Leave the prayer circle') + '</button>']) : '') + '</section>' : '';
     var onoff = admin() ? '<section class="panel sp-onoff">' +
       '<label class="set-row"><span class="set-l"><b>' + T('A prayer card on Home every week') + '</b><small>' + T('Everyone at your church sees the same church that week, so you can pray for it together on Sunday.') + '</small></span>' +
       '<span class="set-c sw"><input type="checkbox" role="switch" id="sp-cardson"' + (inCircle() ? ' checked' : '') + (C.mayHideCards(sub) ? '' : ' disabled') + ' aria-label="' + esc(T('A prayer card on Home every week')) + '"></span></label>' +
       (C.mayHideCards(sub) ? '' : '<p class="hint">' + T('Your church prays instead of paying, so the weekly prayer card stays on. It can be turned off once your church buys a coffee.') + '</p>') + '</section>' : '';
-    var others = circle().filter(function (c) { return !p || c.id !== p.id; });
-    var rest = inCircle() && others.length ? '<details class="sp-all"><summary>' + esc(T('All the churches in the circle ({n})', { n: others.length })) + '</summary><div class="pcards">' + others.map(function (c) { return prayerCard(c); }).join('') + '</div></details>' : '';
+    // Live, a church is not given the whole list (decision D5): only how many there are
+    var count = circleLive() ? fromOffice().count || 0 : 0, others = circleLive() ? [] : circle().filter(function (c) { return !p || c.id !== p.id; });
+    var rest = inCircle() && count > 1 ? '<p class="hint sp-count-all">' + esc(T('{n} churches pray for each other', { n: count })) + '</p>' : inCircle() && others.length ? '<details class="sp-all"><summary>' + esc(T('All the churches in the circle ({n})', { n: others.length })) + '</summary><div class="pcards">' + others.map(function (c) { return prayerCard(c); }).join('') + '</div></details>' : '';
     return head('pray') + cardNudge() + top + body + '<div class="grid2 sp-pray-grid">' + promise + '<section class="panel"><h2>' + T('Prayer card for your church') + '</h2><p>' + T('This is what other churches in the circle see when they pray for you.') + '</p>' + prayerCard(mine) + '<div class="btns"><a class="btn" href="#/support/card">' + T('Change your prayer card') + '</a></div></section>' + onoff + '</div>' + rest;
   }
   /** Every church keeps a prayer card and checks it once a month: until it does, its Administrators are asked (Home, Pray page). */
@@ -276,8 +284,89 @@
       '<label class="set-row"><span class="set-l"><b>' + T('We’d be grateful for help paying') + '</b><small>' + T('Churches that pay for another church will see your card.') + '</small></span><span class="set-c sw"><input type="checkbox" role="switch" id="sp-help"' + (c.needsHelp ? ' checked' : '') + ' aria-label="' + esc(T('We’d be grateful for help paying')) + '"></span></label>' +
       (admin() ? '<div class="btns"><button class="btn primary" data-act="support:savecard">' + T('Save the prayer card') + '</button></div>' : '') + '</section>';
     var preview = '<section class="sp-preview"><p class="sp-kicker">' + T('How other churches see it') + '</p><div id="sp-prev">' + prayerCard(ourCard(), { big: true }) + '</div>' +
-      (S.isLive() && !st().demo ? '<p class="hint">' + T('Kept in your own church’s settings until Church & Trellis opens to other churches.') + '</p>' : '') + '</section>';
-    return head('card') + '<div class="sp-card-grid">' + form + preview + '</div>';
+      (S.isLive() && !st().demo && !circleLive() ? '<p class="hint">' + T('Kept in your own church’s settings until Church & Trellis opens to other churches.') + '</p>' : '') + '</section>';
+    var out = officePanel();
+    return head('card') + (circleLive() && admin() ? '<div id="sp-office">' + out + '</div>' : '') + '<div class="sp-card-grid">' + form + preview + '</div>';
+  }
+
+  /* ---------- sending the card to Church & Trellis's office (only while Coffee.CIRCLE_LIVE; the Store does all the work) ---------- */
+  var office = null;       // what the panel shows: { s: Store.cardStatus(), email: signed in to the office here, who: the person it was asked for }
+  var contact = '';        // the contact address as typed (kept while the panel is redrawn)
+  var sending = false;
+  function officeShown() { return circleLive() && admin() && !S.preview(); }
+  /** Ask the Store where the card stands, and redraw only the panel (never the whole page: the card form may hold unsaved typing). */
+  function officeLook() {
+    if (!officeShown()) return;
+    S.cardStatus().then(function (x) {
+      return (x.email ? Promise.resolve(x.email) : S.officeEmail()).then(function (email) { office = { s: x, email: email, who: H.user().id }; paintOffice(); });
+    }).catch(function (e) { console.warn('Prayer card status', e && e.code); });
+  }
+  function paintOffice() {
+    var box = document.getElementById('sp-office'); if (!box) return;
+    var html = officePanel();
+    if (box.innerHTML !== html) box.innerHTML = html;
+    var c = document.getElementById('sp-contact');
+    if (c) { c.value = contact; c.addEventListener('input', function () { contact = c.value; }); }
+  }
+  function officeButton(act, label, main) { return '<button class="btn' + (main ? ' primary' : '') + '" data-act="support:' + act + '"' + (sending ? ' disabled' : '') + '>' + label + '</button>'; }
+  /** The button that gets the card to the office: from a browser, sign in first, or Send. */
+  function sendButtons(email) {
+    if (!S.officeCanSignIn()) return '<p class="note info">' + T('Send it from a browser – the Android app can’t send it yet.') + '</p>';
+    if (!email) return '<div class="btns">' + officeButton('officein', T('Sign in to send'), true) + '</div>';
+    if (!C.points(card().points).length) return '<p class="note info">' + T('Add prayer points first.') + '</p>';
+    return signedIn(email) + '<div class="btns">' + officeButton('sendcard', T('Send it to the prayer circle'), true) + '</div>';
+  }
+  function signedIn(email) { return email ? '<p class="hint">' + esc(T('Signed in to Church & Trellis’s office as {email}', { email: email })) + '</p>' : ''; }
+  function asItGoes() { return '<p class="hint">' + T('This is exactly what other churches will see.') + '</p><div class="sp-asgoes">' + prayerCard(S.cardPublic()) + '</div>'; }
+  function officePanel() {
+    if (!officeShown() || !office || office.who !== H.user().id || office.s.state === 'off') return '';   // never the last person's, on a shared sign-in
+    var x = office.s, email = office.email, state = x.state, body = '';
+    if (state === 'never') {
+      var reg = S.cardRegistration();
+      body = '<p>' + T('Church & Trellis’s office keeps this card so other churches can pray for you. Andy at Church & Trellis looks at it before it goes out.') + '</p>' + asItGoes() +
+        '<p>' + T('The first time, your church is also registered with Church & Trellis’s office: its name, country, the Google address that sends the card and a contact address.') + '</p>' +
+        '<ul class="sp-reg"><li>' + esc(reg.name) + '</li><li>' + esc(T(reg.country)) + '</li></ul>' +
+        (S.officeCanSignIn() && email ? '<label class="field"><span>' + T('Contact address for Church & Trellis') + '</span><input id="sp-contact" type="email" maxlength="254" autocomplete="email" placeholder="' + esc(email) + '"></label>' : '') +
+        sendButtons(email);
+    } else {
+      var line = '', offer = x.changed;
+      if (state === 'sign-in') { body = S.officeCanSignIn() ? '<div class="btns">' + officeButton('officein', T('Sign in to send'), true) + '</div>' : sendButtons(''); offer = false; }
+      else if (state === 'other-account') {
+        var who = S.get('people', x.ownerId) || S.get('people', x.byId);
+        body = '<p class="note info">' + (who ? esc(T('Ask {name} to send it', { name: H.name(who) })) : T('This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.')) + '</p>' +
+          signedIn(email) + (S.officeCanSignIn() ? '<div class="btns">' + officeButton('officein', T('Sign in to send')) + '</div>' : '');
+        offer = false;
+      }
+      else if (state === 'unreachable') line = '<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p>';
+      else if (state === 'back') line = '<p class="note warn">' + esc(T('Sent back: {why}', { why: x.why })) + '</p><div class="btns"><button class="btn" data-act="support:editcard">' + T('Change your prayer card') + '</button></div>';
+      else if (!x.out) line = '<p class="note ' + (state === 'ok' ? 'ok' : 'info') + '">' + T(state === 'ok' ? 'Checked – other churches see this card' : 'Waiting to be checked – other churches still see your last card') + '</p>';
+      body += line;
+      if (offer) body += '<p>' + T('Your card has changed since you last sent it.') + '</p>' + asItGoes() + sendButtons(email);
+      else if (email && state !== 'other-account') body += signedIn(email);
+      if (state !== 'sign-in' && state !== 'other-account') {
+        if (x.out) body += '<p class="note info">' + T('Your card is out of the circle. Other churches stop seeing it within a day.') + '</p>' +
+          (S.officeCanSignIn() && email ? '<div class="btns">' + officeButton('cardin', T('Put our card back in the circle')) + '</div>' : sendButtons(email));
+        else if (S.officeCanSignIn() && email) body += '<div class="btns">' + H.menu(T('More'), [officeButton('cardout', T('Take our card out of the circle'))]) + '</div>';
+      }
+    }
+    return '<section class="panel sp-office"><h2>' + T('Share our prayer card with other churches') + '</h2>' + body + '</section>';
+  }
+  /** After every save of the prayer card: add it to the church's history (nothing while the circle is off), then look again. */
+  function cardSaved() { S.cardHistoryAdd().then(officeLook, function (e) { console.warn('Prayer card history', e && e.code); }); }
+  function officeDone() { sending = false; officeLook(); }
+  var SEND_FAILS = {
+    'office/taken': 'This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.',
+    'office/key': 'Something is out of step with the office. Write to Church & Trellis.',
+    'office/no-points': 'Add prayer points first.',
+    'office/in-app': 'Send it from a browser – the Android app can’t send it yet.'
+  };
+  function setCardOut(on) {
+    if (!admin() || sending) return;
+    sending = true; paintOffice();
+    S.cardOut(on).then(function () { officeDone(); }, function (e) {
+      H.toast(T(e && e.code === 'office/not-sent' ? 'Send your card to the prayer circle once more, then take it out.' : 'That didn’t go through. Please try again.'), true);
+      officeDone();
+    });
   }
 
   /** Read the card form as it is now (for saving and the live preview). */
@@ -289,6 +378,13 @@
     if (g('sp-help')) c.needsHelp = g('sp-help').checked;
     c.points = [0, 1].map(function (i) { var t = g('sp-pt' + i); return t ? t.value : ''; });
     return c;
+  }
+  /** Does the card form on the page hold anything that isn't saved? (Send sends the saved card, so it must not go while this is so.) */
+  function unsavedCard() {
+    var saved = card(), code = country().code, box = document.querySelector('.sp-cardform .sp-photo');
+    var same = function (c) { return JSON.stringify([C.isDiscreet(c, code), String(c.place || '').trim(), !!c.photoOk, !!c.needsHelp, C.points(c.points)]); };
+    var img = box && box.querySelector('img');
+    return same(readForm()) !== same(saved) || (!!box && ((img && img.getAttribute('src')) || '') !== (saved.photo || ''));
   }
   var WARN = { email: 'an email address', phone: 'a phone number', link: 'a web link', handle: 'an @name', name: 'your church’s name or town' };
   function liveCheck() {
@@ -485,16 +581,17 @@
           if (!admin()) { d.checked = !d.checked; return; }
           var co = country();
           if (!d.checked && C.takeCare(co.code) && !window.confirm(T('Christians in your country can face danger. Show your church’s name, town and photo to other churches anyway?'))) { d.checked = true; return; }
-          var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { points: C.points(c.points), updated: H.today() }) }, d.checked ? 'Prayer card: kept hidden' : 'Prayer card: shown with the church’s name'); H.render();
+          var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { points: C.points(c.points), updated: H.today() }) }, d.checked ? 'Prayer card: kept hidden' : 'Prayer card: shown with the church’s name'); cardSaved(); H.render();
         });
         document.querySelectorAll('.sp-photo-in').forEach(function (f) { f.addEventListener('change', function () {
           var file = f.files && f.files[0]; if (!file) return; f.value = '';
           H.cropPhoto(file).then(function (data) {
             if (!data) return;
-            var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: data, photoOk: false, points: C.points(c.points), updated: H.today() }) }, 'Prayer card: photo added'); H.render(); H.toast(T('Photo saved'));
+            var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: data, photoOk: false, points: C.points(c.points), updated: H.today() }) }, 'Prayer card: photo added'); cardSaved(); H.render(); H.toast(T('Photo saved'));
           }).catch(function () { H.toast(T('That file isn’t a picture Church & Trellis can read. Try a JPG or PNG photo.')); });
         }); });
         liveCheck();
+        paintOffice(); officeLook();
       }
     },
     /** Everyone's Home: the church we pray for this week (unless a paying church turned it off), and – for Administrators –
@@ -575,15 +672,33 @@
         S.setSettings({ prayerCard: Object.assign({}, card(), { updated: H.today() }) }, 'Checked the church’s prayer card: kept as it is');
         H.render(); H.toast(T('Thank you – your prayer card is up to date.'));
       },
-      nophoto: function () { if (!admin()) return; var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: '', photoOk: false, points: C.points(c.points) }) }, 'Prayer card: photo removed'); H.render(); },
+      nophoto: function () { if (!admin()) return; var c = readForm(); S.setSettings({ prayerCard: Object.assign(c, { photo: '', photoOk: false, points: C.points(c.points) }) }, 'Prayer card: photo removed'); cardSaved(); H.render(); },
       savecard: function () {
         if (!admin()) return;
         var c = readForm();
         if (c.photo && !c.photoOk) H.toast(T('Saved. The photo isn’t shown until you tick that everyone in it agreed.'));
         else H.toast(T('Saved'));
         S.setSettings({ prayerCard: Object.assign(c, { points: C.points(c.points), updated: H.today() }) }, 'Changed the church’s prayer card');
-        H.render();
-      }
+        cardSaved(); H.render();
+      },
+      officein: function () {
+        S.officeSignIn().then(function () { officeLook(); }, function (e) { H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true); officeLook(); });
+      },
+      sendcard: function () {
+        if (!admin() || sending) return;
+        if (unsavedCard()) { H.toast(T('Save your changes first.'), true); return; }   // nothing is redrawn, so what was typed stays
+        sending = true; paintOffice();
+        S.cardSend({ contactEmail: contact.trim() }).then(function (r) {
+          H.toast(T(r.photo === 'too-big' ? 'Sent without the photo – it was too big.' : 'Sent – thank you. Andy will look at it soon.'));
+          officeDone();   // only the panel: anything typed in the card form while it was sending stays
+        }, function (e) {
+          H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true);
+          officeDone();
+        });
+      },
+      cardout: function () { setCardOut(true); },
+      cardin: function () { setCardOut(false); },
+      editcard: function () { var i = document.getElementById('sp-pt0'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
     }
   });
 })();

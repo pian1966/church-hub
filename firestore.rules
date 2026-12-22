@@ -266,8 +266,10 @@ service cloud.firestore {
           && request.resource.data.get('pettySelfApprove', false) is bool
           && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
       // Find a Midweek Group (settings/lifeList, 16 Dec 2026): the listed groups, no members, never a home's street; kept by the apps of
-      // Administrators and Pastors. Read like every record here. Last in this block, so no other write of the settings pays for it.
+      // Administrators and Pastors. Read like every record here. Late in this block, so no other write of the settings pays for it.
       allow create, update: if doc == 'lifeList' && manager() && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
+      // The prayer card's history and key: a Pastor with "settings" may be the first to send it (changing it is the rule above)
+      allow create: if doc == 'prayerCards' && may('settings') && onlyKeys(['key', 'ownerId', 'cards', 'sent', 'updatedAt']);
     }
     // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
     match /brochures/{id} {
@@ -1477,6 +1479,40 @@ service cloud.firestore {
     match /leaveAdjustments/{id} {
       allow read: if leaveAll() || mine(resource.data.staffId);
       allow write: if leaveMay();
+    }
+    // The Leave Manager check (robot/leave-check.js, js/leave-check.js; retired with Leave Manager). Read by Administrators, the Rector and
+    // the robot - which can't read leaveRequests at all (Architect's read, 21 Dec 2026). card: kept by Administrators' apps - the staff
+    // (person id and email, to match Leave Manager's Staff tab) and who to tell (Administrators and the Rector: person id and email).
+    // open: Church & Trellis's open bookings, kept by Administrators' and the Rector's apps - 'id|personId|kind|start|end|status|asked'
+    // only, never a reason, a note or a name; its _at must be the database's time (the robot judges how fresh it is by it).
+    // result: written by the robot - codes, ids and dates only, each entry checked whole so no name, email, reason or note can travel in it.
+    match /leaveCheck/{doc} {
+      // Every entry of the list l is text matching e: joined with commas it is e,e,... and splits back into as many parts (so no entry
+      // is empty or holds a comma); a list with anything but text in it is refused (join fails)
+      function okList(l, e) { return l.size() == 0 || (l.join(',').matches(e + '(,' + e + ')*') && l.join(',').split(',').size() == l.size()); }
+      // A booking: id|person|kind|start|end|status
+      function bk() { return '[A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{4}-[0-9]{2}-[0-9]{2}[|](Approved|Pending)'; }
+      function okCard(d) {
+        return d.keys().hasOnly(['staff', 'tell', 'updatedAt', '_at']) && d.staff is list && d.staff.size() <= 300
+          && d.tell is list && d.tell.size() <= 40 && d.get('updatedAt', '') is string;
+      }
+      function okOpen(d) {
+        return d.keys().hasOnly(['list', 'updatedAt', '_at']) && d.keys().hasAll(['list', '_at']) && d.list is list && d.list.size() <= 300
+          && d.get('updatedAt', '') is string && okList(d.list, bk() + '[|]([0-9]{4}-[0-9]{2}-[0-9]{2})?');
+      }
+      function okResult(d) {
+        return d.keys().hasOnly(['day', 'ctDay', 'at', 'n', 'lmOnly', 'ctOnly', 'lmStaffOut', 'ctStaffOut'])
+          && d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.ctDay is string && d.ctDay.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.at is string && d.at.matches('[0-9T:.Z+-]{0,40}') && d.n is int && d.n >= 0
+          && d.lmOnly is list && d.lmOnly.size() <= 200 && d.ctOnly is list && d.ctOnly.size() <= 200
+          && d.lmStaffOut is list && d.lmStaffOut.size() <= 100 && d.ctStaffOut is list && d.ctStaffOut.size() <= 100
+          && okList(d.lmOnly, bk()) && okList(d.ctOnly, '[A-Za-z0-9_-]{1,60}') && okList(d.lmStaffOut, '[A-Za-z0-9_-]{1,60}') && okList(d.ctStaffOut, '[A-Za-z0-9_-]{1,60}');
+      }
+      allow read: if leaveAll() || robot();
+      allow create, update: if doc == 'card' && admin() && okAt() && okCard(request.resource.data);
+      allow create, update: if doc == 'open' && leaveAll() && okAt() && okOpen(request.resource.data);
+      allow create, update: if doc == 'result' && robot() && okResult(request.resource.data);
+      allow delete: if admin();
     }
 
     // ---------- Elvanto: approved leave as Unavailable Volunteers (names and dates only) ----------

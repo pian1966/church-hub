@@ -348,9 +348,99 @@ var Coffee = (function () {
   /** Churches that have asked for help, for "pay for another church". */
   function needing(churches, selfId) { return (churches || []).filter(function (c) { return c && c.needsHelp && c.id !== selfId; }); }
 
+  /* ---------- the prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-design.md) ----------
+   * Each church sends its public card to the office; the owner checks it; the office robot gives every church one card a week
+   * (office/circle-rules.js); one Administrator's app a day copies it into settings/circle (js/store.js circleFetch).
+   * CIRCLE_LIVE: the one switch (decision D12). While false Church & Trellis behaves exactly as before – nothing is sent to the
+   * office or fetched from it, and the live prayer circle stays empty. The owner turns it on when he says go. */
+  var CIRCLE_LIVE = false;
+  var PHOTO_MAX = 60000, PHOTO_SIDE = 480, TEXT_MAX = 120, REGION_MAX = 40;
+  function canonJSON(x) {
+    if (Array.isArray(x)) return '[' + x.map(canonJSON).join(',') + ']';
+    if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter(function (k) { return x[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canonJSON(x[k]); }).join(',') + '}';
+    return JSON.stringify(x === undefined ? null : x);
+  }
+  // The one list of picture kinds: exactly what the office robot lets through (PHOTO in office/circle-rules.js; tests/coffee.test.js holds
+  // them together). Anything else (a GIF, an SVG) would be sent, checked by the owner and then never shown.
+  var PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+  /** The photo as it may go to the office: the picture itself, or '' when it is another kind of file or too big. */
+  function officePhoto(v) { return typeof v === 'string' && v.length <= PHOTO_MAX && PHOTO.test(v) ? v : ''; }
+  function cut(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
+  /**
+   * The card in the shape the office keeps (cards/{projectId}): { card: { discreet, title, place, region, [where], points, needsHelp },
+   * photo } – never the church's project id. A hidden card has no title, place, map spot or photo. null when there is nothing to
+   * send (no prayer points). The photo must already be small enough (smallPhoto in js/office.js); a bigger one,
+   * or one that is not a JPEG, PNG or WebP, is left out.
+   */
+  function officeCard(pub) {
+    pub = pub || {};
+    var hidden = pub.discreet !== false, pts = points(pub.points);
+    if (!pts.length) return null;
+    var c = { discreet: hidden, title: hidden ? '' : cut(pub.title, TEXT_MAX), place: hidden ? '' : cut(pub.place, TEXT_MAX),
+      region: cut(pub.region, REGION_MAX) || 'the world', points: pts, needsHelp: pub.needsHelp === true };
+    var w = pub.where;
+    if (!hidden && w && typeof w.lat === 'number' && typeof w.lng === 'number' && isFinite(w.lat) && isFinite(w.lng) && Math.abs(w.lat) <= 90 && Math.abs(w.lng) <= 180) {
+      c.where = { lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 };
+    }
+    return { card: c, photo: hidden ? '' : officePhoto(pub.photo) };
+  }
+  /** A short fingerprint of a public card as it would be sent (its id is ignored): when it differs from settings/prayerCards
+   *  sent.sig, the card has changed since it was last sent, and the page offers to send it. */
+  function cardSig(pub) {
+    var o = officeCard(pub), s = canonJSON(o || {});
+    return (hash(s).toString(36) + hash('~' + s).toString(36) + s.length.toString(36)).slice(0, 24);
+  }
+  /** The size to draw a photo at before sending it: the longest side at most 480 pixels, never larger than it is. */
+  function photoSize(w, h) {
+    w = +w || 0; h = +h || 0;
+    if (!(w > 0 && h > 0)) return { w: 0, h: 0 };
+    var k = Math.min(1, PHOTO_SIDE / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+  }
+  /** A card from the office checked again on the way in: the shape the screens draw, its id a circle id, nothing else. */
+  function shownCard(c) {
+    if (!c || typeof c !== 'object' || !/^[A-Za-z0-9_-]{16}$/.test(typeof c.id === 'string' ? c.id : '')) return null;
+    var o = officeCard(c);
+    if (!o) return null;
+    return { id: c.id, discreet: o.card.discreet, title: o.card.title, place: o.card.place, region: o.card.region, where: o.card.where || null,
+      photo: o.photo, points: o.card.points, needsHelp: o.card.needsHelp };
+  }
+  /**
+   * What the church keeps of its record in the office (turns/{key} → settings/circle): at most two weeks, at most 12 churches
+   * asking for help (no photos), the number in the circle, when the office made it (madeAt, a date) and the office's fingerprint of what
+   * is in it (sig). null when it isn't such a record.
+   */
+  function circleCopy(t, today) {
+    if (!t || typeof t !== 'object' || !t.weeks || typeof t.weeks !== 'object' || Array.isArray(t.weeks)) return null;
+    var weeks = {};
+    Object.keys(t.weeks).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().slice(-2).forEach(function (k) { var c = shownCard(t.weeks[k]); if (c) weeks[k] = c; });
+    var need = (Array.isArray(t.need) ? t.need : []).map(shownCard).filter(Boolean).slice(0, 12).map(function (c) { c.photo = ''; return c; });
+    return { weeks: weeks, need: need, count: Math.max(0, Math.min(100000, Math.round(+t.count || 0))), madeAt: /^\d{4}-\d{2}-\d{2}$/.test(t.madeAt || '') ? t.madeAt : String(today || ''), sig: sigIn(t) };
+  }
+  function sigIn(t) { return typeof t.sig === 'string' && /^[a-f0-9]{8,16}$/.test(t.sig) ? t.sig : ''; }
+  /** A copy's stamp: '2026-12-21.0a1b2c3d4e5f' – its date and its fingerprint (the date alone when it has none; '' for no copy). Two
+   *  records are the same only when their stamps are: a record changed twice on one day keeps its date. Kept in settings/church.circleAt. */
+  function circleStamp(copy) {
+    if (!copy || typeof copy.madeAt !== 'string' || !copy.madeAt) return '';
+    var sig = sigIn(copy);
+    return copy.madeAt + (sig ? '.' + sig : '');
+  }
+  /**
+   * This week's card from the church's copy (settings/circle: { weeks: { monday: card }, need, count, madeAt }): the card for this
+   * Monday; if the robot has not run for a while, the newest one before it (the last card simply stays); null when there is none.
+   */
+  function circleCard(copy, today) {
+    var weeks = (copy && copy.weeks) || {}, mon = weekKey(today), keys = Object.keys(weeks).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k) && weeks[k]; }).sort();
+    if (!keys.length || !mon) return null;
+    if (weeks[mon]) return weeks[mon];
+    var before = keys.filter(function (k) { return k < mon; });
+    return before.length ? weeks[before[before.length - 1]] : null;
+  }
+
   return { AS_OF: AS_OF, PAY_URL: PAY_URL, YEAR_COFFEES: YEAR_COFFEES, KINDS: KINDS, EXAMPLES: EXAMPLES, COUNTRY_CURRENCY: COUNTRY_CURRENCY,
     TAKE_CARE: TAKE_CARE, POINT_MAX: POINT_MAX, POINTS: POINTS,
     reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, allCurrencies: allCurrencies, confirmed: confirmed, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
-    takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing };
+    takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing,
+    CIRCLE_LIVE: CIRCLE_LIVE, PHOTO_MAX: PHOTO_MAX, PHOTO_SIDE: PHOTO_SIDE, officeCard: officeCard, cardSig: cardSig, photoSize: photoSize, circleCard: circleCard, circleCopy: circleCopy, circleStamp: circleStamp, officePhoto: officePhoto };
 })();
 if (typeof module !== 'undefined') module.exports = Coffee;

@@ -27,6 +27,10 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Check the parents/guardians of each child (Home to-do)
 - ⬜ Fill in Leave → Settings (terms, allowances) and mark staff; try Leave alongside the old Leave Manager
 - ⬜ Trial the Leave Manager import, compare balances, then re-import at switch-over and retire Leave Manager (archive the sheet)
+- ⬜ Leave Manager check (0.160.9, PR waiting for the Architect's read): the owner shares the Sheet with the service account as a Viewer, confirms the
+  secrets `LEAVE_SHEET_ROBOT_KEY` and `LEAVE_SHEET_ID`, an Administrator opens Church & Trellis once (so the robot's card is written), then **Run workflow**
+  on **Leave Manager check**; once the noise level is known, consider flagging different dates, status or balances for matched bookings. Retire it at
+  switch-over (`docs/ELVANTO-ROBOT.md` step 6)
 - ⬜ Check the “lost on 1 February” rule (no carry-over) against the Basic Conditions of Employment Act with a labour adviser
 
 **Going live**
@@ -229,7 +233,7 @@ The detailed items below stay as the long list; tick them off as each phase land
   saves a church): (1) the fingerprint and face lock (`church_hub_biolock`) is one for the device, so signing out of one church takes it off for the other –
   its own step, with the Architect's read (sign-in); (2) the sign-in email link drops `?c=` and `church_hub_signin_email` is one name for the device;
   (3) the shared or public computer tick wipes only the church it was ticked on – the other church's kept names and copy go only when that church is next opened and signed out;
-  (4) names from before 0.160.9 that are waiting for their own church (`church_hub_keys_owner`) are never cleared if that church is never opened again –
+  (4) names from before 0.160.15 that are waiting for their own church (`church_hub_keys_owner`) are never cleared if that church is never opened again –
   clear them at a sign-out, or after some weeks; (5) on a full device the owner of those names can't be written down, so it is decided at a later opening –
   decide it before `Church.save` can run; (6) two tabs each keep their own copy of the waiting list and the last to save wins (older than this change;
   `Church.joinWaiting` keeps one entry per record the same way).
@@ -656,6 +660,8 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
   - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
     signed in as the account that registered the church; only that account sends (decided 30 Nov 2026: other Administrators of the church do not; revisit if the registering person leaves).
   - ⬜ 063, rest: check registrations against the public card (needs 011) and issue trial and grant licences (needs 061); then run every 15 minutes.
+    **Its prayer-circle part must still run only once a day** then: it reads every `approved`, `cards` and `turns` record on each run, so at
+    96 runs a day 100 churches would use more than half the office's free daily reads.
 - ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
   Owner, after merging 0.125.5: open `app.churchandtrellis.com/office.html`, sign in with the Church & Trellis Google account and check the page (it is nearly empty until churches report, task 062). "Give a free year" only records the grant; licences come with 061 and 063 (rest).
 - ⬜ **050** – guides, brochure, a short terms page and this phase brought up to date once the helper works.
@@ -702,8 +708,19 @@ locked or deleted for being late. Still to do:
   card (only the public card, `Coffee.publicCard`), let Church & Trellis's owner check new cards before they go out, and give every
   church the list. It can also keep a true history of who saw which card, so a joining church never causes an early repeat.
   Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
-  the churches' own rules do not change). Next: step `prayer-cards-office-data` (Opus, its prompt is at the end of the design), once
-  the owner has answered the design's decisions. History, the six-monthly reminder and thanksgiving follow as later steps.
+  the churches' own rules do not change). The owner answered the decisions on 21 Dec 2026 (reminders in June and December; if the
+  writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
+  **Step `prayer-cards-office-data` built (0.160.10; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
+  the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. The Architect
+  read it on 22 Dec 2026; the six fixes asked for are in (step `prayer-cards-office-fixes`, 0.160.11), and the Architect's short second
+  read (step `prayer-cards-office-read-2`, 22 Dec 2026) found them sound: **safe to merge once the owner adds `architect-approved`**;
+  after merging the owner re-publishes the office's rules (`docs/OFFICE-SETUP.md` step 6). Before go-live: a wrong registration is
+  put right by hand in the Firebase console (design section 7), and the robot does not verify registrations yet. Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
+  and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
+  **Screens built (0.160.12; Sonnet 5.6)**, still behind `Coffee.CIRCLE_LIVE`. Pastors with the "settings" tick may send too (0.160.14). At go-live, with the switch: add the Help answer
+  (`docs/help/subscription.md`) and a What's new line.
+  **Tidied (0.160.13):** when the office can't be reached the panel says "please try again later", and Send refuses while the card
+  form has unsaved changes.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

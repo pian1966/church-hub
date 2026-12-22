@@ -119,6 +119,42 @@ check(run('ch-a', 3, [{ id: 'ch-a', points: ['p'] }, { id: 'ch-b', points: ['p']
 check(C.cardForWeek('ch-a', '2026-11-16', [{ id: 'ch-a', points: ['p'] }]) === null && C.cardForWeek('ch-a', 'bad', list) === null, 'nobody to pray for: none');
 check(C.cardForWeek('ch-a', '2026-11-16', [{ id: 'ch-z', points: [] }]) === null, 'a church with no prayer points isn’t chosen');
 
+console.log('The prayer circle through the office');
+check(C.CIRCLE_LIVE === false, 'CIRCLE_LIVE is off until the owner says go (nothing is sent to or fetched from the office)');
+const pubShown = C.publicCard({ points: ['Rain for the farms', 'Our youth camp'], place: 'Howick', photo: 'data:image/jpeg;base64,AAAA', photoOk: true, discreet: false, needsHelp: true },
+  { id: 'grace-church-ab12', name: 'Grace Church', country: 'ZA', countryName: 'South Africa', continent: 'Africa', where: { lat: -29.4876, lng: 30.2321 } });
+let oc = C.officeCard(pubShown);
+check(oc && JSON.stringify(Object.keys(oc.card).sort()) === JSON.stringify(['discreet', 'needsHelp', 'place', 'points', 'region', 'title', 'where']) && oc.photo === 'data:image/jpeg;base64,AAAA',
+  'the office’s shape: the public card without its id, and the photo beside it');
+check(!JSON.stringify(oc).includes('grace-church-ab12'), '… never the church’s project id');
+check(oc.card.where.lat === -29.49 && oc.card.where.lng === 30.23 && oc.card.title === 'Grace Church' && oc.card.place === 'Howick, South Africa', 'the map spot to two decimals (about 1 km)');
+const pubHidden = C.publicCard({ points: ['Pray for safety'], place: 'Somewhere', photo: 'data:image/jpeg;base64,AAAA', photoOk: true, discreet: true }, { id: 'x-church-1', name: 'Hidden Church', country: 'KP', continent: 'Asia', where: { lat: 39, lng: 125.7 } });
+oc = C.officeCard(Object.assign({}, pubHidden, { title: 'Leaked?', place: 'Leaked?', where: { lat: 1, lng: 2 }, photo: 'data:image/jpeg;base64,AAAA' }));
+check(oc.card.discreet && oc.card.title === '' && oc.card.place === '' && !('where' in oc.card) && oc.photo === '' && oc.card.region === 'East Asia', 'a hidden card: no title, place, map spot or photo – even if something slipped through – only the wide region');
+check(C.officeCard({ points: [] }) === null, 'no prayer points: nothing to send');
+check(C.officeCard(Object.assign({}, pubShown, { photo: 'data:image/jpeg;base64,' + 'A'.repeat(60000) })).photo === '', 'a photo over 60,000 characters is left out (it is made smaller first)');
+check(C.cardSig(pubShown) === C.cardSig(Object.assign({}, pubShown, { id: 'another-id' })) && C.cardSig(pubShown) !== C.cardSig(Object.assign({}, pubShown, { points: ['Rain for the farms'] })), 'the card’s fingerprint changes when what would be sent changes, not with its id');
+check(C.cardSig(pubShown) !== C.cardSig(Object.assign({}, pubShown, { photo: 'data:image/jpeg;base64,AAAB' })) && C.cardSig(pubShown).length <= 24, '… a new photo changes it too; it is short');
+check(JSON.stringify(C.photoSize(1920, 1080)) === '{"w":480,"h":270}' && JSON.stringify(C.photoSize(300, 600)) === '{"w":240,"h":480}' && JSON.stringify(C.photoSize(200, 100)) === '{"w":200,"h":100}', 'a photo is drawn at most 480 pixels on its longest side before sending, never larger');
+const copy = { weeks: { '2026-12-21': { id: 'aaaaaaaaaaaaaaaa' }, '2026-12-28': { id: 'bbbbbbbbbbbbbbbb' } }, count: 3, madeAt: '2026-12-21' };
+check(C.circleCard(copy, '2026-12-24').id === 'aaaaaaaaaaaaaaaa' && C.circleCard(copy, '2026-12-28').id === 'bbbbbbbbbbbbbbbb', 'this week’s card from the church’s copy – Monday to Sunday');
+check(C.circleCard(copy, '2027-02-01').id === 'bbbbbbbbbbbbbbbb' && C.circleCard(copy, '2026-12-14') === null && C.circleCard(null, '2026-12-24') === null, 'the robot quiet for a while: the last card stays; never a card for a week still to come');
+
+const turnRec = (extra) => Object.assign({ weeks: { '2026-12-21': { id: 'aaaaaaaaaaaaaaaa', discreet: false, title: 'Hope', place: 'Nairobi', region: 'East Africa', points: ['Rain'] } }, need: [], count: 3, madeAt: '2026-12-21' }, extra || {});
+check(C.circleCopy(turnRec({ sig: '0a1b2c3d4e5f' }), '2026-12-22').sig === '0a1b2c3d4e5f', 'the church’s copy keeps the office’s fingerprint of the record');
+check(['', 'short', '0A1B2C3D4E5F', 'a'.repeat(17), 'zzzzzzzzzzzz', 12345678, null, undefined].every(x => C.circleCopy(turnRec({ sig: x }), '2026-12-22').sig === ''), '… and nothing that is not 8 to 16 characters of a–f and 0–9');
+check(C.circleStamp(turnRec({ sig: '0a1b2c3d4e5f' })) === '2026-12-21.0a1b2c3d4e5f' && C.circleStamp(turnRec()) === '2026-12-21' && C.circleStamp(turnRec({ sig: 'no!' })) === '2026-12-21', 'a copy’s stamp: its date, plus its fingerprint when it has one');
+check(C.circleStamp(turnRec({ sig: '0a1b2c3d4e5f' })) !== C.circleStamp(turnRec({ sig: 'ffffffffffff' })) && C.circleStamp(null) === '' && C.circleStamp({}) === '', 'changed twice on one day: another stamp; no copy: no stamp');
+const picOf = (photo) => C.officeCard(Object.assign({}, pubShown, { photo })).photo;
+check(['jpeg', 'png', 'webp'].every(k => picOf('data:image/' + k + ';base64,AAAA') !== ''), 'a photo goes as JPEG, PNG or WebP');
+check(['data:image/gif;base64,AAAA', 'data:image/svg+xml;base64,AAAA', 'data:image/svg+xml,<svg/>', 'data:image/jpeg;base64,AA"AA', 'data:image/jpeg,AAAA', 'data:image/jpeg;base64,'].every(x => picOf(x) === ''),
+  '… and nothing else: the office robot would drop it, so it would be sent, checked and then never shown');
+{ // One list of picture kinds: what the app sends is exactly what the robot lets through (office/circle-rules.js clean)
+  const Circle = require('../office/circle-rules.js');
+  check(['data:image/jpeg;base64,AAAA', 'data:image/png;base64,AA==', 'data:image/webp;base64,A+/9', 'data:image/gif;base64,AAAA', 'data:image/bmp;base64,AAAA', 'data:image/JPEG;base64,AAAA', 'data:image/jpeg;base64,AA AA', 'data:image/jpeg;base64,AAAA\n', 'data:image/jpeg;base64,===', 'https://example.com/a.jpg', ''].every(x =>
+    picOf(x) === Circle.clean({ discreet: false, points: ['x'] }, x, 'aaaaaaaaaaaaaaaa').photo), 'the app and the robot agree on every kind of picture');
+}
+
 console.log('Every church keeps its prayer card up to date');
 check(C.cardCheck({}, '2026-11-19').state === 'missing' && C.cardCheck({ points: ['  '] }, '2026-11-19').state === 'missing', 'no prayer points yet: the church is asked to make its card');
 check(C.cardCheck({ points: ['Rain'] }, '2026-11-19').state === 'due', 'a card never checked is due');

@@ -712,8 +712,9 @@ locked or deleted for being late. Still to do:
   put right by hand in the Firebase console (design section 7), and the robot does not verify registrations yet. Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
   and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
   **Screens built (0.160.12; Sonnet 5.6)**, still behind `Coffee.CIRCLE_LIVE`. At go-live, with the switch: add the Help answer
-  (`docs/help/subscription.md`) and a What's new line, and decide the wording of "your card will be sent later" (nothing sends it
-  by itself: an Administrator taps Send again).
+  (`docs/help/subscription.md`) and a What's new line.
+  **Tidied (0.160.13):** when the office can't be reached the panel says "please try again later", and Send refuses while the card
+  form has unsaved changes.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?
 

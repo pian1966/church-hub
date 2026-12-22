@@ -398,8 +398,11 @@ module.exports = async function (ctx) {
   // Off (as merged): the page is as it was
   s = await session(LINDA, cardsDocs()); await s.go('support/card');
   check(!(await s.page.$('#sp-office')) && /Kept in your own church’s settings until/.test(await s.text()), 'screens, CIRCLE_LIVE off: the prayer card page is as before');
-  // On: the first time
+  // On: the first time (with a photo on the card)
+  await s.page.evaluate(png => { const st = Store.settings(); Store.setSettings({ prayerCard: Object.assign({}, st.prayerCard, { photo: png, photoOk: true }) }); }, 'data:image/png;base64,' + ctx.PNG.buffer.toString('base64'));
+  await s.settle();
   await live(); await s.go('support/pray'); await s.go('support/card');
+  await s.page.waitForTimeout(4500); await s.settle();   // past Store's first fetch from the office, which redraws the page
   check(await waitPanel(/Sign in to send/), 'first time: the panel asks to sign in to the office');
   check(/This is exactly what other churches will see/.test(await panel()) && /Christ Church Howick/.test(await panel()) && !(await panel()).includes(PID), '… shows the card as it will go and what registering sends, never the project id');
   await s.page.fill('#sp-place', 'typed, not yet saved');
@@ -407,9 +410,31 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="support:officein"]');
   check(await waitPanel(/Signed in to Church & Trellis’s office as linda/) && await s.page.inputValue('#sp-place') === 'typed, not yet saved', 'after signing in: Send is offered, and unsaved typing in the card form is kept');
   await s.page.fill('#sp-contact', 'office@example.com');
+  // Send sends the saved card, so it refuses while the form holds anything unsaved
+  const refused = async (what) => {
+    await s.page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+    await s.page.click('[data-act="support:sendcard"]');
+    const said = await s.page.waitForFunction(() => /Save your changes first\./.test(document.querySelector('#toast').textContent), null, { timeout: 3000 }).then(() => true, () => false);
+    await s.settle();
+    check(said && !(await officeDocs())['cards/' + PID], 'unsaved ' + what + ': “Save your changes first.”, and nothing is sent');
+  };
+  await refused('town or area');
+  check(await s.page.inputValue('#sp-place') === 'typed, not yet saved', '… and what was typed is still there');
+  const savedPlace = await s.page.evaluate(() => Store.settings().prayerCard.place || '');
+  await s.page.fill('#sp-place', savedPlace);
+  const savedPoint = await s.page.inputValue('#sp-pt0');
+  await s.page.fill('#sp-pt0', 'A new prayer point'); await refused('prayer point');
+  check(await s.page.inputValue('#sp-pt0') === 'A new prayer point', '… and the new prayer point is still there');
+  await s.page.fill('#sp-pt0', savedPoint);
+  await s.page.click('#sp-help'); await refused('“help paying” switch'); await s.page.click('#sp-help');
+  if (await s.page.$('#sp-photook')) { await s.page.click('#sp-photook'); await refused('photo tick box'); await s.page.click('#sp-photook'); }
+  else check(false, 'the test card has a photo tick box');
+  await s.page.evaluate(() => { const i = document.querySelector('.sp-cardform .sp-photo > img'); i.setAttribute('src', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'); });
+  await refused('photo');
+  await s.page.evaluate(() => { const i = document.querySelector('.sp-cardform .sp-photo > img'); i.setAttribute('src', Store.settings().prayerCard.photo); });
+  await s.page.fill('#sp-place', savedPlace + '  ');   // spaces at the end are not a change
   await s.page.click('[data-act="support:sendcard"]');
-  check(await waitPanel(/Waiting to be checked/), 'Send: then waiting to be checked');
-  check(await s.page.inputValue('#sp-place') === 'typed, not yet saved', '… and typing in the card form that was not saved is still there after Send');
+  check(await waitPanel(/Waiting to be checked/), 'nothing unsaved: Send, then waiting to be checked');
   check((await officeDocs())['churches/' + PID].contactEmail === 'office@example.com', '… the contact address typed is the one registered');
   await s.page.setViewportSize({ width: 390, height: 844 });
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), '… and it fits a phone (390px)');
@@ -439,6 +464,12 @@ module.exports = async function (ctx) {
   check(await s.page.waitForFunction(() => /That didn’t go through\. Please try again\./.test(document.body.textContent)).then(() => true, () => false), '… a failure says it didn’t go through');
   await s.page.evaluate(() => { window.__fake.office.failSet = null; window.__fake.office.down = false; });
   const screensCarry = await s.docsNow();
+  await finish(s);
+  // The office can't be reached: nothing is sent later by itself, so the page doesn't say so
+  s = await session(LINDA, screensCarry); await live();
+  await s.page.evaluate(m => { window.__fake.office.user = { email: m, provider: 'google.com' }; window.__fake.office.down = true; }, LINDA);
+  await s.go('support/card');
+  check(await waitPanel(/Couldn’t reach the office – please try again later/) && !/sent later/.test(await panel()), 'the office unreachable: “please try again later”');
   await finish(s);
   // Another account
   s = await session(LINDA, screensCarry); await live();

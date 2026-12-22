@@ -27,6 +27,10 @@ Status key: 🟡 in progress · ⬜ planned. Only work still to do is listed her
 - ⬜ Check the parents/guardians of each child (Home to-do)
 - ⬜ Fill in Leave → Settings (terms, allowances) and mark staff; try Leave alongside the old Leave Manager
 - ⬜ Trial the Leave Manager import, compare balances, then re-import at switch-over and retire Leave Manager (archive the sheet)
+- ⬜ Leave Manager check (0.160.9, PR waiting for the Architect's read): the owner shares the Sheet with the service account as a Viewer, confirms the
+  secrets `LEAVE_SHEET_ROBOT_KEY` and `LEAVE_SHEET_ID`, an Administrator opens Church & Trellis once (so the robot's card is written), then **Run workflow**
+  on **Leave Manager check**; once the noise level is known, consider flagging different dates, status or balances for matched bookings. Retire it at
+  switch-over (`docs/ELVANTO-ROBOT.md` step 6)
 - ⬜ Check the “lost on 1 February” rule (no carry-over) against the Basic Conditions of Employment Act with a labour adviser
 
 **Going live**
@@ -698,7 +702,7 @@ locked or deleted for being late. Still to do:
   Designed 21 Dec 2026: `docs/architecture/handover/prayer-cards-office-design.md` (the robot gives each church one card a week;
   the churches' own rules do not change). The owner answered the decisions on 21 Dec 2026 (reminders in June and December; if the
   writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
-  **Step `prayer-cards-office-data` built (0.160.9; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
+  **Step `prayer-cards-office-data` built (0.160.10; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
   the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. **Waiting for
   the Architect's read** (step `prayer-cards-office-read`, Fable 5.2, effort high) before merging; after merging the owner re-publishes the
   office's rules (`docs/OFFICE-SETUP.md` step 6). Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)

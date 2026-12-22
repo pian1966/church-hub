@@ -1,0 +1,52 @@
+# Church & Trellis – the Leave Manager check (robot/leave-check.js; set up: docs/LEAVE-CHECK.md).
+# Once a day, while the church runs Leave Manager (the old Google Sheet) and Church & Trellis's own Leave side by side, it compares the
+# two and tells the Rector and the Administrators (by email, and by a note in Messages) when a booking is in one and not the other.
+# It only reads: nothing is ever written to the Sheet or to anyone's leave. Retire it at switch-over (docs/ELVANTO-ROBOT.md step 6).
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   LEAVE_SHEET_ROBOT_KEY            – the JSON key of a Google Cloud service account shared with the Leave Manager Sheet as a Viewer
+#   LEAVE_SHEET_ID                   – the Leave Manager Sheet's id (the long part of its link between /d/ and /edit)
+#   ROBOT_EMAIL, ROBOT_PASSWORD      – the robot's own Church & Trellis sign-in (the same as the other robots')
+#   GMAIL_USER, GMAIL_APP_PASSWORD   – the church's Gmail address and an app password for it (never the real password)
+# Missing Sheet secrets: the run says so and passes. This repository is public: the log shows counts only.
+name: Leave Manager check
+
+on:
+  schedule:
+    - cron: '41 4 * * *'        # every day at 06:41 in South Africa (04:41 UTC)
+  workflow_dispatch:
+
+concurrency:
+  group: leave-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Africa/Johannesburg       # the church's time zone
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the email sender
+        run: mkdir -p /tmp/mailer && npm install --prefix /tmp/mailer --no-audit --no-fund nodemailer@6.9.16
+
+      - name: Compare Leave Manager with Church & Trellis
+        env:
+          LEAVE_SHEET_ROBOT_KEY: ${{ secrets.LEAVE_SHEET_ROBOT_KEY }}
+          LEAVE_SHEET_ID: ${{ secrets.LEAVE_SHEET_ID }}
+          ROBOT_EMAIL: ${{ secrets.ROBOT_EMAIL }}
+          ROBOT_PASSWORD: ${{ secrets.ROBOT_PASSWORD }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          NODE_PATH: /tmp/mailer/node_modules
+        run: node robot/leave-check.js

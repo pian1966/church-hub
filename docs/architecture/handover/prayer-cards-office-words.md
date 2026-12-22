@@ -1,6 +1,6 @@
 # Prayer cards through the office – the words (for step `prayer-cards-office-words`)
 
-Written by the Senior builder (Claude Opus 5.5) in step `prayer-cards-office-data` (app 0.160.9), 21 Dec 2026.
+Written by the Senior builder (Claude Opus 5.5) in step `prayer-cards-office-data` (app 0.160.10), 21 Dec 2026.
 
 **Run at Claude Haiku 5.5, effort low, on the same branch as the screens step (`prayer-cards-office-screens`), after it.**
 

@@ -1,6 +1,12 @@
 /* Church & Trellis – browser test, part: Leave – cover rules and blocked days, and the stand-in approver.
  * One part of tests/app.test.js, which starts the browser and runs every part in turn: node tests/app.test.js */
 'use strict';
+// Home shows the first 8 To do lines: fewer apps on, so Leave's lines are among them
+function lcFewSeed(seed) {
+  const d = JSON.parse(JSON.stringify(seed));
+  d['settings/church'].modules = Object.assign({}, d['settings/church'].modules, { board: false, market: false, rosters: false });
+  return d;
+}
 module.exports = async function (ctx) {
   const { check, finish, seedDocs, session } = ctx;
   let docs, s;
@@ -70,5 +76,76 @@ module.exports = async function (ctx) {
     window.__fake.denied.length = 0; return out.join();
   });
   check(/^permission-denied,saved:/.test(lerAway), 'a staff member (with Member access) no longer sees who’s away – only their own (decided 4 Dec 2026)');
+  await finish(s);
+
+  // The Leave Manager check (robot/leave-check.js): what the robot found, for Administrators and the Rector; the note in Messages; the robot's card
+  console.log('Leave – the Leave Manager check:');
+  const lcSeed = seedDocs(), lcDay = new Date(Date.now() + 2 * 36e5).toISOString().slice(0, 10);
+  const lcReq = Object.keys(lcSeed).find(k => k.startsWith('leaveRequests/') && lcSeed[k].status === 'Approved').split('/')[1];
+  lcSeed['leaveCheck/result'] = { day: lcDay, ctDay: lcDay, at: new Date().toISOString(), n: 3, lmOnly: ['LRX1|p06|SSL|2031-04-01|2031-04-02|Approved'], ctOnly: [lcReq], lmStaffOut: ['S9'], ctStaffOut: [] };
+  s = await session('linda.pillay@example.com', lcSeed); await s.go('leave/check');
+  const lcText = await s.text();
+  check(lcText.includes('Leave Manager check') && lcText.includes('In Leave Manager only') && lcText.includes('Lerato') && lcText.includes('Support Staff Leave') && lcText.includes('In Church & Trellis only') &&
+    lcText.includes('Leave Manager staff number S9') && (await s.page.$$('main table.simple tbody tr')).length === 2,
+    'Leave → Leave Manager check lists the booking in Leave Manager only (with the person’s name), the one in Church & Trellis only, and the staff number that couldn’t be matched');
+  check(!!(await s.page.$('nav.seg a.on[href="#/leave/check"]')) && lcText.includes('Church & Trellis’s bookings as they were on'), '…it has its own tab while a result exists, and says how old Church & Trellis’s side was');
+  await s.page.waitForTimeout(2500); docs = await s.docsNow();
+  const lcCard = docs['leaveCheck/card'] || {};
+  check((lcCard.staff || []).some(x => x.id === 'p06' && /@/.test(x.email)) && (lcCard.tell || []).some(x => x.id === 'p01') && !(lcCard.tell || []).some(x => x.id === 'p06'),
+    'an Administrator’s app keeps the robot’s card: the staff with their email, and who to tell (Administrators and the Rector – not other staff)');
+  // The list of open bookings the robot reads instead of leave requests
+  const lcWant = Object.keys(lcSeed).filter(k => k.startsWith('leaveRequests/') && ['Approved', 'Pending'].includes(lcSeed[k].status) && (lcSeed[k].end || lcSeed[k].start) >= lcDay).map(k => k.split('/')[1]).sort();
+  const lcOpen = docs['leaveCheck/open'] || {}, lcEntry = /^[A-Za-z0-9_-]{1,60}\|[A-Za-z0-9_-]{1,60}\|[A-Za-z0-9_-]{1,20}\|\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|(Approved|Pending)\|(\d{4}-\d{2}-\d{2})?$/;
+  const lcReasons = Object.keys(lcSeed).filter(k => k.startsWith('leaveRequests/') && lcSeed[k].reason).map(k => lcSeed[k].reason);
+  check(Array.isArray(lcOpen.list) && lcOpen.list.length > 0 && lcOpen.list.every(x => lcEntry.test(x)) && lcOpen.list.map(x => x.split('|')[0]).sort().join() === lcWant.join() &&
+    !lcReasons.some(r => lcOpen.list.join().includes(r)) && !!(lcOpen._at && (lcOpen._at.__serverTs || lcOpen._at.seconds)),   // (the stand-in rules accept only the database's time)
+    'an Administrator’s app keeps the list of open bookings for the robot: Approved and Pending that haven’t ended, codes and dates only, stamped with the database’s time');
+  await s.go('leave/staff/p02'); await s.page.click('[data-act="leave:change"]'); await s.page.waitForSelector('#lf-edit', { state: 'attached' });
+  await s.page.fill('#lf-start', '2031-09-01'); await s.page.fill('#lf-end', '2031-09-02'); await s.page.dispatchEvent('#lf-end', 'change');
+  await s.page.click('[data-act="leave:send"]'); await s.settle(); await s.page.waitForTimeout(2500);
+  docs = await s.docsNow();
+  check((docs['leaveCheck/open'].list || []).some(x => /\|2031-09-01\|2031-09-02\|/.test(x)), '…and brings it up to date when leave changes while the app is open');
+  await finish(s);
+  // The Rector's app keeps the list too, once everyone's leave has loaded; "View as" never writes it
+  const lcRector = JSON.parse(JSON.stringify(lcSeed)); lcRector['settings/church'].seniorPastorId = 'p02'; delete lcRector['leaveCheck/open'];
+  s = await session('thandi.mokoena@example.com', lcRector); await s.page.waitForSelector('main h1');
+  for (let i = 0; i < 24 && !((docs = await s.docsNow())['leaveCheck/open']); i++) await s.page.waitForTimeout(500);   // everyone's leave arrives a moment after the page
+  check(Array.isArray((docs['leaveCheck/open'] || {}).list) && docs['leaveCheck/open'].list.map(x => x.split('|')[0]).sort().join() === lcWant.join(), 'the Rector’s app keeps the same list of open bookings');
+  await finish(s);
+  // When everything matches there is still a way in; when the robot has stopped, Administrators are told
+  const lcQuiet = JSON.parse(JSON.stringify(lcSeed)); lcQuiet['leaveCheck/result'] = Object.assign({}, lcSeed['leaveCheck/result'], { n: 0, lmOnly: [], ctOnly: [], lmStaffOut: [] });
+  s = await session('linda.pillay@example.com', lcQuiet); await s.go('leave/away');
+  check(!!(await s.page.$('nav.seg a[href="#/leave/check"]')), 'everything matches: the Leave Manager check tab is still there');
+  await s.go('leave/check');
+  check((await s.text()).includes('Everything matches.') && (await s.text()).includes('Last checked'), '…and says everything matches, and when it was last checked');
+  await finish(s);
+  const lcOld = JSON.parse(JSON.stringify(lcFewSeed(lcSeed))), oldDay = new Date(Date.now() + 2 * 36e5 - 5 * 864e5).toISOString().slice(0, 10);
+  lcOld['leaveCheck/result'] = Object.assign({}, lcSeed['leaveCheck/result'], { day: oldDay, ctDay: oldDay });
+  s = await session('linda.pillay@example.com', lcOld); await s.go('home'); await s.settle();
+  check((await s.text()).includes('The Leave Manager check hasn’t run since') && !!(await s.page.$('ul.todo a[href="#/leave/check"]')) && !(await s.text()).includes('leave bookings to check against Leave Manager'),
+    'the robot hasn’t run for 5 days: Home’s To do says since when (not the old count)');
+  await s.go('leave/check');
+  check((await s.text()).includes('GitHub → Actions → Leave Manager check'), '…and the screen says where to look');
+  await finish(s);
+  const lcNone = seedDocs(); delete lcNone['leaveCheck/result'];
+  s = await session('linda.pillay@example.com', lcNone); await s.go('leave/away');
+  check(!(await s.page.$('nav.seg a[href="#/leave/check"]')), 'no result (the records deleted at switch-over): no Leave Manager check tab');
+  await finish(s);
+  const lcFew = lcFewSeed(lcSeed);
+  s = await session('linda.pillay@example.com', lcFew); await s.go('home'); await s.settle();
+  check((await s.text()).includes('3 leave bookings to check against Leave Manager') && !!(await s.page.$('ul.todo a[href="#/leave/check"]')), 'Home’s To do has a line for the bookings to check');
+  await s.go('messages');
+  check((await s.text()).includes('3 leave bookings don’t match between Leave Manager and Church & Trellis') && !!(await s.page.$('main a[href="#/leave/check"]')),
+    'Messages has a note with the count (never a name or a date) and a link to see which');
+  await finish(s);
+  s = await session('lerato.khumalo@example.com', lcSeed); await s.page.waitForSelector('main h1');
+  const lcStaff = await s.page.evaluate(async () => {
+    const fs = firebase.firestore(), r = p => p.then(() => 'read', e => e.code);
+    const out = [await r(fs.doc('leaveCheck/result').get()), await r(fs.doc('leaveCheck/card').get())];
+    window.__fake.denied.length = 0; return out.join();
+  });
+  check(lcStaff === 'permission-denied,permission-denied', 'other staff can’t read what the robot found, or its card');
+  await s.go('leave/check');
+  check(!(await s.text()).includes('In Leave Manager only'), '…and the page shows them only their own leave');
   await finish(s);
 };

@@ -65,8 +65,8 @@ jobs:
           done
       - name: Rostering rules
         run: node tests/roster.test.js && node tests/roster-pdf.test.js
-      - name: Leave Manager import
-        run: node tests/leave-import.test.js
+      - name: Leave Manager import, and the Leave Manager check robot
+        run: node tests/leave-import.test.js && node tests/leave-check.test.js
       - name: Elvanto import
         run: node tests/elvanto-import.test.js
       - name: Elvanto updates (leave → Unavailable Volunteers) and the robot

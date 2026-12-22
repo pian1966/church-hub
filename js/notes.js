@@ -17,6 +17,9 @@
  *   - Petty cash: for each entry and wallet on the phone, the notes Petty.notices sends to this person, decided from how the entry
  *     stands now. A "waiting", "transfer" or "second approval" note shows until it is dealt with; "approved", "sent back" and "paid back"
  *     for 14 days after the decision; "wallet low" while the wallet is low, once (id petty_<wallet>_low_<person>, no step number).
+ *   - the Leave Manager check (robot/leave-check.js; js/leave-check.js): for Administrators and the Rector, one note while the robot's
+ *     last result (from the last 3 days) has bookings that don't match – a count only, never a name, a date or a kind of leave.
+ *     Id lc_<the day it ran>_<reader>; never stored (the robot writes no message).
  * Nothing is worked out for a record the phone does not hold, so nobody sees a note about a record they may not see.
  * Read or not, and hidden, are kept on the device by Store (js/store.js workedOut); a worked-out note cannot be deleted.
  * POPIA: nothing new is kept anywhere – these notes are made from records the reader may already see.
@@ -142,6 +145,16 @@ var Notes = (function () {
       body: TN('{n} person may be overcommitted on the {month} roster', '{n} people may be overcommitted on the {month} roster', d.n, { n: d.n, month: d.month || d.ym }),
       fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, now)];
   }
+  /* ---------- the Leave Manager check ---------- */
+  function leaveCheckId(dayIso, me) { return 'lc_' + digits(dayIso) + '_' + me; }
+  /** d = { me, n (bookings that don't match), day (the day the robot ran), at (when, ISO), T, TN }. Counts only; Leave → Leave Manager check says which. */
+  function leaveCheck(d, now) {
+    var T = d.T || fill, TN = d.TN || function (one, many, n, v) { return fill(n === 1 ? one : many, v); };
+    if (!d.me || !d.day || !(d.n > 0)) return [];
+    return [local({ id: leaveCheckId(d.day, d.me), kind: 'direct', groupId: '', audience: '', about: 'leaveCheck', aboutId: d.day, title: T('Leave Manager check'),
+      body: TN('{n} leave booking doesn’t match between Leave Manager and Church & Trellis', '{n} leave bookings don’t match between Leave Manager and Church & Trellis', d.n, { n: d.n }),
+      fromId: 'robot', fromName: '', to: [d.me], deliveredBy: ['robot'], readBy: ['robot'] }, Date.parse(d.at || '') || now)];
+  }
   /** Parts of the notes that only the screens can work out (what the Rosters part holds) are given here by name and called with noteData's answer. */
   var providers = {};
   function provide(name, fn) { providers[name] = fn; }
@@ -207,6 +220,7 @@ var Notes = (function () {
     var take = function (fn, part) { if (!part) return; try { var r = fn(part, t); out = out.concat(r.notes || r); if (r.lowSince) low = r.lowSince; } catch (e) { if (typeof console !== 'undefined') console.error('notes', e); } };
     take(roster, d.roster); take(events, d.events); take(office, d.office); take(teamAsks, d.teams); take(petty, d.petty);
     var ov = d.over !== undefined ? d.over : providers.over ? providers.over(d, t) : null; take(over, ov);
+    var lc = d.leaveCheck !== undefined ? d.leaveCheck : providers.leaveCheck ? providers.leaveCheck(d, t) : null; take(leaveCheck, lc);
     var seen = {}; out = out.filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; });
     return { notes: out, lowSince: low };
   }
@@ -236,6 +250,6 @@ var Notes = (function () {
     return extra.length ? s.concat(extra) : s;
   }
 
-  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
+  return { SHOW_DAYS: SHOW_DAYS, roster: roster, events: events, office: office, officeId: officeId, teamAsks: teamAsks, teamAskId: teamAskId, over: over, overId: overId, leaveCheck: leaveCheck, leaveCheckId: leaveCheckId, provide: provide, petty: petty, lowId: lowId, work: work, merge: merge, standsFor: standsFor, stamp: stamp };
 })();
 if (typeof module !== 'undefined') module.exports = Notes;

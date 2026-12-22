@@ -242,6 +242,24 @@ Volunteers list, as Leave Manager did. The robot that does it runs on GitHub's c
 minutes at a time and keeps nothing; its log never shows names or dates. Its Church & Trellis sign-in can only see that list.
 The privacy notice should mention Elvanto and GitHub as operators.
 
+## The Leave Manager check (while Leave Manager is still in use)
+Purpose: making sure no staff leave is lost or doubled while the church keeps leave in both Leave Manager and Church & Trellis
+(lawful basis: managing the church's employees). Once a day a robot runs on GitHub's computers, which are outside South Africa, and
+keeps nothing there once it has finished.
+- **From the Leave Manager Sheet** it asks Google for nine columns only: Requests – ID, Submitted, Staff ID, Type, Start, End, Status;
+  Staff – ID, Email (it reads the two heading rows first, to find them). It never asks for names, reasons, managers' notes, who decided,
+  categories or PINs. Its Google key is read-only, but Google can't limit a key to some columns: the key *could* read the whole Sheet,
+  which is why it is kept as a GitHub secret, made for this robot alone and shared with nothing but this Sheet (`docs/LEAVE-CHECK.md`).
+- **From Church & Trellis** the robot's sign-in (shared by all the church's robots) **can't read leave requests at all**. It reads a list
+  of open bookings kept for it by the apps of the people who already see everyone's leave – Administrators and the Rector: each
+  booking's id, person id, kind of leave, dates, status and the day it was asked, never a reason, a note or a name. It also reads a small
+  record kept by Administrators' apps: staff members' person ids and emails, and the emails of the Administrators and the Rector to tell.
+- **What it finds** (codes, ids and dates of bookings in one system only) is kept in the church's database and seen only by
+  Administrators and the Rector; opening the page is noted in the audit log, as it can include sick leave. The email and the note in
+  Messages say only how many – never a name, a date or the kind of leave – and the public log shows counts only.
+- Nothing is written back to either system. Everything (the robot, its rules and its three records) is removed at switch-over
+  (`docs/ELVANTO-ROBOT.md` step 6).
+
 ## Moving data in from Elvanto and Leave Manager
 The download from Elvanto or Leave Manager holds personal information (leave reasons can include health). It is read in the
 Administrator's browser and saved straight into the church's database in Johannesburg – never sent to GitHub, Claude or anyone else.
@@ -727,7 +745,7 @@ country or photo). Kept in `settings.prayerCard` (readable by everyone signed in
 changes are written to the audit log. Shared with other churches only through Church & Trellis's office, and only when an
 Administrator taps Send (next section).
 
-### The prayer circle through Church & Trellis's office (0.160.9, built but switched off until the owner says go – `Coffee.CIRCLE_LIVE`; `js/office.js`, `office/firestore.rules`, `office/circle-rules.js`, `robot/office.js`, `docs/architecture/handover/prayer-cards-office-design.md`)
+### The prayer circle through Church & Trellis's office (0.160.10, built but switched off until the owner says go – `Coffee.CIRCLE_LIVE`; `js/office.js`, `office/firestore.rules`, `office/circle-rules.js`, `robot/office.js`, `docs/architecture/handover/prayer-cards-office-design.md`)
 - **What is shared:** the church's prayer card as other churches see it – a photo, the town or area, two prayer points, the wide
   region, a spot on the map to about 1 km if the church agreed, and whether it has asked for help with its subscription. Nothing
   about its people, except people who can be recognised in a photo and agreed to it (the existing tick, `photoOk`). A hidden church

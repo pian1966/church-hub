@@ -1,6 +1,6 @@
 # Prayer cards through the office – what the screens may call (for step `prayer-cards-office-screens`)
 
-Written by the Senior builder (Claude Opus 5.5) in step `prayer-cards-office-data` (app 0.160.9), 21 Dec 2026.
+Written by the Senior builder (Claude Opus 5.5) in step `prayer-cards-office-data` (app 0.160.10), 21 Dec 2026.
 Design: `docs/architecture/handover/prayer-cards-office-design.md` (sections 5, 9, 12 and 14 matter most for screens).
 
 **Run at Claude Sonnet 5.5, effort medium, only after the data step's pull request has been read by the Architect and merged.**

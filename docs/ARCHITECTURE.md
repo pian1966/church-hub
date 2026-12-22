@@ -511,6 +511,22 @@ people by email, then name (the Administrator can change each match, add someone
 them out). Requests keep their Leave Manager IDs and adjustments get stable IDs, so running it again updates instead of
 doubling – run it once to trial and again at switch-over. The preview shows each person's balances, which match Leave Manager's
 (tested for every staff member, year and leave type). After switch-over Leave Manager is retired and Firebase is the only home for leave.
+**The Leave Manager check** (0.160.9; `robot/leave-check.js`, `js/leave-check.js`, `.github/workflows/leave-check.yml`, `docs/LEAVE-CHECK.md`) runs
+once a day while both are in use. From the Sheet it reads the Requests and Staff heading rows, then only the nine columns it needs
+(Requests: ID, Submitted, Staff ID, Type, Start, End, Status; Staff: ID, Email) – a Google service account of its own with the read-only
+`spreadsheets.readonly` scope, shared as a Viewer with that Sheet alone (the `tools/publish-slides.mjs` sign-in). The robot **can't read
+`leaveRequests`** (Architect's read, 21 Dec 2026): it reads `leaveCheck/open`, Church & Trellis's open bookings as
+`id|personId|kind|start|end|status|asked` (`LeaveCheck.openList`; Approved or Pending, ending today or later, at most 300, soonest-ending
+first), kept by Administrators' and the Rector's apps (`Store` `syncLeaveOpen`: after everyone's leave loads or changes, when the list
+differs, and once a church day; its `_at` is the database's time). A Leave Manager booking asked on the list's day or later isn't judged
+that run, and a list more than 3 days old isn't compared at all. It flags only bookings in one system and not the other – open
+(Approved, or Pending more than 3 days), not finished, same person, same kind of leave, overlapping dates or the same id, compared in
+their coded form (`LeaveCheck.code`). People are matched by email using `leaveCheck/card` (staff and who to tell – Administrators and the
+Rector – kept by Administrators' apps, `Store` `syncLeaveCard`); staff who can't be matched are counted apart. The result
+(`leaveCheck/result`: codes, ids and dates only, with `ctDay`, the list's day; the rules check each entry's shape) is read by
+Administrators and the Rector at **Leave → Leave Manager check** (`#/leave/check`, a tab while a result exists), and each of their phones
+works out a counts-only note in Messages (`Notes.leaveCheck`); the robot emails them a count. Administrators get a To do line when the
+result is 3 or more days old. **Retire it at switch-over** with Leave Manager, deleting its three records (`docs/ELVANTO-ROBOT.md` step 6).
 
 ## Elvanto import
 Phase 1: Elvanto's People export (CSV) → column mapping → category mapping → preview → import people and families.

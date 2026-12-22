@@ -1186,6 +1186,18 @@
         return op === 'update' && mine(c, b.staffId) && a.status === 'Cancelled' && onlyChanges(b, a, ['status', 'cancelledBy']);
       } },
     leaveAdjustments: { read: function (c, id, d) { return leaveAll(c) || (!!d && mine(c, d.staffId)); }, write: function (c) { return leaveMay(c); } },
+    // The Leave Manager check (firestore.rules leaveCheck): Administrators keep the card, Administrators and the Rector the list of open
+    // bookings (open, its _at the database's time), the robot writes the result; read by Administrators, the Rector and the robot – which
+    // can't read leaveRequests at all.
+    leaveCheck: { read: function (c) { return leaveAll(c) || !!c.robot; },
+      write: function (c, op, id, b, a) {
+        if (op === 'delete') return is(c, ['admin']);
+        if (id === 'card') return is(c, ['admin']) && onlyKeys(a, ['staff', 'tell', 'updatedAt', '_at']) && Array.isArray(a.staff) && a.staff.length <= 300 && Array.isArray(a.tell) && a.tell.length <= 40;
+        var D = '[0-9]{4}-[0-9]{2}-[0-9]{2}', E = new RegExp('^[A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,60}[|][A-Za-z0-9_-]{1,20}[|]' + D + '[|]' + D + '[|](Approved|Pending)[|](' + D + ')?$');
+        if (id === 'open') return leaveAll(c) && onlyKeys(a, ['list', 'updatedAt', '_at']) && !!(a._at && a._at.__serverTs) && Array.isArray(a.list) && a.list.length <= 300
+          && a.list.every(function (x) { return typeof x === 'string' && E.test(x); });
+        return id === 'result' && !!c.robot;
+      } },
     careGroups: { read: function (c, id, d) { return is(c, ['admin', 'pastor']) || seesCare(c) || (is(c, ANY) && !!d && meIn(c, (d.memberIds || []))); },
       write: function (c, op, id, b, a) {
         if (is(c, ['admin', 'pastor'])) return true;

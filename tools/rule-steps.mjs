@@ -4,7 +4,8 @@
  * known cost in front of the rule line a request passes through, and find the largest padding with which the request still succeeds.
  * The padding's cost is calibrated first on a collection of its own (stepPad). steps = 1000 - padding that fits (about +/- 3).
  *
- * Run (Java 21, Node 22; on GitHub in .github/workflows/tests.yml after the rules tests):
+ * Run (Java 21, Node 22; on GitHub in .github/workflows/tests.yml after the rules tests, only when firestore.rules, firebase.json,
+ * js/visits.js, this file or tests.yml changes - if this tool starts reading another file, add it to the list there):
  *   npm i --no-save firebase-tools@15 @firebase/rules-unit-testing@6 firebase@13
  *   npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
  * It fails (exit 1) when a path takes more than 900 steps, or when the pastoral care line makes an ordinary reply in Messages dearer by

@@ -4,6 +4,8 @@
 # skipped: the check still runs and turns green in seconds, so "Protect main" lets the pull request merge.
 # A branch is tested once its pull request is open (not on every push as well, which ran the same tests twice at once);
 # main is tested again after each merge, in case two pull requests that passed on their own don't work together.
+# One slow check, "Rule steps" (tools/rule-steps.mjs), runs only when something it checks, or this file, has changed
+# (the list is in the "changes" job), or when the list of changed files can't be worked out.
 # The test browser and the database emulator are kept between runs (cached), so they aren't downloaded every time.
 #
 # SPEED: the work is split into jobs that run side by side – the quick node tests ("checks"), everything that needs the
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.changes.outputs.skip }}
+      rulesteps: ${{ steps.changes.outputs.rulesteps }}
     steps:
       - name: Only the website or the documentation changed?
         id: changes
@@ -46,6 +49,12 @@ jobs:
           if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -vE '^(site/index\.html|docs/)|\.md$' > /dev/null; then
             echo 'skip=true' >> "$GITHUB_OUTPUT"
             echo 'Only the website or the documentation changed - the tests are skipped.'
+          fi
+          # The slow "Rule steps" check is skipped only when the list is known (not empty, under 300 files) and holds none of
+          # the files it reads (firestore.rules, js/visits.js), the tool itself, firebase.json or this file.
+          if [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ] && ! printf '%s\n' "$files" | grep -xE 'firestore\.rules|firebase\.json|tools/rule-steps\.mjs|js/visits\.js|\.github/workflows/tests\.yml' > /dev/null; then
+            echo 'rulesteps=false' >> "$GITHUB_OUTPUT"
+            echo 'The Rule steps check is skipped: firestore.rules, firebase.json, tools/rule-steps.mjs, js/visits.js and tests.yml have not changed.'
           fi
   checks:
     needs: changes
@@ -153,7 +162,7 @@ jobs:
       - name: Database security rules (firestore.rules)
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tests/rules.test.mjs"
       - name: Rule steps on the closest paths (tools/rule-steps.mjs; limit 1,000, stop above 900)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.rulesteps != 'false' }}
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
       - name: The office's security rules (office/firestore.rules)
         run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"

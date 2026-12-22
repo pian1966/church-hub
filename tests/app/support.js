@@ -329,7 +329,7 @@ module.exports = async function (ctx) {
   // From here the switch is on from the moment the page loads (as it will be once the owner says go)
   const onFromStart = () => s.page.route(u => /\/js\/coffee\.js$/.test(u.pathname), async x => { const b = await (await x.fetch()).text(); await x.fulfill({ contentType: 'text/javascript', body: b.replace('var CIRCLE_LIVE = false;', 'var CIRCLE_LIVE = true;') }); });
   s = await session(LINDA, carry); await officeIn(); await onFromStart();
-  await s.page.evaluate(() => localStorage.setItem('church_hub_offline_owner', 'someone.before@example.com')); await again();
+  await s.page.evaluate(() => localStorage.setItem('church_hub_offline_owner:demo-church-hub', 'someone.before@example.com')); await again();
   check(await s.page.evaluate(() => Coffee.CIRCLE_LIVE) && await officeGone(), 'someone else signs in to the church on this device: the office sign-in left behind goes with the old copy');
   await finish(s);
 
@@ -338,7 +338,7 @@ module.exports = async function (ctx) {
     check(await officeGone() && await s.page.isVisible('.signin-card h1'), what); await finish(s);
   };
   await removed(() => { delete window.__fake.docs['roles/linda.pillay@example.com']; }, 'a person whose access was removed: the office is signed out too');
-  await removed(() => { localStorage.setItem('church_hub_offline_owner', '27825550199-1@pin.church-hub.invalid'); window.__fake.setUser({ email: '27825550199-1@pin.church-hub.invalid', emailVerified: false }); }, 'a PIN sign-in the church switched off: the same');
+  await removed(() => { localStorage.setItem('church_hub_offline_owner:demo-church-hub', '27825550199-1@pin.church-hub.invalid'); window.__fake.setUser({ email: '27825550199-1@pin.church-hub.invalid', emailVerified: false }); }, 'a PIN sign-in the church switched off: the same');
 
   // One sign-in shared by several people: when somebody else says “it’s me now”, the last person’s office sign-in goes
   {

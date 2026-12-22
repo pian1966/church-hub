@@ -3,7 +3,8 @@
  * (robot/office.js) is the only caller. Design: docs/architecture/handover/prayer-cards-office-design.md, sections 4 to 9.
  *
  *   clean(card, photo, cid)          → the card exactly as another church may see it, or null. A hidden card loses its title,
- *                                       place, photo and map spot; the map spot is rounded to two decimals (about 1 km); at most
+ *                                       place, photo and map spot, and its region must be one of REGIONS (else "the world");
+ *                                       the map spot is rounded to two decimals (about 1 km); at most
  *                                       two prayer points of 160 characters; `id` is the church's circle id – NEVER a project id.
  *   current(approved, sent)          → the approved card as it may go out today, with whatever the church has since taken away
  *                                       (gone hidden, photo or map spot removed, no longer asking for help, out of the circle) –
@@ -31,6 +32,10 @@ var Circle = (function () {
   var NEED_MAX = 12, POINT_MAX = 160, POINTS = 2, TEXT_MAX = 120, REGION_MAX = 40, PHOTO_MAX = 60000;
   var CID = /^[A-Za-z0-9_-]{16}$/;
   var PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+  // Every name Coffee.region() in js/coffee.js can give (its REGION list, the continents in js/countries.js, "the Americas" and "the
+  // world"). Kept here, because this file uses none of the app's files; tests/circle-rules.test.js fails if a name is missing.
+  var REGIONS = ['North Africa', 'West Africa', 'East Africa', 'Central Africa', 'Southern Africa', 'the Middle East', 'Central Asia', 'South Asia', 'East Asia',
+    'Southeast Asia', 'Latin America', 'Europe', 'North America', 'Oceania', 'Africa', 'Asia', 'the Americas', 'the world'];
   var MONDAY0 = Date.UTC(1970, 0, 5), WEEK = 7 * 864e5;
 
   function hash(s) { var h = 2166136261; s = String(s || ''); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -51,11 +56,13 @@ var Circle = (function () {
     var points = (Array.isArray(c.points) ? c.points : []).map(function (p) { return text(p, POINT_MAX); }).filter(Boolean).slice(0, POINTS);
     var w = c.where, where = !hidden && w && typeof w === 'object' && inRange(w.lat, -90, 90) && inRange(w.lng, -180, 180) ? { lat: round2(w.lat), lng: round2(w.lng) } : null;
     var pic = !hidden && typeof photo === 'string' && photo.length <= PHOTO_MAX && PHOTO.test(photo) ? photo : '';
+    var region = text(c.region, REGION_MAX) || 'the world';
+    if (hidden && REGIONS.indexOf(region) < 0) region = 'the world';   // the office's rules take any 40 characters: a town could be typed there
     return {
       id: cid, discreet: hidden,
       title: hidden ? '' : text(c.title, TEXT_MAX),
       place: hidden ? '' : text(c.place, TEXT_MAX),
-      region: text(c.region, REGION_MAX) || 'the world',
+      region: region,
       where: where, photo: pic, points: points, needsHelp: c.needsHelp === true
     };
   }

@@ -121,6 +121,9 @@ service cloud.firestore {
       // A registration the robot never verified, older than 7 days, may be taken over by another account registering the same
       // church afresh (rules review O1, 2 Dec 2026): nobody can hold a church's place by registering it first. The robot only
       // counts a church and gives it a licence once verified (it reads the same reg from the church's own public card).
+      // Never while the church has a card in the office (Architect's read, 22 Dec 2026): whoever holds the registration may read
+      // that card and its fetch key, and change it or take it out of the circle - for a hidden church, that would tie its project
+      // id to its prayer points. Once the owner deletes the card (the removal route), the registration can be taken over again.
       allow update: if google()
         && resource.data.get('verified', false) != true
         && request.time > resource.data.createdAt + duration.value(7, 'd')
@@ -129,7 +132,8 @@ service cloud.firestore {
         && request.resource.data.ownerEmail == me()
         && request.resource.data.createdAt == request.time
         && request.resource.data.reg is string && request.resource.data.reg.matches('^[A-Za-z0-9_-]{20}$')
-        && okChurchFields(request.resource.data);
+        && okChurchFields(request.resource.data)
+        && !exists(/databases/$(database)/documents/cards/$(id));
       // Later, the same account may change only the name, country and contact address.
       allow update: if google()
         && resource.data.ownerEmail == me()

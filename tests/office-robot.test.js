@@ -77,6 +77,9 @@ const apprDoc = (k, extra) => Object.assign({ cid: CIDS[k], card: pcard(k), phot
   ok(!Object.values(p.turns.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.weeks).some(c => c.id === CIDS.a), 'never a church’s own card');
   ok(p.turns[KEYS.a].need.length === 1 && p.turns[KEYS.a].need[0].id === CIDS.c && p.turns[KEYS.a].need[0].photo === '' && !p.turns[KEYS.c].need.length, 'the churches asking for help (without photos), never itself');
   ok(Object.keys(p.rounds).length === 5 && p.rounds[PIDS.a].seen[p.turns[KEYS.a].weeks['2026-11-30'].id] === '2026-11-30', 'each church’s true record is written');
+  ok(Object.values(p.turns).every(t => /^[a-f0-9]{12}$/.test(t.sig)), 'each record carries a short fingerprint of what is in it (sig)');
+  const again = R.circlePlan(approved, cards, Object.keys(p.turns).map(k => withId(p.turns[k], k)), rounds, '2026-12-01');
+  ok(Object.keys(p.turns).every(k => again.turns[k].sig === p.turns[k].sig && again.turns[k].madeAt === TODAY), 'nothing changed the next day: the same fingerprint and the same date');
   const dup = R.circlePlan(approved, cards.concat([withId(sentDoc('a'), 'copycat-church-1')]), [], rounds, TODAY);
   ok(!dup.turns[KEYS.a], 'a fetch key claimed by two churches is given to neither');
 }
@@ -180,6 +183,16 @@ srv.listen(0, '127.0.0.1', async () => {
     calls.length = 0; r = await runRobot();
     ok(!r.err && !calls.some(c => c.method !== 'GET' && c.path !== '/token'), 'a second run the same day writes nothing');
     ok(!calls.some(c => /\/rounds\//.test(c.path)), '… and does not even read the rounds');
+    // Twice on one day, with a card going hidden in between (Architect's read F2): the date is the same, the fingerprint is not
+    const morning = turnsNow(), hopeSent = DB['cards/' + PIDS.b];
+    const givenHope = Object.keys(morning).filter(k => Object.values(morning[k].weeks).some(c => c.id === CIDS.b));
+    DB['cards/' + PIDS.b] = sentDoc('b', { card: pcard('b', { discreet: true, title: '', place: '', where: null }), photo: '', wait: true });
+    r = await runRobot(); let later = turnsNow();
+    ok(!r.err && givenHope.length && givenHope.every(k => later[k].madeAt === morning[k].madeAt && later[k].sig !== morning[k].sig && !JSON.stringify(later[k]).includes('Hope Church')),
+      'two runs on one day, a card gone hidden between them: the second record has another fingerprint, so a church that fetched in the morning copies it again');
+    ok(Object.keys(morning).filter(k => !givenHope.includes(k)).every(k => later[k].sig === morning[k].sig), '… and a record that did not change keeps its own');
+    DB['cards/' + PIDS.b] = hopeSent; r = await runRobot(); later = turnsNow();
+    ok(givenHope.every(k => later[k].sig === morning[k].sig), '… put back as it was: the first fingerprint again');
     const before = turnsNow(), thisWeekOf = (key) => before[key].weeks['2026-11-30'].id;
     // The next day: Grace takes its card out, Hope goes hidden, Third removes its photo and sends new prayer points (waiting)
     DB['cards/' + PIDS.a] = sentDoc('a', { out: true, wait: true });

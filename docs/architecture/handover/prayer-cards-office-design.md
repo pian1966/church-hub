@@ -117,7 +117,9 @@ may list them.
 { weeks: { '2026-12-21': <card>, '2026-12-28': <card> },   // this week and next (Mondays). Never the church's own card.
   need:  [ <card without photo>, … up to 12 ],             // churches that asked for help, longest waiting first
   count: 37,                                               // churches in the circle (for the words on the page)
-  madeAt: 'yyyy-mm-dd' }
+  madeAt: 'yyyy-mm-dd',                                    // the day the record last changed
+  sig: '0a1b2c3d4e5f' }                                    // a short fingerprint of weeks, need and count (Architect's read, 22 Dec 2026):
+                                                           // a record changed twice on one day keeps its date, never its fingerprint
 <card> = { id: <cid>, discreet, title, place, region, where, photo, points, needsHelp }   // the shape the screens already draw
 ```
 
@@ -156,12 +158,13 @@ church, written by the robot, is cheaper to read (one read) and keeps the true h
 **`settings/circle`** – the church's copy of its `turns/{key}` record, written by an Administrator's app.
 
 ```
-{ weeks, need, count, madeAt,        // as fetched
+{ weeks, need, count, madeAt, sig,   // as fetched
   triedOn: 'yyyy-mm-dd' }            // the last day any Administrator's app asked the office (so only one asks per day)
 ```
 
-**`settings/church.circleAt`** – one small value, the `madeAt` of the copy. Everyone already loads `settings/church`, so a phone
-fetches `settings/circle` only when this value is newer than the copy it holds.
+**`settings/church.circleAt`** – one small value, the stamp of the copy: its `madeAt`, plus `.` and its `sig` when it has one
+(`Coffee.circleStamp`). Everyone already loads `settings/church`, so a phone fetches `settings/circle` only when this value is not
+the stamp of the copy it holds.
 
 ---
 
@@ -309,9 +312,14 @@ Notes for whoever writes the real rules:
   check – the owner looks at every photo anyway.
 - A church **cannot** write `approved`, `cardChecks`, `turns` or `rounds`, cannot read another church's `cards`, and cannot
   change its `key` (so it cannot point itself at another church's `turns`).
-- The existing `churches/{id}` rules are unchanged. Remember their takeover rule: a registration the robot never verified may be
-  re-registered by another Google account after 7 days. With this design the newcomer could then *send* a card – but it would
-  only wait for the owner, who sees the `regAt` warning. The approved card is untouched.
+- The existing `churches/{id}` rules have a takeover rule: a registration the robot never verified may be re-registered by another
+  Google account after 7 days. **Changed after the Architect's read (22 Dec 2026):** not while the church has a card in the office
+  (`!exists(cards/{id})`). Whoever holds the registration passes `mine(id)`, so a newcomer could otherwise have *read* the church's
+  waiting card and its fetch key – for a hidden church, that ties its project id to its prayer points – and hidden the card or taken
+  it out of the circle, which never waits for the owner. Once the owner deletes the church's card (the removal route), the
+  registration can be taken over again. So if someone registers a church that is not theirs and sends a card for it, the real
+  church is told `office/taken`, writes to Church & Trellis, and the owner deletes that card first. Nothing else in `churches`
+  changed.
 - The robot must not trust the rules alone: before a card goes into any `turns` record it re-applies the hidden form
   (`Circle.clean`: hidden → no title, place, photo, map spot), re-rounds `where` to two decimals, trims the points to two of
   160 characters, and writes `id: cid` – **never the project id**.

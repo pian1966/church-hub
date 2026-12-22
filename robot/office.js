@@ -130,6 +130,9 @@ function canon(x) {
   if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(x[k])).join(',') + '}';
   return JSON.stringify(x === undefined ? null : x);
 }
+/** A short fingerprint of what is in a church's record. madeAt is only a date: a record changed twice on one day (a church gone hidden
+ *  in the afternoon) keeps the same date, and this is how the churches' apps see that it changed (js/coffee.js circleStamp). */
+const sigOf = (doc) => crypto.createHash('sha256').update(canon({ weeks: doc.weeks, need: doc.need, count: doc.count })).digest('hex').slice(0, 12);
 function circlePlan(approved, cards, turns, rounds, today) {
   if (!(approved || []).length) return null;
   const sent = {}; (cards || []).forEach(c => { sent[c.id] = c; });
@@ -151,6 +154,7 @@ function circlePlan(approved, cards, turns, rounds, today) {
     if (!t.weeks) { out.missing.push(c.id); out.keep.push(c.key); return; }
     const doc = { weeks: t.weeks, need: Circle.need(live, self.cid), count: list.length };
     doc.madeAt = prev && canon({ weeks: prev.weeks, need: prev.need, count: prev.count }) === canon(doc) && typeof prev.madeAt === 'string' ? prev.madeAt : today;
+    doc.sig = sigOf(doc);
     out.turns[c.key] = doc;
     if (t.roundChanged) out.rounds[c.id] = t.round;
     if (Object.keys(t.weeks).length) out.given++;

@@ -25,6 +25,7 @@ const denied = (msg, p) => check(msg, assertFails(p));
 const google = (email, extra) => env.authenticatedContext(email.replace(/\W/g, '_'), Object.assign({ email, email_verified: true, firebase: { sign_in_provider: 'google.com' } }, extra || {})).firestore();
 const amy = google('amy@example.com');            // registers "grace-church-ab12"
 const ben = google('ben@example.com');            // another church's administrator
+const zed = google('zed@example.com');            // registered some churches long ago, never verified
 const owner = google('owner@example.org');        // Church & Trellis's owner (listed in owners/)
 const unverified = google('cat@example.com', { email_verified: false });
 const passwordUser = env.authenticatedContext('dan', { email: 'dan@example.com', email_verified: true, firebase: { sign_in_provider: 'password' } }).firestore();
@@ -48,6 +49,10 @@ await env.withSecurityRulesDisabled(async ctx => {
   const old = new Date(Date.now() - 10 * 864e5);
   await db.doc('churches/stale-church-ef56').set({ name: 'Taken first', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG });
   await db.doc('churches/kept-church-gh78').set({ name: 'Kept Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG, verified: true });
+  // Architect's read F1 (22 Dec 2026): the same, but this church has sent its card – hidden, so its project id must never be tied to it
+  await db.doc('churches/hidden-church-mn78').set({ name: 'Hidden Church', country: 'Kenya', ownerEmail: 'zed@example.com', contactEmail: 'zed@example.com', createdAt: old, reg: REG });
+  await db.doc('cards/hidden-church-mn78').set({ card: { discreet: true, title: '', place: '', region: 'East Africa', points: ['Pray for safety'], needsHelp: false }, photo: '', v: '2026-12-01', key: 'H'.repeat(32), out: false, wait: false, sentAt: old });
+  await db.doc('cardChecks/hidden-church-mn78').set({ v: '2026-12-01', state: 'ok', why: '', at: old });
   await db.doc('licences/other-church-cd34').set({ token: 'made.up' });
   await db.doc('payments/p1').set({ projectId: 'other-church-cd34', amount: 50 });
   await db.doc('grants/other-church-cd34').set({ until: '2027-12-31', why: 'Test', by: 'owner@example.org' });
@@ -219,6 +224,25 @@ await denied('rounds: nobody writes them', owner.doc('rounds/other-church-cd34')
 console.log('The prayer circle: removing a church’s card');
 await denied('another account cannot delete a church’s approval', ben.doc('approved/grace-church-ab12').delete());
 await allowed('the owner deletes a church’s card, approval and what it was told', Promise.all([owner.doc('cards/grace-church-ab12').delete(), owner.doc('approved/grace-church-ab12').delete(), owner.doc('cardChecks/grace-church-ab12').delete()]));
+
+console.log('The prayer circle: a church with a card in the office cannot have its registration taken over (Architect’s read F1)');
+const hiddenChurch = (who) => who.doc('churches/hidden-church-mn78');
+const hiddenCard = (extra) => sent(Object.assign({ card: hiddenPc(), photo: '', key: 'H'.repeat(32) }, extra || {}));
+await denied('registered 10 days ago and never verified, with a card: another Google account cannot register it afresh', hiddenChurch(ben).set(entry('ben@example.com')));
+await denied('… so it cannot read the card (or its fetch key)', ben.doc('cards/hidden-church-mn78').get());
+await denied('… nor what the church was told', ben.doc('cardChecks/hidden-church-mn78').get());
+await denied('… nor take the card out of the circle', ben.doc('cards/hidden-church-mn78').update({ out: true, wait: true, sentAt: ts() }));
+await denied('… nor send another card in its place', ben.doc('cards/hidden-church-mn78').set(hiddenCard()));
+await denied('… nor register it and take the card out in one go', (() => {
+  const b = ben.batch();
+  b.set(hiddenChurch(ben), entry('ben@example.com'));
+  b.update(ben.doc('cards/hidden-church-mn78'), { out: true, wait: true, sentAt: ts() });
+  return b.commit();
+})());
+await allowed('the church itself (the account that registered it) still changes its name and contact address', hiddenChurch(zed).update({ name: 'Hidden Church', contactEmail: 'zed2@example.com' }));
+await allowed('… and still sends its card', zed.doc('cards/hidden-church-mn78').set(hiddenCard()));
+await allowed('the owner deletes the church’s card', owner.doc('cards/hidden-church-mn78').delete());
+await allowed('… and then its registration can be taken over again, as before', hiddenChurch(ben).set(entry('ben@example.com')));
 
 console.log('Anything else');
 await denied('a collection not in the rules → denied', owner.doc('people/p1').get());

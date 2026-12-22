@@ -33,8 +33,8 @@ All the Promise ones reject with an `Error` whose `code` is one of the codes lis
 | `Store.officeEmail()` | Administrators | Promise: the Google address signed in to the **office** on this device, or `''`. (Not the church's sign-in.) `''` while `CIRCLE_LIVE` is false. |
 | `Store.officeSignIn()` | Administrators | Promise: opens Google's window for the office (once per device; only for this browser tab on a shared computer) → the address, or `''` if they closed it. Rejects `office/off` (CIRCLE_LIVE false / demo / not an Administrator), `office/in-app` (Android app). |
 | `Store.cardStatus()` | Administrators | Promise `{ state, v, why, out, changed, byId, ownerId, email }` – see below. Asks the office at most once a session. |
-| `Store.cardSend({ contactEmail })` | Administrators, signed in to the office as the church's registered account (or, the first time, the one that will be) | Promise `{ v, photo, made }`: `v` the card's date; `photo` `'sent'`, `'none'` or `'too-big'` (it went without its photo); `made` `true` when the church was registered with the office just now. Rejects: `office/off`, `office/demo`, `office/not-allowed`, `office/offline`, `office/unreachable`, `office/sign-in`, `office/taken`, `office/no-points`. |
-| `Store.cardOut(on)` | as `cardSend` | Promise `true`. `on: true` = **Take our card out of the circle**; `false` = put it back. Rejects as `cardSend`, plus `office/not-sent` (never sent). |
+| `Store.cardSend({ contactEmail })` | Administrators, signed in to the office as the church's registered account (or, the first time, the one that will be) | Promise `{ v, photo, made }`: `v` the card's date; `photo` `'sent'`, `'none'` or `'too-big'` (it went without its photo); `made` `true` when the church was registered with the office just now. Rejects: `office/off`, `office/demo`, `office/not-allowed`, `office/offline`, `office/unreachable`, `office/sign-in`, `office/taken`, `office/key` (the office holds this church's card under another key), `office/no-points`. **It never puts a card back in the circle:** a card that was taken out stays out when it is changed and sent – only `cardOut(false)` puts it back, so after sending with `out: true` still show **Put our card back in the circle**. |
+| `Store.cardOut(on)` | as `cardSend` | Promise `true`. `on: true` = **Take our card out of the circle**; `false` = put it back (the only thing that does). Rejects as `cardSend`, plus `office/not-sent` (never sent). |
 | `Store.cardHistoryAdd()` | Administrators | Promise: the day added (`'yyyy-mm-dd'`) or `''`. **Call it right after every save of the prayer card** (`support:savecard`, the hidden switch, a new photo, removing the photo) – not after "Keep it as it is". It adds nothing when nothing that matters changed, and never changes an earlier day. `''` while CIRCLE_LIVE is false. |
 | `Store.circleNow()` | everyone signed in | **Synchronous.** `null` until the church's copy has arrived (the page is drawn again when it does), and `null` while CIRCLE_LIVE is false, in the demo, or before the church has any copy. Otherwise `{ card, next, need, count, madeAt }`: `card` this week's card (or `null`), `next` next week's (or `null`), `need` up to 12 cards of churches asking for help (no photos), `count` how many churches are in the circle. |
 | `Store.circleFetch()` | (Store calls it itself 4 seconds after an Administrator's app loads) | Promise `{ state }`. The screens need not call it. `state` `'unreachable'` means the office couldn't be reached: change nothing on screen except, on Subscription, the line "Couldn't reach the office…". |
@@ -62,6 +62,11 @@ Also: `changed: true` (the card differs from the one last sent) → offer **Send
 2. `officeEmail()` empty → **Sign in to send** → `officeSignIn()`.
 3. `cardSend({ contactEmail })` → on success a toast (photo `'too-big'`: say it went without the photo) and `H.render()`.
 4. `office/taken` → "This church was registered with Church & Trellis's office by another Google account. Write to Church & Trellis to change it."
+5. `office/key` → "Something is out of step with the office. Write to Church & Trellis." (Rare: a lost key is fetched back from the
+   office by itself. Nothing was sent.)
+
+Signing out of the church, the shared-computer tick and the other ways a session ends sign the device out of the office by
+themselves (the Store does it): the screens need no button for that.
 
 ### Home, Churches to pray for, Pay for another church
 
@@ -116,6 +121,7 @@ page (English only, no `T`). Suggested words – keep them unless a screen needs
 - `Sent – thank you. Andy will look at it soon.`
 - `Sent without the photo – it was too big.`
 - `This church was registered with Church & Trellis’s office by another Google account. Write to Church & Trellis to change it.`
+- `Something is out of step with the office. Write to Church & Trellis.`
 - `Take our card out of the circle`
 - `Your card is out of the circle. Other churches stop seeing it within a day.`
 - `Put our card back in the circle`

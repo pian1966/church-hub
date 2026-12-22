@@ -360,11 +360,17 @@ var Coffee = (function () {
     if (x && typeof x === 'object') return '{' + Object.keys(x).sort().filter(function (k) { return x[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canonJSON(x[k]); }).join(',') + '}';
     return JSON.stringify(x === undefined ? null : x);
   }
+  // The one list of picture kinds: exactly what the office robot lets through (PHOTO in office/circle-rules.js; tests/coffee.test.js holds
+  // them together). Anything else (a GIF, an SVG) would be sent, checked by the owner and then never shown.
+  var PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+  /** The photo as it may go to the office: the picture itself, or '' when it is another kind of file or too big. */
+  function officePhoto(v) { return typeof v === 'string' && v.length <= PHOTO_MAX && PHOTO.test(v) ? v : ''; }
   function cut(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
   /**
    * The card in the shape the office keeps (cards/{projectId}): { card: { discreet, title, place, region, [where], points, needsHelp },
    * photo } – never the church's project id. A hidden card has no title, place, map spot or photo. null when there is nothing to
-   * send (no prayer points). The photo must already be small enough (smallPhoto in js/office.js); a bigger one is left out.
+   * send (no prayer points). The photo must already be small enough (smallPhoto in js/office.js); a bigger one,
+   * or one that is not a JPEG, PNG or WebP, is left out.
    */
   function officeCard(pub) {
     pub = pub || {};
@@ -376,8 +382,7 @@ var Coffee = (function () {
     if (!hidden && w && typeof w.lat === 'number' && typeof w.lng === 'number' && isFinite(w.lat) && isFinite(w.lng) && Math.abs(w.lat) <= 90 && Math.abs(w.lng) <= 180) {
       c.where = { lat: Math.round(w.lat * 100) / 100, lng: Math.round(w.lng * 100) / 100 };
     }
-    var photo = !hidden && typeof pub.photo === 'string' && pub.photo.indexOf('data:image/') === 0 && pub.photo.length <= PHOTO_MAX ? pub.photo : '';
-    return { card: c, photo: photo };
+    return { card: c, photo: hidden ? '' : officePhoto(pub.photo) };
   }
   /** A short fingerprint of a public card as it would be sent (its id is ignored): when it differs from settings/prayerCards
    *  sent.sig, the card has changed since it was last sent, and the page offers to send it. */
@@ -402,14 +407,23 @@ var Coffee = (function () {
   }
   /**
    * What the church keeps of its record in the office (turns/{key} → settings/circle): at most two weeks, at most 12 churches
-   * asking for help (no photos), the number in the circle, and when the office made it. null when it isn't such a record.
+   * asking for help (no photos), the number in the circle, when the office made it (madeAt, a date) and the office's fingerprint of what
+   * is in it (sig). null when it isn't such a record.
    */
   function circleCopy(t, today) {
     if (!t || typeof t !== 'object' || !t.weeks || typeof t.weeks !== 'object' || Array.isArray(t.weeks)) return null;
     var weeks = {};
     Object.keys(t.weeks).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().slice(-2).forEach(function (k) { var c = shownCard(t.weeks[k]); if (c) weeks[k] = c; });
     var need = (Array.isArray(t.need) ? t.need : []).map(shownCard).filter(Boolean).slice(0, 12).map(function (c) { c.photo = ''; return c; });
-    return { weeks: weeks, need: need, count: Math.max(0, Math.min(100000, Math.round(+t.count || 0))), madeAt: /^\d{4}-\d{2}-\d{2}$/.test(t.madeAt || '') ? t.madeAt : String(today || '') };
+    return { weeks: weeks, need: need, count: Math.max(0, Math.min(100000, Math.round(+t.count || 0))), madeAt: /^\d{4}-\d{2}-\d{2}$/.test(t.madeAt || '') ? t.madeAt : String(today || ''), sig: sigIn(t) };
+  }
+  function sigIn(t) { return typeof t.sig === 'string' && /^[a-f0-9]{8,16}$/.test(t.sig) ? t.sig : ''; }
+  /** A copy's stamp: '2026-12-21.0a1b2c3d4e5f' – its date and its fingerprint (the date alone when it has none; '' for no copy). Two
+   *  records are the same only when their stamps are: a record changed twice on one day keeps its date. Kept in settings/church.circleAt. */
+  function circleStamp(copy) {
+    if (!copy || typeof copy.madeAt !== 'string' || !copy.madeAt) return '';
+    var sig = sigIn(copy);
+    return copy.madeAt + (sig ? '.' + sig : '');
   }
   /**
    * This week's card from the church's copy (settings/circle: { weeks: { monday: card }, need, count, madeAt }): the card for this
@@ -427,6 +441,6 @@ var Coffee = (function () {
     TAKE_CARE: TAKE_CARE, POINT_MAX: POINT_MAX, POINTS: POINTS,
     reference: reference, HOLIDAY_FROM: HOLIDAY_FROM, addMonths: addMonths, status: status, holidayAllowed: holidayAllowed, takeHoliday: takeHoliday, switchToMonthly: switchToMonthly, recordPayment: recordPayment, nextAmount: nextAmount, kind: kind, example: example, cupOf: cupOf, parse: parse, currency: currency, currencyFor: currencyFor, allCurrencies: allCurrencies, confirmed: confirmed, money: money, quote: quote, giftOf: giftOf, payLink: payLink,
     takeCare: takeCare, region: region, isDiscreet: isDiscreet, screen: screen, points: points, publicCard: publicCard, monthKey: monthKey, weekNo: weekNo, weekKey: weekKey, cardForWeek: cardForWeek, partnerFor: partnerFor, cardCheck: cardCheck, mayHideCards: mayHideCards, showsCards: showsCards, needing: needing,
-    CIRCLE_LIVE: CIRCLE_LIVE, PHOTO_MAX: PHOTO_MAX, PHOTO_SIDE: PHOTO_SIDE, officeCard: officeCard, cardSig: cardSig, photoSize: photoSize, circleCard: circleCard, circleCopy: circleCopy };
+    CIRCLE_LIVE: CIRCLE_LIVE, PHOTO_MAX: PHOTO_MAX, PHOTO_SIDE: PHOTO_SIDE, officeCard: officeCard, cardSig: cardSig, photoSize: photoSize, circleCard: circleCard, circleCopy: circleCopy, circleStamp: circleStamp, officePhoto: officePhoto };
 })();
 if (typeof module !== 'undefined') module.exports = Coffee;

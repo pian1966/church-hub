@@ -764,9 +764,10 @@ Administrator taps Send (next section).
 - **Access:** only the Google account that registered the church with the office may send or change its card, and only Church &
   Trellis's owner checks it (he looks at every card and every photo before it goes out, and sees which church sent it – the office
   already holds every registered church's name, country and address, which is why the owner's Google account must use two-step
-  sign-in). Another church fetches only its own weekly record, by a 32-character key nobody can guess, and can list nothing. The
+  sign-in). While a church has a card in the office, no other account can take over its registration. Another church fetches only its own weekly record, by a 32-character key nobody can guess, and can list nothing. The
   history and the copy are readable by everyone signed in to the church (as all settings are) but shown only to Administrators and
-  Pastors; only Administrators write them. Members' phones never talk to the office. The office robot's public log shows counts only.
+  Pastors; only Administrators write them. Members' phones never talk to the office. Signing out of
+  the church (or having access removed, or ticking the shared-computer box) signs that device out of the office too. The office robot's public log shows counts only.
 - **Removing a card:** an Administrator turns on **Take our card out of the circle** → it stops going out within a day, without
   waiting for anyone. Going hidden or removing the photo also takes effect within a day. To have the card deleted from the office as
   well, the church writes to Church & Trellis; the owner deletes its `cards`, `approved` and `cardChecks` records. Copies in other

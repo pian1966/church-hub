@@ -140,6 +140,21 @@ const copy = { weeks: { '2026-12-21': { id: 'aaaaaaaaaaaaaaaa' }, '2026-12-28': 
 check(C.circleCard(copy, '2026-12-24').id === 'aaaaaaaaaaaaaaaa' && C.circleCard(copy, '2026-12-28').id === 'bbbbbbbbbbbbbbbb', 'this week’s card from the church’s copy – Monday to Sunday');
 check(C.circleCard(copy, '2027-02-01').id === 'bbbbbbbbbbbbbbbb' && C.circleCard(copy, '2026-12-14') === null && C.circleCard(null, '2026-12-24') === null, 'the robot quiet for a while: the last card stays; never a card for a week still to come');
 
+const turnRec = (extra) => Object.assign({ weeks: { '2026-12-21': { id: 'aaaaaaaaaaaaaaaa', discreet: false, title: 'Hope', place: 'Nairobi', region: 'East Africa', points: ['Rain'] } }, need: [], count: 3, madeAt: '2026-12-21' }, extra || {});
+check(C.circleCopy(turnRec({ sig: '0a1b2c3d4e5f' }), '2026-12-22').sig === '0a1b2c3d4e5f', 'the church’s copy keeps the office’s fingerprint of the record');
+check(['', 'short', '0A1B2C3D4E5F', 'a'.repeat(17), 'zzzzzzzzzzzz', 12345678, null, undefined].every(x => C.circleCopy(turnRec({ sig: x }), '2026-12-22').sig === ''), '… and nothing that is not 8 to 16 characters of a–f and 0–9');
+check(C.circleStamp(turnRec({ sig: '0a1b2c3d4e5f' })) === '2026-12-21.0a1b2c3d4e5f' && C.circleStamp(turnRec()) === '2026-12-21' && C.circleStamp(turnRec({ sig: 'no!' })) === '2026-12-21', 'a copy’s stamp: its date, plus its fingerprint when it has one');
+check(C.circleStamp(turnRec({ sig: '0a1b2c3d4e5f' })) !== C.circleStamp(turnRec({ sig: 'ffffffffffff' })) && C.circleStamp(null) === '' && C.circleStamp({}) === '', 'changed twice on one day: another stamp; no copy: no stamp');
+const picOf = (photo) => C.officeCard(Object.assign({}, pubShown, { photo })).photo;
+check(['jpeg', 'png', 'webp'].every(k => picOf('data:image/' + k + ';base64,AAAA') !== ''), 'a photo goes as JPEG, PNG or WebP');
+check(['data:image/gif;base64,AAAA', 'data:image/svg+xml;base64,AAAA', 'data:image/svg+xml,<svg/>', 'data:image/jpeg;base64,AA"AA', 'data:image/jpeg,AAAA', 'data:image/jpeg;base64,'].every(x => picOf(x) === ''),
+  '… and nothing else: the office robot would drop it, so it would be sent, checked and then never shown');
+{ // One list of picture kinds: what the app sends is exactly what the robot lets through (office/circle-rules.js clean)
+  const Circle = require('../office/circle-rules.js');
+  check(['data:image/jpeg;base64,AAAA', 'data:image/png;base64,AA==', 'data:image/webp;base64,A+/9', 'data:image/gif;base64,AAAA', 'data:image/bmp;base64,AAAA', 'data:image/JPEG;base64,AAAA', 'data:image/jpeg;base64,AA AA', 'data:image/jpeg;base64,AAAA\n', 'data:image/jpeg;base64,===', 'https://example.com/a.jpg', ''].every(x =>
+    picOf(x) === Circle.clean({ discreet: false, points: ['x'] }, x, 'aaaaaaaaaaaaaaaa').photo), 'the app and the robot agree on every kind of picture');
+}
+
 console.log('Every church keeps its prayer card up to date');
 check(C.cardCheck({}, '2026-11-19').state === 'missing' && C.cardCheck({ points: ['  '] }, '2026-11-19').state === 'missing', 'no prayer points yet: the church is asked to make its card');
 check(C.cardCheck({ points: ['Rain'] }, '2026-11-19').state === 'due', 'a card never checked is due');

@@ -654,6 +654,8 @@ the setup tool for doing it by hand (`site/setup.html`); the domain **churchandt
   - ⬜ 062: the app sends its counts to the office `reports/{projectId}` (the fields in `docs/CREATOR-DASHBOARD.md`) at most once a day,
     signed in as the account that registered the church; only that account sends (decided 30 Nov 2026: other Administrators of the church do not; revisit if the registering person leaves).
   - ⬜ 063, rest: check registrations against the public card (needs 011) and issue trial and grant licences (needs 061); then run every 15 minutes.
+    **Its prayer-circle part must still run only once a day** then: it reads every `approved`, `cards` and `turns` record on each run, so at
+    96 runs a day 100 churches would use more than half the office's free daily reads.
 - ⬜ Licence follow-ups: have a lawyer (ideally South African) check the wording and the copyright holder (the owner personally or Stone Table Tech Solutions); check that the libraries Church & Trellis uses allow this licence; register the Church & Trellis name and logo as a trademark; ask the lawyer about code written with AI tools.
   Owner, after merging 0.125.5: open `app.churchandtrellis.com/office.html`, sign in with the Church & Trellis Google account and check the page (it is nearly empty until churches report, task 062). "Give a free year" only records the grant; licences come with 061 and 063 (rest).
 - ⬜ **050** – guides, brochure, a short terms page and this phase brought up to date once the helper works.
@@ -703,8 +705,9 @@ locked or deleted for being late. Still to do:
   the churches' own rules do not change). The owner answered the decisions on 21 Dec 2026 (reminders in June and December; if the
   writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
   **Step `prayer-cards-office-data` built (0.160.10; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
-  the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. **Waiting for
-  the Architect's read** (step `prayer-cards-office-read`, Fable 5.2, effort high) before merging; after merging the owner re-publishes the
+  the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. The Architect
+  read it on 22 Dec 2026; the six fixes asked for are in (step `prayer-cards-office-fixes`, 0.160.11). **Waiting for the Architect's short second
+  read** (step `prayer-cards-office-read-2`, Fable 5.2, effort high) before merging; after merging the owner re-publishes the
   office's rules (`docs/OFFICE-SETUP.md` step 6). Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
   and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).

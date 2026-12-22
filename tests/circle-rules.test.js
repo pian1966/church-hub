@@ -167,6 +167,16 @@ console.log('clean: what may leave the office');
   ok(C.clean({ discreet: false, points: ['x'] }, 'javascript:alert(1)', cid(1)).photo === '' && C.clean({ discreet: false, points: ['x'] }, 'data:image/png;base64,' + 'A'.repeat(60001), cid(1)).photo === '', 'something that is not a photo, or a photo over 60,000 characters, is dropped');
   ok(C.clean({ discreet: false, where: { lat: 200, lng: 'x' }, points: ['x'] }, '', cid(1)).where === null, 'a map spot that is not a real place is dropped');
   ok(C.clean({ points: ['x'] }, '', PID) === null && C.clean({ points: ['x'] }, '', '') === null, 'no card without a proper circle id (a project id is refused)');
+  // A hidden card's region is only ever a name the app itself gives (js/coffee.js region): never a town typed into it
+  const region = (r, discreet) => C.clean({ discreet, region: r, points: ['x'] }, '', cid(1)).region;
+  ok(region('Durban', true) === 'the world' && region('KwaZulu-Natal, South Africa', true) === 'the world' && region('southern africa', true) === 'the world' && region('', true) === 'the world' && region('constructor', true) === 'the world', 'a hidden card with a region the app does not know goes out as “the world”');
+  ok(region('Durban', undefined) === 'the world', '… also when the card is hidden only because it does not plainly say “shown”');
+  ok(region('Durban', false) === 'Durban', 'a shown card’s region is left as it is');
+  const Countries = require('../js/countries.js'), Coffee = require('../js/coffee.js');
+  const ABC = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], codes = [].concat(...ABC.map(a => ABC.map(b => a + b)));   // every code, so every name in js/coffee.js REGION
+  const gives = [...new Set(Countries.all().map(c => Coffee.region(c.code, c.continent)).concat(codes.map(c => Coffee.region(c, '')), Countries.all().map(c => Coffee.region('', c.continent))))];
+  const missing = gives.filter(r => region(r, true) !== r);
+  ok(Countries.all().length > 40 && gives.length >= 18 && !missing.length, 'every region Coffee.region gives, for every country in js/countries.js, goes through unchanged' + (missing.length ? ' – missing from REGIONS in office/circle-rules.js: ' + missing.join(', ') : ''));
   const t = C.turn({ self: { seed: PID, cid: cid(1) }, round: {}, cards: [card(2, { title: 'Hope' }), card(3)], week: '2027-01-06', prev: null });
   ok(!JSON.stringify(t).includes(PID) && !JSON.stringify(C.need([{ card: card(2, { needsHelp: true }), v: '2026-01-01' }], cid(1))).includes(PID), 'a project id never appears anywhere in what the rotation returns');
 }

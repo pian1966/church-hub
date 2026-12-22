@@ -1651,6 +1651,7 @@
       }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
+  F.redeliver = function () { listeners.forEach(function (l) { if (!l.off && !l.dead && !l.held) deliver(l); }); };   // records a test changed by hand reach the app
   F.release = function () { F.hold = null; listeners.forEach(function (l) { if (l.held && !l.off) { l.held = false; deliver(l); } }); };
   function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
     return function () { l.off = true; }; }
@@ -1768,8 +1769,13 @@
   /* ---------- Church & Trellis's office (js/office.js): a second, named app with its own records and its own Google sign-in ----------
    * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns), in JavaScript; the real rules
    * are tested by tests/office-rules.test.mjs. Every call is counted in F.office.calls, so a test can see a member's phone never calls it.
+   * Like Google's own, a sign-in to the office is kept on the device and is still there after the page is loaded again – unless it was only
+   * for this browser tab (persistence 'session').
    * F.office.nextUser: who Google's window signs in ({ email, emailVerified, provider }); F.office.down: the office can't be reached. */
   var O = F.office = { docs: {}, calls: [], denied: [], user: null, nextUser: null, down: false, popups: 0, persistence: '', made: 0 };
+  var OKEEP = '__fakeOfficeUser';
+  function oKeep(u) { try { sessionStorage.removeItem(OKEEP); localStorage.removeItem(OKEEP); if (u) (O.persistence === 'session' ? sessionStorage : localStorage).setItem(OKEEP, JSON.stringify(u)); } catch (e) {} }
+  try { O.user = JSON.parse(sessionStorage.getItem(OKEEP) || localStorage.getItem(OKEEP) || 'null'); } catch (e) {}
   function oGoogle() { return !!(O.user && O.user.emailVerified !== false && O.user.provider === 'google.com'); }
   function oMine(id) { var c = O.docs['churches/' + id]; return oGoogle() && !!c && c.ownerEmail === O.user.email; }
   function oStamp(v) { return !!v && v.__serverTs === true; }
@@ -1805,12 +1811,12 @@
   function ODoc(p) { this.path = p; this.id = lastId(p); }
   ODoc.prototype.get = function () {
     var p = this.path; O.calls.push('get ' + p);
-    if (O.down) return oDown();
+    if (O.down || (O.failGet && O.failGet.test(p))) return oDown();
     return oCan('get', p, null, O.docs[p]) ? new Promise(function (r) { setTimeout(function () { r(oSnap(p)); }, 0); }) : oRefuse('get ' + p);
   };
   ODoc.prototype.set = function (d) {
     var p = this.path; O.calls.push('set ' + p);
-    if (O.down || (O.failSet && O.failSet.test(p))) return oDown();   // F.office.failSet: a test makes these writes fail
+    if (O.down || (O.failSet && O.failSet.test(p))) return oDown();   // F.office.failSet (and failGet): a test makes these writes (reads) fail
     if (!oCan('set', p, d, O.docs[p])) return oRefuse('set ' + p);
     oSave(p, d); return Promise.resolve();
   };
@@ -1827,8 +1833,8 @@
   var officeAuth = {
     get currentUser() { return oUser(); },
     onAuthStateChanged: function (cb) { setTimeout(function () { cb(oUser()); }, 0); return function () {}; },
-    signInWithPopup: function () { O.popups++; O.calls.push('signIn'); O.user = O.nextUser; return Promise.resolve({ user: oUser() }); },
-    signOut: function () { O.user = null; return Promise.resolve(); },
+    signInWithPopup: function () { O.popups++; O.calls.push('signIn'); O.user = O.nextUser; oKeep(O.user); return Promise.resolve({ user: oUser() }); },
+    signOut: function () { O.user = null; oKeep(null); return Promise.resolve(); },
     setPersistence: function (x) { O.persistence = x; return Promise.resolve(); }
   };
 

@@ -751,8 +751,8 @@ Administrator taps Send (next section).
   about its people, except people who can be recognised in a photo and agreed to it (the existing tick, `photoOk`). A hidden church
   sends only its wide region and its prayer points – no name, town, country, photo or map spot – and other churches never receive
   its project id (cards carry a circle id the office makes instead).
-- **Purpose:** churches praying for one another. **Basis:** the church's own choice – an Administrator taps Send after seeing exactly
-  what goes. Nothing is ever sent without that tap, even for a church that already has a card.
+- **Purpose:** churches praying for one another. **Basis:** the church's own choice – an Administrator, or a Pastor with the "settings" tick, taps Send after seeing
+  exactly what goes. Nothing is ever sent without that tap, even for a church that already has a card.
 - **Where:** in the office: the card waiting to be checked (`cards/`), the last card the owner checked and the church's circle id
   (`approved/`), what the church was told (`cardChecks/`), and which cards each church has been shown – ids and dates only
   (`rounds/`). In other churches' databases: this week's and next week's card for that church (`settings/circle`). In the church's
@@ -766,9 +766,11 @@ Administrator taps Send (next section).
   already holds every registered church's name, country and address, which is why the owner's Google account must use two-step
   sign-in). While a church has a card in the office, no other account can take over its registration. Another church fetches only its own weekly record, by a 32-character key nobody can guess, and can list nothing. The
   history and the copy are readable by everyone signed in to the church (as all settings are) but shown only to Administrators and
-  Pastors; only Administrators write them. Members' phones never talk to the office. Signing out of
+  Pastors. Administrators, and Pastors with the "settings" tick, write the history (nobody else can send the card, take it out or put it
+  back); only an Administrator's app writes the copy, and only an Administrator can delete either. All of them sign in to the office with
+  the church's one registered Google account. Members' phones never talk to the office. Signing out of
   the church (or having access removed, or ticking the shared-computer box) signs that device out of the office too. The office robot's public log shows counts only.
-- **Removing a card:** an Administrator turns on **Take our card out of the circle** → it stops going out within a day, without
+- **Removing a card:** an Administrator, or a Pastor with the "settings" tick, turns on **Take our card out of the circle** → it stops going out within a day, without
   waiting for anyone. Going hidden or removing the photo also takes effect within a day. To have the card deleted from the office as
   well, the church writes to Church & Trellis; the owner deletes its `cards`, `approved` and `cardChecks` records. Copies in other
   churches' databases are replaced within the week.

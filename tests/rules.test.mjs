@@ -1209,6 +1209,17 @@ await t('a Pastor with every tick can do what an Administrator does', async () =
   await can(read(andile, 'detailChanges/d15')); await can(read(andile, 'elvantoSync/L1')); await can(read(andile, 'wordIdeas/w16'));
   await can(andile.doc('people/p40').delete());
 });
+await t('the prayer card: a Pastor with "settings" may make the church’s record of it, and no other settings record', async () => {
+  const first = { key: 'k'.repeat(32), ownerId: 'p03', cards: { '2026-12-22': { points: ['Rain'] } }, updatedAt: 'x' };
+  await cannot(db.pastor.doc('settings/prayerCards').set(first)); await cannot(db.member.doc('settings/prayerCards').set(first));   // without the tick; a member
+  await cannot(andile.doc('settings/prayerCards').set(Object.assign({ brochures: {} }, first)));                               // nothing else rides on it
+  await cannot(andile.doc('settings/circle').set({ triedOn: '2026-12-22' })); await cannot(andile.doc('settings/other').set(first));
+  await can(andile.doc('settings/prayerCards').set(first, { merge: true }));
+  await can(andile.doc('settings/prayerCards').set({ sent: { v: '2026-12-22', out: false }, updatedAt: 'y' }, { merge: true }));
+  await cannot(db.pastor.doc('settings/prayerCards').set({ sent: { out: true } }, { merge: true }));
+  await cannot(andile.doc('settings/prayerCards').delete());                                                                  // only an Administrator deletes it
+  await can(db.admin.doc('settings/prayerCards').delete());
+});
 await t('…but can’t change what Pastors can do, or give Administrator or Pastor access', async () => {
   await cannot(andile.doc('settings/church').update({ pastorCan: ['settings'] }));
   await cannot(andile.doc('settings/church').update({ seniorCan: ['settings'] }));                  // nor what the Senior Pastor can do

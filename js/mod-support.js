@@ -290,7 +290,7 @@
   }
 
   /* ---------- sending the card to Church & Trellis's office (only while Coffee.CIRCLE_LIVE; the Store does all the work) ---------- */
-  var office = null;       // what the panel shows: { s: Store.cardStatus(), email: signed in to the office here }
+  var office = null;       // what the panel shows: { s: Store.cardStatus(), email: signed in to the office here, who: the person it was asked for }
   var contact = '';        // the contact address as typed (kept while the panel is redrawn)
   var sending = false;
   function officeShown() { return circleLive() && admin() && !S.preview(); }
@@ -298,7 +298,7 @@
   function officeLook() {
     if (!officeShown()) return;
     S.cardStatus().then(function (x) {
-      return (x.email ? Promise.resolve(x.email) : S.officeEmail()).then(function (email) { office = { s: x, email: email }; paintOffice(); });
+      return (x.email ? Promise.resolve(x.email) : S.officeEmail()).then(function (email) { office = { s: x, email: email, who: H.user().id }; paintOffice(); });
     }).catch(function (e) { console.warn('Prayer card status', e && e.code); });
   }
   function paintOffice() {
@@ -319,7 +319,7 @@
   function signedIn(email) { return email ? '<p class="hint">' + esc(T('Signed in to Church & Trellis’s office as {email}', { email: email })) + '</p>' : ''; }
   function asItGoes() { return '<p class="hint">' + T('This is exactly what other churches will see.') + '</p><div class="sp-asgoes">' + prayerCard(S.cardPublic()) + '</div>'; }
   function officePanel() {
-    if (!officeShown() || !office || office.s.state === 'off') return '';
+    if (!officeShown() || !office || office.who !== H.user().id || office.s.state === 'off') return '';   // never the last person's, on a shared sign-in
     var x = office.s, email = office.email, state = x.state, body = '';
     if (state === 'never') {
       var reg = S.cardRegistration();

@@ -167,6 +167,7 @@ await denied('an extra field on the card (a person, say) → refused', graceCard
 await denied('an extra field beside the card → refused', graceCard(amy).set(sent({ projectId: 'grace-church-ab12' })));
 await denied('a photo of 60,001 characters → refused', graceCard(amy).set(sent({ photo: 'data:image/jpeg;base64,' + 'A'.repeat(60001 - 23) })));
 await denied('something that is not a picture in the photo box → refused', graceCard(amy).set(sent({ photo: 'https://example.com/a.jpg' })));
+await denied('… nor something shorter than a picture’s first 11 characters (the rule’s slice is safe on a short text)', graceCard(amy).set(sent({ photo: 'abc' })));
 await denied('a map spot with anything but lat and lng → refused', graceCard(amy).set(sent({ card: pc({ where: { lat: 1, lng: 2, street: 'x' } }) })));
 await allowed('the church takes its card out of the circle (out: true; it waits again)', amy.doc('cards/grace-church-ab12').update({ out: true, wait: true, sentAt: ts() }));
 await allowed('the church reads its own card', graceCard(amy).get());

@@ -74,13 +74,21 @@ Also: `changed: true` (the card differs from the one last sent) → offer **Send
 ### The owner's page (`office.html`, `office/office-page.js`)
 
 - **Cards to check**: query `cards` with `where('wait', '==', true)` (the rules allow only the owner to list). For each, read
-  `churches/{id}` (name, country, `ownerEmail`, `createdAt`) and `approved/{id}` if any. Show the card as other churches would see it
-  (text only), the church's name, country and registering address, and warnings: no `approved` yet → "First card from this church";
+  `churches/{id}` (name, country, `ownerEmail`, `createdAt`) and `approved/{id}` if any. Show the card as other churches would see it,
+  the church's name, country and registering address, and warnings: no `approved` yet → "First card from this church";
   `approved.regAt` differs from `churches.createdAt` → "Registered again by another account"; `out: true` → "Asked to be taken out (already done)".
-- **Send it out** (one batch): `approved/{id}` = `{ cid, card, photo, v, okAt: serverTimestamp, by: owner's address, regAt: churches.createdAt }`
+- **The photo must be on the page** (decision D3: the owner looks at every photo before it goes out) – an `<img>` made with
+  `createElement`, its `src` set as a property, and only when the photo matches
+  `^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$` (what the robot lets through, `office/circle-rules.js`). Any other photo:
+  show "This photo can’t be shown – send the card back" and no **Send it out** button. Show the map spot as its two numbers. All
+  words with `textContent` (Architect's read, 22 Dec 2026).
+- **What the owner saw is what goes out.** Keep the copy of `cards/{id}` that is on the screen, with its `sentAt`. **Send it out** and
+  **Send it back** run in a transaction that reads `cards/{id}` again and stops – "This card changed while you were looking. Look
+  again." – if it is gone or its `sentAt` differs; otherwise a card sent a moment earlier would be marked as checked unseen.
+- **Send it out** (one transaction, as above): `approved/{id}` = `{ cid, card, photo, v, okAt: serverTimestamp, by: owner's address, regAt: churches.createdAt }`
   where `cid` is the existing `approved.cid` or, the first time, 16 random characters `[A-Za-z0-9_-]` (the rules refuse a changed cid);
   `cardChecks/{id}` = `{ v, state: 'ok', why: '', at: serverTimestamp }`; `cards/{id}` update `{ wait: false }` (nothing else may change).
-  Copy `card`, `photo`, `v` exactly from `cards/{id}` – what the owner saw is what goes out.
+  Copy `card`, `photo`, `v` exactly from the copy of `cards/{id}` on the screen – what the owner saw is what goes out.
 - **Send it back**: `cardChecks/{id}` = `{ v, state: 'back', why: '<up to 300 characters>', at: serverTimestamp }` and `cards/{id}` update `{ wait: false }`.
 - **Remove a church's card**: delete `cards/{id}`, `approved/{id}`, `cardChecks/{id}` (asks first). The robot then removes its `turns` record.
 - English only, `textContent` only.
@@ -121,7 +129,8 @@ page (English only, no `T`). Suggested words – keep them unless a screen needs
 **Owner's page (English only)**
 - `Cards to check`, `No cards to check.`, `First card from this church`, `Registered again by another account`,
   `Asked to be taken out (already done)`, `Send it out`, `Send it back`, `Why it is sent back (the church will read this)`,
-  `Remove this church’s card`, `Click again to remove its card, approval and what it was told`.
+  `Remove this church’s card`, `Click again to remove its card, approval and what it was told`,
+  `This photo can’t be shown – send the card back`, `This card changed while you were looking. Look again.`
 
 ## Tests to add (screens step)
 

@@ -25,7 +25,9 @@ const Office = require('../office/office-rules.js');
 const Circle = require('../office/circle-rules.js');
 
 const log = (...a) => console.log(...a);
-const hide = (s) => String(s || '').replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/projects\/[^/\s]+/g, 'projects/<id>').slice(0, 200);
+// For the public log: no email address, no project, and never the path of a record (a church's project id, or the key of its
+// turns record – the key is the permission to read it)
+const hide = (s) => String(s || '').replace(/[\w.+-]+@[\w.-]+/g, '<email>').replace(/projects\/[^/\s]+/g, 'projects/<id>').replace(/documents\/[^\s"']+/g, 'documents/<record>').slice(0, 200);
 
 /* ------------------------------ the rules: one dashboard row per church (pure) ------------------------------ */
 const STATUS = ['live', 'setting_up', 'stalled'];
@@ -246,7 +248,8 @@ async function circle(today) {
     for (const id of p.missing) { const r = await getOne('rounds/' + encodeURIComponent(id)); rounds[id] = r ? strip(r) : {}; }
     p = circlePlan(approved, cards, turns, rounds, today);
   }
-  // The true record first, then what the churches fetch: a run stopped half-way picks the same cards again next time
+  // The true record first, then what the churches fetch: a run stopped half-way gives the same cards again next time (Circle.turn
+  // takes the card the round already records for this week)
   const ids = Object.keys(p.rounds);
   for (const id of ids) await put('rounds/' + encodeURIComponent(id), p.rounds[id]);
   const n = { written: 0, removed: 0 }, old = {};
@@ -261,4 +264,4 @@ async function circle(today) {
 }
 
 if (require.main === module) main().catch(e => { console.log('Office robot stopped:', hide(e.message || e)); process.exit(1); });
-module.exports = { row, monthRow, moduleRows, plan, circlePlan, ROW_FIELDS, SETUP_DAYS };
+module.exports = { row, monthRow, moduleRows, plan, circlePlan, hide, ROW_FIELDS, SETUP_DAYS };

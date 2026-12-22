@@ -60,6 +60,31 @@ console.log('A church joins in week 5 of 12 (the roadmap’s promise)');
     if (!r.every((x, i) => i < 30 || distinct(r.slice(i - 10, i + 1)))) bad++;
   }
   ok(bad === 0, 'a church joining in another church’s second round comes up within that round, and nothing repeats early afterwards');
+  // Architect's read, 22 Dec 2026: in a later round the newcomer's spot must not slide to the very end of the round. Forty
+  // churches whose rounds run in step (20 cards, so round two is weeks 20–39); a church joins in week 25.
+  const later = [], froms = new Set();
+  for (let s = 0; s < 40; s++) {
+    const self = { seed: 'step-' + s, cid: cid(900 + s) };
+    later.push(run(self, 41, (i) => i < 25 ? cards(1, 20) : cards(1, 21)).shown.indexOf(cid(21)));
+    froms.add(run(self, 25, () => cards(1, 20)).round.from + '|' + run(self, 38, (i) => i < 25 ? cards(1, 20) : cards(1, 21)).round.from);
+  }
+  ok(later.every(at => at >= 26 && at <= 40), 'a church joining in week 5 of a later round comes up before that round ends, at every church');
+  ok(new Set(later).size >= 6 && later.filter(at => at === 40).length < 10, '… in different weeks at different churches, not at all of them in the round’s last week (' + new Set(later).size + ' different weeks among 40 churches)');
+  ok([...froms].every(x => x.split('|')[0] === x.split('|')[1] && /^\d{4}-\d{2}-\d{2}$/.test(x.split('|')[0])), 'where the round’s queue began (round.from) is written down once and does not move during the round');
+}
+
+console.log('A run that stopped half-way (the round written, the church’s record not)');
+{
+  const self = { seed: 'grace-church-ab12', cid: cid(1) }, all = cards(1, 9);
+  const first = C.turn({ self, round: {}, cards: all, week: '2027-01-06', prev: null });
+  const again = C.turn({ self, round: first.round, cards: all, week: '2027-01-07', prev: null });
+  ok(JSON.stringify(again.weeks) === JSON.stringify(first.weeks) && !again.roundChanged, 'a new church’s first week: the next run gives the same two cards, and records nothing more');
+  const r = run(self, 6, () => all), d = day(START, 6, 2), wk = C.weekKey(d);
+  const gone = all.filter(c => c.id !== r.prev.weeks[wk].id);   // the card promised for this week was taken out: a replacement is picked
+  const one = C.turn({ self, round: r.round, cards: gone, week: d, prev: r.prev });
+  const two = C.turn({ self, round: one.round, cards: gone, week: d, prev: r.prev });
+  ok(one.roundChanged && JSON.stringify(two.weeks) === JSON.stringify(one.weeks) && !two.roundChanged, 'a replacement: the next run gives the same card again');
+  ok(Object.keys(two.round.seen).filter(id => two.round.seen[id] === wk).join() === two.weeks[wk].id, '… so no card is ever marked as shown that never was');
 }
 
 console.log('A church leaves');
@@ -156,6 +181,11 @@ console.log('current: taking away never waits for the owner');
   const h = C.current(approved, sent({ card: Object.assign({}, sent().card, { discreet: true, title: '', place: '' }), photo: '' }));
   ok(h.discreet && h.title === '' && h.photo === '' && h.where === null && h.points[0] === 'Checked point', 'gone hidden → the approved card in its hidden form (the checked prayer points stay)');
   ok(C.current(approved, sent({ photo: '' })).photo === '', 'photo removed → removed');
+  const withSpot = (extra) => sent({ card: Object.assign({}, sent().card, { where: { lat: -29.8, lng: 31 } }, extra || {}) });
+  ok(C.current(approved, withSpot()).where.lat === -29.8 && C.current(approved, sent()).where === null, 'map spot removed → removed (and kept while the church still shares it)');
+  const asking = Object.assign({}, approved, { card: Object.assign({}, approved.card, { needsHelp: true }) });
+  ok(C.current(asking, withSpot({ needsHelp: true })).needsHelp === true && C.current(asking, withSpot()).needsHelp === false, 'no longer asking for help → no longer listed as asking');
+  ok(C.current(approved, withSpot({ needsHelp: true })).needsHelp === false, '… but asking for help waits to be checked, like anything added');
   ok(C.current(approved, null) === null && C.current(null, sent()) === null, 'no card from the church, or none approved → nothing');
 }
 

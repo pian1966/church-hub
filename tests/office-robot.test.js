@@ -210,6 +210,8 @@ srv.listen(0, '127.0.0.1', async () => {
     const wrong = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
     r = await runRobot({ OFFICE_KEY: JSON.stringify(Object.assign(JSON.parse(KEY), { private_key: wrong })) });
     ok(r.err && /couldn’t sign in to the office/.test(r.stdout) && !/PRIVATE KEY|robot@/.test(r.stdout), 'a wrong key → a plain message, and the key is never printed');
+    const said = R.hide('Document "projects/office-1/databases/(default)/documents/turns/' + 'k'.repeat(32) + '" is too large; projects/office-1/databases/(default)/documents/rounds/grace-church-ab12 (amy@example.com)');
+    ok(!/k{32}|grace-church|office-1|amy@/.test(said) && /documents\/<record>/.test(said), 'an error from the office never puts a church’s key, project id or an address in the log');
   } finally {
     srv.close();
     console.log(fails ? '\n' + fails + ' FAILED' : '\nAll office robot tests passed');

@@ -216,6 +216,15 @@ Circle.pick(selfCid, round, cards, week) → cid
 `rounds` keeps the last date each card was shown, which is all the rule needs. A week-by-week log for ever was considered and
 left out: 52 lines per church per year with no use yet. If the owner wants "who prayed for us this year" one day, add it then.
 
+**As built** (step `prayer-cards-office-data`, and the Architect's read of 22 Dec 2026 – `office/circle-rules.js` is the truth):
+the sketch above is not what runs. A pretend date counted back from "this week" slides forward every week, so a newcomer could
+be passed over. The round record is `{ seen, last, since, from }`: `since` is the Monday the church's current round began and
+`from` the oldest Monday in its queue at that moment, both written when the round starts and not moved during it. A card never
+shown gets a spot of its own between `from` and `since` (a hash of the two churches), so it comes up before the round ends, at
+different weeks at different churches; a spot already passed means it is next. `seen` holds only true dates. A run that stopped
+after writing `rounds` but before `turns` gives the same card again (the card `rounds` already records for the week).
+**Taking away** also covers the map spot and "asking for help": removed by the church, they go at the next run.
+
 `Coffee.cardForWeek` stays for the demo and is not used live.
 
 ---

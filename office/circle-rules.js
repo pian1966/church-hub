@@ -6,7 +6,8 @@
  *                                       place, photo and map spot; the map spot is rounded to two decimals (about 1 km); at most
  *                                       two prayer points of 160 characters; `id` is the church's circle id – NEVER a project id.
  *   current(approved, sent)          → the approved card as it may go out today, with whatever the church has since taken away
- *                                       (gone hidden, photo removed, out of the circle) – taking away never waits for the owner.
+ *                                       (gone hidden, photo or map spot removed, no longer asking for help, out of the circle) –
+ *                                       taking away never waits for the owner.
  *   pick(self, round, cards, week)   → the circle id of the card this church should be given in that week (or null).
  *   turn({ self, round, cards, week, prev }) → { weeks, round, roundChanged }: this Monday's and next Monday's card, and the
  *                                       church's true record of what it has been shown (rounds/{projectId}).
@@ -15,12 +16,16 @@
  *
  * The rotation (section 6): each church is always given the card it has seen longest ago, so no card comes back until every
  * other card has been seen since. A round starts when every card has been seen (round.since). A card the church has never been
- * shown – a church joining, or every card in a new church's first round – is placed among the cards still to come in this round,
- * at a spot of its own for each church (from a hash of the two), so it comes up within the round, at a different week for each
- * church, and brings nothing forward. A church that leaves simply stops being chosen; nothing is reshuffled.
+ * shown – a church joining, or every card in a new church's first round – is placed in this round's queue at a spot of its own
+ * for each church (from a hash of the two), between the week the queue began (round.from) and the round's start. That spot is
+ * fixed for the whole round (Architect's read, 22 Dec 2026: worked out afresh each week it slid to the very end of the round, so
+ * a newcomer waited a whole round and then came up at every church at once). So it comes up within the round, at a different
+ * week for each church; a spot already passed means it is simply next. A church that leaves simply stops being chosen; nothing
+ * is reshuffled.
  * self: { seed, cid } – seed is the church's own project id, used only inside this file to make its order its own (it never
  * appears in anything returned); cid is its circle id (empty until its first card is approved).
- * round (rounds/{projectId}): { seen: { cid: 'yyyy-mm-dd' – the Monday it was last shown }, last: cid, since: 'yyyy-mm-dd' }. */
+ * round (rounds/{projectId}): { seen: { cid: 'yyyy-mm-dd' – the Monday it was last shown }, last: cid, since: 'yyyy-mm-dd' – the
+ * Monday this round began, from: 'yyyy-mm-dd' – the oldest Monday in the queue when it began (kept with since) }. */
 var Circle = (function () {
   'use strict';
   var NEED_MAX = 12, POINT_MAX = 160, POINTS = 2, TEXT_MAX = 120, REGION_MAX = 40, PHOTO_MAX = 60000;
@@ -58,13 +63,16 @@ var Circle = (function () {
   /**
    * The card that may go out today. approved: approved/{projectId} ({ cid, card, photo, v }); sent: cards/{projectId} (the church's
    * newest card, checked or not). Taking away never waits for the owner (section 5): out of the circle → nothing; the newest card
-   * hidden → the approved card in its hidden form; the newest card without a photo → no photo. No newest card at all (the owner
-   * deleted it) → nothing. A card with no prayer points → nothing.
+   * hidden → the approved card in its hidden form; the newest card without a photo → no photo; without a map spot → no map spot;
+   * no longer asking for help → not listed as asking. No newest card at all (the owner deleted it) → nothing. A card with no
+   * prayer points → nothing. Only ever less than the owner checked – never anything he has not seen.
    */
   function current(approved, sent) {
     if (!approved || !sent || sent.out !== false) return null;
     var card = Object.assign({}, approved.card || {}), photo = approved.photo;
     if (!sent.card || sent.card.discreet !== false) card.discreet = true;
+    if (!sent.card || sent.card.where == null) card.where = null;
+    if (!sent.card || sent.card.needsHelp !== true) card.needsHelp = false;
     if (!sent.photo) photo = '';
     var out = clean(card, photo, approved.cid);
     return out && out.points.length ? out : null;
@@ -72,11 +80,18 @@ var Circle = (function () {
 
   /* ---------- the rotation ---------- */
   function seenAt(round, cid) { var s = round && round.seen && round.seen[cid]; var n = weekNo(s); return isNaN(n) ? null : n; }
+  /** The oldest week any of these cards was last shown before the round's start (or the week before it): where its queue begins. */
+  function oldest(round, cards, since) {
+    var lo = since - 1;
+    cards.forEach(function (c) { var s = seenAt(round, c.id); if (s != null && s < lo) lo = s; });
+    return lo;
+  }
   /** Where a card stands in this church's queue (a number of weeks; smaller comes first). Seen: the week it was last shown.
-   *  Never seen: a spot of its own among the cards still to come this round – between the oldest of them and the round's start. */
+   *  Never seen: a spot of its own between the week the round's queue began and the round's start. While the round the record
+   *  names is running, that beginning is the one written down when it started (round.from) – it must not move during the round. */
   function keys(seed, round, cards, since) {
-    var lo = since - 1, k = {};
-    cards.forEach(function (c) { var s = seenAt(round, c.id); if (s != null && s < since && s < lo) lo = s; });
+    var f = round && weekNo(round.since) === since ? weekNo(round.from) : NaN;
+    var lo = !isNaN(f) && f < since ? f : oldest(round, cards, since), k = {};
     cards.forEach(function (c) {
       var s = seenAt(round, c.id);
       k[c.id] = s != null ? s : lo + (since - lo) * (hash(seed + ':' + c.id) / 4294967296) * 0.999;
@@ -130,11 +145,17 @@ var Circle = (function () {
     }
     round.seen = round.seen && typeof round.seen === 'object' ? round.seen : {};
     var changed = false;
+    // A run that stopped after writing this record but before the church's own (rounds are written first): the card already
+    // recorded for this week is this week's card – never a second one, which would leave a card marked as shown that never was
+    if (!now && round.last && round.seen[round.last] === w0 && by[round.last] && !(next && next.id === round.last)) now = by[round.last];
     // A replacement this week never takes next week's card, already promised (a church may have fetched it)
     if (!now) { var id = pick(self, round, next && list.length > 1 ? list.filter(function (c) { return c.id !== next.id; }) : list, w0); now = id ? by[id] : null; }
     if (next && now && next.id === now.id && list.length > 1) next = null;
     if (now && round.seen[now.id] !== w0) {
-      round.since = monday(startOf(self.seed, round, list, w0));
+      var s = startOf(self.seed, round, list, w0), f = weekNo(round.from);
+      // A new round (or a record from before `from` was kept): write down where its queue begins, before this week's card is recorded
+      if (monday(s) !== round.since || isNaN(f) || f >= s) round.from = monday(oldest(round, list, s));
+      round.since = monday(s);
       round.seen[now.id] = w0; round.last = now.id; changed = true;
     }
     if (!next) { var id2 = pick(self, round, list, w1); next = id2 ? by[id2] : null; }

@@ -160,8 +160,10 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   // declared in the same scope"); the emulator doesn't notice, and firebase-tools showed it as "409 ... already exists". On the database level:
   //   0.147.0: 125 functions, 91 match blocks – published;  0.147.1 to 0.149.0: 131, 106 – release refused;
   //   0.149.1: 131, 106 – compile refused once, release refused once.  0.149.2 moved 44 one-block helpers into their blocks: 87.
+  //   0.160.18 (rules-room-3): the guard went from 92 to 100 – 125 published on 11 Dec 2026 (0.147.0), 131 was refused, and every pull
+  //   request that changes the rules is now published in the Rules lab before it can merge. 95 now; step B1b adds 2.
   const top = (rules.match(/^ {4}function \w+/gm) || []).length;
-  ok(top > 50 && top <= 92, 'firestore.rules: at most 92 functions on the database level (' + top + ') – put a helper used by one section inside its match block');
+  ok(top > 50 && top <= 100, 'firestore.rules: at most 100 functions on the database level (' + top + ') – put a helper used by one section inside its match block');
   // ...and no one match block gets too full either (messages has 45: put nothing more in it without a plan)
   const perBlock = {};
   let block = null;
@@ -175,7 +177,8 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   ok(Object.keys(perBlock).length > 90 && perBlock[fullest] <= 45, 'firestore.rules: at most 45 functions in any one match block (' + fullest + ': ' + perBlock[fullest] + ')');
   // Firebase also refuses rules whose compiled size is 256,000 bytes or more ("Total size of compiled executables", 11 Dec 2026:
   // 260,373). Comments don't count, code does: estimated as tools/rules-size.mjs does (5.374 bytes a token, from that one real
-  // figure). Kept at or under 250,000 to leave a little room.
+  // figure). Kept at or under 247,000, our stop sign: the room up to 250,000 is kept back for fixes a read finds, and the estimate can
+  // read a little low (175 bytes on 22 Dec 2026). Raise it only on purpose, with the Architect (claude/rules-room-3-plan-fable.md).
   let code = '';
   for (let i = 0; i < rules.length;) {
     const ch = rules[i];
@@ -185,8 +188,9 @@ ok(/communityPerson\(\) \{ return anyone\(\) && !attendee\(\); \}/.test(rules) &
   }
   const ruleTokens = (code.match(/[A-Za-z_]\w*|\d+|'[^']*'|"[^"]*"|\S/g) || []).length, compiled = Math.round(ruleTokens * 260373 / 48450);
   console.log('  firestore.rules: ' + ruleTokens + ' tokens, about ' + compiled + ' bytes once compiled (node tools/rules-size.mjs)');
-  ok(compiled <= 250000, 'firestore.rules: about ' + compiled + ' bytes once compiled, at most 250,000 (Firebase refuses 256,000) – write a check that is'
-    + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okLen, okReqStr, onlyKeys, keysOnly, manager, churchSettings);'
+  ok(compiled <= 247000, 'firestore.rules: about ' + compiled + ' bytes once compiled, at most 247,000 (our stop sign; Firebase refuses 256,000) – write a check that is'
+    + ' already written out elsewhere as one shared helper, or use an existing one (okStr, okNewStr, okLen, okReqStr, textLike, onlyKeys, keysOnly, listUpTo, between, changed, kept, rec, recAfter,'
+    + ' mineOld, mineNew, listedIn, manager, churchSettings; unchanged inside match /pettyEntries);'
     + ' never inside match /messages (its steps); a module with rules of its own needs the Architect\'s plan for room first');
   // docs/PASTORAL-VISITS-PLAN.md section 7.1: Firebase refuses a file over 256 KB; the song library, Bible readers and service outline
   // still need room, and 13,289 bytes are kept back for fixes. (Each part's allowance is now in compiled bytes: rules-room-plan.md section 6.)

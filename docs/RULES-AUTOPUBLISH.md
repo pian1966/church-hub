@@ -72,8 +72,8 @@ be deleted at any time (a new one can be made later; nothing else depends on it)
 - **What happens.** When a pull request changes `firestore.rules` (or `firebase.json`), GitHub tests the rules on the emulator and then
   publishes them to the lab, for real, as the check called **Rules lab** (Actions → Rules lab). Pull requests that change nothing about the
   rules skip it, and GitHub shows that as passed. The lab is never used for a merge to `main`: that is the church's own publish, above.
-- **When it works** the run's summary page shows the **true compiled size** of the rules now live in the lab, beside the test's 250,000
-  guard and Firebase's 256,000.
+- **When it works** the run's summary page shows the **true compiled size** of the rules now live in the lab, beside our stop sign of
+  247,000 (the test's guard, `tests/access.test.js`) and Firebase's 256,000, with the room left under each.
 - **When Firebase refuses** the check fails (red) and shows Firebase's own status and message under **Firebase refused the rules**. That is
   the lab doing its job: the same rules would be refused in the church's project, so the pull request is not merged until it is fixed.
 - **No key yet** (or a pull request from a fork, where GitHub gives no secrets): the check says "Rules lab not used" and passes. The rules

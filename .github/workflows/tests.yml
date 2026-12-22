@@ -71,8 +71,8 @@ jobs:
         run: node tests/elvanto-import.test.js
       - name: Elvanto updates (leave → Unavailable Volunteers) and the robot
         run: node tests/elvanto-sync.test.js && node tests/robot.test.js
-      - name: The office robot (the owner's dashboard counts)
-        run: node tests/office-robot.test.js
+      - name: The office robot (the owner's dashboard counts, the prayer circle) and the circle's rotation
+        run: node tests/office-robot.test.js && node tests/circle-rules.test.js
       - name: Households and guardians
         run: node tests/households.test.js
       - name: Page pictures (soft watercolour headings)

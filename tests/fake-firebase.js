@@ -1651,6 +1651,7 @@
       }
     } catch (e) { if (e.code === 'permission-denied') { l.dead = true; if (l.err) l.err(e); } else throw e; }
   }
+  F.redeliver = function () { listeners.forEach(function (l) { if (!l.off && !l.dead && !l.held) deliver(l); }); };   // records a test changed by hand reach the app
   F.release = function () { F.hold = null; listeners.forEach(function (l) { if (l.held && !l.off) { l.held = false; deliver(l); } }); };
   function listen(l) { listeners.push(l); setTimeout(function () { if (!l.off) deliver(l); }, F.olderRules && l.doc === 'rosterConfig/main' ? 400 : 0);   // …and that refusal comes last
     return function () { l.off = true; }; }
@@ -1763,5 +1764,90 @@
   var firestoreFn = function () { return fs; }; firestoreFn.Timestamp = { fromMillis: function (ms) { return { seconds: ms / 1000 }; } }; firestoreFn.FieldPath = FieldPath; firestoreFn.FieldValue = { serverTimestamp: function () { return { __serverTs: true }; }, increment: function (n) { return { __inc: n }; }, arrayUnion: function () { return { __union: Array.prototype.slice.call(arguments) }; }, delete: function () { return { __delete: true }; } };
   var authFn = function () { return auth; }; authFn.GoogleAuthProvider = GoogleAuthProvider;
   authFn.EmailAuthProvider = { credential: function (email, password) { return { providerId: 'password', email: email, password: password }; } };
-  window.firebase = { apps: [], initializeApp: function (c) { this.apps.push(c); return {}; }, auth: authFn, firestore: firestoreFn };
+  authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } };
+
+  /* ---------- Church & Trellis's office (js/office.js): a second, named app with its own records and its own Google sign-in ----------
+   * A copy of the parts of office/firestore.rules that the app uses (churches, cards, cardChecks, turns), in JavaScript; the real rules
+   * are tested by tests/office-rules.test.mjs. Every call is counted in F.office.calls, so a test can see a member's phone never calls it.
+   * Like Google's own, a sign-in to the office is kept on the device and is still there after the page is loaded again – unless it was only
+   * for this browser tab (persistence 'session').
+   * F.office.nextUser: who Google's window signs in ({ email, emailVerified, provider }); F.office.down: the office can't be reached. */
+  var O = F.office = { docs: {}, calls: [], denied: [], user: null, nextUser: null, down: false, popups: 0, persistence: '', made: 0 };
+  var OKEEP = '__fakeOfficeUser';
+  function oKeep(u) { try { sessionStorage.removeItem(OKEEP); localStorage.removeItem(OKEEP); if (u) (O.persistence === 'session' ? sessionStorage : localStorage).setItem(OKEEP, JSON.stringify(u)); } catch (e) {} }
+  try { O.user = JSON.parse(sessionStorage.getItem(OKEEP) || localStorage.getItem(OKEEP) || 'null'); } catch (e) {}
+  function oGoogle() { return !!(O.user && O.user.emailVerified !== false && O.user.provider === 'google.com'); }
+  function oMine(id) { var c = O.docs['churches/' + id]; return oGoogle() && !!c && c.ownerEmail === O.user.email; }
+  function oStamp(v) { return !!v && v.__serverTs === true; }
+  function oPublicCard(c) {
+    var str = function (v, max) { return typeof v === 'string' && v.length <= max; }, pt = function (v) { return typeof v === 'string' && v.length >= 1 && v.length <= 160; };
+    return !!c && onlyKeys(c, ['discreet', 'title', 'place', 'region', 'where', 'points', 'needsHelp']) && typeof c.discreet === 'boolean' && typeof c.needsHelp === 'boolean'
+      && str(c.title, 120) && str(c.place, 120) && typeof c.region === 'string' && c.region.length >= 1 && c.region.length <= 40
+      && Array.isArray(c.points) && c.points.length >= 1 && c.points.length <= 2 && c.points.every(pt)
+      && (c.where == null || (onlyKeys(c.where, ['lat', 'lng']) && typeof c.where.lat === 'number' && typeof c.where.lng === 'number'))
+      && (!c.discreet || (c.title === '' && c.place === '' && c.where == null));
+  }
+  function oCard(d) {
+    return onlyKeys(d, ['card', 'photo', 'v', 'key', 'out', 'wait', 'sentAt']) && oPublicCard(d.card) && typeof d.photo === 'string' && d.photo.length <= 60000
+      && (d.photo === '' || d.photo.indexOf('data:image/') === 0) && (!d.card.discreet || d.photo === '') && /^\d{4}-\d{2}-\d{2}$/.test(d.v)
+      && /^[A-Za-z0-9_-]{32}$/.test(d.key) && typeof d.out === 'boolean' && d.wait === true && oStamp(d.sentAt);
+  }
+  function oCan(op, p, d, was) {
+    var b = p.split('/'), c = b[0], id = b[1];
+    if (c === 'turns') return op === 'get';
+    if (c === 'churches') {
+      if (op === 'get') return oGoogle() && (!was || was.ownerEmail === O.user.email);
+      return op === 'set' && !was && oGoogle() && /^[a-z][a-z0-9-]{4,29}$/.test(id) && onlyKeys(d, ['name', 'country', 'ownerEmail', 'contactEmail', 'createdAt', 'reg'])
+        && d.ownerEmail === O.user.email && oStamp(d.createdAt) && /^[A-Za-z0-9_-]{20}$/.test(d.reg) && !!d.name && !!d.country && /^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(d.contactEmail);
+    }
+    if (c === 'cards') return op === 'get' ? oMine(id) : oMine(id) && oCard(d) && (!was || d.key === was.key);
+    if (c === 'cardChecks') return op === 'get' && oMine(id);
+    return false;
+  }
+  function oSnap(p) { var d = O.docs[p]; return { id: lastId(p), exists: d !== undefined, data: function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); } }; }
+  function oRefuse(what) { O.denied.push(what); var e = new Error('Missing or insufficient permissions (office): ' + what); e.code = 'permission-denied'; return Promise.reject(e); }
+  function oDown() { var e = new Error('The office could not be reached'); e.code = 'unavailable'; return Promise.reject(e); }
+  function oSave(p, d) { var o = JSON.parse(JSON.stringify(d)); Object.keys(o).forEach(function (k) { if (o[k] && o[k].__serverTs) o[k] = new Date(Date.now() + (F.clock || 0)).toISOString(); }); O.docs[p] = o; }
+  function ODoc(p) { this.path = p; this.id = lastId(p); }
+  ODoc.prototype.get = function () {
+    var p = this.path; O.calls.push('get ' + p);
+    if (O.down || (O.failGet && O.failGet.test(p))) return oDown();
+    return oCan('get', p, null, O.docs[p]) ? new Promise(function (r) { setTimeout(function () { r(oSnap(p)); }, 0); }) : oRefuse('get ' + p);
+  };
+  ODoc.prototype.set = function (d) {
+    var p = this.path; O.calls.push('set ' + p);
+    if (O.down || (O.failSet && O.failSet.test(p))) return oDown();   // F.office.failSet (and failGet): a test makes these writes (reads) fail
+    if (!oCan('set', p, d, O.docs[p])) return oRefuse('set ' + p);
+    oSave(p, d); return Promise.resolve();
+  };
+  ODoc.prototype.update = function (d) {
+    var p = this.path; O.calls.push('update ' + p);
+    if (O.down) return oDown();
+    if (O.docs[p] === undefined) { var e = new Error('No document to update'); e.code = 'not-found'; return Promise.reject(e); }
+    var after = Object.assign(JSON.parse(JSON.stringify(O.docs[p])), d);
+    if (!oCan('set', p, after, O.docs[p])) return oRefuse('update ' + p);
+    oSave(p, after); return Promise.resolve();
+  };
+  var officeFs = { doc: function (p) { return new ODoc(p); } };
+  function oUser() { return O.user ? { email: O.user.email, emailVerified: O.user.emailVerified !== false, providerData: [{ providerId: O.user.provider || 'google.com' }] } : null; }
+  var officeAuth = {
+    get currentUser() { return oUser(); },
+    onAuthStateChanged: function (cb) { setTimeout(function () { cb(oUser()); }, 0); return function () {}; },
+    signInWithPopup: function () { O.popups++; O.calls.push('signIn'); O.user = O.nextUser; oKeep(O.user); return Promise.resolve({ user: oUser() }); },
+    signOut: function () { O.user = null; oKeep(null); return Promise.resolve(); },
+    setPersistence: function (x) { O.persistence = x; return Promise.resolve(); }
+  };
+
+  window.firebase = {
+    apps: [],
+    // A named app (the office) has its own sign-in and records; the church's own (default) app is the rest of this file
+    initializeApp: function (c, name) {
+      var a = { name: name || '[DEFAULT]', options: c };
+      if (name === 'office') { O.made++; a.auth = function () { return officeAuth; }; a.firestore = function () { return officeFs; }; }
+      else if (name) throw new Error('This stand-in knows only the church’s app and the office');
+      this.apps.push(a); return a;
+    },
+    app: function (name) { var n = name || '[DEFAULT]', a = this.apps.filter(function (x) { return x.name === n; })[0]; if (!a) { var e = new Error('No Firebase App ' + n); e.code = 'app/no-app'; throw e; } return a; },
+    auth: authFn, firestore: firestoreFn
+  };
 })();

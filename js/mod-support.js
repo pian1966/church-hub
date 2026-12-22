@@ -337,7 +337,7 @@
           signedIn(email) + (S.officeCanSignIn() ? '<div class="btns">' + officeButton('officein', T('Sign in to send')) + '</div>' : '');
         offer = false;
       }
-      else if (state === 'unreachable') line = '<p class="note warn">' + T('Couldn’t reach the office – your card will be sent later') + '</p>';
+      else if (state === 'unreachable') line = '<p class="note warn">' + T('Couldn’t reach the office – please try again later') + '</p>';
       else if (state === 'back') line = '<p class="note warn">' + esc(T('Sent back: {why}', { why: x.why })) + '</p><div class="btns"><button class="btn" data-act="support:editcard">' + T('Change your prayer card') + '</button></div>';
       else if (!x.out) line = '<p class="note ' + (state === 'ok' ? 'ok' : 'info') + '">' + T(state === 'ok' ? 'Checked – other churches see this card' : 'Waiting to be checked – other churches still see your last card') + '</p>';
       body += line;
@@ -378,6 +378,13 @@
     if (g('sp-help')) c.needsHelp = g('sp-help').checked;
     c.points = [0, 1].map(function (i) { var t = g('sp-pt' + i); return t ? t.value : ''; });
     return c;
+  }
+  /** Does the card form on the page hold anything that isn't saved? (Send sends the saved card, so it must not go while this is so.) */
+  function unsavedCard() {
+    var saved = card(), code = country().code, box = document.querySelector('.sp-cardform .sp-photo');
+    var same = function (c) { return JSON.stringify([C.isDiscreet(c, code), String(c.place || '').trim(), !!c.photoOk, !!c.needsHelp, C.points(c.points)]); };
+    var img = box && box.querySelector('img');
+    return same(readForm()) !== same(saved) || (!!box && ((img && img.getAttribute('src')) || '') !== (saved.photo || ''));
   }
   var WARN = { email: 'an email address', phone: 'a phone number', link: 'a web link', handle: 'an @name', name: 'your church’s name or town' };
   function liveCheck() {
@@ -679,10 +686,11 @@
       },
       sendcard: function () {
         if (!admin() || sending) return;
+        if (unsavedCard()) { H.toast(T('Save your changes first.'), true); return; }   // nothing is redrawn, so what was typed stays
         sending = true; paintOffice();
         S.cardSend({ contactEmail: contact.trim() }).then(function (r) {
           H.toast(T(r.photo === 'too-big' ? 'Sent without the photo – it was too big.' : 'Sent – thank you. Andy will look at it soon.'));
-          officeDone();   // only the panel: the saved card is what went, and typing in the card form that is not saved yet stays
+          officeDone();   // only the panel: anything typed in the card form while it was sending stays
         }, function (e) {
           H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true);
           officeDone();

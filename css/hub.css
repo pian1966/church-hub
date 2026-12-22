@@ -1571,6 +1571,7 @@ html[data-mode=dark] .comm-chip.on { background: #4A1F26; color: #F4B9C0; border
 @keyframes sp-glow { 50% { opacity: .45; } }
 .sp-month { margin-bottom: 22px; } .sp-month-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 14px; } .sp-month-foot p { margin: 0; color: var(--muted); max-width: 60ch; }
 .sp-amen { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ok); font-weight: 600; }
+.sp-office { margin-bottom: 18px; } .sp-office .pcard { max-width: 420px; } .sp-reg { margin: 0 0 14px; padding-left: 20px; overflow-wrap: anywhere; }
 .sp-pray-grid { margin-bottom: 18px; } .sp-all summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
 .sp-home .sp-home-h { display: flex; align-items: center; gap: 8px; color: #6D3FC0; margin-bottom: 10px; } .sp-home .sp-home-h h2 { margin: 0; color: var(--ink); }
 .sp-home .pcard { box-shadow: none; } .sp-home .pcard .pc-pic { aspect-ratio: 21 / 9; } .sp-home .btns { margin-top: 12px; }

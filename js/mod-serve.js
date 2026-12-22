@@ -38,7 +38,7 @@
       '<p class="serve-line">' + (c.communion ? T('On communion Sundays') : c.special ? T('At special services') : T('You choose how often')) + '</p>' +
       (c.check ? '<p class="serve-line serve-check">' + H.icon(H.ICON.check, 15) + T('Child-protection check first') + '</p>' : '') +
       (c.open && !waiting ? '<p class="serve-line muted">' + T('New to this? You can learn alongside someone.') + '</p>' : '') +
-      (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join the team straight away.') + '</p>' : '') +
+      (c.open && !waiting ? '<p class="serve-line serve-next">' + T('You’ll join straight away.') + '</p>' : '') +
       (waiting ? '<div class="serve-foot"><span class="tag warn">' + T('Waiting for an answer') + '</span><button class="btn small" data-act="serve:withdraw" data-id="' + esc(o.id) + '">' + T('Take back') + '</button></div>'
         : '<div class="serve-foot"><button class="btn" data-act="serve:join" data-p="' + esc(c.pos.id) + '">' + (c.open ? T('Offer to join') : T('Ask to join')) + '</button>' +
           (c.open ? '' : '<small class="muted serve-next">' + esc(lookAt(c.team)) + '</small>') + '</div>') + '</article>';
@@ -46,7 +46,7 @@
 
   function render() {
     var list = cards(), mine = mySkills().length;
-    var html = '<div class="page-head"><div><h1>' + T('Serve') + '</h1><p class="lead">' + T('See where you could help, and offer to join a team') + '</p></div>' +
+    var html = '<div class="page-head"><div><h1>' + T('Serve') + '</h1><p class="lead">' + T('See where you could help, and join in') + '</p></div>' +
       (mine ? '<div class="btns"><a class="btn" href="#/me/serve">' + T('Where I serve') + '</a></div>' : '') + '</div>';
     if (!list.length) return html + '<p class="empty">' + T('Nothing to sign up for yet.') + '</p>';
     var seen = {};
@@ -108,7 +108,7 @@
   }
 
   H.register({
-    id: 'serve', name: 'Serve', desc: 'See where you could help, and offer to join a team', icon: ICON, tint: '#8B3F72', roles: [], perm: 'serve.view',
+    id: 'serve', name: 'Serve', desc: 'See where you could help, and join in', icon: ICON, tint: '#8B3F72', roles: [], perm: 'serve.view',
     show: function () { return H.isOn('rosters'); },
     render: render,
     actions: {

@@ -279,7 +279,7 @@ module.exports = async function (ctx) {
   await s.go('serve'); t = await s.text();
   check(!!(await s.page.$('.serve-card[data-role="tea"]')) && !(await s.page.$('.serve-card[data-role="sound"]')) && !/Needs approval|Open role|safeguarding/i.test(t), 'Serve: a card per role they aren’t in yet, with no “Open” or “Needs approval” chips');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Ask to join', 'a role with nothing set asks first');
-  check(/church office will look at your request\./i.test(await s.page.textContent('.serve-card[data-role="tea"]')) && !/You’ll join the team straight away/.test(await s.page.textContent('.serve-card[data-role="tea"]')), 'a role where someone looks first says who will look at the request (the leader or the church office)');
+  check(/church office will look at your request\./i.test(await s.page.textContent('.serve-card[data-role="tea"]')) && !/You’ll join straight away/.test(await s.page.textContent('.serve-card[data-role="tea"]')), 'a role where someone looks first says who will look at the request (the leader or the church office)');
   await s.page.click('.serve-card[data-role="tea"] [data-act="serve:join"]');
   check(await s.page.$$eval('#sv-f option', xs => xs.map(x => x.textContent).join()) === 'Weekly,Every 2 weeks,Monthly,Quarterly,Emergency only' && await s.page.inputValue('#sv-f') === 'fortnightly', 'two questions, already filled in: how often (the one shared list)');
   await s.page.selectOption('#sv-f', 'monthly'); await s.page.click('[data-act="serve:send"]'); await s.settle();
@@ -351,7 +351,7 @@ module.exports = async function (ctx) {
   await s.go('me');
   await tap1('.soon-all a[href="#/serve"]');
   check((await s.page.textContent('.serve-card[data-role="tea"] [data-act="serve:join"]')) === 'Offer to join' && (await s.page.textContent('.serve-card[data-role="ss"]')).includes('Child-protection check first'), 'an open role says Offer to join; a role with a check says so');
-  check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('You’ll join the team straight away.') && !(await s.page.textContent('.serve-card[data-role="ss"]')).includes('straight away'), 'an open role says what happens next: You’ll join the team straight away');
+  check((await s.page.textContent('.serve-card[data-role="tea"]')).includes('You’ll join straight away.') && !(await s.page.textContent('.serve-card[data-role="ss"]')).includes('straight away'), 'an open role says what happens next: You’ll join straight away');
   await tap1('.serve-card[data-role="tea"] [data-act="serve:join"]'); await tap1('[data-act="serve:send"]'); budget(3, 'offer to join an open role');
   docs = await s.docsNow();
   const joined = Object.keys(docs).filter(k => k.startsWith('skills/') && docs[k].personId === 'p14' && docs[k].positionId === 'tea');
@@ -590,7 +590,7 @@ module.exports = async function (ctx) {
   const teamCover = (teamId, leaderIds) => { const d = JSON.parse(JSON.stringify(longSeed)); Object.keys(d).filter(k => k.startsWith('assignments/') && d[k].personId === 'p14').forEach(k => { d[k].teamId = teamId; }); d['teams/' + teamId] = Object.assign({}, d['teams/' + teamId], { leaderIds: leaderIds, onDecline: 'leader' }); return d; };
   s = await session('tim.jacobs@example.com', teamCover('welcome', ['p15'])); await s.go('me');
   await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');
-  check((await s.page.textContent('#modal')).includes('Your team leader, Clare Jacobs, will be told and will find someone.') && !(await s.page.$('#modal input[name=cv-who]')), 'Can’t make it: a team with a leader names the leader – “Your team leader, {name}, will be told and will find someone.”');
+  check((await s.page.textContent('#modal')).includes('Your department leader, Clare Jacobs, will be told and will find someone.') && !(await s.page.$('#modal input[name=cv-who]')), 'Can’t make it: a team with a leader names the leader – “Your department leader, {name}, will be told and will find someone.”');
   await finish(s);
   s = await session('tim.jacobs@example.com', teamCover('welcome', [])); await s.go('me');
   await s.page.click('.answer-card .answer-btns [data-s="declined"]'); await s.page.waitForSelector('#modal #cv-note');

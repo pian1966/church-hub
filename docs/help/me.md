@@ -57,7 +57,7 @@ Also asked: Swap my turn. Swap my scheduled position. Cancel my duty. I'm sick o
 Tap **I can't make it** on the scheduled position (at the top of **Me**, or on **Me → Serving**). If you had already said yes, open **Me → Days away**
 and add the day: Church & Trellis lists the scheduled position with **I can't make it**. What happens next depends on your department's setting, **When someone can't make it**.
 If it is **Ask the next free person**, a sheet titled **Can't make it?** opens: add a line if you like, and tap **Send**. People who
-can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes. If it is **Tell my leader**, the sheet says that your team leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
+can do the same position and are free that day are then asked one at a time. While someone is being asked, **Me → Serving** shows how many were asked before them and says that this is still your place until someone says yes. If it is **Tell my leader**, the sheet says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone: add a line if you like, and tap **Send**. If it is **Ask everyone in this position**, you choose between **Ask everyone in this position** (the first to say yes takes your place) and **Just tell my leader** (**Just tell the church office** where the team has no leader), add a line if you like, and tap **Send**. You never see a list of who is free. Your department leader and the church office are
 told. Whoever is asked answers with one tap: if they say **Yes, I'll do it**, the scheduled position is theirs and
 you're told. Only people who use Church & Trellis, who can do your position
 and are free that day, are asked.
@@ -108,7 +108,7 @@ On **Me → Serving**, find the position under **Where I serve** and tap **Chang
 
 ## I serve in a team. What do I see?
 For: Everyone who serves
-Also asked: My band. Who is in my team? Who is my team leader? Leave a team. What is Band A? My teams. Why does my roster say "with Band A"?
+Also asked: My band. Who is in my team? Who is my band leader? Leave a team. What is Band A? My teams. Why does my roster say "with Band A"?
 
 A team is a few people who serve together in one department, such as a band. If you are in one, **Me → Serving** has **My teams** above your scheduled positions. Each team shows its name and department, who you serve with ("You serve with Clare J. (Keys) and Pieter v. (Guitar)"), your position, its services and how often it serves, and its leader if it has one. You see the names of the people in your team even where your church has switched **Who's serving with you** off. Only names and positions are shown, never contact details.
 

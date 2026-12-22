@@ -437,7 +437,7 @@ I18n.rows([
     ["Petty cash keepers", "Kleinkas-bewaarders", "Abagcini bemali encane", "Abagcini bemali encinci"],
     ["Petty cash keeper", "Kleinkas-bewaarder", "Umgcini wemali encane", "Umgcini wemali encinci"],
     ["Serve", "Dien", "Khonza", "Khonza"],
-    ["See where you could help, and offer to join a team", "Sien waar jy kan help, en bied aan om by ’n span aan te sluit", "Bona lapho ungasiza khona, uzinikele ukujoyina ithimba", "Bona apho unganceda khona, uzinikele ukujoyina iqela"],
+    ["See where you could help, and join in", "Sien waar jy kan help, en sluit aan", "Bona lapho ungasiza khona, uzijoyine", "Bona apho unganceda khona, uzijoyine"],  // zu, xh: needs a fluent speaker
     ["Reminders", "Herinnerings", "Izikhumbuzo", "Izikhumbuzo"],
     ["Roster reminders by Messages, email and SMS", "Roosterherinnerings per Boodskappe, e-pos en SMS", "Izikhumbuzo zohlelo lokusebenza nge-Milayezo, i-imeyili ne-SMS", "Izikhumbuzo zoludwe lomsebenzi nge-Miyalezo, i-imeyile ne-SMS"],
     ["Roster and pastoral care reminders by Messages, email and SMS", "Rooster- en pastorale sorg-herinnerings per Boodskappe, e-pos en SMS", "Izikhumbuzo zohlelo lokusebenza nezokwelusa nge-Milayezo, i-imeyili ne-SMS", "Izikhumbuzo zoludwe lomsebenzi nezokwalusa nge-Miyalezo, i-imeyile ne-SMS"],

@@ -2525,7 +2525,10 @@ var Store = (function () {
     }
     function choose(pid) {
       var h = session && session.household.filter(function (x) { return x.personId === pid; })[0]; if (!h) return;
-      if (pid !== session.personId) officeOut();   // someone else on this shared sign-in: the office's sign-in was the last person's
+      // Someone else on this shared sign-in: the office's sign-in was the last person's. The last one is who this device remembers – before
+      // anybody has chosen, session.personId is only the first name on the list, not the person who was here
+      var last = ''; try { last = localStorage.getItem(WHO_KEY + session.email) || ''; } catch (x) {}
+      if (pid !== last) officeOut();
       stop(); previewRole = ''; previewCare = ''; previewLib = false;
       onState({ stage: 'loading', email: session.email });
       usePerson(h);
@@ -5379,8 +5382,8 @@ var Store = (function () {
   /* ---------- The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-design.md; built in step
    * prayer-cards-office-data, no screens yet – what the screens may call: docs/architecture/handover/prayer-cards-office-screens-sonnet.md).
    * Nothing here does anything while Coffee.CIRCLE_LIVE is false (decision D12): the app behaves exactly as before.
-   * In the church's own database – two records of their own, written by Administrators under the existing settings rule (the churches'
-   * firestore.rules are not changed), and read only by the up-to-date app (older copies listen to settings/church alone):
+   * In the church's own database – two records of their own, written under the settings rule (prayerCards by who may send the
+   * card – cardMay; circle by an Administrator's app), and read only by the up-to-date app (older copies listen to settings/church alone):
    *   settings/prayerCards  { key: the fetch key (32 random characters, made once, never changed), ownerId: who first sent the card,
    *                           cards: { 'yyyy-mm-dd': { place, points, discreet, needsHelp, hadPhoto, by } } – the history, kept for ever:
    *                           an earlier entry is never changed (two saves on one day: the later one is that day's), no old photos (D2),
@@ -5388,10 +5391,18 @@ var Store = (function () {
    *   settings/circle       { weeks, need, count, madeAt, sig, triedOn } – the church's copy of its record in the office (Coffee.circleCopy)
    *   settings/church.circleAt = the copy's stamp (Coffee.circleStamp: its date and its fingerprint) – everyone already has settings/church, so a phone reads settings/circle only when it moved.
    * In the office (js/office.js, office/firestore.rules): churches/{projectId}, cards/{projectId}, cardChecks/{projectId}, turns/{key}.
-   * Only an Administrator's app ever talks to the office; members' phones never do. */
+   * Only the apps of Administrators and of Pastors who may send the card ever talk to the office; members' phones never do. */
   function circleOn() { return typeof Coffee !== 'undefined' && Coffee.CIRCLE_LIVE === true; }
   function pcDay() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function pcFail(code) { var e = new Error(code); e.code = code; return Promise.reject(e); }
+  /**
+   * Who may send the church's prayer card, take it out and put it back: 'support.manage' in js/access.js (Administrators, and Pastors with the
+   * "settings" tick – the same as Hub.can on the page), never while viewing as someone else. The office itself takes one Google account per church.
+   */
+  function cardMay() {
+    if (previewRole || !user) return false;
+    return Access.allows('support.manage', { kind: isAdmin() ? 'admin' : isPastor() ? 'pastor' : 'member', ticks: isPastor() ? Access.pastorTicks(db.settings, user.id) : [] }) === true;
+  }
   function officeUp() { return typeof OfficeLink !== 'undefined' && OfficeLink.ready(); }
   /**
    * Signs this device out of the office (the prayer circle's own Google sign-in, which Google keeps on the device), so that the next person
@@ -5436,10 +5447,10 @@ var Store = (function () {
   }
   /**
    * Adds the card as it is now to the church's history (settings/prayerCards), once. Call it after the card is saved; "Keep it as it is"
-   * adds nothing (nothing that matters changed). An earlier day's entry is never changed. Administrators only. → Promise: the day added, or ''.
+   * adds nothing (nothing that matters changed). An earlier day's entry is never changed. Only who may send the card (cardMay). → Promise: the day added, or ''.
    */
   function cardHistoryAdd() {
-    if (!circleOn() || !isAdmin() || blocked()) return Promise.resolve('');
+    if (!circleOn() || !cardMay() || blocked()) return Promise.resolve('');
     if (!Coffee.points(((db.settings || {}).prayerCard || {}).points).length) return Promise.resolve('');
     return cardHistoryGet().then(function (h) {
       var x = pcEntry(h);
@@ -5465,7 +5476,7 @@ var Store = (function () {
     o = o || {};
     if (!circleOn()) return pcFail('office/off');
     if (!LIVE) return pcFail('office/demo');
-    if (!isAdmin()) return pcFail('office/not-allowed');
+    if (!cardMay()) return pcFail('office/not-allowed');
     if (offline() || blocked()) return pcFail('office/offline');
     if (!officeUp()) return pcFail('office/unreachable');
     var pid = cfg.projectId || '', pub = cardPublic(), sig = Coffee.cardSig(pub), made = false, key = '', newKey = false, out = false, v = '', photo = 'none';
@@ -5523,7 +5534,7 @@ var Store = (function () {
   function cardOut(on) {
     if (!circleOn()) return pcFail('office/off');
     if (!LIVE) return pcFail('office/demo');
-    if (!isAdmin()) return pcFail('office/not-allowed');
+    if (!cardMay()) return pcFail('office/not-allowed');
     if (offline() || blocked()) return pcFail('office/offline');
     if (!officeUp()) return pcFail('office/unreachable');
     var pid = cfg.projectId || '';
@@ -5545,7 +5556,7 @@ var Store = (function () {
     });
   }
   /**
-   * Where the church's card stands, for Subscription → Prayer card for your church. Administrators only; asks the office (cardChecks, one
+   * Where the church's card stands, for Subscription → Prayer card for your church. Only for who may send the card (cardMay); asks the office (cardChecks, one
    * read) at most once a session, and only when the registered account is signed in to the office on this device.
    * → Promise { state, v, why, out, changed, byId, ownerId, email }
    *   state: 'off' (CIRCLE_LIVE false or the demo) | 'never' (never sent) | 'sign-in' (nobody signed in to the office here) |
@@ -5557,7 +5568,7 @@ var Store = (function () {
    */
   function cardStatus() {
     var base = { state: 'off', v: '', why: '', out: false, changed: false, byId: '', ownerId: '', email: '' };
-    if (!circleOn() || !LIVE || !isAdmin()) return Promise.resolve(base);
+    if (!circleOn() || !LIVE || !cardMay()) return Promise.resolve(base);
     return cardHistoryGet().then(function (h) {
       var sent = h.sent || null, r = Object.assign({}, base, { v: sent ? sent.v : '', out: !!(sent && sent.out), byId: sent ? sent.by || '' : '', ownerId: h.ownerId || '',
         changed: !sent || sent.sig !== Coffee.cardSig(cardPublic()) });
@@ -5642,8 +5653,8 @@ var Store = (function () {
     // The prayer circle through Church & Trellis's office (docs/architecture/handover/prayer-cards-office-screens-sonnet.md)
     cardPublic: cardPublic, cardRegistration: cardRegistration, cardHistoryAdd: cardHistoryAdd, cardSend: cardSend, cardOut: cardOut, cardStatus: cardStatus,
     circleFetch: circleFetch, circleNow: circleNow,
-    officeSignIn: function () { return circleOn() && LIVE && isAdmin() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
-    officeEmail: function () { return circleOn() && LIVE && isAdmin() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
+    officeSignIn: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.signIn(Live.sharedComputer()) : pcFail('office/off'); },
+    officeEmail: function () { return circleOn() && LIVE && cardMay() && officeUp() ? OfficeLink.me() : Promise.resolve(''); },
     officeCanSignIn: function () { return typeof OfficeLink !== 'undefined' && OfficeLink.canSignIn(); },
     // Pastoral care and visits (js/visits.js decides; firestore.rules enforces)
     careWho: careWho, careSave: careSave, careClose: careClose, careHold: careHold, visitSave: visitSave, careFollow: careFollow, careFollowed: careFollowed, visitVoid: visitVoid, visitUnvoid: visitUnvoid,

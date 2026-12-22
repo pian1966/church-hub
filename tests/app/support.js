@@ -101,7 +101,7 @@ module.exports = async function (ctx) {
 
   /* ---------- The prayer circle through Church & Trellis's office (js/office.js, Store.card…/circle…; the stand-in office counts every call) ---------- */
   console.log('The prayer circle through the office:');
-  const LINDA = 'linda.pillay@example.com', PID = 'demo-church-hub';
+  const LINDA = 'linda.pillay@example.com', THANDI = 'thandi.mokoena@example.com', PID = 'demo-church-hub';
   const officeDocs = () => s.page.evaluate(() => window.__fake.office.docs);
   const officeCalls = () => s.page.evaluate(() => window.__fake.office.calls.slice());
   const live = () => s.page.evaluate(() => { Coffee.CIRCLE_LIVE = true; });
@@ -351,6 +351,24 @@ module.exports = async function (ctx) {
     await s.page.evaluate(() => Store.live.choose('p14')); const went = await officeGone();
     check(stays && went, 'a sign-in shared by a family: another person choosing their own name signs the office out (choosing the same name again does not)');
     await s.page.waitForSelector('.app'); await finish(s);
+    // An Administrator and a Pastor who may both send, on one sign-in: each signs in to the office for themselves
+    const two = JSON.parse(JSON.stringify(shared)), r2 = two['roles/' + LINDA], tid = two['roles/' + THANDI].personId;
+    r2.also = [tid]; r2.people[tid] = { name: 'Thandi', role: 'pastor', can: ['settings'] }; r2.roles = ['admin', 'pastor'];
+    two['settings/church'].pastorCan = ['settings'];
+    s = await session(LINDA, two);
+    await s.page.evaluate(id => Store.live.choose(id), r2.personId); await s.page.waitForSelector('.app'); await officeIn();
+    await s.page.evaluate(id => Store.live.choose(id), tid); const gone = await officeGone(); await s.page.waitForSelector('.app');
+    await s.page.waitForFunction(id => Hub.user() && Hub.user().id === id && Hub.can('support.manage'), tid);
+    check(gone && (await call('cardStatus')).ok.state === 'sign-in' && (await call('officeEmail')).ok === '', '… also from an Administrator to a Pastor who may send the card: the Pastor is asked to sign in, never sends as the last one');
+    // Nobody chosen on this device any more: the first name on the list is not taken to be the person who was here
+    await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; return Store.officeSignIn(); }, LINDA);
+    await onFromStart();
+    await s.page.evaluate(() => Object.keys(localStorage).filter(k => /who/i.test(k) && k.endsWith('linda.pillay@example.com')).forEach(k => localStorage.removeItem(k)));
+    await s.page.reload(); await s.page.waitForFunction(() => window.Store && Store.live.household().length === 2);
+    const left = (await officeNow()).user === LINDA;
+    await s.page.evaluate(id => Store.live.choose(id), r2.personId);
+    check(left && await officeGone(), '… and when nobody was chosen yet, whoever chooses first signs in to the office again');
+    await s.page.waitForSelector('.app'); await finish(s);
   }
 
   // While CIRCLE_LIVE is false nothing makes the second app – not even signing out
@@ -476,6 +494,43 @@ module.exports = async function (ctx) {
   await s.page.evaluate(() => { window.__fake.office.user = { email: 'someone.else@example.com', provider: 'google.com' }; });
   await s.go('support/card');
   check(await waitPanel(/Ask .+ to send it/) && !/@example\.com.*to send it/.test(await panel()), 'signed in as another account: “Ask {name} to send it”, by name');
+  await finish(s);
+  // A Pastor with the "settings" tick, sending before any Administrator has (the church has no settings/prayerCards yet)
+  const pastorDocs = can => { const d = cardsDocs(); d['settings/church'].pastorCan = can; d['roles/' + THANDI].can = can; return d; };
+  s = await session(THANDI, pastorDocs(['settings'])); await live(); await s.go('support/card');
+  check(await waitPanel(/Sign in to send/) && !(await s.docsNow())['settings/prayerCards'], 'a Pastor with the “settings” tick sees the panel');
+  await s.page.fill('#sp-pt1', 'A Pastor’s point'); await s.page.click('[data-act="support:savecard"]'); await s.settle();
+  docs = await s.docsNow();
+  check(((docs['settings/prayerCards'] || {}).cards || {})[docs['settings/church'].prayerCard.updated].points[1] === 'A Pastor’s point', '… saving the card starts the church’s history');
+  await finish(s);
+  s = await session(THANDI, pastorDocs(['settings'])); await live(); await s.go('support/card'); await waitPanel(/Sign in to send/);
+  await s.page.evaluate(() => { window.__fake.office.nextUser = { email: 'office@example.com', provider: 'google.com' }; });
+  await s.page.click('[data-act="support:officein"]'); await waitPanel(/Signed in to Church & Trellis’s office as office/);
+  await s.page.click('[data-act="support:sendcard"]');
+  const sentOk = await waitPanel(/Waiting to be checked/); await s.settle(); docs = await s.docsNow();
+  const pc = docs['settings/prayerCards'] || {}, thandi = docs['roles/' + THANDI].personId;
+  check(sentOk && /^[A-Za-z0-9_-]{32}$/.test(pc.key || '') && pc.ownerId === thandi && pc.sent.by === thandi && (await officeDocs())['cards/' + PID].key === pc.key, '… and sends it first: the church’s record and key are made, and the office has the card');
+  await s.page.click('[data-act="support:cardout"]'); const wentOut = await waitPanel(/Your card is out of the circle/);
+  await s.page.click('[data-act="support:cardin"]'); await s.page.waitForFunction(() => window.__fake.office.docs['cards/demo-church-hub'].out === false).catch(() => {}); await s.settle();
+  check(wentOut && (await s.docsNow())['settings/prayerCards'].sent.out === false, '… takes it out and puts it back');
+  check((await call('circleFetch')).ok.state === 'skipped' && !(await s.docsNow())['settings/circle'], '… but only an Administrator’s app fetches this week’s card');
+  const byPastor = await s.docsNow(), byPastorOffice = await officeDocs();
+  await finish(s);
+  // The Administrator carries on from there, with the same church office account
+  s = await session(LINDA, byPastor); await live();
+  await s.page.evaluate(o => { Object.assign(window.__fake.office.docs, o); window.__fake.office.user = { email: 'office@example.com', provider: 'google.com' }; }, byPastorOffice);
+  check((await call('cardStatus')).ok.state === 'waiting' && !!(await call('cardSend')).ok && (await s.docsNow())['settings/prayerCards'].key === pc.key, 'an Administrator carries on with the same office account and the same key');
+  // Viewing as a Pastor: nothing can be sent
+  await s.page.evaluate(() => Store.preview('pastor'));
+  check(await s.page.evaluate(() => Store.preview() === 'pastor') && (await call('cardSend')).code === 'office/not-allowed' && (await call('cardOut', true)).code === 'office/not-allowed' && (await call('cardStatus')).ok.state === 'off' && (await call('officeEmail')).ok === '' && (await call('officeSignIn')).code === 'office/off',
+    '… but not while viewing as a Pastor, even one who may send');
+  await finish(s);
+  // A Pastor without the tick
+  s = await session(THANDI, pastorDocs(['rosters'])); await live(); await s.go('support/card');
+  await s.page.evaluate(() => { window.__fake.office.user = { email: 'office@example.com', provider: 'google.com' }; });
+  check(!(await s.page.$('#sp-office')) && !(await s.page.$('.sp-cardform')) && (await call('cardSend')).code === 'office/not-allowed' && (await call('cardOut', true)).code === 'office/not-allowed' && (await call('cardStatus')).ok.state === 'off'
+    && (await call('officeEmail')).ok === '' && (await call('officeSignIn')).code === 'office/off' && (await call('cardHistoryAdd')).ok === '', 'a Pastor without the tick sees no panel and can’t send, take out or sign in');
+  check((await officeCalls()).length === 0 && !(await s.docsNow())['settings/prayerCards'], '… and nothing reaches the office or the church’s record');
   await finish(s);
   // The Android app
   s = await session(LINDA, cardsDocs(), { app: {} }); await live(); await s.go('support/card');

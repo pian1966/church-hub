@@ -266,8 +266,10 @@ service cloud.firestore {
           && request.resource.data.get('pettySelfApprove', false) is bool
           && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));
       // Find a Midweek Group (settings/lifeList, 16 Dec 2026): the listed groups, no members, never a home's street; kept by the apps of
-      // Administrators and Pastors. Read like every record here. Last in this block, so no other write of the settings pays for it.
+      // Administrators and Pastors. Read like every record here. Late in this block, so no other write of the settings pays for it.
       allow create, update: if doc == 'lifeList' && manager() && onlyKeys(['groups', 'updatedAt']) && request.resource.data.groups is map;
+      // The prayer card's history and key: a Pastor with "settings" may be the first to send it (changing it is the rule above)
+      allow create: if doc == 'prayerCards' && may('settings') && onlyKeys(['key', 'ownerId', 'cards', 'sent', 'updatedAt']);
     }
     // Brochure wording is editable only by Administrators; the Rector may also read it, to print the brochures.
     match /brochures/{id} {

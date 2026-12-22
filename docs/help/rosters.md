@@ -301,7 +301,7 @@ Nothing is random. When **Fill the gaps for me** suggests people, it:
 - only looks at people who have that position;
 - skips anyone who is away or on leave that day (their **days away** on **Me**, and approved **Leave** for staff);
 - keeps together the people who asked to serve together (family, a friend, a couple sharing a car), and apart those who should not serve together – see **Serving together**;
-- shares scheduling fairly: people who haven't served for the longest go first, and how often each person said they'd like to serve is respected;
+- shares scheduling fairly: people who haven't served for the longest go first, and how often each person said they'd like to serve is respected. Someone who serves in more than one position is asked for each one on its own rhythm: playing guitar every week doesn't hold back their once-a-month reading, so their total may add up to what they chose for each;
 - asks for the **Communion positions** only on services that have **Holy Communion**;
 - never puts someone who is still **learning** on a place alone: it looks for a fully trained person for every place first, and may then add a learner as an extra beside an experienced person at the same service and role. The reason says **Learning: an extra beside** that person, and a learner never counts towards the number needed.
 

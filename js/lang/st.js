@@ -4023,6 +4023,11 @@ I18n.add('st', {
     "no room: the position already has the people it needs": "ha ho sebaka: boemo bona bo se bo na le batho bao bo ba hlokang",
     "{team}: {name} isn’t with them on {date}": "{team}: {name} ha a eo le bona ka {date}",
     "{name} is no longer in {position}": "{name} ha a sa le ho {position}",
+    "{how}, at {services}": "{how}, ka {services}",   // needs a fluent speaker
+    "{list} or {last}": "{list} kapa {last}",   // needs a fluent speaker
+    "Taking a break until {date}": "O phomotse ho fihlela {date}",   // needs a fluent speaker
+    "Taking a break from {service}": "O phomotse ho {service}",   // needs a fluent speaker
+    "Taking a break from {service} until {date}": "O phomotse ho {service} ho fihlela {date}",   // needs a fluent speaker
     "{name} is taking a break from {position}": "{name} o nka phomolo ho {position}",
     "{name} serves at other services": "{name} o sebeletsa ditshebeletsong tse ding",
     "{name} is also in {team} at the same service": "{name} o boetse a le ho {team} tshebeletsong e le nngwe",
@@ -5952,6 +5957,7 @@ I18n.add('st', {
     "Shows the review to everyone again": "E bontsha tlhahlobo ho bohle hape",
     "Deletes this review for good": "E hlakola tlhahlobo ena ka ho feletseng",
     "Roster reminders, once switched on, count back from each service’s own day – Good Friday and Christmas Day too – with a note in Messages the day before, and the roster team is told if someone serving switches reminders off.": "Dikgopotso tsa lenane, ha di se di bulehile, di bala morao ho tloha ka letsatsi la tshebeletso ka nngwe – le Labohlano le Molemo le Letsatsi la Keresemese – ka molaetsa ho Melaetsa letsatsi pele, mme sehlopha sa lenane se tsebiswa ha motho ya sebeletsang a tima dikgopotso.",
+    "People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.": "Batho ba sebeletsang maemong a fetang bo le bong jwale ba kopuwa bakeng sa bo bong le bo bong ka morethetho wa bona, kahoo palo ya bona yohle e ka nyoloha ho fihla ho seo ba se kgethileng. Letshwao la hore motho a ka ba le mesebetsi e mengata haholo le ntse le o lemosa.",  // needs a fluent speaker
     "The lead of a team is now called Band leader.": "Moetapele wa sehlopha jwale o bitswa Moetapele wa bande.",  // needs a fluent speaker
     "Home now reminds team leaders and the roster team to ask their team for dates they are away before a roster is due, and rosters can be made every month or every quarter.": "Lehae joale le khothaletsa baetapele ba sehlopha le sehlopha sa roster ho kopa sehlopha sa bona matsatsi ao ba tla ba sa le teng pele roster e lokela ho etsoa, ’me li-roster li ka etsoa khoeli le khoeli kapa kota le kota.",
     "Church & Trellis has a new look: a new icon, a new green, and a cup with a cross on it where the little cross used to be.": "Church & Trellis e na le sebopeho se secha: letshwao le lecha, botala bo botjha, le senoelo se nang le sefapano moo sefapano se senyane se neng se le teng.",

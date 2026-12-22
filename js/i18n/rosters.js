@@ -361,6 +361,12 @@ I18n.rows([
     ['no room: the position already has the people it needs', 'geen plek nie: die posisie het reeds die mense wat dit nodig het', 'asikho isikhala: lesi sikhundla sesinabo abantu esibadingayo', 'akukho ndawo: esi sikhundla sele sinabo abantu esibafunayo'],
     ['{team}: {name} isn’t with them on {date}', '{team}: {name} is nie op {date} saam met hulle nie', '{team}: u-{name} akekho nabo ngo-{date}', '{team}: u-{name} akakho nabo ngo-{date}'],
     ['{name} is no longer in {position}', '{name} is nie meer in {position} nie', 'u-{name} akasekho ku-{position}', 'u-{name} akasekho kwi-{position}'],
+    // "how often" at each service, in plain lines (Serving.choice): "Monthly, at 8am or 10am"
+    ['{how}, at {services}', '{how}, by {services}', '{how}, ku-{services}', '{how}, kwi-{services}'],   // zu, xh: needs a fluent speaker
+    ['{list} or {last}', '{list} of {last}', '{list} noma {last}', '{list} okanye {last}'],   // zu, xh: needs a fluent speaker
+    ['Taking a break until {date}', 'Neem ’n blaaskans tot {date}', 'Uphumule kuze kube {date}', 'Uphumle de kube {date}'],   // zu, xh: needs a fluent speaker
+    ['Taking a break from {service}', 'Neem ’n blaaskans van {service}', 'Uphumule ku-{service}', 'Uphumle kwi-{service}'],   // zu, xh: needs a fluent speaker
+    ['Taking a break from {service} until {date}', 'Neem ’n blaaskans van {service} tot {date}', 'Uphumule ku-{service} kuze kube {date}', 'Uphumle kwi-{service} de kube {date}'],   // zu, xh: needs a fluent speaker
     ['{name} is taking a break from {position}', '{name} neem ’n blaaskans van {position}', 'u-{name} uthatha ikhefu ku-{position}', 'u-{name} uthatha ikhefu kwi-{position}'],
     ['{name} serves at other services', '{name} dien by ander dienste', 'u-{name} ukhonza kwezinye izinkonzo', 'u-{name} ukhonza kwezinye iinkonzo'],
     ['{name} is also in {team} at the same service', '{name} is ook in {team} by dieselfde diens', 'u-{name} uphinde abe ku-{team} enkonzweni efanayo', 'u-{name} ukwakwi-{team} kwinkonzo efanayo'],

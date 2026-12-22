@@ -177,5 +177,60 @@ ok(S.timesFor(['08:00', '10:00'], three).join() === '08:00,10:00' && S.timesFor(
   ok(S.placePeople(['anna'], { skills: [], positions, teams, settings: {} }).groups[0].slot === null, 'grouped list: a phone that holds no skills puts everyone in “not yet placed”');
 }
 
+console.log('How often at each service (per-service-frequency-design.md section 9)');
+{
+  const R = require('../js/roster.js');
+  const T8 = '08:00', T10 = '10:00', T17 = '17:00', reader = { id: 'reader', name: 'Reader', times: [] }, day = '2027-02-01';
+  const k = (more, freq = 'monthly') => Object.assign({ id: 'p1_reader', personId: 'p1', positionId: 'reader', frequency: freq, times: [T8, T10] }, more);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const guitar = { id: 'p1_guitar', personId: 'p1', positionId: 'guitar', frequency: 'weekly', times: [T17] };
+  ok(S.JOIN_FREQ === 'monthly' && S.USUAL_FREQ === 'fortnightly', 'joining starts at Monthly; “Every 2 weeks” stays what an old record with no answer means');
+
+  const before = JSON.stringify([k(), guitar]), rec = k(), list = [rec, guitar], less = S.tidy(S.applyChange(rec, reader, { kind: 'change', slot: 'any', frequency: 'quarterly' }), reader, {}, day);
+  ok(less.frequency === 'quarterly' && JSON.stringify(list) === before, '2: changing how often they read leaves the guitar record, and the one it was made from, exactly as they were');
+  const only10 = S.tidy(S.applyChange(k({ times: [T8, T10, T17], at: { [T17]: 'weekly' } }), reader, { slot: T10, frequency: 'fortnightly' }), reader, {}, day);
+  ok(same(only10.at, { [T17]: 'weekly', [T10]: 'fortnightly' }) && only10.frequency === 'monthly' && R.freqAt(only10, T8) === 'monthly', '2: …and changing one service leaves every other service as it was');
+  const all = S.tidy(S.applyChange(k({ times: [T8, T10, T17], at: { [T17]: 'weekly' } }), reader, { slot: 'any', frequency: 'quarterly' }), reader, {}, day);
+  ok(R.freqAt(all, T8) === 'quarterly' && R.freqAt(all, T10) === 'quarterly' && R.freqAt(all, T17) === 'weekly', '3: one answer for the services that share it changes those services only');
+
+  const freq = f => S.tidy(k({ times: [], frequency: f }), reader, {}, day);
+  ok(['weekly', 'fortnightly', 'monthly', 'quarterly', 'emergency', 'occasional'].every(f => freq(f).frequency === f && !('pause' in freq(f)) && !('at' in freq(f)) && !freq(f).times.length), '8: every value still in use is kept as it is');
+  ok(freq('').frequency === 'fortnightly' && freq(undefined).frequency === 'fortnightly' && freq('break').frequency === 'fortnightly' && same(freq('break').pause, { '*': '' }), '8: a missing one is written as every 2 weeks, and the old break as a break of the position with no end');
+
+  ok(same(S.tidy(k({ pause: { [T8]: '2027-01-31', [T10]: '2027-02-01' } }), reader, {}, day).pause, { [T10]: '2027-02-01' }), '14: a break whose last day has passed is dropped; on its last day it is still kept');
+  ok(!('pause' in S.tidy(k({ pause: { '*': '2027-01-31' }, at: {} }), reader, {}, day)) && !('at' in S.tidy(k({ at: {} }), reader, {}, day)), '14: …and no empty box is left behind');
+  ok(same(S.tidy(k({ pause: { '*': '' } }), reader, {}, day).pause, { '*': '' }), '14: an open-ended break is kept');
+  const t = S.tidy(k({ times: [], at: { [T17]: 'weekly' } }), reader, {}, day);
+  ok(same(t.times, [T8, T10, T17]) && t.frequency === 'monthly', 'tidy: with a service of its own, the services are written out in full');
+  ok(S.tidy(k({ at: { [T8]: 'weekly', [T10]: 'quarterly' } }, 'weekly'), reader, {}, day).frequency === 'quarterly', 'tidy: when every service has its own, frequency is the least often (what an older app reads)');
+  const dropped = S.tidy(k({ at: { [T17]: 'weekly', [T8]: 'break' }, pause: { [T17]: '' } }), reader, {}, day);
+  ok(!('at' in dropped) && same(dropped.pause, { [T8]: '' }) && dropped.frequency === 'monthly', 'tidy: lines for a service they don’t serve at go, and “break” is never a how often');
+  const src = k({ at: { [T17]: 'weekly' }, pause: { '*': '2020-01-01' } }), kept = JSON.stringify(src); S.tidy(src, reader, {}, day);
+  ok(JSON.stringify(src) === kept && S.tidy(k({ trainee: true, offerId: 'o1' }), reader, {}, day).trainee === true && S.tidy(k({ at: { [T8]: 'weekly' }, times: [] }), null, {}, day).frequency === 'monthly', 'tidy: works on a copy, keeps every other box, and copes without the position');
+  ok(same(S.tidy(dropped, reader, {}, day), dropped) && same(S.tidy(t, reader, {}, day), t), 'tidy: a second time changes nothing');
+
+  const lowered = k({ times: [T10], at: {} }, 'quarterly'), yes = S.tidy(S.applyChange(lowered, reader, { kind: 'change', slot: T17, frequency: 'weekly' }), reader, {}, day);
+  ok(R.freqAt(yes, T10) === 'quarterly' && R.freqAt(yes, T17) === 'weekly' && same(yes.times, [T10, T17]), '24: a yes to “5pm: weekly” after they lowered 10am keeps the lower 10am');
+  const joins = S.tidy(S.applyChange(k({ times: [T10, T17], at: { [T17]: 'weekly' } }), reader, { slot: T8, frequency: '' }), reader, {}, day);
+  ok(same(joins.times, [T10, T17, T8]) && R.commitOf(joins, T8) === R.commitOf(joins, T10), '24: “serve at 8am too” joins the services that share one answer');
+  ok(same(S.applyChange(k({ at: { [T8]: 'weekly' } }), reader, { frequency: 'weekly', times: [T17] }), k({ times: [T17] }, 'weekly')) && S.applyChange(k(), reader, { kind: 'stop' }) === null && S.applyChange(null, reader, { slot: T8 }) === null, '24: an older app’s request is answered whole, as it always was; a stop leaves no record');
+  const rest = S.tidy(S.applyChange(k({ at: { [T8]: 'weekly' } }), reader, { kind: 'change', frequency: 'break', times: [T17] }), reader, {}, day);
+  ok(same(rest.pause, { '*': '' }) && rest.frequency === 'monthly' && same(rest.at, { [T8]: 'weekly' }) && same(rest.times, [T8, T10]), '24: …its break no longer loses how often they serve');
+
+  const lines = (skill, d, fmt, p = reader) => S.choice(skill, p, {}, d, fmt).lines.join(' · ');
+  ok(lines(k()) === 'Monthly, at 8am or 10am' && lines(k({ times: [] })) === 'Monthly, at 8am, 10am or 5pm' && lines(k({ times: [T17] }, '')) === 'Every 2 weeks, at 5pm', '25: an old record in plain words');
+  ok(lines(k({ times: [T8, T10, T17], at: { [T17]: 'weekly' }, pause: { [T10]: '2027-03-31' } }), day, d => d.slice(8) + ' March') === 'Monthly, at 8am · Weekly, at 5pm · Taking a break from 10am until 31 March', '25: …and one with its own “how often” and a break');
+  ok(lines(k({ pause: { [T10]: '2027-01-31' } }), day) === 'Monthly, at 8am or 10am' && lines(k({ pause: { '*': '' } }), day) === 'Taking a break' && lines(k({ pause: { '*': '2027-03-31' } }), day) === 'Taking a break until 2027-03-31' && lines(k({}, 'break'), day) === 'Taking a break', '25: a break that is over is not mentioned; one of the whole position is the only line');
+  const ch = S.choice(k({ times: [T8, T10, T17], at: { [T17]: 'weekly' }, pause: { [T10]: '' } }), reader, {}, day);
+  ok(same(ch.served, [T8, T10, T17]) && same(ch.commits, [{ slot: '', slots: [T8], frequency: 'monthly' }, { slot: T17, slots: [T17], frequency: 'weekly' }]) && same(ch.breaks, [{ slot: T10, until: '' }]), '25: the same for a screen to use: services, commitments and breaks');
+  ok(lines(k(), day, null, { id: 'reader', times: ['none'] }) === 'Monthly' && !S.choice(null, reader, {}, day).lines.length, '25: a position switched off everywhere, or no record');
+
+  const slots = S.allSlots({}), s8 = slots[0], s17 = slots[2];
+  const fc = [k({ times: [], at: { [T17]: 'weekly' } }), k({ times: [], at: { [T17]: 'emergency' } }), k({ times: [], pause: { [T8]: '2027-01-31' } }, 'weekly'), k({ times: [T8] }, 'break')];
+  const c8 = S.fillCount(fc, reader, s8, day), c17 = S.fillCount(fc, reader, s17, day), cAll = S.fillCount(fc, reader, null, day);
+  ok(same(c8, { all: 4, weekly: 1, monthly: 2, backup: 0, resting: 1 }) && same(c17, { all: 3, weekly: 2, monthly: 0, backup: 1, resting: 0 }), '26: who can fill a position is counted by their answer at the service asked about');
+  ok(same(cAll, { all: 4, weekly: 2, monthly: 1, backup: 0, resting: 1 }) && S.fillCount(fc, reader, s8).resting === 2, '26: …for any service, by the most often they serve; without a day a dated break counts');
+}
+
 if (fails) { console.log('\n' + fails + ' serving test(s) FAILED'); process.exit(1); }
 console.log('\nAll serving tests passed');

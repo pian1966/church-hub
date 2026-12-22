@@ -20,6 +20,7 @@
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
   var NEWS_FOR = '0.160';
   var NEWS = [
+    { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('The lead of a team is now called Band leader.') },
     { date: '2026-12-21', who: ['admin'], app: 'leave', btn: ['Leave'], text: TX('While Leave Manager and Church & Trellis’s Leave run side by side, a robot compares them once a day and tells Administrators and the Senior Pastor when a booking is in one and not the other. Leave → Leave Manager check shows which.') },
     { date: '2026-12-20', who: ['everyone'], app: 'help', btn: ['Help'], text: TX('New: the Volunteer manual, with pictures, for signing in, finding a place to serve, days away and answering a turn. Open it from Help.') },

@@ -1033,7 +1033,7 @@ export default async function (x) {
   await t('serving less (32): made-up words, too many services, lines or breaks, a date with letters and a long note are refused', async () => {
     const thirteen = Array.from({ length: 13 }, (_, i) => 's' + i), lines = (n) => Object.fromEntries(thirteen.slice(0, n).map((id) => [id, 'monthly']));
     const bad = [{ frequency: 'sometimes' }, { frequency: 7 }, { frequency: 'x'.repeat(500) }, { times: thirteen }, { times: 'all' }, { at: lines(7) }, { at: { '10:00': 'often' } }, { at: ['weekly'] },
-      { pause: { '*': 'March' } }, { pause: { '*': 5 } }, { pause: Object.fromEntries(thirteen.slice(0, 8).map((id) => [id, ''])) }, { pause: '2027-03-31' }, { times: ['y'.repeat(801)] }, { pause: { ['z'.repeat(801)]: '' } }];
+      { pause: { '*': 'March' } }, { pause: { '*': 5 } }, { pause: { '*': 20270331 } }, { pause: { '*': '2027' } }, { pause: { '08:00': '', '10:00': '31-03-2027' } }, { pause: Object.fromEntries(thirteen.slice(0, 8).map((id) => [id, ''])) }, { pause: '2027-03-31' }, { times: ['y'.repeat(801)] }, { pause: { ['z'.repeat(801)]: '' } }];
     for (const o of bad) {
       await start('rscup'); await cannot(mineIs(me, 'rscup').update(o));                             // even where anyone may join
       await cannot(me.doc('serveOffers/sm1').set(Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', slot: '10:00', frequency: 'weekly', note: '', status: 'waiting' }, o)));

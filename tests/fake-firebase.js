@@ -233,7 +233,7 @@
     if (!Array.isArray(t) || !isMap(a) || !isMap(r)) return false;
     var ends = Object.keys(r).map(function (k) { return r[k]; });
     return word(d.frequency === undefined ? '' : d.frequency) && t.length <= 12 && Object.keys(a).length <= 6 && Object.keys(a).every(function (k) { return word(a[k]); })
-      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^[0-9-]{0,70}$/.test(ends.join('')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
+      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$/.test(ends.join(',')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
   }
   function eases(now, was) {
     var a = now.at || {}, b = was.at || {}, t = was.times || [], n = now.times || [], f = function (d) { return RANKS[d.frequency === undefined ? '' : d.frequency]; };

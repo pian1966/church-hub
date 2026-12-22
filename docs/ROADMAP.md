@@ -141,6 +141,10 @@ Members see their own family (and give consent for their children), smart lists 
        Guards now: 247,000 by the estimate (our stop sign, was 250,000) and 100 functions on the database level (was 92; 95 used).
        Next to use the room: rostering steps B1b (about 3,130; allow 3,500) and B1c (about 690).
     7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
+    **Three more writes are watched since 22 Dec 2026** (`rule-steps-open-paths`, the fourth on one sign-in): X, a petty cash spend sent
+    with its slip, 850 steps; Y, a Keeper approving a transfer between tins, 880; Z, posting a Library review, 713 (the tool stops above 900).
+    ⬜ **A librarian who is the fourth person on one sign-in cannot hide a review**: the database refuses it at 1,000 steps, on the rules
+    before and after round 3 (the main person on a shared sign-in, and one person alone, can). Needs the Architect.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

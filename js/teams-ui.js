@@ -91,7 +91,7 @@
         var po = pos(s.p);
         return '<span class="tm-p"><b>' + esc(s.n || personName(s.id)) + '</b>' + (po ? '<small>' + esc(po.name) + '</small>' : '') + '</span>';
       }).join('') + '</span>' +
-      (lead || nxt ? '<span class="tm-foot">' + (lead ? '<span>' + esc(T('Team leader: {name}', { name: lead })) + '</span>' : '') + (nxt ? '<span>' + esc(T('Next: {date}', { date: H.fmt(nxt, true) })) + '</span>' : '') + '</span>' : '');
+      (lead || nxt ? '<span class="tm-foot">' + (lead ? '<span>' + esc(T('Band leader: {name}', { name: lead })) + '</span>' : '') + (nxt ? '<span>' + esc(T('Next: {date}', { date: H.fmt(nxt, true) })) + '</span>' : '') + '</span>' : '');
     var warn = iss.length ? '<p class="tm-warn">⚠ ' + esc(iss[0].text) + (iss.length > 1 ? ' <small>' + esc(TN('and {n} more', 'and {n} more', iss.length - 1)) + '</small>' : '') + '</p>' : '';
     return '<article class="tm-card' + (g.rest ? ' rest' : '') + '" data-team="' + esc(g.id) + '">' +
       (may ? '<button type="button" class="tm-main" data-act="rosters:tmopen" data-id="' + esc(g.id) + '" aria-label="' + esc(T('Change {team}', { team: g.name })) + '">' + inner + '</button>' : '<div class="tm-main">' + inner + '</div>') +
@@ -180,9 +180,9 @@
       '<p class="tm-q"><b>' + T('If someone is away') + '</b></p><div class="tm-opts">' + AWAY.map(function (x) {
         return '<button type="button" class="tm-opt' + (tw.ifAway === x[0] ? ' on' : '') + '" aria-pressed="' + (tw.ifAway === x[0]) + '" data-act="rosters:tmaway" data-v="' + x[0] + '"><b>' + esc(T(x[1])) + '</b><small>' + esc(T(x[2])) + '</small></button>';
       }).join('') + '</div>' +
-      '<p class="tm-q"><b>' + T('Team leader') + '</b></p><div class="pchips">' + chosen.map(function (id) {
+      '<p class="tm-q"><b>' + T('Band leader') + '</b></p><div class="pchips">' + chosen.map(function (id) {
         return chip(tw.leaderId === id, 'tmlead', ' data-id="' + esc(id) + '"', esc((tw.seats.filter(function (s) { return s.id === id; })[0] || {}).n || personName(id)));
-      }).join('') + chip(!tw.leaderId, 'tmlead', ' data-id=""', esc(T('Nobody'))) + '</div>';
+      }).join('') + chip(!tw.leaderId, 'tmlead', ' data-id=""', esc(T('Nobody'))) + '</div>' + '<p class="hint">' + esc(T('A band leader has no extra rights. Department leaders make the roster.')) + '</p>';
     var shown = d ? tmIssues(d) : [];
     if (shown.length) body += '<p class="tm-warn">⚠ ' + esc(shown[0].text) + '</p>';
     var title = isNew ? T('New team') : tw.name || T('Change team');
@@ -251,7 +251,7 @@
       return '<section class="panel tm-me" data-team="' + esc(g.id) + '"><h3>' + esc(g.name) + ' <span class="muted small">· ' + esc(dp.name || '') + '</span>' + (g.rest ? ' <span class="tag grey">' + esc(T('Taking a break')) + '</span>' : '') + '</h3>' +
         (names ? '<p class="tm-with">' + esc(T('You serve with {names}.', { names: names })) + '</p>' : '') +
         '<p class="tm-mine">' + esc(T('Your position: {position}', { position: me.map(function (s) { return (pos(s.p) || {}).name || ''; }).filter(Boolean).join(', ') })) + ' <span class="svc-chips">' + (g.times || []).map(slotChip).join('') + '</span><span class="svc-note">' + esc(rhythm(g)) + '</span></p>' +
-        (g.leaderId ? '<p class="tm-line">' + esc(ids.indexOf(g.leaderId) >= 0 ? T('You are the team leader.') : T('Team leader: {name}', { name: lead })) + '</p>' : '') +
+        (g.leaderId ? '<p class="tm-line">' + esc(ids.indexOf(g.leaderId) >= 0 ? T('You are the band leader.') : T('Band leader: {name}', { name: lead })) + '</p>' : '') +
         (nxt ? '<p class="tm-line">' + esc(T('Next: {date}', { date: H.fmt(nxt, true) })) + '</p>' : '') +
         asks.map(function (o) { return askBlock(o, false); }).join('') +
         (asks.length ? '<p class="hint">' + esc(T('Talk to the department’s leader or the church office: they answer.')) + '</p>' : '') +

@@ -12,7 +12,7 @@ When you're put on the roster you get a message in **Messages** – tap **Yes** 
 also reply on **Me → Serving** (or **Rosters → My serving**). Requests waiting for your reply also show on your Home **To do**
 list. If you say you can't make it, your department's setting decides what happens next (see **When someone can't make it**, below).
 With **Ask the next free person**, a short sheet titled **Can't make it?** opens: tap **Send**, and the people who can do that position and are
-free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your team leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader** (**Just tell the church office** where the team has no leader). You can also add one
+free that day are asked one at a time. Otherwise a sheet opens. With **Tell my leader** it says that your department leader (named) will be told and will find someone – or, where the team has no leader, that the church office will be told and will find someone; with **Ask everyone in this position** you choose **Ask everyone in this position** (the first person to say yes takes your place) or **Just tell my leader** (**Just tell the church office** where the team has no leader). You can also add one
 line for them to read – only the people who hear about it see it. The church office and your department's leaders get a message so
 they can find someone if nobody takes your place. You only see your schedule once the month has been published.
 
@@ -394,7 +394,7 @@ Leave and days away are separate and were already the Senior Pastor's to see (se
 
 ## What is a team?
 For: Everyone who serves, Roster coordinators, Administrators, Pastors, department leaders
-Also asked: What is a band on the roster? Difference between a team and a department. Difference between a team and Serving together. People who always serve together. Serve with the same people every time. Who is in my team? Team leader.
+Also asked: What is a band on the roster? Difference between a team and a department. Difference between a team and Serving together. People who always serve together. Serve with the same people every time. Who is in my team? Band leader.
 
 A **team** is a few people who serve together in one department, each in their own position: for example a singer, a guitarist and a pianist who play as a band. It is not a department (**Worship** or **Hospitality** hold the positions that anyone may serve in; a team is made up of some of the people already serving in one) and it is not **Serving together** (which only keeps people at the same service, such as a family sharing a car, or two people kept apart; it does not give anyone a position). A team puts each person in a named position, has its own services and rhythm, and goes on the roster as one.
 
@@ -408,7 +408,7 @@ Who is told: nobody, when a team is made or changed. Someone put in a team sees 
 
 ## How do I set up a team?
 For: Roster coordinators, Administrators, department leaders
-Also asked: New team. Create a team. Make a band. Add someone to a team. Take someone out of a team. Change a team. Take a break. Delete a team. Team leader. Rhythm of a team.
+Also asked: New team. Create a team. Make a band. Add someone to a team. Take someone out of a team. Change a team. Take a break. Delete a team. Band leader. Rhythm of a team.
 
 Open **Rosters → Departments** (the church office), or **My department** (a department's leaders, where they roster the department). Under **Teams** tap **New team**. In the window, from top to bottom:
 - **Name**: a name is suggested (for example *Worship team A*), so you don't have to type one.
@@ -416,7 +416,7 @@ Open **Rosters → Departments** (the church office), or **My department** (a de
 - **Which services?**: tap **8am**, **10am** or **5pm**. A department that runs at one service has it already chosen.
 - **How often?**: **Weekly**, **Every 2 weeks** (chosen for you), **Monthly**, **Quarterly** or **Certain Sundays** (see **What does "Certain Sundays" mean?**).
 - **If someone is away**: **Find a stand-in**, **Serve one short** or **The team stands down** (see **What happens when someone in a team is away?**).
-- **Team leader**: one of the people in the team, or **Nobody**. A team's leader has no extra rights: they can read a request to join their team, but the church office or the department's leaders answer it.
+- **Band leader**: one of the people in the team, or **Nobody**. A band leader has no extra rights: they can read a request to join their team, but the church office or the department's leaders answer it.
 
 Tap **Create team**. Under the button it says that the team will be offered first when the roster is filled and that nobody is told until a roster is published.
 

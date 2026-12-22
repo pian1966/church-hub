@@ -228,7 +228,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', seedDocs());
   await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip');
   const wor = await s.page.evaluate(() => (document.querySelector('.tm-strip[data-dept="worship"]') || {}).innerText || '');
-  check(/Band A/.test(wor) && /Band B/.test(wor) && /Every 2 weeks/.test(wor) && /Team leader: Thabo N\./.test(wor) && /Guitar/.test(wor), 'Rosters → Departments: the Worship panel has a Teams strip, a card per team with its rhythm, people and positions, and the team leader (test 48)');
+  check(/Band A/.test(wor) && /Band B/.test(wor) && /Every 2 weeks/.test(wor) && /Band leader: Thabo N\./.test(wor) && /Guitar/.test(wor), 'Rosters → Departments: the Worship panel has a Teams strip, a card per team with its rhythm, people and positions, and the team leader (test 48)');
   check(await s.page.locator('.tm-card[data-team="gbandb"] .tm-warn').count() === 1 && /asked more often than they chose/.test(await s.page.locator('.tm-card[data-team="gbandb"] .tm-warn').textContent()), '…and an amber line on the card when the roster engine says something needs a look');
   check(await s.page.locator('.tm-strip[data-dept="worship"] .pchip, .tm-strip[data-dept="worship"] .tm-card .svc').count() >= 0 && await s.page.locator('.tm-strip[data-dept="worship"] [data-act="rosters:tmnew"]').count() === 1, '…and New team at the end');
   check(/Elsa van der Merwe asks to join/.test(await s.page.locator('.tm-card[data-team="gbandb"]').textContent()) && await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmadd"]').count() === 1 && await s.page.locator('.tm-card[data-team="gbandb"] [data-act="rosters:tmnotnow"]').count() === 1,
@@ -241,7 +241,7 @@ module.exports = async function (ctx) {
   await s.go('rosters/teams'); await s.page.waitForSelector('.tm-strip'); taps = 0;
   await tap(s, '.tm-strip[data-dept="worship"] [data-act="rosters:tmnew"]');
   const mw = await modalText(s);
-  check(/New team/.test(mw) && /Who is in it\?/.test(mw) && /Which services\?/.test(mw) && /How often\?/.test(mw) && /If someone is away/.test(mw) && /Team leader/.test(mw) && /Find a stand-in/.test(mw) && /Certain Sundays/.test(mw), 'New team: one window with who, services, how often, if someone is away and the team leader');
+  check(/New team/.test(mw) && /Who is in it\?/.test(mw) && /Which services\?/.test(mw) && /How often\?/.test(mw) && /If someone is away/.test(mw) && /Band leader/.test(mw) && /Find a stand-in/.test(mw) && /Certain Sundays/.test(mw), 'New team: one window with who, services, how often, if someone is away and the team leader');
   check(/^Worship team/.test(await s.page.inputValue('#tm-name')) && (await s.page.locator('.pchip[data-act="rosters:tmevery"].on').textContent()).trim() === 'Every 2 weeks' && await s.page.locator('.tm-opt.on', { hasText: 'Find a stand-in' }).count() === 1, '…with a suggested name, Every 2 weeks and Find a stand-in already chosen');
   check(await s.page.locator('#modal .btn.primary[data-act="rosters:tmcreate"]').isDisabled(), '…and Create team waits until someone and a service are chosen');
   await tap(s, '#modal .pchip[data-act="rosters:tmseat"][data-p="keys"]');
@@ -337,7 +337,7 @@ module.exports = async function (ctx) {
   s = await session('thabo.nkosi@example.com', seedDocs());
   await s.go('me/serve'); await s.page.waitForTimeout(600);
   const leadTxt = await text(s);
-  check(/You are the team leader\./.test(leadTxt) && /Elsa/.test(leadTxt) && /asks to join/.test(leadTxt), 'the team leader’s card shows who asks, and has no buttons for it (test 72)');
+  check(/You are the band leader\./.test(leadTxt) && /Elsa/.test(leadTxt) && /asks to join/.test(leadTxt), 'the team leader’s card shows who asks, and has no buttons for it (test 72)');
   check(await s.page.locator('.tm-me [data-act="rosters:tmadd"], .tm-me [data-act="rosters:tmnotnow"]').count() === 0, '…buttons are for the church office and the department’s leaders only');
   await finish(s);
 

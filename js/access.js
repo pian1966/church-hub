@@ -319,7 +319,7 @@ var Access = (function () {
     // Serve (docs/ROSTERING-PLAN.md "Me and Serve"; js/mod-serve.js comes next): where people could help, and offering to join a team.
     // Everyone who signs in, attendees too. It opens the page only: what it shows everyone already reads (teams, positions, services), and
     // the rules decide who may join or ask to join (skills, serveOffers). Not a switch of its own: it goes with Rosters.
-    { id: 'serve', name: TX('Serve'), desc: TX('See where you could help, and offer to join a team'),
+    { id: 'serve', name: TX('Serve'), desc: TX('See where you could help, and join in'),
       perms: {
         'serve.view': { kinds: EVERYONE }
       },

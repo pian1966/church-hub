@@ -220,7 +220,7 @@
         '<label class="check"><input type="radio" name="cv-who" value="*" checked><span><b>' + T('Ask everyone in this position') + '</b><small>' + T('The first person to say yes takes your place.') + '</small></span></label>' +
         '<label class="check"><input type="radio" name="cv-who" value=""><span><b>' + (tm && !lead ? T('Just tell the church office') : T('Just tell my leader')) + '</b><small>' + T('They’ll find someone.') + '</small></span></label></fieldset>'
         : '<p>' + (!tm ? T('Your department leader and the church office will be told, and will find someone.')   // a turn with no team keeps the leader sentence
-          : lead ? T('Your team leader, {name}, will be told and will find someone.', { name: lead }) : T('The church office will be told and will find someone.')) + '</p>') +
+          : lead ? T('Your department leader, {name}, will be told and will find someone.', { name: lead }) : T('The church office will be told and will find someone.')) + '</p>') +
       '<label class="field">' + T('Anything to tell your leader? (only your leader and the church office see it)') + '<input type="text" id="cv-note" maxlength="300"></label>' +
       (team ? '<p class="hint">' + T('Your department leader and the church office are told, and can see who you asked.') + '</p>' : '') + '</div>' +
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:declinego" data-id="' + esc(a.id) + '">' + T('Send') + '</button></div>', T('Can’t make it?'));

@@ -7,7 +7,7 @@ whether a child-protection check comes first. Roles you already serve in are on 
 For: Everyone
 Also asked: I want to volunteer. How can I help? Sign up to serve. Offer to join. Ask to join.
 
-Open **Serve**, find the role and tap **Offer to join** or **Ask to join**. A role anyone can join says **You'll join the team straight away**; for a role where someone looks first, the card says who will look at your request (the leader, or the church office). Two questions are already filled in: **How often could
+Open **Serve**, find the role and tap **Offer to join** or **Ask to join**. A role anyone can join says **You'll join straight away**; for a role where someone looks first, the card says who will look at your request (the leader, or the church office). Two questions are already filled in: **How often could
 you serve?** and **Which service?** (when the role is at more than one). Confirm. You don't have to be good at it already.
 
 ## What is the difference between Offer to join and Ask to join?

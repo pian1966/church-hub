@@ -2029,7 +2029,7 @@ I18n.add('st', {
     "In person (verbal)": "Ka sebele (ka molomo)",
     "Change my choices": "Fetola dikgetho tsa ka",
     "Serve": "Sebeletsa",
-    "See where you could help, and offer to join a team": "Bona moo o ka thusang teng, o ithaopele ho kena sehlopheng",
+    "See where you could help, and join in": "Bona moo o ka thusang teng, o kene",  // needs a fluent speaker
     "Serving": "Tshebeletso",
     "Choose the face": "Kgetha sefahleho",
     "Drag the photo and zoom in until the face fills the circle.": "Hula setshwantsho mme o se hodise ho fihlela sefahleho se tlatsa sedikadikwe.",
@@ -2157,7 +2157,7 @@ I18n.add('st', {
     "Also waiting in {month}": "Tse ding tse emetseng ka {month}",
     "Yes to all in {month}": "E ho tsohle ka {month}",
     "Just tell the church office": "Bolella feela ofisi ya kereke",  // needs a fluent speaker
-    "Your team leader, {name}, will be told and will find someone.": "Moetapele wa lenaneo la hao, {name}, o tla bolellwa mme o tla fumana motho.",  // needs a fluent speaker
+    "Your department leader, {name}, will be told and will find someone.": "Moetapele wa lefapha la hao, {name}, o tla bolellwa mme o tla fumana motho.",  // needs a fluent speaker
     "The church office will be told and will find someone.": "Ofisi ya kereke e tla bolellwa mme e tla fumana motho.",  // needs a fluent speaker
     "Published – volunteers can see it and answer.": "E phatlalalitswe – bahlanka ba ka e bona mme ba araba.",  // needs a fluent speaker
     "This month’s roster is already out. Ask the church office if something needs to change.": "Lenane la khoeli ena le se le ntshitswe. Botsa ofisi ya kereke haeba ho na le seo se lokelang ho fetoloa.",  // needs a fluent speaker
@@ -2165,7 +2165,7 @@ I18n.add('st', {
     "Sent on {date}": "E rometswe ka {date}",  // needs a fluent speaker
     "{n} asked before": "{n} ba botsitswe pele",  // needs a fluent speaker
     "This is still your place until someone says yes.": "Sena e sa ntse e le sebaka sa hao ho fihlela motho a re ee.",  // needs a fluent speaker
-    "You’ll join the team straight away.": "O tla kena sehlopheng hang-hang.",  // needs a fluent speaker
+    "You’ll join straight away.": "O tla kena hang-hang.",  // needs a fluent speaker
     "{name} or the church office will look at your request.": "{name} kapa ofisi ya kereke e tla sheba kopo ya hao.",  // needs a fluent speaker
     "The church office will look at your request.": "Ofisi ya kereke e tla sheba kopo ya hao.",  // needs a fluent speaker
     "Not now: {role}": "Eseng hajwale: {role}",
@@ -5952,6 +5952,7 @@ I18n.add('st', {
     "Shows the review to everyone again": "E bontsha tlhahlobo ho bohle hape",
     "Deletes this review for good": "E hlakola tlhahlobo ena ka ho feletseng",
     "Roster reminders, once switched on, count back from each service’s own day – Good Friday and Christmas Day too – with a note in Messages the day before, and the roster team is told if someone serving switches reminders off.": "Dikgopotso tsa lenane, ha di se di bulehile, di bala morao ho tloha ka letsatsi la tshebeletso ka nngwe – le Labohlano le Molemo le Letsatsi la Keresemese – ka molaetsa ho Melaetsa letsatsi pele, mme sehlopha sa lenane se tsebiswa ha motho ya sebeletsang a tima dikgopotso.",
+    "The lead of a team is now called Band leader.": "Moetapele wa sehlopha jwale o bitswa Moetapele wa bande.",  // needs a fluent speaker
     "Home now reminds team leaders and the roster team to ask their team for dates they are away before a roster is due, and rosters can be made every month or every quarter.": "Lehae joale le khothaletsa baetapele ba sehlopha le sehlopha sa roster ho kopa sehlopha sa bona matsatsi ao ba tla ba sa le teng pele roster e lokela ho etsoa, ’me li-roster li ka etsoa khoeli le khoeli kapa kota le kota.",
     "Church & Trellis has a new look: a new icon, a new green, and a cup with a cross on it where the little cross used to be.": "Church & Trellis e na le sebopeho se secha: letshwao le lecha, botala bo botjha, le senoelo se nang le sefapano moo sefapano se senyane se neng se le teng.",
     "Birthdays and anniversaries this week: you can now write to someone ahead of their day, not only on it.": "Matsatsi a tswalo le dihopotso beke ena: jwale o ka ngolla motho pele ho letsatsi la hae, eseng feela ka letsatsi leo.",
@@ -6776,8 +6777,8 @@ I18n.add('st', {
     "The place stays empty and the rest of the team serves.": "Sebaka se dula se se na motho mme ba setseng sehlopheng ba a sebeletsa.",   // needs a fluent speaker
     "The team stands down": "Sehlopha se a ikgula",   // needs a fluent speaker
     "The next team is asked instead.": "Sehlopha se latelang se kopuwa ho e-na le seo.",   // needs a fluent speaker
-    "Team leader": "Moetapele wa sehlopha",   // needs a fluent speaker
-    "Team leader: {name}": "Moetapele wa sehlopha: {name}",   // needs a fluent speaker
+    "Band leader": "Moetapele wa bande",   // needs a fluent speaker
+    "Band leader: {name}": "Moetapele wa bande: {name}",   // needs a fluent speaker
     "Create team": "Theha sehlopha",   // needs a fluent speaker
     "{team} will be offered first when the roster is filled. Nobody is told until a roster is published.": "{team} se tla fuwa pele ha lenane le tlatswa. Ha ho motho ya tsebiswang ho fihlela lenane le phatlalatswa.",   // needs a fluent speaker
     "Choose at least one person and one service.": "Kgetha bonyane motho a le mong le tshebeletso e le nngwe.",   // needs a fluent speaker
@@ -6807,7 +6808,8 @@ I18n.add('st', {
     "My teams": "Dihlopha tsa ka",   // needs a fluent speaker
     "You serve with {names}.": "O sebeletsa le {names}.",   // needs a fluent speaker
     "Your position: {position}": "Boemo ba hao: {position}",   // needs a fluent speaker
-    "You are the team leader.": "Ke wena moetapele wa sehlopha.",   // needs a fluent speaker
+    "You are the band leader.": "Ke wena moetapele wa bande.",   // needs a fluent speaker
+    "A band leader has no extra rights. Department leaders make the roster.": "Moetapele wa bande ha a na ditokelo tse eketsehileng. Baetapele ba lefapha ba etsa roster.",   // needs a fluent speaker
     "Talk to the department’s leader or the church office: they answer.": "Bua le moetapele wa lefapha kapa ofising ya kereke: ba a araba.",   // needs a fluent speaker
     "To change your team, ask {name} or the church office.": "Ho fetola sehlopha sa hao, botsa {name} kapa ofisi ya kereke.",   // needs a fluent speaker
     "To change your team, ask the church office.": "Ho fetola sehlopha sa hao, botsa ofisi ya kereke.",   // needs a fluent speaker

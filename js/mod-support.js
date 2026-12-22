@@ -681,9 +681,8 @@
         if (!admin() || sending) return;
         sending = true; paintOffice();
         S.cardSend({ contactEmail: contact.trim() }).then(function (r) {
-          sending = false;
           H.toast(T(r.photo === 'too-big' ? 'Sent without the photo – it was too big.' : 'Sent – thank you. Andy will look at it soon.'));
-          H.render();
+          officeDone();   // only the panel: the saved card is what went, and typing in the card form that is not saved yet stays
         }, function (e) {
           H.toast(T(SEND_FAILS[e && e.code] || 'That didn’t go through. Please try again.'), true);
           officeDone();

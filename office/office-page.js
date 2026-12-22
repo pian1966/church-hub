@@ -219,6 +219,8 @@
     if (d.out) box.appendChild(el('p', 'warnline', 'Asked to be taken out (already done)'));
     box.appendChild(el('p', 'muted', 'As other churches would see it:'));
     box.appendChild(el('p', null, c.discreet ? 'A church in ' + c.region + ' (kept hidden)' : [c.title, c.place].filter(Boolean).join(' · ')));
+    // Everything that goes out is on the screen: the region is what other churches see in place of the name if the church goes hidden
+    if (!c.discreet) box.appendChild(el('p', 'muted', 'Region (shown if this church is kept hidden): ' + c.region));
     var ul = el('ul'); (Array.isArray(c.points) ? c.points : []).forEach(function (p) { ul.appendChild(el('li', null, p)); }); box.appendChild(ul);
     if (c.needsHelp) box.appendChild(el('p', 'muted', 'Would be grateful for help with their subscription'));
     if (c.where) box.appendChild(el('p', 'muted', 'Map spot: ' + c.where.lat + ', ' + c.where.lng));

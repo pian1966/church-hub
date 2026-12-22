@@ -409,6 +409,7 @@ module.exports = async function (ctx) {
   await s.page.fill('#sp-contact', 'office@example.com');
   await s.page.click('[data-act="support:sendcard"]');
   check(await waitPanel(/Waiting to be checked/), 'Send: then waiting to be checked');
+  check(await s.page.inputValue('#sp-place') === 'typed, not yet saved', '… and typing in the card form that was not saved is still there after Send');
   check((await officeDocs())['churches/' + PID].contactEmail === 'office@example.com', '… the contact address typed is the one registered');
   await s.page.setViewportSize({ width: 390, height: 844 });
   check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), '… and it fits a phone (390px)');
@@ -493,6 +494,7 @@ module.exports = async function (ctx) {
     await page.waitForSelector('#cards-list .card');
     const text = await page.textContent('#cards-list');
     check(/First card from this church/.test(text) && /a@example\.com/.test(text) && /<b>Rain<\/b>/.test(text), 'a first card: the registering address, the warning, and a church’s words as plain text');
+    check(/Region \(shown if this church is kept hidden\): Southern Africa/.test(text), 'the region is on the screen too: everything that goes out is seen');
     check(/This photo can’t be shown/.test(text) && await page.locator('#cards-list .card').nth(1).getByRole('button', { name: 'Send it out' }).count() === 0, 'a photo of another kind: not shown, and no Send it out');
     // Changed while looking
     await page.evaluate(() => { window.__D['cards/aaa-church'].sentAt = 101; });

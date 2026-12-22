@@ -389,4 +389,133 @@ module.exports = async function (ctx) {
   s = await session('grace.ndlovu@example.com', seedDocs());
   await s.go('support'); check(!/Choose your coffee/.test(await s.text()), 'members can’t open the Subscription page');
   await finish(s);
+
+  /* ---------- the screens (step prayer-cards-office-screens) ---------- */
+  console.log('The prayer circle screens:');
+  const panel = () => s.page.evaluate(() => (document.querySelector('#sp-office') || {}).textContent || '');
+  const waitPanel = re => s.page.waitForFunction(src => new RegExp(src).test((document.querySelector('#sp-office') || {}).textContent || ''), re.source, { timeout: 8000 }).then(() => true, () => false);
+  const cardsDocs = () => { const d = seedDocs(); d['settings/church'].prayerCard = { points: ['Rain for our farmers', 'Our youth camp'], place: 'Howick', discreet: false, photo: '', photoOk: false, needsHelp: false, updated: '2026-12-20' }; return d; };
+  // Off (as merged): the page is as it was
+  s = await session(LINDA, cardsDocs()); await s.go('support/card');
+  check(!(await s.page.$('#sp-office')) && /Kept in your own church’s settings until/.test(await s.text()), 'screens, CIRCLE_LIVE off: the prayer card page is as before');
+  // On: the first time
+  await live(); await s.go('support/pray'); await s.go('support/card');
+  check(await waitPanel(/Sign in to send/), 'first time: the panel asks to sign in to the office');
+  check(/This is exactly what other churches will see/.test(await panel()) && /Christ Church Howick/.test(await panel()) && !(await panel()).includes(PID), '… shows the card as it will go and what registering sends, never the project id');
+  await s.page.fill('#sp-place', 'typed, not yet saved');
+  await s.page.evaluate(m => { window.__fake.office.nextUser = { email: m, provider: 'google.com' }; }, LINDA);
+  await s.page.click('[data-act="support:officein"]');
+  check(await waitPanel(/Signed in to Church & Trellis’s office as linda/) && await s.page.inputValue('#sp-place') === 'typed, not yet saved', 'after signing in: Send is offered, and unsaved typing in the card form is kept');
+  await s.page.fill('#sp-contact', 'office@example.com');
+  await s.page.click('[data-act="support:sendcard"]');
+  check(await waitPanel(/Waiting to be checked/), 'Send: then waiting to be checked');
+  check(await s.page.inputValue('#sp-place') === 'typed, not yet saved', '… and typing in the card form that was not saved is still there after Send');
+  check((await officeDocs())['churches/' + PID].contactEmail === 'office@example.com', '… the contact address typed is the one registered');
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  check(await s.page.evaluate(() => document.documentElement.scrollWidth <= 390), '… and it fits a phone (390px)');
+  // Changed: offered again
+  await s.page.fill('#sp-place', 'Howick'); await s.page.fill('#sp-pt1', 'A new hall'); await s.page.click('[data-act="support:savecard"]');
+  check(await waitPanel(/Your card has changed since you last sent it/), 'a saved change is offered to be sent again');
+  await s.settle();
+  check(Object.values((await s.docsNow())['settings/prayerCards'].cards).some(c => c.points[1] === 'A new hall'), '… and saving added it to the history');
+  await s.page.click('[data-act="support:sendcard"]');
+  check(await s.page.waitForFunction(() => { const t = document.querySelector('#sp-office').textContent; return /Waiting to be checked/.test(t) && !/has changed since/.test(t); }, null, { timeout: 8000 }).then(() => true, () => false), '… sent again: no longer offered');
+  await s.settle();
+  // Sent back
+  const sentDocs = await s.docsNow(), sentOffice = await officeDocs();
+  sentOffice['cardChecks/demo-church-hub'] = { v: sentDocs['settings/prayerCards'].sent.v, state: 'back', why: 'Please leave out the phone number.' };
+  await finish(s);
+  s = await session(LINDA, sentDocs); await live();   // a new visit: the office is asked again
+  await s.page.evaluate(([o, m]) => { Object.assign(window.__fake.office.docs, o); window.__fake.office.user = { email: m, provider: 'google.com' }; }, [sentOffice, LINDA]);
+  await s.go('support/card');
+  check(await waitPanel(/Sent back: Please leave out the phone number/), 'sent back: the reason is shown');
+  // Out and back
+  await s.page.click('[data-act="support:cardout"]');
+  check(await waitPanel(/Your card is out of the circle/), 'take our card out of the circle');
+  await s.page.click('[data-act="support:cardin"]');
+  check(await s.page.waitForFunction(() => window.__fake.office.docs['cards/demo-church-hub'].out === false && !/out of the circle\./.test(document.querySelector('#sp-office').textContent)).then(() => true, () => false), '… and put it back');
+  await s.page.evaluate(() => { window.__fake.office.failSet = /^cards\//; window.__fake.office.down = true; });
+  await s.page.click('[data-act="support:cardout"]');
+  check(await s.page.waitForFunction(() => /That didn’t go through\. Please try again\./.test(document.body.textContent)).then(() => true, () => false), '… a failure says it didn’t go through');
+  await s.page.evaluate(() => { window.__fake.office.failSet = null; window.__fake.office.down = false; });
+  const screensCarry = await s.docsNow();
+  await finish(s);
+  // Another account
+  s = await session(LINDA, screensCarry); await live();
+  await s.page.evaluate(() => { window.__fake.office.user = { email: 'someone.else@example.com', provider: 'google.com' }; });
+  await s.go('support/card');
+  check(await waitPanel(/Ask .+ to send it/) && !/@example\.com.*to send it/.test(await panel()), 'signed in as another account: “Ask {name} to send it”, by name');
+  await finish(s);
+  // The Android app
+  s = await session(LINDA, cardsDocs(), { app: {} }); await live(); await s.go('support/card');
+  check(await waitPanel(/Send it from a browser/) && !(await s.page.$('[data-act="support:officein"]')), 'in the Android app: send it from a browser');
+  await finish(s);
+  // Home and “pay for another church”, from the church’s copy
+  const copy = cardsDocs();
+  const c = (id, t, help) => ({ id, discreet: false, title: t, place: 'Nairobi, Kenya', region: 'East Africa', where: null, photo: '', points: ['Pray for ' + t], needsHelp: !!help });
+  const today = new Date().toISOString().slice(0, 10);
+  copy['settings/circle'] = { weeks: {}, need: [c('circleCCCCCCCCCC', 'Small Church', true)], count: 4, madeAt: today, sig: '0a1b2c3d4e5f', triedOn: today };
+  copy['settings/church'].circleAt = today + '.0a1b2c3d4e5f';
+  const monday = (d => { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })(new Date());
+  copy['settings/circle'].weeks[monday] = c('circleAAAAAAAAAA', 'Hope Church');
+  s = await session('grace.ndlovu@example.com', copy); await live(); await s.go('help'); await s.go('home');
+  check(await s.page.waitForFunction(() => /Hope Church/.test(document.querySelector('main').textContent)).then(() => true, () => false), 'a member’s Home shows this week’s card from the church’s copy');
+  await finish(s);
+  s = await session(LINDA, copy); await live(); await s.page.evaluate(() => Store.circleNow()); await s.page.waitForFunction(() => Store.circleNow()); await s.go('support/pray');
+  check(/Hope Church/.test(await s.text()) && /4 churches pray for each other/.test(await s.text()) && !(await s.page.$('.sp-all')), 'Churches to pray for: this week’s card and how many, not the whole list');
+  await s.go('support'); await s.page.click('[data-act="support:who"][data-w="other"]');
+  check(/Small Church/.test(await s.text()) && !!(await s.page.$('[data-act="support:other"][data-id="circleCCCCCCCCCC"]')), 'pay for another church lists the churches asking for help, by circle id');
+  await finish(s);
+
+  /* ---------- the owner's page: Cards to check ---------- */
+  console.log('The owner’s page, cards to check:');
+  {
+    const context = await ctx.browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.route(u => !u.href.startsWith('http://127.0.0.1'), x => x.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.route(u => /\/js\/office-config\.js$/.test(u.pathname), x => x.fulfill({ contentType: 'text/javascript', body: "window.CHURCH_TRELLIS_OFFICE = { apiKey: 'k', projectId: 'p' };" }));
+    await page.addInitScript(() => {
+      const card = (title, extra) => Object.assign({ card: { discreet: false, title, place: 'Howick', region: 'Southern Africa', points: ['<b>Rain</b>'], needsHelp: false }, photo: '', v: '2026-12-21', key: 'k'.repeat(32), out: false, wait: true, sentAt: 100 }, extra);
+      const D = window.__D = { 'owners/andy@example.com': {},
+        'churches/aaa-church': { name: 'First Church', country: 'South Africa', ownerEmail: 'a@example.com', createdAt: 1 },
+        'churches/bbb-church': { name: 'Second Church', country: 'Lesotho', ownerEmail: 'b@example.com', createdAt: 2 },
+        'cards/aaa-church': card('First Church'), 'cards/bbb-church': card('Second Church', { photo: 'data:image/gif;base64,AAAA' }) };
+      const snap = p => ({ id: p.split('/')[1], exists: p in D, data: () => JSON.parse(JSON.stringify(D[p])) });
+      const ref = p => ({ path: p, get: () => Promise.resolve(snap(p)) });
+      const query = (name, only) => ({ get: () => Promise.resolve({ forEach: f => Object.keys(D).filter(p => p.startsWith(name + '/') && (!only || D[p][only[0]] === only[1])).forEach(p => f(snap(p))) }) });
+      const write = { set: (r, d) => { D[r.path] = d; }, update: (r, d) => { Object.assign(D[r.path], d); }, delete: r => { delete D[r.path]; } };
+      const db = { doc: ref, collection: n => Object.assign(query(n), { doc: id => ref(n + '/' + id), where: (f, op, v) => query(n, [f, v]) }),
+        runTransaction: fn => Promise.resolve(fn(Object.assign({ get: r => r.get() }, write))), batch: () => Object.assign({ commit: () => Promise.resolve() }, write) };
+      const auth = { onAuthStateChanged: cb => setTimeout(() => cb({ email: 'andy@example.com' }), 0), signOut: () => {} };
+      const app = { auth: () => auth, firestore: () => db };
+      window.firebase = { app: () => app, initializeApp: () => app, firestore: { FieldValue: { serverTimestamp: () => 'now' } }, auth: { GoogleAuthProvider: function () {} } };
+    });
+    await page.goto(ctx.BASE.replace('index.html', 'office.html'));
+    await page.waitForSelector('#cards-list .card');
+    const text = await page.textContent('#cards-list');
+    check(/First card from this church/.test(text) && /a@example\.com/.test(text) && /<b>Rain<\/b>/.test(text), 'a first card: the registering address, the warning, and a church’s words as plain text');
+    check(/Region \(shown if this church is kept hidden\): Southern Africa/.test(text), 'the region is on the screen too: everything that goes out is seen');
+    check(/This photo can’t be shown/.test(text) && await page.locator('#cards-list .card').nth(1).getByRole('button', { name: 'Send it out' }).count() === 0, 'a photo of another kind: not shown, and no Send it out');
+    // Changed while looking
+    await page.evaluate(() => { window.__D['cards/aaa-church'].sentAt = 101; });
+    await page.locator('#cards-list .card').first().getByRole('button', { name: 'Send it out' }).click();
+    await page.waitForFunction(() => /changed while you were looking/.test(document.querySelector('#cards-msg').textContent));
+    check(await page.evaluate(() => !window.__D['approved/aaa-church']), 'a card that changed while being looked at is not sent out');
+    await page.locator('#cards-list .card').first().getByRole('button', { name: 'Send it out' }).click();
+    await page.waitForFunction(() => window.__D['approved/aaa-church']);
+    const D = await page.evaluate(() => window.__D), a = D['approved/aaa-church'];
+    check(Object.keys(a).sort().join() === 'by,card,cid,okAt,photo,regAt,v' && /^[A-Za-z0-9_-]{16}$/.test(a.cid) && a.regAt === 1 && a.by === 'andy@example.com' && D['cardChecks/aaa-church'].state === 'ok' && D['cards/aaa-church'].wait === false, 'Send it out: the approval, what the church is told, and no longer waiting');
+    const second = page.locator('#cards-list .card').filter({ hasText: 'Second Church' });
+    await second.locator('textarea').fill('That photo, please.'); await second.getByRole('button', { name: 'Send it back' }).click();
+    await page.waitForFunction(() => window.__D['cardChecks/bbb-church']);
+    check(await page.evaluate(() => window.__D['cardChecks/bbb-church'].state === 'back' && window.__D['cards/bbb-church'].wait === false), 'Send it back, with the reason');
+    await page.click('#cards-all summary');
+    const row = page.locator('.card-row').filter({ hasText: 'First Church' });
+    await row.getByRole('button').click(); await row.getByRole('button', { name: /Click again/ }).click();
+    await page.waitForFunction(() => !window.__D['cards/aaa-church']);
+    check(await page.evaluate(() => !window.__D['approved/aaa-church'] && !window.__D['cardChecks/aaa-church']), 'Remove takes all three records, after a second click');
+    await page.setViewportSize({ width: 390, height: 844 });
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= 390) && errs.length === 0, 'the owner’s page fits a phone, with no errors' + errs.join(' '));
+    await context.close();
+  }
 };

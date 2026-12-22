@@ -14,6 +14,8 @@
  * C and D carry the Seriously ill list's small record since rules-room step 2b (D3): the seeded person is on the list, so each write
  * stamps the entry (_at) and sets (C, a new last visit) or deletes (D, care level 3) careIll/x1 beside it, as Store.careOps does.
  * N (asking to join a Midweek Group, the fourth person on one sign-in) was added by find-group-opus-55 (docs/GROUPS-PLAN.md step 3).
+ * X (sending a petty cash spend with its slip), Y (a Keeper approving a transfer between tins) and Z (posting a Library review), each on the
+ * sign-in shared by four, were added by rule-steps-open-paths (step R3 of claude/rules-room-3-plan-fable.md).
  * W (a person's own record: "more than one service a day" and happy to cover) was added by roster-conflicts-data
  * (docs/architecture/handover/roster-conflicts-design.md 6): the fourth person on one sign-in, whose record still holds the old noCelebrate.
  * R to V were added by teams-data (docs/architecture/handover/teams-design.md 7.4): a department's leader saving a team, one of a team's scheduled
@@ -100,6 +102,25 @@ const teamSeed = () => ({ 'teams/tdept': { name: 'Music', rosteredBy: 'leaders',
 const lineupDoc = more => Object.assign({ kind: 'lineup', name: 'Band A', teamId: 'tdept', memberIds: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'],
   seats: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'].map(id => ({ id, p: 'tp1', n: id.toUpperCase() + '.' })), times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: 'm1', order: 1, note: '' }, more);
 const batch = (d, ops) => { const b = d.batch(); ops.forEach(([k, p, x]) => k === 'set' ? b.set(d.doc(p), x) : k === 'update' ? b.update(d.doc(p), x) : b.delete(d.doc(p))); return b.commit(); };
+
+// The Library (Z): the review and its item's score go in one write, the score as a merge (which batch() above doesn't do)
+const inc = n => firebase.firestore.FieldValue.increment(n);
+const reviewOf = (pid, name, stars, more) => Object.assign({ bookId: 'bk2', personId: pid, name, stars, text: 'A good read', agreed: true, notice: 1, at: at(), hidden: false }, more);
+const scored = (d, review, s, c, last) => { const b = d.batch(); review(b);
+  b.set(d.doc('libraryStats/ratings'), { b: { bk2: { s: inc(s), c: inc(c) } }, last, at: at() }, { merge: true }); return b.commit(); };
+// Four attendees on one sign-in (the fourth, Di, writes), an item others have already rated
+const libSeed = more => Object.assign(base(), { 'settings/church': Object.assign({}, church, { librarianIds: ['lb1'] }),
+  'people/q1': P('Ada', 'Four', { category: 'Attender' }), 'people/q2': P('Bo', 'Four', { category: 'Attender' }), 'people/q3': P('Cy', 'Four', { category: 'Attender' }),
+  'people/q4': P('Di', 'Four', { category: 'Attender' }), 'books/bk2': { title: 'Mere Christianity', copies: 1, out: 0 },
+  'libraryStats/ratings': { b: { bk2: { s: 14, c: 4 } }, last: 'q1~bk2', at: at() } }, more);
+// Petty cash (X): the entry path L leaves behind – cash out of the tin, no slip yet
+const cashOut = { tin: 'lt', type: 'spend', kind: 'cash', taken: 3000, amount: 3000, what: 'Tea and milk', category: 'Refreshments', date: today, by: 'q1',
+  status: 'cash-out', keeperOk: '', secondOk: '', note: '', step: 2, createdAt: today + ' 10:00', updatedAt: today + ' 10:00' };
+const officeTin = more => Object.assign({ name: 'Office tin', kind: 'shared', users: ['q1', 'q4'], float: 200000, low: 50000, colour: 'sage', active: true,
+  cash: 200000, steps: 1, lastEntry: 'ltop' }, more);
+// (Y): R200 from the office tin to another, recorded by an Administrator, waiting
+const waitingMove = { tin: 'lt', toTin: 'lt2', type: 'transfer', amount: 20000, by: 'a1', status: 'waiting', keeperOk: '', secondOk: '', note: 'Cash for the youth camp',
+  date: today, what: '', category: '', step: 0, toStep: 0 };
 
 const PATHS = [
   { id: 'A', what: 'an ordinary reply in Messages, the fourth person on one sign-in', anchor: "      allow create: if anyone() && okAt()\n        && (!id.matches('^(chain|needed|rr|rl",
@@ -201,7 +222,25 @@ const PATHS = [
     run: db => db('four@example.com').collection('serveOffers').where('leadId', '==', 'q4').get() },
   { id: 'W', what: 'the fourth person on one sign-in ticks "more than one service a day" on their own record (and takes themselves off happy to cover)', anchor: ['match /people/{id}', '      allow update: if (manager()'],
     seed: () => Object.assign(base(), { 'people/q4': P('Di', 'Four', { serveDouble: true, noCelebrate: true }) }),
-    run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) }
+    run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) },
+  // X to Z (rule-steps-open-paths). X: "I took cash", then later the slip: the spend is sent for approval with R2.50 change going back into
+  // the tin, so the entry, its slip and the tin's total go in one write (as Store.pettySave saves it)
+  { id: 'X', what: 'the person who took petty cash sends the spend with its slip, on a sign-in shared by four: entry, slip and tin in one write', anchor: '      allow update: if anyone() && pettyUpdate(id,',
+    seed: () => Object.assign(base(), { 'pettyTins/lt': officeTin({ cash: 197000, steps: 2, lastEntry: 'pcl1' }), 'pettyEntries/pcl1': cashOut }),
+    run: db => batch(db('four@example.com'), [
+      ['set', 'pettySlips/pcl1', { data: 'data:image/jpeg;base64,AAAA', at: today + ' 11:00' }],
+      ['set', 'pettyEntries/pcl1', Object.assign({}, cashOut, { status: 'waiting', amount: 2750, slipAt: 'x', step: 3 })],
+      ['update', 'pettyTins/lt', { cash: 197250, steps: 3, lastEntry: 'pcl1', updatedAt: today + ' 11:00' }]]) },
+  { id: 'Y', what: 'a Keeper (not an Administrator) on a sign-in shared by four approves a transfer: the entry and both tins in one write', anchor: '      allow update: if anyone() && pettyUpdate(id,',
+    seed: () => Object.assign(base(), { 'settings/church': Object.assign({}, church, { keepers: { petty: ['q1'] } }), 'pettyTins/lt': officeTin(),
+      'pettyTins/lt2': { name: 'Youth tin', kind: 'personal', users: ['v1'], float: 100000, active: true, cash: 50000, steps: 1, lastEntry: 'ltop2' }, 'pettyEntries/x1': waitingMove }),
+    run: db => batch(db('four@example.com'), [
+      ['update', 'pettyTins/lt', { cash: 180000, steps: 2, lastEntry: 'x1' }],
+      ['update', 'pettyTins/lt2', { cash: 70000, steps: 2, lastEntry: 'x1' }],
+      ['set', 'pettyEntries/x1', Object.assign({}, waitingMove, { keeperOk: 'q1', status: 'approved', step: 2, toStep: 2 })]]) },
+  { id: 'Z', what: 'the fourth person on one sign-in posts a Library review: the review and its score in one write', anchor: ['match /bookReviews/{rid}', '      allow create: if mineNew() && okReview('],
+    seed: () => libSeed(),
+    run: db => { const d = db('four@example.com'); return scored(d, b => b.set(d.doc('bookReviews/q4~bk2'), reviewOf('q4', 'Di Four', 5)), 5, 1, 'q4~bk2'); } }
 ];
 
 const cal = await fits(RULES.replace('    match /audit/{id} {', '    match /stepPad/{id} { allow write: if true; }\n    match /audit/{id} {'),

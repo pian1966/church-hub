@@ -103,6 +103,10 @@ Members see their own family (and give consent for their children), smart lists 
   - ⬜ **The rules are at Firebase's ceiling** (the Architect's plan: `docs/architecture/handover/rules-room-plan.md`; every later rules
     change reads its sections 5 and 6 first). **True size, second reading (12 Dec 2026, after step 1 part B): 242,282** of Firebase's
     256,000 compiled bytes (form V1; there is no V2), so 13,718 bytes of real room (the first reading was 247,075). The estimate says 242,789 (0.21% high; the test stopped at 250,000 then, so 7,211 of room under the test; it stops at 247,000 since 0.160.18). The steps:
+    **Three more writes are watched since 22 Dec 2026** (`rule-steps-open-paths`, the fourth on one sign-in): X, a petty cash spend sent
+    with its slip, 850 steps; Y, a Keeper approving a transfer between tins, 880; Z, posting a Library review, 713 (the tool stops above 900).
+    ⬜ **A librarian who is the fourth person on one sign-in cannot hide a review**: the database refuses it at 1,000 steps, on the rules
+    before and after round 3 (the main person on a shared sign-in, and one person alone, can). Needs the Architect.
     1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
        changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
        `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board

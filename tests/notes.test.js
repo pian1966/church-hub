@@ -148,5 +148,19 @@ console.log('May be overcommitted');
   ok(N.work({}, Date.now()).notes.length === 1 && N.work({ over: null }, Date.now()).notes.length === 0, 'the screens can supply it (Notes.provide); an explicit answer of none wins');
 }
 
+console.log('The Leave Manager check (Administrators and the Rector)');
+{
+  const d = { me: 'p01', n: 3, day: '2027-03-08', at: '2027-03-08T04:41:00.000Z' };
+  const n = N.leaveCheck(d, Date.now());
+  ok(n.length === 1 && n[0].id === 'lc_20270308_p01' && n[0].id === N.leaveCheckId('2027-03-08', 'p01') && n[0].local === true && n[0].about === 'leaveCheck' && n[0].fromId === 'robot',
+    'one note for the reader, its id the day the robot ran and the reader, from Church & Trellis');
+  ok(n[0].body === '3 leave bookings don’t match between Leave Manager and Church & Trellis' && N.leaveCheck(Object.assign({}, d, { n: 1 }), 0)[0].body === '1 leave booking doesn’t match between Leave Manager and Church & Trellis',
+    '…a count in words – never a name, a date or the kind of leave');
+  ok(n[0].createdAt === '2027-03-08 04:41', '…dated when the robot ran, not now');
+  ok(N.leaveCheck(Object.assign({}, d, { n: 0 }), 0).length === 0 && N.leaveCheck(Object.assign({}, d, { me: '' }), 0).length === 0, 'everything matches, or nobody reading: no note');
+  N.provide('over', () => null); N.provide('leaveCheck', () => d);
+  ok(N.work({}, Date.now()).notes.map(m => m.about).join() === 'leaveCheck' && N.work({ leaveCheck: null }, Date.now()).notes.length === 0, 'the Leave screen supplies it (Notes.provide)');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nAll notes tests passed');
 process.exit(fails ? 1 : 0);

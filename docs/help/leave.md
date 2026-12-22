@@ -106,6 +106,26 @@ Until the church stops using Elvanto, approved leave can be added to Elvanto's U
 it on and see its results under **Leave → Elvanto**. Change leave in Church & Trellis, not in Elvanto – otherwise the robot can't
 keep it up to date.
 
+## Why does Church & Trellis say leave bookings don't match Leave Manager?
+For: Administrators, the Senior Pastor
+Also asked: Leave Manager check. Bookings don't match. In Leave Manager only. Comparing with the old leave sheet.
+
+While the church uses Leave Manager (the old Google Sheet) and Church & Trellis's Leave side by side, a robot compares the two
+once a day. When a booking is in one and not the other, Administrators and the Senior Pastor get an email and a note in
+**Messages** with how many – never names or dates. **See which** (or the line in To do) opens **Leave Manager check**, with
+the bookings **In Leave Manager only**, those **In Church & Trellis only**, and any staff it **Couldn’t match these staff by
+email**. It is also a tab under **Leave** whenever the robot has checked, so you can see **Everything matches.** and when it
+**Last checked**. Only approved leave, and requests waiting for more than 3 days, that haven't finished yet are checked; different
+dates or a different status for the same booking aren't flagged. Nothing is changed in either system – put each one right by
+hand. Staff are matched by email: if someone is listed as couldn't be matched, make their email the same in **People** and in
+Leave Manager.
+
+The robot can't read leave in Church & Trellis itself. Administrators' and the Senior Pastor's apps keep a list of open
+bookings for it (dates and kinds of leave, never reasons) whenever they have Church & Trellis open, so the page says on what
+day Church & Trellis's bookings were taken. If none of them has opened the app for more than 3 days, the robot waits rather
+than compare an old list. If the robot itself hasn't run for 3 days, Administrators get a To do line: **The Leave Manager
+check hasn’t run since** a date. The check stops when Leave Manager is switched off.
+
 ## Do emails go out about leave automatically?
 For: Staff, Administrators
 

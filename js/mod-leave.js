@@ -46,6 +46,8 @@
     if (isLeaveAdmin() || amStandIn(d)) t.push(['approvals', T('Approvals')]);
     if (seesAll()) t.push(['team', T('Team balances')]);
     if (seesAll() || amStandIn(d)) t.push(['away', T('Who’s away')]);
+    // The Leave Manager check: only while the robot has left a result (so it goes when the records are deleted at switch-over)
+    if (seesAll() && typeof LeaveCheck !== 'undefined' && S.get('leaveCheck', 'result')) t.push(['check', T('Leave Manager check')]);
     if (isLeaveAdmin()) { t.push(['settings', T('Settings')]); t.push(['elvanto', 'Elvanto']); }
     return t.length > 1 ? '<nav class="seg" aria-label="' + esc(T('Leave')) + '" style="margin-bottom:18px">' + t.map(function (x) { return '<a href="#/leave' + (x[0] ? '/' + x[0] : '') + '" class="' + (x[0] === active ? 'on' : '') + '">' + x[1] + '</a>'; }).join('') + '</nav>' : '';
   }
@@ -188,6 +190,46 @@
     });
   });
   function utcLocal(s) { if (!s) return ''; var d = new Date(String(s).replace(' ', 'T') + (/Z$|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')); return isNaN(d) ? s : H.fmt(LeaveCore.iso(d)) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  /* ---------- the Leave Manager check (robot/leave-check.js; Administrators and the Rector) ---------- */
+  var auditedCheck = false;
+  function checkResult() { var r = S.get('leaveCheck', 'result'); return r ? LeaveCheck.read(r) : null; }
+  /** How many bookings to tell about now (0 when the robot hasn't run in the last 3 days). */
+  function checkCount() { return typeof LeaveCheck === 'undefined' ? 0 : LeaveCheck.count(S.get('leaveCheck', 'result'), H.today()); }
+  /** The day the robot last ran, when that was 3 or more days ago ('' otherwise): it has stopped, so silence isn't "all is well". */
+  function checkStopped() { var r = typeof LeaveCheck === 'undefined' ? null : S.get('leaveCheck', 'result'); return r && LeaveCheck.stale(r, H.today()) ? r.day : ''; }
+  /** Bookings in Leave Manager but not here, here but not in Leave Manager, and staff who couldn't be matched by email. Nothing is changed. */
+  function renderCheck(d) {
+    var r = typeof LeaveCheck === 'undefined' ? null : checkResult();
+    if (!r || !r.day) return '<p class="empty">' + T('Not checked yet – the robot runs once a day.') + '</p>';
+    if (!auditedCheck) { auditedCheck = true; S2.audit('Opened the Leave Manager check (includes sick leave)', 'leave'); }
+    var nameOf = function (pid) { var p = pid ? S.get('people', pid) : null; return p ? H.name(p) : T('Someone'); };
+    var byId = {}; d.requests.forEach(function (x) { if (!x.synthetic) byId[LeaveCheck.code(x.id)] = x; });   // the result holds ids in their coded form
+    var table = function (rows) {
+      return '<div class="panel table-wrap"><table class="simple"><thead><tr><th>' + T('Staff') + '</th><th>' + T('Kind of leave') + '</th><th>' + T('Dates') + '</th><th>' + T('Status') + '</th></tr></thead><tbody>' +
+        rows.map(function (x) { return '<tr><td>' + esc(nameOf(x.staffId)) + '</td><td>' + esc(typeOf(d, x.type).name) + '</td><td>' + esc(range(x)) + '</td><td>' + pill(x.status) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    };
+    var h = '<p class="muted">' + T('Bookings that are in one system but not the other. Nothing is changed in either – put each right by hand, in Leave Manager or here.') + ' ' + esc(T('Last checked {date}.', { date: H.fmt(r.day, true) })) +
+      (r.ctDay ? ' ' + esc(T('Church & Trellis’s bookings as they were on {date}.', { date: H.fmt(r.ctDay, true) })) : '') + '</p>';
+    if (LeaveCheck.stale(r, H.today())) h = '<p class="note warn">' + esc(T('The Leave Manager check hasn’t run since {date}', { date: H.fmt(r.day, true) })) + '. ' +
+      esc(T('To see why, look in GitHub → Actions → Leave Manager check; docs/LEAVE-CHECK.md says how it is set up.')) + '</p>' + h;
+    var here = r.ctOnly.map(function (id) { return byId[id]; }).filter(Boolean);
+    if (!r.lmOnly.length && !here.length && !r.lmStaffOut.length && !r.ctStaffOut.length) return h + '<p class="empty">' + T('Everything matches.') + '</p>';
+    if (r.lmOnly.length) h += '<section class="block"><h2>' + T('In Leave Manager only') + '</h2>' + table(r.lmOnly) + '</section>';
+    if (here.length) h += '<section class="block"><h2>' + T('In Church & Trellis only') + '</h2>' + table(here) + '</section>';
+    if (r.lmStaffOut.length || r.ctStaffOut.length) {
+      h += '<section class="block"><h2>' + T('Couldn’t match these staff by email') + '</h2><p class="muted">' + T('Their bookings can’t be checked until the email address is the same in People and in Leave Manager.') + '</p><ul>' +
+        r.ctStaffOut.map(function (pid) { return '<li>' + esc(nameOf(pid)) + '</li>'; }).join('') +
+        r.lmStaffOut.map(function (id) { return '<li>' + esc(T('Leave Manager staff number {id}', { id: id })) + '</li>'; }).join('') + '</ul></section>';
+    }
+    return h;
+  }
+  // js/notes.js asks for the note about the Leave Manager check here (counts only), for Administrators and the Rector
+  if (typeof Notes !== 'undefined' && Notes.provide) Notes.provide('leaveCheck', function () {
+    var u = H.user(); if (!u || !seesAll() || (H.isOn && !H.isOn('leave'))) return null;
+    var r = S.get('leaveCheck', 'result'), n = checkCount();
+    return n ? { me: u.id, n: n, day: r.day, at: r.at, T: T, TN: TN } : null;
+  });
+
   function renderElvanto(d) {
     var el = elvSettings(), list = S.list('elvantoSync').slice(), rs = S.get('robotStatus', 'elvanto') || {};
     var order = { Failed: 0, Check: 1, Waiting: 2, Done: 3 };
@@ -572,6 +614,9 @@
       var probs = ElvantoSync.problems(S.list('elvantoSync'), Date.now());
       if (probs.length) out.push({ text: TN('{n} Elvanto update to check', '{n} Elvanto updates to check', probs.length), href: '#/leave/elvanto', tag: 'Elvanto' });
       if (weeklyDue(d)) out.push({ text: T('Email the staff who is away this week'), href: '#/leave/weekly' });
+      var nc = checkCount(), stopped = checkStopped();
+      if (stopped) out.push({ text: T('The Leave Manager check hasn’t run since {date}', { date: H.fmt(stopped, true) }), href: '#/leave/check' });
+      else if (nc) out.push({ text: TN('{n} leave booking to check against Leave Manager', '{n} leave bookings to check against Leave Manager', nc), href: '#/leave/check' });
       if (reminderDue(d)) out.push({ text: T('Send the “use it or lose it” leave reminders'), href: '#/leave/reminders' });
       return out;
     },
@@ -591,7 +636,7 @@
       }
       if (v === 'reminders' && isLeaveAdmin()) return renderReminders(d);
       if (v === 'dashboard' && isLeaveAdmin() && !auditedDash) { auditedDash = true; S2.audit('Opened the leave Dashboard (includes sick leave)', 'leave'); }
-      var body = v === 'dashboard' && isLeaveAdmin() ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : v === 'elvanto' && isLeaveAdmin() ? renderElvanto(d) : v === 'settings' && isLeaveAdmin() ? renderSettings(d) : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? renderApprovals(d) : v === 'team' && seesAll() ? renderTeam(d) : v === 'away' ? renderAway(d) : takesLeave(d) ? renderMine(d) : renderAway(d);
+      var body = v === 'check' && seesAll() ? renderCheck(d) : v === 'dashboard' && isLeaveAdmin() ? (weeklyDue(d) ? '<p class="note info">' + T('This week’s “who’s away” email hasn’t been sent yet.') + ' <a href="#/leave/weekly">' + T('Write it') + '</a> · <button class="link" data-act="leave:weeklydone">' + T('Mark as sent') + '</button></p>' : '') + LeaveReports.dashboard(d, { range: range }) : v === 'elvanto' && isLeaveAdmin() ? renderElvanto(d) : v === 'settings' && isLeaveAdmin() ? renderSettings(d) : v === 'approvals' && (isLeaveAdmin() || amStandIn(d)) ? renderApprovals(d) : v === 'team' && seesAll() ? renderTeam(d) : v === 'away' ? renderAway(d) : takesLeave(d) ? renderMine(d) : renderAway(d);
       return '<div class="page-head"><div><h1>' + T('Leave') + '</h1><p class="lead">' + T('Staff leave with the same rules as Leave Manager: only working days count, public holidays are free, and approved leave keeps people off the roster.') + '</p></div>' +
         (takesLeave(d) || isLeaveAdmin() ? '<button class="btn primary" data-act="leave:request">' + H.icon(H.ICON.plus, 18) + (takesLeave(d) ? T('Request leave') : T('Book leave')) + '</button>' : '') + '</div>' + tabs(d, v) + body;
     },

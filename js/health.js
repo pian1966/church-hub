@@ -19,8 +19,8 @@
  *   noLeader     (fortnightly) Care Groups and Midweek Groups with no leader
  *   lateDeclines (fortnightly) turns in the last 8 weeks that someone said they couldn't make on the day of the service or the day before
  *                              (from `declinedAt`; a count, never a name – never a scorecard for a volunteer)
- *   thinTeams    (monthly)     roles with turns in the next 4 weeks that have fewer regular volunteers (not on a break, not an emergency
- *                              helper, not a trainee) than twice the number they need
+ *   thinTeams    (monthly)     roles with turns in the next 4 weeks that have fewer regular volunteers (not on a break or an emergency
+ *                              helper at every service they do there, not a trainee) than twice the number they need
  *   trainees     (monthly)     people still being trained in a role (`skills.trainee`), waiting to be signed off
  *   retention    (monthly)     people who left longer ago than the retention period and are waiting under Privacy → Retention
  *   petty…       with d.petty: weekly – waiting over a week (transfers are already inside Petty's waitingLong), money owed over a week,
@@ -79,14 +79,18 @@ var Health = (function () {
       var s = sv[a.serviceId]; return s && a.status === 'declined' && a.declinedAt && String(a.declinedAt).slice(0, 10) >= addDays(s.date, -1);
     });
   }
-  /** Roles with turns in the next 4 weeks and fewer than twice as many regular volunteers as they need. */
+  /** The roster engine, which reads what a person's record means (their "how often" at each service, breaks). */
+  function roster() { return typeof RosterCore !== 'undefined' ? RosterCore : require('./roster.js'); }
+  /** Roles with turns in the next 4 weeks and fewer than twice as many regular volunteers as they need. Someone is left out only when
+   *  everything they do in the role is a break or emergency only. */
   function thinTeams(d) {
+    var posById = {}; (d.positions || []).forEach(function (p) { posById[p.id] = p; });
     var byId = {}; (d.people || []).forEach(function (p) { byId[p.id] = p; });
     var until = addDays(d.today, 28), sv = {}, used = {}, regular = {};
     (d.services || []).forEach(function (s) { if (s.date >= d.today && s.date <= until && !s.cancelled) sv[s.id] = 1; });
     (d.assignments || []).forEach(function (a) { if (sv[a.serviceId]) used[a.positionId] = 1; });
     (d.skills || []).forEach(function (k) {
-      var p = byId[k.personId]; if (!p || isGone(p) || k.trainee === true || k.frequency === 'break' || k.frequency === 'emergency') return;
+      var p = byId[k.personId]; if (!p || isGone(p) || k.trainee === true || roster().notRegular(k, posById[k.positionId], d.today)) return;
       regular[k.positionId] = (regular[k.positionId] || 0) + 1;
     });
     return (d.positions || []).filter(function (p) { return used[p.id] && (regular[p.id] || 0) < 2 * (p.needed || 1); });

@@ -1233,5 +1233,178 @@ console.log('Trainees in auto-fill');
   }
 }
 
+/* ---------- "How often" at each service: docs/architecture/handover/per-service-frequency-design.md section 9, the engine's tests ---------- */
+{
+  const P = (id, more = {}) => Object.assign({ id, firstName: id.toUpperCase(), lastName: 'X', active: true }, more);
+  const sk = (personId, positionId, frequency, more = {}) => Object.assign({ personId, positionId, frequency }, more);
+  const T8 = '08:00', T10 = '10:00', T17 = '17:00', sun = i => R.addDays('2027-01-03', i * 7);
+  const svc = (date, slot, more = {}) => Object.assign({ id: date + '@' + slot, date, time: slot, slot, name: slot }, more);
+  const weeks = (n, slots, from = 0) => Array.from({ length: n }, (_, i) => slots.map(s => svc(sun(i + from), s))).reduce((a, b) => a.concat(b), []);
+  const pos = (id, more = {}) => Object.assign({ id, teamId: 'music', name: id[0].toUpperCase() + id.slice(1), needed: 1 }, more);
+  const church = (people, positions, skills, services, more = {}) => Object.assign({ people: people.map(p => typeof p === 'string' ? P(p) : p), positions, skills, services, assignments: [], groups: [], away: [] }, more);
+  const fill = (d, opts) => R.autoFill(d, d.services.map(s => s.id), opts);
+  const of = (r, pid, position) => r.assignments.filter(a => a.personId === pid && (!position || a.positionId === position));
+  const days = l => l.map(a => a.serviceId.slice(0, 10));
+  const gaps = l => l.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(l[i])) / 864e5));
+  const place = (date, slot, personId, positionId, more = {}) => Object.assign({ id: 'h-' + date + slot + personId + positionId, serviceId: date + '@' + slot, positionId, personId, status: 'accepted' }, more);
+  const reader = pos('reader', { times: [T10] }), guitar = pos('guitar', { times: [T17] });
+
+  console.log('How often at each service: each position on its own rhythm (tests 1, 10)');
+  {
+    // Sipho reads monthly at 10am and plays guitar weekly at 5pm; three others read monthly too
+    const d = church(['sipho', 'r1', 'r2', 'r3'], [reader, guitar], [sk('sipho', 'reader', 'monthly'), sk('sipho', 'guitar', 'weekly'), sk('r1', 'reader', 'monthly'), sk('r2', 'reader', 'monthly'), sk('r3', 'reader', 'monthly')], weeks(8, [T10, T17]));
+    const r = fill(d);
+    ok(of(r, 'sipho', 'guitar').length === 8, '1: the weekly guitarist plays every week (' + of(r, 'sipho', 'guitar').length + ' of 8)');
+    ok(of(r, 'sipho', 'reader').length === 2 && gaps(days(of(r, 'sipho', 'reader'))).join() === '28', '1: …and reads about once in four, like the others (' + of(r, 'sipho', 'reader').length + ' of 8)');
+    ok(!r.gaps.length && !R.overcommitted(Object.assign({}, d, { people: [P('sipho', { serveMany: true })], assignments: r.assignments })).sipho, '1: nothing is left empty, and nobody is asked more than they chose in either');
+    const q = church(['q', 'r1', 'r2'], [reader, guitar], [sk('q', 'reader', 'quarterly'), sk('q', 'guitar', 'weekly'), sk('r1', 'reader', 'weekly'), sk('r2', 'reader', 'weekly')], weeks(26, [T10, T17]));
+    const rq = fill(q), read = days(of(rq, 'q', 'reader'));
+    ok(read.length >= 2 && gaps(read).every(n => n >= 84), '10: a quarterly reader who plays every week is asked to read, never within 84 days (' + gaps(read).join() + ')');
+    const alone = fill(church(['q'], [reader, guitar], q.skills.slice(0, 2), weeks(12, [T10, T17])));
+    ok(of(alone, 'q', 'reader').length === 1 && of(alone, 'q', 'guitar').length === 12, '10: …a hard stop: once in 12 weeks even when nobody else can read');
+  }
+
+  console.log('How often at each service: one position, several services (tests 4, 5, 6)');
+  {
+    const door = pos('door', { times: [T8, T10, T17] }), others = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6'];
+    const rest = others.map(o => sk(o, 'door', 'fortnightly')), three = rest.slice(0, 3).map(k => Object.assign({}, k, { times: [T10] }));
+    const own = Object.assign(sk('v', 'door', 'monthly'), { times: [T10, T17], at: { [T17]: 'weekly' } });
+    const d4 = church(['v'].concat(others), [door], [own].concat(three), weeks(12, [T10, T17]));
+    const r4 = fill(d4), at = (r, slot) => r.assignments.filter(a => a.personId === 'v' && a.serviceId.endsWith(slot)).map(a => a.serviceId.slice(0, 10));
+    ok(at(r4, T17).length === 12 && at(r4, T10).length >= 2 && gaps(at(r4, T10)).every(n => n >= 28), '4: weekly at 5pm and monthly at 10am: both honoured (' + at(r4, T17).length + ' and ' + at(r4, T10).length + ' in 12 weeks)');
+    const shared = sk('v', 'door', 'monthly', { times: [T8, T10] });
+    const d5 = church(['v'].concat(others), [door], [shared].concat(rest), weeks(12, [T8, T10])), r5 = fill(Object.assign({}, d5, { rosterDouble: true })), all5 = days(of(r5, 'v'));
+    ok(all5.length >= 2 && gaps(all5).every(n => n >= 28), '5: monthly at 8am or 10am: at most one place in 28 days across the two (' + all5.join(', ') + ')');
+    // With the church's switch (rosterDouble) off, auto-fill has always been able to use someone at two services on ONE day; kept, so rosters stay as they were (test 7)
+    const day5 = days(of(fill(d5), 'v')).filter((x, i, l) => l.indexOf(x) === i);
+    ok(day5.length >= 2 && gaps(day5).every(n => n >= 28), '5: …with one service a day not switched on, one Sunday in 28 days across the two');
+    const two = sk('v', 'door', 'monthly', { times: [T8, T10], at: { [T8]: 'monthly', [T10]: 'monthly' } });
+    const r6 = fill(church(['v'].concat(others), [door], [two].concat(rest), weeks(4, [T8, T10])));
+    ok(at(r6, T8).length === 1 && at(r6, T10).length === 1, '6: monthly at 8am and monthly at 10am may get one of each in a month');
+    ok(R.commitOf(two, T8) === 'v|door|' + T8 && R.commitOf(shared, T8) === 'v|door|~' && R.commitOf(shared, T8) === R.commitOf(shared, T10) && R.commitOf(null, T8) === '', 'commitOf: a service with its own line is its own commitment, the rest share one');
+  }
+
+  console.log('How often at each service: old records are rostered exactly as before (tests 7, 8, 9)');
+  {
+    const F = require('./fixtures/one-position.js'), was = require('./fixtures/one-position-rosters.json');
+    const now = was.map(w => F.rosterOf(R, w.seed)), off = was.filter((w, i) => w.places !== now[i].places || w.gaps !== now[i].gaps || w.print !== now[i].print);
+    ok(was.length === F.SEEDS && was.some(w => w.places.length > 2000), '7: the rosters made on main before this change are here (' + was.length + ' made-up churches)');
+    ok(!off.length, '7: people with one position get exactly the roster they got before, reasons and gaps too' + (off.length ? ' – not in ' + off.map(w => w.seed).join() : ''));
+    ok(R.freqAt({ frequency: 'monthly', times: [T8, T10] }, T8, sun(0)) === 'monthly' && R.freqAt({ frequency: 'monthly', times: [T8, T10] }, T10) === 'monthly', '7: an old record reads as one shared group');
+    const words = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'emergency', 'occasional', 'break', '', undefined];
+    ok(words.every(w => R.freqAt({ frequency: w }, T10, sun(0)) === (w || '')), '8: every value ever saved reads as it did');
+    const one = w => fill(church(['a'], [pos('door')], [sk('a', 'door', w)], weeks(1, [T10]))).assignments.length;
+    ok(words.map(one).join() === '1,1,1,1,0,1,0,1,1', '8: …and is asked, or not asked, as before');
+    ok([T8, T10, T17, 'good-friday', ''].every(s => R.servesAt({ times: [] }, s)) && R.freqsOf({ frequency: 'monthly', times: [] }, pos('x', { times: [T8] })).join() === 'monthly', '9: no services named still means every service the position runs at');
+    ok(fill(church(['a'], [pos('door', { times: [T8] })], [sk('a', 'door', 'weekly')], weeks(2, [T8, T10]))).assignments.every(a => a.serviceId.endsWith(T8)), '9: …a position at one service needs none');
+  }
+
+  console.log('How often at each service: emergency only and breaks (tests 11, 12, 13)');
+  {
+    const door = pos('door', { times: [T10, T17] }), skill = more => sk('v', 'door', 'weekly', Object.assign({ times: [T10, T17] }, more));
+    const run = (more, opts, n = 4) => fill(church(['v'], [door], [skill(more)], weeks(n, [T10, T17])), opts), count = (r, t) => of(r, 'v').filter(a => a.serviceId.endsWith(t)).length;
+    const em = { at: { [T17]: 'emergency' } };
+    ok(count(run(em), T17) === 0 && count(run(em), T10) === 4, '11: emergency only at 5pm: not asked there, asked as usual at 10am');
+    ok(run(em, { emergency: true }).assignments.filter(a => a.source === 'emergency').every(a => a.serviceId.endsWith(T17)) && count(run(em, { emergency: true }), T17) > 0, '11: …Emergency fill asks them at 5pm, and says so there only');
+    ok(count(run({ pause: { [T10]: '' } }), T10) === 0 && count(run({ pause: { [T10]: '' } }), T17) === 4, '12: a break at 10am: never there, still at 5pm');
+    ok(!run({ pause: { '*': '' } }).assignments.length && !run({ pause: { '*': '' }, at: { [T17]: 'weekly' } }, { emergency: true }).assignments.length, '12: a break from the position: never, whatever each service says');
+    const d = church(['v'], [door], [skill({ times: [T10], pause: { [T10]: sun(5) } })], weeks(13, [T10])), kept = JSON.stringify(d), r = fill(d);
+    ok(days(of(r, 'v')).join() === [6, 7, 8, 9, 10, 11, 12].map(sun).join(), '13: a break until ' + sun(5) + ': not on or before it, placed after it, in one quarterly fill');
+    ok(JSON.stringify(d) === kept, '13: …and nothing was written');
+    const k = skill({ pause: { [T10]: sun(5) } });
+    ok(R.freqAt(k, T10, sun(5)) === 'break' && R.freqAt(k, T10, sun(6)) === 'weekly' && R.freqAt(k, T10) === 'break' && R.freqAt(k, T17, sun(1)) === 'weekly', 'freqAt: the last day of a break is still a break; without a day a dated break counts');
+    ok(R.freqAt({ frequency: 'break', at: { [T17]: 'weekly' } }, T17, sun(50)) === 'break', 'the old “break” is the whole position, with no end');
+  }
+
+  console.log('How often at each service: services that are not ordinary (tests 15, 16, 17)');
+  {
+    const door = pos('door', { times: [T10] }), all = weeks(5, [T10]); all[2] = R.setCancelled(all[2], true, 'Flood');
+    const d = church(['a', 'b'], [door], [sk('a', 'door', 'weekly'), sk('b', 'door', 'weekly')], all), r = fill(d);
+    ok(r.assignments.length === 4 && !r.assignments.some(a => a.serviceId === all[2].id) && !r.gaps.length, '15: a cancelled service gets no places and no gap, even when its id is passed to autoFill');
+    const team = { id: 'L', kind: 'lineup', name: 'Band', teamId: 'music', memberIds: ['a'], seats: [{ id: 'a', p: 'door', n: 'A' }], times: [T10], every: 'weekly', ifAway: 'standin' };
+    const byHand = R.placeLineup(Object.assign({}, d, { groups: [team] }), team, all[2], { byHand: true });
+    ok(!byHand.placed && !byHand.add.length && byHand.why === 'Cancelled' && !fill(Object.assign({}, d, { groups: [team] })).assignments.some(a => a.serviceId === all[2].id), '15: …nor by putting a team on, by hand or not');
+    const q = [svc(sun(0), T10, { cancelled: true }), svc(sun(1), T10)];
+    ok(fill(church(['a'], [door], [sk('a', 'door', 'quarterly')], q, { assignments: [place(sun(0), T10, 'a', 'door')] })).assignments.length === 1, '15: …and it does not count as served');
+    const gf = svc('2027-03-26', 'good-friday', { time: '09:00' }), any = pos('door', { times: [T10, 'good-friday'] });
+    const s = church(['a', 'b', 'c', 'z'], [Object.assign({}, any, { needed: 4 })], [sk('a', 'door', 'weekly'), sk('b', 'door', 'weekly', { times: [T10] }), sk('c', 'door', 'monthly', { times: ['good-friday'] }), sk('z', 'door', 'weekly', { times: [T10, 'good-friday'], at: { 'good-friday': 'emergency' } })], [gf], { specialSlots: ['good-friday'] });
+    ok(fill(s).assignments.map(a => a.personId).sort().join() === 'a,c', '16: Good Friday: people who serve at every service or named it; not “10am only”, nor emergency only there');
+    const com = church(['a', 'b'], [pos('server', { communion: true })], [sk('a', 'server', 'weekly', { at: { [T10]: 'weekly' }, times: [T10] }), sk('b', 'server', 'weekly')], weeks(4, [T10]), { noCommunion: [1, 2, 3].map(i => sun(i) + '@' + T10) });
+    ok(fill(com).assignments.every(a => a.serviceId === sun(0) + '@' + T10) && fill(com).assignments.length === 1, '17: a communion position is filled only where there is communion, however often people chose');
+  }
+
+  console.log('How often at each service: learners, cover and the picker (tests 18, 19)');
+  {
+    const door = pos('door', { times: [T10, T17] });
+    const learner = sk('t', 'door', 'weekly', { trainee: true, times: [T10, T17], at: { [T17]: 'weekly' }, pause: { [T10]: '' } });
+    const r = fill(church(['a', 't'], [door], [sk('a', 'door', 'weekly'), learner], weeks(1, [T10, T17])));
+    ok(of(r, 'a').length === 2 && of(r, 't').length === 1 && of(r, 't')[0].trainee === true && of(r, 't')[0].serviceId.endsWith(T17), '18: a learner is only ever an extra, and not where they are on a break');
+    const only = fill(church(['t'], [door], [learner], weeks(1, [T17])));
+    ok(!only.assignments.length && only.gaps[0].missing === 1, '18: …and never fills the place alone');
+    const cov = church(['x', 'em', 'on', 'rest', 'other', 'back'], [door], [sk('x', 'door', 'weekly'), sk('em', 'door', 'weekly', { times: [T10, T17], at: { [T10]: 'emergency' } }), sk('on', 'door', 'monthly'),
+      sk('rest', 'door', 'weekly', { pause: { [T10]: '' } }), sk('other', 'door', 'weekly', { times: [T17] }), sk('back', 'door', 'weekly', { pause: { '*': sun(0) } })], weeks(2, [T10, T17]));
+    const ask = (date, slot) => R.coverFor(cov, { id: 'z', serviceId: date + '@' + slot, positionId: 'door', personId: 'x' }).join();
+    ok(ask(sun(0), T10) === 'on,em', '19: cover at 10am: not someone on a break there or serving at other services; emergency only is asked last');
+    ok(ask(sun(0), T17) === 'em,on,rest,other' && ask(sun(1), T10) === 'on,back,em', '19: …at 5pm the same people are ordinary volunteers, and a break that is over is over');
+    const c = {}; R.candidates(cov, cov.services[0], 'door').forEach(x => { c[x.personId] = x.level + ' ' + x.why; });
+    ok(c.rest === 'red taking a break' && c.other === 'red serves at other services' && c.em === 'red only available in emergencies' && c.on === 'green ', 'the picker reads the same choice');
+  }
+
+  console.log('How often at each service: overcommitted, teams and ties (tests 20, 21, 22)');
+  {
+    const door = pos('door', { times: [T8, T10, T17] }), sv = weeks(5, [T8, T10, T17]), more = { serveMany: true };
+    const over = (skill, places, extra = {}) => Object.keys(R.overcommitted(church([P('v', more)], [door, guitar], [].concat(skill), sv, Object.assign({ assignments: places }, extra)))).length;
+    const own = sk('v', 'door', 'monthly', { times: [T8, T10, T17], at: { [T17]: 'weekly' } });
+    ok(!over(own, [0, 1, 2].map(i => place(sun(i), T17, 'v', 'door')).concat(place(sun(1), T10, 'v', 'door'))), '20: weekly at 5pm and once at 10am: each within what they chose');
+    ok(over(own, [place(sun(0), T8, 'v', 'door'), place(sun(2), T10, 'v', 'door')]), '20: 8am and then 10am two weeks later: too soon for the shared monthly');
+    ok(!over(own, [place(sun(0), T8, 'v', 'door'), place(sun(0), T10, 'v', 'door')]), '20: two services on one day count once');
+    ok(!over(own, [place(sun(0), T8, 'v', 'door'), place(sun(2), T10, 'v', 'door')], { staffIds: ['v'] }), '20: employed staff are never flagged');
+    ok(!over(sk('v', 'door', 'emergency'), [0, 1].map(i => place(sun(i), T8, 'v', 'door'))) && !over(sk('v', 'door', 'monthly', { pause: { '*': '' } }), [0, 1].map(i => place(sun(i), T8, 'v', 'door'))), '20: emergency only and a break are never flagged for how often');
+    ok(!over([sk('v', 'door', 'monthly'), sk('v', 'guitar', 'weekly')], [place(sun(0), T10, 'v', 'door'), place(sun(0), T17, 'v', 'guitar'), place(sun(1), T17, 'v', 'guitar')]), '20: another position is another commitment');
+
+    const team = { id: 'L', kind: 'lineup', name: 'Band', teamId: 'music', memberIds: ['v', 'w'], seats: [{ id: 'v', p: 'door', n: 'V' }, { id: 'w', p: 'guitar', n: 'W' }], times: [T17], every: 'weekly', ifAway: 'standin' };
+    const seats = (skill, day = 0) => { const d = church(['v', 'w'], [door, guitar], [skill, sk('w', 'guitar', 'weekly')], sv, { groups: [team] }); return R.lineupSeats(d, team, d.services.filter(s => s.id === sun(day) + '@' + T17)[0]).filter(s => s.id === 'v')[0].state; };
+    ok(seats(sk('v', 'door', 'weekly', { pause: { [T17]: sun(0) } })) === 'cant' && seats(sk('v', 'door', 'weekly', { pause: { [T17]: sun(0) } }), 1) === 'ok' && seats(sk('v', 'door', 'weekly', { pause: { [T10]: '' } })) === 'ok', '21: a break makes the seat “can’t”, at that service, until it ends');
+    ok(seats(sk('v', 'door', 'quarterly')) === 'ok' && seats(sk('v', 'door', 'weekly', { at: { [T17]: 'emergency' } })) === 'ok', '21: …otherwise the team’s rhythm decides');
+    const kinds = (skill, opts) => R.lineupIssues(church(['v', 'w'], [door, guitar], [skill, sk('w', 'guitar', 'weekly')], sv, { groups: [team] }), team, opts).filter(x => x.personId === 'v').map(x => x.kind).join();
+    ok(kinds(sk('v', 'door', 'monthly', { times: [T8, T10, T17], at: { [T17]: 'weekly' } })) === '' && kinds(sk('v', 'door', 'weekly', { times: [T8, T10, T17], at: { [T17]: 'monthly' } })) === 'often', '21: a team’s card compares its rhythm with what they chose at its own service');
+    ok(kinds(sk('v', 'door', 'weekly', { pause: { [T17]: sun(0) } }), { today: sun(1) }) === '' && kinds(sk('v', 'door', 'weekly', { pause: { [T17]: sun(0) } }), { today: sun(0) }) === 'rest', '21: …and flags a break only until it ends');
+
+    // Zed serves here only, Anna plays guitar too: neither has read yet, so the scores are equal
+    const tie = church(['anna', 'zed'], [reader, guitar], [sk('anna', 'reader', 'monthly'), sk('zed', 'reader', 'monthly'), sk('anna', 'guitar', 'weekly')], weeks(1, [T10], 1).concat(weeks(1, [T17])));
+    const go = (d, places) => R.autoFill(Object.assign({}, d, { assignments: places }), [sun(1) + '@' + T10]).assignments[0].personId;
+    ok(go(tie, [place(sun(0), T17, 'anna', 'guitar')]) === 'zed' && go(tie, []) === 'anna', '22: on equal scores the person with fewer places in the last 8 weeks goes first, then by name');
+    ok(go(Object.assign({}, tie, { services: tie.services.concat(svc('2026-10-04', T17)) }), [place('2026-10-04', T17, 'anna', 'guitar')]) === 'anna', '22: …places longer ago than that don’t count');
+  }
+
+  console.log('How often at each service: places that no longer match (test 23)');
+  {
+    const door = pos('door'), sv = weeks(4, [T10, T17]).concat(svc(sun(5), T10, { cancelled: true }), svc('2026-12-27', T10));
+    const as = [place(sun(0), T10, 'gone', 'door', { state: 'draft' }), place(sun(1), T10, 'gone', 'door', { state: 'published' }), place(sun(0), T17, 'drop', 'door', { source: 'manual' }), place(sun(0), T10, 'drop', 'door'),
+      place(sun(1), T17, 'rest', 'door', { state: 'draft' }), place(sun(2), T17, 'rest', 'door', { state: 'draft' }), place(sun(3), T10, 'rest', 'door'), place(sun(2), T10, 'less', 'door'), place(sun(3), T10, 'gone', 'door', { status: 'declined' }),
+      place(sun(5), T10, 'gone', 'door'), place('2026-12-27', T10, 'gone', 'door')];
+    const d = church(['gone', 'drop', 'rest', 'less'], [door], [sk('drop', 'door', 'weekly', { times: [T10] }), sk('rest', 'door', 'weekly', { pause: { [T17]: sun(1) } }), sk('less', 'door', 'quarterly')], sv, { assignments: as });
+    const out = R.stale(d, sun(0)), kept = JSON.stringify(d);
+    ok(out.map(x => [x.personId, x.date, x.draft ? 'draft' : 'out', x.why].join(' ')).join('; ') === `gone ${sun(0)} draft stopped; drop ${sun(0)} out service; gone ${sun(1)} out stopped; rest ${sun(1)} draft break`,
+      '23: drafts and published places are listed for a stop, a dropped service and a break – not after the break, a no, a cancelled or past service, or serving less often');
+    ok(out[1].source === 'manual' && out[1].id === as[2].id && out[1].serviceId === as[2].serviceId && JSON.stringify(d) === kept && !R.stale({}, sun(0)).length, '23: …with the place, how it was made, and nothing changed');
+    ok(R.stale(Object.assign({}, d, { skills: [sk('gone', 'door', 'break')] }), sun(0)).filter(x => x.personId === 'gone').every(x => x.why === 'break'), '23: …the old “break” too');
+  }
+
+  console.log('How often at each service: asking for days away, and a department’s list');
+  {
+    const door = pos('door', { times: [T8, T10] }), team = { id: 'music', name: 'Music' };
+    const skills = [sk('a', 'door', 'weekly', { pause: { [T8]: '' } }), sk('b', 'door', 'weekly', { pause: { [T8]: '', [T10]: '' } }), sk('c', 'door', 'weekly', { pause: { '*': sun(3) } }), sk('d', 'door', 'break'), sk('e', 'door', 'emergency')];
+    const d = { people: ['a', 'b', 'c', 'd', 'e'].map(id => P(id)), teams: [team], positions: [door], skills };
+    ok(R.askForOffice(d, []).join() === 'a,e' && R.askForOffice(d, [], sun(9)).join() === 'a,c,e', 'days away: someone is left out only when everything they do is on a break for all the days asked about');
+    ok(R.askFromPool({ skills }, ['e'], sun(9), [door]).join() === 'a,c' && R.askFromPool({ skills }, []).join() === 'a,b,e', '…the same for a leader’s list');
+    const pool = s => R.teamPool({ people: d.people, positions: [door], skills: s, groups: [] }, 'music', sun(0)), plain = pool([sk('a', 'door', 'weekly', { times: [T8] })]);
+    ok(JSON.stringify(plain.skills[0]) === JSON.stringify({ personId: 'a', positionId: 'door', frequency: 'weekly', times: [T8] }) && R.poolSig(pool([sk('a', 'door', 'weekly', { times: [T8], at: {}, pause: {} })])) === R.poolSig(plain), 'a leader’s list nobody changed is the same list: no at or pause in it');
+    const x = pool([sk('a', 'door', 'weekly', { times: [T8, T10], at: { [T10]: 'monthly', [T8]: 'weekly' }, pause: { [T8]: '' } })]), y = pool([sk('a', 'door', 'weekly', { times: [T8, T10], at: { [T8]: 'weekly', [T10]: 'monthly' }, pause: { [T8]: '' } })]);
+    ok(x.skills[0].at[T10] === 'monthly' && x.skills[0].pause[T8] === '' && R.poolSig(x) === R.poolSig(y) && R.poolSig(x) !== R.poolSig(plain), '…and carries them when there are any, whatever order they were saved in');
+    ok(R.freqAt(R.fromPool(x, {}).skills[0], T10) === 'monthly' && R.freqAt(R.fromPool(x, {}).skills[0], T8, sun(0)) === 'break', '…so a leader’s phone reads the same choice');
+  }
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nAll roster tests passed');
 process.exit(fails ? 1 : 0);

@@ -20,6 +20,13 @@
 var Serving = (function () {
   'use strict';
   var TX = function (s) { return s; };   // a text shown to people, translated where it is shown (the language test checks it)
+  /** Texts made here, in the person's language when the app has one (I18n); plain English in tests. */
+  function T(s, v) {
+    if (typeof I18n !== 'undefined' && I18n.t) return I18n.t(s, v);
+    return v ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in v ? String(v[k]) : m; }) : s;
+  }
+  /** The roster engine: the one place that reads a person's own choice (freqAt, servesAt, commitOf). Asked when needed, so either file may load first. */
+  function engine() { return typeof RosterCore !== 'undefined' ? RosterCore : require('./roster.js'); }
   var TIMES = [['08:00', '8am'], ['10:00', '10am'], ['17:00', '5pm']];   // the defaults, as [id, label]
   // The regular services, plus Memorial: held now and then (memorials and funerals), so only positions that name it run there.
   var DEFAULT_SLOTS = [{ id: '08:00', label: '8am', day: 0, time: '08:00', venue: '' }, { id: '10:00', label: '10am', day: 0, time: '10:00', venue: '' },
@@ -408,7 +415,9 @@ var Serving = (function () {
   /** How often someone serves: the one list every screen offers (none keeps its own). [saved value, words] */
   var FREQUENCIES = [['weekly', TX('Weekly')], ['fortnightly', TX('Every 2 weeks')], ['monthly', TX('Monthly')], ['quarterly', TX('Quarterly')], ['emergency', TX('Emergency only')]];
   /** The church's usual answer, filled in on every screen until the person chooses another (the Elvanto import uses it too). */
-  var USUAL_FREQ = 'fortnightly';
+  var USUAL_FREQ = 'fortnightly';   // never change it: it is also what an old record with no "how often" means (per-service-frequency-design.md 2.3)
+  /** Where someone joining for the first time starts (the owner may still change it): never more than they can manage; one tap raises it. */
+  var JOIN_FREQ = 'monthly';
   /** Values saved by earlier versions: still shown in words, and kept until someone chooses another. */
   var OLD_FREQ = { occasional: TX('Now and then'), 'break': TX('Taking a break') };
   /** Any saved value in words. A missing or unknown one is "Every 2 weeks", which is how auto-fill treats it. */
@@ -421,8 +430,12 @@ var Serving = (function () {
     var on = !current || FREQUENCIES.some(function (y) { return y[0] === current; });
     return on ? FREQUENCIES.slice() : [[current, freqShort(current)]].concat(FREQUENCIES);
   }
-  /** The kind of volunteer, for counting: 'weekly', 'monthly' (once a month or less), 'backup' (emergency only) or 'resting' (taking a break). */
-  function freqKind(f) { return f === 'emergency' ? 'backup' : f === 'break' ? 'resting' : f === 'monthly' || f === 'occasional' || f === 'quarterly' ? 'monthly' : 'weekly'; }
+  /** The kind of volunteer, for counting: 'weekly', 'monthly' (once a month or less), 'backup' (emergency only) or 'resting' (taking a break).
+   *  f: a saved word, or a person's record – then at that service (slot, or its id) on that day. */
+  function freqKind(f, slot, day) {
+    if (f && typeof f === 'object') f = engine().freqAt(f, (slot && slot.id) || slot || '', day);
+    return f === 'emergency' ? 'backup' : f === 'break' ? 'resting' : f === 'monthly' || f === 'occasional' || f === 'quarterly' ? 'monthly' : 'weekly';
+  }
   /** The services a position is needed at – always a real list (an empty `times` means every Sunday service). */
   function positionSlots(pos, settings) { return pos ? allSlots(settings).filter(function (x) { return runsAtSlot(pos, x); }) : []; }
   /** The services someone serves at in a position: the position's services, narrowed to the ones they chose (none chosen = all). */
@@ -477,14 +490,109 @@ var Serving = (function () {
   }
   /** Does this volunteer serve in their position at that service? */
   function servesAt(skill, pos, slot) { var t = (skill && skill.times) || []; return !!pos && runsAtSlot(pos, slot) && (!t.length || t.indexOf(slot.id) >= 0); }
-  /** Who can fill a position, counted by how often: { all, weekly, monthly, backup } – at one service, or at any when slot is empty. */
-  function fillCount(skills, pos, slot) {
+  /** Who can fill a position, counted by how often: { all, weekly, monthly, backup, resting } – at one service, by their "how often" there; or
+   *  at any when slot is empty, by the most often they serve at one. day: so a break that has ended isn't counted as one. */
+  function fillCount(skills, pos, slot, day) {
     var out = { all: 0, weekly: 0, monthly: 0, backup: 0, resting: 0 };
     (skills || []).forEach(function (k) {
       if (!pos || k.positionId !== pos.id || (slot && !servesAt(k, pos, slot))) return;
-      out.all++; out[freqKind(k.frequency)]++;
+      var kinds = slot ? [freqKind(k, slot, day)] : engine().freqsOf(k, pos, day).map(function (f) { return freqKind(f); });
+      out.all++; out[['weekly', 'monthly', 'backup', 'resting'].filter(function (x) { return kinds.indexOf(x) >= 0; })[0]]++;
     });
     return out;
+  }
+
+  /* ---------- "how often" at each service (docs/architecture/handover/per-service-frequency-design.md) ----------
+   * A record (skills/{person_position}): frequency and times as always; at = { service: how often } for a service with its own; pause =
+   * { service or '*': last day, or '' for no end } for a break. Everything with no line in `at` is one shared group, "at whichever service
+   * suits" – which is all an old record is. No record is ever rewritten just to bring it up to date. */
+  /** From most to least often (occasional: an older value). */
+  var OFTEN = ['weekly', 'fortnightly', 'monthly', 'occasional', 'quarterly', 'emergency'];
+  function sure(f) { return OFTEN.indexOf(f) >= 0 ? f : USUAL_FREQ; }   // missing or unknown reads as "Every 2 weeks", as auto-fill treats it
+  /** "8am", "8am or 10am", "8am, 10am or 5pm". */
+  function anyOf(words) { return words.length < 2 ? words.join('') : T('{list} or {last}', { list: words.slice(0, -1).join(', '), last: words[words.length - 1] }); }
+  /**
+   * What a person's record for one position means on a day (section 2.1), for a screen:
+   * { served: [service ids they serve at], commits: [{ slot (the service with its own "how often", or '' for the shared group), slots: [service
+   *   ids, those on a break left out], frequency }], breaks: [{ slot (a service, or '*' for the whole position), until: last day or '' }],
+   *   lines: the same in plain words, one for each commitment and break: "Monthly, at 8am or 10am", "Taking a break from 10am until …" }.
+   * A break of the whole position is the only line there is. day: today (a break whose last day has passed is over; without it, it still
+   * shows). fmt: how a date is written (default yyyy-mm-dd). Nothing is changed.
+   */
+  function choice(skill, pos, settings, day, fmt) {
+    var out = { served: [], commits: [], breaks: [], lines: [] }; if (!skill) return out;
+    var E = engine(), date = fmt || function (d) { return d; }, name = function (id) { return slotLabel(id, settings); }, pause = skill.pause || {}, by = {};
+    var over = function (key) { return !!pause[key] && !!day && day > pause[key]; };
+    out.served = skillSlots(skill, pos, settings).map(function (x) { return x.id; });
+    var whole = skill.frequency === 'break' ? '' : '*' in pause && !over('*') ? pause['*'] || '' : null;
+    if (whole !== null) out.breaks.push({ slot: '*', until: whole });
+    out.served.forEach(function (id) {
+      if (whole === null && id in pause && !over(id)) { out.breaks.push({ slot: id, until: pause[id] || '' }); return; }
+      if (whole !== null) return;
+      var key = E.commitOf(skill, id), c = by[key];
+      if (!c) { c = by[key] = { slot: E.commitOf(skill, '') === key ? '' : id, slots: [], frequency: E.freqAt(skill, id, day) || USUAL_FREQ }; out.commits.push(c); }
+      c.slots.push(id);
+    });
+    if (whole === null && !out.served.length) out.commits.push({ slot: '', slots: [], frequency: E.freqAt(skill, '', day) || USUAL_FREQ });   // the position runs nowhere now
+    out.lines = out.commits.map(function (c) {
+      var how = T(freqShort(c.frequency)); return c.slots.length ? T('{how}, at {services}', { how: how, services: anyOf(c.slots.map(name)) }) : how;
+    }).concat(out.breaks.map(function (b) {
+      if (b.slot === '*') return b.until ? T('Taking a break until {date}', { date: date(b.until) }) : T('Taking a break');
+      return b.until ? T('Taking a break from {service} until {date}', { service: name(b.slot), date: date(b.until) }) : T('Taking a break from {service}', { service: name(b.slot) });
+    }));
+    return out;
+  }
+  /**
+   * The record as it should be saved (section 2.3) – a copy; every write of a person's choice goes through it. Drops a line in `at` or
+   * `pause` for a service they don't serve at, and a break whose last day has passed; no empty at or pause; with any line in `at`, writes
+   * times in full (so a service the church adds later doesn't slip in); when every service has its own line, frequency is the least often of
+   * them (all an older copy of the app reads). Never writes frequency '' or 'break': a missing one is "Every 2 weeks", which is what it has
+   * always meant, and an old break becomes a break of the whole position with no end. pos and settings: needed to write times in full.
+   */
+  function tidy(skill, pos, settings, today) {
+    var k = Object.assign({}, skill), at = Object.assign({}, k.at), pause = Object.assign({}, k.pause), times = (k.times || []).slice();
+    if (Object.keys(at).length && !times.length) times = positionSlots(pos, settings).map(function (x) { return x.id; });
+    var gone = function (id) { return times.length > 0 && times.indexOf(id) < 0; };
+    Object.keys(at).forEach(function (id) {
+      if (at[id] === 'break') { if (!(id in pause)) pause[id] = ''; delete at[id]; }
+      else if (!at[id] || gone(id)) delete at[id];
+      else at[id] = sure(at[id]);
+    });
+    Object.keys(pause).forEach(function (id) { if ((id !== '*' && gone(id)) || (pause[id] && today && pause[id] < today)) delete pause[id]; });
+    if (k.frequency === 'break' && !('*' in pause)) pause['*'] = '';
+    k.frequency = sure(k.frequency);
+    if (Object.keys(at).length) {
+      k.times = times;
+      if (times.length && times.every(function (id) { return id in at; })) k.frequency = times.map(function (id) { return at[id]; }).sort(function (a, b) { return OFTEN.indexOf(b) - OFTEN.indexOf(a); })[0];
+      k.at = at;
+    } else { k.times = (k.times || []).slice(); delete k.at; }
+    if (Object.keys(pause).length) k.pause = pause; else delete k.pause;
+    return k;
+  }
+  /**
+   * The record after a yes to a request to change (section 8.2) – a copy, with only what was asked changed and everything else as it is now
+   * (the person may have served less somewhere else while it waited). request.slot: the service it is about, or 'any' for the shared group;
+   * request.frequency: what is asked for there ('' with a service: serve there too, at whichever suits). A request with no slot is from an
+   * older app: the whole of frequency and times, as it was always answered – but a break it asks for is kept as a break of the position, so
+   * how often they serve isn't lost. null for a request to stop, or with no record. Save it through tidy.
+   */
+  function applyChange(record, pos, request) {
+    var q = request || {}; if (!record || q.kind === 'stop') return null;
+    var k = Object.assign({}, record), slot = q.slot || '', on = {};
+    if (q.frequency === 'break') { on[slot && slot !== 'any' ? slot : '*'] = ''; k.pause = Object.assign({}, k.pause, on); return k; }
+    if (!slot) {
+      k.frequency = q.frequency || k.frequency; if (q.times) k.times = q.times.slice();
+      delete k.at;   // one answer for every service: that is all an older app can ask for
+      return k;
+    }
+    if (slot === 'any') { if (q.frequency) k.frequency = q.frequency; return k; }
+    var at = Object.assign({}, k.at), times = (k.times || []).slice();
+    if (times.length && times.indexOf(slot) < 0) times.push(slot);
+    if (!times.length && pos && (pos.times || []).indexOf(slot) >= 0) times = pos.times.slice();   // every service the position runs at, by name (tidy does it for one that runs at them all)
+    if (q.frequency) at[slot] = q.frequency; else delete at[slot];
+    k.times = times;
+    if (Object.keys(at).length) k.at = at; else delete k.at;
+    return k;
   }
 
   /* ---------- the Serve page: a card per role (docs/ROSTERING-PLAN.md "Me and Serve") ---------- */
@@ -531,7 +639,7 @@ var Serving = (function () {
     return x ? x.personId : '';
   }
 
-  return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
+  return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, JOIN_FREQ: JOIN_FREQ, choice: choice, tidy: tidy, applyChange: applyChange, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
     serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, placePeople: placePeople, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,

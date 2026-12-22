@@ -65,6 +65,13 @@ Also: `changed: true` (the card differs from the one last sent) → offer **Send
 5. `office/key` → "Something is out of step with the office. Write to Church & Trellis." (Rare: a lost key is fetched back from the
    office by itself. Nothing was sent.)
 
+**Take our card out / Put our card back** (`cardOut`) – from the Architect's second read, 22 Dec 2026:
+
+- Any failure: "That didn’t go through. Please try again." – and draw the page again from `cardStatus()`. Never suggest sending
+  the card instead: the office may already have been told, and trying again is what puts both records right.
+- `office/not-sent` although a card was sent (only after the church's history record was deleted by hand): "Send your card to the
+  prayer circle once more, then take it out." Sending keeps the card out if the office already has it out.
+
 Signing out of the church, the shared-computer tick and the other ways a session ends sign the device out of the office by
 themselves (the Store does it): the screens need no button for that.
 
@@ -95,7 +102,12 @@ themselves (the Store does it): the screens need no button for that.
   `cardChecks/{id}` = `{ v, state: 'ok', why: '', at: serverTimestamp }`; `cards/{id}` update `{ wait: false }` (nothing else may change).
   Copy `card`, `photo`, `v` exactly from the copy of `cards/{id}` on the screen – what the owner saw is what goes out.
 - **Send it back**: `cardChecks/{id}` = `{ v, state: 'back', why: '<up to 300 characters>', at: serverTimestamp }` and `cards/{id}` update `{ wait: false }`.
-- **Remove a church's card**: delete `cards/{id}`, `approved/{id}`, `cardChecks/{id}` (asks first). The robot then removes its `turns` record.
+- **Remove a church's card**: delete `cards/{id}`, `approved/{id}`, `cardChecks/{id}` (asks first) – always all three: the next account
+  to hold the registration may read what is left. The robot then removes its `turns` record.
+- **A first card** ("First card from this church"): show the registering address and when the church was registered beside it, with
+  the line "Check that this address belongs to the church before you send its card out." (Architect's second read, 22 Dec 2026:
+  until the robot verifies registrations, anyone with a Google account can register a church first. Putting a wrong registration
+  right is done by hand in the Firebase console – design section 7 – not on this page.)
 - English only, `textContent` only.
 
 ## New English lines
@@ -125,6 +137,8 @@ page (English only, no `T`). Suggested words – keep them unless a screen needs
 - `Take our card out of the circle`
 - `Your card is out of the circle. Other churches stop seeing it within a day.`
 - `Put our card back in the circle`
+- `That didn’t go through. Please try again.`
+- `Send your card to the prayer circle once more, then take it out.`
 - `Contact address for Church & Trellis`
 - `Add prayer points first.`
 

@@ -706,9 +706,10 @@ locked or deleted for being late. Still to do:
   writer has left, the Senior Pastor, else the Administrators; photos with people allowed with the existing tick, each one checked).
   **Step `prayer-cards-office-data` built (0.160.10; Opus 5.5)** – the office's rules and tests, the rotation (`office/circle-rules.js`),
   the robot's part, `js/office.js`, the `Store` functions, `Coffee.CIRCLE_LIVE` (off) and `Coffee.cardSig`; no screens. The Architect
-  read it on 22 Dec 2026; the six fixes asked for are in (step `prayer-cards-office-fixes`, 0.160.11). **Waiting for the Architect's short second
-  read** (step `prayer-cards-office-read-2`, Fable 5.2, effort high) before merging; after merging the owner re-publishes the
-  office's rules (`docs/OFFICE-SETUP.md` step 6). Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
+  read it on 22 Dec 2026; the six fixes asked for are in (step `prayer-cards-office-fixes`, 0.160.11), and the Architect's short second
+  read (step `prayer-cards-office-read-2`, 22 Dec 2026) found them sound: **safe to merge once the owner adds `architect-approved`**;
+  after merging the owner re-publishes the office's rules (`docs/OFFICE-SETUP.md` step 6). Before go-live: a wrong registration is
+  put right by hand in the Firebase console (design section 7), and the robot does not verify registrations yet. Then `prayer-cards-office-screens` (Sonnet, `docs/architecture/handover/prayer-cards-office-screens-sonnet.md`)
   and `prayer-cards-office-words` (Haiku, `prayer-cards-office-words.md`). History, the six-monthly reminder and thanksgiving follow as later steps.
 - ⬜ Refresh coffee prices twice a year, and the "start hidden" countries each January (`docs/PRICES.md`).
 - ⬜ Ask an accountant: is subscription money taxable income for the owner (it is, unless a registered NPO/PBO receives it)?

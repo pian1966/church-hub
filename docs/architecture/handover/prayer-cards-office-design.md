@@ -318,8 +318,12 @@ Notes for whoever writes the real rules:
   waiting card and its fetch key – for a hidden church, that ties its project id to its prayer points – and hidden the card or taken
   it out of the circle, which never waits for the owner. Once the owner deletes the church's card (the removal route), the
   registration can be taken over again. So if someone registers a church that is not theirs and sends a card for it, the real
-  church is told `office/taken`, writes to Church & Trellis, and the owner deletes that card first. Nothing else in `churches`
-  changed.
+  church is told `office/taken` and writes to Church & Trellis. Deleting that card is not enough by itself (Architect's second
+  read, 22 Dec 2026): the account that holds the registration can send another at once. The owner removes the card (`cards`,
+  `approved`, `cardChecks`) **and** puts the registration right by hand in the Firebase console: change `churches/{id}.ownerEmail`
+  to the church's own Google address, or delete `churches/{id}` so that the church registers afresh. Until the robot verifies
+  registrations, the owner does not send out a first card whose registering address he cannot tie to the church. Nothing else in
+  `churches` changed.
 - The robot must not trust the rules alone: before a card goes into any `turns` record it re-applies the hidden form
   (`Circle.clean`: hidden → no title, place, photo, map spot), re-rounds `where` to two decimals, trims the points to two of
   160 characters, and writes `id: cid` – **never the project id**.

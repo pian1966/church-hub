@@ -136,7 +136,8 @@ Members see their own family (and give consent for their children), smart lists 
        notes. 45,913 tokens (246,739 estimated) to 44,959 (241,612), exactly the design's −954. Waiting for the Architect's read (N2br).
        Status: `claude/one-shape-notes-2b-status.md`.
     6. **Round 3** (`rules-room-3`, 0.160.18, step R1 of `claude/rules-room-3-plan-fable.md`; built 22 Dec 2026, waiting for the Architect's
-       read, R2): eleven repeated checks written once, nothing decides differently. 45,596 tokens to 44,549; true size from the Rules lab: see the pull request.
+       read, R2): eleven repeated checks written once, nothing decides differently. 45,596 tokens to 44,549; true size (Rules lab)
+       245,210 bytes to 237,744 (7,466 saved, 7.13 for each token), so 9,256 left under 247,000. Rule steps A to W as on `main`.
        Guards now: 247,000 by the estimate (our stop sign, was 250,000) and 100 functions on the database level (was 92; 95 used).
        Next to use the room: rostering steps B1b (about 3,130; allow 3,500) and B1c (about 690).
     7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.

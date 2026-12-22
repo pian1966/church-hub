@@ -17,7 +17,7 @@ Use **Serve** when you would like to help somewhere new, for example with the we
 
 Each card has one button.
 
-- **Offer to join** puts you in the role at once. The card says *You'll join the team straight away.*
+- **Offer to join** puts you in the role at once. The card says *You'll join straight away.*
 - **Ask to join** sends a request. The card says who will look at it, for example *The church office will look at your request.*
 
 Some roles say *Child-protection check first*. You still ask to join. The church office or the leader then tells you what to do. Church & Trellis does not do the check itself.

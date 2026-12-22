@@ -102,7 +102,7 @@ Members see their own family (and give consent for their children), smart lists 
     it prints the new "actual" figure. **Pastoral care must not be switched on at a real church until the rules on `main` are live.**
   - ⬜ **The rules are at Firebase's ceiling** (the Architect's plan: `docs/architecture/handover/rules-room-plan.md`; every later rules
     change reads its sections 5 and 6 first). **True size, second reading (12 Dec 2026, after step 1 part B): 242,282** of Firebase's
-    256,000 compiled bytes (form V1; there is no V2), so 13,718 bytes of real room (the first reading was 247,075). The estimate says 242,789 (0.21% high; the test stops at 250,000, so 7,211 of room under the test). The steps:
+    256,000 compiled bytes (form V1; there is no V2), so 13,718 bytes of real room (the first reading was 247,075). The estimate says 242,789 (0.21% high; the test stopped at 250,000 then, so 7,211 of room under the test; it stops at 247,000 since 0.160.18). The steps:
     1. **The true size, and room for D3** (`rules-room-1`; Opus, high; the Architect reads part B). Part A (`rules-room-1a`, no rule
        changed): the publish robot prints the true compiled size after each publish, "Rules size" reads it on demand,
        `node tools/rules-size.mjs --parts` reports each part, and two more watched paths (L, a petty cash spend; M, a Community board
@@ -135,7 +135,11 @@ Members see their own family (and give consent for their children), smart lists 
        those notes removed (own reminders, the Office labels, Petty cash's seven), and the app no longer writes the Office and Petty cash
        notes. 45,913 tokens (246,739 estimated) to 44,959 (241,612), exactly the design's −954. Waiting for the Architect's read (N2br).
        Status: `claude/one-shape-notes-2b-status.md`.
-    6. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
+    6. **Round 3** (`rules-room-3`, 0.160.18, step R1 of `claude/rules-room-3-plan-fable.md`; built 22 Dec 2026, waiting for the Architect's
+       read, R2): eleven repeated checks written once, nothing decides differently. 45,596 tokens to 44,549; true size from the Rules lab: see the pull request.
+       Guards now: 247,000 by the estimate (our stop sign, was 250,000) and 100 functions on the database level (was 92; 95 used).
+       Next to use the room: rostering steps B1b (about 3,130; allow 3,500) and B1c (about 690).
+    7. **Service planning, lean**: outline, songs, readers, each designed to its allowance.
   - ⬜ **Left by the data layer for later steps:** a referral or a need's tick waiting offline (a visit does); a helper's own "the day
     before" reminder in Messages (they get the email and the "asked to help" message); a released safeguarding note whose visit is
     already deleted is never found again (the release screen should delete it); a pastor's clean-up should also ask for flags dealt

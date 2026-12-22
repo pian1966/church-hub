@@ -3,7 +3,7 @@
  * Firebase refuses to make rules live when "Total size of compiled executables must be smaller than 256000 bytes" (seen
  * 11 Dec 2026: 260,373 bytes). Nothing offline reports that size, so it is estimated from that one real figure: comments and
  * indentation don't count, code does – 48,450 tokens made 260,373 bytes, about 5.374 bytes a token (0.147.0, which published,
- * comes out at about 218,000; every refused version above 259,000). tests/access.test.js keeps the estimate at or under 250,000.
+ * comes out at about 218,000; every refused version above 259,000). tests/access.test.js keeps the estimate at or under 247,000.
  *
  *   node tools/rules-size.mjs [file]                 tokens and the estimate (default: firestore.rules)
  *   node tools/rules-size.mjs --expand [file] [out]  the file with every call of the shared helpers named in EXPAND put back as
@@ -16,6 +16,7 @@
  *                                                    markers (match /messages on its own line), largest first, and the total
  * The proof for 0.149.3: node tools/rules-size.mjs --check <(git show 11a3198:firestore.rules) firestore.rules
  * The proof for 0.152.1 (rules-room-1b): node tools/rules-size.mjs --check <(git show 4d30a43:firestore.rules) firestore.rules
+ * The proof for 0.160.18 (rules-room-3): node tools/rules-size.mjs --check <(git show c06e1e8:firestore.rules) firestore.rules
  *   --check also reads a path segment written as $('name') as the plain segment name (the same address: pettyRef('books', id) is
  *   /databases/$(database)/documents/books/$(id)). A helper folded into its one caller is in EXPAND too: in the old file its calls are
  *   put back as its body, which is what the new file has written in.
@@ -40,7 +41,11 @@ export const EXPAND = ['okStr', 'onlyKeys', 'keysOnly', 'okReqStr', 'okLen', 'pe
   'writtenNow', 'mailedOk',
   // one-shape-notes-1: Messages' two copies of pettyRef, folded into it (old file only): itemRef, msgGroupRef. The addresses written out
   // in Messages, the reminder robot's records and Pastoral care now go through pettyRef too (three in Messages stay written out).
-  'itemRef', 'msgGroupRef'];
+  'itemRef', 'msgGroupRef',
+  // 0.160.18 (rules-room-3): checks written out in about 160 places, now written once on the database level; unchanged is inside
+  // pettyEntries. eventRef and pettyLevel moved into the one block that uses each, their text as it was.
+  'listUpTo', 'between', 'rec', 'recAfter', 'mineOld', 'mineNew', 'changed', 'okNewStr', 'textLike', 'listedIn', 'kept', 'unchanged',
+  'eventRef', 'pettyLevel'];
 
 /** The text with // comments (outside quotes) taken out. */
 export function uncomment(text) {

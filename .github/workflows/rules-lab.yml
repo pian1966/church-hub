@@ -2,7 +2,7 @@
 # PUBLISHED FOR REAL to the rules lab, a separate Firebase project that holds no church information (docs/RULES-AUTOPUBLISH.md, "The rules lab").
 # Firebase's own refusals (compiled size, too many functions, anything the emulator cannot show) therefore stop a pull request BEFORE
 # it is merged, not after. On success it reads back the true compiled size of what is now live in the lab and puts it on the run's
-# summary page, next to the test's 250,000 guard and Firebase's 256,000. Plan: docs/architecture/handover/rules-room-plan.md, section 4
+# summary page, next to the test's 247,000 guard (our stop sign) and Firebase's 256,000. Plan: docs/architecture/handover/rules-room-plan.md, section 4
 # option E and section 7 step 3.
 #
 # THE PROJECT IS HARD-CODED as church-trellis-rules-lab. This workflow never reads the project id from the church's own settings file (the
@@ -123,10 +123,10 @@ jobs:
                 echo '| | bytes |'
                 echo '| --- | ---: |'
                 echo "| **True compiled size** | **$(fmt "$V1")** |"
-                echo '| The test'"'"'s guard (`tests/access.test.js`) | 250,000 |'
+                echo '| The test'"'"'s guard (`tests/access.test.js`), our stop sign | 247,000 |'
                 echo '| Firebase refuses | 256,000 |'
                 echo
-                echo "Room under the guard: $(fmt $((250000 - V1))) bytes. Room under Firebase's limit: $(fmt $((256000 - V1))) bytes."
+                echo "Room under the guard: $(fmt $((247000 - V1))) bytes. Room under Firebase's limit: $(fmt $((256000 - V1))) bytes."
               else
                 echo 'The true compiled size could **not** be read this time (the publish itself worked).'
               fi

@@ -113,6 +113,8 @@ module.exports = async function (ctx) {
   await call(s, 'setLearning', 'p18', 'proj', true); await s.settle(); docs = await s.docsNow(); const learns = docs['skills/p18_proj'].trainee;
   await call(s, 'setLearning', 'p18', 'proj', false); await s.settle(); docs = await s.docsNow();
   check(learns === true && !('trainee' in docs['skills/p18_proj']), 'still learning, and signed off');
+  await call(s, 'setServing', 'p18', 'proj', { frequency: 'monthly', times: ['10:00', '17:00'], at: { '17:00': 'weekly' } }); await s.settle(); docs = await s.docsNow();
+  check(docs['skills/p18_proj'].frequency === 'monthly' && docs['skills/p18_proj'].at['17:00'] === 'weekly' && !!(await call(s, 'setServing', 'p18', 'keys', {})).refused, 'the office changes someone’s whole choice at once; never makes a record that way');
   // Other windows that save a record they loaded: at and pause stay theirs, and what is saved is tidy
   await s.page.evaluate(() => { const c = x => JSON.parse(JSON.stringify(x)), k = c(Store.get('skills', 'kp23prayer')); k.trainee = true; Store.put('skills', k); const b = c(Store.get('skills', 'kp25read')); b.times = ['10:00']; Store.put('skills', b);
     const g = c(Store.get('skills', 'kp27guitar')); g.at = { '17:00': 'weekly', '08:00': 'weekly' }; g.pause = { '*': '2020-01-01' }; Store.put('skills', g); Store.put('skills', { personId: 'p10', positionId: 'greet', frequency: 'fortnightly', times: [] }); });

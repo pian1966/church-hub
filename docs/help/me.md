@@ -100,11 +100,20 @@ you are in the position at once. With **Ask to join**, the department's leader o
 
 ## How do I serve more or less often, or stop serving somewhere?
 For: Everyone
-Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Take a break for now.
+Also asked: I'm too busy, can I serve less? Leave a position. Change services. Serve once a quarter. Take a break for now. How do I end my break? Must someone say yes before I stop?
 
 On **Me → Serving**, find the position under **Where I serve** and tap **Change**. Choose how often (**Weekly**, **Every 2 weeks**,
 **Monthly**, **Quarterly** or **Emergency only**) or other services, **I'd like a break for now** (you stay in the department), or
-**I'd like to stop serving here**. Add a note (e.g. *busy with exams until June*) and send it to the roster coordinator.
+**I'd like to stop serving here**. Then tap **Save**.
+
+**What happens next**
+- **Serving less often, at fewer services, a break, or stopping starts at once.** Nobody has to say yes.
+- **Serving more often, or at another service,** also starts at once in a position anyone can join. In a position where someone looks
+  first it goes to the church office as a request: the position says **Waiting for an answer**, and **Take back** removes it. You may add
+  a note for the church office (e.g. *I have more time from June*). Until they answer, you serve as before.
+- **Places already on the published roster stay yours** until you tap **I can't make it**.
+- **To end a break,** tap **Change** again and choose how often. It ends at once.
+- After you stop in a position where someone looks first, you would need to ask to join again.
 
 ## I serve in a team. What do I see?
 For: Everyone who serves

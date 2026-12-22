@@ -1389,6 +1389,19 @@ console.log('Trainees in auto-fill');
       '23: drafts and published places are listed for a stop, a dropped service and a break – not after the break, a no, a cancelled or past service, or serving less often');
     ok(out[1].source === 'manual' && out[1].id === as[2].id && out[1].serviceId === as[2].serviceId && JSON.stringify(d) === kept && !R.stale({}, sun(0)).length, '23: …with the place, how it was made, and nothing changed');
     ok(R.stale(Object.assign({}, d, { skills: [sk('gone', 'door', 'break')] }), sun(0)).filter(x => x.personId === 'gone').every(x => x.why === 'break'), '23: …the old “break” too');
+
+    // Step B1b: what the church office's app clears by itself, what stays, and what the office should look at (staleParts)
+    const old = '2026-01-01 09:00', later = '2099-01-01 09:00', at = (id, date, slot, who, o) => Object.assign(place(date, slot, who, 'door', Object.assign({ state: 'draft', status: 'pending', source: 'auto', createdAt: '2026-06-01 09:00' }, o)), { id });
+    const turns = [
+      at('s1', sun(0), T10, 'gone'), at('s2', sun(1), T10, 'gone', { source: 'manual' }), at('s3', sun(2), T10, 'gone', { status: 'accepted' }), at('s4', sun(3), T10, 'gone', { state: 'published' }), at('s5', sun(3), T17, 'gone', { state: 'published', source: 'manual' }),
+      at('d1', sun(0), T17, 'drop'), at('d2', sun(1), T17, 'drop', { source: 'manual' }), at('d3', sun(2), T17, 'drop', { source: 'manual', createdAt: later }), at('d4', sun(3), T17, 'drop', { state: 'published' }), at('d5', sun(2), T17, 'drop', { status: 'accepted' }), at('d6', sun(3), T17, 'drop', { state: 'published', source: 'manual', createdAt: later }),
+      at('b1', sun(0), T17, 'rest', { source: 'emergency' }), at('b2', sun(1), T17, 'rest', { source: 'manual' }), at('b3', sun(2), T17, 'rest')];
+    const recs = [Object.assign(sk('drop', 'door', 'weekly', { times: [T10] }), { updatedAt: '2026-08-01 09:00' }), Object.assign(sk('rest', 'door', 'weekly', { pause: { [T17]: sun(1) } }), { updatedAt: old })];
+    const parts = R.staleParts(church(['gone', 'drop', 'rest'], [door], recs, sv, { assignments: turns }), sun(0)), ids = l => l.map(x => x.id).sort().join();
+    ok(ids(parts.clear) === 'b1,d1,s1,s2', 'cleared: drafts nobody has answered – of someone who stopped, also by hand; and what auto-fill put at a service they dropped or are on a break from');
+    ok(ids(parts.stay) === 'd4,s4,s5', 'published places always stay; one put there by hand after the record last changed isn’t even listed: the office chose it');
+    ok(ids(parts.look) === 'd2,d5,s3', 'to look at: an answered draft, and one put there by hand before the person’s record changed – never one they simply never chose');
+    ok(!R.staleParts({}, sun(0)).clear.length && R.staleParts(Object.assign(church(['gone'], [door], [], sv), { assignments: [at('x', sun(0), T10, 'gone', { state: undefined })] }), sun(0)).stay.length === 1, '…nothing from nothing, and a place from before drafts counts as published');
   }
 
   console.log('How often at each service: asking for days away, and a department’s list');

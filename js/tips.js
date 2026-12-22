@@ -18,8 +18,10 @@
 
   // Every release that changes what people see adds its news here, and NEWS_FOR follows the version's first two numbers
   // (node tests/versions.test.js checks it), so What's new on Home never falls behind.
-  var NEWS_FOR = '0.160';
+  var NEWS_FOR = '0.161';
   var NEWS = [
+    { date: '2026-12-22', who: ['everyone'], app: 'me', btn: ['Me', 'Serving'], text: TX('Serving less, taking a break or stopping now happens straight away.') },
+    { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('People who serve in more than one position are now asked for each one on its own rhythm, so their total may rise to what they chose. The may-be-overcommitted mark still warns you.') },
     { date: '2026-12-22', who: ['admin', 'pastor', 'rosters'], app: 'rosters', text: TX('The lead of a team is now called Band leader.') },
     { date: '2026-12-21', who: ['admin'], app: 'leave', btn: ['Leave'], text: TX('While Leave Manager and Church & Trellis’s Leave run side by side, a robot compares them once a day and tells Administrators and the Senior Pastor when a booking is in one and not the other. Leave → Leave Manager check shows which.') },

@@ -809,6 +809,21 @@ var Store = (function () {
       save(); changed(); return out;
     }, serveFail);
   }
+  /** The church office changes how someone serves in a position they are in: the whole choice, { frequency, times, at }, saved at once whatever it
+   *  is; pause only when the breaks change too. "Still learning" stays. Resolves the record. */
+  function setServing(personId, positionId, choice) {
+    if (blocked()) return refuse('view only');
+    if (!rosterOffice()) return refuse('Only the roster team can change this.');
+    var k = copy(servingOf(personId, positionId)[0]), w = choice || {}; if (!k) return refuse('That didn’t work – please try again');
+    if (k.frequency === 'break' && !w.pause) k.pause = { '*': '' };   // the old word is a break of the position: it stays one until the office says otherwise
+    k.frequency = w.frequency || (k.frequency === 'break' ? Serving.USUAL_FREQ : k.frequency); k.times = (w.times || []).slice(); k.at = copy(w.at); if (w.pause) k.pause = copy(w.pause);
+    tidyHere(k); k.updatedAt = now();
+    return (LIVE ? Live.pairWrite('skills', [k]) : Promise.resolve()).then(function () {
+      db.skills = all('skills').map(function (x) { return x.id === k.id ? k : x; });
+      audit('Changed how someone serves: ' + ((get('positions', positionId) || {}).name || positionId), 'skills/' + k.id);
+      save(); changed(); return k;
+    }, serveFail);
+  }
   /** The church office marks someone as still learning in a position, or signed off (on: true or false). Resolves the record. */
   function setLearning(personId, positionId, on) {
     if (blocked()) return refuse('view only');
@@ -6055,7 +6070,7 @@ var Store = (function () {
     reminders: reminders, setReminders: setReminders, setSms: setSms, remindPrefs: remindPrefs, setRemindPrefs: setRemindPrefs, syncRemindCopy: syncRemindCopy, remindTick: remindTick, rosterBlock: rosterBlock, setRosterBlock: setRosterBlock, publishRosterBlock: publishRosterBlock, awayPrompts: awayPrompts, awayAskWho: awayAskWho, askAway: askAway, backfillAssignmentState: backfillAssignmentState, setLeaderLateEdits: setLeaderLateEdits, setRosterMonth: setRosterMonth, markRosterTeam: markRosterTeam,
     acceptJoin: acceptJoin, removeServices: removeServices,
     // How someone serves (docs/architecture/handover/per-service-frequency-screens-sonnet.md): a screen never writes skills itself
-    servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setLearning: setLearning,
+    servePlan: servePlan, serveChange: serveChange, takeBreak: takeBreak, endBreak: endBreak, stopServing: stopServing, joinServing: joinServing, answerServing: answerServing, addServing: addServing, setServing: setServing, setLearning: setLearning,
     clearDrafts: clearDrafts, unmatched: unmatched, unmatchedNotes: unmatchedNotes,
     // Teams (groups with kind 'lineup'; docs/architecture/handover/teams-design.md, teams-screens-sonnet.md)
     staffIds: staffIds, rosterExtras: rosterExtras, setConflict: setConflict, setServeMany: setServeMany, setServeDouble: setServeDouble, mayLineups: mayLineups, saveLineup: saveLineup, removeLineup: removeLineup, putLineupOn: putLineupOn, takeLineupOff: takeLineupOff, askLineup: askLineup, answerLineupAsk: answerLineupAsk, groupsWithout: groupsWithout, noteOnce: noteOnce, rosterOffice: rosterOffice, rosterLate: rosterLate, rosterLateKept: lateOnDevice, publishRosterMonth: publishRosterMonth, setTeamLeaders: setTeamLeaders, dropTeamLeader: dropTeamLeader, saveDeclineNote: saveDeclineNote,

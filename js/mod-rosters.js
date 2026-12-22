@@ -1941,9 +1941,9 @@
       var w = manager() ? waitingOffers().length : H.can('rosters.lead') ? ledOffers().length : 0;
       if (w) out.push({ text: TN('{n} person has offered to serve – answer them', '{n} people have offered to serve – answer them', w), href: manager() ? '#/rosters/teams' : '#/rosters/team' });
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
+      var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
       // Someone stopped, dropped a service or took a break: what was cleared and what stays (js/notes.js unmatched; the office only)
       if (manager()) S.unmatchedNotes().slice(0, 5).forEach(function (m) { out.push({ text: m.body, href: '#/rosters' }); });
-      var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
       return out;
     },
     homeCard: awayCard,

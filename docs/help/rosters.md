@@ -290,8 +290,23 @@ For: Roster coordinators, Administrators
 Also asked: Volunteer requests. Someone wants to join a position. Offers to serve.
 
 At the top of **Rosters → Departments** under **Offers to serve** (also on your Home **To do** list); a department leader sees their own department's
-on that department's roster. Tap **Yes** to put them on the position (or change how they serve) – someone new gets a welcome message – or
+on that department's roster. Someone who wants to serve more often, or at one more service, is listed there too, with how they serve now: a
+**Yes** changes only what they asked for. (Serving less, a break or stopping needs no answer: it happens at once.) Tap **Yes** to put them on the position (or change how they serve) – someone new gets a welcome message – or
 **Not now** with a short reply they get as a message (e.g. *This position is full for now – we'll ask you in the new year*).
+
+## Someone stopped serving or took a break. What happens to their places on the roster?
+For: Roster coordinators, Administrators
+Also asked: Places that no longer match. Why did a draft place disappear? Draft places cleared. A volunteer left. Someone is on a break but still on the roster.
+
+When someone stops serving in a position, no longer serves at one of its services, or takes a break:
+- **Draft places** nobody has answered yet are cleared by themselves the next time someone on the roster team opens Church & Trellis, so
+  the place is empty again. A draft place you gave someone by hand is cleared only if they stopped serving in that position altogether.
+- **Published places stay** until the person taps **I can't make it**. Church & Trellis never takes someone off a published roster by itself.
+
+Home's **To do** and Messages say what happened, for example "Thandi stopped serving as Reader · 2 draft places cleared · 1 published place
+stays until they say they can't make it". Only the roster team sees it. The number that was cleared shows for 14 days, on the phone or computer that cleared
+them; the others show what stays. If a line says there is a draft place **to look at**, someone put it there by hand before the
+person's serving changed: decide whether to keep it.
 
 ## How does Church & Trellis choose who goes on the roster? Why wasn't I picked?
 For: Everyone

@@ -4049,6 +4049,8 @@ I18n.add('st', {
     "{n} draft place to look at": "Sebaka se {n} sa moralo se lokelang ho shejwa",   // needs a fluent speaker
     "{n} draft places to look at": "Dibaka tse {n} tsa moralo tse lokelang ho shejwa",   // needs a fluent speaker
     "Places that no longer match": "Dibaka tse sa hlolang di dumellana",   // needs a fluent speaker
+    "Serving less, taking a break or stopping now happens straight away.": "Ho sebeletsa hanyane, ho phomola kapa ho emisa jwale ho etsahala hanghang.",   // needs a fluent speaker
+    "When someone stops serving, drops a service or takes a break, their draft places are cleared by themselves. Home’s To do says what was cleared, and which published places stay until they say they can’t make it.": "Ha motho a emisa ho sebeletsa, a tlohela tirelo kapa a phomola, dibaka tsa hae tsa moralo di hlakolwa ka botsona. Tse lokelang ho etswa lehae di bolela se hlakotsweng, le dibaka tse phatlaladitsweng tse dulang ho fihlela a re a ke ke a kgona.",   // needs a fluent speaker
     "Taking a break from {service}": "O phomotse ho {service}",   // needs a fluent speaker
     "Taking a break from {service} until {date}": "O phomotse ho {service} ho fihlela {date}",   // needs a fluent speaker
     "{name} is taking a break from {position}": "{name} o nka phomolo ho {position}",

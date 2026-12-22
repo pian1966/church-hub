@@ -6,11 +6,12 @@
 # main is tested again after each merge, in case two pull requests that passed on their own don't work together.
 # The test browser and the database emulator are kept between runs (cached), so they aren't downloaded every time.
 #
-# SPEED: the work is split into jobs that run side by side – the quick node tests plus the database rules ("checks"),
-# and the browser test cut into four parts that run on four machines at once ("Browser A–D"; each runs some of the
-# parts in tests/app/ through PARTS=…). A last job called "test" waits for all of them and is the one "Protect main"
-# looks at, so its name must stay "test". A new file in tests/app/ must be added to one of the four lists below
-# (the "checks" job fails until it is). A newer push to the same pull request cancels the older run.
+# SPEED: the work is split into jobs that run side by side – the quick node tests ("checks"), everything that needs the
+# Firestore emulator ("rules"), and the browser test cut into eight parts that run on eight machines at once ("Browser
+# A–H"; each runs some of the parts in tests/app/ through PARTS=…). A last job called "test" waits for all of them and is
+# the one "Protect main" looks at, so its name must stay "test". A new file in tests/app/ must be added to exactly one of
+# the eight lists below (the "checks" job fails until it is, and if it is listed twice). A newer push to the same pull
+# request cancels the older run.
 name: Tests
 on:
   push: { branches: [main] }
@@ -55,13 +56,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
-      - name: Every browser-test part is in one of the four lists
+      - name: Every browser-test part is in exactly one of the eight lists
         run: |
+          listed=$(sed -n "s/^ *- { name: [A-H], parts: '\([^']*\)' }.*/\1/p" .github/workflows/tests.yml | tr ',' '\n')
           for f in tests/app/*.js; do
             n=$(basename "$f" .js)
-            grep -Eq "parts: '([^']*,)?$n(,[^']*)?'" .github/workflows/tests.yml || { echo "::error title=Browser test part missing::tests/app/$n.js is not in any list in .github/workflows/tests.yml, so GitHub would never run it. Add it to one of the four Browser lists (and to the default list in tests/app.test.js)."; exit 1; }
+            c=$(printf '%s\n' "$listed" | grep -cx -- "$n" || true)
+            [ "$c" != 0 ] || { echo "::error title=Browser test part missing::tests/app/$n.js is not in any list in .github/workflows/tests.yml, so GitHub would never run it. Add it to one of the eight Browser lists (and to the default list in tests/app.test.js)."; exit 1; }
+            [ "$c" = 1 ] || { echo "::error title=Browser test part listed twice::tests/app/$n.js is listed $c times in the Browser lists in .github/workflows/tests.yml. Keep it in one list only."; exit 1; }
           done
       - name: Rostering rules
         run: node tests/roster.test.js && node tests/roster-pdf.test.js
@@ -129,6 +131,18 @@ jobs:
         run: node tests/notes.test.js
       - name: Pastoral care and visits (js/visits.js, and the rules' copy)
         run: node tests/visits.test.js && node tests/rules-visits.test.js
+  # Everything that needs the Firestore emulator (Java), on its own machine beside "checks".
+  rules:
+    needs: changes
+    if: needs.changes.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
       - name: Keep the database emulator between runs
         uses: actions/cache@v4
         with:
@@ -143,7 +157,6 @@ jobs:
         run: npx firebase emulators:exec --only firestore --project demo-church-hub "node tools/rule-steps.mjs"
       - name: The office's security rules (office/firestore.rules)
         run: npx firebase emulators:exec --only firestore --config office/firebase.json --project demo-office "node tests/office-rules.test.mjs"
-
   browser:
     needs: changes
     if: needs.changes.outputs.skip != 'true'
@@ -154,10 +167,14 @@ jobs:
       fail-fast: false          # let every part finish, so one failure doesn't hide another
       matrix:
         include:
-          - { name: A, parts: 'records,names,welcome,household,offline,help,celebrate,health,usage,history,prayer,place,reading,biolock' }
-          - { name: B, parts: 'people,admin,elvanto-leave,community,leave-more,ask,library-pages' }
-          - { name: C, parts: 'care,roles,messages,imports,pastors,changes,rostering,teams,dates' }
-          - { name: D, parts: 'conflicts,conflicts-screens,partners,people-details,photo-adjust,signin,life,support,events,languages,petty,currency-symbol,visits,visits-screens,leave-settings-look,profile-card-headers,menu-search,wallet-tooltips,manual' }
+          - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
+          - { name: B, parts: 'visits-screens,conflicts,community,history,place,changes' }
+          - { name: C, parts: 'records,partners,signin,celebrate,currency-symbol' }
+          - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers' }
+          - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips' }
+          - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading' }
+          - { name: G, parts: 'support,people-details,petty,household,names,welcome,prayer' }
+          - { name: H, parts: 'teams,admin,messages,elvanto-leave,help,photo-adjust' }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -177,11 +194,11 @@ jobs:
   # The one check "Protect main" waits for. Green when everything passed, or when the tests were skipped on purpose.
   test:
     if: always()
-    needs: [changes, checks, browser]
+    needs: [changes, checks, rules, browser]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "changes=${{ needs.changes.result }} checks=${{ needs.checks.result }} browser=${{ needs.browser.result }}"
-          case "${{ needs.changes.result }}${{ needs.checks.result }}${{ needs.browser.result }}" in
+          echo "changes=${{ needs.changes.result }} checks=${{ needs.checks.result }} rules=${{ needs.rules.result }} browser=${{ needs.browser.result }}"
+          case "${{ needs.changes.result }}${{ needs.checks.result }}${{ needs.rules.result }}${{ needs.browser.result }}" in
             *failure*|*cancelled*) echo "::error title=Tests::A test part failed or was cancelled."; exit 1;;
           esac

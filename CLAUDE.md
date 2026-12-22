@@ -74,15 +74,20 @@ section of `docs/POPIA.md`. `docs/ROADMAP.md` lists only work still to do; finis
 
 The browser test is `node tests/app.test.js` (needs Playwright); it starts the browser and runs each part in `tests/app/` in turn.
 GitHub runs every test, including the rules against the Firestore emulator, on every pull request and on main after each merge (`.github/workflows/tests.yml`; a branch is tested once its pull request is open) –
-in parallel jobs (the browser test is cut into four parts, A–D, each running some of `tests/app/` through `PARTS=…`; a **new file in `tests/app/` must be added to one of the four lists in `tests.yml`** – the check fails until it is – and to the default list in `tests/app.test.js`; the last job, `test`, is the one "Protect main" waits for), except when a change only touches the public website (`site/index.html`) or the documentation (`docs/`, `*.md`): then the check skips the tests and turns green at once.
+in parallel jobs (the rules that need the emulator run in their own job, `rules`; the browser test is cut into eight parts, A–H, each running some of `tests/app/` through `PARTS=…`; a **new file in `tests/app/` must be added to exactly one of the eight lists in `tests.yml`** – the check fails until it is – and to the default list in `tests/app.test.js`; the last job, `test`, is the one "Protect main" waits for), except when a change only touches the public website (`site/index.html`) or the documentation (`docs/`, `*.md`): then the check skips the tests and turns green at once.
 A pull request that changes `firestore.rules` (or `firebase.json`) also goes through **Rules lab** (`.github/workflows/rules-lab.yml`), which publishes the rules to a separate lab project and prints their true compiled size – see its row above.
 
-**Small changes – quick checks only.** For wording, translations, labels, help pages and docs, colours or spacing in
-`css/hub.css`, and version numbers – no change to how anything works – don't run the browser test yourself: run the quick
-ones (`for t in tests/*.test.js; do [ $t = tests/app.test.js ] || node $t > /dev/null || echo FAIL $t; done`, a few
-seconds) and push. GitHub runs the full browser test on the pull request, and main can't be merged until it passes (the
-"Protect main" ruleset requires it). If GitHub's test fails, fix it on the same branch. Anything else – new features,
-changes to logic, `js/store.js`, `firestore.rules`, who sees what, the Android app – gets the full browser test before pushing.
+**Before pushing: quick checks, and only the browser parts you touched.** Don't run the whole browser test yourself:
+GitHub runs it on the pull request, and main can't be merged until it passes (the "Protect main" ruleset requires it).
+- Always run the quick node tests
+  (`for t in tests/*.test.js; do [ $t = tests/app.test.js ] || node $t > /dev/null || echo FAIL $t; done`, a few seconds).
+- **Small changes – quick checks only:** wording, translations, labels, help pages and docs, colours or spacing in
+  `css/hub.css`, and version numbers (no change to how anything works) need no browser run.
+- Anything else: also run the browser parts for the area you changed, found in the Tests column of the map above
+  (`PARTS=people,people-details node tests/app.test.js` runs `tests/app/people.js` and `people-details.js`).
+- For a change to `js/store.js`, `js/app.js` or `js/access.js`, also run `roles`, `signin` and `changes`.
+
+If GitHub's test fails, fix it on the same branch.
 
 ## Planned work (`docs/architecture/`)
 Before doing any task in `docs/architecture/tasks/`, read `docs/architecture/DECISION.md` and `TARGET.md`, then the task file.
@@ -138,9 +143,9 @@ A session should say which tier it is running at, and stop and ask if the task's
 - Brochures: when a release adds a feature (middle number up), read `brochure.html` (three brochures: members, other churches, administrators) and add or change what members, other churches or administrators
   would notice – keep each panel within its A4 third – then set its `reviewed-for` to the new version (`node tests/versions.test.js` checks it).
   Never claim anything the app doesn't do, and no prices.
-  **Panel fit is checked by the browser test** (`tests/app/admin.js`, Browser B on GitHub: "the brochure for other churches opens, fits"),
-  which fails when any panel's text is taller than its A4 third. Before pushing a brochure change, run the Browser B parts locally
-  (`CHROME=/path/to/chrome PARTS=people,admin,elvanto-leave,community,leave-more,ask node tests/app.test.js`) or keep each added sentence short
+  **Panel fit is checked by the browser test** (`tests/app/admin.js`, Browser H on GitHub: "the brochure for other churches opens, fits"),
+  which fails when any panel's text is taller than its A4 third. Before pushing a brochure change, run that part locally
+  (`CHROME=/path/to/chrome PARTS=admin node tests/app.test.js`) or keep each added sentence short
   (the "Sundays that run smoothly" panel of the other-churches brochure is already full: 0.124.0's roster sentence broke it).
 - Presentation: keep it up to date. When a change alters anything the slides or their speaker notes say (or adds a feature
   worth showing), change `docs/presentation/build.js` and rebuild the .pptx in the same pull request (README there; new

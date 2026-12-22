@@ -224,11 +224,31 @@
       && typeof (d.weeks || '') === 'string' && /^[1-5]{0,5}$/.test(d.weeks || '') && ['standin', 'short', 'standdown'].indexOf(d.ifAway || 'standin') >= 0
       && (!d.leaderId || d.memberIds.indexOf(d.leaderId) >= 0) && typeof (d.rest || false) === 'boolean' && typeof (d.note || '') === 'string' && (d.note || '').length <= 300;
   }
+  /* How someone serves in a position (firestore.rules ranks, okHow, eases): written again here on purpose, not shared with js/serving.js */
+  var RANKS = { '': 2, weekly: 1, fortnightly: 2, monthly: 3, occasional: 4, quarterly: 5, emergency: 6, 'break': 7 };
+  function word(f) { return typeof f === 'string' && RANKS.hasOwnProperty(f); }
+  function isMap(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function okHow(d) {
+    var t = d.times === undefined ? [] : d.times, a = d.at === undefined ? {} : d.at, r = d.pause === undefined ? {} : d.pause;
+    if (!Array.isArray(t) || !isMap(a) || !isMap(r)) return false;
+    var ends = Object.keys(r).map(function (k) { return r[k]; });
+    return word(d.frequency === undefined ? '' : d.frequency) && t.length <= 12 && Object.keys(a).length <= 6 && Object.keys(a).every(function (k) { return word(a[k]); })
+      && ends.length <= 7 && ends.every(function (x) { return typeof x === 'string'; }) && /^[0-9-]{0,70}$/.test(ends.join('')) && t.concat(Object.keys(a), Object.keys(r)).join('').length <= 800;
+  }
+  function eases(now, was) {
+    var a = now.at || {}, b = was.at || {}, t = was.times || [], n = now.times || [], f = function (d) { return RANKS[d.frequency === undefined ? '' : d.frequency]; };
+    return f(now) >= f(was) && (!t.length || (n.length > 0 && n.every(function (x) { return t.indexOf(x) >= 0; })))
+      && Object.keys(a).every(function (k) { return k in b && RANKS[a[k]] >= RANKS[b[k]]; });   // an unknown word: undefined, so never
+  }
+  /** A person's own record: how often, which services and breaks, and only less where someone looks first. */
+  function ownChange(b, a) {
+    return onlyChanges(b, a, ['frequency', 'times', 'at', 'pause', 'updatedAt']) && okHow(a) && ((docs['positions/' + b.positionId] || {}).signup === 'open' || eases(a, b));
+  }
   function joinsTeam(c, id, d) {
     var pos = docs['positions/' + d.positionId];
-    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
+    return onlyKeys(d, ['personId', 'positionId', 'frequency', 'times', 'at', 'pause', 'trainee', 'offerId', 'createdAt', 'updatedAt']) && typeof d.personId === 'string' && !!d.personId
       && id === d.personId + '_' + d.positionId
-      && typeof (d.frequency || '') === 'string' && Array.isArray(d.times || []) && typeof (d.trainee || false) === 'boolean'
+      && okHow(d) && typeof (d.trainee || false) === 'boolean'
       && ((isMe(c, d.personId) && pos.signup === 'open') || (leadsTeam(c, pos.teamId) && offered(d, pos.teamId)));
   }
   /** Their own offer to join this role, still waiting, as it was before the write (firestore.rules offered). */
@@ -1045,7 +1065,11 @@
         return op === 'update' && is(c, ['pastor']) && onlyChanges(b, a, ['tooltip', 'updatedAt']);   // any Pastor: the tooltip only
       } },
     skills: { read: function (c, id, d) { return is(c, STAFF) || (!!d && mine(c, d.personId)); },
-      write: function (c, op, id, b, a) { return rosterer(c) || (op === 'create' && is(c, ANY) && joinsTeam(c, id, a)); } },
+      write: function (c, op, id, b, a) {
+        if (rosterer(c)) return true;
+        if (op === 'create') return is(c, ANY) && joinsTeam(c, id, a);
+        return mine(c, b.personId) && (op === 'delete' || ownChange(b, a));
+      } },
     assignments: { read: function (c, id, d) {
         if (c.robot) return !!d && shownTurn(d);   // the reminder robot: published turns (firestore.rules)
         return is(c, STAFF) || anyTeamLeader(c) || (!!d && (!draftsOn() || shownTurn(d)) && (mine(c, d.personId)
@@ -1144,7 +1168,8 @@
         if (op === 'delete') return mine(c, b.personId) || (!!b.teamId && leadsTeam(c, b.teamId));
         if (op === 'update') return !!b.teamId && leadsTeam(c, b.teamId) && onlyChanges(b, a, ['status', 'reply', 'updatedAt']) && a.status === 'declined' && typeof (a.reply || '') === 'string' && (a.reply || '').length <= 500;
         return mine(c, a.personId) && a.status === 'waiting' && ['join', 'change', 'stop', 'team'].indexOf(a.kind) >= 0
-          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && onlyKeys(a, ['personId', 'positionId', 'teamId', 'kind', 'frequency', 'times', 'at', 'slot', 'note', 'status', 'lineupId', 'leadId', 'withIds', 'createdAt', 'updatedAt'])
+          && okHow(a) && typeof (a.slot || '') === 'string' && (a.slot || '').length <= 40 && typeof (a.note || '') === 'string' && (a.note || '').length <= 300
           && (!a.teamId ? a.kind !== 'team' : ['join', 'team'].indexOf(a.kind) >= 0 && docs['positions/' + a.positionId].teamId === a.teamId)
           && (a.leadId || '') === (a.kind === 'team' && a.lineupId ? docs['groups/' + a.lineupId].leaderId || '' : '')   // a missing team fails
           && Array.isArray(a.withIds || []) && (a.withIds || []).length <= 11;

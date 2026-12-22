@@ -509,6 +509,8 @@ var Serving = (function () {
   /** From most to least often (occasional: an older value). */
   var OFTEN = ['weekly', 'fortnightly', 'monthly', 'occasional', 'quarterly', 'emergency'];
   function sure(f) { return OFTEN.indexOf(f) >= 0 ? f : USUAL_FREQ; }   // missing or unknown reads as "Every 2 weeks", as auto-fill treats it
+  /** The least often of some words. */
+  function rarest(words) { return words.slice().sort(function (a, b) { return OFTEN.indexOf(b) - OFTEN.indexOf(a); })[0]; }
   /** "8am", "8am or 10am", "8am, 10am or 5pm". */
   function anyOf(words) { return words.length < 2 ? words.join('') : T('{list} or {last}', { list: words.slice(0, -1).join(', '), last: words[words.length - 1] }); }
   /**
@@ -542,11 +544,25 @@ var Serving = (function () {
     }));
     return out;
   }
+  /** One person's place in a position in a few words, for a list that shows the services beside it: "Every 2 weeks" for a record with one
+   *  "how often" and no break, otherwise every line of choice(). */
+  function shortly(skill, pos, settings, day, fmt) {
+    if (!skill) return '';
+    var c = skill.at || skill.pause ? choice(skill, pos, settings, day, fmt) : null;
+    return c && (c.breaks.length || c.commits.length > 1 || (c.commits[0] || {}).slot) ? c.lines.join(' · ') : T(freqShort(skill.frequency));
+  }
+  /** Is the whole position on a break on this day (the old word "break" too)? { until } – the last day, or '' – or null. */
+  function wholeBreak(skill, day) {
+    if (!skill) return null;
+    if (skill.frequency === 'break') return { until: '' };
+    var p = skill.pause || {}; return '*' in p && !(p['*'] && day && day > p['*']) ? { until: p['*'] || '' } : null;
+  }
   /**
    * The record as it should be saved (section 2.3) – a copy; every write of a person's choice goes through it. Drops a line in `at` or
    * `pause` for a service they don't serve at, and a break whose last day has passed; no empty at or pause; with any line in `at`, writes
    * times in full (so a service the church adds later doesn't slip in); when every service has its own line, frequency is the least often of
-   * them (all an older copy of the app reads). Never writes frequency '' or 'break': a missing one is "Every 2 weeks", which is what it has
+   * them and of the word already on the record (all an older copy of the app reads; the word on the record too, so that dropping a service
+   * can never raise it – a person may serve less by their own write, never more: eases). Never writes frequency '' or 'break': a missing one is "Every 2 weeks", which is what it has
    * always meant, and an old break becomes a break of the whole position with no end. pos and settings: needed to write times in full.
    */
   function tidy(skill, pos, settings, today) {
@@ -563,7 +579,7 @@ var Serving = (function () {
     k.frequency = sure(k.frequency);
     if (Object.keys(at).length) {
       k.times = times;
-      if (times.length && times.every(function (id) { return id in at; })) k.frequency = times.map(function (id) { return at[id]; }).sort(function (a, b) { return OFTEN.indexOf(b) - OFTEN.indexOf(a); })[0];
+      if (times.length && times.every(function (id) { return id in at; })) k.frequency = rarest(times.map(function (id) { return at[id]; }).concat([k.frequency]));
       k.at = at;
     } else { k.times = (k.times || []).slice(); delete k.at; }
     if (Object.keys(pause).length) k.pause = pause; else delete k.pause;
@@ -574,7 +590,8 @@ var Serving = (function () {
    * (the person may have served less somewhere else while it waited). request.slot: the service it is about, or 'any' for the shared group;
    * request.frequency: what is asked for there ('' with a service: serve there too, at whichever suits). A request with no slot is from an
    * older app: the whole of frequency and times, as it was always answered – but a break it asks for is kept as a break of the position, so
-   * how often they serve isn't lost. null for a request to stop, or with no record. Save it through tidy.
+   * how often they serve isn't lost (split sends one with no slot too, for a record that still has the old word "break"; it may carry at).
+   * null for a request to stop, or with no record. Save it through tidy.
    */
   function applyChange(record, pos, request) {
     var q = request || {}; if (!record || q.kind === 'stop') return null;
@@ -582,7 +599,7 @@ var Serving = (function () {
     if (q.frequency === 'break') { on[slot && slot !== 'any' ? slot : '*'] = ''; k.pause = Object.assign({}, k.pause, on); return k; }
     if (!slot) {
       k.frequency = q.frequency || k.frequency; if (q.times) k.times = q.times.slice();
-      delete k.at;   // one answer for every service: that is all an older app can ask for
+      if (q.at && Object.keys(q.at).length) k.at = Object.assign({}, q.at); else delete k.at;   // the whole choice: one answer for every service, unless it says otherwise
       return k;
     }
     if (slot === 'any') { if (q.frequency) k.frequency = q.frequency; return k; }
@@ -593,6 +610,82 @@ var Serving = (function () {
     k.times = times;
     if (Object.keys(at).length) k.at = at; else delete k.at;
     return k;
+  }
+
+  /* How rare each word is, exactly as firestore.rules ranks() has it: '' (an older record or request with no word) is "Every 2 weeks", and
+   * the old "break" is the rarest. A word that is not here is refused there, and false here. */
+  var RANK = { '': 2, weekly: 1, fortnightly: 2, monthly: 3, occasional: 4, quarterly: 5, emergency: 6, 'break': 7 };
+  function rank(f) { return typeof f === 'string' && Object.prototype.hasOwnProperty.call(RANK, f) ? RANK[f] : NaN; }
+  function rarer(now, was) { return rank(now) >= rank(was); }   // NaN: never
+  /**
+   * Does this change serve no more than before? The same answer as the rule `eases` in firestore.rules, which decides whether someone may save
+   * it themselves on a position where someone looks first (tests/fixtures/serving-less.js runs against both – change them together):
+   * the shared "how often" is no more often; no service is added (and a list never becomes "every service"); no service gets a line of its own
+   * in `at`; and no line there is more often than it was. Breaks are free: taking one is less, ending one only restores what was agreed.
+   */
+  function eases(now, was) {
+    var a = (now && now.at) || {}, b = (was && was.at) || {}, t = (was && was.times) || [], n = (now && now.times) || [];
+    var word = function (r) { return r.frequency === undefined ? USUAL_FREQ : r.frequency; };
+    if (!now || !was || !rarer(word(now), word(was))) return false;
+    if (t.length && !(n.length && n.every(function (id) { return t.indexOf(id) >= 0; }))) return false;
+    return Object.keys(a).every(function (id) { return id in b && rarer(a[id], b[id]); });
+  }
+  /**
+   * A new choice, cut in two: what may be saved at once and what needs a yes (section 8.1). record: as it is now; wanted: { frequency, times,
+   * at } – the whole choice as the person now wants it – and pause, only when the breaks change too. open: anyone may join this position, so
+   * all of it is saved. Returns
+   *   save: the tidied record to save now, or null;
+   *   ask: one request for each service, [{ slot, frequency }] – slot 'any' is the shared group (never when there is none: it would do
+   *     nothing), frequency '' is "there too, at whichever suits";
+   *   touched: the slots this choice changes.
+   * Nothing to do: save null and ask []. Two cases are one request for the whole choice, with no slot ({ slot: '', frequency, times, at }):
+   * a record with the old word "break" or an unknown one, which nobody may ease themselves (firestore.rules); and a swap of every service
+   * they have for others, because a record can't say "no service". Two or more new services beside services that all have their own line are
+   * asked for without the wanted word (they join at the word on the record): never more than was asked for.
+   */
+  function split(record, pos, settings, wanted, today, open) {
+    var out = { save: null, ask: [], touched: [] }, w = wanted || {}; if (!record) return out;
+    var all = positionSlots(pos, settings).map(function (x) { return x.id; });
+    var full = function (t) { var here = (t || []).filter(function (id) { return all.indexOf(id) >= 0; }); return here.length ? here : t && t.length ? t.slice() : all.slice(); };
+    var line = function (r, id) { return (r.at || {})[id] || ''; }, was = tidy(record, pos, settings, today);
+    var want = tidy(Object.assign({}, was, { frequency: w.frequency || was.frequency, times: (w.times || []).slice(), at: Object.assign({}, w.at) }, w.pause ? { pause: Object.assign({}, w.pause) } : {}), pos, settings, today);
+    var wt = full(want.times), rt = full(was.times), shared = wt.some(function (id) { return !line(want, id); });
+    if (!want.times.length && was.times.length) want.times = wt.slice();   // a list never becomes "every service": the same services, by name
+    wt.concat(rt).forEach(function (id) {
+      if (out.touched.indexOf(id) < 0 && ((wt.indexOf(id) >= 0) !== (rt.indexOf(id) >= 0) || line(want, id) !== line(was, id))) out.touched.push(id);
+    });
+    if (shared && want.frequency !== was.frequency) out.touched.push('any');
+    var word = record.frequency === undefined ? USUAL_FREQ : record.frequency, old = word === 'break' || isNaN(rank(word));
+    if (!out.touched.length && !old && same({ pause: want.pause }, { pause: was.pause })) return out;
+    if (open || (!old && eases(want, record))) { out.save = want; return out; }
+    if (old || !wt.some(function (id) { return rt.indexOf(id) >= 0; })) {
+      out.ask.push({ slot: '', frequency: want.frequency, times: want.times.slice() });
+      if (want.at) out.ask[0].at = want.at;
+      return out;
+    }
+    // Everything in the new choice that is less goes into `less`; the rest is asked for, service by service
+    var less = Object.assign({}, was, { at: Object.assign({}, was.at), times: rt.filter(function (id) { return wt.indexOf(id) >= 0; }), pause: want.pause }), extra = [];
+    wt.forEach(function (id) {
+      var f = line(want, id), here = rt.indexOf(id) >= 0;
+      if (f && f === line(was, id)) return;
+      if (f && here && line(was, id) && rarer(f, line(was, id))) less.at[id] = f;
+      else if (f) out.ask.push({ slot: id, frequency: f });
+      else if (!here) extra.push(id);
+      else delete less.at[id];   // it joins the others
+    });
+    if (!was.times.length && less.times.length === rt.length && !Object.keys(less.at).length) less.times = [];
+    var more = shared && !rarer(want.frequency, was.frequency);
+    if (shared && !more) less.frequency = want.frequency;
+    less = tidy(less, pos, settings, today);
+    var group = full(less.times).some(function (id) { return !line(less, id); });
+    if (more && group) out.ask.push({ slot: 'any', frequency: want.frequency });
+    extra.forEach(function (id) { out.ask.push({ slot: id, frequency: more && !group && extra.length === 1 ? want.frequency : '' }); });
+    if (eases(less, record) && !same(less, was)) out.save = less;
+    return out;
+  }
+  function same(a, b) {   // the same choice (the order of services and lines doesn't matter)
+    var flat = function (r) { var m = function (x) { return Object.keys(x || {}).sort().map(function (k) { return k + '=' + x[k]; }).join(); }; return [r.frequency, (r.times || []).slice().sort().join(), m(r.at), m(r.pause)].join('|'); };
+    return flat(a) === flat(b);
   }
 
   /* ---------- the Serve page: a card per role (docs/ROSTERING-PLAN.md "Me and Serve") ---------- */
@@ -639,7 +732,7 @@ var Serving = (function () {
     return x ? x.personId : '';
   }
 
-  return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, JOIN_FREQ: JOIN_FREQ, choice: choice, tidy: tidy, applyChange: applyChange, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
+  return { FREQUENCIES: FREQUENCIES, USUAL_FREQ: USUAL_FREQ, JOIN_FREQ: JOIN_FREQ, choice: choice, shortly: shortly, wholeBreak: wholeBreak, tidy: tidy, applyChange: applyChange, eases: eases, split: split, same: same, rarest: rarest, freqChoices: freqChoices, CHECK: CHECK, isOpenRole: isOpenRole, needsCheck: needsCheck, withCheck: withCheck, joinMode: joinMode,
     serveCards: serveCards, timesFor: timesFor, WELCOME: WELCOME, learningWith: learningWith,
     freqShort: freqShort, freqKind: freqKind, positionSlots: positionSlots, skillSlots: skillSlots, placePeople: placePeople, servesAt: servesAt, fillCount: fillCount,
     orderTeams: orderTeams, moveTeam: moveTeam, arrangeTeams: arrangeTeams, mergeTeam: mergeTeam, TIMES: TIMES, DEFAULT_SLOTS: DEFAULT_SLOTS, DEFAULT_SPECIALS: DEFAULT_SPECIALS, THEMES: THEMES, MOODS: MOODS, savedSlots: savedSlots, allSlots: allSlots,

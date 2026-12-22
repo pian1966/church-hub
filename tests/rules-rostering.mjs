@@ -7,6 +7,12 @@
  * x: { t(name, fn), can(promise), cannot(promise), user(email) → a database as that person, seed({ path: data }) without rules,
  *      at: the server's time, as a save carries it, as: { admin, pastor, rosters, kids } }. Made-up people only.
  */
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const LESS = createRequire(import.meta.url)('./fixtures/serving-less.js');
+const read = (f) => readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+const DEMO = new Function(read('leave-core.js') + '\n' + read('sample.js') + '\nreturn makeSampleData();')();   // the demo church, as the app makes it
+
 export default async function (x) {
   const { t, can, cannot, user, seed } = x, { admin, pastor, rosters, kids } = x.as;
   const person = (first, cat, more) => Object.assign({ firstName: 'A', lastName: first, familyRole: 'adult', category: cat || 'Church Partner' }, more);
@@ -220,9 +226,9 @@ export default async function (x) {
     const skill = (o) => Object.assign({ personId: 'p51', positionId: 'rcup', frequency: 'monthly', times: [] }, o);
     const join = (db, o) => { const k = skill(o); return db.doc('skills/' + k.personId + '_' + k.positionId).set(k); };   // its id: the person and the role
     await cannot(vol.doc('skills/s1').set(skill())); await can(join(vol));
-    await cannot(join(vol)); await cannot(vol.doc('skills/s1').set(skill())); await cannot(join(vol, { trainee: true }));   // one per person and role, so nobody drops their own trainee mark with a second
+    await can(join(vol)); await cannot(vol.doc('skills/s1').set(skill())); await cannot(join(vol, { trainee: true }));   // one per person and role, so nobody drops their own trainee mark with a second (saving the same again changes nothing: allowed since 0.161.0)
     await cannot(join(vol, { positionId: 'rdoor' })); await cannot(join(vol, { positionId: 'rdesk' }));   // none chosen: needs approval
-    await cannot(join(vol, { personId: 'p54' })); await cannot(join(mate, { personId: 'p54', extra: 1 })); await cannot(vol.doc('skills/p51_rcup').update({ frequency: 'weekly' })); await cannot(vol.doc('skills/p51_rcup').delete());
+    await cannot(join(vol, { personId: 'p54' })); await cannot(join(mate, { personId: 'p54', extra: 1 })); await can(vol.doc('skills/p51_rcup').update({ frequency: 'weekly' }));   // an open role: their own record (more: "serving less" below)
     // A leader says yes only to someone who offered to join that very role (decided 8 Dec 2026)
     const asks = (o) => Object.assign({ personId: 'p54', positionId: 'rdesk', teamId: 'rsound', kind: 'join', frequency: 'monthly', note: '', status: 'waiting' }, o);
     await seed({ 'serveOffers/y1': asks(), 'serveOffers/y2': asks({ personId: 'p51' }), 'serveOffers/y3': asks({ positionId: 'rdoor', teamId: 'rwel' }), 'serveOffers/y4': asks({ status: 'declined' }), 'serveOffers/y5': asks({ kind: 'change' }),
@@ -944,4 +950,127 @@ export default async function (x) {
     await can(quad.doc('serveOffers/tq1').set({ personId: 'p51', positionId: 'rvoc', teamId: 'rband', kind: 'team', lineupId: 'lnA', leadId: 'p54', note: '', status: 'waiting', frequency: '', times: [] }));
     await can(quad.doc('serveOffers/tq1').get());
   });
+
+  {
+  /* ---------- "how often" at each service, breaks, and serving less at once (docs/architecture/handover/per-service-frequency-design.md
+   * section 9, tests 27 to 35; the rules okHow, ownChange, eases). rsdesk: someone looks first. rscup: anyone may join. ---------- */
+  const own = (positionId, o) => Object.assign({ personId: 's81', positionId, frequency: 'fortnightly', times: ['08:00', '10:00'], createdAt: 'x', updatedAt: 'x' }, o);
+  await seed({
+    'people/s81': person('s81'), 'roles/serve@example.com': { role: 'member', personId: 's81' },
+    'people/s82': person('s82'), 'roles/serve2@example.com': { role: 'member', personId: 's82' },
+    'people/s83': person('s83'), 'roles/serve3@example.com': { role: 'member', personId: 's83' },   // leads the department these positions are in
+    'roles/serve4@example.com': { role: 'member', personId: 'p55', also: ['p56', 'p57', 's81'] },   // the same person, the fourth on a shared sign-in
+    'teams/rsdept': { name: 'Readings', leaderIds: ['s83'], rosteredBy: 'leaders' }, 'rosterConfig/leaders': { by: { rsdept: 's83' }, lastTeam: 'rsdept' },
+    'positions/rsdesk': { teamId: 'rsdept', name: 'Reading' }, 'positions/rscup': { teamId: 'rsdept', name: 'Cups', signup: 'open' }
+  });
+  const me = user('serve@example.com'), other = user('serve2@example.com'), leader = user('serve3@example.com'), fourth = user('serve4@example.com'), gone = x.del;
+  const start = (positionId, o) => seed({ ['skills/s81_' + positionId]: own(positionId, o) }), mineIs = (db, positionId) => db.doc('skills/s81_' + positionId);
+
+  await t('serving less (27): less often, a service dropped, a break, back from it and stopping – at once, by the person, where someone looks first', async () => {
+    await start('rsdesk');
+    await can(mineIs(me, 'rsdesk').update({ frequency: 'monthly', updatedAt: 'y' }));
+    await can(mineIs(me, 'rsdesk').update({ times: ['10:00'], updatedAt: 'y' }));
+    await can(mineIs(me, 'rsdesk').update({ pause: { '*': '' }, updatedAt: 'y' })); await can(mineIs(me, 'rsdesk').update({ pause: { '10:00': '2027-03-31' }, updatedAt: 'y' }));
+    await can(mineIs(me, 'rsdesk').update({ pause: gone(), updatedAt: 'y' }));                     // back: only what was agreed
+    await can(mineIs(fourth, 'rsdesk').update({ frequency: 'quarterly', pause: { '*': '2027-03-31' }, updatedAt: 'y' }));   // the fourth on one sign-in (Firestore's 1000 steps)
+    await can(mineIs(me, 'rsdesk').delete());
+    await start('rsdesk', { frequency: 'weekly', times: [], at: {} }); await can(mineIs(fourth, 'rsdesk').delete());
+    // An older record keeps its own id: what counts is whose it is
+    await seed({ 'skills/oldid1': own('rsdesk') }); await can(me.doc('skills/oldid1').update({ frequency: 'monthly' })); await cannot(other.doc('skills/oldid1').update({ frequency: 'quarterly' })); await can(me.doc('skills/oldid1').delete());
+  });
+
+  await t('serving less (28): more often, one more service, every service, or a service with its own “how often” is refused where someone looks first – and allowed where anyone may join', async () => {
+    const more = [{ frequency: 'weekly' }, { times: ['08:00', '10:00', '17:00'] }, { times: [] }, { times: gone() }, { at: { '10:00': 'quarterly' } }, { times: ['17:00'] }];
+    for (const change of more) { await start('rsdesk'); await cannot(mineIs(me, 'rsdesk').update(change)); await start('rscup'); await can(mineIs(me, 'rscup').update(change)); }
+    // All six lines are looked at, whatever their order
+    const six = { a: 'monthly', b: 'monthly', c: 'monthly', d: 'monthly', e: 'monthly', f: 'monthly' };
+    for (const k of Object.keys(six)) { await start('rsdesk', { times: Object.keys(six), at: six }); await cannot(mineIs(me, 'rsdesk').update({ at: Object.assign({}, six, { [k]: 'weekly' }) })); await can(mineIs(me, 'rsdesk').update({ at: Object.assign({}, six, { [k]: 'quarterly' }) })); }
+  });
+
+  await t('serving less (27, 28): the list both answer alike – the rule and Serving.eases (tests/fixtures/serving-less.js)', async () => {
+    for (const [what, was, now, less] of LESS) {
+      const rec = (d) => Object.assign({ personId: 's81', positionId: 'rsdesk' }, d);
+      await seed({ 'skills/s81_rsdesk': rec(was) });
+      let said = null; try { await mineIs(me, 'rsdesk').set(rec(now)); said = true; } catch (e) { said = e.code === 'permission-denied' ? false : e.code; }
+      if (said !== less) console.log('      ' + what + ': ' + said + ', should be ' + less);
+      await (said === less ? can(Promise.resolve()) : cannot(Promise.resolve()));
+    }
+  });
+
+  await t('serving less (29): never another person’s record, and never who it is for, which position, or “still learning”', async () => {
+    for (const p of ['rsdesk', 'rscup']) {
+      await start(p, { trainee: true });
+      await cannot(mineIs(other, p).update({ frequency: 'quarterly' })); await cannot(mineIs(other, p).delete()); await cannot(other.doc('skills/s81_' + p).set(own(p, { personId: 's82' })));
+      await cannot(mineIs(me, p).update({ trainee: false })); await cannot(mineIs(me, p).update({ trainee: gone() })); await cannot(mineIs(me, p).update({ personId: 's82' }));
+      await cannot(mineIs(me, p).update({ positionId: p === 'rsdesk' ? 'rscup' : 'rsdesk' })); await cannot(mineIs(me, p).update({ note: 'x' })); await cannot(mineIs(me, p).update({ createdAt: 'z' }));
+      await cannot(mineIs(me, p).set(own(p, { frequency: 'quarterly' })));                          // the whole record without the mark
+      await can(mineIs(me, p).update({ frequency: 'quarterly', _at: x.at() })); await cannot(mineIs(me, p).update({ frequency: 'quarterly', _at: new Date(0) }));
+    }
+    await cannot(other.doc('skills/s81_rsnew').set(own('rscup'))); await cannot(me.doc('skills/s82_rscup').set(own('rscup', { personId: 's82' })));   // …nor make one
+  });
+
+  await t('serving less (30): a department’s leader changes and removes nobody’s record, in their own department or another', async () => {
+    await start('rsdesk'); await start('rscup'); await seed({ 'skills/s81_rdoor': own('rdoor') });
+    for (const p of ['rsdesk', 'rscup', 'rdoor']) for (const db of [leader, lead]) { await cannot(mineIs(db, p).update({ frequency: 'quarterly' })); await cannot(mineIs(db, p).update({ pause: { '*': '' } })); await cannot(mineIs(db, p).delete()); }
+    await seed({ 'teamPools/rsdept': { people: [], skills: [], away: [], groups: [] }, 'teamPools/rsother': { people: [] } });
+    await can(leader.doc('teamPools/rsdept').get()); await cannot(leader.doc('teamPools/rsother').get());
+    await can(rosters.doc('skills/s81_rsdesk').update({ frequency: 'weekly', times: [], at: { '10:00': 'weekly' }, pause: { '*': '' }, trainee: true }));   // the church office, as before
+    await can(rosters.doc('skills/s81_rsdesk').delete());
+  });
+
+  await t('serving less (31): an older app still works – a join with only how often and services, a coordinator saving what they loaded, a stop asked for', async () => {
+    await can(other.doc('skills/s82_rscup').set({ personId: 's82', positionId: 'rscup', frequency: 'monthly', times: [], createdAt: 'x', updatedAt: 'x' }));
+    await start('rsdesk', { times: ['08:00', '17:00'], at: { '17:00': 'monthly' }, pause: { '*': '2027-03-31' } });
+    await can(rosters.doc('skills/s81_rsdesk').set(own('rsdesk', { times: ['08:00', '17:00'], at: { '17:00': 'monthly' }, pause: { '*': '2027-03-31' }, frequency: 'monthly' })));
+    const asks = (o) => Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', frequency: 'weekly', times: [], note: '', status: 'waiting', createdAt: 'x', updatedAt: 'x' }, o);
+    await can(me.doc('serveOffers/sl1').set(asks({ kind: 'stop', frequency: '' }))); await can(me.doc('serveOffers/sl2').set(asks({ frequency: 'break' }))); await can(me.doc('serveOffers/sl3').set(asks()));
+    // Joining with a whole choice, breaks too; and a leader's yes to one
+    await can(me.doc('skills/s81_rscup').set(own('rscup', { times: ['08:00', '17:00'], at: { '17:00': 'weekly' }, pause: { '08:00': '' } })));
+    await seed({ 'serveOffers/sl4': asks({ personId: 's82', kind: 'join', teamId: 'rsdept', times: ['08:00', '17:00'], at: { '17:00': 'weekly' } }) });
+    await can(sayYes(leader, 'sl4', { personId: 's82', positionId: 'rsdesk', times: ['08:00', '17:00'], at: { '17:00': 'weekly' } }));
+  });
+
+  await t('serving less (32): made-up words, too many services, lines or breaks, a date with letters and a long note are refused', async () => {
+    const thirteen = Array.from({ length: 13 }, (_, i) => 's' + i), lines = (n) => Object.fromEntries(thirteen.slice(0, n).map((id) => [id, 'monthly']));
+    const bad = [{ frequency: 'sometimes' }, { frequency: 7 }, { frequency: 'x'.repeat(500) }, { times: thirteen }, { times: 'all' }, { at: lines(7) }, { at: { '10:00': 'often' } }, { at: ['weekly'] },
+      { pause: { '*': 'March' } }, { pause: { '*': 5 } }, { pause: Object.fromEntries(thirteen.slice(0, 8).map((id) => [id, ''])) }, { pause: '2027-03-31' }, { times: ['y'.repeat(801)] }, { pause: { ['z'.repeat(801)]: '' } }];
+    for (const o of bad) {
+      await start('rscup'); await cannot(mineIs(me, 'rscup').update(o));                             // even where anyone may join
+      await cannot(me.doc('serveOffers/sm1').set(Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', slot: '10:00', frequency: 'weekly', note: '', status: 'waiting' }, o)));
+    }
+    await seed({ 'skills/s82_rscup': own('rscup', { personId: 's82' }) }); await can(other.doc('skills/s82_rscup').delete()); for (const o of bad) await cannot(other.doc('skills/s82_rscup').set(own('rscup', Object.assign({ personId: 's82' }, o))));
+    await start('rscup'); await can(mineIs(me, 'rscup').update({ times: thirteen.slice(0, 12), at: lines(6), pause: Object.fromEntries(thirteen.slice(0, 7).map((id) => [id, '2027-03-31'])) }));   // the most there may be
+    // An older record with a word nobody knows is refused cleanly where someone looks first (the person asks instead), and can be put right where anyone may join
+    await start('rsdesk', { frequency: 'sometimes' }); await cannot(mineIs(me, 'rsdesk').update({ frequency: 'quarterly' })); await cannot(mineIs(me, 'rsdesk').update({ pause: { '*': '' } })); await can(mineIs(me, 'rsdesk').delete());
+    await start('rscup', { frequency: 'sometimes' }); await can(mineIs(me, 'rscup').update({ frequency: 'quarterly' }));
+    // …and so is one with the old word "break": Church & Trellis turns it into a break and every 2 weeks, which is more
+    await start('rsdesk', { frequency: 'break' }); await cannot(mineIs(me, 'rsdesk').update({ frequency: 'fortnightly', pause: { '*': '' } }));
+  });
+
+  await t('serving less (33): a request about one service – by the person only, read by the office, never by a leader', async () => {
+    const ask = (o) => Object.assign({ personId: 's81', positionId: 'rsdesk', kind: 'change', slot: '17:00', frequency: 'weekly', note: 'I moved house', status: 'waiting', createdAt: 'x', updatedAt: 'x' }, o);
+    await can(me.doc('serveOffers/sn1').set(ask())); await can(fourth.doc('serveOffers/sn2').set(ask({ slot: 'any' }))); await can(me.doc('serveOffers/sn3').set(ask({ frequency: '' })));   // there too, at whichever suits
+    await cannot(other.doc('serveOffers/sn4').set(ask())); await cannot(leader.doc('serveOffers/sn4').set(ask()));
+    await cannot(me.doc('serveOffers/sn4').set(ask({ slot: 'x'.repeat(41) }))); await cannot(me.doc('serveOffers/sn4').set(ask({ slot: 5 }))); await cannot(me.doc('serveOffers/sn4').set(ask({ note: 'x'.repeat(301) }))); await can(me.doc('serveOffers/sn4').set(ask({ note: 'x'.repeat(300) })));
+    await cannot(me.doc('serveOffers/sn5').set(ask({ teamId: 'rsdept' }))); await cannot(me.doc('serveOffers/sn5').set(ask({ pause: { '*': '' } })));
+    await can(rosters.doc('serveOffers/sn1').get()); await can(me.doc('serveOffers/sn1').get()); await cannot(leader.doc('serveOffers/sn1').get()); await cannot(other.doc('serveOffers/sn1').get());
+    await cannot(leader.doc('serveOffers/sn1').delete()); await cannot(leader.doc('serveOffers/sn1').update({ status: 'declined', reply: 'No' })); await cannot(me.doc('serveOffers/sn1').update({ frequency: 'monthly' }));
+    // A new one takes the old one's place in one write; the office answers with the record and the request in one write
+    const b = me.batch(); b.delete(me.doc('serveOffers/sn1')); b.set(me.doc('serveOffers/sn6'), ask({ frequency: 'fortnightly' })); await can(b.commit());
+    await start('rsdesk'); const y = rosters.batch(); y.set(rosters.doc('skills/s81_rsdesk'), own('rsdesk', { times: ['08:00', '10:00', '17:00'], at: { '17:00': 'fortnightly' } })); y.delete(rosters.doc('serveOffers/sn6')); await can(y.commit());
+    const own2 = me.batch(); own2.set(me.doc('skills/s81_rsdesk'), own('rsdesk', { times: [], at: {} })); own2.delete(me.doc('serveOffers/sn2')); await cannot(own2.commit());   // nobody answers their own
+  });
+
+  await t('serving less (34): after stopping where someone looks first, the person can’t put themselves back', async () => {
+    await start('rsdesk'); await can(mineIs(me, 'rsdesk').delete());
+    await cannot(mineIs(me, 'rsdesk').set(own('rsdesk'))); await cannot(mineIs(me, 'rsdesk').set(own('rsdesk', { frequency: 'emergency', times: ['10:00'] })));
+    await start('rscup'); await can(mineIs(me, 'rscup').delete()); await can(mineIs(me, 'rscup').set(own('rscup')));   // where anyone may join they can
+  });
+
+  await t('serving less (35): the demo’s records and requests, and what the Elvanto import writes, pass the shape check as they are', async () => {
+    const shapes = {}; for (const k of DEMO.skills.concat([{ frequency: 'fortnightly', times: [] }, { frequency: 'fortnightly', times: ['10:00', '17:00'] }, { frequency: '' }, {}])) { const d = {}; for (const f of ['frequency', 'times', 'at', 'pause']) if (k[f] !== undefined) d[f] = k[f]; shapes[JSON.stringify(d)] = d; }
+    for (const d of Object.values(shapes)) { await start('rscup'); await can(mineIs(me, 'rscup').set(Object.assign({ personId: 's81', positionId: 'rscup', createdAt: 'x' }, d))); }
+    for (const o of DEMO.serveOffers.filter((q) => q.kind !== 'team')) { const d = Object.assign({}, o, { personId: 's81', positionId: 'rsdesk' }); delete d.id; if (d.teamId) d.teamId = 'rsdept'; await can(me.doc('serveOffers/demo' + o.id).set(d)); }
+  });
+  }
 }

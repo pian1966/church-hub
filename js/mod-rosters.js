@@ -388,7 +388,7 @@
     });
     S.list('teamPools').slice().forEach(function (x) { if (!want[x.id]) S.remove('teamPools', x.id); });
   }
-  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); } catch (e) { console.error(e); } }, 1200); });
+  if (S.onChange) S.onChange(function () { if (!manager()) return; clearTimeout(crewTimer); crewTimer = setTimeout(function () { try { syncCrews(); syncPools(); S.clearDrafts(); } catch (e) { console.error(e); } }, 1200); });   // clearDrafts: draft places of someone who stopped, dropped that service or is on a break
   /** Under a turn on Me → Serving: who else is serving at that service – your own team first, then the others by team. */
   function crewCard(a) {
     var u = H.user(), c = S.get('crews', a.serviceId); if (!u || !c || !crewOn() || a.status === 'declined') return '';
@@ -431,7 +431,7 @@
   /** Who to ask: everyone on a team who isn't taking a break, is active and can sign in (not me). */
   function askWho() {
     var me = H.user(), ids = [];
-    S.list('skills').forEach(function (k) { var p = person(k.personId); if (k.frequency !== 'break' && p && p.active !== false && ids.indexOf(p.id) < 0 && (!me || p.id !== me.id)) ids.push(p.id); });
+    S.list('skills').forEach(function (k) { var p = person(k.personId); if (!R.onBreak(k, pos(k.positionId), H.today()) && p && p.active !== false && ids.indexOf(p.id) < 0 && (!me || p.id !== me.id)) ids.push(p.id); });
     return { use: ids.filter(signsIn), missed: ids.filter(function (id) { return !signsIn(id); }).length };
   }
   function askNote(q, ids, remind) {
@@ -451,7 +451,7 @@
   function promptFor(teamId) { return prompts().filter(function (p) { return p.teamId === teamId; })[0] || null; }
   /** Who would be asked, and how many of them can't sign in yet (as "Ask who's away" does). */
   function promptWho(teamId) {
-    var ids = S.awayAskWho(teamId) || [];
+    var p = promptFor(teamId), ids = S.awayAskWho(teamId, p ? p.due.to : '') || [];   // the last day asked about: a break that ends before it doesn't leave anyone out
     return { use: ids.filter(signsIn), missed: ids.filter(function (id) { return !signsIn(id); }).length };
   }
   /** Who hasn't replied, grouped by service → department → position → names (display only: it uses the lists this phone already holds,
@@ -1603,10 +1603,10 @@
         return '<div class="pos-row"><div class="row pos-head"><span class="grow"><b>' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '</b>' + neededAt(p) +
           '<span class="muted small need-line">' + step + needLine + '</span></span>' +
           (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') + posMenu(p) + '</div>' +
-          (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
+          (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p, slot || null, H.today()))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
             var pp = person(k.personId), mine = Serving.skillSlots(k, p, st);
             var narrower = mine.map(function (y) { return y.id; }).join() !== where;
-            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + '<small>' + esc(T(Serving.freqShort(k.frequency))) + (narrower ? ' · ' + esc(mine.length ? mine.map(function (y) { return slotName(y.id); }).join(', ') : T('Not at these services')) : '') + '</small></span>' +
+            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + '<small>' + esc(Serving.shortly(k, p, st, H.today(), function (x) { return H.fmt(x, true); })) + (narrower ? ' · ' + esc(mine.length ? mine.map(function (y) { return slotName(y.id); }).join(', ') : T('Not at these services')) : '') + '</small></span>' +
               (manager() ? '<button class="icon-btn ghost" data-act="rosters:unskill" data-id="' + k.id + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(pp), position: p.name })) + '">' + H.icon(H.ICON.x, 18) + '</button>' : '') + '</div>';
           }).join('') + '</div></details>' : '<p class="hint">' + (slot ? T('No one at this service yet.') : T('No one yet.')) + '</p>') + '</div>';
       }).join('') + (slot || !manager() ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + T('Add a position') + '</button>') + '</section>';
@@ -1793,7 +1793,10 @@
     if (o.kind === 'stop') return T('would like to stop serving on {where}', { where: where });
     if (o.frequency === 'break') return T('would like a break from {where} for now (staying in the department)', { where: where });
     var at = function (t) { return t && t.length ? ' ' + T('at {times}', { times: t.map(slotName).join(', ') }) : ''; };
-    if (o.kind === 'change') return T('would like to serve on {where}', { where: where }) + ' ' + freqName(o.frequency) + at(o.times) + (k ? ' (' + T('now {how}', { how: freqName(k.frequency) + at(k.times) }) + ')' : '');
+    if (o.kind === 'change') {   // about one service (slot), the others together ('any'), or an older app's whole answer (no slot)
+      var is = k && k.at || k && k.pause ? Serving.shortly(k, po, S.settings(), H.today(), function (x) { return H.fmt(x, true); }) : k ? freqName(k.frequency) + at(k.times) : '';
+      return T('would like to serve on {where}', { where: where }) + (o.frequency ? ' ' + freqName(o.frequency) : '') + at(o.slot ? (o.slot === 'any' ? [] : [o.slot]) : o.times) + (o.slot && !o.frequency ? ' ' + T('as well') : '') + (is ? ' (' + T('now {how}', { how: is }) + ')' : '');
+    }
     return T('offers to help on {where}', { where: where }) + ', ' + freqName(o.frequency) + at(o.times);
   }
   /** Offers waiting for teams I lead (the coordinator sees them all under Teams). */
@@ -1938,6 +1941,8 @@
       var w = manager() ? waitingOffers().length : H.can('rosters.lead') ? ledOffers().length : 0;
       if (w) out.push({ text: TN('{n} person has offered to serve – answer them', '{n} people have offered to serve – answer them', w), href: manager() ? '#/rosters/teams' : '#/rosters/team' });
       if (manager()) { var g = nextGaps(); if (g && g.n) out.push({ text: TN('Fill {n} gap on the roster for {date}', 'Fill {n} gaps on the roster for {date}', g.n, { date: H.fmt(g.s.date) }), href: '#/rosters' }); }
+      // Someone stopped, dropped a service or took a break: what was cleared and what stays (js/notes.js unmatched; the office only)
+      if (manager()) S.unmatchedNotes().slice(0, 5).forEach(function (m) { out.push({ text: m.body, href: '#/rosters' }); });
       var oc = ConflictsUI.todo(); if (oc) out.push(oc);   // people who may be overcommitted (office and department leaders; counts only)
       return out;
     },
@@ -2464,7 +2469,10 @@
           '<label class="field">' + T('How often would they like to serve?') + '<select id="am-f">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + T(f[1]) + '</option>'; }).join('') + '</select></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savemember" data-p="' + po.id + '">' + T('Add') + '</button></div>', T('Add someone to this position'));
       },
-      savemember: function (el) { if (manager()) S.put('skills', { personId: document.getElementById('am-p').value, positionId: el.dataset.p, frequency: document.getElementById('am-f').value }, 'Added to a team'); H.closeModal(); H.render(); },
+      savemember: function (el) {
+        if (!manager()) { H.closeModal(); return; }
+        S.addServing(el.dataset.p, [document.getElementById('am-p').value], { frequency: document.getElementById('am-f').value }).then(function () { H.closeModal(); H.render(); }, refusedToast);
+      },
       joinhow: function (el) { var p = pos(el.dataset.p); if (p && manager()) joinHowDialog(p); },
       savejoinhow: function (el) {
         var p = pos(el.dataset.p); if (!p || !manager()) return H.closeModal();
@@ -2482,9 +2490,12 @@
         var o = S.get('serveOffers', el.dataset.id); if (!o) return;
         var who = H.name(person(o.personId)), text = offerText(o);
         var have = S.find('skills', function (k) { return k.personId === o.personId && k.positionId === o.positionId; });
-        if (o.kind === 'stop') have.forEach(function (k) { S.remove('skills', k.id); });
-        else if (have.length) { var k = JSON.parse(JSON.stringify(have[0])); k.frequency = o.frequency || k.frequency; if (o.times) k.times = o.times; S.put('skills', k); }
-        else if (pos(o.positionId) && !onPool(o)) {   // onto the team and off the list in one write, then the welcome
+        if (manager() && (o.kind === 'stop' || have.length)) {   // only what was asked changes, on the record as it is now; the request goes in the same write
+          if (el.disabled) return; el.disabled = true;
+          S.answerServing(o.id, 'Said yes: ' + who + ' ' + text).then(function () { H.render(); H.toast(T(o.kind === 'stop' ? '{name} is off that position now' : o.kind === 'change' ? 'Changed for {name}' : '{name} has joined – they can now be rostered', { name: who })); }, function (e) { H.render(); refusedToast(e); });
+          return;
+        }
+        if (pos(o.positionId) && !onPool(o)) {   // onto the team and off the list in one write, then the welcome
           if (el.disabled) return; el.disabled = true;
           S.acceptJoin(o.id, Serving.USUAL_FREQ, 'Said yes: ' + who + ' ' + text).then(function (k) {
             sendWelcome(k.id, k.positionId, k.personId); H.render(); H.toast(T('{name} has joined – they can now be rostered', { name: who }));

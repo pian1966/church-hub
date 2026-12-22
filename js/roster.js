@@ -814,6 +814,26 @@ var RosterCore = (function () {
     }).filter(Boolean).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : x.id < y.id ? -1 : 1; });
   }
 
+  /**
+   * What happens to each of them (step B1b): { clear, stay, look }, each a list as stale() gives it, today: 'yyyy-mm-dd'.
+   *   clear: draft places the church office's app takes off by itself – only ones nobody has answered: the person stopped; or auto-fill put them
+   *          there (source 'auto' or 'emergency') at a service they dropped or are on a break from;
+   *   stay:  published places – the person's, until they say they can't make it;
+   *   look:  other draft places, for the office to look at.
+   * A place put there by hand (or from before the app noted who put it there) counts only when the person stopped, or their record changed
+   * after the place was made: the picker lets the office choose someone for a service they never offered, on purpose.
+   */
+  function staleParts(data, today) {
+    var out = { clear: [], stay: [], look: [] }, turn = byId(data.assignments), rec = {};
+    oneEach(data.skills).forEach(function (k) { rec[k.personId + '|' + k.positionId] = k; });
+    stale(data, today).forEach(function (x) {
+      var a = turn[x.id], k = rec[x.personId + '|' + x.positionId], byApp = x.source === 'auto' || x.source === 'emergency';
+      if (x.draft && a.status === 'pending' && (x.why === 'stopped' || byApp)) return out.clear.push(x);
+      if (x.why === 'stopped' || byApp || (a.createdAt && k.updatedAt && String(k.updatedAt) > String(a.createdAt))) (x.draft ? out.look : out.stay).push(x);
+    });
+    return out;
+  }
+
   /** Checks an existing roster for problems people should know about. Conflicts and a second service on one day (roster-conflicts-design.md
    *  4.1) are amber lines ('warn', kind 'conflict' or 'day'), whoever holds them (staff are never asked about a second service); they
    *  never stop publishing. */
@@ -1492,7 +1512,7 @@ var RosterCore = (function () {
     isCancelled: isCancelled, setCancelled: setCancelled, cancelTargets: cancelTargets, offText: offText, fitNote: fitNote, crews: crews, overcommitted: overcommitted, coverFor: coverFor, DECLINE_MODES: DECLINE_MODES, CHAIN_TRIES: CHAIN_TRIES, onDecline: onDecline, serviceMs: serviceMs, chainUntil: chainUntil, chainBefore: chainBefore, chainStart: chainStart, chainTries: chainTries, chainDue: chainDue, chainNext: chainNext, runsAt: runsAt, neededFor: neededFor, autoFill: autoFill, check: check, awayReason: awayReason, groupsOf: groupsOf, fullName: fullName, byPerson: byPerson, FREQ_DAYS: FREQ_DAYS,
     DUE: DUE, dueSettings: dueSettings, churchDay: churchDay, rosterMonths: rosterMonths, dueFor: dueFor, nextDue: nextDue, askTime: askTime, asksAway: asksAway, askCovers: askCovers,
     awayPrompts: awayPrompts, askFromPool: askFromPool, askForOffice: askForOffice, askCount: askCount,
-    freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,
+    freqAt: freqAt, servesAt: servesAt, commitOf: commitOf, freqsOf: freqsOf, onBreak: onBreak, notRegular: notRegular, stale: stale, staleParts: staleParts, LINEUP_EVERY: LINEUP_EVERY, IF_AWAY: IF_AWAY, lineupWeek: lineupWeek, lineupDays: lineupDays, lineupsOf: lineupsOf, lineupLast: lineupLast,
     lineupDue: lineupDue, lineupSeats: lineupSeats, placeLineup: placeLineup, lineupWithout: lineupWithout, lineupIssues: lineupIssues,
     terms: terms, RANGES: RANGES, rangeEnd: rangeEnd, addDays: addDays, printChoices: printChoices, printSheets: printSheets, pages: pages, perPage: perPage };
 })();

@@ -119,17 +119,24 @@ function makeSampleData() {
   Object.keys(clash).forEach(function (a) { clash[a].forEach(function (b) { positions.forEach(function (p) { if (p.id === a || p.id === b) p.clash = (p.clash || []).concat([p.id === a ? b : a]); }); }); });
   // How people join from the Serve page: anyone may join the greeters; Sunday School needs a check first
   positions.forEach(function (p) { if (p.id === 'greet') p.signup = 'open'; if (p.id === 'ss') p.requirements = ['child-protection']; });
-  var S = function (personId, positionId, f) { return { id: 'k' + personId + positionId, personId: personId, positionId: positionId, frequency: f || 'fortnightly' }; };
+  // more: which services (times), a service's own "how often" (at) or a break (pause) – js/serving.js choice
+  var S = function (personId, positionId, f, more) { return Object.assign({ id: 'k' + personId + positionId, personId: personId, positionId: positionId, frequency: f || 'fortnightly' }, more || {}); };
   var skills = [
     S('p10', 'door'), S('p11', 'tea'), S('p19', 'door'), S('p20', 'door'), S('p23', 'door', 'monthly'), S('p25', 'greet'), S('p26', 'greet'), S('p09', 'greet'),
     S('p02', 'keys', 'monthly'), S('p15', 'keys'), S('p03', 'guitar'), S('p21', 'guitar'), S('p22', 'vocals'), S('p24', 'vocals'), S('p17', 'vocals'), S('p06', 'vocals'),
     S('p08', 'sound', 'weekly'), S('p14', 'sound'), S('p16', 'proj'), S('p26', 'proj'),
-    S('p04', 'ss'), S('p17', 'ss'), S('p18', 'ss'), S('p27', 'ss'), S('p09', 'ss'),
-    S('p11', 'tea'), S('p24', 'tea'), S('p25', 'tea'), S('p07', 'tea', 'monthly'), S('p22', 'tea'),
+    S('p04', 'ss'), S('p17', 'ss'), S('p18', 'ss'), S('p09', 'ss'),
+    S('p11', 'tea'), S('p24', 'tea', 'fortnightly', { pause: { '*': '' } }), S('p25', 'tea'),   // Elsa is taking a break with no end
+    S('p07', 'tea', 'monthly'), S('p22', 'tea'),
     // Readings and prayers. Kavi serves on several positions (Door, Tea & coffee, Reading, Prayer); Ruan, employed staff, reads too (Reading conflicts
-    // with his Sound desk, so Suggest gives him both only as a last resort); Musa prays at 9:30 and reads at 17:00 (he said yes to more than one service a day)
-    S('p20', 'tea'), S('p20', 'read'), S('p20', 'prayer', 'monthly'), S('p25', 'read'), S('p27', 'read', 'monthly'), S('p23', 'prayer', 'monthly'), S('p08', 'read', 'monthly'),
-    Object.assign(S('p29', 'prayer'), { times: ['09:30'] }), Object.assign(S('p29', 'read'), { times: ['17:00'] })
+    // with his Sound desk, so Suggest gives him both only as a last resort); Musa prays at 10am and reads at 5pm (he said yes to more than one service a day)
+    S('p20', 'tea'), S('p20', 'read'), S('p20', 'prayer', 'monthly'), S('p08', 'read', 'monthly'),
+    S('p29', 'prayer', 'fortnightly', { times: ['10:00'] }), S('p29', 'read', 'fortnightly', { times: ['17:00'] }),
+    // "How often" at each service. Ruth serves in three places, each on its own rhythm: she reads once a month at 10am, plays guitar every week at 5pm,
+    // and makes tea every 2 weeks at either. Johan prays once a month at whichever of the two suits (as every record was saved before) – and has asked for
+    // 5pm every 2 weeks (serveOffers so3). Faith is taking a break from reading until the date given
+    S('p27', 'read', 'monthly', { times: ['10:00'] }), S('p27', 'guitar', 'weekly', { times: ['17:00'] }), S('p27', 'tea', 'fortnightly', { times: ['10:00', '17:00'] }),
+    S('p23', 'prayer', 'monthly', { times: ['10:00', '17:00'] }), S('p25', 'read', 'fortnightly', { pause: { '*': off(45) } })
   ];
   people.forEach(function (p) {
     if (p.id === 'p29') p.serveMany = true;    // Musa: his own yes to more than one service a day (Me)
@@ -147,7 +154,7 @@ function makeSampleData() {
   var band = function (id, name, order, seats, leaderId) {
     seats = seats.map(function (x) { return { id: x[0], p: x[1], n: short(x[0]) }; });
     return { id: id, kind: 'lineup', name: name, teamId: 'worship', order: order, memberIds: seats.map(function (x) { return x.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), seats: seats,
-      times: ['09:30'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: leaderId || '', note: '', createdAt: off(-30) + ' 09:00' };
+      times: ['10:00'], every: 'fortnightly', weeks: '', ifAway: 'standin', leaderId: leaderId || '', note: '', createdAt: off(-30) + ' 09:00' };
   };
   groups.push(band('gbanda', 'Band A', 1, [['p15', 'keys'], ['p03', 'guitar'], ['p22', 'vocals'], ['p24', 'vocals']], ''),
     band('gbandb', 'Band B', 2, [['p02', 'keys'], ['p21', 'guitar'], ['p17', 'vocals'], ['p06', 'vocals']], 'p21'));
@@ -155,9 +162,12 @@ function makeSampleData() {
   // An offer to serve, waiting for the roster coordinator (Rosters → Teams)
   var serveOffers = [{ id: 'so1', personId: 'p15', positionId: 'tea', teamId: 'hosp', kind: 'join', frequency: 'monthly', note: 'Happy to help after the service.', status: 'waiting', createdAt: '2026-10-20 09:00' },
     // …and someone asking to join Band B (a team; its leader reads it, the church office answers)
-    { id: 'so2', personId: 'p24', positionId: 'vocals', teamId: 'worship', kind: 'team', lineupId: 'gbandb', leadId: 'p21', note: 'I’d love to sing with Band B as well.', status: 'waiting', frequency: '', times: [], createdAt: off(-2) + ' 18:00' }];
-  var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '09:30', name: 'Morning service' }; });
-  services.push({ id: 'sv10', date: sundays[7], time: '17:00', name: 'Evening service' });   // one evening service: Musa is signed up at both
+    { id: 'so2', personId: 'p24', positionId: 'vocals', teamId: 'worship', kind: 'team', lineupId: 'gbandb', leadId: 'p21', note: 'I’d love to sing with Band B as well.', status: 'waiting', frequency: '', times: [], createdAt: off(-2) + ' 18:00' },
+    // …and someone asking to serve more often at one service (slot): the others stay as they are
+    { id: 'so3', personId: 'p23', positionId: 'prayer', kind: 'change', slot: '17:00', frequency: 'fortnightly', note: 'I am usually there in the evening anyway.', status: 'waiting', createdAt: off(-1) + ' 19:00' }];
+  // Two services every Sunday, at two of the church's regular times (settings has none of its own, so they are 8am, 10am and 5pm: js/serving.js DEFAULT_SLOTS)
+  var services = sundays.map(function (d, i) { return { id: 'sv' + i, date: d, time: '10:00', slot: '10:00', name: 'Morning service' }; })
+    .concat(sundays.map(function (d, i) { return { id: i === 7 ? 'sv10' : 'se' + i, date: d, time: '17:00', slot: '17:00', name: 'Evening service' }; }));   // Musa is signed up at both on the last but two
   var A = function (sv, pos, person, status) { return { id: 'as' + sv + pos + person, serviceId: sv, positionId: pos, personId: person, status: status, source: 'manual' }; };
   var assignments = [
     // two past Sundays, so fair turns have history

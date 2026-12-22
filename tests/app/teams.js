@@ -432,7 +432,7 @@ module.exports = async function (ctx) {
   s = await session('linda.pillay@example.com', seedDocs());
   await s.go('rosters'); await s.page.waitForSelector('.ro-bar'); await s.page.waitForTimeout(400);
   await s.page.evaluate(() => Store.backfillAssignmentState()); await s.settle();
-  const two = await s.page.evaluate(() => { const today = RosterCore.churchDay(Date.now()); const v = Store.list('services').filter(x => x.date > today && !x.cancelled && x.time === '09:30').sort((a, b) => a.date < b.date ? -1 : 1); return v.slice(0, 2).map(x => x.id); });
+  const two = await s.page.evaluate(() => { const today = RosterCore.churchDay(Date.now()); const v = Store.list('services').filter(x => x.date > today && !x.cancelled && x.time === '10:00').sort((a, b) => a.date < b.date ? -1 : 1); return v.slice(0, 2).map(x => x.id); });
   await s.page.evaluate(async ids => { await Store.putLineupOn('gbandb', ids[1]); }, two); await s.settle();
   // the rule itself (the second of two Sundays running after standing in) is tested in tests/roster.test.js; here the screen: what lineupIssues says is shown beside the chips
   const amber = await s.page.evaluate(id => {

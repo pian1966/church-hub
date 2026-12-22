@@ -1,0 +1,202 @@
+/* Church & Trellis – browser test, part: how someone serves, through the real Store and today's windows (step B1b,
+ * docs/architecture/handover/per-service-frequency-design.md; what the screens may call: per-service-frequency-screens-sonnet.md).
+ *   1 a person serves less, takes a break, comes back and stops at once; more, one more service or a service's own "how often" is a request
+ *     where someone looks first, and saved at once where anyone may join; each answer says which;
+ *   2 the church office answers a request about one service, adds people, marks someone as still learning, and keeps at and pause;
+ *   3 draft places that no longer match are cleared by the office's app only, never a published one, never from a half-loaded or old list;
+ *     what the office is told, on its own phones only.
+ * Who may write what is tested in tests/rules-rostering.mjs. One part of tests/app.test.js (PARTS=serving). Made-up people only. */
+'use strict';
+module.exports = async function (ctx) {
+  const { check, seedDocs, session, finish } = ctx;
+  console.log('How someone serves:');
+  const sleep = (s, ms) => s.page.waitForTimeout(ms), j = x => JSON.stringify(x);
+  const call = (s, name, ...args) => s.page.evaluate(([n, a]) => Store[n](...a).then(r => r, e => ({ refused: (e && e.message) || 'refused', saved: !!(e && e.saved) })), [name, args]);
+  const offersOf = (docs, pid, pos) => Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === pid && docs[k].positionId === pos).map(k => Object.assign({ id: k.slice(12) }, docs[k]));
+  const toast = s => s.page.evaluate(() => { const t = document.getElementById('toast'); return t ? t.textContent : ''; });
+  const tidy = seed => { Object.keys(seed).filter(k => k.startsWith('people/')).forEach(k => { seed[k].appFirstSeen = '2026-12-01'; }); return seed; };   // everyone has signed in before
+
+  /* ---------- 1. the person themselves ---------- */
+  let s = await session('tim.jacobs@example.com', tidy(seedDocs())), docs;
+  const change = async (value, more) => {
+    await s.go('home'); await s.go('me/serve'); await s.page.click('[data-act="me:change"][data-p="sound"]');
+    if (more) await more();
+    await s.page.check('input[name=mo-f][value=' + value + ']'); await s.page.click('[data-act="me:send"]'); await s.settle(); docs = await s.docsNow();
+  };
+  await change('monthly');
+  check(docs['skills/kp14sound'].frequency === 'monthly' && !offersOf(docs, 'p14', 'sound').length && (await toast(s)).includes('Saved. This starts now.'), 'less often is saved at once, and the window says so; no request is made');
+  await change('weekly', async () => { await s.page.fill('#mo-note', 'I have more time now'); });
+  let asked = offersOf(docs, 'p14', 'sound');
+  check(asked.length === 1 && asked[0].slot === 'any' && asked[0].frequency === 'weekly' && asked[0].kind === 'change' && asked[0].note === 'I have more time now' && !('times' in asked[0]) && docs['skills/kp14sound'].frequency === 'monthly' && (await toast(s)).includes('Sent'), 'more often is a request about the shared “how often”, with the note; the window says it was sent; nothing changes yet');
+  let r = await call(s, 'serveChange', 'sound', { frequency: 'fortnightly', times: [] }, 'Every second week is better'); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
+  check(r.how === 'sent' && asked.length === 1 && asked[0].frequency === 'fortnightly', 'a new request about the same service takes the place of the one waiting');
+  r = await call(s, 'serveChange', 'sound', { frequency: 'monthly', times: [], at: { '17:00': 'weekly' } }); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
+  check(r.how === 'sent' && asked.length === 2 && asked.some(o => o.slot === '17:00' && o.frequency === 'weekly') && !docs['skills/kp14sound'].at, 'a service’s own “how often” is its own request, beside the one about the others');
+  await s.go('home'); await s.go('me/serve');
+  check(await s.page.locator('.my-pos [data-act="me:withdraw"]').count() === 2 && /5pm/.test(await s.page.textContent('.my-pos')) && await s.page.locator('.my-pos [data-act="me:change"]').count() === 1, 'Me → Serving shows both, each with Take back; Change stays, so serving less never waits');
+  const plan = await s.page.evaluate(() => Store.servePlan('sound', { frequency: 'quarterly', times: ['08:00', '10:00', '17:00'], at: { '17:00': 'monthly' } }));
+  check(plan.how === 'both' && plan.save.frequency === 'quarterly' && plan.ask.length === 1 && plan.ask[0].slot === '17:00', 'servePlan says before the tap what would be saved and what would be asked');
+  r = await call(s, 'serveChange', 'sound', { frequency: 'quarterly', times: ['08:00', '10:00', '17:00'], at: { '17:00': 'monthly' } }); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
+  check(r.how === 'both' && docs['skills/kp14sound'].frequency === 'quarterly' && asked.length === 1 && asked[0].slot === '17:00' && asked[0].frequency === 'monthly', 'part less, part more: the first is saved, the second asked for; the request about the others went, as they now serve less there');
+  r = await call(s, 'serveChange', 'sound', { frequency: 'quarterly', times: [] });
+  check(r.how === 'same', 'the same choice again: nothing to do');
+  // A break
+  await change('break');
+  check(j(docs['skills/kp14sound'].pause) === j({ '*': '' }) && docs['skills/kp14sound'].frequency === 'quarterly' && (await toast(s)).includes('Saved. This starts now.') && offersOf(docs, 'p14', 'sound').length === 1, 'a break starts at once and keeps how often they serve; a request that waits stays');
+  await s.go('home'); await s.go('me/serve');
+  check(/Taking a break/.test(await s.page.textContent('.my-pos .svc-note')), 'Me → Serving says they are taking a break');
+  await s.page.click('[data-act="me:change"][data-p="sound"]');
+  check(await s.page.$eval('input[name=mo-f]:checked', x => x.value) === 'break' && !(await s.page.$('input[name=mo-f][value=break] ~ span b')), 'the window shows the break as how they serve now');
+  await s.page.click('[data-act="me:send"]'); await sleep(s, 80);
+  check(await s.page.isVisible('#mo-err'), '…and Save without another answer changes nothing');
+  await s.page.click('[data-act="hub:close"]');
+  await change('quarterly');
+  check(!docs['skills/kp14sound'].pause && docs['skills/kp14sound'].frequency === 'quarterly', 'any other answer ends the break, at once');
+  const day = await s.page.evaluate(() => RosterCore.churchDay(Date.now())), plus = n => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  r = await call(s, 'takeBreak', 'sound', '10:00', plus(30)); await s.settle(); docs = await s.docsNow();
+  check(r.how === 'saved' && j(docs['skills/kp14sound'].pause) === j({ '10:00': plus(30) }), 'a break from one service, with a last day');
+  r = await call(s, 'takeBreak', 'sound', '', plus(-1)); const r2 = await call(s, 'takeBreak', 'sound', '', 'March'), r3 = await call(s, 'takeBreak', 'sound', 'good-monday', '');
+  check(!!r.refused && !!r2.refused && !!r3.refused, 'a last day that has passed, one that isn’t a day, or a service they don’t serve at is refused before anything is sent');
+  await call(s, 'takeBreak', 'sound', '*', ''); r = await call(s, 'endBreak', 'sound', '*'); await s.settle(); docs = await s.docsNow();
+  check(r.how === 'saved' && j(docs['skills/kp14sound'].pause) === j({ '10:00': plus(30) }), '“I’m back” ends the position’s break and leaves the one service’s');
+  r = await call(s, 'endBreak', 'sound', '10:00'); await s.settle(); docs = await s.docsNow();
+  check(r.how === 'saved' && !('pause' in docs['skills/kp14sound']) && (await call(s, 'endBreak', 'sound', '')).how === 'same', '…and “I’m back” there too; with no break there is nothing to end');
+  const w = (await s.page.evaluate(() => window.__fake.writes)).filter(x => x.some(p => p === 'skills/kp14sound'));
+  check(w.length > 0 && docs['skills/kp14sound'].personId === 'p14' && docs['skills/kp14sound'].positionId === 'sound' && !!docs['skills/kp14sound']._at, 'only the record itself is written, stamped with the database’s time');
+  // Stop
+  await change('stop');
+  check(!docs['skills/kp14sound'] && !offersOf(docs, 'p14', 'sound').length && !!docs['goneStaff/skills~kp14sound'] && (await toast(s)).includes('Saved'), 'stopping takes them off at once, with every request about it; other phones hear it');
+  r = await call(s, 'joinServing', 'sound', { frequency: 'monthly', times: [] }); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
+  check(r.how === 'sent' && asked.length === 1 && asked[0].kind === 'join' && asked[0].teamId === 'tech' && !docs['skills/p14_sound'], 'where someone looks first, coming back is a request to join');
+  // Where anyone may join
+  r = await call(s, 'joinServing', 'greet', { times: ['10:00', '17:00'], at: { '17:00': 'weekly' } }); await s.settle(); docs = await s.docsNow();
+  check(r.how === 'saved' && docs['skills/p14_greet'].frequency === 'monthly' && docs['skills/p14_greet'].at['17:00'] === 'weekly', 'where anyone may join: on it at once, with the whole choice; “how often” left out starts at Monthly (Serving.JOIN_FREQ)');
+  r = await call(s, 'serveChange', 'greet', { frequency: 'weekly', times: [] }); await s.settle(); docs = await s.docsNow();
+  check(r.how === 'saved' && docs['skills/p14_greet'].frequency === 'weekly' && !docs['skills/p14_greet'].at, '…and more is saved at once there too');
+  check(!!(await call(s, 'joinServing', 'greet', {})).refused && !!(await call(s, 'answerServing', 'so3')).refused && !!(await call(s, 'addServing', 'sound', ['p14'])).refused && !!(await call(s, 'setLearning', 'p14', 'greet', false)).refused, 'joining twice, answering, adding people and “still learning” are refused before anything is sent');
+  check(!(await s.page.evaluate(() => Store.unmatched())).length && await call(s, 'clearDrafts') === 0, 'a volunteer’s phone clears nothing and is told nothing');
+  // Never offline: not on the list of things that wait
+  await s.page.context().setOffline(true); await sleep(s, 60);
+  r = await call(s, 'serveChange', 'greet', { frequency: 'monthly', times: [] });
+  check(r.refused === 'view only' && await s.page.evaluate(() => !Offline.WAIT || (!Offline.WAIT.skills && !Offline.WAIT.serveOffers)), 'offline: refused, and nothing waits on the phone');
+  await s.page.context().setOffline(false); await sleep(s, 60);
+  await finish(s);
+
+  // A record that still has the old word "break", where someone looks first
+  let seed = tidy(seedDocs()); seed['skills/kp14sound'].frequency = 'break'; seed['skills/kp14sound'].times = ['10:00'];
+  s = await session('tim.jacobs@example.com', seed);
+  r = await call(s, 'serveChange', 'sound', { frequency: 'monthly', times: ['10:00'] }, 'Back in January'); await s.settle(); docs = await s.docsNow(); asked = offersOf(docs, 'p14', 'sound');
+  check(r.how === 'sent' && asked.length === 1 && !('slot' in asked[0]) && asked[0].frequency === 'monthly' && j(asked[0].times) === j(['10:00']) && docs['skills/kp14sound'].frequency === 'break', 'an old “break” can’t be ended by the person’s own write: their whole choice is a request');
+  check((await call(s, 'takeBreak', 'sound', '', '')).how === 'same' && !!(await call(s, 'takeBreak', 'sound', '', plus(20))).refused, '…and they are on a break already');
+  await finish(s);
+  seed = docs;
+
+  /* ---------- 2. the church office ---------- */
+  Object.assign(seed, { 'serveOffers/oOld': { personId: 'p19', positionId: 'door', kind: 'change', frequency: 'break', times: [], note: '', status: 'waiting', createdAt: '2026-10-01 09:00' },
+    'serveOffers/oStop': { personId: 'p10', positionId: 'door', kind: 'stop', frequency: '', times: [], note: '', status: 'waiting', createdAt: '2026-10-01 09:00' } });
+  s = await session('sipho.dlamini@example.com', seed);
+  await s.go('rosters/teams'); await s.page.waitForSelector('[data-act="rosters:offeryes"][data-id="so3"]');
+  check(/every 2 weeks at 5pm \(now monthly at 10am, 5pm\)/.test(await s.text()), 'an offer about one service names it, and how they serve now');
+  // Johan serves less at 10am while his request waits, on his own phone: a yes to 5pm keeps that
+  await s.page.evaluate(() => { const d = window.__fake.docs['skills/kp23prayer']; d.frequency = 'quarterly'; d.updatedAt = '2027-01-01 09:00'; window.__fake.redeliver(); }); await sleep(s, 300);
+  await s.page.click('[data-act="rosters:offeryes"][data-id="so3"]'); await s.settle(); docs = await s.docsNow();
+  check(docs['skills/kp23prayer'].frequency === 'quarterly' && j(docs['skills/kp23prayer'].at) === j({ '17:00': 'fortnightly' }) && !docs['serveOffers/so3'], 'Yes to a one-service request changes only that service: what he lowered meanwhile stays lower');
+  check((await s.page.evaluate(() => window.__fake.writes)).some(x => x.includes('skills/kp23prayer') && x.includes('delete serveOffers/so3')), '…the record and the end of the request in one write');
+  await call(s, 'answerServing', 'oOld'); await call(s, 'answerServing', 'oStop'); await s.settle(); docs = await s.docsNow();
+  check(docs['skills/kp19door'].frequency === 'fortnightly' && j(docs['skills/kp19door'].pause) === j({ '*': '' }) && !docs['serveOffers/oOld'], 'an older app’s request for a break is kept as a break, and how often he serves isn’t lost');
+  check(!docs['skills/kp10door'] && !docs['serveOffers/oStop'] && !!docs['goneStaff/skills~kp10door'], 'an older app’s request to stop takes them off');
+  const back = Object.keys(docs).filter(k => k.startsWith('serveOffers/') && docs[k].personId === 'p14' && docs[k].positionId === 'sound')[0].slice(12);
+  await call(s, 'answerServing', back); await s.settle(); docs = await s.docsNow();
+  check(docs['skills/kp14sound'].frequency === 'monthly' && !docs['skills/kp14sound'].pause && j(docs['skills/kp14sound'].times) === j(['10:00']), 'a yes to someone with the old “break” ends it, with what they asked for');
+  r = await call(s, 'addServing', 'proj', ['p18', 'p19', 'p16', 'p18'], { frequency: 'quarterly', times: ['10:00'] }); await s.settle(); docs = await s.docsNow();
+  check(j(r) === j({ added: ['p18', 'p19'], already: ['p16'] }) && docs['skills/p18_proj'].frequency === 'quarterly' && docs['skills/kp16proj'].frequency === 'fortnightly', 'adding several people at once: one choice, one write; someone already there is left as they are');
+  await call(s, 'setLearning', 'p18', 'proj', true); await s.settle(); docs = await s.docsNow(); const learns = docs['skills/p18_proj'].trainee;
+  await call(s, 'setLearning', 'p18', 'proj', false); await s.settle(); docs = await s.docsNow();
+  check(learns === true && !('trainee' in docs['skills/p18_proj']), 'still learning, and signed off');
+  // Other windows that save a record they loaded: at and pause stay theirs, and what is saved is tidy
+  await s.page.evaluate(() => { const c = x => JSON.parse(JSON.stringify(x)), k = c(Store.get('skills', 'kp23prayer')); k.trainee = true; Store.put('skills', k); const b = c(Store.get('skills', 'kp25read')); b.times = ['10:00']; Store.put('skills', b);
+    const g = c(Store.get('skills', 'kp27guitar')); g.at = { '17:00': 'weekly', '08:00': 'weekly' }; g.pause = { '*': '2020-01-01' }; Store.put('skills', g); Store.put('skills', { personId: 'p10', positionId: 'greet', frequency: 'fortnightly', times: [] }); });
+  await s.settle(); docs = await s.docsNow();
+  check(j(docs['skills/kp23prayer'].at) === j({ '17:00': 'fortnightly' }) && docs['skills/kp23prayer'].trainee === true && !!docs['skills/kp25read'].pause['*'] && j(docs['skills/kp25read'].times) === j(['10:00']), 'a record saved from another window keeps its own “how often” and its break');
+  check(j(docs['skills/kp27guitar'].at) === j({ '17:00': 'weekly' }) && !docs['skills/kp27guitar'].pause && !!docs['skills/p10_greet'], '…and every save is tidy: no line for a service they don’t serve at, no ended break; a new record is named by the person and the position');
+  // The day goes with every "are you away?": a break that ends before the last day asked about leaves nobody out
+  const who = await s.page.evaluate(() => { const end = Object.values(Store.get('skills', 'kp25read').pause)[0]; ['tea', 'greet'].forEach(p => { const k = JSON.parse(JSON.stringify(Store.get('skills', 'kp25' + p))); k.pause = { '*': end }; Store.put('skills', k); });
+    return [Store.awayAskWho('', end).includes('p25'), Store.awayAskWho('', '2099-01-01').includes('p25'), Store.awayAskWho('').includes('p25')]; });
+  check(who.join() === 'false,true,false', 'days away: someone on a break to a date is asked about a roster that goes on after it');
+  await finish(s);
+
+  /* ---------- 3. draft places that no longer match ---------- */
+  const place = (id, personId, positionId, serviceId, o) => ({ ['assignments/' + id]: Object.assign({ personId, positionId, serviceId, status: 'pending', source: 'auto', state: 'draft', periodId: '2031-01', teamId: 'word', createdAt: '2026-12-01 09:00', updatedAt: '2026-12-01 09:00' }, o) });
+  const stage = () => {
+    const d = tidy(seedDocs());
+    Object.keys(d).filter(k => k.startsWith('serveOffers/')).forEach(k => delete d[k]); delete d['assignments/kTim'];
+    Object.assign(d, { 'rosterConfig/main': { draftsOn: true }, 'rosterPeriods/2031-01': { state: 'draft', teams: {} },
+      'services/jA': { date: '2031-01-05', time: '10:00', slot: '10:00', name: 'Morning service' }, 'services/jB': { date: '2031-01-05', time: '17:00', slot: '17:00', name: 'Evening service' }, 'services/jC': { date: '2031-01-12', time: '10:00', slot: '10:00', name: 'Morning service' } },
+    // Johan (p23) stopped praying: one draft by auto-fill, one by hand, one he has answered, one published
+    place('a1', 'p23', 'prayer', 'jA'), place('a2', 'p23', 'prayer', 'jB', { source: 'manual' }), place('a3', 'p23', 'prayer', 'jC', { status: 'accepted' }), place('a4', 'p23', 'prayer', 'jC', { state: 'published' }),
+    // Ruth (p27) reads at 10am only: auto-fill had her at 5pm; the office put her there by hand, on purpose, before and after her record changed
+    place('b1', 'p27', 'read', 'jB'), place('b2', 'p27', 'read', 'jB', { source: 'manual', createdAt: '2027-02-01 09:00' }), place('b3', 'p27', 'read', 'jB', { source: 'manual', createdAt: '2026-10-01 09:00' }),
+    // Elsa (p24) is taking a break from tea: one by auto-fill in an emergency fill, one published
+    place('c1', 'p24', 'tea', 'jA', { source: 'emergency', teamId: 'hosp' }), place('c2', 'p24', 'tea', 'jC', { state: 'published', teamId: 'hosp' }),
+    // Kavi (p20) still reads there
+    place('d1', 'p20', 'read', 'jA'));
+    delete d['skills/kp23prayer']; d['skills/kp27read'].updatedAt = '2027-01-01 09:00';
+    return d;
+  };
+  const drafts = async s => Object.keys(await s.docsNow()).filter(k => /^assignments\/[abcd]\d$/.test(k)).map(k => k.slice(12)).sort().join();
+  const ALL = 'a1,a2,a3,a4,b1,b2,b3,c1,c2,d1', LEFT = 'a3,a4,b2,b3,c2,d1';
+  // Not from this device's own copy: while any of the three lists hasn't been answered by the database itself, nothing is cleared or said
+  const unsure = async (s, re) => { await s.page.addInitScript(x => { window.__fake.fromCache = new RegExp(x); }, re); await s.page.reload(); await s.page.waitForSelector('.app', { timeout: 8000 }); await sleep(s, 1700); await s.settle(); };
+  for (const list of ['skills', 'services', 'assignments']) {
+    s = await session('sipho.dlamini@example.com', stage()); await unsure(s, '^' + list + '$');   // the first opening is on the same made-up database, put back by the reload
+    check(await drafts(s) === ALL && !(await s.page.evaluate(() => Store.unmatched())).length && await call(s, 'clearDrafts') === 0, 'a list that is only this device’s copy so far (' + list + ') clears nothing, and nothing is said');
+    if (list === 'assignments') {
+      await s.page.evaluate(() => window.__fake.confirm()); await sleep(s, 1800); await s.settle();
+      check(await drafts(s) === LEFT, '…once the database has confirmed it, with nothing changed, the clearing goes on');
+    }
+    await s.close();
+  }
+  s = await session('sipho.dlamini@example.com', stage()); await sleep(s, 1700); await s.settle(); docs = await s.docsNow();
+  check(!docs['assignments/a1'] && !docs['assignments/a2'], 'stopped: drafts nobody has answered are cleared, also one put there by hand');
+  check(!!docs['assignments/a3'] && !!docs['assignments/a4'], '…one he has answered, and a published one, stay');
+  check(!docs['assignments/b1'] && !docs['assignments/c1'], 'a service dropped, or a break: what auto-fill (or an emergency fill) put there is cleared');
+  check(!!docs['assignments/b2'] && !!docs['assignments/b3'] && !!docs['assignments/c2'] && !!docs['assignments/d1'], '…a place put there by hand stays while the person still has a record for that position, and so does every place that matches');
+  check(!!docs['goneStaff/assignments~a1'] && !!docs['goneStaff/assignments~c1'], '…each with its note for other phones');
+  const gets = await s.page.evaluate(() => window.__fake.serverGets), read = Object.keys(gets).filter(k => /^(skills|assignments)\//.test(k)).sort();
+  check(read.join() === 'assignments/a1,assignments/a2,assignments/b1,assignments/c1,skills/kp24tea,skills/kp27read,skills/p23_prayer' && read.every(k => gets[k] === 1), 'reads: one for each person’s record and one for each place cleared, once (' + read.length + ')');
+  const lines = await s.page.evaluate(() => Store.unmatchedNotes().map(m => m.body));
+  check(lines.some(x => x === 'Johan van der Merwe stopped serving as Prayer · 2 draft places cleared · 1 published place stays until they say they can’t make it · 1 draft place to look at'), 'what the office is told about someone who stopped' + (lines.length ? '' : ' (nothing)'));
+  check(lines.some(x => x === 'Ruth Daniels no longer serves as Reading at 5pm · 1 draft place cleared · 1 draft place to look at'), '…about a service dropped: the place put there by hand is listed only if her record changed after it was made');
+  check(lines.some(x => x === 'Elsa van der Merwe is taking a break from Tea & coffee · 1 draft place cleared · 1 published place stays until they say they can’t make it') && lines.length === 3, '…and about a break; nobody else is named' + (lines.length === 3 ? '' : ': ' + lines.join(' | ')));
+  await s.go('home'); await sleep(s, 200);
+  check((await s.text()).includes('Johan van der Merwe stopped serving as Prayer'), 'the line is in Home’s To do');
+  await s.go('messages'); await sleep(s, 200);
+  check((await s.page.textContent('main')).includes('Places that no longer match'), '…and in Messages');
+  check(!Object.keys(docs).some(k => k.startsWith('messages/') && docs[k].about === 'unmatched'), '…worked out on the phone: nothing is written for it');
+  const kept = await s.page.evaluate(() => { const k = Object.keys(localStorage).filter(x => x.startsWith('church_hub_cleared:'))[0]; return [k, localStorage.getItem(k)]; });
+  check(/^church_hub_cleared:demo-church-hub:/.test(kept[0] || '') && !/Johan|Ruth|Elsa/.test(kept[1]) && JSON.parse(kept[1]).length === 3, 'how many were cleared is kept on this device, under the church’s own name: ids and counts, no names');
+  const later = await s.page.evaluate(k => { const l = JSON.parse(localStorage.getItem(k)); l.forEach(x => { x.at -= 15 * 864e5; }); localStorage.setItem(k, JSON.stringify(l)); return Store.unmatched().map(x => x.cleared).join(); }, kept[0]);
+  check(/^0(,0)*$/.test(later), '…for 14 days');
+  await s.page.evaluate(() => { const m = Store.unmatchedNotes()[0]; Store.remove('messages', m.id); window.__was = m.id; });
+  check(await s.page.evaluate(() => !Store.unmatchedNotes().some(m => m.id === window.__was)), 'deleted in Messages, a line goes from Home too');
+  await finish(s);
+  // Another phone in the office: only the published places that stay (and what to look at)
+  s = await session('linda.pillay@example.com', docs); await sleep(s, 1700); await s.settle();
+  const other = await s.page.evaluate(() => Store.unmatched().map(x => [x.personId, x.cleared, x.stay, x.look].join(':')).sort().join());
+  check(other === 'p23:0:1:1,p24:0:1:0,p27:0:0:1' && await drafts(s) === LEFT, 'another office phone doesn’t know how many were cleared; it shows what stays (' + other + ')');
+  // View as, and offline: nothing
+  await s.page.evaluate(() => { Store.__n = Store.unmatched().length; }); await s.page.context().setOffline(true); await sleep(s, 60);
+  check(!(await s.page.evaluate(() => Store.unmatched())).length && await call(s, 'clearDrafts') === 0, 'offline: nothing is judged');
+  await s.page.context().setOffline(false); await sleep(s, 60); await s.close();
+  // Changed in the database a moment ago, and not yet on this phone: a place published, someone added back
+  const twist = stage(); s = await session('sipho.dlamini@example.com', twist);
+  await s.page.evaluate(() => { const d = window.__fake.docs; d['assignments/a1'].state = 'published'; d['skills/kp24tea'] = { personId: 'p24', positionId: 'tea', frequency: 'monthly', times: [] }; });
+  await sleep(s, 1700); await s.settle(); docs = await s.docsNow();
+  check(!!docs['assignments/a1'] && docs['assignments/a1'].state === 'published' && !docs['assignments/a2'], 'published by someone else a moment ago: the database is asked first, and it stays');
+  check(!!docs['assignments/c1'], 'back from the break a moment ago: the place stays');
+  await finish(s);
+  // An Administrator looking as another role clears nothing
+  s = await session('linda.pillay@example.com', stage()); await s.page.evaluate(() => { Store.preview('rosters'); }); await sleep(s, 2000); await s.settle();
+  check(await s.page.evaluate(() => !!Store.preview()) && await drafts(s) === ALL && !(await s.page.evaluate(() => Store.unmatched())).length && await call(s, 'clearDrafts') === 0, 'View as another role: nothing is cleared or said');
+  await s.close();
+};

@@ -180,7 +180,7 @@ jobs:
         include:
           - { name: A, parts: 'rostering,imports,leave-more,ask,health' }
           - { name: B, parts: 'visits-screens,conflicts,community,history,place,changes' }
-          - { name: C, parts: 'records,partners,signin,celebrate,currency-symbol' }
+          - { name: C, parts: 'records,partners,signin,serving,celebrate,currency-symbol' }
           - { name: D, parts: 'biolock,life,manual,offline,languages,profile-card-headers' }
           - { name: E, parts: 'roles,care,conflicts-screens,usage,dates,menu-search,wallet-tooltips' }
           - { name: F, parts: 'library-pages,people,visits,pastors,events,leave-settings-look,reading' }

@@ -210,7 +210,7 @@ const PATHS = [
     run: db => db('four@example.com').doc('people/q4').update({ serveMany: true, serveDouble: false, updatedAt: '2026-12-18 09:00' }) },
   // Serving less at once (per-service-frequency-data): the dearest record there may be – six services with their own "how often" and seven
   // breaks, the last line looked at the one that decides – and one request about a service, with the shape check
-  { id: 'SA', what: 'the fourth person on one sign-in serves less in a position where someone looks first: six services with their own how often, seven breaks', anchor: "      allow update: if (rosterer() && okAt()) || (mineOld() && ownChange(",
+  { id: 'SA', what: 'the fourth person on one sign-in serves less in a position where someone looks first: six services with their own how often, seven breaks', anchor: "      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(",
     seed: () => Object.assign(base(), { 'teams/sdept': { name: 'Readings' }, 'positions/spos': { teamId: 'sdept', name: 'Reading' }, 'skills/q4_spos': serveRec('weekly') }),
     run: db => db('four@example.com').doc('skills/q4_spos').update({ frequency: 'monthly', times: SLOTS7, at: serveRec('monthly').at, pause: Object.fromEntries(SLOTS7.map(k => [k, '2027-03-31'])), updatedAt: today, _at: at() }) },
   { id: 'SB', what: 'the same person stops serving there (their record, and the note other phones read)', anchor: ['match /skills/{id}', '      allow delete: if rosterer()'],

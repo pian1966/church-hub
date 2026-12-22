@@ -80,7 +80,8 @@ service cloud.firestore {
       let t = d.get('times', []);
       let a = d.get('at', {});
       let r = d.get('pause', {});
-      return d.get('frequency', '') in ranks() && listUpTo(t, 12) && a is map && a.size() <= 6 && a.values().hasOnly(ranks().keys())
+      let k = ranks();
+      return d.get('frequency', '') in k && listUpTo(t, 12) && a is map && a.size() <= 6 && a.values().hasOnly(k.keys())
         && r is map && r.size() <= 7 && r.values().join(',').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2}|,)*$') && t.concat(a.keys()).concat(r.keys()).join('').size() <= 800;
     }
     // ---------- who is asking ----------
@@ -603,15 +604,16 @@ service cloud.firestore {
       // the shared "how often" no more often; no service added, and a list never becomes every service; no new line in at; no line in at
       // more often than it was (one fixed check for each of the 6 there may be: rules cannot loop). Breaks are free: ending one
       // restores only what was agreed. js/serving.js eases gives the same answers; tests/fixtures/serving-less.js runs against both.
-      function noMore(r, a, b, i) { return a.keys().size() <= i || r[a[a.keys()[i]]] >= r[b[a.keys()[i]]]; }
+      function noMore(r, a, b, k, i) { return k.size() <= i || r[a[k[i]]] >= r[b[k[i]]]; }
       function eases(now, was) {
         let r = ranks();
         let a = now.get('at', {});
         let b = was.get('at', {});
         let t = was.get('times', []);
+        let k = a.keys();
         return r[now.get('frequency', '')] >= r[was.get('frequency', '')]
-          && (t.size() == 0 || (now.get('times', []).size() > 0 && t.hasAll(now.times))) && b.keys().hasAll(a.keys())
-          && noMore(r, a, b, 0) && noMore(r, a, b, 1) && noMore(r, a, b, 2) && noMore(r, a, b, 3) && noMore(r, a, b, 4) && noMore(r, a, b, 5);
+          && (t.size() == 0 || (now.get('times', []).size() > 0 && t.hasAll(now.times))) && b.keys().hasAll(k)
+          && noMore(r, a, b, k, 0) && noMore(r, a, b, k, 1) && noMore(r, a, b, k, 2) && noMore(r, a, b, k, 3) && noMore(r, a, b, k, 4) && noMore(r, a, b, k, 5);
       }
       function ownChange(now, was) {
         return onlyChanges(['frequency', 'times', 'at', 'pause', 'updatedAt']) && okHow(now)
@@ -619,7 +621,8 @@ service cloud.firestore {
       }
       allow read: if staff() || mineOld();
       allow create: if okAt() && (rosterer() || (anyone() && joinsTeam(id, request.resource.data)));
-      allow update: if (rosterer() && okAt()) || (mineOld() && ownChange(request.resource.data, resource.data));
+      // (in myIds(), not mineOld(), and before rosterer(): the dearest of these on a shared sign-in, tools/rule-steps.mjs SA)
+      allow update: if (anyone() && resource.data.personId in myIds() && ownChange(request.resource.data, resource.data)) || (rosterer() && okAt());
       // Stopping: their own record, at once. Where someone looks first they can't make it again themselves
       allow delete: if rosterer() || mineOld();
     }

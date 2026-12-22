@@ -229,8 +229,14 @@ The detailed items below stay as the long list; tick them off as each phase land
 - ⬜ A second Roster coordinator who publishes a month again (after it was put back to draft) asks everyone a second time, even people who said yes: `publishgo`
   leaves out only people whose message this coordinator can see (`toldAlready`). Administrators and Pastors see them all, so it is right for them.
 - ⬜ **Send updates** clears its list and says "told" before the database has answered; if the message is refused, it is forgotten (an error shows). Clear each one once saved.
-- ⬜ Before a second church: what waits on a device (`church_hub_late:`, `church_hub_waiting:`) is kept per sign-in, not per church. Someone using two churches with
-  one email address on one device could see one church's waiting changes in the other. Add the church's project id to both keys.
+- ⬜ **Before a second church can be saved on a device** (task 011; from the Architect's read of PR 621, 21 Dec 2026 – none of it can happen while nothing in the app
+  saves a church): (1) the fingerprint and face lock (`church_hub_biolock`) is one for the device, so signing out of one church takes it off for the other –
+  its own step, with the Architect's read (sign-in); (2) the sign-in email link drops `?c=` and `church_hub_signin_email` is one name for the device;
+  (3) the shared or public computer tick wipes only the church it was ticked on – the other church's kept names and copy go only when that church is next opened and signed out;
+  (4) names from before 0.160.15 that are waiting for their own church (`church_hub_keys_owner`) are never cleared if that church is never opened again –
+  clear them at a sign-out, or after some weeks; (5) on a full device the owner of those names can't be written down, so it is decided at a later opening –
+  decide it before `Church.save` can run; (6) two tabs each keep their own copy of the waiting list and the last to save wins (older than this change;
+  `Church.joinWaiting` keeps one entry per record the same way).
 
 **Found 8 Dec 2026 while building who may set service dates:**
 - ⬜ **One "Church secretary" setting** (Opus, rules): today the secretary is whoever is a Roster coordinator or is listed under Settings -> Church Services ->

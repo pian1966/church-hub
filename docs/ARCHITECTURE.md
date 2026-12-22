@@ -436,11 +436,19 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
 - **Data** (live mode, `js/store.js`): Firestore's offline copy (`enablePersistence`, shared between tabs). Offline, the
   sign-in comes from Firebase Auth's own storage and the access list from the copy, so Church & Trellis loads as usual. Wiped
   (`wipe()`: terminate, `clearPersistence`, open again) at sign-out, when the access list says they have no access, and when
-  another email address's copy is still there (`church_hub_offline_owner`).
+  another email address's copy is still there (`church_hub_offline_owner:<projectId>`).
+- **One church's names** (0.160.15; Gemini review 2026-12-19, item 1): everything `js/store.js` keeps on the device for one church
+  carries its project id – `here(base)`, which asks `Church.key` (`js/church.js`, the list is `Church.PER_CHURCH`) – so two churches
+  signed in on one browser with the same email never share waiting changes, sync cursors or the rest, and sign-out and the wipes clear
+  only this church's names. The demo keeps the old names. Kept for the whole device on purpose: `church_hub_signin_email`,
+  `church_hub_shared_computer`, `Store.pref` (display choices) and the once-a-day update check. Names from before (no church in them)
+  belong to the church the device was on when this version first opened (`church_hub_keys_owner`, or `@built-in`), and are moved
+  only on that church's page, before anything reads them (`Church.moveOldKeys`; waiting changes are joined by record: one entry for each record, and when the same record is in both
+  lists the new list's entry is kept – `Church.joinWaiting`).
 - **Hidden offline** (`js/app.js`): `ONLINE_ONLY` (Usage, Import, Subscription) leaves the menu, Home and All apps while offline (`opens()`), and the router sends a typed address home; "View as" (`viewAsOffered`), About → Updates, Archive previews and the Library's View / Info button are not drawn offline; the microphone and the AI already were.
 - **Changes that wait** (0.127.0, `docs/OFFLINE-SAVING-PLAN.md`): `blocked(c, obj)` lets a change through offline when
   `Offline.mayWait(c, obj, me)` (stage 1: away dates, roster replies, messages, leave requests, event sign-ups, one's own details).
-  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per sign-in, `church_hub_waiting:<email>`)
+  `write()` / `del()` then put it on the device's list (`queue`, kept in `localStorage` per church and sign-in, `church_hub_waiting:<projectId>:<email>`)
   with the record as last seen (`known`) instead of handing it to Firestore; `rebuild()` lays the list over `raw` (`overlaid`) so the
   screens show it. Back online (`online` event, or loading with a list), `sendWaiting()` fetches each record fresh and merges box by
   box (`Offline.merge`); a box both changed differently is a clash, settled in the app's "Someone else changed this too" window
@@ -478,7 +486,7 @@ matches names with `ElvantoImport.matchFound` (tested: known-as names, "Surname,
   ticks, within 3 days, not "View as", not a shared computer, online – comes from Firestore's own copy on the device
   (`get({ source: 'cache' })`), then listens only to `where('_at', '>', newest seen − 1 minute)`; `gone/` since then is read once.
   What this device knows per list (newest `_at`, how many records, deleted ids) is kept in `localStorage`
-  (`church_hub_sync:<email>:<person>:<role>:<ticks>`), wiped with the offline copy. Anything odd → the whole list as before
+  (`church_hub_sync:<projectId>:<email>:<person>:<role>:<ticks>`), wiped with the offline copy. Anything odd → the whole list as before
   (`startFull`): too few or too many records, records without `_at`, an error, every 3 days.
 - **Rules first:** the app only stamps once it can read `gone/` (the newer rules are published); before that it behaves as before.
   Tests: `tests/app/changes.js`, `tests/rules.test.mjs` ("Download only what changed"), `tests/fake-firebase.js` (`GONE_LISTS`).

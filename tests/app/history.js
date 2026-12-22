@@ -84,7 +84,7 @@ module.exports = async function (ctx) {
   old['history/hvOld'] = Object.assign({}, v, { id: 'hvOld', at: '2025-01-01 10:00' });
   old['history/hvNew'] = Object.assign({}, v, { id: 'hvNew', at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
   s = await session('linda.pillay@example.com', old); await s.page.waitForSelector('main h1');
-  await s.page.evaluate(() => { try { localStorage.removeItem('church_hub_pref_historyTidy'); } catch (e) {} return Store.historyTidy(); }); await s.settle();
+  await s.page.evaluate(() => { try { localStorage.removeItem('church_hub_pref_historyTidy:demo-church-hub'); } catch (e) {} return Store.historyTidy(); }); await s.settle();
   docs = await s.docsNow();
   check(!docs['history/hvOld'] && !!docs['history/hvNew'], 'versions older than 90 days are cleared out; newer ones stay');
   await finish(s);

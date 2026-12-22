@@ -532,6 +532,16 @@ module.exports = async function (ctx) {
     && (await call('officeEmail')).ok === '' && (await call('officeSignIn')).code === 'office/off' && (await call('cardHistoryAdd')).ok === '', 'a Pastor without the tick sees no panel and can’t send, take out or sign in');
   check((await officeCalls()).length === 0 && !(await s.docsNow())['settings/prayerCards'], '… and nothing reaches the office or the church’s record');
   await finish(s);
+  // The Senior Pastor goes by their own ticks (seniorCan), the other Pastors by theirs (pastorCan) – the page and the Store agree (Architect's read)
+  const seniorDocs = (own, others) => { const d = cardsDocs(), r = d['roles/' + THANDI]; d['settings/church'].seniorPastorId = r.personId; d['settings/church'].seniorCan = own; d['settings/church'].pastorCan = others; r.can = own; return d; };
+  s = await session(THANDI, seniorDocs(['settings'], ['rosters'])); await live(); await s.go('support/card');
+  check(await waitPanel(/Sign in to send/) && await s.page.evaluate(() => Hub.can('support.manage')) && (await call('cardStatus')).ok.state !== 'off', 'the Senior Pastor with the “settings” tick of their own may send, though the other Pastors may not');
+  await finish(s);
+  s = await session(THANDI, seniorDocs(['rosters'], ['settings'])); await live(); await s.go('support/card');
+  await s.page.evaluate(() => { window.__fake.office.user = { email: 'office@example.com', provider: 'google.com' }; });
+  check(!(await s.page.$('#sp-office')) && !(await s.page.evaluate(() => Hub.can('support.manage'))) && (await call('cardSend')).code === 'office/not-allowed' && (await call('cardStatus')).ok.state === 'off' && (await call('officeEmail')).ok === '' && (await officeCalls()).length === 0,
+    '… and a Senior Pastor without it may not, though the other Pastors have it');
+  await finish(s);
   // The Android app
   s = await session(LINDA, cardsDocs(), { app: {} }); await live(); await s.go('support/card');
   check(await waitPanel(/Send it from a browser/) && !(await s.page.$('[data-act="support:officein"]')), 'in the Android app: send it from a browser');

@@ -6,7 +6,8 @@ module.exports = async function (ctx) {
   console.log('Ask in your own words (Advanced search):');
   // Tim Jacobs (p14) on the door at a morning service and on sound at an evening service the same day
   const seed = seedDocs(), svc = Object.keys(seed).filter(k => k.startsWith('services/')).map(k => Object.assign({ id: k.split('/')[1] }, seed[k]))
-    .filter(s => s.date > new Date().toISOString().slice(0, 10)).sort((a, b) => a.date < b.date ? -1 : 1)[1];
+    .filter(s => s.date > new Date().toISOString().slice(0, 10) && s.time < '12:00').sort((a, b) => a.date < b.date ? -1 : 1)[1];
+  seed['assignments/kTim'].serviceId = svc.id;   // the test church has him on the door at the second service coming up, morning or evening
   seed['services/svEve'] = { date: svc.date, time: '17:00', slot: '17:00', name: 'Evening service' };
   seed['assignments/aEve'] = { serviceId: 'svEve', positionId: 'sound', personId: 'p14', status: 'accepted', source: 'manual' };
   const s = await session('linda.pillay@example.com', seed); await s.go('people/search');

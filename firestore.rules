@@ -249,7 +249,7 @@ service cloud.firestore {
       allow delete: if admin();
       // Pastoral care: concern contacts change with careConcernOk (today, by the writer); an Administrator, not a pastor
       function pcSet(d, w) {
-        return d.get('visitsKeep', 60) is int && d.get('visitsKeep', 60) >= 6 && d.get('visitsKeep', 60) <= 60 && d.get('careCoordIds', []).size() <= 2
+        return between(d.get('visitsKeep', 60), 6, 60) && d.get('careCoordIds', []).size() <= 2
           && (d.get('careConcernIds', []) == w.get('careConcernIds', []) && d.get('careConcernOk', null) == w.get('careConcernOk', null)
             || d.get('careConcernIds', []).size() <= 5 && d.careConcernOk.keys().hasOnly(['on', 'by']) && isMe(d.careConcernOk.by) && !isRole(['pastor'])
               && d.careConcernOk.on == request.time.year() * 10000 + request.time.month() * 100 + request.time.day());
@@ -268,23 +268,23 @@ service cloud.firestore {
       allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['carers', 'communionIds', 'careRemindOn', 'careCoordIds', '_at'])
         && doc == 'church' && pcBy(request.resource.data, pcWho());
       allow update: if (admin() && !request.resource.data.keys().hasAny(['brochures']) && pcSet(request.resource.data, resource.data)) || (may('settings')
-        && pcSet(request.resource.data, resource.data) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careCoordIds', 'careConcernIds', 'careConcernOk'])
-        && request.resource.data.get('pastorCan', []) == resource.data.get('pastorCan', [])
-        && request.resource.data.get('seniorCan', []) == resource.data.get('seniorCan', [])
-        && request.resource.data.get('seniorPastorId', '') == resource.data.get('seniorPastorId', '')
+        && pcSet(request.resource.data, resource.data) && !changed().hasAny(['careCoordIds', 'careConcernIds', 'careConcernOk'])
+        && kept('pastorCan', [])
+        && kept('seniorCan', [])
+        && kept('seniorPastorId', '')
         && request.resource.data.get('brochures', null) == resource.data.get('brochures', null)
         && pettySettingsSame())
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['librarianIds', 'librarianReviewedAt'])
+          && changed().hasOnly(['librarianIds', 'librarianReviewedAt'])
           && request.resource.data.get('librarianIds', []) is list
           && request.resource.data.get('librarianReviewedAt', '') is string
           && request.resource.data.get('librarianReviewedAt', '').size() >= 20
           && request.resource.data.get('librarianReviewedAt', '').size() <= 40)
         || (isRole(['pastor']) && isMe(resource.data.get('seniorPastorId', ''))
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendeeCan'])
+          && changed().hasOnly(['attendeeCan'])
           && request.resource.data.attendeeCan is list && request.resource.data.attendeeCan.hasOnly(['names', 'directory', 'write', 'reply', 'board']))
         // Petty cash: only Administrators and the Rector change the second-approver level, the own-spend switch and the Keepers
-        || (rector() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
+        || (rector() && changed().hasOnly(['pettyLevel', 'pettySelfApprove', 'keepers'])
           && request.resource.data.get('pettyLevel', 50000) is int && request.resource.data.get('pettyLevel', 50000) >= 0
           && request.resource.data.get('pettySelfApprove', false) is bool
           && request.resource.data.get('keepers', {}).diff(resource.data.get('keepers', {})).affectedKeys().hasOnly(['petty']));

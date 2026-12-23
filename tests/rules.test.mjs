@@ -18,6 +18,7 @@ import employed from './rules-employed.mjs';
 import employedRead from './rules-employed-read.mjs';
 import servingRead from './rules-serving-read.mjs';
 import opensRead from './rules-opens-read.mjs';
+import togetherRead from './rules-together-read.mjs';
 import library from './rules-library.mjs';
 import visits from './rules-visits.mjs';
 import members from './rules-members.mjs';
@@ -2167,6 +2168,7 @@ await employed(Object.assign({ del: () => firebase.firestore.FieldValue.delete()
 await employedRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // the employed mark: the Architect's own requests (the second read, T8b-2), with its own made-up people
 await servingRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // serving less at once: the Architect's own requests (the read of step B1b), with its own made-up people
 await opensRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // a month opened early, the roster opening itself: the Architect's own requests (the read of step B1c), with its own made-up people
+await togetherRead(Object.assign({ del: () => firebase.firestore.FieldValue.delete() }, rosteringX));   // Keep apart, a private request, leaving a serving group: the Architect's own requests (the read of step S2), with its own made-up people; it runs last
 
 await t('anything not listed is closed', async () => { await cannot(db.admin.doc('secrets/x').set({ a: 1 })); await cannot(read(db.admin, 'secrets/x')); });
 

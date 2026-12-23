@@ -53,6 +53,15 @@ module.exports = async function (ctx) {
   check(docs['apart/g4'].note === 'Newer' && await s.page.evaluate(() => Store.get('groups', 'g4').note === 'Newer' && Store.list('groups').filter(g => g.id === 'g4').length === 1), 'one another phone moved meanwhile is left as the database has it');
   await finish(s);
 
+  // The Architect's read (step S3): someone in a group that has not moved yet knows its id, and the rules can't tell a private request sent
+  // to that id from any other. It must not hide the group from the church office, nor keep it from moving: the group is written over it
+  s = await session('sipho.dlamini@example.com', before(d => { d['apart/g4'] = { personId: 'p17', otherId: 'p18', note: '', createdAt: '2026-12-22 09:00' }; }));
+  check(await s.page.evaluate(() => Store.list('groups').filter(g => g.kind === 'apart').length === 2 && (Store.get('groups', 'g4') || {}).name === 'Megan & David Smith'), 'a private request sent to the id of a group that has not moved yet does not hide the group from the church office');
+  await wait(s, () => !!(window.__fake.docs['apart/g4'] || {}).memberIds && !!window.__fake.docs['apart/g5']); await s.settle(); docs = await s.docsNow();
+  check(docs['apart/g4'].kind === 'apart' && docs['apart/g4'].memberIds.join() === 'p17,p18' && docs['apart/g4'].otherId === undefined && !docs['groups/g4']
+    && await s.page.evaluate(() => Store.list('groups').filter(g => g.id === 'g4').length === 1 && Store.get('groups', 'g4').kind === 'apart' && !Store.apartAsks().length), '…nor does it stop the move: the group is written over it');
+  await finish(s);
+
   // The Administrator's app: the earlier versions go (g4's, both; also of a Keep apart group deleted before), and who the church office is
   s = await session('linda.pillay@example.com', Object.assign({}, moved, { 'roles/thandi.mokoena@example.com': moved['roles/thandi.mokoena@example.com'] }));
   await wait(s, () => !window.__fake.docs['history/h1'] && !window.__fake.docs['history/h2'] && !!window.__fake.docs['settings/church'].rosterOffice); await s.settle(); docs = await s.docsNow();

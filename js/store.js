@@ -4360,7 +4360,7 @@ var Store = (function () {
       });
       db.apart = rosterer() ? arr('apart') : [];
       // A Keep apart group still in groups from before (moveApart): never kept for anyone but the church office, and not a stale copy of one already moved
-      db.apart.forEach(function (x) { apartSeen[x.id] = 1; });
+      db.apart.forEach(function (x) { if (!x.otherId) apartSeen[x.id] = 1; });   // a group only: a private request sent to the id of a group not moved yet must not hide the group (it is written over by the move)
       db.groups = db.groups.filter(function (g) { return g.kind !== 'apart' || (rosterer() && !apartSeen[g.id]); });
       if (!rosterer()) db.teamPools.forEach(function (x) { if (x.groups) x.groups = x.groups.filter(function (g) { return g.kind !== 'apart'; }); });   // …nor from a department's list the office's app hasn't written again yet
       db.rosterConfig = copy((raw.rosterConfig || {}).main) || {};

@@ -147,8 +147,8 @@ for that role will be removed. Tap **Yes, take them off**. In a published month,
 For: Roster coordinators, Administrators, Pastors
 Also asked: Department leaders. Let the music leader roster the Music department. Who rosters this department. Appoint a leader.
 
-Yes. On **Rosters → Set up**, under **Who rosters each department**, each department has **Office** (the default) or **Department leaders**. Tap **Add a leader** and pick a
-person who can sign in to Church & Trellis. If the department is still on **Office**, you are offered **Yes, department leaders**. A department leader then finds
+Yes. On **Rosters → Set up**, under **Who rosters each department**, each department has **Office** (the default) or **Department leaders**. Tap **Let a leader roster** that department (it is in **Department settings** on **People and positions** too), pick a
+person who can sign in to Church & Trellis, tap **Next** and say yes to the question. That adds the leader and chooses **Department leaders** together. Once a department is on **Department leaders**, **Add a leader** adds another. A department leader then finds
 **Rosters** in their menu: their own department's roles by date, **Fill the gaps for me** for that department only, and a list of who could serve each
 place – **Free** (green), **Possible** (amber, because someone else is rostering them, or another department has them on a draft that day – it says
 who, with a **Message** button) or **Can't** (red, with the reason). Leaders see no phone numbers. They see other departments' drafts as names and dates
@@ -263,33 +263,31 @@ A department is not a team. A department holds positions; a **team** is a few of
 For: Roster coordinators, Administrators
 Also asked: Add a department. Add a position. Create a new department. Where is the Departments page?
 
-Open **Rosters → People and positions**. Each department says who rosters it; **Change in Set up** takes you to where that is chosen.
-- First time: **Set up the church's departments** adds the church's departments and positions in one click.
-- **New department** adds a department (e.g. *Music*); **Add a position** adds a position to it (e.g. *Camera*) in one box. Use
-  **−** and **+** to set how many people it needs per service (e.g. 2 on the sound desk). To need a different number at one service
-  (e.g. 2 at the 10am but 1 at the 5pm), tap that service (**8am**, **10am** or **5pm**) at the top first, then **−** or **+**: the number you
-  set there applies to that service only, and the roster, the gaps and the printed roster follow it.
-- Each position shows the services it is needed at (8am, 10am, 5pm) and how many people can serve any week, once a month or
-  as a backup. Tap **8am**, **10am** or **5pm** to see only that service's departments. A position's names fold away until you tap them.
-- A position added by mistake, or no longer used, can be removed from the **☰** menu beside it (**Delete this position…**).
-- A position's **tooltip** (a short note about what the job involves) is written from the **☰** menu beside it (**Add a tooltip…** or **Edit the tooltip…**)
-  by the Administrator, the Rector and the assistant ministers (the Rector and the assistant ministers see it as a pencil). On a phone, tap the small **i** beside a position to read it.
-- New suggested positions (such as Verger, Ushers or Recorded Music) are offered with **Add them**.
+Open **Rosters → People and positions**. Each position shows its name, the services it is needed at, how many people can serve any week, once a month or as a backup, and **Add**.
+Its names fold away until you tap that line. Under each name is how often they serve, for example *10am monthly · 5pm weekly* or *On a break until Wed 31 Mar*, and **Still learning** where it applies.
+Under each department's name is one line, **Rostered by the office** or **Rostered by** its leaders; tap it to go to **Set up**, where that is chosen.
+- First time: **Use the starter departments** (or **Add them**) adds the church's departments and positions in one click. **Add the first department** starts from nothing.
+- **New department** adds a department (e.g. *Music*); **Add the first position** or **Add a position** adds a position to it (e.g. *Camera*).
+- **Everything about one position** is in one window: tap the position's name (or the **☰** beside it) to open **Position settings**.
+  Use **−** and **+** under **How many are needed?** for the number at each service (e.g. 2 on the sound desk). Under **A different number at one service** give one service its own number
+  (e.g. 2 at the 10am but 1 at the 5pm): the roster, the gaps and the printed roster follow it. The window also has **How people join**, **What it involves**
+  (a short note that volunteers read on **Serve**), **Conflicts with…**, **Rename…** and **Delete this position…**. Tap **Done** when you have finished.
+- **What it involves** can be written by Administrators, the Rector and the assistant ministers.
+- Tap **8am**, **10am** or **5pm** at the top to see only that service's departments.
 - Drag a department by the dots beside its name to move it (or use the arrow keys on a computer); the roster shows them in that order.
-- Two departments doing the same thing (e.g. Music and Worship)? On one of them, tap **Join with another department** beside its name: its
-  positions, people and their place on the roster move across, and nobody is in it twice.
-- A department with no positions can be removed with the bin (**Delete department**) beside its name.
-- To change a department's or a position's name, see **How do I rename a department or a position?** below.
+- **Everything about one department**: tap the **☰** beside its name to open **Department settings**: **Rename…**, **Join with another department…** (two
+  departments doing the same thing, e.g. Music and Worship: its positions, people and their place on the roster move across, and nobody is in it twice),
+  **Delete department** (only once it has no positions) and **Let a leader roster** that department.
 
 ## How do I rename a department or a position?
 For: Roster coordinators, Administrators
 Also asked: Change the name of a department. Change the name of a position. Piano is now Piano/Keyboard. Can I call Music something else?
 
-Open **Rosters → People and positions** and tap **Rename…** beside the department (the pencil), or under the **☰** menu beside the position. Type the new name and tap **Rename**
+Open **Rosters → People and positions**. For a department, tap the **☰** beside its name; for a position, tap the position's name. Tap **Rename…**, type the new name and tap **Rename**
 (or **Cancel** to leave it as it was). Only Administrators, Roster coordinators and Pastors who may manage rosters see **Rename…**.
 
 - Everything that uses the old name shows the new one: the roster, the printed roster, **Me → Serving**, **Serve**, a department leader's page,
-  and the next reminder. People keep their places, a department keeps its leaders, and a position keeps its number needed, tooltip and how people join.
+  and the next reminder. People keep their places, a department keeps its leaders, and a position keeps its number needed, what it involves and how people join.
 - Messages already sent, and a roster you have already printed or downloaded, keep the old name.
 - A name can be up to 60 characters. It can't be empty, or the same as another department's name (or, for a position, another position's name in
   the same department). A position's name can't have a comma: use / or & instead, as in Piano/Keyboard. If a name can't be used, the reason shows
@@ -301,15 +299,17 @@ Open **Rosters → People and positions** and tap **Rename…** beside the depar
 For: Roster coordinators, Administrators
 Also asked: Add a volunteer. Who can serve in each position?
 
-Open **Rosters → People and positions**, find the position and tap **Add someone to this position**. Choose the person, how often they'd like to serve
-and at which services. Staff can also do this from the person's page with **Edit volunteering**.
+Open **Rosters → People and positions**, find the position and tap **Add**. Tap the names of everyone you want (find one with **Find a name**), choose how often and at which services
+(it starts on **Monthly**, at all of the position's services), then tap **Add**, for example **Add 3 people**. Everyone you tapped gets the same choice; change one person afterwards on their page.
+Staff can also do this from the person's page with **Edit volunteering**: each position they serve in has its own line and **Change**, so changing one never changes another,
+and **Add a position** puts them in a new one.
 
 ## Someone offered to serve. Where do I answer?
 For: Roster coordinators, Administrators
 Also asked: Volunteer requests. Someone wants to join a position. Offers to serve.
 
 At the top of **Rosters → People and positions** under **Offers to serve** (also on your Home **To do** list); a department leader sees their own department's
-on that department's roster. Someone who wants to serve more often, or at one more service, is listed there too, with how they serve now: a
+on that department's roster. Someone who wants to serve more often, or at one more service, is listed there too. A request about one service names it, with how often they serve there now, for example *Reader · 5pm: every week (now once a month)*: a
 **Yes** changes only what they asked for. (Serving less, a break or stopping needs no answer: it happens at once.) Tap **Yes** to put them on the position (or change how they serve) – someone new gets a welcome message – or
 **Not now** with a short reply they get as a message (e.g. *This position is full for now – we'll ask you in the new year*).
 
@@ -432,9 +432,9 @@ often and who they serve with or apart from), and **Rosters → People and posit
 people in it are listed, together with **Offers to serve**. They also see who has been asked to take someone's place and
 the days-away asks.
 
-The Senior Pastor cannot change any of it: there is no **Add**, **Remove**, **New department** or **Add a position**
-button for them, and **Yes** and **Not now** on an offer stay with the Roster coordinators, Administrators and the
-department's own leaders. Like every Pastor, they may choose who rosters a department and what happens when someone can't make it: tap **Change in Set up** under the department. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
+The Senior Pastor cannot change the positions or the people in them: there is no **Add**, **Remove**, **New department** or **Add a position**
+button for them (like every Pastor, they can write **What it involves** for a position), and **Yes** and **Not now** on an offer stay with the Roster coordinators, Administrators and the
+department's own leaders. Like every Pastor, they may choose who rosters a department and what happens when someone can't make it: tap **Rostered by the office** (or its leaders' names) under the department. Everyone else's view is unchanged - other Pastors and Children's ministry do not see this.
 Leave and days away are separate and were already the Senior Pastor's to see (see [leave.md](leave.md)).
 
 ## What is a team?
@@ -455,12 +455,13 @@ Who is told: nobody, when a team is made or changed. Someone put in a team sees 
 For: Roster coordinators, Administrators, department leaders
 Also asked: New team. Create a team. Make a band. Add someone to a team. Take someone out of a team. Change a team. Take a break. Delete a team. Band leader. Rhythm of a team.
 
-Open **Rosters → People and positions** (the church office), or **My department** (a department's leaders, where they roster the department). Under **Teams** tap **New team**. In the window, from top to bottom:
+Open **Rosters → People and positions** (the church office), or **My department** (a department's leaders, where they roster the department). In a department with no team yet, tap **Group people into a team** at its foot (it shows once people are in its positions); otherwise tap **New team** under **Teams**. In the window, from top to bottom:
 - **Name**: a name is suggested (for example *Worship team A*), so you don't have to type one.
 - **Who is in it?**: under each position, tap the names of the people who serve in it. Tap a name again to take the person out. Only people who already serve in that department are shown; someone new joins the department first, in the usual way.
 - **Which services?**: tap **8am**, **10am** or **5pm**. A department that runs at one service has it already chosen.
 - **How often?**: **Weekly**, **Every 2 weeks** (chosen for you), **Monthly**, **Quarterly** or **Certain Sundays** (see **What does "Certain Sundays" mean?**).
-- **If someone is away**: **Find a stand-in**, **Serve one short** or **The team stands down** (see **What happens when someone in a team is away?**).
+- **More options** holds the last two:
+- **If someone is away**: **Find a stand-in** (chosen for you), **Serve one short** or **The team stands down** (see **What happens when someone in a team is away?**).
 - **Band leader**: one of the people in the team, or **Nobody**. A band leader has no extra rights: they can read a request to join their team, but the church office or the department's leaders answer it.
 
 Tap **Create team**. Under the button it says that the team will be offered first when the roster is filled and that nobody is told until a roster is published.
@@ -536,7 +537,7 @@ Who sees it: the amber line is on the team's card, which the church office, the 
 For: Roster coordinators, Administrators, department leaders, Everyone who serves
 Also asked: Two jobs one person can't do at once. Tea duty and Drums. Why does the roster say conflict? Can someone do two positions at one service? Happy to cover. More than one service on a day.
 
-A conflict is a pair of positions that one person can't do at the same service, such as Tea duty and Drums. The church office sets them: on **Rosters → People and positions**, tap ☰ beside a position, choose **Conflicts with…** and tap each position that conflicts. Tap again to clear it. The **Conflicts** panel on **Rosters → Set up** lists every pair once. Doing two positions at one service that do not conflict is allowed.
+A conflict is a pair of positions that one person can't do at the same service, such as Tea duty and Drums. The church office sets them: on **Rosters → People and positions**, tap a position's name, choose **Conflicts with…** and tap each position that conflicts. Tap again to clear it. The **Conflicts** panel on **Rosters → Set up** lists every pair once. Doing two positions at one service that do not conflict is allowed.
 
 What happens next: **Fill the gaps for me** never puts a volunteer on two positions that conflict. When someone adds a person by hand who would hold both, the window says "Tea duty and Drums conflict. Put Gary on both at 10am?" and asks for **Okay**; the church office and a department's leaders can give it. The roster and the check before publishing then mark that person in amber. Nothing stops publishing. The same Okay is asked when a volunteer would serve at a second service on the same day without having said yes to that on **Me → Serving** (the switch "I'm happy to serve at more than one service on the same day"). Employed staff are never asked.
 
@@ -549,7 +550,7 @@ Who sees it: the church office sets conflicts. Department leaders see and use th
 For: Roster coordinators, Administrators, department leaders
 Also asked: Add a conflict. Tea duty and Drums. Positions one person can't do together. Remove a conflict.
 
-Open **Rosters → People and positions**, tap ☰ beside a position and choose **Conflicts with…**. Tap each position that one person can't do at the same service as this one; tap again to clear it. It is saved as you go, so there is nothing to confirm: tap **Done**. That is three taps for one conflict. You can also tap **Add a conflict** on the **Conflicts** panel under **Rosters → Set up** and choose the two positions, or tap **Remove this conflict** beside a pair there.
+Open **Rosters → People and positions**, tap a position's name and choose **Conflicts with…**. Tap each position that one person can't do at the same service as this one; tap again to clear it. It is saved as you go, so there is nothing to confirm: tap **Done**. That is three taps for one conflict. You can also tap **Add a conflict** on the **Conflicts** panel under **Rosters → Set up** and choose the two positions, or tap **Remove this conflict** beside a pair there.
 
 What happens next: nobody is told. The roster simply follows the conflict from now on. Conflicts you set from either of the two positions are the same conflict, and the **Conflicts** panel lists it once.
 

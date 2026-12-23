@@ -1363,8 +1363,9 @@
     var rAttr = old ? ' data-r="' + esc(old.id) + '"' : '';
     var cl = {}; R.candidates(d, s, positionId, { emergency: !!emergency }).forEach(function (c) { cl[c.personId] = c; });   // the same list a leader sees: who else holds them
     var cands = S.find('skills', function (k) { return k.positionId === positionId; }).map(function (k) {
-      var p = person(k.personId), why = R.awayReason(d, k.personId, s.date);
-      if (!why && k.frequency === 'emergency' && !emergency) why = T('Only available in emergencies');
+      var p = person(k.personId), why = R.awayReason(d, k.personId, s.date), often = R.freqAt(k, Serving.slotOf(s), s.date);   // how often at this service (a break too)
+      if (!why && often === 'break') why = T('Taking a break');
+      if (!why && often === 'emergency' && !emergency) why = T('Only available in emergencies');
       var held = d.assignments.filter(function (a) { return a.serviceId === serviceId && a.personId === k.personId && a.status !== 'declined'; });
       // Another team's draft at this service is a warning, as in a leader's list (RosterCore.candidates); a real turn, or one in this team, still blocks
       // Roster conflicts (T8c): another position at this service is allowed by hand (it only shows amber); the same position is not; a conflict, or a
@@ -1380,7 +1381,7 @@
       var tg = R.groupsOf(d, k.personId, 'together')[0];
       var warn = why ? '' : draftWhere(((cl[k.personId] || {}).elsewhere || []).filter(function (e) { return e.draft; }), serviceId);
       var also = !why && !ask && cc.level === 'amber' && cc.why && (cc.elsewhere || []).some(function (e) { return !e.draft; }) ? cc.why : '';
-      return { p: p, why: why, ask: ask, also: also, why2: ask || cc.level === 'amber' && cc.why ? cc.why : '', tg: tg, emergency: k.frequency === 'emergency', warn: warn, inTeam: TeamsUI.inTeams((cl[k.personId] || {}).lineups) };
+      return { p: p, why: why, ask: ask, also: also, why2: ask || cc.level === 'amber' && cc.why ? cc.why : '', tg: tg, emergency: often === 'emergency', warn: warn, inTeam: TeamsUI.inTeams((cl[k.personId] || {}).lineups) };
     }).filter(function (c) { return c.p && c.p.active !== false && !(old && c.p.id === old.personId); }).sort(function (a, b) { return (!!a.why - !!b.why) || H.name(a.p).localeCompare(H.name(b.p)); });
     H.modal(H.dialogHead(old ? T('Change person') : T('Add someone'), po.name + ' · ' + H.fmt(s.date, true)) + '<div class="dlg-body">' +
       (old ? '<p class="hint">' + T('Instead of {name}. They’ll be told, and the new person is asked.', { name: esc(H.name(person(old.personId))) }) + '</p>' : '') +
@@ -1558,19 +1559,12 @@
       '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:teammergego" data-id="' + esc(t.id) + '">' + T('Join them') + '</button></div>', T('Join with another department'));
   }
   var openPos = {};   // which positions' lists of names are open on Teams (they stay open when the page redraws)
+  var openNeed = {};   // and, in Position settings, "A different number at one service"
   if (typeof document !== 'undefined') document.addEventListener('toggle', function (ev) {
-    var d = ev.target; if (d && d.matches && d.matches('details.pos-names') && d.dataset.p) { if (d.open) openPos[d.dataset.p] = true; else delete openPos[d.dataset.p]; }
+    var d = ev.target; if (!d || !d.matches || !d.dataset.p) return;
+    var list = d.matches('details.pos-names') ? openPos : d.matches('details.ps-per') ? openNeed : null;
+    if (list) { if (d.open) list[d.dataset.p] = true; else delete list[d.dataset.p]; }
   }, true);
-  /** How people join a role from the Serve page: at once, or by asking first; and the check that comes first. */
-  function joinHowDialog(p) {
-    var open = Serving.joinMode(p) === 'open';
-    var radio = function (v, on, label, hint) { return '<label class="check"><input type="radio" name="jh" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + label + '</b><small>' + hint + '</small></span></label>'; };
-    H.modal(H.dialogHead(T('How people join'), p.name) + '<div class="dlg-body"><fieldset class="field cv-choices" style="border:0;padding:0;margin:0">' +
-      radio('approval', !open, T('They ask first'), T('The department leader or roster coordinator says yes or not now.')) +
-      radio('open', open, T('Anyone can join'), T('They join at once, and the leader is told.')) + '</fieldset>' +
-      '<label class="check"><input type="checkbox" id="jh-check"' + (Serving.needsCheck(p) ? ' checked' : '') + '><span><b>' + T('Needs a child-protection check first') + '</b><small>' + T('People always have to ask for this role.') + '</small></span></label></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savejoinhow" data-p="' + esc(p.id) + '">' + T('Save') + '</button></div>', T('How people join'));
-  }
   /** The welcome with three things to do, from the leader or coordinator to someone new on a team (firestore.rules skillNote). Once for
    *  each person and role: its id says which. Resolves true when it was sent, false when they already had it. */
   function sendWelcome(skillId, positionId, toId) {
@@ -1612,16 +1606,138 @@
     b.setAttribute('aria-invalid', 'true'); b.focus();
     b.addEventListener('input', function () { note.remove(); b.removeAttribute('aria-invalid'); }, { once: true });
   }
-  /** The ⋯ on a position: its tooltip, how people join and deleting it (for those who plan the roster, and the Rector for tooltips). */
-  function posMenu(p) {
-    var items = [];
-    if (canTooltip()) items.push('<button data-act="rosters:settooltip" data-p="' + esc(p.id) + '">' + (p.tooltip ? T('Edit the tooltip…') : T('Add a tooltip…')) + '</button>');
-    if (manager()) items.push('<button data-act="rosters:rename" data-kind="position" data-id="' + esc(p.id) + '">' + T('Rename…') + '</button>');
-    if (manager()) items.push('<button data-act="rosters:joinhow" data-p="' + esc(p.id) + '">' + T('How people join…') + '</button>');
-    if (H.can('rosters.conflicts')) items.push('<button data-act="rosters:cfpos" data-p="' + esc(p.id) + '">' + T('Conflicts with…') + '</button>');
-    if (manager()) items.push('<button class="menu-danger" data-act="rosters:posdel" data-p="' + esc(p.id) + '">' + T('Delete this position…') + '</button>');
-    return items.length ? H.menu('⋯', items, 'row-menu', T('More for {position}', { position: p.name })) : '';
+  /* ---------- Position settings: everything about one position, in one window (tap its name or ☰ on People and positions) ---------- */
+  function canPosition() { return manager() || canTooltip() || H.can('rosters.conflicts'); }
+  /** − and + for how many a position needs, at every service (slot '') or at one. */
+  function needStep(p, slot, n, label) {
+    var sd = slot ? ' data-s="' + esc(slot) + '"' : '', btn = function (d, sign, off, aria) {
+      return '<button type="button" data-act="rosters:needed" data-p="' + esc(p.id) + '"' + sd + ' data-d="' + d + '"' + (off ? ' disabled' : '') + ' aria-label="' + esc(aria) + '">' + sign + '</button>';
+    };
+    return '<div class="ps-line"><span class="need-step">' + btn(-1, '−', n <= 1, T('One fewer for {position}', { position: p.name })) + btn(1, '+', n >= 20, T('One more for {position}', { position: p.name })) + '</span><span>' + esc(label) + '</span></div>';
   }
+  function needPart(p) {
+    var on = Serving.positionSlots(p, S.settings()), usual = p.needed || 1, chosen = state.teamSlot;
+    var own = on.some(function (y) { return neededSlot(p, y.id) !== usual; });
+    var per = on.length > 1 ? '<details class="ps-per" data-p="' + esc(p.id) + '"' + (openNeed[p.id] || own || chosen ? ' open' : '') + '><summary>' + T('A different number at one service') + '</summary>' +
+      on.map(function (y) { var n = neededSlot(p, y.id); return needStep(p, y.id, n, T('{n} needed at the {service} service', { n: n, service: y.label })); }).join('') + '</details>' : '';
+    return '<div class="ps-part"><span class="fl">' + T('How many are needed?') + '</span>' + needStep(p, '', usual, T('{n} needed at each service', { n: usual })) + per +
+      neededAt(p) + '<p class="hint">' + T('Choose the services under Set up → Services.') + '</p></div>';
+  }
+  /** How people join a role from the Serve page: at once, or by asking first; and the check that comes first. Saved as each chip is tapped. */
+  function joinPart(p) {
+    var check = Serving.needsCheck(p), open = !check && Serving.joinMode(p) === 'open';
+    var chip = function (v, on, label, off) { return '<button type="button" class="pchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rosters:joinset" data-p="' + esc(p.id) + '" data-v="' + v + '"' + (off ? ' disabled' : '') + '>' + label + '</button>'; };
+    return '<div class="ps-part"><span class="fl">' + T('How people join') + '</span><div class="pchips" role="group" aria-label="' + esc(T('How people join')) + '">' +
+      chip('open', open, T('Anyone can join'), check) + chip('approval', !open, T('They ask first')) + '</div>' +
+      '<p class="hint">' + (check ? T('People always have to ask for this role.') : open ? T('They join at once, and the leader is told.') : T('The department leader or roster coordinator says yes or not now.')) + '</p>' +
+      '<div class="pchips"><button type="button" class="pchip' + (check ? ' on' : '') + '" aria-pressed="' + check + '" data-act="rosters:joincheck" data-p="' + esc(p.id) + '">' + T('Needs a child-protection check first') + '</button></div></div>';
+  }
+  /** What it involves: the words volunteers read on Serve (the record still calls it the tooltip). Saved as you type. */
+  function involvesPart(p) {
+    return '<div class="ps-part"><label class="field">' + T('What it involves') + '<textarea id="pi-text" data-p="' + esc(p.id) + '" rows="3" maxlength="300">' + esc(p.tooltip || '') + '</textarea></label>' +
+      '<p class="hint">' + T('Volunteers read this on Serve, and when someone points at this position on the roster.') + '</p>' +
+      '<button type="button" data-autosave data-act="rosters:involves" tabindex="-1" hidden>' + T('Save') + '</button></div>';
+  }
+  /** Save what is typed in What it involves, if it changed. */
+  function saveInvolves() {
+    var box = document.getElementById('pi-text'), p = box && pos(box.dataset.p); if (!p || !canTooltip()) return false;
+    var t = box.value.trim(); if (t === (p.tooltip || '')) return false;
+    p = JSON.parse(JSON.stringify(p)); p.tooltip = t;
+    S.put('positions', p, p.name + ': ' + (t ? 'what it involves set' : 'what it involves removed'));
+    return true;
+  }
+  function positionWindow(id) {
+    var p = pos(id); if (!p || !canPosition()) return;
+    var more = [
+      H.can('rosters.conflicts') ? '<button type="button" class="btn small" data-act="rosters:cfpos" data-p="' + esc(p.id) + '">' + T('Conflicts with…') + '</button>' : '',
+      manager() ? '<button type="button" class="btn small" data-act="rosters:rename" data-kind="position" data-id="' + esc(p.id) + '">' + T('Rename…') + '</button>' : '',
+      manager() ? '<button type="button" class="btn small menu-danger" data-act="rosters:posdel" data-p="' + esc(p.id) + '">' + T('Delete this position…') + '</button>' : ''].join('');
+    var title = T('Position settings');
+    H.modal(H.dialogHead(title, p.name + ' · ' + ((team(p.teamId) || {}).name || '')) + '<div class="dlg-body pos-set" data-autoscope>' +
+      (manager() ? needPart(p) + joinPart(p) : '') + (canTooltip() ? involvesPart(p) : '') + (more ? '<div class="ps-more">' + more + '</div>' : '') + '</div>' +
+      '<div class="dlg-foot"><button class="btn primary" data-act="rosters:posdone" data-p="' + esc(p.id) + '">' + T('Done') + '</button></div>', title);
+  }
+  /** A change in Position settings: what is typed is saved first, then the change, then the window and the page are drawn again. */
+  function posChange(el, change) {
+    if (!manager()) return;
+    saveInvolves(); H.autoForget();
+    var p = pos(el.dataset.p); if (!p) return;
+    p = JSON.parse(JSON.stringify(p));
+    var said = change(p); if (said === false) return;
+    S.put('positions', p, said); H.render(); positionWindow(p.id);
+    var q = '#modal [data-act="' + el.dataset.act + '"][data-p="' + p.id + '"]' + ['s', 'd', 'v'].map(function (k) { return el.dataset[k] == null ? (k === 's' && el.dataset.d ? ':not([data-s])' : '') : '[data-' + k + '="' + el.dataset[k] + '"]'; }).join('');
+    var b = document.querySelector(q); if (b && !b.disabled) b.focus();
+  }
+
+  /* ---------- Add: tick several people, say how often and at which services, once ---------- */
+  var adding = null;   // { p: the position, on: { person id: true }, st: the chooser (js/serve-choice.js) }
+  function addCount() { return Object.keys(adding.on).filter(function (id) { return adding.on[id]; }).length; }
+  function addState() {
+    var go = document.querySelector('#modal [data-act="rosters:savemember"]'), err = document.getElementById('am-err'); if (!adding || !go) return;
+    var n = addCount(), why = ServeChoice.problem(adding.st);
+    go.textContent = n ? TN('Add {n} person', 'Add {n} people', n) : T('Add people');
+    go.disabled = !n || !!why;
+    if (err) err.textContent = why;
+  }
+  function addDialog(po) {
+    var have = S.find('skills', function (k) { return k.positionId === po.id; }).map(function (k) { return k.personId; });
+    var people = S.find('people', function (p) { return p.active !== false && have.indexOf(p.id) < 0; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
+    adding = { p: po.id, on: {}, st: ServeChoice.start({ pos: po }) };
+    var title = T('Add to {position}', { position: po.name }), mic = window.Voice ? Voice.button('#am-find') : '';
+    var chips = people.map(function (p) {
+      return '<button type="button" class="pchip am-who" aria-pressed="false" data-act="rosters:ampick" data-id="' + esc(p.id) + '">' + esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + esc(T('(child/teen)')) : '') + '</button>';
+    }).join('');
+    H.modal(H.dialogHead(title, (team(po.teamId) || {}).name) + '<div class="dlg-body am-win">' + (people.length
+      ? '<div class="am-findrow"><label class="search">' + H.icon(H.ICON.search, 18) + '<input id="am-find" type="search" autocomplete="off" aria-label="' + esc(T('Find a name')) + '" placeholder="' + esc(T('Find a name')) + '"></label>' + mic + '</div>' +
+        '<div class="pchips am-list" role="group" aria-label="' + esc(T('Who would you like to add?')) + '">' + chips + '</div><p class="hint am-none" hidden>' + T('No one matches') + '</p>' +
+        '<div id="am-how">' + ServeChoice.html(adding.st, 'rosters') + '</div><p class="note warn" id="am-err" role="alert"></p>'
+      : '<p class="empty">' + T('Everyone is on this position already.') + '</p>') + '</div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button>' +
+      (people.length ? '<button class="btn primary" data-act="rosters:savemember" data-p="' + esc(po.id) + '" disabled>' + T('Add people') + '</button>' : '') + '</div>', T('Add someone to this position'));
+    addState();
+    var box = document.getElementById('am-find'); if (!box) return;
+    box.addEventListener('input', function () {
+      var q = box.value.trim(), shown = 0, hit = {};
+      people.forEach(function (p) { if (!q || H.matches(H.name(p) + ' ' + (p.firstName || '') + ' ' + (p.preferredName || '') + ' ' + (p.lastName || ''), q)) hit[p.id] = true; });
+      // Nothing matches as written: names that sound like it (said aloud, or spelt by ear)
+      if (q.length >= 3 && !Object.keys(hit).length && window.NameList) NameList.rank(q, people).slice(0, 8).forEach(function (h) { hit[h.id] = true; });
+      [].forEach.call(document.querySelectorAll('#modal .am-who'), function (b) { b.hidden = !hit[b.dataset.id]; if (!b.hidden) shown++; });
+      var none = document.querySelector('#modal .am-none'); if (none) none.hidden = shown > 0;
+    });
+  }
+
+  /* ---------- departments: add one, and its settings ---------- */
+  function newDeptDialog(value, err) {
+    var title = T('New department');
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><label class="field req"><span>' + T('Name of the new department (e.g. Music)') + '</span><input id="nd-name" maxlength="' + Serving.NAME_MAX + '" autocomplete="off" value="' + esc(value || '') + '"' + (err ? ' aria-invalid="true"' : '') + '>' +
+      (err ? '<small class="field-err" role="alert"><span class="fe-t">' + esc(T(err)) + '</span></small>' : '') + '</label></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newteamgo">' + T('Add') + '</button></div>', title);
+    var b = document.getElementById('nd-name');
+    if (b) { b.focus(); b.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var go = document.querySelector('[data-act="rosters:newteamgo"]'); if (go) go.click(); } }); }
+  }
+  /** Who may let a department's leaders make its roster: the same test as Set up → Who rosters each department. */
+  function mayHandOver(t) { return draftsOn() && H.can('rosters.appoint', t.id); }
+  function deptSettings(t) {
+    var more = [], ps = S.find('positions', function (p) { return p.teamId === t.id; });
+    if (manager()) {
+      more.push('<button type="button" class="btn small" data-act="rosters:rename" data-kind="department" data-id="' + esc(t.id) + '">' + T('Rename…') + '</button>');
+      if (teams().length > 1) more.push('<button type="button" class="btn small" data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another department…') + '</button>');
+      if (!ps.length) more.push('<button type="button" class="btn small menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete department') + '</button>');
+    }
+    if (!more.length && !mayHandOver(t)) return;
+    var title = T('Department settings');
+    H.modal(H.dialogHead(title, t.name) + '<div class="dlg-body pos-set">' +
+      (mayHandOver(t) ? '<div class="ps-part"><span class="fl">' + T('Who rosters it') + '</span><p class="hint">' + esc(rosteredLine(t)) + '</p>' +
+        '<button type="button" class="btn small" data-act="rosters:leaderadd" data-id="' + esc(t.id) + '" data-hand="1">' + esc(T('Let a leader roster {department}', { department: t.name })) + '</button></div>' : '') +
+      (more.length ? '<div class="ps-more">' + more.join('') + '</div>' : '') + (manager() && ps.length ? '<p class="hint">' + T('A department can be deleted once it has no positions.') + '</p>' : '') + '</div>' +
+      '<div class="dlg-foot"><button class="btn primary" data-act="rosters:deptdone">' + T('Done') + '</button></div>', title);
+  }
+  /** "Rostered by the office", or by its leaders, by name. */
+  function rosteredLine(t) {
+    if (!draftsOn() || R.asksAway(t) !== 'leaders') return T('Rostered by the office');
+    return T('Rostered by {names}', { names: (t.leaderIds || []).map(person).filter(Boolean).sort(byName).map(function (p) { return H.name(p); }).join(', ') });
+  }
+
   /** A service as a small chip in its own colours ("8am", "10am", "5pm"). */
   function svcChip(x) { return '<span class="svc-chip" style="' + themeStyle(Serving.themeOf(x)) + '">' + esc(slotName(x.id)) + '</span>'; }
   /** Where a position is needed, spelt out every time: a chip per service (never a blank that secretly means "all"). */
@@ -1630,6 +1746,20 @@
     if (!on.length) return '<span class="svc-chips"><span class="tag grey">' + T('Not used at any service') + '</span></span>';
     return '<span class="svc-chips" aria-label="' + esc(T('Needed at: {services}', { services: on.map(function (x) { return slotName(x.id); }).join(', ') })) + '">' + on.map(svcChip).join('') +
       (Serving.isCommunion(p) ? '<span class="svc-note">' + H.icon(CHALICE, 13) + T('Communion services only') + '</span>' : '') + '</span>';
+  }
+  /** A person's place in a position, said short: "Monthly", "10am monthly · 5pm weekly", "On a break until Wed 31 Mar". */
+  function serveShort(k, p) {
+    var st = S.settings(), c = Serving.choice(k, p, st, H.today()), all = Serving.positionSlots(p, st).length;
+    var names = function (ids) { var w = ids.map(slotName); return w.length < 2 ? w.join('') : T('{list} or {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] }); };
+    var bits = c.commits.map(function (m) {
+      var how = T(Serving.freqShort(m.frequency)), whole = c.commits.length === 1 && !c.breaks.length && m.slots.length === all;
+      return !m.slots.length || whole ? how : T('{services} {how}', { services: names(m.slots), how: how.toLowerCase() });
+    });
+    c.breaks.forEach(function (b) {
+      var what = b.until ? T('On a break until {date}', { date: H.fmt(b.until) }) : T('On a break');
+      bits.push(b.slot === '*' ? what : T('{service}: {what}', { service: slotName(b.slot), what: what.toLowerCase() }));
+    });
+    return bits.join(' · ');
   }
   /** "8 people · 3 any week · 1 once a month · 4 backup" – who can fill it, counted by how often. */
   function fillLine(c) {
@@ -1650,9 +1780,11 @@
   function renderTeams() {
     var st = S.settings(), all = Serving.allSlots(st), slot = all.filter(function (x) { return x.id === state.teamSlot; })[0] || null;
     if (!slot) state.teamSlot = '';
+    var tl = teams();
     var html = head(T('People and positions'), T('Each position, the services it’s needed at, and who can fill it.'),
-      manager() ? '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
+      manager() && tl.length ? '<button class="btn" data-act="rosters:newteam">' + H.icon(H.ICON.plus, 18) + T('New department') + '</button>' : '') + tabs('teams');
     html += renderOffers();
+    if (!tl.length) return html + '<div class="empty"><p>' + T('No departments yet.') + '</p>' + (manager() ? '<div class="btns"><button class="btn primary" data-act="rosters:setupdepts">' + T('Use the starter departments') + '</button><button class="btn" data-act="rosters:newteam">' + T('Add the first department') + '</button></div>' : '') + '</div>';
     var add = window.Serving ? Serving.missing(S.list('teams'), S.list('positions')) : { teams: [], positions: [] };
     var ren = add.renames || [];
     if ((add.positions.length || ren.length) && (H.can('*') || H.can('rosters.manage'))) html += '<div class="note info" style="margin-bottom:16px"><b>' + T('Set up the church’s departments.') + '</b> ' +
@@ -1672,44 +1804,36 @@
       '<button type="button" class="ro-chip' + (slot ? '' : ' on') + '" aria-pressed="' + !slot + '" data-act="rosters:teamslot" data-s="">' + T('Every service') + '</button>' +
       regular.map(chip).join('') + (slot && slot.special ? chip(slot) : '') +
       specials.filter(function (x) { return !slot || x.id !== slot.id; }).map(chip).join('') + '</div>';
-    if (manager() && teams().length > 1) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department by its dots to change the order. It is the order on the roster too.') + '</p>';
-    var tl = teams(), skills = S.list('skills'), tdata = manager() ? engineData() : null;
+    if (manager() && tl.length > 1) html += '<p class="hint sort-hint">' + Polish.svg('grip', 14) + T('Drag a department by its dots to change the order. It is the order on the roster too.') + '</p>';
+    var skills = S.list('skills'), tdata = manager() ? engineData() : null;
     var shown = tl.map(function (t) { return { t: t, ps: S.find('positions', function (p) { return p.teamId === t.id && (!slot || Serving.runsAtSlot(p, slot)); }) }; }).filter(function (x) { return !slot || x.ps.length; });
     if (slot && !shown.length) html += '<p class="empty">' + T('No positions are needed at the {service} service yet. Choose them under Set up → Services.', { service: slot.label }) + '</p>';
     html += '<div class="grid2">' + shown.map(function (x) {
       var t = x.t, ps = x.ps;
       var grip = manager() && tl.length > 1 ? '<button type="button" class="icon-btn ghost drag-grip" data-id="' + esc(t.id) + '" aria-label="' + esc(T('Move {team}', { team: t.name })) + '" title="' + esc(T('Drag to move, or use the arrow keys')) + '">' + Polish.svg('grip', 18) + '</button>' : '';
-      var tools = manager() ? '<span class="team-tools">' +
-        H.menu('⋯', ['<button data-act="rosters:rename" data-kind="department" data-id="' + esc(t.id) + '">' + T('Rename…') + '</button>',
-          tl.length > 1 ? '<button data-act="rosters:teammerge" data-id="' + esc(t.id) + '">' + T('Join with another department…') + '</button>' : '',
-          ps.length ? '' : '<button class="menu-danger" data-act="rosters:teamdel" data-id="' + esc(t.id) + '">' + T('Delete department') + '</button>'].filter(Boolean), 'row-menu', T('More for {team}', { team: t.name })) + '</span>' : '';
+      var tools = manager() || mayHandOver(t) ? '<button type="button" class="icon-btn ghost team-more" data-act="rosters:deptset" data-id="' + esc(t.id) + '" aria-label="' + esc(T('Department settings: {team}', { team: t.name })) + '" title="' + esc(T('Department settings')) + '">' + H.icon(H.ICON.menu, 18) + '</button>' : '';
       return '<section class="panel team-panel" data-sort="' + esc(t.id) + '"><h2 class="team-h">' + grip + '<span class="grow">' + esc(t.name) + '</span>' + tools + '</h2>' + whoLine(t) + TeamsUI.strip(t, tdata, { slot: slot ? slot.id : '' }) + ps.map(function (p) {
         var ks = skills.filter(function (k) { return k.positionId === p.id && (!slot || Serving.servesAt(k, p, slot)); }).sort(function (a, b) { return byName(person(a.personId), person(b.personId)); });
-        var where = Serving.positionSlots(p, st).map(function (y) { return y.id; }).join();
-        var cur = slot ? neededSlot(p, slot.id) : (p.needed || 1), sd = slot ? ' data-s="' + esc(slot.id) + '"' : '';
-        var step = manager() ? '<span class="need-step"><button type="button" data-act="rosters:needed" data-p="' + p.id + '"' + sd + ' data-d="-1"' + (cur > 1 ? '' : ' disabled') + ' aria-label="' + esc(T('One fewer for {position}', { position: p.name })) + '">−</button><button type="button" data-act="rosters:needed" data-p="' + p.id + '"' + sd + ' data-d="1"' + (cur < 20 ? '' : ' disabled') + ' aria-label="' + esc(T('One more for {position}', { position: p.name })) + '">+</button></span>' : '';
-        var needLine = slot ? T('{n} needed at the {service} service', { n: cur, service: slot.label }) : T('{n} needed at each service', { n: p.needed }) +
-          Serving.positionSlots(p, st).filter(function (y) { return neededSlot(p, y.id) !== (p.needed || 1); }).map(function (y) { return ' · ' + T('{n} at the {service} service', { n: neededSlot(p, y.id), service: y.label }); }).join('');
-        return '<div class="pos-row"><div class="row pos-head"><span class="grow"><b>' + esc(p.name) + (p.tooltip ? ' ' + H.tip(p.tooltip) : '') + '</b>' + neededAt(p) +
-          '<span class="muted small need-line">' + step + needLine + '</span></span>' +
-          (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') + posMenu(p) + '</div>' +
+        // The row: its name (which opens Position settings), where it is needed, who can fill it, and Add
+        var set = canPosition();
+        var name = set ? '<button type="button" class="pos-name" data-act="rosters:posset" data-p="' + esc(p.id) + '">' + esc(p.name) + '</button>' : '<b>' + esc(p.name) + '</b>';
+        return '<div class="pos-row" data-p="' + esc(p.id) + '"><div class="row pos-head"><span class="grow">' + name + neededAt(p) + '</span>' +
+          (manager() ? '<button class="btn small" data-act="rosters:addmember" data-p="' + p.id + '">' + H.icon(H.ICON.plus, 16) + T('Add') + '</button>' : '') +
+          (set ? '<button type="button" class="icon-btn ghost pos-more" data-act="rosters:posset" data-p="' + esc(p.id) + '" aria-label="' + esc(T('Position settings: {position}', { position: p.name })) + '" title="' + esc(T('Position settings')) + '">' + H.icon(H.ICON.menu, 18) + '</button>' : '') + '</div>' +
           (ks.length ? '<details class="pos-names" data-p="' + esc(p.id) + '"' + (openPos[p.id] ? ' open' : '') + '><summary>' + esc(fillLine(Serving.fillCount(ks, p, slot || null, H.today()))) + '</summary><div class="list" style="margin-top:8px">' + ks.map(function (k) {
-            var pp = person(k.personId), mine = Serving.skillSlots(k, p, st);
-            var narrower = mine.map(function (y) { return y.id; }).join() !== where;
-            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + '<small>' + esc(Serving.shortly(k, p, st, H.today(), function (x) { return H.fmt(x, true); })) + (narrower ? ' · ' + esc(mine.length ? mine.map(function (y) { return slotName(y.id); }).join(', ') : T('Not at these services')) : '') + '</small></span>' +
+            var pp = person(k.personId);
+            return '<div class="item">' + H.avatar(pp, 30) + '<span class="grow">' + nameLink(pp) + (k.trainee ? ' <span class="tag grey">' + T('Still learning') + '</span>' : '') + '<small>' + esc(serveShort(k, p)) + '</small></span>' +
               (manager() ? '<button class="icon-btn ghost" data-act="rosters:unskill" data-id="' + k.id + '" aria-label="' + esc(T('Remove {name} from {position}', { name: H.name(pp), position: p.name })) + '">' + H.icon(H.ICON.x, 18) + '</button>' : '') + '</div>';
           }).join('') + '</div></details>' : '<p class="hint">' + (slot ? T('No one at this service yet.') : T('No one yet.')) + '</p>') + '</div>';
-      }).join('') + (slot || !manager() ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + T('Add a position') + '</button>') + '</section>';
+      }).join('') + (slot || !manager() ? '' : '<button class="btn small" data-act="rosters:newpos" data-t="' + t.id + '">' + H.icon(H.ICON.plus, 16) + (ps.length ? T('Add a position') : T('Add the first position')) + '</button>') +
+        (slot ? '' : TeamsUI.groupLink(t, tdata)) + '</section>';
     }).join('') + '</div>';
     return html;
   }
-  /** On a department's card: who rosters it (the office, unless its own leaders do), with the way to change that. */
+  /** On a department's card: who rosters it (the office, unless its own leaders do); it links to Set up for those who may change that. */
   function whoLine(t) {
-    var by = draftsOn() ? R.asksAway(t) : 'office';
-    var names = by === 'leaders' ? (t.leaderIds || []).map(person).filter(Boolean).sort(byName).map(function (p) { return H.name(p); }).join(', ') : '';
-    var can = canSetup() && (H.can('rosters.appoint', t.id) || H.can('rosters.onDecline', t.id));
-    return '<p class="who-line"><span class="muted">' + T('Who rosters it:') + '</span> <b>' + (by === 'leaders' ? T('Department leaders') : T('Office')) + '</b>' + (names ? ' <span class="muted">(' + esc(names) + ')</span>' : '') +
-      (can ? ' <a href="#/rosters/setup/' + encodeURIComponent(t.id) + '">' + T('Change in Set up') + '</a>' : '') + '</p>';
+    var line = rosteredLine(t), can = canSetup() && (H.can('rosters.appoint', t.id) || H.can('rosters.onDecline', t.id));
+    return '<p class="who-line">' + (can ? '<a href="#/rosters/setup/' + encodeURIComponent(t.id) + '">' + esc(line) + '</a>' : '<span class="muted">' + esc(line) + '</span>') + '</p>';
   }
 
   /* ---------- When someone can't make it (teams/{id}.onDecline; RosterCore.onDecline): who may change it is Hub.can('rosters.onDecline', teamId) ---------- */
@@ -1727,15 +1851,23 @@
       (ids.length ? '<div class="chip-row">' + ids.map(person).filter(Boolean).sort(byName).map(function (pp) {
         return '<span class="name-chip leader">' + esc(H.name(pp)) + '<button type="button" class="icon-btn ghost" data-act="rosters:leaderdrop" data-id="' + esc(t.id) + '" data-person="' + esc(pp.id) + '" aria-label="' + esc(T('Remove {name} as a leader', { name: H.name(pp) })) + '">' + H.icon(H.ICON.x, 14) + '</button></span>';
       }).join('') + '</div>' : '<p class="hint">' + T('No leaders chosen yet.') + '</p>') +
-      '<button class="btn small" data-act="rosters:leaderadd" data-id="' + esc(t.id) + '">' + H.icon(H.ICON.plus, 16) + T('Add a leader') + '</button>' +
+      '<button class="btn small" data-act="rosters:leaderadd" data-id="' + esc(t.id) + '">' + H.icon(H.ICON.plus, 16) + (by === 'leaders' ? T('Add a leader') : esc(T('Let a leader roster {department}', { department: t.name }))) + '</button>' +
       (by === 'leaders' && !ids.length ? '<p class="hint">' + T('Until a leader is chosen, the office still makes this roster.') + '</p>' : '') + '</div>';
   }
-  function leaderDialog(t) {
-    var ppl = S.list('people').filter(function (x) { return x.active !== false && (t.leaderIds || []).indexOf(x.id) < 0 && signsIn(x.id); }).sort(byName);
-    H.modal(H.dialogHead(T('Add a leader'), t.name) + '<div class="dlg-body"><label class="field req findable">' + T('Who will lead this department?') +
+  /** Choose the person; the next window asks once before anything changes. hand: asked for as "Let a leader roster …". */
+  function leaderDialog(t, hand) {
+    var over = hand || t.rosteredBy !== 'leaders';
+    var ppl = S.list('people').filter(function (x) { return x.active !== false && (over || (t.leaderIds || []).indexOf(x.id) < 0) && signsIn(x.id); }).sort(byName);
+    var title = over ? T('Let a leader roster {department}', { department: t.name }) : T('Add a leader');
+    H.modal(H.dialogHead(title, t.name) + '<div class="dlg-body"><label class="field req findable">' + T('Who will lead this department?') +
       '<select id="ld-who" class="findable"><option value="">' + T('Choose a person…') + '</option>' + ppl.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(H.name(x)) + '</option>'; }).join('') + '</select></label>' +
-      '<p class="hint">' + T('A leader can make this department’s roster and see other departments’ drafts (names and dates only). They need to be able to sign in to Church & Trellis.') + '</p></div>' +
-      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:leaderaddgo" data-id="' + esc(t.id) + '">' + T('Add') + '</button></div>', T('Add a leader'));
+      '<p class="hint">' + T('They need to be able to sign in to Church & Trellis.') + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:leaderaddgo" data-id="' + esc(t.id) + '">' + T('Next') + '</button></div>', title);
+  }
+  function handOverConfirm(t, who) {
+    var name = H.name(person(who)), title = T('Let {name} roster {department}?', { name: name, department: t.name });
+    H.modal(H.dialogHead(title) + '<div class="dlg-body"><p style="margin:0">' + esc(T('{name} will make this department’s roster and will see other departments’ drafts (names and dates only). The church office still publishes.', { name: name })) + '</p></div>' +
+      '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:leadergo" data-id="' + esc(t.id) + '" data-person="' + esc(who) + '">' + T('Let {name} roster', { name: name }) + '</button></div>', title);
   }
 
   /* ---------- A team leader's own roster (Rosters → My team; docs/ROSTERING-PLAN.md) ----------
@@ -1808,7 +1940,7 @@
     }
     html += lateBar();
     var smsBox = smsPanel(t);
-    if (!svcs.length) return html + '<p class="empty">' + T('No services in this month yet.') + '</p>' + smsBox;
+    if (!svcs.length) return html + '<p class="empty">' + T('No services in this month yet.') + '</p>' + TeamsUI.groupLink(t, d.full) + smsBox;
     html += svcs.map(function (sv) {
       var rows = plist.filter(function (p) { return runsAt(p, sv); }).map(function (p) {
         var here = mine.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; }), extra = preview.filter(function (a) { return a.serviceId === sv.id && a.positionId === p.id; });
@@ -1825,7 +1957,7 @@
       }).join('') + '</div></details>' : '';
       return '<section class="panel lsvc" style="' + svcStyle(sv) + '"><h2 class="team-h"><span class="grow">' + esc(H.fmt(sv.date, true)) + ' · ' + esc(sv.time) + '</span><small class="muted">' + esc(sv.name) + '</small></h2>' + TeamsUI.dateChips(t.id, sv, d.full, { may: can }) + (rows || '<p class="hint">' + T('Nothing needed here.') + '</p>') + oth + '</section>';
     }).join('');
-    return html + smsBox;
+    return html + TeamsUI.groupLink(t, d.full) + smsBox;
   }
   /** Roster reminders by SMS (catch-up plan step 7): the team's leader records that someone on the team, with no email address, agreed to
    *  reminders by SMS – or no longer wants them. Never a number: only whether one is on their record. Folded until opened. */
@@ -1887,15 +2019,29 @@
   function waitingOffers() { return S.find('serveOffers', function (o) { return o.status === 'waiting' && o.kind !== 'team'; }).sort(function (a, b) { return (a.createdAt || '') < (b.createdAt || '') ? -1 : 1; }); }
   function freqText(f) { return T(Serving.freqShort(f)); }
   function freqName(f) { return freqText(f).toLowerCase(); }
+  /** A request to serve more often (or again) at one service of a position. */
+  function oneService(o) { return o.kind === 'change' && !!o.slot && o.slot !== 'any' && !!pos(o.positionId); }
+  var EVERY_WORDS = { weekly: TX('every week'), fortnightly: TX('every 2 weeks'), monthly: TX('once a month'), quarterly: TX('once a quarter'), emergency: TX('emergency only') };
+  function everyWords(f) { return EVERY_WORDS[f] ? T(EVERY_WORDS[f]) : freqName(f); }
+  /** "Reader · 5pm: every week (now once a month)". */
+  function serviceAsk(o) {
+    var po = pos(o.positionId), k = S.find('skills', function (x) { return x.personId === o.personId && x.positionId === o.positionId; })[0];
+    var want = o.frequency === 'break' ? T('a break for now') : o.frequency ? everyWords(o.frequency) : T('there too, at whichever service suits');
+    var serves = k && Serving.skillSlots(k, po, S.settings()).some(function (x) { return x.id === o.slot; }), now = serves ? R.freqAt(k, o.slot, H.today()) : '';
+    return T('{position} · {service}: {what}', { position: po.name, service: slotName(o.slot), what: want }) + (now ? ' (' + T('now {how}', { how: now === 'break' ? T('on a break') : everyWords(now) }) + ')' : '');
+  }
+  /** The request with the person's name before it, for a window's heading and the log. */
+  function offerWho(o) { return H.name(person(o.personId)) + (oneService(o) ? ' · ' : ' ') + offerText(o); }
   function offerText(o) {
+    if (oneService(o)) return serviceAsk(o);
     var po = pos(o.positionId), where = po ? po.name + ' (' + ((team(po.teamId) || {}).name || '') + ')' : T('a position that has been removed');
     var k = S.find('skills', function (x) { return x.personId === o.personId && x.positionId === o.positionId; })[0];
     if (o.kind === 'stop') return T('would like to stop serving on {where}', { where: where });
     if (o.frequency === 'break') return T('would like a break from {where} for now (staying in the department)', { where: where });
     var at = function (t) { return t && t.length ? ' ' + T('at {times}', { times: t.map(slotName).join(', ') }) : ''; };
-    if (o.kind === 'change') {   // about one service (slot), the others together ('any'), or an older app's whole answer (no slot)
+    if (o.kind === 'change') {   // all the services together ('any'), or an older app's whole answer (no slot)
       var is = k && k.at || k && k.pause ? Serving.shortly(k, po, S.settings(), H.today(), function (x) { return H.fmt(x, true); }) : k ? freqName(k.frequency) + at(k.times) : '';
-      return T('would like to serve on {where}', { where: where }) + (o.frequency ? ' ' + freqName(o.frequency) : '') + at(o.slot ? (o.slot === 'any' ? [] : [o.slot]) : o.times) + (o.slot && !o.frequency ? ' ' + T('as well') : '') + (is ? ' (' + T('now {how}', { how: is }) + ')' : '');
+      return T('would like to serve on {where}', { where: where }) + (o.frequency ? ' ' + freqName(o.frequency) : '') + at(o.slot ? [] : o.times) + (o.slot && !o.frequency ? ' ' + T('as well') : '') + (is ? ' (' + T('now {how}', { how: is }) + ')' : '');
     }
     return T('offers to help on {where}', { where: where }) + ', ' + freqName(o.frequency) + at(o.times);
   }
@@ -2093,17 +2239,18 @@
         var t = team(el.dataset.id); if (!t || !H.can('rosters.appoint', t.id)) return;
         if (S.setTeamLeaders(t.id, t.leaderIds || [], el.dataset.v)) { H.closeModal(); H.render(); }
       },
-      leaderadd: function (el) { var t = team(el.dataset.id); if (t) leaderDialog(t); },
+      leaderadd: function (el) { var t = team(el.dataset.id); if (t && H.can('rosters.appoint', t.id)) leaderDialog(t, !!el.dataset.hand); },
       leaderaddgo: function (el) {
         var t = team(el.dataset.id), who = (document.getElementById('ld-who') || {}).value; if (!t || !who) return;
-        var offer = t.rosteredBy !== 'leaders';
-        if (!S.setTeamLeaders(t.id, (t.leaderIds || []).concat([who]))) return;
-        H.closeModal();
-        if (offer) {   // an Office team just got a leader: offer to let them make the roster
-          H.modal(H.dialogHead(T('Let {name} make this roster?', { name: H.name(person(who)) }), t.name) + '<div class="dlg-body"><p>' + T('Right now the office makes the {team} roster. You can let its leaders make it instead – the office still publishes every month.', { team: t.name }) + '</p></div>' +
-            '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Not now') + '</button><button class="btn primary" data-act="rosters:teamby" data-id="' + esc(t.id) + '" data-v="leaders">' + T('Yes, department leaders') + '</button></div>', T('Who rosters this department?'));
-        }
-        H.render();
+        handOverConfirm(t, who);
+      },
+      /** One action, one save: the leader is added and Department leaders is set together (Store.setTeamLeaders writes both at once). */
+      leadergo: function (el) {
+        var t = team(el.dataset.id), who = el.dataset.person; if (!t || !who || !H.can('rosters.appoint', t.id)) return H.closeModal();
+        var ids = (t.leaderIds || []).filter(function (x) { return x !== who; }).concat([who]);
+        var ok = S.setTeamLeaders(t.id, ids, 'leaders');
+        H.closeModal(); H.render();
+        H.toast(ok ? T('{name} can now make the {department} roster', { name: H.name(person(who)), department: t.name }) : T('That didn’t work – please try again'), !ok);
       },
       leaderdrop: function (el) {
         var t = team(el.dataset.id); if (!t) return;
@@ -2200,7 +2347,7 @@
       teamdel: function (el) {
         var t = team(el.dataset.id); if (!t || S.find('positions', function (p) { return p.teamId === t.id; }).length) return;
         if (!H.confirmBtn(el, T('Click again to delete'))) return;
-        S.remove('teams', t.id, 'Deleted the department ' + t.name); H.render();
+        S.remove('teams', t.id, 'Deleted the department ' + t.name); H.closeModal(); H.render();
       },
       rename: function (el) {
         if (!manager()) return;
@@ -2497,26 +2644,45 @@
         H.closeModal(); H.render(); H.toast(TN('{n} away date saved – no rostering on those days', '{n} away dates saved – no rostering on those days', out.length));
       },
       delaway: function (el) { S.remove('blockouts', el.dataset.id, 'Removed away dates'); H.render(); },
-      newteam: function () { var n = prompt(T('Name of the new department (e.g. Music)')); if (n && n.trim()) { S.put('teams', { name: n.trim() }, 'Created team ' + n.trim()); H.render(); } },
-      /** How many people a position needs at each service (e.g. 2 on the sound desk): − and + on Teams. */
+      newteam: function () { if (manager()) newDeptDialog(); },
+      newteamgo: function () {
+        var box = document.getElementById('nd-name'); if (!box || !manager()) return;
+        var r = Serving.rename('department', { id: '', name: '' }, box.value, S.list('teams'));
+        if (r.error) { newDeptDialog(box.value, r.error); return; }   // nothing is saved
+        S.put('teams', { name: r.record.name }, 'Created team ' + r.record.name); H.closeModal(); H.render();
+      },
+      deptset: function (el) { var t = team(el.dataset.id); if (t) deptSettings(t); },
+      deptdone: function () { H.closeModal(); },
+      posset: function (el) { positionWindow(el.dataset.p); },
+      posdone: function (el) {
+        saveInvolves(); H.autoForget(); H.closeModal(); H.render();
+        var b = document.querySelector('main .pos-name[data-p="' + el.dataset.p + '"]'); if (b) b.focus();
+      },
+      involves: function () { if (saveInvolves()) { H.render(); H.toast(T('Saved')); } },
+      joinset: function (el) {
+        posChange(el, function (p) { if (Serving.needsCheck(p) && el.dataset.v === 'open') return false; p.signup = el.dataset.v === 'open' ? 'open' : 'approval'; return 'Changed how people join ' + p.name; });
+      },
+      joincheck: function (el) {
+        posChange(el, function (p) { var check = !Serving.needsCheck(p); p.requirements = Serving.withCheck(p, check); p.signup = check || p.signup !== 'open' ? 'approval' : 'open'; return 'Changed how people join ' + p.name; });
+      },
+      /** How many people a position needs at each service (e.g. 2 on the sound desk): − and + in Position settings. */
       needed: function (el) {
-        var p = pos(el.dataset.p); if (!p || !manager()) return;
-        var sl = el.dataset.s || '', cur = sl ? neededSlot(p, sl) : (p.needed || 1);
-        var n = Math.max(1, Math.min(20, cur + (+el.dataset.d))); if (n === cur) return;
-        p = JSON.parse(JSON.stringify(p));
-        if (!sl) { p.needed = n; }
-        else {   // one service's own number; the same as the usual number means no special number
-          var by = p.neededBy || {}; if (n === (p.needed || 1)) delete by[sl]; else by[sl] = n;
-          if (Object.keys(by).length) p.neededBy = by; else delete p.neededBy;
-        }
-        S.put('positions', p, p.name + ': ' + n + ' needed' + (sl ? ' at ' + sl : ' per service')); H.render();
-        var b = document.querySelector('[data-act="rosters:needed"][data-p="' + p.id + '"][data-d="' + el.dataset.d + '"]'); if (b && !b.disabled) b.focus();
+        posChange(el, function (p) {
+          var sl = el.dataset.s || '', cur = sl ? neededSlot(p, sl) : (p.needed || 1);
+          var n = Math.max(1, Math.min(20, cur + (+el.dataset.d))); if (n === cur) return false;
+          if (!sl) { p.needed = n; }
+          else {   // one service's own number; the same as the usual number means no special number
+            var by = p.neededBy || {}; if (n === (p.needed || 1)) delete by[sl]; else by[sl] = n;
+            if (Object.keys(by).length) p.neededBy = by; else delete p.neededBy;
+          }
+          return p.name + ': ' + n + ' needed' + (sl ? ' at ' + sl : ' per service');
+        });
       },
       newpos: function (el) {
         H.modal(H.dialogHead(T('New position')) + '<div class="dlg-body">' +
           '<label class="field req">' + T('Name of the position (e.g. Camera)') + '<input id="np-name" maxlength="60"></label>' +
           '<label class="field">' + T('How many people are needed per service?') + '<input id="np-n" type="number" min="1" max="20" value="1"></label>' +
-          '<label class="field">' + T('Tooltip') + '<textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
+          '<label class="field">' + T('What it involves') + '<textarea id="np-tip" rows="2" maxlength="300"></textarea></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:newposgo" data-t="' + esc(el.dataset.t) + '">' + T('Add') + '</button></div>', T('New position'));
         var b = document.getElementById('np-name'); if (b) b.focus();
       },
@@ -2525,23 +2691,6 @@
         n = n.trim(); if (!n) { var b = document.getElementById('np-name'); if (b) b.focus(); return; }
         if (n.indexOf(',') >= 0) { newPosError(T('Use / or & instead of a comma.')); return; }   // Elvanto's position lists are split at commas
         S.put('positions', { teamId: el.dataset.t, name: n, needed: k, tooltip: t }, 'Added position ' + n); H.closeModal(); H.render();
-      },
-      /** A small box for a position's tooltip (the words people see when they point at the position on the roster). */
-      settooltip: function (el) {
-        var p = pos(el.dataset.p);
-        if (!p || !canTooltip()) return;
-        H.modal(H.dialogHead(T('Tooltip for {position}', { position: p.name }), T('Shown when someone points at this position on the roster.')) +
-          '<div class="dlg-body"><label class="field">' + T('Tooltip') + '<textarea id="tt-text" rows="3" maxlength="300">' + esc(p.tooltip || '') + '</textarea></label></div>' +
-          '<div class="dlg-foot">' + (p.tooltip ? '<button class="btn" data-act="rosters:savetooltip" data-p="' + esc(p.id) + '" data-clear="1">' + T('Remove tooltip') + '</button>' : '') +
-          '<button class="btn primary" data-act="rosters:savetooltip" data-p="' + esc(p.id) + '">' + T('Save') + '</button></div>', T('Tooltip'));
-      },
-      savetooltip: function (el) {
-        var p = pos(el.dataset.p), box = document.getElementById('tt-text');
-        if (!p || !canTooltip()) return;
-        var t = el.dataset.clear ? '' : (box ? box.value.trim() : '');
-        p = JSON.parse(JSON.stringify(p)); p.tooltip = t;
-        S.put('positions', p, p.name + ': ' + (t ? 'tooltip set' : 'tooltip removed'));
-        H.closeModal(); H.render();
       },
       /** Delete a position that was entered by mistake or is no longer used – after saying what goes with it. */
       posdel: function (el) {
@@ -2582,24 +2731,21 @@
       },
       addmember: function (el) {
         if (!manager()) { var lt = team((pos(el.dataset.p) || {}).teamId); if (lt && H.can('rosters.lead', lt.id)) askJoinDialog(lt, el.dataset.p); return; }   // a leader adds only people who offered
-        var po = pos(el.dataset.p), have = S.find('skills', function (k) { return k.positionId === po.id; }).map(function (k) { return k.personId; });
-        var people = S.find('people', function (p) { return p.active !== false && have.indexOf(p.id) < 0; }).sort(function (a, b) { return H.name(a).localeCompare(H.name(b)); });
-        H.modal(H.dialogHead(T('Add to {position}', { position: po.name })) + '<div class="dlg-body"><label class="field req">' + T('Person') + '<select class="findable" id="am-p">' + people.map(function (p) { return '<option value="' + p.id + '">' + esc(H.name(p)) + (p.familyRole === 'child' ? ' ' + T('(child/teen)') : '') + '</option>'; }).join('') + '</select></label>' +
-          '<label class="field">' + T('How often would they like to serve?') + '<select id="am-f">' + Serving.FREQUENCIES.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === Serving.USUAL_FREQ ? ' selected' : '') + '>' + T(f[1]) + '</option>'; }).join('') + '</select></label></div>' +
-          '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:savemember" data-p="' + po.id + '">' + T('Add') + '</button></div>', T('Add someone to this position'));
+        var po = pos(el.dataset.p); if (po) addDialog(po);
       },
+      ampick: function (el) {
+        if (!adding) return;
+        var on = !adding.on[el.dataset.id]; adding.on[el.dataset.id] = on;
+        el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); addState();
+      },
+      choose: function (el) { if (!adding) return; ServeChoice.redraw(adding.st, el, document.getElementById('am-how'), 'rosters'); addState(); },
       savemember: function (el) {
-        if (!manager()) { H.closeModal(); return; }
-        S.addServing(el.dataset.p, [document.getElementById('am-p').value], { frequency: document.getElementById('am-f').value }).then(function () { H.closeModal(); H.render(); }, refusedToast);
-      },
-      joinhow: function (el) { var p = pos(el.dataset.p); if (p && manager()) joinHowDialog(p); },
-      savejoinhow: function (el) {
-        var p = pos(el.dataset.p); if (!p || !manager()) return H.closeModal();
-        var how = document.querySelector('input[name=jh]:checked'), check = document.getElementById('jh-check').checked;
-        var x = JSON.parse(JSON.stringify(p));
-        x.signup = how && how.value === 'open' && !check ? 'open' : 'approval'; x.requirements = Serving.withCheck(p, check);
-        S.put('positions', x, 'Changed how people join ' + p.name);
-        H.closeModal(); H.render(); H.toast(T('Saved'));
+        if (!manager() || !adding || el.disabled) { if (!manager()) H.closeModal(); return; }
+        var ids = Object.keys(adding.on).filter(function (id) { return adding.on[id]; }); if (!ids.length || ServeChoice.problem(adding.st)) return;
+        el.disabled = true;
+        S.addServing(el.dataset.p, ids, ServeChoice.value(adding.st)).then(function (r) {
+          adding = null; H.closeModal(); H.render(); H.toast(TN('{n} person added', '{n} people added', (r.added || []).length));
+        }, function (e) { el.disabled = false; refusedToast(e); });
       },
       welcome: function (el) {
         if (S.offline()) { H.toast(T('You’re offline – Church & Trellis is view-only until you’re back online.'), true); return; }
@@ -2607,32 +2753,32 @@
       },
       offeryes: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return;
-        var who = H.name(person(o.personId)), text = offerText(o);
+        var who = H.name(person(o.personId)), said = 'Said yes: ' + offerWho(o);
         var have = S.find('skills', function (k) { return k.personId === o.personId && k.positionId === o.positionId; });
         if (manager() && (o.kind === 'stop' || have.length)) {   // only what was asked changes, on the record as it is now; the request goes in the same write
           if (el.disabled) return; el.disabled = true;
-          S.answerServing(o.id, 'Said yes: ' + who + ' ' + text).then(function () { H.render(); H.toast(T(o.kind === 'stop' ? '{name} is off that position now' : o.kind === 'change' ? 'Changed for {name}' : '{name} has joined – they can now be rostered', { name: who })); }, function (e) { H.render(); refusedToast(e); });
+          S.answerServing(o.id, said).then(function () { H.render(); H.toast(T(o.kind === 'stop' ? '{name} is off that position now' : o.kind === 'change' ? 'Changed for {name}' : '{name} has joined – they can now be rostered', { name: who })); }, function (e) { H.render(); refusedToast(e); });
           return;
         }
         if (pos(o.positionId) && !onPool(o)) {   // onto the team and off the list in one write, then the welcome
           if (el.disabled) return; el.disabled = true;
-          S.acceptJoin(o.id, Serving.USUAL_FREQ, 'Said yes: ' + who + ' ' + text).then(function (k) {
+          S.acceptJoin(o.id, Serving.USUAL_FREQ, said).then(function (k) {
             sendWelcome(k.id, k.positionId, k.personId); H.render(); H.toast(T('{name} has joined – they can now be rostered', { name: who }));
           }, function (e) { H.render(); refusedToast(e); });
           return;
         }
-        S.remove('serveOffers', o.id, 'Said yes: ' + who + ' ' + text);
+        S.remove('serveOffers', o.id, said);
         H.render(); H.toast(T(o.kind === 'stop' ? '{name} is off that position now' : '{name} has joined – they can now be rostered', { name: who }));
       },
       offerno: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return;
-        H.modal(H.dialogHead(T('Not now'), H.name(person(o.personId)) + ' ' + offerText(o)) + '<div class="dlg-body"><label class="field">' + T('A short reply for them (they will see it)') + '<textarea id="of-reply" rows="2" maxlength="200" placeholder="' + esc(T('e.g. This position is full for now – we’ll ask you in the new year')) + '"></textarea></label></div>' +
+        H.modal(H.dialogHead(T('Not now'), offerWho(o)) + '<div class="dlg-body"><label class="field">' + T('A short reply for them (they will see it)') + '<textarea id="of-reply" rows="2" maxlength="200" placeholder="' + esc(T('e.g. This position is full for now – we’ll ask you in the new year')) + '"></textarea></label></div>' +
           '<div class="dlg-foot"><button class="btn" data-act="hub:close">' + T('Cancel') + '</button><button class="btn primary" data-act="rosters:offernosend" data-id="' + esc(o.id) + '">' + T('Send') + '</button></div>', T('Not now'));
       },
       offernosend: function (el) {
         var o = S.get('serveOffers', el.dataset.id); if (!o) return H.closeModal();
         o.status = 'declined'; o.reply = document.getElementById('of-reply').value.trim().slice(0, 200);
-        S.put('serveOffers', o, 'Said not now: ' + H.name(person(o.personId)) + ' ' + offerText(o));
+        S.put('serveOffers', o, 'Said not now: ' + offerWho(o));
         if (H.isOn('messages')) {
           var po = pos(o.positionId), role = po ? po.name + ' · ' + ((team(po.teamId) || {}).name || '') : '';
           var m = Msg.rosterNote('offer', [o.personId], [o.id], H.user(), T('About your offer to serve'), T('Thank you for what you asked about {role}. The answer is: not now.', { role: role }) + (o.reply ? '\n\n' + o.reply : ''));
@@ -2666,5 +2812,5 @@
   TogetherUI.setHelpers({ openGroup: function (id) { var g = S.get('groups', id); if (g) groupDialog(g, g.kind); } });   // from the church office's note in Messages
   ConflictsUI.setData(function (deptId) { var t = deptId && team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });
   TeamsUI.setData(function (deptId) { var t = team(deptId); return manager() ? engineData() : t ? leaderData(t).full : null; });   // what a team's card and window need from the roster engine (js/teams-ui.js)
-  window.RosterHelpers = { crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
+  window.RosterHelpers = { serveShort: serveShort,  crewCard: crewCard, syncCrews: syncCrews, syncPools: syncPools, swapCard: swapCard, swapLine: swapLine, chainView: chainView, chainStop: chainStop, moveDue: moveDue, scheduleDue: scheduleDue, swapOf: swapOf, swapFor: swapFor, askCard: askCard, myAsks: myAsks, awayList: awayList, canPrint: function () { return canPrint() && !manager(); }, svcChip: svcChip, cancelNote: cancelNote, lateCount: function () { return lateShown().length; } };
 })();

@@ -164,4 +164,5 @@ I18n.rows([
     ["Add their cellphone number first (Edit details), then record their agreement.", "Voeg eers hul selfoonnommer by (Wysig besonderhede), teken dan hul instemming aan.", "Qala ngokufaka inombolo yabo yeselula (Hlela imininingwane), bese urekhoda ukuvuma kwabo.", "Qala ngokuseka inombolo yabo yeselula (Hlela iinkcukacha), uze urekhode ukuvuma kwabo."],
     ["They agreed to SMS reminders on {date}, {how}.", "Hulle het op {date} tot SMS-herinnerings ingestem, {how}.", "Bavumile izikhumbuzo ze-SMS ngomhla ka-{date}, {how}.", "Bavumile izikhumbuzo ze-SMS ngomhla ka-{date}, {how}."],
     ["Not set up for SMS reminders.", "Nie vir SMS-herinnerings opgestel nie.", "Akuhlelelwe izikhumbuzo ze-SMS.", "Akulungiselelwanga izikhumbuzo ze-SMS."],
+    ["Not serving in any position yet.", "Dien nog in geen posisie nie.", "Akakakhonzi kunoma yisiphi isikhundla okwamanje.", "Akakakhonzi kuso nasiphi na isikhundla okwangoku."],   // zu, xh: needs a fluent speaker
 ]);

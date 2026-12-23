@@ -173,15 +173,13 @@ module.exports = async function (ctx) {
   await s.page.mouse.move(to.x + 40, to.y + 40, { steps: 12 }); await s.page.mouse.up(); await s.settle();
   check((await names()).slice(0, 2).join() === [was[1], was[0]].join(), 'a team dragged by its handle takes its new place, even if the page is refreshed mid-drag – ' + was.slice(0, 3).join() + ' became ' + (await names()).slice(0, 3).join());
   check(!(await s.page.$('nav.seg a[href="#/rosters/mine"]')), 'Rosters has no “My serving” tab: everyone’s own serving is on Me → Serving');
-  // Teams: names fold away, the tooltip is set from the ⋯ menu, and a position can be deleted
+  // Teams: names fold away, What it involves is in Position settings, and a position can be deleted
   await s.page.evaluate(() => { Store.put('positions', { id: 'zzold', teamId: Store.list('teams')[0].id, name: 'Zzold position', needed: 1 }); Store.put('skills', { id: 'zzsk', personId: 'p15', positionId: 'zzold', frequency: 'weekly' }); });
   await s.go('rosters'); await s.go('rosters/teams');
   check(await s.page.evaluate(() => { const d = document.querySelector('details.pos-names'); return !!d && !d.open; }), 'Teams: each position’s names are folded away until tapped');
-  check(!(await s.page.$('.pos-row > .hint [data-act="rosters:settooltip"], .need-line [data-act="rosters:settooltip"]')), 'the tooltip pencil under the position name is gone');
-  const openMenu = async (act, id) => { await s.page.click('details.row-menu:has([data-act="rosters:' + act + '"][data-p="' + id + '"]) > summary'); };   // a position's ⋯ holds Rename…, the tooltip, how people join and Delete: four, so they sit under ☰
-  await openMenu('settooltip', 'zzold'); await s.page.click('[data-act="rosters:settooltip"][data-p="zzold"]'); await s.page.fill('#tt-text', 'Only for the old hall'); await s.page.click('[data-act="rosters:savetooltip"]'); await s.settle();
-  docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'the tooltip is saved from a small box');
-  await openMenu('posdel', 'zzold'); await s.page.click('[data-act="rosters:posdel"][data-p="zzold"]');
+  await s.page.click('.pos-more[data-p="zzold"]'); await s.page.fill('#pi-text', 'Only for the old hall'); await s.page.click('#modal [data-act="rosters:posdone"]'); await s.settle();
+  docs = await s.docsNow(); check(docs['positions/zzold'] && docs['positions/zzold'].tooltip === 'Only for the old hall', 'What it involves is saved from Position settings');
+  await s.page.click('.pos-name[data-p="zzold"]'); await s.page.click('#modal [data-act="rosters:posdel"][data-p="zzold"]');
   check((await s.page.textContent('.dialog')).includes('1 person is on this position'), 'deleting says what goes with the position');
   await s.page.click('[data-act="rosters:posdelgo"]'); await s.settle();
   docs = await s.docsNow(); check(!docs['positions/zzold'] && !docs['skills/zzsk'], 'a position that was entered by mistake can be deleted, with its team entries');
@@ -481,8 +479,11 @@ module.exports = async function (ctx) {
   await s.page.click('[data-act="rosters:offerno"][data-id="soTim"]'); await s.page.fill('#of-reply', 'The team is full for now.'); await s.page.click('[data-act="rosters:offernosend"]'); await s.settle();
   docs = await s.docsNow(); const no = Object.values(docs).filter(d => d.roster === 'offer')[0];
   check(!!no && no.to.join() === 'p14' && no.body.includes('The team is full for now.'), '“Not now” also sends a normal message');
-  await s.page.evaluate(() => { const b = document.querySelector('[data-act="rosters:joinhow"][data-p="tea"]'); b.click(); });
-  await s.page.check('input[name=jh][value=open]'); await s.page.check('#jh-check'); await s.page.click('[data-act="rosters:savejoinhow"]'); await s.settle(); docs = await s.docsNow();
+  await s.page.click('.pos-more[data-p="tea"]');
+  await s.page.click('#modal [data-act="rosters:joinset"][data-v="open"]'); await s.settle(); const openedAs = (await s.docsNow())["positions/tea"].signup;
+  await s.page.click('#modal [data-act="rosters:joincheck"]'); await s.settle(); docs = await s.docsNow();
+  check(openedAs === "open" && await s.page.isDisabled('#modal [data-act="rosters:joinset"][data-v="open"]'), 'How people join: Anyone can join is saved as it is tapped, and is off the table once a check is needed');
+  await s.page.click('#modal [data-act="rosters:posdone"]');
   check(docs['positions/tea'].signup === 'approval' && docs['positions/tea'].requirements.join() === 'child-protection', 'How people join: a role needing a child-protection check always asks first');
   const after = docs;
   await finish(s);

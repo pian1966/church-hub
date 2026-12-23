@@ -1035,4 +1035,45 @@ I18n.rows([
     ["The office makes every roster until an Administrator has tapped Prepare existing rosters.", "Die kantoor maak elke rooster totdat ’n Administrateur op Berei bestaande roosters voor getik het.", "Ihhovisi lenza zonke izinhlelo kuze kube umphathi ethepha u-Lungisa izinhlelo ezikhona.", "Iofisi yenza lonke uludwe de umlawuli acofe u-Lungisa uludwe olukhoyo."],   // zu, xh: needs a fluent speaker
     ["Who rosters it:", "Wie stel die rooster op:", "Ubani owenza uhlelo:", "Ngubani owenza uludwe:"],   // zu, xh: needs a fluent speaker
     ["Change in Set up", "Verander onder Stel op", "Shintsha ku-Setha", "Tshintsha ku-Seka"],   // zu, xh: needs a fluent speaker
+    ["A different number at one service", "’n Ander getal by een diens", "Inani elehlukile enkonzweni eyodwa", "Inani elahlukileyo kwinkonzo enye"],   // zu, xh: needs a fluent speaker
+    ["How many are needed?", "Hoeveel is nodig?", "Kudingeka abangaki?", "Kufuneka abangaphi?"],   // zu, xh: needs a fluent speaker
+    ["Choose the services under Set up → Services.", "Kies die dienste onder Stel op → Dienste.", "Khetha izinkonzo ngaphansi kwe-Setha → Izinkonzo.", "Khetha iinkonzo phantsi kwe-Seka → Iinkonzo."],   // zu, xh: needs a fluent speaker
+    ["What it involves", "Wat dit behels", "Okubandakanyekayo", "Oko kubandakanyekayo"],   // zu, xh: needs a fluent speaker
+    ["Volunteers read this on Serve, and when someone points at this position on the roster.", "Vrywilligers lees dit op Dien, en wanneer iemand na hierdie posisie op die rooster wys.", "Amavolontiya afunda lokhu ku-Khonza, nalapho umuntu ekhomba lesi sikhundla ohlelweni.", "Amavolontiya afunda oku ku-Khonza, naxa umntu esalatha esi sikhundla kuludwe."],   // zu, xh: needs a fluent speaker
+    ["Position settings", "Posisie-instellings", "Izilungiselelo zesikhundla", "Iisetingi zesikhundla"],   // zu, xh: needs a fluent speaker
+    ["Find a name", "Soek ’n naam", "Thola igama", "Fumana igama"],   // zu, xh: needs a fluent speaker
+    ["Who would you like to add?", "Wie wil jy byvoeg?", "Ufuna ukwengeza bani?", "Ufuna ukongeza bani?"],   // zu, xh: needs a fluent speaker
+    ["Everyone is on this position already.", "Almal is reeds op hierdie posisie.", "Wonke umuntu usevele ekulesi sikhundla.", "Wonke umntu sele ekwesi sikhundla."],   // zu, xh: needs a fluent speaker
+    ["Department settings", "Departement-instellings", "Izilungiselelo zomnyango", "Iisetingi zesebe"],   // zu, xh: needs a fluent speaker
+    ["Who rosters it", "Wie stel die rooster op", "Ubani owenza uhlelo", "Ngubani owenza uludwe"],   // zu, xh: needs a fluent speaker
+    ["Let a leader roster {department}", "Laat ’n leier die rooster vir {department} opstel", "Vumela umholi enze uhlelo lwe-{department}", "Vumela inkokeli yenze uludwe lwe-{department}"],   // zu, xh: needs a fluent speaker
+    ["A department can be deleted once it has no positions.", "’n Departement kan geskrap word sodra dit geen posisies het nie.", "Umnyango ungasuswa uma ungasenazo izikhundla.", "Isebe lingacinywa xa lingenazikhundla."],   // zu, xh: needs a fluent speaker
+    ["Rostered by the office", "Die kantoor stel die rooster op", "Uhlelo lwenziwa yihhovisi", "Uludwe lwenziwa yiofisi"],   // zu, xh: needs a fluent speaker
+    ["Rostered by {names}", "{names} stel die rooster op", "Uhlelo lwenziwa ngu-{names}", "Uludwe lwenziwa ngu-{names}"],   // zu, xh: needs a fluent speaker
+    ["{services} {how}", "{services} {how}", "{services} {how}", "{services} {how}"],   // zu, xh: needs a fluent speaker
+    ["On a break until {date}", "Met ruskans tot {date}", "Usekhefini kuze kube yi-{date}", "Usekhefini de kube ngu-{date}"],   // zu, xh: needs a fluent speaker
+    ["On a break", "Met ruskans", "Usekhefini", "Usekhefini"],   // zu, xh: needs a fluent speaker
+    ["{service}: {what}", "{service}: {what}", "{service}: {what}", "{service}: {what}"],   // zu, xh: needs a fluent speaker
+    ["No departments yet.", "Nog geen departemente nie.", "Ayikabikho iminyango.", "Akukabikho masebe."],   // zu, xh: needs a fluent speaker
+    ["Use the starter departments", "Gebruik die beginnerdepartemente", "Sebenzisa iminyango yokuqala", "Sebenzisa amasebe okuqalisa"],   // zu, xh: needs a fluent speaker
+    ["Add the first department", "Voeg die eerste departement by", "Engeza umnyango wokuqala", "Yongeza isebe lokuqala"],   // zu, xh: needs a fluent speaker
+    ["Department settings: {team}", "Departement-instellings: {team}", "Izilungiselelo zomnyango: {team}", "Iisetingi zesebe: {team}"],   // zu, xh: needs a fluent speaker
+    ["Position settings: {position}", "Posisie-instellings: {position}", "Izilungiselelo zesikhundla: {position}", "Iisetingi zesikhundla: {position}"],   // zu, xh: needs a fluent speaker
+    ["Still learning", "Leer nog", "Usafunda", "Usafunda"],   // zu, xh: needs a fluent speaker
+    ["Add the first position", "Voeg die eerste posisie by", "Engeza isikhundla sokuqala", "Yongeza isikhundla sokuqala"],   // zu, xh: needs a fluent speaker
+    ["They need to be able to sign in to Church & Trellis.", "Hulle moet by Church & Trellis kan aanmeld.", "Kumelwe bakwazi ukungena ku-Church & Trellis.", "Kufuneka bakwazi ukungena ku-Church & Trellis."],   // zu, xh: needs a fluent speaker
+    ["Let {name} roster {department}?", "Laat {name} die rooster vir {department} opstel?", "Uvumele u-{name} enze uhlelo lwe-{department}?", "Uvumele u-{name} enze uludwe lwe-{department}?"],   // zu, xh: needs a fluent speaker
+    ["{name} will make this department’s roster and will see other departments’ drafts (names and dates only). The church office still publishes.", "{name} sal hierdie departement se rooster opstel en sal ander departemente se konsepte sien (net name en datums). Die kerkkantoor publiseer steeds.", "U-{name} uzokwenza uhlelo lwalo mnyango futhi uzobona okusalungiswa kweminye iminyango (amagama nezinsuku kuphela). Ihhovisi lebandla yilo elisashicilelayo.", "U-{name} uza kwenza uludwe lweli sebe kwaye uza kubona iinguqulelo zokuqala zamanye amasebe (amagama nemihla kuphela). Iofisi yecawa yiyo esapapashayo."],   // zu, xh: needs a fluent speaker
+    ["Let {name} roster", "Laat {name} dit opstel", "Vumela u-{name} enze uhlelo", "Vumela u-{name} enze uludwe"],   // zu, xh: needs a fluent speaker
+    ["every week", "elke week", "masonto onke", "qho ngeveki"],   // zu, xh: needs a fluent speaker
+    ["every 2 weeks", "elke 2 weke", "njalo emasontweni ama-2", "qho emva kweeveki ezi-2"],   // zu, xh: needs a fluent speaker
+    ["once a month", "een keer ’n maand", "kanye ngenyanga", "kanye ngenyanga"],   // zu, xh: needs a fluent speaker
+    ["once a quarter", "een keer per kwartaal", "kanye ngekota", "kanye ngekota"],   // zu, xh: needs a fluent speaker
+    ["emergency only", "slegs in nood", "ezimweni eziphuthumayo kuphela", "kwiimeko ezingxamisekileyo kuphela"],   // zu, xh: needs a fluent speaker
+    ["a break for now", "eers ’n ruskans", "ikhefu okwamanje", "ikhefu okwangoku"],   // zu, xh: needs a fluent speaker
+    ["there too, at whichever service suits", "ook daar, by watter diens ook al pas", "nalapho, kunoma iyiphi inkonzo efanelekayo", "nalapho, kuyo nayiphi na inkonzo efanelekileyo"],   // zu, xh: needs a fluent speaker
+    ["{position} · {service}: {what}", "{position} · {service}: {what}", "{position} · {service}: {what}", "{position} · {service}: {what}"],   // zu, xh: needs a fluent speaker
+    ["on a break", "met ruskans", "usekhefini", "usekhefini"],   // zu, xh: needs a fluent speaker
+    ["{name} can now make the {department} roster", "{name} kan nou die rooster vir {department} opstel", "U-{name} manje angenza uhlelo lwe-{department}", "U-{name} ngoku angenza uludwe lwe-{department}"],   // zu, xh: needs a fluent speaker
+    ["Group people into a team", "Groepeer mense in ’n span", "Hlanganisa abantu babe yiqembu", "Dibanisa abantu babe liqela"],   // zu, xh: needs a fluent speaker
 ]);

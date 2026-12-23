@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-23",
+  "who": [
+    "admin",
+    "rosters"
+  ],
+  "app": "rosters",
+  "btn": [
+    "Rosters",
+    "People and positions",
+    "Add"
+  ],
+  "text": {
+    "en": "<b>Rosters → People and positions</b> is simpler: tap a position’s name for its settings, and <b>Add</b> takes several people at once.",
+    "af": "<b>Roosters → Mense en posisies</b> is eenvoudiger: tik op ’n posisie se naam vir sy instellings, en <b>Voeg by</b> neem verskeie mense op een slag.",
+    "zu": "<b>Uhlelo lokusebenza → Abantu nezikhundla</b> selulula: thinta igama lesikhundla ukuze uthole izilungiselelo, futhi <b>Engeza</b> ithatha abantu abaningi ngesikhathi esisodwa.",
+    "xh": "<b>Uludwe lomsebenzi → Abantu nezikhundla</b> ngoku lulula: cofa igama lesikhundla ukuze ufumane iisetingi, kwaye <b>Yongeza</b> ithatha abantu abaninzi ngexesha elinye.",
+    "st": "<b>Manane a tshebeletso → Batho le maemo</b> ho bonolo ho feta: tobetsa lebitso la boemo bakeng sa disetting, mme <b>Kenya</b> e nka batho ba bangata ka nako e le nngwe."
+  }
+}
